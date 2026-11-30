@@ -1665,6 +1665,59 @@ describe('online room result', () => {
     harness.handle.destroy();
   });
 
+  it('re-enables rematch once when the opponent declines the pending request', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const store = firstStore(harness);
+    const transport = firstTransport(harness);
+    const pushFinished = (seq: number, stateReason: string | null): void => {
+      store.push(
+        Object.freeze({
+          phase: 'finished',
+          connection: 'connected' as RoomConnectionStatus,
+          lastSeq: seq,
+          role: 'host' as const,
+          selfId: HOST_ID,
+          room: makeRoom({ seq, state: 'finished', matchId: MATCH_ID, stateReason }),
+          snapshot: makeSnapshot(),
+          end: makeEnd({ seq, matchId: MATCH_ID }),
+          error: null,
+        }),
+      );
+    };
+    const rematchMessages = (): RematchMessage[] =>
+      transport.sent.filter((message): message is RematchMessage => message.type === 'rematch');
+
+    pushFinished(20, null);
+    const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
+    click(harness.root, 'rematch');
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('已申请重开，等待对手');
+    expect(rematchMessages()).toHaveLength(1);
+
+    // The opponent declines: the server keeps `finished` and the result but
+    // broadcasts `rematch-declined` after clearing both votes.
+    pushFinished(21, 'rematch-declined');
+    expect(rematch.disabled).toBe(false);
+    expect(rematch.textContent).toBe('再来一局');
+
+    click(harness.root, 'rematch');
+    const sent = rematchMessages();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ type: 'rematch', roomId: ROOM_ID, accept: true });
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('已申请重开，等待对手');
+
+    // A later push that still carries the same reason (e.g. a presence
+    // update) must not clear the vote submitted after the decline.
+    pushFinished(22, 'rematch-declined');
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('已申请重开，等待对手');
+    expect(rematchMessages()).toHaveLength(2);
+
+    harness.handle.destroy();
+  });
+
   it('explains a dissolved room and lets the player return to the hub', () => {
     const harness = mountHarness({ roomId: null });
     createHost(harness);

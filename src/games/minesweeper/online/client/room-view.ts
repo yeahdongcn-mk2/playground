@@ -211,6 +211,8 @@ export function mountOnlineRoomView(
   let currentState = createInitialRoomClientState();
   let currentRoomId = initialRoomId ?? '';
   let rematchRequested = false;
+  // Last `stateReason` rendered; used to notice the explicit decline once.
+  let lastStateReason: string | null = null;
   let ticker: ReturnType<typeof setInterval> | null = null;
   let requestCounter = 0;
   let actionCounter = 0;
@@ -371,6 +373,7 @@ export function mountOnlineRoomView(
     stopTicker();
     destroyBoardRenderer();
     rematchRequested = false;
+    lastStateReason = null;
   }
 
   function activeRoomId(): string {
@@ -441,6 +444,18 @@ export function mountOnlineRoomView(
     renderError(state);
 
     const phase: RoomClientPhase = seat === null ? 'idle' : state.phase;
+
+    // A decline is broadcast while the room stays `finished`: the server has
+    // cleared both votes, so the seats may request again. Reset only on
+    // entering that reason, before `renderFinished` paints the button, so a
+    // later state push that still says `rematch-declined` (for example a
+    // presence update) cannot clear the fresh vote.
+    const roomStateReason = state.room?.stateReason ?? null;
+    if (roomStateReason === 'rematch-declined' && lastStateReason !== 'rematch-declined') {
+      rematchRequested = false;
+    }
+    lastStateReason = roomStateReason;
+
     landing.hidden = !(phase === 'idle' && seat === null);
     connecting.hidden = !(phase === 'idle' && seat !== null);
     waiting.hidden = !(phase === 'waiting' || phase === 'ready');
