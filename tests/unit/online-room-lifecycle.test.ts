@@ -25,6 +25,7 @@ import {
 } from '../../server/room/room-manager';
 import {
   PROTOCOL_VERSION,
+  createMatchEngine,
   hashSeed,
   replayMatch,
   validateServerMessage,
@@ -37,6 +38,7 @@ import {
   type ProtocolErrorCode,
   type ReadyMessage,
   type RematchMessage,
+  type ReplayRecord,
   type RoomStateMessage,
   type ServerToClientMessage,
   type StartMessage,
@@ -553,6 +555,97 @@ function firstHiddenSafeCell(
 /** Number of mine cells in an end-only board. */
 function countMines(end: EndMessage): number {
   return end.finalSnapshot.flat().filter((cell) => cell.mine).length;
+}
+
+/** The single `end` broadcast of a terminal command. */
+function endOf(result: RoomCommandResult | MatchCommandResult): EndMessage {
+  const end = messagesOfType(result, 'end')[0];
+  if (end === undefined) {
+    throw new Error('expected an end delivery');
+  }
+  return end;
+}
+
+/**
+ * Canonical probe cell of `design:protocol.seed.unplayedEndProbe`.
+ *
+ * Design 2.3/4.6 fixes it at `(0, 0)`; the room layer publishes the mine layout
+ * of a match that ended while the engine was still `ready` from a throwaway
+ * engine that reveals exactly this cell.
+ */
+const UNPLAYED_END_PROBE_ROW = 0;
+const UNPLAYED_END_PROBE_COL = 0;
+
+/**
+ * Audit an unplayed end board from the room's public replay record.
+ *
+ * The engine plants mines on the first reveal, so a forfeit or timeout that
+ * ends the match while the engine is still `ready` has no reveal in the replay
+ * log. Design 2.3/4.6 (`design:protocol.seed.unplayedEndProbe`) therefore
+ * derives the published mine layout from the public `seed` + `config` alone: a
+ * fresh engine reveals `(0, 0)` once, and its `mine`/`adjacentMines` must match
+ * `end.finalSnapshot` cell by cell. The probe never enters the replay record,
+ * so the logged flags must still be exactly the published flags and the real
+ * board must stay unrevealed.
+ */
+function expectUnplayedEndAudit(
+  manager: InMemoryRoomManager,
+  roomId: string,
+  end: EndMessage,
+  match: RoomMatch,
+): ReplayRecord {
+  const record = manager.getReplayRecord(roomId);
+  if (record === null) {
+    throw new Error('a finished match must retain its replay record');
+  }
+  // The public record still describes the same match and the opening inputs.
+  expect(record.matchId).toBe(match.matchId);
+  expect(record.matchId).toBe(end.matchId);
+  expect(record.seed).toBe(match.seed);
+  expect(record.seed).toBe(end.seed);
+  expect(record.config).toEqual(CONFIG);
+
+  // No reveal — the audit probe in particular — leaked into the action log.
+  expect(record.actions.filter((action) => action.kind === 'reveal')).toEqual([]);
+  // Replaying only the public actions leaves the engine unplayed.
+  expect(replayMatch(record).status).toBe('ready');
+
+  // Flags are public actions, so the published flags must be exactly theirs.
+  const recordedFlags = record.actions
+    .filter((action) => action.kind === 'flag')
+    .map((action) => `${action.row},${action.col}`)
+    .sort();
+  const publishedFlags = end.finalSnapshot
+    .flat()
+    .filter((cell) => cell.flagged)
+    .map((cell) => `${cell.row},${cell.col}`)
+    .sort();
+  expect(publishedFlags).toEqual(recordedFlags);
+
+  // Recompute the committed mine layout from `seed` + `config` only.
+  const probe = createMatchEngine(record.config, record.seed);
+  probe.reveal(UNPLAYED_END_PROBE_ROW, UNPLAYED_END_PROBE_COL);
+  const probeBoard = probe.state.board;
+  expect(end.finalSnapshot).toHaveLength(CONFIG.rows);
+  for (let row = 0; row < CONFIG.rows; row += 1) {
+    const publishedRow = end.finalSnapshot[row]!;
+    const probeRow = probeBoard[row]!;
+    expect(publishedRow).toHaveLength(CONFIG.cols);
+    for (let col = 0; col < CONFIG.cols; col += 1) {
+      const published = publishedRow[col]!;
+      const probed = probeRow[col]!;
+      expect(published.row, `row at (${row}, ${col})`).toBe(row);
+      expect(published.col, `col at (${row}, ${col})`).toBe(col);
+      expect(published.mine, `mine at (${row}, ${col})`).toBe(probed.mine);
+      expect(published.adjacentMines, `adjacentMines at (${row}, ${col})`).toBe(
+        probed.adjacentMines,
+      );
+      // The probe never advances the real board, so nothing is revealed.
+      expect(published.revealed, `revealed at (${row}, ${col})`).toBe(false);
+    }
+  }
+  expect(countMines(end)).toBe(CONFIG.mines);
+  return record;
 }
 
 /** Run a command that must be rejected without changing the stored record. */
@@ -3219,6 +3312,108 @@ describe('online authoritative match', () => {
     const outcome = replayMatch(record, digests);
     expect(outcome.digests).toEqual([...digests]);
     expect(outcome.status).toBe('playing');
+  });
+});
+
+describe('online room unplayed end replay audit', () => {
+  const UNPLAYED_END_SEED = 2_024;
+
+  it('recomputes an unplayed forfeit board from the public replay record', () => {
+    const room = playingRoom({ createSeed: () => UNPLAYED_END_SEED });
+    const { guestId } = seatIds(room.manager, room.roomId);
+
+    // No reveal was ever attempted, so the engine is still `ready` when the
+    // room forfeits; the published end board still carries every mine.
+    const end = endOf(room.manager.forfeit(room.roomId, room.match.matchId, guestId));
+    expect(end).toMatchObject({
+      reason: 'forfeit',
+      matchId: room.match.matchId,
+      loserId: guestId,
+      seed: UNPLAYED_END_SEED,
+    });
+    const record = expectUnplayedEndAudit(room.manager, room.roomId, end, room.match);
+    expect(record.actions).toEqual([]);
+  });
+
+  it('recomputes an unplayed turn-timeout board from the public replay record', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const room = playingRoom({ now: () => Date.now(), createSeed: () => UNPLAYED_END_SEED });
+    vi.advanceTimersByTime(TURN_TIMEOUT_MS);
+
+    const end = endOf(room.manager.timeout(room.roomId, 'turn'));
+    expect(end).toMatchObject({
+      reason: 'turn-timeout',
+      matchId: room.match.matchId,
+      seed: UNPLAYED_END_SEED,
+    });
+    // The turn timer can fire without any accepted action.
+    expect(matchOf(room.manager, room.roomId).state.end?.reason).toBe('turn-timeout');
+    const record = expectUnplayedEndAudit(room.manager, room.roomId, end, room.match);
+    expect(record.actions).toEqual([]);
+  });
+
+  it('recomputes an unplayed match-timeout board from the public replay record', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const room = playingRoom({ now: () => Date.now(), createSeed: () => UNPLAYED_END_SEED });
+    vi.advanceTimersByTime(MATCH_TIMEOUT_MS);
+
+    const end = endOf(room.manager.timeout(room.roomId, 'match'));
+    expect(end).toMatchObject({
+      reason: 'match-timeout',
+      matchId: room.match.matchId,
+      seed: UNPLAYED_END_SEED,
+    });
+    const record = expectUnplayedEndAudit(room.manager, room.roomId, end, room.match);
+    expect(record.actions).toEqual([]);
+  });
+
+  it('recomputes a flag-only unplayed board without recording a reveal probe', () => {
+    const room = playingRoom({ createSeed: () => UNPLAYED_END_SEED });
+    const manager = room.manager;
+    const { guestId } = seatIds(manager, room.roomId);
+    // Two distinct cells, each toggled once, so the public flag set is unambiguous.
+    const [hostCell, guestCell] = matchOf(manager, room.roomId)
+      .state.engine.state.board.flat()
+      .filter((cell) => !cell.revealed && !cell.flagged);
+    if (hostCell === undefined || guestCell === undefined) {
+      throw new Error('expected two hidden cells for the flag-only opening');
+    }
+    expectOk(
+      manager.action(
+        connection(room.hostToken),
+        actionFor(manager, room.roomId, {
+          actionId: 'flag-host',
+          kind: 'flag',
+          row: hostCell.row,
+          col: hostCell.col,
+        }),
+      ),
+    );
+    expectOk(
+      manager.action(
+        connection(room.guestToken),
+        actionFor(manager, room.roomId, {
+          actionId: 'flag-guest',
+          kind: 'flag',
+          row: guestCell.row,
+          col: guestCell.col,
+        }),
+      ),
+    );
+    // Flags are public actions, but they still never plant the mines.
+    expect(matchOf(manager, room.roomId).state.engine.state.status).toBe('ready');
+
+    const end = endOf(manager.forfeit(room.roomId, room.match.matchId, guestId));
+    expect(end).toMatchObject({ reason: 'forfeit', seed: UNPLAYED_END_SEED });
+    expect(end.finalSnapshot.flat().filter((cell) => cell.flagged)).toHaveLength(2);
+
+    const record = expectUnplayedEndAudit(manager, room.roomId, end, room.match);
+    expect(record.actions.map((action) => [action.kind, action.row, action.col])).toEqual([
+      ['flag', hostCell.row, hostCell.col],
+      ['flag', guestCell.row, guestCell.col],
+    ]);
   });
 });
 
