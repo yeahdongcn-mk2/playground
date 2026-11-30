@@ -349,9 +349,12 @@ export type RoomErrorCode = (typeof ROOM_ERROR_CODES)[number];
  * Wire protocol code for each internal room failure.
  *
  * `room-not-found` is the one code callers can rely on end-to-end: design 3
- * requires an unknown or dissolved room to answer with exactly that code. The
- * remaining lifecycle violations are `bad-request`, except an expired window,
- * which reuses `deadline-passed`.
+ * requires an unknown or dissolved room to answer with exactly that code, and
+ * a `join` that carries a `playerToken` naming no live seat also answers with
+ * it after a grace-expired seat release (design 5.5) or a dissolve. Such a
+ * stale token cannot resume, so the client can treat the answer as the "start
+ * over" terminal state. The remaining lifecycle violations are `bad-request`,
+ * except an expired window, which reuses `deadline-passed`.
  */
 export const ROOM_ERROR_PROTOCOL_CODE: Readonly<Record<RoomErrorCode, ProtocolErrorCode>> = {
   'room-not-found': 'room-not-found',
