@@ -211,6 +211,28 @@ pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和
 
 宽度 ≤400px 且高度 ≤700px 的短窄视口还会压缩游戏内纵向间距；其中 340–400px 宽且高度 ≤667px 的短屏会再收紧一次（边界 340×667，目标 360×640 / 375×667），使 320×640、360×640、375×667 与 400×700 的重开入口完整进入首屏。新增的收紧不影响高度 ≥700px 的 340×700 / 349×700 / 400×700 布局、360×740 或宽度 >400px 的桌面 / 平板布局。
 
+## 联机扫雷
+
+**当前状态：入口仍在接入。** 当前 `src/app/app.ts` 对 `#/online/minesweeper` 仍渲染「联机房间入口尚未接入」占位，入口接线尚未合入；房间服务、房间页组件与系列赛契约已在本仓库实现并有单测覆盖，但暂时还不能从站点实际创建房间，邀请链接也不能完成对局。
+
+联机扫雷由静态站点与独立房间服务组成，本机一次启动两者：
+
+```bash
+npm run demo
+```
+
+`npm run demo` 就是 `package.json` 的 `scripts.demo`（`node scripts/run-demo.mjs`）：`dist/` 不存在时会先构建，再用 `vite preview` 在 `http://127.0.0.1:8080` 提供 `dist/`，同时启动监听 `127.0.0.1:8787` 的房间服务，并让站点把 `/ws` 代理到该服务；已有 `dist/` 时直接复用，改过代码需先 `npm run build`。Docker 方式等价：`docker compose up -d --build`，`compose.yaml` 默认发布同样的 8080 站点与 8787 房间服务。只启动房间服务用 `npm run server:room`（`tsx server/room/main.ts`）。
+
+接入后，`#/online/minesweeper` 是创建或加入房间的入口：房主用分享链接 `#/online/minesweeper?room=<roomId>` 邀请对手，对手打开链接后房间号已预填，填入昵称并提交「加入房间」后才进入房间；一个房间只有两个座位。
+
+系列赛按三局两胜进行，`room_state.series` 的字段与参数由 [docs/minesweeper-online-design.md](docs/minesweeper-online-design.md) 的 `design:series` 契约固定：第 1 局由房主先手，之后每局轮换先手；任一方先到 2 胜即结束，否则最多打满 3 局（平局记录但不加分）。服务端跨局记分与先手轮换已在房间层实现；客户端系列比分展示契约在 `src/games/minesweeper/online/client/series.ts`，房间页的比分 UI 接入尚未完成。
+
+已知限制：
+
+- 仅支持 2 人同房，暂无观战、匹配或额外座位。
+- 没有账号、排行榜与持久化：房间与系列比分只存在于房间服务进程内，进程重启即丢失。
+- 公网发布与真人试玩尚未进行（#542、#557）。
+
 ## 空白画布
 
 空白画布仍然可以这样玩：
@@ -226,6 +248,8 @@ pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和
 | `npm run dev` | 启动 Vite 开发服务器（默认 `http://localhost:5173`） |
 | `npm run build` | 先执行 `tsc --noEmit`，再产出静态 `dist/` |
 | `npm run preview` | 本地预览生产构建 |
+| `npm run demo` | `dist/` 不存在时先构建，然后同时启动静态站点（默认 `http://127.0.0.1:8080`）与独立房间服务（默认 `127.0.0.1:8787`），站点把 `/ws` 代理到房间服务；对应 `scripts.demo`（`node scripts/run-demo.mjs`），端口与 `docker compose up -d --build` 共用同一契约 |
+| `npm run server:room` | 只启动独立房间服务（`tsx server/room/main.ts`，默认端口 8787，可用 `PORT` 覆盖） |
 | `npm run typecheck` | 只做 TypeScript 类型检查 |
 | `npm run test:unit` | Vitest 单元测试 |
 | `npm run docs:counts:write` | 单测计数唯一入口：默认跑一次 `npm run test:unit` 并读取 Vitest JSON 报告，或用 `--report <vitest.json>` 复用已有报告；把实测 `numTotalTests` 写入 `README.md`、`docs/framework.md`、`docs/snake-design.md` 三处计数与 `docs/score-baseline.json` 的 `unitTests`，只改数字、其余字节不动，重复跑无 diff；子任务不再修改这些计数 |
