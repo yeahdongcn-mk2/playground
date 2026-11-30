@@ -427,7 +427,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
     // move it to another room or bind a different token in this room. A
     // same-room join with the bound token (or no token) is the existing resume
     // path below; a stale bound token is not a live seat either, so this guard
-    // does not fire and the existing resume path still applies.
+    // does not fire and that path rejects the token as `room-not-found`.
     const bound = connection.playerToken === null
       ? null
       : this.findEntryByToken(connection.playerToken);
@@ -444,7 +444,13 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
     if (resumeToken !== null) {
       const seat = findSeatByToken(room, resumeToken);
       if (seat === null) {
-        return reject('not-in-room', { requestId: message.requestId, roomId: room.roomId }, room);
+        // The room still exists but the token names no live seat: the seat was
+        // released when its reconnect grace expired (design 5.5), or the token
+        // belongs to another room. It cannot resume anything, so answer like a
+        // dissolved room; the client's existing `room-not-found` terminal path
+        // then drops the stale token and lets the player start again with a
+        // fresh join instead of retrying.
+        return reject('room-not-found', { requestId: message.requestId, roomId: room.roomId }, room);
       }
       return this.resumeSeat(entry, seat);
     }

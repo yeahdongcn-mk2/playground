@@ -705,14 +705,17 @@ describe('online room creation and joining', () => {
     expect(boundResume.deliveries).toHaveLength(1);
     expect(manager.getRoom(created.roomId)).toEqual(before);
 
+    // A token that names no live seat cannot resume: answer like a dissolved
+    // room so the client's `room-not-found` terminal path can drop it and let
+    // the player join afresh, without touching the live room.
     const bogus = expectError(
       manager.join(
         connection(),
         joinMessage(created.roomId, { playerToken: 'not-a-real-token' }),
       ),
-      'not-in-room',
+      'room-not-found',
     );
-    expect(bogus.error.code).toBe('bad-request');
+    expect(bogus.error.code).toBe('room-not-found');
     expect(manager.getRoom(created.roomId)).toEqual(before);
 
     // An empty optional token is treated as absent, so it can still join an
@@ -723,6 +726,63 @@ describe('online room creation and joining', () => {
     );
     expect(emptyToken.boundToken).toBeDefined();
     expect(manager.getRoom(solo.roomId)?.seats).toHaveLength(2);
+  });
+
+  it('returns room-not-found for a join token that names no live seat', () => {
+    const manager = makeManager();
+    const created = createRoom(manager);
+    const joined = joinRoom(manager, created.roomId);
+    const other = createRoom(manager);
+    const before = snapshot(manager, created.roomId);
+
+    // The room itself exists, so this does not take the unknown-room branch:
+    // only the token is stale (it belongs to another live room here). It
+    // cannot resume anything, so it answers exactly like a dissolved room on
+    // the wire, while still carrying the live room's seq for the client's
+    // stale-state bookkeeping.
+    const foreign = manager.join(
+      connection(),
+      joinMessage(created.roomId, {
+        requestId: 'req_foreign_token',
+        playerToken: other.hostToken,
+      }),
+    );
+    expectError(foreign, 'room-not-found');
+    if (!foreign.ok) {
+      expect(foreign.error).toMatchObject({
+        code: 'room-not-found',
+        requestId: 'req_foreign_token',
+        roomId: created.roomId,
+        currentSeq: before.seq,
+      });
+    }
+    expect(manager.getRoom(created.roomId)).toEqual(before);
+    expect(manager.getRoom(other.roomId)?.seats).toHaveLength(1);
+
+    // A connection bound to a stale token selects the resume path even without
+    // a message token; it must be rejected the same way, never fall through to
+    // seating a fresh player.
+    const bound = expectError(
+      manager.join(
+        connection('stale-bound-token'),
+        joinMessage(created.roomId, { requestId: 'req_stale_bound_token' }),
+      ),
+      'room-not-found',
+    );
+    expect(bound.error.code).toBe('room-not-found');
+    expect(bound.error.requestId).toBe('req_stale_bound_token');
+    expect(manager.getRoom(created.roomId)).toEqual(before);
+
+    // Rejections did not disturb the room: an actual seat token still resumes.
+    const resumed = expectOk(
+      manager.join(
+        connection(),
+        joinMessage(created.roomId, { playerToken: joined.guestToken }),
+      ),
+      [created.hostToken, joined.guestToken],
+    );
+    expect(resumed.boundToken).toBe(joined.guestToken);
+    expect(manager.getRoom(created.roomId)).toEqual(before);
   });
 
   it('resumes playing with a snapshot and finished with the retained end', () => {
@@ -1866,9 +1926,15 @@ describe('online room reconnect and presence', () => {
     expect(manager.getRoom(created.roomId)?.seats).toHaveLength(1);
     expect(manager.getRoom(created.roomId)?.stateReason).toBe('grace-expired');
 
-    expectError(
+    const expiredJoin = expectError(
       manager.join(connection(), joinMessage(created.roomId, { playerToken: joined.guestToken })),
-      'not-in-room',
+      'room-not-found',
+    );
+    expect(expiredJoin.error.code).toBe('room-not-found');
+    // A connection still bound to the released seat cannot resume it either.
+    expectError(
+      manager.join(connection(joined.guestToken), joinMessage(created.roomId)),
+      'room-not-found',
     );
     // The freed seat is still fillable through a fresh join.
     const rejoin = joinRoom(manager, created.roomId);
@@ -1891,13 +1957,14 @@ describe('online room reconnect and presence', () => {
     expect(room.manager.getRoom(room.roomId)?.state).toBe('waiting');
     expect(room.manager.getRoom(room.roomId)?.seq).toBe(before.seq + 1);
     expect(room.manager.getRoom(room.roomId)?.seats).toHaveLength(1);
-    expectError(
+    const expiredJoin = expectError(
       room.manager.join(
         connection(),
         joinMessage(room.roomId, { playerToken: room.guestToken }),
       ),
-      'not-in-room',
+      'room-not-found',
     );
+    expect(expiredJoin.error.code).toBe('room-not-found');
   });
 
   it('dissolves the room when a host grace runs out in waiting and ready', () => {

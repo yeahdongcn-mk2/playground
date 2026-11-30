@@ -609,7 +609,8 @@ describe('online reconnect and timeout acceptance (#485)', () => {
         harness.manager.join(connection, joinMessage(room.roomId, 'Grace', room.guestToken)),
       ),
     );
-    expect(reconnect.code).toBe('not-in-room');
+    expect(reconnect.code).toBe('room-not-found');
+    expect(reconnect.error.code).toBe('room-not-found');
     expect(harness.manager.getRoom(room.roomId)?.seats).toHaveLength(1);
 
     // The freed seat is still fillable by a fresh join.
@@ -637,7 +638,8 @@ describe('online reconnect and timeout acceptance (#485)', () => {
         harness.manager.join(connection, joinMessage(room.roomId, 'Grace', room.guestToken)),
       ),
     );
-    expect(reconnect.code).toBe('not-in-room');
+    expect(reconnect.code).toBe('room-not-found');
+    expect(reconnect.error.code).toBe('room-not-found');
   });
 
   it.each(['waiting', 'ready'] as const)(
