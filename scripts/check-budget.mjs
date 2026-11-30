@@ -1,3 +1,4 @@
+import { formatBudgetMetricsLine } from './lib/budget-metrics.mjs';
 import { BudgetError, formatGzipKb, measureBudget } from './lib/budget.mjs';
 
 let report;
@@ -36,6 +37,16 @@ if (zhenShaChunks.length === 0) {
     `  total: ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
   );
 }
+
+// Exact byte contract, in addition to (and after) every existing KB line. It
+// must also be printed when the budget fails, so callers can compare precise
+// sizes even on an over-budget build.
+console.log(
+  formatBudgetMetricsLine({
+    entryGzipBytes: report.entry.gzipBytes,
+    totalJsGzipBytes: report.allJs.gzipBytes,
+  }),
+);
 
 if (report.failures.length > 0) {
   console.error('Budget check failed:');
