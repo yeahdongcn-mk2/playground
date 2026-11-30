@@ -1320,3 +1320,48 @@ describe('minesweeper online single-player relationship and glossary', () => {
     }
   });
 });
+
+describe('minesweeper online seq dedupe wording', () => {
+  it('states one seq rule in 4.3, 4.5 and 5.4 without the contradictory wording', () => {
+    const sections = {
+      '4.3 消息总览': sectionBetween('### 4.3 消息总览', '### 4.4 契约 JSON'),
+      '4.5 行动顺序、冲突与幂等': sectionBetween(
+        '### 4.5 行动顺序、冲突与幂等',
+        '### 4.6 延迟、重连与重放',
+      ),
+      '5.4 幂等与重复提交': sectionBetween(
+        '### 5.4 幂等与重复提交',
+        '### 5.5 房主掉线与主机迁移',
+      ),
+    };
+
+    // The reducer in `src/games/minesweeper/online/client/store.ts` drops only
+    // messages older than `lastSeq`; same-seq facets are merged per type and a
+    // presence-only `room_state` may repeat without advancing `seq`. Every
+    // section that talks about duplicate/out-of-order broadcasts must state
+    // that rule instead of the old mutually exclusive "not newer" wording.
+    const UNIFIED_RULE = [
+      '`seq` 小于本地已应用值（`lastSeq`）的消息丢弃',
+      '`seq` 等于 `lastSeq` 时按 facet 类型合并',
+      '同一 facet 重复丢弃',
+      '`room_state` 可合并 presence 变化',
+      '同一次状态变化的多条 facet 共享同一个 `seq`',
+      '不能整条丢弃',
+      'presence 更新不改变 `seq`',
+    ];
+
+    for (const [label, section] of Object.entries(sections)) {
+      for (const fragment of UNIFIED_RULE) {
+        expect(section, `${label} must state the unified seq rule`).toContain(fragment);
+      }
+    }
+
+    for (const stale of [
+      '不小于本地已应用值',
+      '不大于本地已应用值',
+      '小于等于本地已应用值',
+    ]) {
+      expect(DESIGN).not.toContain(stale);
+    }
+  });
+});
