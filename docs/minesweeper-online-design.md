@@ -518,7 +518,7 @@ B: action(reveal) ─────▶ ... 踩雷 ──▶ end
 A/B: rematch ──────────▶ room_state(ready)
 ```
 
-方向约定：`client-to-server` 表示客户端意图，`server-to-client` 表示服务端权威结果或广播。所有成功改变状态的服务端消息都带单调递增的 `seq`；客户端只渲染 `seq` 不小于本地已应用值的消息。
+方向约定：`client-to-server` 表示客户端意图，`server-to-client` 表示服务端权威结果或广播。所有成功改变状态的服务端消息都带单调递增的 `seq`；客户端按统一规则去重：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`。
 
 `room_state` 新增可选 `series` 字段承载跨局比分、当前轮次与系列赛赢家；`end` 仍只表达单局结果，不携带 `series`，也不新增 room state。系列赛契约由 3.3 的 `design:series` 固定；服务端记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层），`room_state.series` 随 `room_state` 下发；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺（见第 2.5 节）。
 
@@ -787,7 +787,7 @@ A/B: rematch ──────────▶ room_state(ready)
 4. **合法性**：服务端校验坐标边界、格子状态（已翻开/已插旗）、`kind` 与当前回合；非法行动返回 `invalid-action`，不消耗回合，也不重置 `turn` 截止时间。
 5. **接受与广播**：合法行动使 `seq + 1`、`turnId + 1`（若未结束），服务端应用引擎，先向行动者回 `action_result`，再向双方广播新的 `snapshot`；若踩雷或翻完安全格，紧接着广播 `end`。
 6. **同回合并发**：双方几乎同时提交时，先到者按上述规则胜出，后到者因 `seq` / `turnId` 或回合归属失败；服务端从不合并两个行动。
-7. **重复/乱序消息**：`seq` 小于等于本地已应用值的广播被丢弃；`actionId` 重复按幂等返回；`turnId` 与当前值不符按过期处理。
+7. **重复/乱序消息**：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`；`actionId` 重复按幂等返回；`turnId` 与当前值不符按过期处理。
 
 ### 4.6 延迟、重连与重放
 
@@ -854,7 +854,7 @@ A/B: rematch ──────────▶ room_state(ready)
 
 - 重连本身幂等：同一 `playerToken` 在宽限内重复 `join` 只返回当前 `room_state` + `snapshot`，不重复占座、不新建玩家、不重置宽限计时。
 - `action` 幂等沿用第 4.5 节：`actionId` 在服务端保留窗口内只应用一次，重复提交返回缓存的 `action_result`，不增加 `seq` / `turnId`。
-- 重复 `timeout` 只按 `seq` 发布一次；客户端丢弃 `seq` 不大于本地已应用值的消息。
+- 重复 `timeout` 只按 `seq` 发布一次；客户端去重规则与 4.3、4.5 相同：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`。
 - 宽限用尽触发的判负也只产生一个 `timeout` 与一个 `end`；重连与超时同时到达时由服务端串行队列决定先后，先被接受的一方生效，另一方按状态已变化拒绝，不产生第二个终态。
 
 ### 5.5 房主掉线与主机迁移
