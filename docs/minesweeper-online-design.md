@@ -793,7 +793,7 @@ A/B: rematch ──────────▶ room_state(ready)
 
 - **客户端时钟不可信**：`deadlineAt` 是服务端时间戳；客户端可估算偏移做倒计时，但服务端只按自己的计时器裁决。过期到达的行动返回 `deadline-passed`，不应用。
 - **乐观更新受限**：客户端可以对「待确认」格子显示 pending 样式，但不得在服务端确认前翻开雷或改变 HUD 的权威计数；一切以 `snapshot` / `action_result` 为准。
-- **重连**：首次 `join` 成功时，服务端只在发给该玩家的 `room_state` 副本中签发 `playerToken`，广播副本不含该字段；重连时客户端带 `playerToken` 重新 `join`，服务端校验 token 与房间，若对局仍在则下发当前 `snapshot`（当前 `seq`、`seedHash`）与 `room_state`，不要求客户端重放离线期间的行动。若房间已 `finished`，下发 `end` 结果；若 `dissolved`，返回 `room-not-found`。
+- **重连**：首次 `join` 成功时，服务端只在发给该玩家的 `room_state` 副本中签发 `playerToken`，广播副本不含该字段；重连时客户端带 `playerToken` 重新 `join`，服务端校验 token 与房间，若对局仍在则下发当前 `snapshot`（当前 `seq`、`seedHash`）与 `room_state`，不要求客户端重放离线期间的行动。若房间已 `finished`，下发 `end` 结果。若房间已 `dissolved`，或该 `playerToken` 已失效（非房主宽限用尽释放席位后），`join` 返回 `room-not-found`：客户端清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。
 - **重放**：服务端记录 `matchId`、`config`、`seed`、按 `seq` 排序的已接受行动（含第一次翻开）以及每步结果。重放时用同一 `createSeededRng(seed)`、同一 `firstClickSafe` 配置和同一行动顺序重新运行引擎，逐步比对快照摘要。开局时 `snapshot.seedHash` 公布 seed 的哈希承诺，`end` 时才随结果公布 seed 本身，防止客户端提前算雷。
 - **未开局终局与审计**：引擎仍为 `ready` 就结束的比赛（`forfeit`、`turn-timeout`、`match-timeout`）没有已执行的首次翻开，replay 记录中也没有探针 action；这类终局的 `end.finalSnapshot` 雷位按 2.3 与 `design:protocol.seed.unplayedEndProbe` 的固定规则给出：用同一 `seed` + `config` 在临时探针引擎上对 `(0,0)` 做一次首次 reveal，只取雷位与相邻数，探针不写入 replay 记录、不推进真实引擎，真实棋盘的 `revealed` / `flagged` 保持原值。审计方用 `end.seed` 与棋盘尺寸、`mineCount`（联机 `firstClickSafe` 固定为 `true`）按同一规则复算，即可核对 `end.finalSnapshot`。
 - **审计边界**：客户端只拿到脱敏快照，无法据此复原未翻开雷位；服务端日志是唯一事实来源。
@@ -845,7 +845,8 @@ A/B: rematch ──────────▶ room_state(ready)
   - `waiting` / `ready`：恢复座位与 `room_state`；对局尚未开始，不产生棋盘快照。
   - `playing`：恢复当前 `snapshot` 与房间状态；若离线期间本局已结束，则改为下发 `end` 结果与 `room_state(finished)`。
   - `finished`：结果仍在保留窗口内时，恢复 `end` 结果与 `room_state(finished)`，并允许在窗口内接受 `rematch`。
-  - `dissolved`：房间已销毁，返回 `room-not-found` / `room_closed`，不恢复座位或结果。
+  - `dissolved`：房间已销毁，返回 `room-not-found` / `room_closed`，不恢复座位或结果；这是 `room-not-found` 的来源之一，不是唯一来源。
+- **失效 `playerToken` 的恢复粒度**：非房主在 `waiting` / `ready` 因宽限用尽释放席位、或房间已 `dissolved` 后，原 `playerToken` 即失效；客户端带它在重连 `join` 中会收到 `room-not-found`。客户端收到后清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。`room-not-found` 因此同时表示「房间不存在 / 已 `dissolved`」与「token 已失效」，客户端不需要区分两者，都按清除 token、进入终态处理。
 - 重连不改变状态机：`playing` 中重连仍是 `playing`，`finished` 中重连仍是 `finished`；只有 `timeout` / `end` / `rematch` / `dissolve` / `leave` 等既有事件能推动转移。
 - 同一 `playerToken` 只允许一个活动 socket：新连接建立时旧连接收到 `session-replaced` 并关闭，避免双端同时行动；后建立的连接不重置 `turn` / `match` 截止时间。
 
@@ -860,7 +861,7 @@ A/B: rematch ──────────▶ room_state(ready)
 
 - 承载选型是服务端权威（第 6 节），**不是 P2P**；裁决、棋盘与计时器都在服务端，因此不存在「主机迁移」。房主掉线不会把权威状态交给其中一名玩家；若未来改成 P2P，需要重新设计权威与迁移规则，不属于本设计。
 - 房主在 `waiting` / `ready` 掉线：宽限内重连恢复房主身份；宽限用尽仍离线时，房间失去开局能力，按 `leave` 解散（`waiting → dissolved` 或 `ready → dissolved`）。
-- 非房主在 `waiting` / `ready` 掉线：宽限内恢复；宽限用尽后服务端释放席位，`waiting` 保持 `waiting`，`ready` 回到 `waiting`。被释放的 `playerToken` 失效，之后回来只能按新 `join` 处理（若房间仍有空位）。
+- 非房主在 `waiting` / `ready` 掉线：宽限内恢复；宽限用尽后服务端释放席位，`waiting` 保持 `waiting`，`ready` 回到 `waiting`。被释放的 `playerToken` 失效：客户端带旧 token 重连 `join` 会收到 `room-not-found`；客户端清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。
 - 房主在 `playing` / `finished` 掉线：与普通玩家相同，对局继续；服务端仍持有权威棋盘，房主身份在剩余房间生命周期内保留，不转交他人。若房主在重开窗口内一直离线，房间按第 3.4 节的窗口规则 `dissolve`。
 
 ### 5.6 宽限期用尽后的结局
@@ -881,6 +882,7 @@ A/B: rematch ──────────▶ room_state(ready)
 - 双方都掉线时不另设「双方掉线」状态；仍由先到期的 `turn` / `match` 计时器产生 `finished`，由服务端串行队列保证只产生一个结果。
 - `join` 时限（120 s）与宽限期独立：宽限期只保留席位，不延长房间等待加入的总时限；`join` 到期仍然 `dissolved`。
 - 宽限用尽只对 `playing` 产生判负；`waiting` / `ready` 是释放席位或解散，不产生胜负。
+- `room-not-found` 不只覆盖「房间不存在 / 已 `dissolved`」：非房主宽限用尽释放席位后旧 `playerToken` 同样失效，带它 `join` 也返回 `room-not-found`；客户端清除本地 `playerToken` 并进入终态，若房间仍有空位按一次新的 `join` 重新加入。
 
 ### 5.7 契约 JSON
 
