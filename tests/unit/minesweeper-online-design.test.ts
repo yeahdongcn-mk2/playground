@@ -913,6 +913,38 @@ describe('minesweeper online disconnect and reconnect design', () => {
     expect(reconnect.recovery.onFinished).toBe('end');
   });
 
+  it('documents room-not-found for a stale playerToken after the grace period', () => {
+    const section46 = sectionBetween(
+      '### 4.6 延迟、重连与重放',
+      '### 4.7 断线超时的状态边界（同步协议与断线语义的分界）',
+    );
+    const section53 = sectionBetween('### 5.3 重连与状态恢复', '### 5.4 幂等与重复提交');
+    const section55 = sectionBetween('### 5.5 房主掉线与主机迁移', '### 5.6 宽限期用尽后的结局');
+
+    for (const [name, section] of [
+      ['4.6', section46],
+      ['5.3', section53],
+      ['5.5', section55],
+    ] as const) {
+      // The stale-token join and its room-not-found rejection share one sentence.
+      expect(section, `${name} must reject a stale token with room-not-found`).toMatch(
+        /失效[^。\n]{0,120}room-not-found/,
+      );
+      // The client clears the token, enters the terminal state and stops reusing it.
+      expect(section).toContain('清除本地 `playerToken`');
+      expect(section).toContain('终态');
+      expect(section).toContain('不再用旧 token 重连');
+      // A fresh join is the only way back in while the room still has space.
+      expect(section).toContain('空位');
+      expect(section).toContain('新的 `join`');
+    }
+
+    // 5.3 must say room-not-found now covers both a dissolved room and a stale token.
+    expect(section53).toMatch(/room-not-found[^。\n]*同时[^。\n]*dissolved/);
+    // The old wording bound room-not-found exclusively to dissolved.
+    expect(DESIGN).not.toContain('若 `dissolved`，返回 `room-not-found`');
+  });
+
   it('keeps every disconnect, timeout and reconnect outcome inside the state machine', () => {
     const terminal = new Set(lifecycle.terminalStates);
     const transitionsById = new Map(TRANSITIONS.map((transition) => [transition.id, transition]));
