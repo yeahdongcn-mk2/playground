@@ -1,22 +1,16 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import type {
-  ZhenShaDebugApiWithSettlement,
-  ZhenShaDebugStateWithSettlement,
-} from '../../src/games/zhen-sha/zhen-sha-view';
 import { expect, test } from './fixtures';
+import {
+  expectSettlementNotOccluded,
+  openDebugGame,
+  playFixedLoss,
+  playFixedWin,
+  readState,
+  type ZhenShaDebugApiWithSettlement,
+} from './zhen-sha-helpers';
 
 test.use({ viewport: { width: 320, height: 640 } });
-
-async function openDebugGame(page: Page): Promise<void> {
-  await page.goto('/#/games/zhen-sha?debug=1');
-  await expect(page.getByTestId('zhen-sha-game')).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as { __playground?: ZhenShaDebugApiWithSettlement }).__playground?.gameId ?? null),
-    )
-    .toBe('zhen-sha');
-}
 
 /**
  * Count every window.fetch / XMLHttpRequest call. Installed before navigation so
@@ -49,114 +43,7 @@ async function installNetworkProbe(page: Page): Promise<void> {
   });
 }
 
-async function readState(page: Page): Promise<ZhenShaDebugStateWithSettlement> {
-  return page.evaluate(() => {
-    const api = (window as unknown as { __playground?: ZhenShaDebugApiWithSettlement }).__playground;
-    if (api?.gameId !== 'zhen-sha') {
-      throw new Error('Playwright zhen-sha debug API is not available');
-    }
-    return api.getState();
-  });
-}
-
-/** Fixed input sequence: three perfect parries at ticks 180 / 360 / 540, then
- * charge + strike inside the break. Every tap lands exactly on its impact tick,
- * so the snapshot depends only on the tick schedule, never on frame pacing. */
-async function playFixedWin(page: Page): Promise<ZhenShaDebugStateWithSettlement> {
-  return page.evaluate(() => {
-    const api = (window as unknown as { __playground?: ZhenShaDebugApiWithSettlement }).__playground;
-    if (api?.gameId !== 'zhen-sha') {
-      throw new Error('Playwright zhen-sha debug API is not available');
-    }
-    api.step(180);
-    api.input('block');
-    api.step(1);
-    api.step(179);
-    api.input('block');
-    api.step(1);
-    api.step(179);
-    api.input('block');
-    api.step(1);
-    api.input('charge');
-    api.step(1);
-    api.input('strike');
-    api.step(1);
-    return api.getState();
-  });
-}
-
-/** Fixed loss: never tap. The third unparried move ends the duel at tick 595. */
-async function playFixedLoss(page: Page): Promise<ZhenShaDebugStateWithSettlement> {
-  return page.evaluate(() => {
-    const api = (window as unknown as { __playground?: ZhenShaDebugApiWithSettlement }).__playground;
-    if (api?.gameId !== 'zhen-sha') {
-      throw new Error('Playwright zhen-sha debug API is not available');
-    }
-    api.step(600);
-    return api.getState();
-  });
-}
-
 const WIN_EVENT_STEPS = [180, 360, 540, 540, 542, 542] as const;
-
-async function expectSettlementNotOccluded(page: Page): Promise<void> {
-  // Bounding boxes alone cannot prove the result is readable: the fixed layer
-  // used to live inside the stage's stacking context, so the sticky site header
-  // still painted over the top of the card even though every rect was inside
-  // the viewport. Hit-test the content instead and require the visible element
-  // to belong to the settlement.
-  const occlusion = await page.evaluate(() => {
-    const header = document.querySelector('.site-header') as HTMLElement;
-    const ids = [
-      'overlay-kicker',
-      'overlay-title',
-      'settlement-canvas',
-      'settlement-perfects',
-      'settlement-elapsed',
-      'settlement-slashes',
-      'settlement-boss',
-      'overlay-restart',
-      'overlay-save-seal',
-      'overlay-lobby',
-    ] as const;
-    const samples = ids.flatMap((testId) => {
-      const element = document.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
-      const rect = element.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      return [
-        { testId, x, y: rect.top + 1 },
-        { testId, x, y: rect.top + rect.height / 2 },
-      ];
-    });
-    return {
-      headerBottom: header.getBoundingClientRect().bottom,
-      samples: samples.map(({ testId, x, y }) => {
-        const hit = document.elementFromPoint(x, y) as HTMLElement | null;
-        return {
-          testId,
-          x: Math.round(x),
-          y: Math.round(y),
-          hitTestId: hit?.dataset.testid ?? null,
-          insideSettlement: Boolean(hit?.closest('[data-testid="settlement"]')),
-        };
-      }),
-    };
-  });
-
-  // At least one sample must sit in the header band; otherwise this case could
-  // silently stop covering the occlusion it is meant to catch.
-  expect(
-    occlusion.samples.filter((sample) => sample.y < occlusion.headerBottom).length,
-    'samples must exercise the header band',
-  ).toBeGreaterThan(0);
-  for (const sample of occlusion.samples) {
-    expect(
-      sample.insideSettlement,
-      `${sample.testId} at (${sample.x}, ${sample.y}) is covered by ` +
-        `"${sample.hitTestId ?? 'unknown'}" instead of the settlement`,
-    ).toBe(true);
-  }
-}
 
 /**
  * 320x640 is the documented minimum viewport. The stage may extend past the
