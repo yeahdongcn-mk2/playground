@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -42,6 +42,25 @@ function commandRow(command: string): string {
     throw new Error(`README.md 的命令表缺少 ${command}`);
   }
   return row;
+}
+
+/** Relative Markdown link targets in a chunk of README text. */
+function localLinkTargets(markdown: string): string[] {
+  const targets: string[] = [];
+  for (const match of markdown.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const target = match[1];
+    if (target === undefined || target === '') {
+      continue;
+    }
+    if (target.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(target)) {
+      continue;
+    }
+    const [path] = target.split('#');
+    if (path !== undefined && path !== '') {
+      targets.push(path);
+    }
+  }
+  return targets;
 }
 
 describe('README online Minesweeper documentation', () => {
@@ -105,10 +124,32 @@ describe('README online Minesweeper documentation', () => {
     }
   });
 
-  it('links the series design contract and the evidence index', () => {
+  it('links the series design contract and only files that exist', () => {
     expect(online).toContain('docs/minesweeper-online-design.md');
     expect(online).toContain('design:series');
-    expect(online).toContain('evidence/plan-555/README.md');
+
+    const localLinks = localLinkTargets(online);
+    expect(localLinks, '「联机扫雷」小节应至少有一个仓库内链接').not.toHaveLength(0);
+    for (const link of localLinks) {
+      expect(existsSync(join(ROOT, link)), `README「联机扫雷」链接目标不存在：${link}`).toBe(true);
+    }
+  });
+
+  it('describes invite links as prefilling the room id, not joining on open', () => {
+    expect(online).toContain('房间号已预填');
+    expect(online).toContain('填入昵称');
+    expect(online).toContain('「加入房间」');
+    expect(online).not.toContain('打开链接即');
+    expect(online).not.toContain('即按房间号加入');
+  });
+
+  it('documents the demo build as happening only when dist/ is missing', () => {
+    expect(online).toContain('`dist/` 不存在时');
+    expect(online).toContain('已有 `dist/` 时直接复用');
+    const demoRow = commandRow('npm run demo');
+    expect(demoRow).toContain('`dist/` 不存在时');
+    expect(online).not.toContain('：先构建');
+    expect(demoRow).not.toContain('构建后同时启动');
   });
 
   it('records the known limits', () => {
