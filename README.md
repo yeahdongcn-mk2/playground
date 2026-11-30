@@ -479,7 +479,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/tetris.mobile.webkit.spec.ts`：俄罗斯方块手机端的触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，复用 `tests/e2e/tetris-mobile-cases.ts`。
   - `tests/e2e/2048.mobile.webkit.spec.ts`：2048 手机端从 READY 遮罩滑动开始、合并计分与无横向溢出，复用 `tests/e2e/2048-mobile-cases.ts`；触摸滑动由跨引擎指针事件 helper 注入。
   - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入。
-  - `tests/e2e/zhen-sha.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放。
+  - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [docs/screenshots/README.md](docs/screenshots/README.md)，Chromium 模式无回归。
 
 ```bash

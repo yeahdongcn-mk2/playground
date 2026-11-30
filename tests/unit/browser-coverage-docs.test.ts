@@ -249,7 +249,7 @@ describe('browser coverage documentation', () => {
       'minesweeper.webkit.spec.ts',
       'snake.mobile.webkit.spec.ts',
       'tetris.mobile.webkit.spec.ts',
-      'zhen-sha.webkit.spec.ts',
+      'zhen-sha.mobile.webkit.spec.ts',
     ]);
 
     // Every WebKit entry runs on mobile-webkit, while the Chromium mobile /
