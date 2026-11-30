@@ -888,6 +888,208 @@ describe('online room creation and joining', () => {
   });
 });
 
+describe('online room one live seat per connection', () => {
+  it('rejects a second create from a connection that already holds a live seat', () => {
+    const manager = makeManager();
+    const created = createRoom(manager);
+    const before = snapshot(manager, created.roomId);
+    const host = connection(created.hostToken);
+
+    const failure = expectError(
+      manager.create(
+        host,
+        createMessage({ requestId: 'req_second_create', displayName: 'Ada again' }),
+      ),
+      'bad-request',
+    );
+    expect(failure.error.requestId).toBe('req_second_create');
+    expect(failure.error.roomId).toBeNull();
+    expect(manager.roomCount).toBe(1);
+    expect(manager.getRoom(created.roomId)).toEqual(before);
+
+    // The rejected create must not have disturbed the original seat: it still
+    // answers lifecycle commands and can leave its room normally.
+    expectOk(manager.ready(host, readyMessage(created.roomId, true)), [created.hostToken]);
+    expectOk(manager.leave(host, leaveMessage(created.roomId)), [created.hostToken]);
+    expect(manager.getRoom(created.roomId)).toBeUndefined();
+    expect(manager.roomCount).toBe(0);
+  });
+
+  it('rejects joining another room from a connection that already holds a live seat', () => {
+    const manager = makeManager();
+    const first = createRoom(manager);
+    const second = createRoom(manager);
+    const firstBefore = snapshot(manager, first.roomId);
+    const secondBefore = snapshot(manager, second.roomId);
+    const bound = connection(first.hostToken);
+
+    const withoutToken = expectError(
+      manager.join(
+        bound,
+        joinMessage(second.roomId, { requestId: 'req_cross_room_without_token' }),
+      ),
+      'bad-request',
+    );
+    expect(withoutToken.error.requestId).toBe('req_cross_room_without_token');
+    expect(withoutToken.error.roomId).toBe(second.roomId);
+    expect(manager.getRoom(first.roomId)).toEqual(firstBefore);
+    expect(manager.getRoom(second.roomId)).toEqual(secondBefore);
+
+    const withToken = expectError(
+      manager.join(
+        bound,
+        joinMessage(second.roomId, {
+          requestId: 'req_cross_room_with_token',
+          playerToken: second.hostToken,
+        }),
+      ),
+      'bad-request',
+    );
+    expect(withToken.error.requestId).toBe('req_cross_room_with_token');
+    expect(manager.getRoom(first.roomId)).toEqual(firstBefore);
+    expect(manager.getRoom(second.roomId)).toEqual(secondBefore);
+    expect(manager.roomCount).toBe(2);
+  });
+
+  it('rejects swapping a bound seat onto the other seat of the same room', () => {
+    const manager = makeManager();
+    const created = createRoom(manager);
+    const joined = joinRoom(manager, created.roomId);
+    const before = snapshot(manager, created.roomId);
+    const host = connection(created.hostToken);
+
+    const failure = expectError(
+      manager.join(
+        host,
+        joinMessage(created.roomId, {
+          requestId: 'req_swap_seat',
+          playerToken: joined.guestToken,
+          displayName: 'Host as guest',
+        }),
+      ),
+      'bad-request',
+    );
+    expect(failure.error.requestId).toBe('req_swap_seat');
+    expect(failure.error.roomId).toBe(created.roomId);
+    expect(manager.getRoom(created.roomId)).toEqual(before);
+  });
+
+  it('counts a finished-room seat as live until its window is cleaned up', () => {
+    const room = playingRoom();
+    const { guestId } = seatIds(room.manager, room.roomId);
+    expectOk(room.manager.forfeit(room.roomId, room.match.matchId, guestId));
+    const finished = snapshot(room.manager, room.roomId);
+    expect(finished.state).toBe('finished');
+    const finishedHost = connection(room.hostToken);
+
+    // The finished room retains its seats until #528's cleanup window closes,
+    // so the bound host cannot already start over in a new room.
+    expectError(
+      room.manager.create(
+        finishedHost,
+        createMessage({ requestId: 'req_finished_create', displayName: 'Ada again' }),
+      ),
+      'bad-request',
+    );
+    const other = createRoom(room.manager);
+    const otherBefore = snapshot(room.manager, other.roomId);
+    expectError(
+      room.manager.join(
+        finishedHost,
+        joinMessage(other.roomId, { requestId: 'req_finished_join' }),
+      ),
+      'bad-request',
+    );
+    expect(room.manager.getRoom(room.roomId)).toEqual(finished);
+    expect(room.manager.getRoom(other.roomId)).toEqual(otherBefore);
+  });
+
+  it('keeps the same-room same-token join on the resume path', () => {
+    const manager = makeManager();
+    const created = createRoom(manager);
+    const before = snapshot(manager, created.roomId);
+    const host = connection(created.hostToken);
+
+    // The transport may call join again with no message token after binding
+    // the seat on create; that is the retried/duplicate resume, not a rebind.
+    const implicit = expectOk(
+      manager.join(host, joinMessage(created.roomId, { requestId: 'req_resume_implicit' })),
+      [created.hostToken],
+    );
+    expect(implicit.boundToken).toBe(created.hostToken);
+    expect(implicit.deliveries.map((delivery) => delivery.message.type)).toEqual([
+      'room_state',
+    ]);
+    expect(manager.getRoom(created.roomId)).toEqual(before);
+
+    const explicit = expectOk(
+      manager.join(
+        host,
+        joinMessage(created.roomId, {
+          requestId: 'req_resume_explicit',
+          playerToken: created.hostToken,
+        }),
+      ),
+      [created.hostToken],
+    );
+    expect(explicit.boundToken).toBe(created.hostToken);
+    expect(manager.getRoom(created.roomId)).toEqual(before);
+  });
+
+  it('lets a stale token create a new room after its join-timeout dissolve', () => {
+    let now = NOW;
+    const manager = createRoomManager({ now: () => now });
+    const created = createRoom(manager);
+    const stale = connection(created.hostToken);
+
+    now += JOIN_TIMEOUT_MS;
+    expectOk(manager.timeout(created.roomId, 'join'));
+    expect(manager.getRoom(created.roomId)).toBeUndefined();
+    expect(manager.roomCount).toBe(0);
+
+    // The dissolved room released the seat, so the old token no longer blocks
+    // the connection; create issues a fresh token and room.
+    const recreated = expectOk(
+      manager.create(stale, createMessage({ requestId: 'req_recreate', displayName: 'Ada' })),
+    );
+    expect(recreated.boundToken).toBeDefined();
+    expect(recreated.boundToken).not.toBe(created.hostToken);
+    expect(manager.roomCount).toBe(1);
+    const room = roomStateOf(recreated);
+    expect(room.players).toHaveLength(1);
+    expect(room.players[0]?.presence).toBe('online');
+  });
+
+  it('lets a token released by guest grace expiry create a new room', () => {
+    let now = NOW;
+    const manager = createRoomManager({ now: () => now });
+    const created = createRoom(manager);
+    const joined = joinRoom(manager, created.roomId);
+
+    // Grace expiry removes the guest seat, leaving its old token stale even
+    // though the connection still carries the binding.
+    expectOk(manager.setPresence(joined.guestToken, 'offline'), [
+      created.hostToken,
+      joined.guestToken,
+    ]);
+    now += RECONNECT_GRACE_MS;
+    expectOk(manager.graceExpired(joined.guestToken), [created.hostToken]);
+    expect(manager.getRoom(created.roomId)?.seats).toHaveLength(1);
+
+    const stale = connection(joined.guestToken);
+    const recreated = expectOk(
+      manager.create(
+        stale,
+        createMessage({ requestId: 'req_stale_grace_create', displayName: 'Grace' }),
+      ),
+    );
+    expect(recreated.boundToken).toBeDefined();
+    expect(recreated.boundToken).not.toBe(joined.guestToken);
+    expect(manager.roomCount).toBe(2);
+    expect(roomStateOf(recreated).players).toHaveLength(1);
+  });
+});
+
 describe('online room readiness and start', () => {
   it('moves waiting → ready when both seats are ready and back on unready', () => {
     const manager = makeManager();
