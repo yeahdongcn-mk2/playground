@@ -330,7 +330,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
   }
 
   /** `idle → waiting`: validate the request, assign a room and seat the host. */
-  create(_connection: RoomConnection, message: CreateMessage): RoomCommandResult {
+  create(connection: RoomConnection, message: CreateMessage): RoomCommandResult {
     // The transport validates the wire version with the #482 validator; a
     // direct mismatch folds into bad-request because RoomErrorCode has no
     // unsupported-version member.
@@ -347,6 +347,16 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
 
     const displayName = normalizeDisplayName(message.displayName);
     if (displayName === null) {
+      return reject('bad-request', { requestId: message.requestId });
+    }
+
+    // One connection may hold at most one live seat. Without this guard a
+    // second create would bind a new token, unbind the old one and strand the
+    // original seat online until a room deadline resolves it. A token whose
+    // room dissolved or whose seat was released by grace expiry is stale, so
+    // `findEntryByToken` does not find it and does not block the create.
+    const connectionToken = connection.playerToken;
+    if (connectionToken !== null && this.findEntryByToken(connectionToken) !== null) {
       return reject('bad-request', { requestId: message.requestId });
     }
 
@@ -408,7 +418,28 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
 
     // A reconnect may have no message token yet; the transport can already
     // have bound the seat token to this connection (duplicate/retried join).
-    const messageToken = message.playerToken === '' ? null : message.playerToken;
+    const messageToken =
+      message.playerToken === undefined || message.playerToken === ''
+        ? null
+        : message.playerToken;
+
+    // One connection may hold at most one live seat: refuse a join that would
+    // move it to another room or bind a different token in this room. A
+    // same-room join with the bound token (or no token) is the existing resume
+    // path below; a stale bound token is not a live seat either, so this guard
+    // does not fire and the existing resume path still applies.
+    const bound = connection.playerToken === null
+      ? null
+      : this.findEntryByToken(connection.playerToken);
+    if (bound !== null) {
+      const targetsAnotherRoom = bound.entry.record.roomId !== message.roomId;
+      const bindsDifferentToken =
+        messageToken !== null && messageToken !== connection.playerToken;
+      if (targetsAnotherRoom || bindsDifferentToken) {
+        return reject('bad-request', { requestId: message.requestId, roomId: room.roomId }, room);
+      }
+    }
+
     const resumeToken = messageToken ?? connection.playerToken;
     if (resumeToken !== null) {
       const seat = findSeatByToken(room, resumeToken);

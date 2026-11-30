@@ -5,6 +5,7 @@ import {
   DEFAULT_ROOM_SERVER_PORT,
   HEARTBEAT_INTERVAL_MS,
   JOIN_TIMEOUT_MS,
+  RECONNECT_GRACE_MS,
   TURN_TIMEOUT_MS,
 } from '../../server/room/contracts';
 import {
@@ -951,6 +952,122 @@ describe('entry presence and deadline wiring', () => {
     expect(manager.getRoom(roomId)?.state).toBe('finished');
     expect(host.received.filter((message) => message.type === 'timeout')).toHaveLength(1);
     expect(host.received.filter((message) => message.type === 'end')).toHaveLength(1);
+  });
+
+  it('rejects a second seat from one bound connection and still dissolves its first room on grace', async () => {
+    const clock = new EntryClock(START);
+    const manager = createRoomManager({
+      now: () => clock.now(),
+      createSeed: () => 7,
+    });
+    const server = await startEntryServer({ clock, manager });
+
+    const host = await EntryClient.connect(server.port);
+    entryClients.push(host);
+    host.send(entryCreateMessage());
+    const created = (await waitForEntryMessage(
+      host,
+      'room_state',
+      (message) => message.type === 'room_state' && message.players.length === 1,
+      'first created room_state',
+    )) as RoomStateMessage;
+    const hostToken = requiredToken(created);
+
+    // A second real socket hosts another room, so the first connection has a
+    // live target it must not be able to switch to.
+    const other = await EntryClient.connect(server.port);
+    entryClients.push(other);
+    other.send(entryCreateMessage());
+    const otherRoom = (await waitForEntryMessage(
+      other,
+      'room_state',
+      (message) => message.type === 'room_state' && message.players.length === 1,
+      'second created room_state',
+    )) as RoomStateMessage;
+    const otherToken = requiredToken(otherRoom);
+    expect(otherRoom.roomId).not.toBe(created.roomId);
+
+    const firstRoom = manager.getRoom(created.roomId);
+    const secondRoomBefore = manager.getRoom(otherRoom.roomId);
+    if (firstRoom === undefined || secondRoomBefore === undefined) {
+      throw new Error('a created room is missing from the real manager');
+    }
+    const firstBefore = structuredClone(firstRoom);
+    const otherBefore = structuredClone(secondRoomBefore);
+    const rejectionsFrom = host.received.length;
+
+    host.send({ ...entryCreateMessage(), requestId: 'req-second-create' });
+    const secondCreate = await waitForEntryMessage(
+      host,
+      'error',
+      (message) => message.type === 'error' && message.requestId === 'req-second-create',
+      'rejected second create',
+      rejectionsFrom,
+    );
+    expect(secondCreate).toMatchObject({
+      type: 'error',
+      code: 'bad-request',
+      requestId: 'req-second-create',
+    });
+
+    host.send(entryJoinMessage(otherRoom.roomId));
+    const crossRoomJoin = await waitForEntryMessage(
+      host,
+      'error',
+      (message) => message.type === 'error' && message.requestId === 'req-join',
+      'rejected cross-room join',
+      rejectionsFrom,
+    );
+    expect(crossRoomJoin).toMatchObject({
+      type: 'error',
+      code: 'bad-request',
+      requestId: 'req-join',
+      roomId: otherRoom.roomId,
+    });
+
+    // Neither rejected command rebound the connection or moved either room:
+    // the first seat keeps its token and stays online in its own room.
+    expect(manager.getRoom(created.roomId)).toEqual(firstBefore);
+    expect(manager.getRoom(otherRoom.roomId)).toEqual(otherBefore);
+    expect(manager.getRoom(created.roomId)?.seats).toHaveLength(1);
+    expect(manager.getRoom(created.roomId)?.seats[0]?.playerToken).toBe(hostToken);
+    expect(manager.getRoom(created.roomId)?.seats[0]?.presence).toBe('online');
+    expect(manager.getRoom(otherRoom.roomId)?.seats).toHaveLength(1);
+    expect(manager.getRoom(otherRoom.roomId)?.seats[0]?.playerToken).toBe(otherToken);
+
+    // Closing the bound socket opens the grace window for the first seat. The
+    // closed socket can no longer receive frames, and the first room has no
+    // other seat to observe them, so the manager's presence is the evidence.
+    host.terminate();
+    await vi.waitFor(
+      () => {
+        const seat = manager.getRoom(created.roomId)?.seats[0];
+        if (seat?.presence !== 'offline') {
+          throw new Error('the closed host socket did not mark its seat offline');
+        }
+      },
+      { interval: 5, timeout: 2_000 },
+    );
+
+    // The other socket answers heartbeats while the clock advances, so only
+    // the closed seat's grace window runs out. The first room dissolves as
+    // designed instead of leaving a seat online on a dead connection.
+    const graceDeadline = clock.now() + RECONNECT_GRACE_MS;
+    while (clock.now() < graceDeadline) {
+      await advanceHeartbeat(clock, [other]);
+    }
+    await vi.waitFor(
+      () => {
+        if (manager.getRoom(created.roomId) !== undefined) {
+          throw new Error('the grace-expired host room did not dissolve');
+        }
+      },
+      { interval: 5, timeout: 2_000 },
+    );
+    expect(manager.roomCount).toBe(1);
+    const survived = manager.getRoom(otherRoom.roomId);
+    expect(survived?.seats).toHaveLength(1);
+    expect(survived?.seats[0]?.presence).toBe('online');
   });
 
   it('lets the existing join window expire through the production entry', async () => {
