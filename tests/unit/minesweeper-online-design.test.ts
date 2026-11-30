@@ -737,6 +737,19 @@ describe('minesweeper online sync and adjudication protocol', () => {
         required: series.roomStateSeries.required,
       });
     }
+
+    // 4.1 owns the server-authoritative choice: it must present the room
+    // service as a new unit, not as a conflict with a "pure static" status.
+    const protocolSelectionSection = sectionBetween(
+      '### 4.1 选型',
+      '### 4.2 棋盘与可见性',
+    );
+    // No claim that pure-static deployment is still the current status,
+    // including the retired sentence "这与「纯静态部署」的现状冲突".
+    expect(protocolSelectionSection).not.toContain('「纯静态部署」的现状');
+    expect(protocolSelectionSection).toContain(
+      '服务端权威的代价是必须新增房间服务，因此第 6 节单独说明承载方式。',
+    );
   });
 
   it('locks deterministic seed and first-click safety', () => {
@@ -1085,6 +1098,38 @@ describe('minesweeper online hosting selection design', () => {
     for (const trigger of hosting.reevaluateWhen) {
       expect(trigger.trim().length).toBeGreaterThan(0);
     }
+
+    // The `design:hosting` and `design:implementation-plan` JSON blocks are
+    // frozen records and still describe the pre-registration state, so these
+    // assertions stay inside the prose sections that own the current claim.
+    const hostingSections = {
+      '6.2 comparison': sectionBetween('### 6.2 对比', '### 6.3 选型与理由'),
+      '6.3 choice': sectionBetween('### 6.3 选型与理由', '### 6.4 演进路径'),
+      '6.5 constraints': sectionBetween(
+        '### 6.5 部署约束（仅设计约束，不在本子任务实现）',
+        '### 6.6 契约 JSON',
+      ),
+    };
+    for (const [label, section] of Object.entries(hostingSections)) {
+      // The retired claims call online play a non-goal / current constraint;
+      // frozen JSON with the old text is excluded by sectionBetween.
+      expect(section, label).not.toContain('非目标');
+      expect(section, label).not.toContain('现状约束');
+      expect(section, label).toContain('docs/tech-stack-decision.md');
+      expect(section, label).toContain('docs/framework.md');
+      expect(section, label).toContain(
+        '已登记：联机由独立房间服务承载，默认发布物仍是静态 `dist`',
+      );
+    }
+
+    // The frozen `design:hosting` JSON must not override the registration
+    // status recorded by the prose.
+    const hostingContractIntro = sectionBetween(
+      '### 6.6 契约 JSON',
+      '<!-- design:hosting -->',
+    );
+    expect(hostingContractIntro).toContain('冻结记录');
+    expect(hostingContractIntro).toContain('当前登记状态以 6.2、6.3、6.5 正文为准');
   });
 });
 
