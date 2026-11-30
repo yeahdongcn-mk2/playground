@@ -30,15 +30,19 @@ import {
   type TokenStore,
   type Unsubscribe,
 } from '../../src/games/minesweeper/online/client/contracts';
+import { createRoomClientStore } from '../../src/games/minesweeper/online/client/store';
 import type {
+  ActionResultMessage,
   ActionKind,
   ClientToServerMessage,
+  EndMessage,
   ErrorMessage,
   PlayerView,
   RedactedCell,
   RoomState,
   RoomStateMessage,
   ServerToClientMessage,
+  SnapshotMessage,
 } from '../../src/games/minesweeper/online/types';
 
 // ---------------------------------------------------------------------------
@@ -261,8 +265,8 @@ interface FakeStore extends RoomClientStore {
 }
 
 /**
- * Store seam fake. It intentionally contains no reducer: it shows that the
- * interface is implementable, while the real reducer is a later task.
+ * Store seam fake. It contains no reducer: it shows that the interface stays
+ * implementable independently of the real store exercised below.
  */
 function createFakeStore(initial: RoomClientState): FakeStore {
   let state = initial;
@@ -656,5 +660,231 @@ describe('online client injection seams', () => {
     expect(selfIdIsPublicString).toBe(true);
     expect(connectionStatusIsNotRoomState).toBe(true);
     expect(phaseMatchesWireRoomState).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Shared-seq merge contract
+// ---------------------------------------------------------------------------
+
+const MATCH_ID = 'match_contract_seq';
+const PLAYING_SEQ = 4;
+
+const CONTRACT_BOARD: readonly (readonly RedactedCell[])[] = [
+  [{ row: 0, col: 0, revealed: false, flagged: false, adjacentMines: 0 }],
+];
+
+function makePlayingRoom(overrides: Partial<RoomStateMessage> = {}): RoomStateMessage {
+  return makeRoom({
+    seq: PLAYING_SEQ,
+    state: 'playing',
+    matchId: MATCH_ID,
+    turnPlayerId: HOST.playerId,
+    deadlineAt: 1_700_000_300_000,
+    ...overrides,
+  });
+}
+
+function makeContractSnapshot(overrides: Partial<SnapshotMessage> = {}): SnapshotMessage {
+  return {
+    type: 'snapshot',
+    roomId: ROOM.roomId,
+    matchId: MATCH_ID,
+    seq: PLAYING_SEQ,
+    turnPlayerId: HOST.playerId,
+    turnId: 1,
+    deadlineAt: 1_700_000_300_000,
+    matchDeadlineAt: 1_700_000_900_000,
+    seedHash: 'seed-hash',
+    engineStatus: 'playing',
+    mineCount: 1,
+    remainingMines: 1,
+    revealedSafeCount: 0,
+    elapsedMs: 0,
+    board: CONTRACT_BOARD,
+    ...overrides,
+  };
+}
+
+function makeContractActionResult(
+  overrides: Partial<ActionResultMessage> = {},
+): ActionResultMessage {
+  return {
+    type: 'action_result',
+    roomId: ROOM.roomId,
+    matchId: MATCH_ID,
+    actionId: 'action_contract_1',
+    seq: PLAYING_SEQ,
+    turnId: 2,
+    accepted: true,
+    reason: null,
+    revealedCells: [{ row: 0, col: 0 }],
+    flaggedCell: null,
+    turnPlayerId: HOST.playerId,
+    deadlineAt: 1_700_000_300_000,
+    ...overrides,
+  };
+}
+
+function makeContractEnd(overrides: Partial<EndMessage> = {}): EndMessage {
+  return {
+    type: 'end',
+    roomId: ROOM.roomId,
+    seq: PLAYING_SEQ,
+    matchId: MATCH_ID,
+    reason: 'mine-hit',
+    winnerId: HOST.playerId,
+    loserId: GUEST.playerId,
+    finalSnapshot: [
+      [{ row: 0, col: 0, mine: true, revealed: false, flagged: false, adjacentMines: 0 }],
+    ],
+    seed: 20_261_130,
+    stats: { turnCount: 1, revealedSafeCount: 0, flagsPlaced: 0, durationMs: 1_000 },
+    ...overrides,
+  };
+}
+
+function createContractStore(): RoomClientStore {
+  return createRoomClientStore({ session: SESSION, transport: createFakeTransport() });
+}
+
+/**
+ * Locks the unified rule documented on `RoomClientState` and
+ * `RoomClientStore.applyServerMessage`: `seq < lastSeq` is dropped, while
+ * `seq == lastSeq` merges by facet so several facets of one state change are
+ * all applied. The deliberate same-seq `snapshot` replay after `stale-state`
+ * is the one exception to duplicate-facet dropping and is covered below.
+ */
+describe('online client shared-seq merge contract', () => {
+  it('applies room_state and snapshot that share one seq', () => {
+    const store = createContractStore();
+    const seen: RoomClientState[] = [];
+    store.subscribe((next) => seen.push(next));
+
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+
+    const state = store.getState();
+    expect(seen).toHaveLength(2);
+    expect(state.lastSeq).toBe(PLAYING_SEQ);
+    expect(state.phase).toBe('playing');
+    expect(state.room?.state).toBe('playing');
+    expect(state.snapshot?.seq).toBe(PLAYING_SEQ);
+  });
+
+  it('applies action_result, snapshot, end and room_state that share one seq', () => {
+    const store = createContractStore();
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+    const seen: RoomClientState[] = [];
+    store.subscribe((next) => seen.push(next));
+
+    store.applyServerMessage(makeContractActionResult({ seq: PLAYING_SEQ + 1 }));
+    store.applyServerMessage(
+      makeContractSnapshot({ seq: PLAYING_SEQ + 1, engineStatus: 'lost' }),
+    );
+    store.applyServerMessage(makeContractEnd({ seq: PLAYING_SEQ + 1 }));
+    store.applyServerMessage(
+      makePlayingRoom({ seq: PLAYING_SEQ + 1, state: 'finished', turnPlayerId: null }),
+    );
+
+    const state = store.getState();
+    expect(seen).toHaveLength(4);
+    expect(state.lastSeq).toBe(PLAYING_SEQ + 1);
+    expect(state.phase).toBe('finished');
+    expect(state.end?.seq).toBe(PLAYING_SEQ + 1);
+    expect(state.snapshot?.seq).toBe(PLAYING_SEQ + 1);
+    expect(state.room?.state).toBe('finished');
+
+    // A retried action_result or end facet at the applied seq is still a
+    // duplicate; neither may notify or replace the state.
+    const terminalState = store.getState();
+    store.applyServerMessage(
+      makeContractActionResult({ seq: PLAYING_SEQ + 1, actionId: 'action_contract_retry' }),
+    );
+    store.applyServerMessage(makeContractEnd({ seq: PLAYING_SEQ + 1 }));
+    expect(seen).toHaveLength(4);
+    expect(store.getState()).toBe(terminalState);
+  });
+
+  it('drops a repeated facet at the applied seq without notifying', () => {
+    const store = createContractStore();
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+    const before = store.getState();
+    const seen: RoomClientState[] = [];
+    store.subscribe((next) => seen.push(next));
+
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+
+    expect(seen).toEqual([]);
+    expect(store.getState()).toBe(before);
+    expect(store.getState().lastSeq).toBe(PLAYING_SEQ);
+  });
+
+  it('drops a message older than the applied seq', () => {
+    const store = createContractStore();
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ + 1 }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ + 1 }));
+    const before = store.getState();
+    const seen: RoomClientState[] = [];
+    store.subscribe((next) => seen.push(next));
+
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractActionResult({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractEnd({ seq: PLAYING_SEQ }));
+
+    expect(seen).toEqual([]);
+    expect(store.getState()).toBe(before);
+    expect(store.getState().lastSeq).toBe(PLAYING_SEQ + 1);
+  });
+
+  it('merges a same-seq room_state presence change', () => {
+    const store = createContractStore();
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+    const seen: RoomClientState[] = [];
+    store.subscribe((next) => seen.push(next));
+
+    store.applyServerMessage(
+      makePlayingRoom({
+        seq: PLAYING_SEQ,
+        players: [{ ...HOST, presence: 'reconnecting' }, GUEST],
+      }),
+    );
+
+    const state = store.getState();
+    expect(seen).toHaveLength(1);
+    expect(state.lastSeq).toBe(PLAYING_SEQ);
+    expect(state.room?.players[0]?.presence).toBe('reconnecting');
+    expect(state.snapshot?.seq).toBe(PLAYING_SEQ);
+  });
+
+  it('re-admits a same-seq snapshot replay that clears a stale-state hint', () => {
+    const store = createContractStore();
+    store.applyServerMessage(makePlayingRoom({ seq: PLAYING_SEQ }));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+    store.applyServerMessage({
+      type: 'error',
+      requestId: 'req_stale_resync',
+      roomId: ROOM.roomId,
+      code: 'stale-state',
+      message: 'stale seq; resync required',
+      retryable: true,
+      currentSeq: null,
+    });
+    expect(store.getState().error?.code).toBe('stale-state');
+
+    const seen: RoomClientState[] = [];
+    store.subscribe((next) => seen.push(next));
+    store.applyServerMessage(makeContractSnapshot({ seq: PLAYING_SEQ }));
+
+    const state = store.getState();
+    expect(seen).toHaveLength(1);
+    expect(state.lastSeq).toBe(PLAYING_SEQ);
+    expect(state.error).toBeNull();
+    expect(state.snapshot?.seq).toBe(PLAYING_SEQ);
   });
 });
