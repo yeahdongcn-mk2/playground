@@ -10,23 +10,25 @@
  * Sequence rules, from `design:protocol` and `design:reconnect`:
  *
  * - `room_state`, `snapshot`, `action_result`, `end`, `timeout` and
- *   `room_closed` are ordered by their server `seq`. A message older than
- *   `lastSeq` is dropped.
- * - One state change can publish several facets with the same `seq`
+ *   `room_closed` are ordered by their server `seq`. A message with
+ *   `seq < lastSeq` is dropped.
+ * - At `seq == lastSeq` messages merge by facet: a facet already applied at
+ *   that `seq` is dropped, except the resync `snapshot` replayed to clear a
+ *   `stale-state` hint; `room_state` may still merge a presence change. One
+ *   state change can publish several facets with the same `seq`
  *   (`room_state` + `snapshot` on start, `action_result` + `snapshot` +
- *   `end` + `room_state` on a terminal action), so a same-`seq` message is
- *   merged once per message type instead of being dropped wholesale.
+ *   `end` + `room_state` on a terminal action), so a same-`seq` broadcast is
+ *   never dropped wholesale.
  * - Presence changes do not advance `seq`, so a repeated `room_state` at the
- *   applied `seq` is merged when its room data actually changed. The coarse
- *   "not newer than lastSeq" wording in `contracts.ts` is about duplicate
- *   state changes, not about dropping the other same-seq facets below.
+ *   applied `seq` is merged when its room data actually changed.
  * - Terminal errors (`unsupported-version`, `room-not-found`,
  *   `session-replaced`) survive an authoritative message; a late queued
  *   broadcast must not hide that the seat is gone.
  * - `error` is not sequence-gated. Its `currentSeq` aligns `lastSeq` so the
  *   resync `room_state`/`snapshot` at that seq can replace the whole view,
  *   and the store never replays an unconfirmed action. `stale-state` is only
- *   a "wait for the server resync" hint.
+ *   a "wait for the server resync" hint; at the already-applied seq it also
+ *   admits the same-seq `snapshot` replay that clears it.
  * - Reconnect recovery is `snapshot-at-current-seq`: the server's current
  *   `room_state` and `snapshot` replace the room and board wholesale; nothing
  *   from the pre-disconnect sequence is merged back in.

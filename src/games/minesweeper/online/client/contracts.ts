@@ -152,17 +152,28 @@ export interface RoomClientError {
  * Everything the room view needs to render one frame.
  *
  * The store owns this value and replaces it atomically; listeners only ever
- * see a frozen snapshot. `lastSeq` is the highest server `seq` already applied,
- * so older or duplicated broadcasts can be dropped. `end`, `snapshot` and
- * `room` are the raw server payloads: the redacted board in `snapshot` never
- * contains hidden mines, and only `end` may reveal them.
+ * see a frozen snapshot. `lastSeq` is the highest server `seq` already applied:
+ * a message with `seq < lastSeq` is dropped, while a message with
+ * `seq == lastSeq` is merged by facet, so a facet already applied at that
+ * `seq` is dropped but `room_state` may still merge a presence change. The one
+ * deliberate exception is a resync `snapshot` replayed at the applied `seq`
+ * after a `stale-state` hint, which is admitted so the hint can clear. One
+ * state change can publish several facets with the same `seq` (`room_state` +
+ * `snapshot` on start, `action_result` + `snapshot` + `end` + `room_state` on
+ * a terminal action), so a same-`seq` broadcast is never dropped wholesale.
+ * `end`, `snapshot` and `room` are the raw server payloads: the redacted board
+ * in `snapshot` never contains hidden mines, and only `end` may reveal them.
  */
 export interface RoomClientState {
   /** Latest room lifecycle value; `idle` before the first `room_state`. */
   readonly phase: RoomClientPhase;
   /** Local socket lifecycle, not a room state and not the seat presence. */
   readonly connection: RoomConnectionStatus;
-  /** Highest applied server `seq`; starts at `0`. */
+  /**
+   * Highest applied server `seq`; starts at `0`. A message below it is
+   * dropped, and a message at it merges by facet as
+   * {@link RoomClientStore.applyServerMessage} describes.
+   */
   readonly lastSeq: number;
   /** Seat role from create/join, used to derive `selfId`. */
   readonly role: SeatRole | null;
@@ -186,10 +197,15 @@ export type RoomClientStateListener = (state: RoomClientState) => void;
  *
  * Implementations own the reducer that turns `ServerToClientMessage` values
  * into the next {@link RoomClientState}; this contract only fixes the API.
- * `applyServerMessage` must drop a room broadcast whose `seq` is not newer
- * than `lastSeq`, never mutate its argument, and notify every listener once
- * after a state change. `reset` returns the store to
- * {@link createInitialRoomClientState} state.
+ * `applyServerMessage` drops a sequenced message whose `seq` is below
+ * `lastSeq`; at `seq == lastSeq` it merges by facet, dropping a facet already
+ * applied at that `seq` while still merging a same-`seq` `room_state` presence
+ * change. The one deliberate exception is the resync `snapshot` replayed at
+ * the applied `seq` to clear a `stale-state` hint. `error` messages carry no
+ * `seq` and are never dropped by this rule. Several facets of one state change
+ * share a `seq`, so a same-`seq` broadcast is not dropped wholesale. It never
+ * mutates its argument and notifies every listener once after a state change.
+ * `reset` returns the store to {@link createInitialRoomClientState} state.
  */
 export interface RoomClientStore {
   getState(): RoomClientState;
