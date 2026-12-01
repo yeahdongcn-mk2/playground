@@ -27,6 +27,10 @@
       "lines": 29
     },
     {
+      "file": "modal-focus.ts",
+      "lines": 184
+    },
+    {
       "file": "settlement.ts",
       "lines": 518
     },
@@ -36,12 +40,12 @@
     },
     {
       "file": "zhen-sha-view.ts",
-      "lines": 984
+      "lines": 1036
     },
     {
       "file": "zhen-sha.css",
       "lines": 865
     }
   ],
-  "total": 3684
+  "total": 3920
 }
