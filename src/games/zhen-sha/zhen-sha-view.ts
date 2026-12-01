@@ -30,6 +30,7 @@ import {
   type ZhenShaDebugState,
   type ZhenShaDebugWindow,
 } from './debug';
+import { createModalFocus } from './modal-focus';
 import {
   SETTLEMENT_HEIGHT,
   SETTLEMENT_WIDTH,
@@ -112,8 +113,8 @@ data-motion="animated" hidden>
 <span class="zhen-sha-tutorial-copy" data-testid="tutorial-copy">${TUTORIAL_HINT_TEXT}</span>
 </div>
 <div class=zhen-sha-marks aria-hidden=true><span class=zhen-sha-wordmark>镇煞</span><span class=zhen-sha-seal>镇煞</span><span class=zhen-sha-arc-glow></span><span class=zhen-sha-arc-edge></span></div>
-<div class="zhen-sha-overlay" data-testid="overlay" role="group"
-aria-labelledby="zhen-sha-overlay-title" hidden>
+<div class="zhen-sha-overlay" data-testid="overlay" role="dialog" aria-modal="true"
+aria-labelledby="zhen-sha-overlay-title" aria-describedby="zhen-sha-overlay-body" hidden>
 <div class="zhen-sha-overlay-card zhen-sha-settlement" data-testid="settlement">
 <p class="panel-kicker" data-testid="overlay-kicker">RESULT</p>
 <h2 id="zhen-sha-overlay-title" data-testid="overlay-title">对决结束</h2>
@@ -121,7 +122,7 @@ aria-labelledby="zhen-sha-overlay-title" hidden>
 data-stamps="0"
 width="${SETTLEMENT_WIDTH}" height="${SETTLEMENT_HEIGHT}" role="img"
 aria-label="战绩符：朱印、完美数、用时、首领阶段与弹回刀光"></canvas>
-<dl class="zhen-sha-settlement-stats">
+<dl class="zhen-sha-settlement-stats" id="zhen-sha-overlay-body">
 <div><dt>完美</dt><dd data-testid="settlement-perfects">0</dd></div>
 <div><dt>用时</dt><dd data-testid="settlement-elapsed">0.0s</dd></div>
 <div><dt>刀光</dt><dd data-testid="settlement-slashes">0 道</dd></div>
@@ -194,6 +195,34 @@ function debugWindow(): ZhenShaDebugWindow {
   return window as unknown as ZhenShaDebugWindow;
 }
 
+/** Metadata elements that cannot receive focus and should not be made inert. */
+const NON_RENDERED_TAGS = new Set(['LINK', 'META', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TEMPLATE']);
+
+/**
+ * Everything outside the game's mount subtree that receives focus: the page
+ * shell (skip link, site header and nav, footer). The settlement overlay lives
+ * inside the mount root, so walking up and inverting each ancestor's children
+ * never contains an ancestor of the overlay and cannot inert it.
+ */
+function collectPageShell(root: HTMLElement): HTMLElement[] {
+  const shell: HTMLElement[] = [];
+  let node: HTMLElement = root;
+  while (node.parentElement !== null && node.parentElement !== document.documentElement) {
+    const parent: HTMLElement = node.parentElement;
+    for (const sibling of parent.children) {
+      if (
+        sibling !== node
+        && sibling instanceof HTMLElement
+        && !NON_RENDERED_TAGS.has(sibling.tagName)
+      ) {
+        shell.push(sibling);
+      }
+    }
+    node = parent;
+  }
+  return shell;
+}
+
 function removeDebugApi(owner: () => void): void {
   const win = debugWindow();
   const api = win.__playground;
@@ -251,6 +280,7 @@ export function mountZhenSha(
   const overlayRestart = query<HTMLButtonElement>(root, '[data-testid="overlay-restart"]');
   const saveSealButton = query<HTMLButtonElement>(root, '[data-testid="overlay-save-seal"]');
   const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
+  const backLink = query<HTMLAnchorElement>(root, '.back-link');
   const momentumElement = query<HTMLElement>(root, '[data-testid="momentum"]');
   const pips = Array.from(momentumElement.querySelectorAll<HTMLElement>('.zhen-sha-pip'));
   const perfectsElement = query<HTMLElement>(root, '[data-testid="perfects"]');
@@ -292,6 +322,11 @@ export function mountZhenSha(
   if (!services.reduceMotion) {
     tutorialRing.style.setProperty('animation', TUTORIAL_PULSE_ANIMATION);
   }
+  const settlementFocus = createModalFocus({
+    container: overlay,
+    initialFocus: overlayRestart,
+    background: collectPageShell(root),
+  });
 
   function scheduleDebugInputs(): void {
     if (!debugOptions.enabled) {
@@ -347,6 +382,7 @@ export function mountZhenSha(
     const previousStatus = lastStatus;
     lastStatus = state.status;
     if (state.status === 'playing') {
+      closeSettlement();
       overlay.hidden = true;
     } else {
       overlay.hidden = false;
@@ -365,9 +401,7 @@ export function mountZhenSha(
         setText(overlayTitle, '被黑煞击倒');
       }
       if (previousStatus === 'playing') {
-        // Let the browser reveal the focused action on viewports shorter than
-        // 320x640; the overlay itself scrolls, so the seal stays reachable.
-        overlayRestart.focus();
+        settlementFocus.open();
       }
     }
 
@@ -442,6 +476,23 @@ export function mountZhenSha(
         saveSealButton.removeAttribute('aria-busy');
         saveSealButton.removeAttribute('aria-disabled');
       }
+    }
+  }
+
+  /**
+   * Closes the settlement modal at the point the overlay stops being the
+   * active surface, restoring the background and the pre-open focus. If that
+   * focus owner is gone, leave focus on the game's back link instead of on a
+   * hidden modal or `<body>`.
+   */
+  function closeSettlement(): void {
+    if (!settlementFocus.isOpen()) {
+      return;
+    }
+    settlementFocus.close();
+    const active = document.activeElement;
+    if (active === null || active === document.body || overlay.contains(active)) {
+      backLink.focus({ preventScroll: true });
     }
   }
 
@@ -715,6 +766,7 @@ export function mountZhenSha(
     }
     destroyed = true;
     running = false;
+    closeSettlement();
     resetPointer();
     stopLoop();
     detachListeners();
