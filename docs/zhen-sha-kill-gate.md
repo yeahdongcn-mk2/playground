@@ -11,7 +11,7 @@
 - `src/games/registry.ts` 的入口单独列出，不混入原型的生产文件数 / 行数。
 - 只被 `*.test.ts` 引用、不进入构建产物的文件不计入生产规模（例如 `boss-chart-adapter.ts` 仅被 `engine.test.ts` / `boss-chart-adapter.test.ts` 引用）。该「仅测试引用不计」口径只适用于本表冻结于 43c9ab1 的历史实测；基线后的当前生产规模按滚动快照 `docs/zhen-sha-production-size.json` 统计（`npm run sync:zhen-sha-size` 刷新），仅被测试引用的非测试源文件（如 `boss-chart-adapter.ts`）仍计入。
 - 行数按文件的换行符个数计数，与 `wc -l` 一致；最后一行没有换行符时不计入。
-- 「kill gate 原型生产规模（实测）」是冻结快照：本表冻结于 43c9ab1，当前生产规模由独立滚动快照校验跟踪；引擎 PR 不再回写本表。
+- 「kill gate 原型生产规模（实测）」是冻结快照：本表冻结于 43c9ab1，引擎 PR 不再回写本表；当前生产规模见下方滚动说明（人工按当前工作树实测，暂无自动校验）。
 - 完整特性规模是估算，不是实测；依据 #246、#247、#248、#249 的范围与现有五款游戏的规模，误差约 ±10%。
 
 ### kill gate 原型生产规模（实测）
@@ -52,14 +52,15 @@
 基线 `43c9ab1` 之后生产代码继续演进；下面只记录变化来源与当前规模的唯一指针，不回写上面的历史实测表，也不改变 #250 的完整特性估算口径（完整特性估算本身的重估见上一节，不在本节回写）：
 
 - `settlement.ts`：由 #251（结算战绩符）的 #422 / #427 新增，不属于 #250 的完整特性估算。
-- `engine.ts`：由 #448 / #452 的引擎增量与 #420 的谱面消费新增。
+- `tutorial.ts`：由 #245 t1（首启教学状态与 ≤6 字提示）新增；纯状态读取 / 持久化与首招延长参数，属于 #245 的完整特性，不计入 #250 的完整特性估算。
+- `engine.ts`：由 #448 / #452 的引擎增量与 #420 的谱面消费，以及 #245 t1 的首招 telegraph 覆盖参数新增。
 - `debug.ts`：由 #443 新增，经 `zhen-sha-view.ts` 静态引用进入生产构建。
 - `bosses.ts`：由 #405 / #408 新增的 boss 数据与差异。
 - `boss-chart.ts`：由 #407 拆出。其中 `boss-chart.ts:39–97` 的 59 行接口声明已独立成文件，重估时从 `bosses.ts` 的 300 行中移出并单列为 `boss-chart.ts` 的 59 行，不再重复计入；计入后完整特性估算仍超过 2,200 行上沿，结论为 L（见结论段）。
 - `boss-chart-adapter.ts`：由 #449 t2（#454）落地，#431 t2 收敛时保留。它是 `bosses.ts` 与引擎 `BossChart` 契约之间唯一的单位换算层：`telegraphMs` / `parryWindowMs` 原样传递，`activeMs` 作为完整普通判定带宽度，`bosses.ts` 的 7–13 展示点数原样传递（引擎每次未弹反固定只记 1 hit，damage 不参与中招预算）；源表没有 `recoveryMs` / `firstTelegraphMs`，引擎按 0 ms 恢复、第一招自己的 telegraph 开场。真实 3×2 引擎集成用例由 #431 t2 补在 `engine.test.ts`，覆盖 1-1 → 3-2、逐招判定窗与阶段推进。该文件只被 `engine.test.ts` / `boss-chart-adapter.test.ts` 引用，但它是 `src/games/zhen-sha/` 下的非测试源文件，按滚动口径仍计入当前生产规模。
-- `zhen-sha-view.ts`：由 #443 的固定步长调试接缝、#249 t2 的朱砂印 / 字标 / 金边状态切换与 #251 t2 的结算页接线（盖印、保存战绩符、重开清理）新增。
-- `zhen-sha.css`：由 #406 的 4+1 色板与黑宣纸 / 飞白边缘、#249 t2 的朱砂印 / 字标与金边 `clip-path` 多边形、#412 的循环墨雾 / 边缘抖动 / 扫描线动画，以及 #251 t2 的结算战绩符与三动作布局新增（金边几何烘进 CSS，不占 JS 体积）。
-- 当前生产规模的唯一来源是 `docs/zhen-sha-production-size.json`，由 `tests/unit/zhen-sha-size.test.ts` 校验；`src/games/zhen-sha/` 源文件变化后用 `npm run sync:zhen-sha-size` 刷新。滚动口径统计该目录下所有非测试 `.ts` / `.css`，包含仅被测试引用的 `boss-chart-adapter.ts`，与上方冻结于 `43c9ab1` 的 4 文件 / 1,416 行历史表口径不同。当前规模已超出 M 区间 2,200 行上沿；完整特性规模重估已完成，结论为 L，记录见结论段与跟进单 [#417](https://github.com/yeahdongcn-mk2/playground/issues/417)。
+- `zhen-sha-view.ts`：由 #443 的固定步长调试接缝、#249 t2 的朱砂印 / 字标 / 金边状态切换、#251 t2 的结算页接线（盖印、保存战绩符、重开清理），以及 #245 t1 的首启提示显隐与首次完美后持久化隐藏新增。
+- `zhen-sha.css`：由 #406 的 4+1 色板与黑宣纸 / 飞白边缘、#249 t2 的朱砂印 / 字标与金边 `clip-path` 多边形、#412 的循环墨雾 / 边缘抖动 / 扫描线动画、#251 t2 的结算战绩符与三动作布局，以及 #245 t1 的教学提示环 / 静态 reduced-motion 轮廓新增（金边几何烘进 CSS，不占 JS 体积）。
+- 当前生产规模的唯一来源是 `docs/zhen-sha-production-size.json`，由 `tests/unit/zhen-sha-size.test.ts` 校验；`src/games/zhen-sha/` 源文件变化后用 `npm run sync:zhen-sha-size` 刷新。滚动口径统计该目录下所有非测试 `.ts` / `.css`，包含仅被测试引用的 `boss-chart-adapter.ts` 与 #245 t1 新增的 `tutorial.ts`，与上方冻结于 `43c9ab1` 的 4 文件 / 1,416 行历史表口径不同。当前规模已超出 M 区间 2,200 行上沿；完整特性规模重估已完成，结论为 L，记录见结论段与跟进单 [#417](https://github.com/yeahdongcn-mk2/playground/issues/417)。
 
 ### 新概念（2 个）
 
@@ -75,11 +76,11 @@
 - 固定步长与确定性：`engine.test.ts` 覆盖 120Hz 单步、60Hz / 120Hz / 抖动帧块切分下完美数、中招数、势与分数逐项相等。
 - 判定与状态：完美 / 普通 / 落空边界 ±1 tick、势累积、三次完美破防、破防窗口首末 tick、蓄势 / 松手终结、三次中招失败、`restart()`、快照隔离。
 - 引擎边界：`engine.ts` 不引用 `document` / `window` / `Phaser` / `THREE` / `setTimeout` / `Date.now`，由源码约束测试守护。
-- 视图与手势：`zhen-sha-view.test.ts`（jsdom）覆盖轻点 / 长按 / 松手到引擎输入的映射、HUD 随快照更新、结算与重开、pointer capture 丢失、destroy / abort 的监听与 rAF 清理、页面隐藏暂停、音效事件映射。
+- 视图与手势：`zhen-sha-view.test.ts`（jsdom）覆盖轻点 / 长按 / 松手到引擎输入的映射、HUD 随快照更新、结算与重开、pointer capture 丢失、destroy / abort 的监听与 rAF 清理、页面隐藏暂停、音效事件映射。首启教学由 `tutorial.test.ts` 与 `zhen-sha-view.test.ts` 覆盖：存储键 `zhen-sha.tutorial=done`、首招 ≥1.5× 基准、≤6 字提示、普通格挡不结束教学、首次完美后立即隐藏并持久化、挂载中清空键后重开恢复、两个重开入口与重新挂载不再显示。
 - 入口与路由：懒加载入口不把 view / engine 拉进 shell 包；`#/games/zhen-sha` 可从大厅进入；320×640 首屏三手势提示由 `tests/e2e/zhen-sha.spec.ts` 断言。
 - 构建与预算：`npm run typecheck`、`npm run lint`、`npm run test:unit`、`npm run build`、`npm run check:budget` 可重复执行。
-- 风格层可自动化的部分：核心色数量、无外部图片 / 字体 / URL 与黑宣纸 / 飞白规则由 `style.test.ts` 守护；循环墨雾 / 边缘抖动 / 扫描线及其 `prefers-reduced-motion` 关闭逻辑由 `motion.test.ts` 守护，静态纸底与金色对比在 reduced-motion 下保留。
-- 本评估文档自身由 `kill-gate-doc.test.ts` 校验：本表冻结于 43c9ab1，当前生产规模由独立滚动快照校验跟踪；文档逐文件表、生产文件数 / 生产行数与结论段原型数字必须与冻结常量一致，结论、#261、试玩状态与「未新增系统」陈述必须存在。
+- 风格层可自动化的部分：核心色数量、无外部图片 / 字体 / URL 与黑宣纸 / 飞白规则由 `style.test.ts` 守护；循环墨雾 / 边缘抖动 / 扫描线及其 `prefers-reduced-motion` 关闭逻辑由 `motion.test.ts` 守护，静态纸底与金色对比在 reduced-motion 下保留；首启提示的 `prefers-reduced-motion` 走 `data-motion="static"` 的静态金色轮廓（`zhen-sha-view.test.ts` / `style.test.ts`）。
+- 本评估文档自身由 `kill-gate-doc.test.ts` 校验：本表冻结于 43c9ab1，当前生产规模在滚动说明中人工保持；文档逐文件表、生产文件数 / 生产行数与结论段原型数字必须与冻结常量一致，结论、#261、试玩状态与「未新增系统」陈述必须存在。
 
 ### 不可自动验收面
 

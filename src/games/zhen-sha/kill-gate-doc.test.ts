@@ -346,10 +346,12 @@ describe('zhen-sha kill gate engineering assessment', () => {
     expect(DOC).toContain('### 可自动验收面');
     expect(DOC).toContain('### 不可自动验收面');
     expect(DOC).toContain('3 人盲测试玩');
-    // #249 requires reduced motion; the motion layer is now implemented and
-    // guarded by motion.test.ts, so the document must say so.
+    // #249 requires reduced motion; the motion layer is implemented and guarded
+    // by motion.test.ts, and the first-visit tutorial adds the static hint
+    // branch guarded by zhen-sha-view.test.ts.
     expect(DOC).toContain('prefers-reduced-motion');
     expect(DOC).toContain('motion.test.ts');
+    expect(DOC).toContain('data-motion="static"');
     expect(DOC).not.toContain('仍未实现、未测');
   });
 
