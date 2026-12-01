@@ -1,6 +1,6 @@
 # 扫雷联机对战设计说明
 
-> 状态：设计稿（Issue #46 设计子任务 1-4，只出文档与契约测试，不写实现；最终版含实现清单、术语表与章节索引） · 范围：1v1 回合制联机扫雷
+> 状态：设计说明（Issue #46 设计子任务 1-4 起草；本文固定契约并按实现进度同步系列赛状态，不展开服务端实现细节） · 范围：1v1 回合制联机扫雷
 >
 > 本文定义房间生命周期、状态同步与裁决协议、超时与断线重连边界、承载方案选型、实现阶段 issue 清单，以及它们与现有单机扫雷规则引擎参数化的关系。风格与 [贪食蛇设计说明](./snake-design.md)、[技术栈选型决策](./tech-stack-decision.md) 保持一致。
 
@@ -9,7 +9,7 @@
 | 章节 | 内容 |
 | --- | --- |
 | [1. 背景与范围](#1-背景与范围) | 现状、目标与不在范围内的内容 |
-| [2. 与现有单机玩法和规则引擎参数化的关系](#2-与现有单机玩法和规则引擎参数化的关系) | 复用什么、单机不回归的保障、排行榜与自定义难度的后续接入 |
+| [2. 与现有单机玩法和规则引擎参数化的关系](#2-与现有单机玩法和规则引擎参数化的关系) | 复用什么、单机不回归的保障、系列赛落地与排行榜/自定义难度的后续接入 |
 | [3. 房间生命周期](#3-房间生命周期) | 状态、事件、转移、三种时限与 `design:room-lifecycle` 契约 |
 | [4. 状态同步与裁决协议](#4-状态同步与裁决协议) | 回合制、共享棋盘、服务端权威、消息与 `design:protocol` 契约 |
 | [5. 断线与重连](#5-断线与重连) | 心跳、宽限、席位、恢复、幂等与 `design:reconnect` 契约 |
@@ -23,7 +23,7 @@
 
 ## 1. 背景与范围
 
-当前仓库是纯静态前端：Vite 构建后直接部署 `dist/`，没有服务端、账号、房间组件或持久化数据；[框架说明](./framework.md) 第 1 节也把「实时对战」列为当前非目标。扫雷的规则引擎已经参数化：
+默认发布物仍是静态 `dist/`：Vite 构建后直接部署；联机扫雷由独立房间服务承载（`server/room/`、`npm run server:room` / `npm run demo`），单机与大厅不依赖它，也不改变静态发布与首屏约束。扫雷的规则引擎已经参数化：
 
 - `MinesweeperConfig` 描述行、列、雷数与首点安全策略；
 - `validateConfig()` 统一校验棋盘边界与雷数容量；
@@ -40,7 +40,7 @@
 4. 如何划分联机概念与单机状态模型，以及掉线检测、宽限期、重连恢复与宽限用尽后的结局；
 5. 实现阶段按什么依赖顺序拆成哪些 issue，以及本文的术语与章节索引。
 
-不在本文范围内：具体服务端实现、房间匹配、账号体系、排行榜、观战、聊天、持久化、道具与自定义规则扩展。本文只固定契约；`src/` 运行时代码在本子任务中不改动。
+不在本文范围内：服务端实现细节、房间匹配、账号体系、排行榜、观战、聊天、持久化、道具与自定义规则扩展。本文固定契约并同步实现状态；`src/` 与 `server/` 运行时代码不在本文展开。
 
 ## 2. 与现有单机玩法和规则引擎参数化的关系
 
@@ -77,6 +77,8 @@
 - 第一手翻开和后续所有行动都按 `seq` 记录，重放时按相同顺序喂给引擎；
 - 开局时服务端先公布 seed 的哈希承诺，结束后再公布 seed，便于事后审计。
 
+引擎仍为 `ready`（尚未发生第一次翻开）就结束的比赛——`forfeit`、`turn-timeout` 与 `match-timeout` 终局——没有可重放的首次翻开，因此 `end.finalSnapshot` 的雷位另有固定规则，由 `design:protocol.seed.unplayedEndProbe` 契约给出：用同一 seed 与 config 在临时探针引擎上对 `(0, 0)` 做一次首次 reveal，只取雷位与相邻数；探针不写入 replay 记录、不推进真实引擎，真实棋盘的 `revealed` / `flagged` 原样保留。审计方以 `end.seed` 加棋盘尺寸与 `mineCount`（联机 `firstClickSafe` 固定为 `true`）按同一规则复算该雷盘，不需要额外的服务端记录。
+
 ### 2.4 单机玩法不回归的保障
 
 联机是新增的独立入口与视图，单机扫雷继续走现有路径：
@@ -86,16 +88,17 @@
 - **入口与路由不变**：单机扫雷的调试参数、难度选择与视图行为保持现状；联机使用独立路由/视图并按需加载，不进入大厅首屏包。
 - **自动检查继续覆盖单机**：`engine.test.ts`、`difficulty.test.ts`、`view.test.ts` 与现有 e2e 保持通过；现有 `npm run lint` 的边界检查只覆盖 `src/core/`、`src/app/` 与游戏入口的既有依赖方向，联机层落地时需扩展 `scripts/check-boundaries.mjs` 以禁止游戏模块反向依赖联机层（见 #81）。
 - **部署不回归**：静态产物仍是默认发布物；联机房间服务是可选新增单元，房间服务不可用时单机与大厅仍可正常加载。
-- **文档契约测试**：本文的五个 `design:*` JSON 块由 `tests/unit/minesweeper-online-design.test.ts` 校验，状态名、时限与承载选择的改动会在 CI 中暴露。
+- **文档契约测试**：本文的六个 `design:*` JSON 块由 `tests/unit/minesweeper-online-design.test.ts` 校验，状态名、时限、系列赛参数与承载选择的改动会在 CI 中暴露。
 
-### 2.5 排行榜与自定义难度的后续接入
+### 2.5 系列赛落地与排行榜、自定义难度的后续接入
 
-本设计不实现排行榜与自定义难度，但保留接入点，避免以后返工：
+本设计不实现排行榜与自定义难度，但保留接入点；系列赛已按契约在服务端落地：
 
 - **自定义难度**：单机的 `parseCustomDifficulty()` 已复用 `validateConfig()` 校验行、列、雷数与首点安全容量；联机建房可直接调用同一个校验函数，只接受 `MIN_ROWS`–`MAX_ROWS`、`MIN_COLS`–`MAX_COLS` 范围内且通过雷数与安全区检查的配置。首版联机固定 `firstClickSafe: true`；后续若要开放自定义，把校验后的 `MinesweeperConfig` 连同规则版本写入 `create` 与重放记录即可。
 - **难度预设**：`src/games/minesweeper/difficulty.ts` 的初级/中级/高级仍是房间难度选项来源；自定义配置通过同一 `validateConfig` 校验，不另写一套边界。
 - **排行榜**：首版 `end` 已携带 `matchId`、`winnerId`、`finalSnapshot` 与 seed，服务端保留 replay 记录；后续排行榜应以服务端权威结果为准，按「规则版本 + 配置（行/列/雷数/首点策略）+ 模式」分组，不接受客户端上报成绩。排行字段可以新增在结算服务或 `end` 的扩展字段中，不需要改动房间状态机、同步协议或 `MinesweeperStatus`。
-- **范围边界**：以上两项都需要新的产品决策（排行维度、账号/匿名、自定义参数范围），因此不在本设计或实现 issue 清单的首版范围内，只确认为兼容方向。
+- **三局两胜系列赛**：`SeriesState` / `SeriesRoundResult` 与 `room_state.series` 的字段契约由 3.3 的 `design:series` 固定；服务端跨局记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层）。首局 `start` 后 `room_state.series` 携带当前（或刚结束的）`round`、双方 `wins`、该局 `firstMoverId`、`decided` / `winnerId` 与逐局 `history`（每条记录该局 `matchId`、`winnerId` / `loserId`、`reason` 与开局的 `firstMoverId`）；未决胜时 `rematch` 推进到下一局并把 `firstMoverId` 轮换给另一席位，决胜后 `rematch` 重置为 0:0 的新系列。客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺，房间页目前不显示系列比分。`finished` / `ready` 仍是唯一状态机，`room_state.series` 仍为可选字段。
+- **范围边界**：排行榜与自定义难度仍需要新的产品/实现决策（排行维度、账号/匿名、自定义参数范围），因此保留为后续接入点，不在本设计的首版范围；系列赛的服务端记分、先手轮换与 rematch 推进已按上面的契约落地。
 
 ## 3. 房间生命周期
 
@@ -418,6 +421,47 @@ finished ──dissolve──▶ dissolved
 }
 ```
 
+系列赛（三局两胜）不新增房间状态：`finished` / `ready` 仍是唯一状态机，`rematch` 仍从 `finished` 回 `ready`。跨局比分、当前轮次与先手轮换只通过 `room_state.series` 表达。下方 `design:series` 固定三局两胜参数与 `room_state.series` 的字段映射：round 1 由 host 先手，之后每局轮换；任一方先到 2 胜即结束系列赛，否则最多打满 3 局；平局轮次计入 `history` 但不加分，打满 `maxRounds` 仍未到 2 胜时系列赛以 `winnerId: null` 结束；系列赛结束后 `rematch` 重置为新系列。服务端已按该契约实现跨局记分、先手轮换与 rematch 推进（`server/room/series.ts` 与房间层）；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺，房间页目前不显示系列比分。`design:series` 的 `status` 保持 `contract-only`，因为该块只固定契约、不随实现进度更新；服务端与客户端的状态以上述正文为准。
+
+<!-- design:series -->
+```json
+{
+  "version": 1,
+  "status": "contract-only",
+  "bestOf": 3,
+  "winsRequired": 2,
+  "maxRounds": 3,
+  "firstMover": "alternates",
+  "firstRoundFirstMover": "host",
+  "resetAfterDecision": true,
+  "roomStateSeries": {
+    "message": "room_state",
+    "field": "series",
+    "type": "SeriesState",
+    "required": false,
+    "fields": [
+      {"name": "bestOf", "type": "integer"},
+      {"name": "winsRequired", "type": "integer"},
+      {"name": "maxRounds", "type": "integer"},
+      {"name": "round", "type": "integer"},
+      {"name": "wins", "type": "Record<playerId, integer>"},
+      {"name": "firstMoverId", "type": "string"},
+      {"name": "decided", "type": "boolean"},
+      {"name": "winnerId", "type": "string|null"},
+      {"name": "history", "type": "SeriesRoundResult[]"}
+    ],
+    "roundResultFields": [
+      {"name": "round", "type": "integer"},
+      {"name": "matchId", "type": "string"},
+      {"name": "winnerId", "type": "string|null"},
+      {"name": "loserId", "type": "string|null"},
+      {"name": "reason", "type": "match-reason"},
+      {"name": "firstMoverId", "type": "string"}
+    ]
+  }
+}
+```
+
 ### 3.4 三种时限与超时处置
 
 | 时限 | 覆盖范围 | 默认值 | 起算 / 重置 | 到期处置 |
@@ -451,7 +495,7 @@ finished ──dissolve──▶ dissolved
 
 **为什么不是每人一份棋盘**：每人一份会带来多实例、双份快照、跨棋盘公平性和双方进度比较；共享棋盘则只有一个权威状态，冲突处理、观战、重放和断线恢复都更直接。代价是双方轮流行动、节奏较慢，首版接受这个取舍。
 
-**为什么不是主机权威或客户端上报加校验**：主机权威把裁决权交给其中一名玩家，主机断线、作弊或版本不一致都会阻塞整局；客户端上报加校验需要客户端维护完整雷盘（或至少可信状态），既泄漏信息又制造状态分歧。服务端权威的代价是必须有房间服务，这与「纯静态部署」的现状冲突，因此第 6 节单独说明承载方式。
+**为什么不是主机权威或客户端上报加校验**：主机权威把裁决权交给其中一名玩家，主机断线、作弊或版本不一致都会阻塞整局；客户端上报加校验需要客户端维护完整雷盘（或至少可信状态），既泄漏信息又制造状态分歧。服务端权威的代价是必须新增房间服务，因此第 6 节单独说明承载方式。
 
 ### 4.2 棋盘与可见性
 
@@ -474,11 +518,13 @@ B: action(reveal) ─────▶ ... 踩雷 ──▶ end
 A/B: rematch ──────────▶ room_state(ready)
 ```
 
-方向约定：`client-to-server` 表示客户端意图，`server-to-client` 表示服务端权威结果或广播。所有成功改变状态的服务端消息都带单调递增的 `seq`；客户端只渲染 `seq` 不小于本地已应用值的消息。
+方向约定：`client-to-server` 表示客户端意图，`server-to-client` 表示服务端权威结果或广播。所有成功改变状态的服务端消息都带单调递增的 `seq`；客户端按统一规则去重：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`。
+
+`room_state` 新增可选 `series` 字段承载跨局比分、当前轮次与系列赛赢家；`end` 仍只表达单局结果，不携带 `series`，也不新增 room state。系列赛契约由 3.3 的 `design:series` 固定；服务端记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层），`room_state.series` 随 `room_state` 下发；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺（见第 2.5 节）。
 
 ### 4.4 契约 JSON
 
-下方 `design:protocol` JSON 是自动化测试读取的权威消息表；字段类型是传输层名义类型，具体对象形状由服务端与客户端共享的 DTO 定义。
+下方 `design:protocol` JSON 是自动化测试读取的权威消息表；字段类型是传输层名义类型，具体对象形状由服务端与客户端共享的 DTO 定义。该块与 3.3 的 `design:series` 都是契约快照：`implementationStatus: design-only` / `status: contract-only` 不随实现进度改写，已落地范围以正文为准。
 
 <!-- design:protocol -->
 ```json
@@ -513,7 +559,12 @@ A/B: rematch ──────────▶ room_state(ready)
     "firstClickSafe": true,
     "clientMayChooseSeed": false,
     "commitment": "sha256(seed)",
-    "replayRecord": ["seed", "config", "orderedActions"]
+    "replayRecord": ["seed", "config", "orderedActions"],
+    "unplayedEndProbe": {
+      "firstReveal": [0, 0],
+      "inReplayRecord": false,
+      "auditInputs": ["seed", "config"]
+    }
   },
   "ordering": {
     "mode": "server-serialized",
@@ -630,7 +681,8 @@ A/B: rematch ──────────▶ room_state(ready)
         {"name": "turnPlayerId", "type": "string|null", "required": true},
         {"name": "joinDeadlineAt", "type": "integer", "required": true},
         {"name": "deadlineAt", "type": "integer|null", "required": true},
-        {"name": "stateReason", "type": "string|null", "required": true}
+        {"name": "stateReason", "type": "string|null", "required": true},
+        {"name": "series", "type": "SeriesState", "required": false}
       ]
     },
     {
@@ -735,14 +787,15 @@ A/B: rematch ──────────▶ room_state(ready)
 4. **合法性**：服务端校验坐标边界、格子状态（已翻开/已插旗）、`kind` 与当前回合；非法行动返回 `invalid-action`，不消耗回合，也不重置 `turn` 截止时间。
 5. **接受与广播**：合法行动使 `seq + 1`、`turnId + 1`（若未结束），服务端应用引擎，先向行动者回 `action_result`，再向双方广播新的 `snapshot`；若踩雷或翻完安全格，紧接着广播 `end`。
 6. **同回合并发**：双方几乎同时提交时，先到者按上述规则胜出，后到者因 `seq` / `turnId` 或回合归属失败；服务端从不合并两个行动。
-7. **重复/乱序消息**：`seq` 小于等于本地已应用值的广播被丢弃；`actionId` 重复按幂等返回；`turnId` 与当前值不符按过期处理。
+7. **重复/乱序消息**：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`；`actionId` 重复按幂等返回；`turnId` 与当前值不符按过期处理。
 
 ### 4.6 延迟、重连与重放
 
 - **客户端时钟不可信**：`deadlineAt` 是服务端时间戳；客户端可估算偏移做倒计时，但服务端只按自己的计时器裁决。过期到达的行动返回 `deadline-passed`，不应用。
 - **乐观更新受限**：客户端可以对「待确认」格子显示 pending 样式，但不得在服务端确认前翻开雷或改变 HUD 的权威计数；一切以 `snapshot` / `action_result` 为准。
-- **重连**：首次 `join` 成功时，服务端只在发给该玩家的 `room_state` 副本中签发 `playerToken`，广播副本不含该字段；重连时客户端带 `playerToken` 重新 `join`，服务端校验 token 与房间，若对局仍在则下发当前 `snapshot`（当前 `seq`、`seedHash`）与 `room_state`，不要求客户端重放离线期间的行动。若房间已 `finished`，下发 `end` 结果；若 `dissolved`，返回 `room-not-found`。
+- **重连**：首次 `join` 成功时，服务端只在发给该玩家的 `room_state` 副本中签发 `playerToken`，广播副本不含该字段；重连时客户端带 `playerToken` 重新 `join`，服务端校验 token 与房间，若对局仍在则下发当前 `snapshot`（当前 `seq`、`seedHash`）与 `room_state`，不要求客户端重放离线期间的行动。若房间已 `finished`，下发 `end` 结果。若房间已 `dissolved`，或该 `playerToken` 已失效（非房主宽限用尽释放席位后），`join` 返回 `room-not-found`：客户端清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。
 - **重放**：服务端记录 `matchId`、`config`、`seed`、按 `seq` 排序的已接受行动（含第一次翻开）以及每步结果。重放时用同一 `createSeededRng(seed)`、同一 `firstClickSafe` 配置和同一行动顺序重新运行引擎，逐步比对快照摘要。开局时 `snapshot.seedHash` 公布 seed 的哈希承诺，`end` 时才随结果公布 seed 本身，防止客户端提前算雷。
+- **未开局终局与审计**：引擎仍为 `ready` 就结束的比赛（`forfeit`、`turn-timeout`、`match-timeout`）没有已执行的首次翻开，replay 记录中也没有探针 action；这类终局的 `end.finalSnapshot` 雷位按 2.3 与 `design:protocol.seed.unplayedEndProbe` 的固定规则给出：用同一 `seed` + `config` 在临时探针引擎上对 `(0,0)` 做一次首次 reveal，只取雷位与相邻数，探针不写入 replay 记录、不推进真实引擎，真实棋盘的 `revealed` / `flagged` 保持原值。审计方用 `end.seed` 与棋盘尺寸、`mineCount`（联机 `firstClickSafe` 固定为 `true`）按同一规则复算，即可核对 `end.finalSnapshot`。
 - **审计边界**：客户端只拿到脱敏快照，无法据此复原未翻开雷位；服务端日志是唯一事实来源。
 
 ### 4.7 断线超时的状态边界（同步协议与断线语义的分界）
@@ -792,7 +845,8 @@ A/B: rematch ──────────▶ room_state(ready)
   - `waiting` / `ready`：恢复座位与 `room_state`；对局尚未开始，不产生棋盘快照。
   - `playing`：恢复当前 `snapshot` 与房间状态；若离线期间本局已结束，则改为下发 `end` 结果与 `room_state(finished)`。
   - `finished`：结果仍在保留窗口内时，恢复 `end` 结果与 `room_state(finished)`，并允许在窗口内接受 `rematch`。
-  - `dissolved`：房间已销毁，返回 `room-not-found` / `room_closed`，不恢复座位或结果。
+  - `dissolved`：房间已销毁，返回 `room-not-found` / `room_closed`，不恢复座位或结果；这是 `room-not-found` 的来源之一，不是唯一来源。
+- **失效 `playerToken` 的恢复粒度**：非房主在 `waiting` / `ready` 因宽限用尽释放席位、或房间已 `dissolved` 后，原 `playerToken` 即失效；客户端带它在重连 `join` 中会收到 `room-not-found`。客户端收到后清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。`room-not-found` 因此同时表示「房间不存在 / 已 `dissolved`」与「token 已失效」，客户端不需要区分两者，都按清除 token、进入终态处理。
 - 重连不改变状态机：`playing` 中重连仍是 `playing`，`finished` 中重连仍是 `finished`；只有 `timeout` / `end` / `rematch` / `dissolve` / `leave` 等既有事件能推动转移。
 - 同一 `playerToken` 只允许一个活动 socket：新连接建立时旧连接收到 `session-replaced` 并关闭，避免双端同时行动；后建立的连接不重置 `turn` / `match` 截止时间。
 
@@ -800,14 +854,14 @@ A/B: rematch ──────────▶ room_state(ready)
 
 - 重连本身幂等：同一 `playerToken` 在宽限内重复 `join` 只返回当前 `room_state` + `snapshot`，不重复占座、不新建玩家、不重置宽限计时。
 - `action` 幂等沿用第 4.5 节：`actionId` 在服务端保留窗口内只应用一次，重复提交返回缓存的 `action_result`，不增加 `seq` / `turnId`。
-- 重复 `timeout` 只按 `seq` 发布一次；客户端丢弃 `seq` 不大于本地已应用值的消息。
+- 重复 `timeout` 只按 `seq` 发布一次；客户端去重规则与 4.3、4.5 相同：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`。
 - 宽限用尽触发的判负也只产生一个 `timeout` 与一个 `end`；重连与超时同时到达时由服务端串行队列决定先后，先被接受的一方生效，另一方按状态已变化拒绝，不产生第二个终态。
 
 ### 5.5 房主掉线与主机迁移
 
 - 承载选型是服务端权威（第 6 节），**不是 P2P**；裁决、棋盘与计时器都在服务端，因此不存在「主机迁移」。房主掉线不会把权威状态交给其中一名玩家；若未来改成 P2P，需要重新设计权威与迁移规则，不属于本设计。
 - 房主在 `waiting` / `ready` 掉线：宽限内重连恢复房主身份；宽限用尽仍离线时，房间失去开局能力，按 `leave` 解散（`waiting → dissolved` 或 `ready → dissolved`）。
-- 非房主在 `waiting` / `ready` 掉线：宽限内恢复；宽限用尽后服务端释放席位，`waiting` 保持 `waiting`，`ready` 回到 `waiting`。被释放的 `playerToken` 失效，之后回来只能按新 `join` 处理（若房间仍有空位）。
+- 非房主在 `waiting` / `ready` 掉线：宽限内恢复；宽限用尽后服务端释放席位，`waiting` 保持 `waiting`，`ready` 回到 `waiting`。被释放的 `playerToken` 失效：客户端带旧 token 重连 `join` 会收到 `room-not-found`；客户端清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。
 - 房主在 `playing` / `finished` 掉线：与普通玩家相同，对局继续；服务端仍持有权威棋盘，房主身份在剩余房间生命周期内保留，不转交他人。若房主在重开窗口内一直离线，房间按第 3.4 节的窗口规则 `dissolve`。
 
 ### 5.6 宽限期用尽后的结局
@@ -828,6 +882,7 @@ A/B: rematch ──────────▶ room_state(ready)
 - 双方都掉线时不另设「双方掉线」状态；仍由先到期的 `turn` / `match` 计时器产生 `finished`，由服务端串行队列保证只产生一个结果。
 - `join` 时限（120 s）与宽限期独立：宽限期只保留席位，不延长房间等待加入的总时限；`join` 到期仍然 `dissolved`。
 - 宽限用尽只对 `playing` 产生判负；`waiting` / `ready` 是释放席位或解散，不产生胜负。
+- `room-not-found` 不只覆盖「房间不存在 / 已 `dissolved`」：非房主宽限用尽释放席位后旧 `playerToken` 同样失效，带它 `join` 也返回 `room-not-found`；客户端清除本地 `playerToken` 并进入终态，若房间仍有空位按一次新的 `join` 重新加入。
 
 ### 5.7 契约 JSON
 
@@ -1053,7 +1108,7 @@ A/B: rematch ──────────▶ room_state(ready)
 
 ## 6. 承载方案选型
 
-第 4 节固定了「服务端权威 + 共享棋盘 + 回合制」，第 5 节固定了断线重连语义；本节回答权威状态放在哪里、现有静态前端如何接入，以及该选择与 [技术栈选型决策](./tech-stack-decision.md) 的纯静态部署、[框架说明](./framework.md) 的非目标之间的关系。下方 `design:hosting` JSON 是选型的权威来源；文字、表格与 JSON 冲突时以 JSON 为准。
+第 4 节固定了「服务端权威 + 共享棋盘 + 回合制」，第 5 节固定了断线重连语义；本节回答权威状态放在哪里、现有静态前端如何接入，以及该选择与 [技术栈选型决策](./tech-stack-decision.md) 的静态部署边界、[框架说明](./framework.md) 已登记范围之间的关系。下方 `design:hosting` JSON 是选型的权威来源；文字、表格与 JSON 冲突时以 JSON 为准。
 
 ### 6.1 候选方案
 
@@ -1077,7 +1132,7 @@ A 与 B 是本次需要决定的两种承载方式；C、D 作为已评估的替
 | 断线恢复 | 服务端持有 `playerToken`、presence、15 s 宽限、`deadline` 与全量快照；重连按 `snapshot-at-current-seq` 恢复，与第 5 节逐条一致。 | 供应商可提供连接恢复与 presence，但席位保留、宽限到期判负、整局计时不暂停仍要自有状态层；供应商的重连窗口/TTL 与设计阈值不一致时还需要适配。 | A 的断线语义完全可控；B 会把连接生命周期与房间语义拆到两个系统。 |
 | 数据与隐私 | 只有临时 token、脱敏快照和行动经过自有服务；对局不持久化、不接账号，日志与保留策略自己控制。 | 消息经过第三方处理器，需要评估数据驻留、日志保留与委托处理条款；WebRTC 直连还可能暴露玩家 IP，需要 TURN 中继与隐私说明。 | A 的数据边界更小、更容易解释；B 引入额外的合规与信任面。 |
 | 可测试性 | Node 服务可在 Vitest 中用进程内引擎 + fake timers 覆盖房间、协议与超时；本地 WebSocket + Playwright 可复现端到端，CI 不依赖外部账号。 | 需要供应商沙箱、录制回放或适配层 mock；presence 与重连窗口由供应商实现，CI 难以完整复现生产语义。 | A 的契约测试与现有单测方式一致；B 的回归信号更弱。 |
-| 与现有文档目标的关系 | `dist/` 静态产物仍是默认发布物，现有单机游戏部署不变；联机是显式新增的独立服务，不把大厅改成 SSR，也不改变首屏体积约束。ADR-001 的纯静态基线与 `framework.md` 的「实时对战非目标」继续约束现状，本设计是范围扩展，实现阶段需在那两份文档中登记。 | 表面上更接近纯静态，但权威逻辑仍要落在客户端或供应商服务端，无法真正零后端；纯 P2P 甚至违反服务端权威。 | 两种方案都会扩展「纯静态」边界；A 的扩展是显式、可审计的，B 只是把服务端藏到第三方。 |
+| 与现有文档目标的关系 | 现有单机游戏部署与 `dist/` 静态产物不变；联机不把大厅改成 SSR，也不改变首屏体积约束。`docs/tech-stack-decision.md` 与 `docs/framework.md` 已登记：联机由独立房间服务承载，默认发布物仍是静态 `dist`。 | 表面上更接近纯静态，但权威逻辑仍要落在客户端或供应商服务端，无法真正零后端；纯 P2P 甚至违反服务端权威。 | 两种方案都会扩展「纯静态」边界；A 的扩展是显式、可审计的，B 只是把服务端藏到第三方。 |
 
 ### 6.3 选型与理由
 
@@ -1090,7 +1145,7 @@ A 与 B 是本次需要决定的两种承载方式；C、D 作为已评估的替
 - **断线恢复**：A 的 `playerToken`、presence、15 s 宽限、`deadline` 和全量快照都在同一状态机里，能逐条实现第 5 节；B 的连接恢复与 presence 由供应商定义，席位保留、到期判负和整局计时不暂停仍要自有层实现。
 - **数据与隐私**：A 只传输临时 token、脱敏快照和行动，对局不持久化、不接账号；B 让消息经过第三方处理器，需要额外评估数据驻留、日志保留与委托处理条款，WebRTC 直连还会暴露 IP。
 - **可测试性**：A 可以用进程内引擎 + fake timers 测房间、协议与超时，本地 WebSocket + Playwright 就能覆盖端到端，CI 不依赖外部账号；B 依赖供应商沙箱、录制回放或 mock，回归信号的完整性更弱。
-- **与静态部署的关系**：A 保留 `dist/` 静态产物和现有单机游戏部署，只把联机作为显式新增服务；ADR-001 的纯静态基线与 `framework.md` 的「实时对战非目标」仍是现状约束，实现阶段需要在那两份文档中登记这次范围扩展。B 表面上更接近纯静态，但权威逻辑仍落在客户端或供应商服务端，并不能真正零后端。
+- **与静态部署的关系**：A 保留 `dist/` 静态产物和现有单机游戏部署；`docs/tech-stack-decision.md` 与 `docs/framework.md` 已登记：联机由独立房间服务承载，默认发布物仍是静态 `dist`。B 表面上更接近纯静态，但权威逻辑仍落在客户端或供应商服务端，并不能真正零后端。
 
 **被否方案及原因：**
 
@@ -1122,11 +1177,11 @@ A 与 B 是本次需要决定的两种承载方式；C、D 作为已评估的替
 - 房间服务单实例、内存态、无持久化：不接账号，玩家用临时 `playerToken` 标识；服务重启或崩溃视为房间 `dissolved`。
 - 同一房间的单线程事件队列、权威 `MinesweeperEngine` 与三套计时器都在房间服务内；客户端不得直连数据库或其他可变状态。
 - 静态站点与房间服务可同域反向代理，也可通过客户端环境变量配置服务地址；具体变量名留到实现子任务，本文不引入运行时代码。
-- `docs/tech-stack-decision.md` 的纯静态部署与 `docs/framework.md` 的「实时对战非目标」是现状约束；本设计新增的联机能力在实现阶段需要同步更新这两处表述与部署说明，本子任务只记录关系，不改写它们的结论。
+- `docs/tech-stack-decision.md` 与 `docs/framework.md` 已登记：联机由独立房间服务承载，默认发布物仍是静态 `dist`；本设计只记录部署约束，不改写它们的结论。
 
 ### 6.6 契约 JSON
 
-`design:hosting` JSON 是选型、对比维度、被否原因与演进路径的权威来源；测试会校验 `choice` 属于 `candidates`、`rejected` 每项都有理由、必需维度齐全，并交叉检查协议中的 `hosting` 约束。
+`design:hosting` JSON 是选型、对比维度、被否原因与演进路径的权威来源；测试会校验 `choice` 属于 `candidates`、`rejected` 每项都有理由、必需维度齐全，并交叉检查协议中的 `hosting` 约束。该 JSON 是设计定稿时的冻结记录，其中「实现阶段需要登记」按当时状态表述；当前登记状态以 6.2、6.3、6.5 正文为准。
 
 <!-- design:hosting -->
 ```json
@@ -1274,13 +1329,14 @@ A 与 B 是本次需要决定的两种承载方式；C、D 作为已评估的替
 
 ## 7. 测试与验收
 
-新增/更新 `tests/unit/minesweeper-online-design.test.ts`，读取本文并解析五个标记块：
+新增/更新 `tests/unit/minesweeper-online-design.test.ts`，读取本文并解析六个标记块：
 
 - `design:room-lifecycle`：断言状态名唯一、初始态存在、每个转移的 `from`/`to` 都是已声明状态、所有状态从初始态可达、终态只允许重开/解散出边、创建/加入/就绪/开局/结束/超时六类事件都有转移、三种计时器都有对应超时转移。
 - `design:protocol`：断言同步模型为回合制、裁决为服务端、棋盘共享、seed 与首点安全约束、断线不直接改变房间状态；消息表中每条消息都有方向与非空字段，字段名唯一，且至少覆盖 `join`、`snapshot`、`action`、`end` 及完整房间生命周期消息。
 - `design:reconnect`：断言心跳检测 < 宽限 < 判负超时且三者均为正数、宽限值与 `design:protocol.disconnect.graceMs` 一致、判负超时与 `turn` 计时器一致；枚举的每个状态都在 `design:room-lifecycle` 中声明，重连/掉线/超时结局要么对应已有合法转移，要么停留在终态；恢复方式明确为全量快照或事件回放。
 - `design:hosting`：断言 `choice` 属于 `candidates`、每项候选 id 唯一、被否候选不在 `choice` 且都有非空理由、除 `choice` 外的候选都出现在 `rejected` 中；选型理由覆盖部署、成本、延迟、权威与反作弊、断线恢复、数据与隐私、可测试性、与静态部署的关系，每条理由都同时给出选用方案与被否方案；`references` 包含 `docs/tech-stack-decision.md` 与 `docs/framework.md`，演进阶段与重新评估条件非空，且 `choice` 的权威模型与 `design:protocol.hosting.requiresServer` 一致。
 - `design:implementation-plan`：断言版本与状态、任务 id 唯一、`title` / `detail` 非空、`acceptance` 是数组且每项非空、`depends_on` 与 `handles_events` 都是数组且只引用已声明成员、不存在依赖环、数组顺序满足依赖先后；每个 `design:room-lifecycle` 事件恰好有一个处理任务（`timeout` 由 `room-service` 与 `reconnect-timeout` 共同处理），且 `rematch` 归属 `room-service`；至少覆盖 `engine`、`protocol`、`hosting`、`reconnect`、`client-ui`、`e2e` 六类任务；`contracts.roomStates` ↔ `design:room-lifecycle`、`contracts.timersMs` ↔ `design:room-lifecycle.timers`、`contracts.hostingChoice` ↔ `design:hosting`、`contracts.protocolVersion` ↔ `design:protocol` 交叉一致。
+- `design:series`：断言 `bestOf` / `winsRequired` / `maxRounds` 固定为 3 / 2 / 3、先手轮换且 round 1 由 host 先手、`resetAfterDecision=true`；`roomStateSeries` 的消息名、字段名、类型与可选性和 `design:protocol` 的 `room_state.series` 一致，字段集合与 `SeriesState` / `SeriesRoundResult` 对齐。
 - **关系章节**：断言第 2 节正文出现 `MinesweeperConfig`、`createSeededRng`、`src/games/minesweeper/engine.ts`、`difficulty.ts` 与正确的 `new MinesweeperEngine({ config, rng: createSeededRng(seed) })` 构造示例，删除任一引用或写回错误构造签名测试即失败；同时确认该节说明单机不回归、排行榜与自定义难度的后续接入。
 - **索引与术语表**：断言第 0 节章节索引与第 10 节术语表存在；索引每一行的链接文本与 anchor 都从实际 `## N. 标题` 按 GitHub 标题 slug 规则（编号标题视为唯一）生成并逐项比较，重复编号、索引缺项或多出项都会失败；同时覆盖房间、协议、重连与规则引擎的关键术语。
 

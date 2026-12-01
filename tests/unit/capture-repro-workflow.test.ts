@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
-  deriveReproPlans,
+  deriveReproPlansFromManifests,
   REPRO_RUN_COUNT,
 } from '../../scripts/lib/screenshot-repro.mjs';
 import {
+  DEFAULT_MANIFEST_DIR,
   DEFAULT_MANIFEST_PATH,
-  parseSha256Manifest,
+  loadSha256Manifests,
 } from '../../scripts/lib/screenshot-sha256.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -18,7 +19,51 @@ const WORKFLOW_SOURCE = readFileSync(WORKFLOW_PATH, 'utf8');
 const PACKAGE_PATH = join(ROOT, 'package.json');
 const SCREENSHOTS_README_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 const README_PATH = join(ROOT, 'README.md');
-const MANIFEST_PATH = join(ROOT, DEFAULT_MANIFEST_PATH);
+const MANIFEST_DIR = join(ROOT, DEFAULT_MANIFEST_DIR);
+
+/** Every manifest the repro entry discovers: the WebKit one plus target splits. */
+const MANIFESTS = loadSha256Manifests({ dir: MANIFEST_DIR });
+/** The read-only assertion both repro workflows run after the capture step. */
+const MANIFEST_UNCHANGED_COMMAND =
+  "git diff --exit-code -- 'docs/screenshots/capture-sha256-manifest*.json'";
+
+/** The pathspecs after `--` in one git command, with their quotes removed. */
+function commandPathspecs(command: string): string[] {
+  const match = /\s--\s+(.+)$/.exec(command.trim());
+  if (!match?.[1]) {
+    throw new Error(
+      `expected a git command with a pathspec, got ${JSON.stringify(command)}`,
+    );
+  }
+  return match[1]
+    .trim()
+    .split(/\s+/)
+    .map((pathspec) => pathspec.replace(/^['"]|['"]$/g, ''));
+}
+
+/** Match one git pathspec glob (`*` / `?`) against a repository-relative path. */
+function pathspecMatches(pathspec: string, path: string): boolean {
+  if (pathspec === path) {
+    return true;
+  }
+  const source = [...pathspec]
+    .map((char) => {
+      if (char === '*') {
+        return '.*';
+      }
+      if (char === '?') {
+        return '.';
+      }
+      return /[.*+?^${}()|[\]\\]/.test(char) ? `\\${char}` : char;
+    })
+    .join('');
+  return new RegExp(`^${source}$`).test(path);
+}
+
+/** Whether the step's pathspecs cover one discovered manifest path. */
+function pathspecsCover(path: string, pathspecs: string[]): boolean {
+  return pathspecs.some((pathspec) => pathspecMatches(pathspec, path));
+}
 
 interface WorkflowStep {
   name?: string;
@@ -202,8 +247,9 @@ describe('capture-repro workflow', () => {
     const capturesWord = match[1] ?? '';
     const targetsWord = match[2] ?? '';
 
-    const manifest = parseSha256Manifest(readFileSync(MANIFEST_PATH, 'utf8'));
-    const targetCount = deriveReproPlans(manifest).length;
+    // The repro entry derives its plans from the whole discovered manifest set,
+    // so the job note must count those commands, not the single WebKit file.
+    const targetCount = deriveReproPlansFromManifests(MANIFESTS).length;
 
     // Every manifest target is captured once per run, so the job note counts
     // capture invocations (targets x default runs), not manifested PNGs.
@@ -234,36 +280,48 @@ describe('capture-repro workflow', () => {
       .toBeDefined();
   });
 
-  it('derives targets from the manifest instead of hardcoding them', () => {
+  it('derives targets from the manifest set instead of hardcoding them', () => {
     // A target list in the workflow would let the nightly job miss newly
     // manifested evidence; scripts/lib/screenshot-repro.mjs derives the
-    // unique commands from docs/screenshots/capture-sha256-manifest.json.
+    // unique commands from every discovered capture-sha256-manifest*.json.
     expect(WORKFLOW_SOURCE).not.toMatch(/screenshots:(?:webkit|2048|breakout|snake|minesweeper)\b/);
     expect(WORKFLOW_SOURCE).not.toMatch(/screenshots:container\s+--\s+screenshots/);
     expect(DEFAULT_MANIFEST_PATH).toBe('docs/screenshots/capture-sha256-manifest.json');
+    expect(MANIFESTS.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('pins the manifest source and the two-run order in the repro library', () => {
-    const manifest = parseSha256Manifest(readFileSync(MANIFEST_PATH, 'utf8'));
-    const plans = deriveReproPlans(manifest);
+  it('aggregates the pinning contract across every discovered manifest', () => {
+    const plans = deriveReproPlansFromManifests(MANIFESTS);
+    const manifestPaths = new Set(MANIFESTS.map(({ path }) => path));
 
     const expectedTargets = [
       ...new Set(
-        manifest.captures.map((capture) => {
-          const match = /^npm run screenshots:container -- (\S+)$/.exec(capture.command);
-          if (!match?.[1]) {
-            throw new Error(`unexpected manifest command: ${capture.command}`);
-          }
-          return match[1];
-        }),
+        MANIFESTS.flatMap(({ manifest }) =>
+          manifest.captures.map((capture) => {
+            const match = /^npm run screenshots:container -- (\S+)$/.exec(
+              capture.command,
+            );
+            if (!match?.[1]) {
+              throw new Error(`unexpected manifest command: ${capture.command}`);
+            }
+            return match[1];
+          }),
+        ),
       ),
     ];
     expect(plans.map((plan) => plan.target)).toEqual(expectedTargets);
-    expect(plans.flatMap((plan) => plan.captures)).toHaveLength(manifest.captures.length);
+    const captures = plans.flatMap((plan) => plan.captures);
+    expect(captures).toHaveLength(
+      MANIFESTS.reduce((total, { manifest }) => total + manifest.captures.length, 0),
+    );
     expect(plans.every((plan) => plan.captures.length > 0)).toBe(true);
+    // Every capture stays attributed to the manifest that records its bytes.
+    expect(captures.every((capture) => manifestPaths.has(capture.manifestPath))).toBe(
+      true,
+    );
   });
 
-  it('never commits, restores or rewrites the manifest', () => {
+  it('never commits, restores or rewrites the manifests', () => {
     const commands = steps.map((step) => (step.run ?? '').trim());
     for (const command of commands) {
       expect(command).not.toMatch(/\bgit\s+(?:commit|add|checkout|restore)\b/);
@@ -271,12 +329,31 @@ describe('capture-repro workflow', () => {
     }
 
     const manifestCheck = requireStep(
-      (step) => (step.run ?? '').trim() === 'git diff --exit-code -- docs/screenshots/capture-sha256-manifest.json',
-      'a manifest-unchanged assertion',
+      (step) => (step.run ?? '').trim() === MANIFEST_UNCHANGED_COMMAND,
+      'a manifests-unchanged assertion',
     );
     // It must run even after a failed repro, so the readonly contract is
     // checked on the failure path too.
     expect(manifestCheck.if).toBe('always()');
+
+    // The discovered set is the WebKit manifest plus the Chromium desktop /
+    // mobile splits; the pathspec must cover every one, not just WebKit.
+    const manifestPaths = MANIFESTS.map(({ path }) =>
+      relative(ROOT, path).split('\\').join('/'),
+    );
+    for (const required of [
+      DEFAULT_MANIFEST_PATH,
+      'docs/screenshots/capture-sha256-manifest-desktop.json',
+      'docs/screenshots/capture-sha256-manifest-mobile.json',
+    ]) {
+      expect(manifestPaths).toContain(required);
+    }
+
+    const pathspecs = commandPathspecs(manifestCheck.run ?? '');
+    expect(pathspecs.length).toBeGreaterThan(0);
+    for (const path of manifestPaths) {
+      expect(pathspecsCover(path, pathspecs)).toBe(true);
+    }
   });
 
   it('uploads both run logs even when the repro fails', () => {
@@ -317,7 +394,7 @@ describe('nightly screenshot repro docs (Issue #199)', () => {
   });
 
   it('documents the manifest-driven two-run contract and both logs', () => {
-    expect(reproDocs).toContain('docs/screenshots/capture-sha256-manifest.json');
+    expect(reproDocs).toContain('docs/screenshots/capture-sha256-manifest*.json');
     expect(reproDocs).toContain('command');
     expect(reproDocs).toContain('连续两跑');
     expect(reproDocs).toContain('test-results/screenshot-repro/');

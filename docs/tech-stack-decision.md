@@ -13,11 +13,11 @@
 - **多游戏共用一套底座**：大厅、路由、存档、音效、输入与测试方式复用，新增游戏不重复造轮子。
 - **2D 与 3D 并存**：不要求同一个渲染器包打天下，但要求共享外壳与契约。
 - **首屏轻量**：没进入游戏时不加载游戏引擎；每个游戏按需加载自己的引擎。
-- **纯静态部署**：无后端、无账号，构建产物可直接放静态托管。
+- **默认静态部署**：默认发布物仍是静态 `dist/`，构建产物可直接放静态托管；联机扫雷新增独立房间服务（`server/room/`、`npm run server:room`、`npm run demo` / compose，见 [联机扫雷设计](./minesweeper-online-design.md)），单机与大厅不依赖它，账号与公网发布不在范围。
 - **可测试、可维护**：游戏规则与渲染分离，关键逻辑能在 Node 中单测；真实浏览器有端到端覆盖。
 - **桌面与移动端可用**：键盘、触屏、响应式、基本可访问性都是底座的一部分。
 
-当前非目标：服务端渲染、在线排行/对战、游戏编辑器、PWA 离线缓存。
+当前非目标：服务端渲染、在线排行榜、游戏编辑器、PWA 离线缓存、公网发布；联机扫雷由独立房间服务承载，静态默认部署的边界见 §4。
 
 ## 2. 调研方法与数据快照
 
@@ -88,7 +88,7 @@
 | 3D 引擎 | Three.js（首个 3D 游戏时接入） | 0.187.0 |
 | 单元测试 | Vitest | 5.1.0 |
 | 端到端测试 | Playwright（Chromium） | 1.64.1 |
-| 部署 | 纯静态产物（`dist/`） | — |
+| 部署 | 默认发布物仍是静态 `dist/`；联机扫雷新增独立房间服务（`server/room/`、`npm run server:room`、`npm run demo` / compose），账号、排行榜与公网发布仍不在范围 | — |
 
 - Phaser 4 提供完整的 2D 游戏系统，且保持 Phaser 3 的 Scene/GameObject/Input/Tweens 心智模型，交付快、资料多；但 tint/FX/Mask/Shader 等有破坏性变更，旧示例需对照官方 Migration Guide。
 - Three.js 是事实标准的 3D 渲染库，生态最大，按需引入，不拖累 2D 游戏。
@@ -135,7 +135,7 @@ games/<game>/scene → 对应引擎（scene 模块在 mount 内动态加载）
 
 - `core/` 不得导入任何游戏或引擎。
 - `games/<game>/index.ts` 只允许 `import type` 与静态元数据；场景必须在 `mount()` 内 `await import()`，纯逻辑 `logic/` 可直接导入，禁止值导入 `scene.ts`。
-- registry 用显式 map 或 `import.meta.glob('./*/index.ts')`，保证 Vite 为每个游戏生成独立 chunk；模块依赖方向由 `scripts/check-boundaries.mjs` 检查、TS 语法与常见规则由 oxlint（`src`、`tests` 与 `scripts`）覆盖，入口 chunk 不含 phaser/three 且 gzip < 50 KB 由 `npm run check:budget` 断言。
+- registry 用显式 map 或 `import.meta.glob('./*/index.ts')`，保证 Vite 为每个游戏生成独立 chunk；模块依赖方向由 `scripts/check-boundaries.mjs` 检查、TS 语法与常见规则由 oxlint（`src`、`tests`、`scripts` 与 `server`）覆盖，入口 chunk 不含 phaser/three 且 gzip < 50 KB 由 `npm run check:budget` 断言。
 - `GameModule.mount(root, services, signal: AbortSignal)` 返回 `Promise<GameHandle>`；路由持有 `AbortController`，切换时 abort，晚到的 mount 必须立即 `destroy()` 并丢弃。
 - `destroy()` 必须清除监听器、动画帧、WebGL 上下文与音频节点；路由使用 hash（`#/games/<game>`），静态托管无需 SPA fallback，资源路径一律由 `import.meta.env.BASE_URL` 拼接，禁止硬编码 `/games/...`。
 - 契约：`GameMeta{id,title,engine,genre}`、`GameServices{storage.get/set,audio.play}`、`GameHandle{destroy}`；存档/音效统一走 `GameServices`，key 前缀用游戏 id（如 `snake.highscore`）。
@@ -171,8 +171,10 @@ npx playwright install chromium webkit        # 首次安装 Chromium 与 WebKit
 
 npm run dev                         # 开发服务器，默认 http://localhost:5173
 npm run typecheck                   # tsc --noEmit
-npm run lint                        # oxlint（src / tests / scripts）+ scripts/check-boundaries.mjs 依赖方向检查
+npm run lint                        # oxlint（src / tests / scripts / server）+ scripts/check-boundaries.mjs 依赖方向检查
 npm run test:unit                   # Vitest 单测（规则/状态机/存储）
+npm run docs:counts:write           # 生成单测计数（默认跑 test:unit；--report 复用 JSON 报告）
+npm run verify:doc-counts           # 校验三份文档计数（基线 unitTests 由 score 复核）
 npm run build                       # typecheck + vite build → dist/
 npm run check:budget                # 入口 chunk 无引擎 + gzip 预算
 npm run preview                     # 本地预览生产构建
@@ -181,7 +183,9 @@ npm run test:e2e                    # 先 build；webServer 只拉起 preview
 
 上述 npm scripts（含 `lint`、`check:budget`）由 t2 落地时写入 `package.json`；`test:e2e` 前需先 `build`，Playwright `webServer` 只启动 `preview`。端到端最低覆盖：进入/退出、暂停/重开、最高分持久化、快速切换不残留 canvas/RAF、触屏/移动视口、基本可访问性、用可控延迟的假 `GameModule` 覆盖 abort 后晚到 mount；e2e 覆盖 Chromium 桌面、Pixel 7 手机视口与 mobile-webkit（iPhone SE (3rd gen)），Firefox 暂不纳入 v1。
 
-TypeScript 7 为原生编译器，`tsc --noEmit` 是唯一类型门禁；Vite/Vitest 只转译，不做类型检查。CI 的检查顺序不在本文维护第三份副本：以 [README.md](../README.md) 的「### CI 检查顺序」为单一事实源，该列表与 `.github/workflows/ci.yml` 的 `verify` 步骤逐项对应；`npm ci` 在这个检查序列之前执行，当前 workflow 没有归档构建产物的步骤。
+单测计数是生成产物：`npm run docs:counts:write` 只把实测 `numTotalTests` 写进 `README.md`、`docs/framework.md`、`docs/snake-design.md` 与 `docs/score-baseline.json` 的 `unitTests`，其余字节不变，重复跑无 diff；PR 只生成不提交，合入 main 后由 `doc-counts-sync` 提交这四个文件，子任务不再修改计数。`verify:doc-counts` 校验三份文档，`score` 继续对比基线且不运行 `--update`。
+
+TypeScript 7 为原生编译器，`tsc --noEmit` 是唯一类型门禁；Vite/Vitest 只转译，不做类型检查。CI 的检查顺序不在本文维护第三份副本：以 [README.md](../README.md) 的「### CI 检查顺序」为单一事实源，该列表与 `.github/workflows/ci.yml` 的 `verify` 门禁步骤逐项对应（`Generate doc test counts` 是工作区准备步骤，不在该列表中）；`npm ci` 在这个检查序列之前执行，当前 workflow 没有归档构建产物的步骤。
 
 ## 8. 风险与复核条件
 

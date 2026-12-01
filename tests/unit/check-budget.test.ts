@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
+import { formatBudgetMetricsLine, parseBudgetMetrics } from '../../scripts/lib/budget-metrics.mjs';
 import {
   BudgetError,
   ENTRY_LIMIT,
@@ -372,5 +373,73 @@ describe('existing budget gates', () => {
         'index.js',
       ]),
     ).toEqual(['zhen-sha-view-a.js', 'zhen-sha-view-b.js']);
+  });
+});
+
+describe('machine-readable budget metrics', () => {
+  /** The exact byte contract the CLI must report for one measured report. */
+  function expectedMetrics(report: ReturnType<typeof measureBudget>) {
+    return {
+      entryGzipBytes: report.entry.gzipBytes,
+      totalJsGzipBytes: report.allJs.gzipBytes,
+    };
+  }
+
+  it('prints the exact byte contract on a passing build and keeps every KB line in order', () => {
+    const chunk = zhenShaChunk(KB, 'pass');
+    const dir = makeDist({ chunks: [chunk] });
+    const report = measureBudget(join(dir, 'dist'));
+    const result = runCli(dir);
+
+    expect(result.status).toBe(0);
+    const expected = expectedMetrics(report);
+    expect(parseBudgetMetrics(result.stdout)).toEqual(expected);
+
+    const lines = result.stdout.trimEnd().split('\n');
+    expect(lines).toHaveLength(6);
+    expect(lines.slice(0, 4)).toEqual([
+      `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
+      `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 450 KB)`,
+      `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
+      `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
+    ]);
+    expect(lines[4]).toBe(formatBudgetMetricsLine(expected));
+    expect(lines[5]).toBe(
+      'Budget check OK: shell is engine-free and within the 2D download budget.',
+    );
+  });
+
+  it('prints the same exact contract and exits 1 when the budget is over', () => {
+    const chunk = zhenShaChunk(36 * KB, 'over');
+    const dir = makeDist({ chunks: [chunk] });
+    const report = measureBudget(join(dir, 'dist'));
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(report.failures).not.toEqual([]);
+    const expected = expectedMetrics(report);
+    expect(parseBudgetMetrics(result.stdout)).toEqual(expected);
+
+    const lines = result.stdout.trimEnd().split('\n');
+    expect(lines).toHaveLength(5);
+    expect(lines.slice(0, 4)).toEqual([
+      `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
+      `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 450 KB)`,
+      `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
+      `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
+    ]);
+    expect(lines[4]).toBe(formatBudgetMetricsLine(expected));
+    expect(result.stderr).toContain('Budget check failed:');
+    expect(result.stdout).not.toContain('Budget check OK');
+  });
+
+  it('omits the contract line when the build cannot be measured', () => {
+    const dir = makeTempDir();
+    mkdirSync(join(dir, 'dist'), { recursive: true });
+    writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><div id="app"></div>');
+
+    const result = runCli(dir);
+    expect(result.status).toBe(1);
+    expect(parseBudgetMetrics(result.stdout)).toBeNull();
   });
 });

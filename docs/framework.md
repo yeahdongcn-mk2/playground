@@ -13,7 +13,9 @@
 - 规则与渲染分离，纯逻辑在 Node 中可测；
 - 桌面、平板、手机都能操作，并保留基本的键盘可访问性。
 
-当前**不包含**：后端账号、排行榜、实时对战、关卡编辑器、SSR、PWA 离线缓存。
+联机扫雷已纳入范围，由独立房间服务承载（`server/room/`、`npm run server:room`、`npm run demo` / compose，详见 [联机扫雷设计](./minesweeper-online-design.md)）；单机游戏与大厅不依赖该服务，默认发布物仍是静态 `dist/`。
+
+当前**不包含**：后端账号、排行榜、关卡编辑器、SSR、PWA 离线缓存、公网发布。
 
 ## 2. 技术栈
 
@@ -26,7 +28,7 @@
 | 3D 引擎 | Three.js（首个 3D 游戏接入） | 0.187.0 |
 | 单元测试 | Vitest | 5.1.0 |
 | 端到端测试 | Playwright（Chromium + WebKit） | 1.64.1 |
-| Lint | oxlint（`src` / `tests` / `scripts`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs`（失败返回非 0） | 1.91.0 / 本地脚本 |
+| Lint | oxlint（`src` / `tests` / `scripts` / `server`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs`（失败返回非 0） | 1.91.0 / 本地脚本 |
 
 Phaser 与 Three.js **只能**出现在某个游戏的懒加载 chunk 中。共享外壳和 `core/` 保持引擎无关；这样替换引擎或升级大版本时不会波及大厅。扫雷是纯 DOM 游戏（`engine: 'dom'`），视图直接操作 DOM，完全不加载 Phaser。
 
@@ -74,7 +76,7 @@ games/<game>/view → 对应引擎（在 mount 内动态 import）
 - `games/<game>/index.ts` 的静态部分只能导入类型和元数据；视图与引擎必须在 `mount()` 内部的 `await import()` 之后。
 - 每个游戏返回 `GameHandle`，`destroy()` 必须移除监听器、停止循环并释放引擎资源。
 - `view` 负责 DOM 外壳与引擎适配；`scene` 只负责引擎内的绘制和输入，不能反向依赖 `app/`。
-- `npm run lint` 用 oxlint 检查 `src`、`tests` 与 `scripts`，error 与 warning 都会失败（warning 经 `--deny-warnings` 升级），再运行 `scripts/check-boundaries.mjs` 检查模块依赖方向；违反上述方向会直接失败（返回非 0）。
+- `npm run lint` 用 oxlint 检查 `src`、`tests`、`scripts` 与 `server`，error 与 warning 都会失败（warning 经 `--deny-warnings` 升级），再运行 `scripts/check-boundaries.mjs` 检查模块依赖方向；违反上述方向会直接失败（返回非 0）。
 
 ## 4. 游戏契约
 
@@ -251,7 +253,7 @@ const vector = directions.vector(); // 对角线已归一化
 3. **DOM 外壳** `view.ts`：负责 HUD、覆盖层、按钮、触屏辅助键；2D 游戏用 `createPhaser2DGame()` 创建 2D 运行时，DOM 游戏（如扫雷）直接操作 DOM（见 10.1），返回的 `destroy()` 里释放引擎、监听器与计时器。
 4. **注册**：在 `src/games/registry.ts` 的 `games` 数组加入 `myGame`，大厅自动出现卡片。
 5. **资源**：放到 `public/games/my-game/`，场景 `preload()` 里加载；体积大的资源按需加载。
-6. **测试**：规则单测放 `engine.test.ts`；浏览器行为加到 `tests/e2e/`，用 `data-testid` 定位。需要读取只读状态或固定初始数据时，可参考 snake / tetris / 2048 / breakout / minesweeper 只在 `import.meta.env.DEV` 或 hash 路由后的 `?debug=1`（例如 `#/games/breakout?debug=1`）下安装 `window.__playground`，生产默认入口不会暴露调试 API。
+6. **测试**：规则单测放 `engine.test.ts`；浏览器行为加到 `tests/e2e/`，用 `data-testid` 定位。需要读取只读状态或固定初始数据时，可参考 snake / tetris / 2048 / breakout / minesweeper / 镇煞 只在 `import.meta.env.DEV` 或 hash 路由后的 `?debug=1`（例如 `#/games/breakout?debug=1`）下安装 `window.__playground`，生产默认入口不会暴露调试 API。
 
 ### 10.1 DOM 游戏（不加载引擎）
 
@@ -263,6 +265,7 @@ const vector = directions.vector(); // 对角线已归一化
 - 棋盘用左右键交互：左键翻开、右键插旗并 `preventDefault()` 掉浏览器菜单；
 - 棋盘、难度选择器与按钮监听器挂在 `AbortController` 的 signal 上；`mountSignal` 的 abort 监听在 `destroy()` 中显式移除，计时器也在那里清理；
 - `?debug=1&rows=...&cols=...&mineCount=...&safeFirst=...` 提供只读状态与棋盘配置（另可用 `mines=row,col;...` 固定雷盘、`seed` 固定随机数；缺省、空串、非数字或非有限值回退为 1，只有显式 `seed=0` 才是 0），以及 e2e 专用的 `destroy()`，正常入口不安装调试 API。
+- 镇煞（`src/games/zhen-sha/`）同样演示 `engine: 'dom'`，并提供纯 DOM 调试接缝：hash 路由后只有精确的 `debug=1` 才启用（例如 `#/games/zhen-sha?debug=1`），正常入口不安装 `window.__playground`；`seed` 固定并记录回放种子（当前决斗无随机，保留给后续随机规则），`inputs=<action>@<tick>,...`（如 `block@180,charge@541,strike@542`）按绝对固定 tick 调度 block / charge / strike，手动 `step(n)` 推进 n 个固定步长，`restart()` 重置决斗并重新排定 URL 输入，`destroy()` 清理监听器、循环与调试接缝。
 - 新增 DOM 游戏时不需要 Phaser；`meta.engine` 写 `'dom'`，大厅会自动显示对应的引擎标签。
 
 ## 11. 3D（Three.js）接入
@@ -281,15 +284,18 @@ const vector = directions.vector(); // 对角线已归一化
 
 ```bash
 npm run typecheck    # tsc --noEmit
-npm run lint         # oxlint（src / tests / scripts；error 与 warning 都会失败，warning 经 --deny-warnings 升级）+ scripts/check-boundaries.mjs（失败返回非 0）
+npm run lint         # oxlint（src / tests / scripts / server；error 与 warning 都会失败，warning 经 --deny-warnings 升级）+ scripts/check-boundaries.mjs（失败返回非 0）
 npm run test:unit    # Vitest：storage / input / router / dom 与六个游戏（含镇煞）的纯规则引擎
+npm run sync:zhen-sha-size # 刷新 docs/zhen-sha-production-size.json：统计 src/games/zhen-sha/ 下所有非测试源文件，历史评估表冻结于 43c9ab1
 npm run build        # 类型检查 + 生产构建
 npm run check:budget # 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，dist/assets 全部 JS chunk 合计 ≤450 KB gzip，dist/assets/zhen-sha-view-*.js 合计 ≤35 KB gzip；0 个匹配视为失败并提示先 npm run build，多个匹配按合计判定，gzip 由 node:zlib 的 gzipSync 默认级别测得（Vite build 打印的 gzip 不是门禁输入）
 npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pixel 7 与 mobile-webkit
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget` 通过；`npm run test:unit` 1846 passed；`npm run test:e2e` 162 passed（桌面 94 + 手机 36 + WebKit 32）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget` 通过；`npm run test:unit` 2672 passed；`npm run test:e2e` 173 passed（桌面 102 + 手机 36 + WebKit 35）。
+
+- 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
 - 单测只覆盖引擎无关逻辑；不要在 Node 里启动 Phaser。
 - 端到端使用 `data-testid`，覆盖进入 / 返回、最近游玩时间、键盘 / 鼠标 / 触屏、修饰键、重置、容器级缩放、未知路由、快速切换的晚到 mount、休眠时销毁和监听器清理；贪食蛇、俄罗斯方块、2048、打砖块与扫雷另有完整玩法用例（暂停 / 重开、计分 / 结束、窗口失焦暂停与恢复、手机端触屏按钮或拖动、像素绘制与监听器清理，扫雷另有左右键、固定雷盘、难度预设与自定义切换、非法自定义错误、格子可见文本、焦点迁移、畸形调试雷盘回退、胜利 / 踩雷与计时器 / 调试接缝清理）。
@@ -312,7 +318,7 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 现有 Playwright 覆盖：
 
 - `mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 Chromium 8 视口矩阵，并覆盖窄屏边界用例（用计算样式钉住短窄查询的 min-width / max-width / max-height 边界）；`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵。
-- `mobile-webkit` 项目使用 `devices['iPhone SE (3rd gen)']`（WebKit 引擎），运行 `tests/e2e/minesweeper.webkit.spec.ts` 冒烟、`tests/e2e/minesweeper.narrow.webkit.spec.ts` 的 WebKit 4 视口矩阵（环境假设用例另记录真实 tap 的 pointerdown / pointerup / click，要求 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入形状与真实一致），以及复用共享用例模块的手机端用例：`tests/e2e/framework.mobile.webkit.spec.ts`（共享 `tests/e2e/framework-mobile-cases.ts`）、`tests/e2e/minesweeper.mobile.webkit.spec.ts`（轻点 / 长按 / 双指针 / 取消与重开焦点，并断言长按未插旗 / 已插旗格只切换一次旗标且不翻开，共享 `tests/e2e/minesweeper-mobile-touch-cases.ts`）、`tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`（触屏难度预设与自定义表单，共享 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`）、`tests/e2e/snake.mobile.webkit.spec.ts`（D-pad 触屏、触屏 / 键盘混用、暂停与死亡重开，共享 `tests/e2e/snake-mobile-cases.ts`）、`tests/e2e/tetris.mobile.webkit.spec.ts`（触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，共享 `tests/e2e/tetris-mobile-cases.ts`）、`tests/e2e/2048.mobile.webkit.spec.ts`（滑动开始 / 合并计分 / 无横向溢出，共享 `tests/e2e/2048-mobile-cases.ts`）、`tests/e2e/breakout.mobile.webkit.spec.ts`（拖动挡板 / 无横向溢出，共享 `tests/e2e/breakout-mobile-cases.ts`）和 `tests/e2e/2048-ready-determinism.webkit.spec.ts`（两次全新 WebKit 进程重跑 2048 READY，要求两跑 sha256 一致，并观察 overlay 隐藏 / 恢复接缝执行）。滑动与拖动统一由 `tests/e2e/touch-input.ts` 注入；该模块只保留 `Page` / `Locator` 手势适配层，常量、类型与 `dispatchTouchPointerEvent` 直接 re-export 自截图脚本共用实现 `scripts/lib/touch-input.mjs`。
+- `mobile-webkit` 项目使用 `devices['iPhone SE (3rd gen)']`（WebKit 引擎），运行 `tests/e2e/minesweeper.webkit.spec.ts` 冒烟、`tests/e2e/minesweeper.narrow.webkit.spec.ts` 的 WebKit 4 视口矩阵（环境假设用例另记录真实 tap 的 pointerdown / pointerup / click，要求 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入形状与真实一致），以及复用共享用例模块的手机端用例：`tests/e2e/framework.mobile.webkit.spec.ts`（共享 `tests/e2e/framework-mobile-cases.ts`）、`tests/e2e/minesweeper.mobile.webkit.spec.ts`（轻点 / 长按 / 双指针 / 取消与重开焦点，并断言长按未插旗 / 已插旗格只切换一次旗标且不翻开，共享 `tests/e2e/minesweeper-mobile-touch-cases.ts`）、`tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`（触屏难度预设与自定义表单，共享 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`）、`tests/e2e/snake.mobile.webkit.spec.ts`（D-pad 触屏、触屏 / 键盘混用、暂停与死亡重开，共享 `tests/e2e/snake-mobile-cases.ts`）、`tests/e2e/tetris.mobile.webkit.spec.ts`（触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，共享 `tests/e2e/tetris-mobile-cases.ts`）、`tests/e2e/2048.mobile.webkit.spec.ts`（滑动开始 / 合并计分 / 无横向溢出，共享 `tests/e2e/2048-mobile-cases.ts`）、`tests/e2e/breakout.mobile.webkit.spec.ts`（拖动挡板 / 无横向溢出，共享 `tests/e2e/breakout-mobile-cases.ts`）和 `tests/e2e/2048-ready-determinism.webkit.spec.ts`（两次全新 WebKit 进程重跑 2048 READY，要求两跑 sha256 一致，并观察 overlay 隐藏 / 恢复接缝执行）以及 `tests/e2e/zhen-sha.mobile.webkit.spec.ts`（镇煞固定胜利结算：结算层命中结算内容而非 sticky 页眉、结算卡与三个动作在 375×667 首屏内且触控目标 ≥44px、触屏保存非空 1080×1440 PNG 并释放 object URL）。滑动与拖动统一由 `tests/e2e/touch-input.ts` 注入；该模块只保留 `Page` / `Locator` 手势适配层，常量、类型与 `dispatchTouchPointerEvent` 直接 re-export 自截图脚本共用实现 `scripts/lib/touch-input.mjs`。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [screenshots/README.md](./screenshots/README.md)，Chromium 模式无回归。
 
 首次运行需要安装两个引擎：
@@ -340,17 +346,19 @@ npx playwright install chromium webkit  # e2e 需要 Chromium 与 WebKit
 npm run dev        # http://localhost:5173
 npm run build
 npm run preview
+npm run docs:counts:write   # 生成单测计数：默认跑 test:unit，或用 --report 复用已有 Vitest JSON 报告
+npm run verify:doc-counts   # 校验三份文档记录的单测计数（基线 unitTests 由 npm run score 复核）
 ```
 
-Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）。CI（`.github/workflows/ci.yml`）按 `npm ci` → `pre-commit` → `typecheck` → `lint` → `test:unit` → `verify:doc-counts` → `verify:screenshots:doc-dims` → `verify:screenshots:sha256` → `build` → `check:budget` → `score` → `test:e2e` → `check-e2e-flakes` → WebKit 窄屏截图的顺序执行；独立的计数检查复用 Unit tests 产出的 Vitest JSON 报告，不重跑单测，而 `score` 内部的 `verify:doc-counts` 未传 `--report`，会按 score 现有的采集语义再跑一次单测；`score` 步骤只与 `docs/score-baseline.json` 对比，不传 `--update`，基线退化直接让 job 失败，新基线仍由人在本地显式提交；`verify` 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium / WebKit 与系统依赖），不再在运行时安装浏览器。
+Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）。CI（`.github/workflows/ci.yml`）按 `npm ci` → `pre-commit` → `typecheck` → `lint` → `test:unit` → `Generate doc test counts` → `verify:doc-counts` → `verify:screenshots:doc-dims` → `verify:screenshots:sha256` → `build` → `check:budget` → `score` → `test:e2e` → `check-e2e-flakes` → WebKit 窄屏截图的顺序执行；`Unit tests` 产出的 Vitest JSON 报告同时供 `Generate doc test counts` 与 `verify:doc-counts` 复用，不重跑单测；PR 路径只让生成器写工作区、不提交，合入 main 后 `doc-counts-sync` 重跑生成与校验并只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。三份文档计数是生成产物，子任务不再修改它们；`score` 内部的 `verify:doc-counts` 未传 `--report`，会按 score 现有的采集语义再跑一次单测，`score` 步骤只与 `docs/score-baseline.json` 对比、不传 `--update`，基线退化直接让 job 失败；`verify` 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium / WebKit 与系统依赖），不再在运行时安装浏览器。
 
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含 Phaser；Phaser 只在进入使用 Phaser 的 2D 游戏时加载（本地构建 chunk 约 1.3 MB / 357 KB gzip），扫雷等 DOM 游戏不加载它。
-- 入口 JS 约 11.61 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤450 KB gzip（当前约 412.87 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 7.07 KB gzip）：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 11.73 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤450 KB gzip（当前约 414.98 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 9.05 KB gzip）：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景。
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度曲线由砖块行数与球速控制。
 - 扫雷提供初级 / 中级 / 高级三档预设与 5–30 行、5–30 列的自定义棋盘；没有撤销、问号标记、道具或在线排行榜。
-- Lint 使用 oxlint 而不是 ESLint：TypeScript 7 暂无 JS Compiler API，`typescript-eslint` 的 peer 范围也尚未覆盖 TS 7；oxlint 负责 `src` / `tests` / `scripts` 的 TS 语法与常见规则，error 与 warning 都会让 `npm run lint` 失败（warning 经 `--deny-warnings` 升级），目录边界由本地脚本 `scripts/check-boundaries.mjs` 补足，边界检查失败同样返回非 0。
+- Lint 使用 oxlint 而不是 ESLint：TypeScript 7 暂无 JS Compiler API，`typescript-eslint` 的 peer 范围也尚未覆盖 TS 7；oxlint 负责 `src` / `tests` / `scripts` / `server` 的 TS 语法与常见规则，error 与 warning 都会让 `npm run lint` 失败（warning 经 `--deny-warnings` 升级），目录边界由本地脚本 `scripts/check-boundaries.mjs` 补足，边界检查失败同样返回非 0。
 - 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏首屏契约已在 Chromium 8 视口与 WebKit 4 视口验证，framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048 与打砖块的手机端 spec 也已在两引擎运行，四个 WebKit 视口都断言重开入口在首屏内，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。2048 与 breakout 的手机端 spec 也已在两引擎运行。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。扫雷窄屏契约的边界是最低支持视口 320×640（高度 <640 不保证）；宽度 ≥340px 且高度 ≥640px 时 81 格 ≥36×36px，320–339px 为几何降级区间（每格 ≥34×34px），因为 9×36px 加边框与 gap 无法放进 320px；矩阵外组合（例如 375×640、400×667）不承诺重开入口在首屏内，列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。

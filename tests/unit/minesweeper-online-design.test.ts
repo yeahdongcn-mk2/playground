@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type { RoomStateMessage } from '../../src/games/minesweeper/online/types';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DESIGN_PATH = join(ROOT, 'docs', 'minesweeper-online-design.md');
@@ -74,6 +75,12 @@ interface ProtocolAdjudication {
   readonly serverValidates: readonly string[];
 }
 
+interface ProtocolUnplayedEndProbe {
+  readonly firstReveal: readonly [number, number];
+  readonly inReplayRecord: boolean;
+  readonly auditInputs: readonly string[];
+}
+
 interface ProtocolSeed {
   readonly source: string;
   readonly algorithm: string;
@@ -81,6 +88,7 @@ interface ProtocolSeed {
   readonly clientMayChooseSeed: boolean;
   readonly commitment: string;
   readonly replayRecord: readonly string[];
+  readonly unplayedEndProbe: ProtocolUnplayedEndProbe;
 }
 
 interface ProtocolOrdering {
@@ -131,6 +139,32 @@ interface ProtocolDesign {
   readonly disconnect: ProtocolDisconnect;
   readonly hosting: ProtocolHosting;
   readonly messages: readonly DesignMessage[];
+}
+
+interface SeriesFieldMapping {
+  readonly name: string;
+  readonly type: string;
+}
+
+interface SeriesRoomStateMapping {
+  readonly message: string;
+  readonly field: string;
+  readonly type: string;
+  readonly required: boolean;
+  readonly fields: readonly SeriesFieldMapping[];
+  readonly roundResultFields: readonly SeriesFieldMapping[];
+}
+
+interface SeriesDesign {
+  readonly version: number;
+  readonly status: string;
+  readonly bestOf: number;
+  readonly winsRequired: number;
+  readonly maxRounds: number;
+  readonly firstMover: string;
+  readonly firstRoundFirstMover: string;
+  readonly resetAfterDecision: boolean;
+  readonly roomStateSeries: SeriesRoomStateMapping;
 }
 
 interface ReconnectHeartbeat {
@@ -383,6 +417,65 @@ const protocol = readJsonBlock('design:protocol') as ProtocolDesign;
 const reconnect = readJsonBlock('design:reconnect') as ReconnectDesign;
 const hosting = readJsonBlock('design:hosting') as HostingDesign;
 const implementationPlan = readJsonBlock('design:implementation-plan') as ImplementationPlan;
+const series = readJsonBlock('design:series') as SeriesDesign;
+
+/** Compile-time check that a design field list matches the TS contract. */
+type Assert<T extends true> = T;
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type RoomSeries = NonNullable<RoomStateMessage['series']>;
+type SeriesRound = RoomSeries['history'][number];
+
+const SERIES_FIELDS = [
+  'bestOf',
+  'winsRequired',
+  'maxRounds',
+  'round',
+  'wins',
+  'firstMoverId',
+  'decided',
+  'winnerId',
+  'history',
+] as const;
+type SeriesFieldListMatches = Assert<
+  Equal<(typeof SERIES_FIELDS)[number], keyof RoomSeries>
+>;
+
+const SERIES_ROUND_FIELDS = [
+  'round',
+  'matchId',
+  'winnerId',
+  'loserId',
+  'reason',
+  'firstMoverId',
+] as const;
+type SeriesRoundFieldListMatches = Assert<
+  Equal<(typeof SERIES_ROUND_FIELDS)[number], keyof SeriesRound>
+>;
+
+const EXPECTED_SERIES_FIELD_TYPES: Readonly<Record<keyof RoomSeries, string>> = {
+  bestOf: 'integer',
+  winsRequired: 'integer',
+  maxRounds: 'integer',
+  round: 'integer',
+  wins: 'Record<playerId, integer>',
+  firstMoverId: 'string',
+  decided: 'boolean',
+  winnerId: 'string|null',
+  history: 'SeriesRoundResult[]',
+};
+
+const EXPECTED_SERIES_ROUND_FIELD_TYPES: Readonly<Record<keyof SeriesRound, string>> = {
+  round: 'integer',
+  matchId: 'string',
+  winnerId: 'string|null',
+  loserId: 'string|null',
+  reason: 'match-reason',
+  firstMoverId: 'string',
+};
+
+const seriesFieldListMatches: SeriesFieldListMatches = true;
+const seriesRoundFieldListMatches: SeriesRoundFieldListMatches = true;
 
 const STATES = lifecycle.states.map((state) => state.name);
 const STATE_SET = new Set(STATES);
@@ -535,7 +628,7 @@ describe('minesweeper online room lifecycle design', () => {
 });
 
 describe('minesweeper online sync and adjudication protocol', () => {
-  it('fixes the turn-based, server-authoritative shared-board model', () => {
+  it('fixes the turn-based, server-authoritative shared-board model and series contract', () => {
     expect(protocol.version).toBe(1);
     expect(protocol.implementationStatus).toBe('design-only');
     expect(protocol.syncModel).toBe('turn-based');
@@ -549,6 +642,114 @@ describe('minesweeper online sync and adjudication protocol', () => {
     expect(protocol.adjudication.engine).toBe('MinesweeperEngine');
     expect(protocol.hosting.requiresServer).toBe(true);
     expect(protocol.hosting.staticHostingOnly).toBe(false);
+
+    // The best-of-three contract is fixed and the server implements it; the
+    // room page UI is still not wired, so the prose must not claim otherwise.
+    expect(series.version).toBe(1);
+    expect(series.status).toBe('contract-only');
+    expect(series.bestOf).toBe(3);
+    expect(series.winsRequired).toBe(2);
+    expect(series.maxRounds).toBe(3);
+    expect(series.firstMover).toBe('alternates');
+    expect(series.firstRoundFirstMover).toBe('host');
+    expect(series.resetAfterDecision).toBe(true);
+    expect(series.bestOf).toBe(series.maxRounds);
+    expect(series.winsRequired * 2 - 1).toBe(series.maxRounds);
+
+    // The prose tracks the shipped server series and the unimplemented room
+    // score UI instead of the old "not playable / pure static" status.
+    for (const stale of [
+      '系列赛尚不可玩',
+      '服务端记分与 UI 尚未实现',
+      '当前仓库是纯静态前端',
+      '服务端记分与客户端系列比分 UI 仍不在本设计范围',
+      '不做系列赛的服务端记分',
+      '房间页已显示系列比分',
+      '系列比分 UI 已完成',
+    ]) {
+      expect(DESIGN).not.toContain(stale);
+    }
+
+    // The status and UI-gap claims belong to the sections that own them, so a
+    // match elsewhere in the document cannot satisfy these assertions.
+    const seriesSection = sectionBetween(
+      '### 2.5 系列赛落地与排行榜、自定义难度的后续接入',
+      '## 3. 房间生命周期',
+    );
+    const lifecycleSection = sectionBetween(
+      '### 3.3 契约 JSON',
+      '### 3.4 三种时限与超时处置',
+    );
+    const protocolSection = sectionBetween(
+      '## 4. 状态同步与裁决协议',
+      '## 5. 断线与重连',
+    );
+    const nonGoals = sectionBetween('## 9. 非目标与后续风险', '## 10. 术语表');
+
+    expect(seriesSection).toContain('服务端跨局记分、先手轮换与 rematch 推进已实现');
+    expect(seriesSection).toContain('房间页目前不显示系列比分');
+    for (const section of [seriesSection, lifecycleSection, protocolSection]) {
+      expect(section).toContain('server/room/series.ts');
+      expect(section).toContain('src/games/minesweeper/online/client/series.ts');
+      expect(section).toContain('房间页接入尚缺');
+      expect(section).not.toContain('系列赛尚不可玩');
+    }
+    expect(nonGoals).not.toContain('系列赛');
+    expect(nonGoals).toContain('不做账号、匹配队列、观战、聊天、排行榜与持久化');
+    expect(nonGoals).toContain('首版只支持 2 人');
+
+    expect(seriesFieldListMatches).toBe(true);
+    expect(seriesRoundFieldListMatches).toBe(true);
+    expect(series.roomStateSeries.message).toBe('room_state');
+    expect(series.roomStateSeries.field).toBe('series');
+    expect(series.roomStateSeries.type).toBe('SeriesState');
+    expect(series.roomStateSeries.required).toBe(false);
+    expect(series.roomStateSeries.fields.map((field) => field.name)).toEqual([
+      ...SERIES_FIELDS,
+    ]);
+    expect(
+      Object.fromEntries(
+        series.roomStateSeries.fields.map((field) => [field.name, field.type]),
+      ),
+    ).toEqual(EXPECTED_SERIES_FIELD_TYPES);
+    expect(series.roomStateSeries.roundResultFields.map((field) => field.name)).toEqual([
+      ...SERIES_ROUND_FIELDS,
+    ]);
+    expect(
+      Object.fromEntries(
+        series.roomStateSeries.roundResultFields.map((field) => [field.name, field.type]),
+      ),
+    ).toEqual(EXPECTED_SERIES_ROUND_FIELD_TYPES);
+
+    // Cross-check the mapping with design:protocol's room_state.series field.
+    const seriesMessage = protocol.messages.find(
+      (message) => message.type === series.roomStateSeries.message,
+    );
+    expect(seriesMessage, 'design:protocol must declare room_state').toBeDefined();
+    if (seriesMessage !== undefined) {
+      expect(seriesMessage.direction).toBe('server-to-client');
+      expect(
+        seriesMessage.fields.find((field) => field.name === series.roomStateSeries.field),
+        'design:protocol room_state.series must match design:series',
+      ).toEqual({
+        name: series.roomStateSeries.field,
+        type: series.roomStateSeries.type,
+        required: series.roomStateSeries.required,
+      });
+    }
+
+    // 4.1 owns the server-authoritative choice: it must present the room
+    // service as a new unit, not as a conflict with a "pure static" status.
+    const protocolSelectionSection = sectionBetween(
+      '### 4.1 选型',
+      '### 4.2 棋盘与可见性',
+    );
+    // No claim that pure-static deployment is still the current status,
+    // including the retired sentence "这与「纯静态部署」的现状冲突".
+    expect(protocolSelectionSection).not.toContain('「纯静态部署」的现状');
+    expect(protocolSelectionSection).toContain(
+      '服务端权威的代价是必须新增房间服务，因此第 6 节单独说明承载方式。',
+    );
   });
 
   it('locks deterministic seed and first-click safety', () => {
@@ -558,6 +759,9 @@ describe('minesweeper online sync and adjudication protocol', () => {
     expect(protocol.seed.clientMayChooseSeed).toBe(false);
     expect(protocol.seed.commitment).toBe('sha256(seed)');
     expect(protocol.seed.replayRecord).toEqual(['seed', 'config', 'orderedActions']);
+    expect(protocol.seed.unplayedEndProbe.firstReveal).toEqual([0, 0]);
+    expect(protocol.seed.unplayedEndProbe.inReplayRecord).toBe(false);
+    expect(protocol.seed.unplayedEndProbe.auditInputs).toEqual(['seed', 'config']);
   });
 
   it('serializes actions and rejects stale or duplicate input', () => {
@@ -707,6 +911,38 @@ describe('minesweeper online disconnect and reconnect design', () => {
     expect(reconnect.recovery.method).toBe(protocol.disconnect.resume);
     expect(reconnect.recovery.onDissolved).toBe('room-not-found');
     expect(reconnect.recovery.onFinished).toBe('end');
+  });
+
+  it('documents room-not-found for a stale playerToken after the grace period', () => {
+    const section46 = sectionBetween(
+      '### 4.6 延迟、重连与重放',
+      '### 4.7 断线超时的状态边界（同步协议与断线语义的分界）',
+    );
+    const section53 = sectionBetween('### 5.3 重连与状态恢复', '### 5.4 幂等与重复提交');
+    const section55 = sectionBetween('### 5.5 房主掉线与主机迁移', '### 5.6 宽限期用尽后的结局');
+
+    for (const [name, section] of [
+      ['4.6', section46],
+      ['5.3', section53],
+      ['5.5', section55],
+    ] as const) {
+      // The stale-token join and its room-not-found rejection share one sentence.
+      expect(section, `${name} must reject a stale token with room-not-found`).toMatch(
+        /失效[^。\n]{0,120}room-not-found/,
+      );
+      // The client clears the token, enters the terminal state and stops reusing it.
+      expect(section).toContain('清除本地 `playerToken`');
+      expect(section).toContain('终态');
+      expect(section).toContain('不再用旧 token 重连');
+      // A fresh join is the only way back in while the room still has space.
+      expect(section).toContain('空位');
+      expect(section).toContain('新的 `join`');
+    }
+
+    // 5.3 must say room-not-found now covers both a dissolved room and a stale token.
+    expect(section53).toMatch(/room-not-found[^。\n]*同时[^。\n]*dissolved/);
+    // The old wording bound room-not-found exclusively to dissolved.
+    expect(DESIGN).not.toContain('若 `dissolved`，返回 `room-not-found`');
   });
 
   it('keeps every disconnect, timeout and reconnect outcome inside the state machine', () => {
@@ -894,6 +1130,38 @@ describe('minesweeper online hosting selection design', () => {
     for (const trigger of hosting.reevaluateWhen) {
       expect(trigger.trim().length).toBeGreaterThan(0);
     }
+
+    // The `design:hosting` and `design:implementation-plan` JSON blocks are
+    // frozen records and still describe the pre-registration state, so these
+    // assertions stay inside the prose sections that own the current claim.
+    const hostingSections = {
+      '6.2 comparison': sectionBetween('### 6.2 对比', '### 6.3 选型与理由'),
+      '6.3 choice': sectionBetween('### 6.3 选型与理由', '### 6.4 演进路径'),
+      '6.5 constraints': sectionBetween(
+        '### 6.5 部署约束（仅设计约束，不在本子任务实现）',
+        '### 6.6 契约 JSON',
+      ),
+    };
+    for (const [label, section] of Object.entries(hostingSections)) {
+      // The retired claims call online play a non-goal / current constraint;
+      // frozen JSON with the old text is excluded by sectionBetween.
+      expect(section, label).not.toContain('非目标');
+      expect(section, label).not.toContain('现状约束');
+      expect(section, label).toContain('docs/tech-stack-decision.md');
+      expect(section, label).toContain('docs/framework.md');
+      expect(section, label).toContain(
+        '已登记：联机由独立房间服务承载，默认发布物仍是静态 `dist`',
+      );
+    }
+
+    // The frozen `design:hosting` JSON must not override the registration
+    // status recorded by the prose.
+    const hostingContractIntro = sectionBetween(
+      '### 6.6 契约 JSON',
+      '<!-- design:hosting -->',
+    );
+    expect(hostingContractIntro).toContain('冻结记录');
+    expect(hostingContractIntro).toContain('当前登记状态以 6.2、6.3、6.5 正文为准');
   });
 });
 
@@ -1081,6 +1349,51 @@ describe('minesweeper online single-player relationship and glossary', () => {
       'src/games/minesweeper/engine.ts',
     ]) {
       expect(glossary).toContain(term);
+    }
+  });
+});
+
+describe('minesweeper online seq dedupe wording', () => {
+  it('states one seq rule in 4.3, 4.5 and 5.4 without the contradictory wording', () => {
+    const sections = {
+      '4.3 消息总览': sectionBetween('### 4.3 消息总览', '### 4.4 契约 JSON'),
+      '4.5 行动顺序、冲突与幂等': sectionBetween(
+        '### 4.5 行动顺序、冲突与幂等',
+        '### 4.6 延迟、重连与重放',
+      ),
+      '5.4 幂等与重复提交': sectionBetween(
+        '### 5.4 幂等与重复提交',
+        '### 5.5 房主掉线与主机迁移',
+      ),
+    };
+
+    // The reducer in `src/games/minesweeper/online/client/store.ts` drops only
+    // messages older than `lastSeq`; same-seq facets are merged per type and a
+    // presence-only `room_state` may repeat without advancing `seq`. Every
+    // section that talks about duplicate/out-of-order broadcasts must state
+    // that rule instead of the old mutually exclusive "not newer" wording.
+    const UNIFIED_RULE = [
+      '`seq` 小于本地已应用值（`lastSeq`）的消息丢弃',
+      '`seq` 等于 `lastSeq` 时按 facet 类型合并',
+      '同一 facet 重复丢弃',
+      '`room_state` 可合并 presence 变化',
+      '同一次状态变化的多条 facet 共享同一个 `seq`',
+      '不能整条丢弃',
+      'presence 更新不改变 `seq`',
+    ];
+
+    for (const [label, section] of Object.entries(sections)) {
+      for (const fragment of UNIFIED_RULE) {
+        expect(section, `${label} must state the unified seq rule`).toContain(fragment);
+      }
+    }
+
+    for (const stale of [
+      '不小于本地已应用值',
+      '不大于本地已应用值',
+      '小于等于本地已应用值',
+    ]) {
+      expect(DESIGN).not.toContain(stale);
     }
   });
 });

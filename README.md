@@ -25,7 +25,7 @@
 - **完整可玩打砖块**：480×720 逻辑球场，10 列砖块按 4 档配色，移动挡板接球、击碎砖块计分；漏球扣命，三条命用完结束；每过一关砖块更多、球速更快；键盘、鼠标与触屏都能玩。
 - **完整可玩扫雷**：初级 / 中级 / 高级三档预设，也可自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；第一次翻开总是安全的，踩雷结束，翻开全部安全格获胜；剩余雷数与用时实时显示；获胜后记录本机最高用时并按难度分桶展示（不跨设备），支持一键清空本机记录、重开与返回大厅。
 - **可交互空白游戏**：方向键 / WASD、鼠标点击拖动、触屏点击拖动都能移动光标；重置位置、返回大厅、页面隐藏自动休眠。
-- **工程化**：TypeScript strict、oxlint（覆盖 `src`、`tests` 与 `scripts`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块边界检查（失败同样返回非 0）、Vitest 单元测试、Playwright 桌面与手机端端到端测试，以及按同样顺序执行检查的 GitHub Actions CI。
+- **工程化**：TypeScript strict、oxlint（覆盖 `src`、`tests`、`scripts` 与 `server`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块边界检查（失败同样返回非 0）、Vitest 单元测试、Playwright 桌面与手机端端到端测试，以及按同样顺序执行检查的 GitHub Actions CI。
 
 框架的契约、生命周期、输入 / 资源 / 渲染约定与 2D/3D 扩展方式见 **[docs/framework.md](docs/framework.md)**。
 技术栈选型与候选对比见 **[docs/tech-stack-decision.md](docs/tech-stack-decision.md)**（t1 交付）。
@@ -211,6 +211,28 @@ pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和
 
 宽度 ≤400px 且高度 ≤700px 的短窄视口还会压缩游戏内纵向间距；其中 340–400px 宽且高度 ≤667px 的短屏会再收紧一次（边界 340×667，目标 360×640 / 375×667），使 320×640、360×640、375×667 与 400×700 的重开入口完整进入首屏。新增的收紧不影响高度 ≥700px 的 340×700 / 349×700 / 400×700 布局、360×740 或宽度 >400px 的桌面 / 平板布局。
 
+## 联机扫雷
+
+**当前状态：入口仍在接入。** 当前 `src/app/app.ts` 对 `#/online/minesweeper` 仍渲染「联机房间入口尚未接入」占位，入口接线尚未合入；房间服务、房间页组件与系列赛契约已在本仓库实现并有单测覆盖，但暂时还不能从站点实际创建房间，邀请链接也不能完成对局。
+
+联机扫雷由静态站点与独立房间服务组成，本机一次启动两者：
+
+```bash
+npm run demo
+```
+
+`npm run demo` 就是 `package.json` 的 `scripts.demo`（`node scripts/run-demo.mjs`）：`dist/` 不存在时会先构建，再用 `vite preview` 在 `http://127.0.0.1:8080` 提供 `dist/`，同时启动监听 `127.0.0.1:8787` 的房间服务，并让站点把 `/ws` 代理到该服务；已有 `dist/` 时直接复用，改过代码需先 `npm run build`。Docker 方式等价：`docker compose up -d --build`，`compose.yaml` 默认发布同样的 8080 站点与 8787 房间服务。只启动房间服务用 `npm run server:room`（`tsx server/room/main.ts`）。
+
+接入后，`#/online/minesweeper` 是创建或加入房间的入口：房主用分享链接 `#/online/minesweeper?room=<roomId>` 邀请对手，对手打开链接后房间号已预填，填入昵称并提交「加入房间」后才进入房间；一个房间只有两个座位。
+
+系列赛按三局两胜进行，`room_state.series` 的字段与参数由 [docs/minesweeper-online-design.md](docs/minesweeper-online-design.md) 的 `design:series` 契约固定：第 1 局由房主先手，之后每局轮换先手；任一方先到 2 胜即结束，否则最多打满 3 局（平局记录但不加分）。服务端跨局记分与先手轮换已在房间层实现；客户端系列比分展示契约在 `src/games/minesweeper/online/client/series.ts`，房间页的比分 UI 接入尚未完成。
+
+已知限制：
+
+- 仅支持 2 人同房，暂无观战、匹配或额外座位。
+- 没有账号、排行榜与持久化：房间与系列比分只存在于房间服务进程内，进程重启即丢失。
+- 公网发布与真人试玩尚未进行（#542、#557）。
+
 ## 空白画布
 
 空白画布仍然可以这样玩：
@@ -226,15 +248,19 @@ pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和
 | `npm run dev` | 启动 Vite 开发服务器（默认 `http://localhost:5173`） |
 | `npm run build` | 先执行 `tsc --noEmit`，再产出静态 `dist/` |
 | `npm run preview` | 本地预览生产构建 |
+| `npm run demo` | `dist/` 不存在时先构建，然后同时启动静态站点（默认 `http://127.0.0.1:8080`）与独立房间服务（默认 `127.0.0.1:8787`），站点把 `/ws` 代理到房间服务；对应 `scripts.demo`（`node scripts/run-demo.mjs`），端口与 `docker compose up -d --build` 共用同一契约 |
+| `npm run server:room` | 只启动独立房间服务（`tsx server/room/main.ts`，默认端口 8787，可用 `PORT` 覆盖） |
 | `npm run typecheck` | 只做 TypeScript 类型检查 |
 | `npm run test:unit` | Vitest 单元测试 |
-| `npm run verify:doc-counts` | 校验三份文档记录的单测计数与 Vitest 实测 `numTotalTests` 一致 |
+| `npm run docs:counts:write` | 单测计数唯一入口：默认跑一次 `npm run test:unit` 并读取 Vitest JSON 报告，或用 `--report <vitest.json>` 复用已有报告；把实测 `numTotalTests` 写入 `README.md`、`docs/framework.md`、`docs/snake-design.md` 三处计数与 `docs/score-baseline.json` 的 `unitTests`，只改数字、其余字节不动，重复跑无 diff；子任务不再修改这些计数 |
+| `npm run verify:doc-counts` | 校验三份文档记录的单测计数与 Vitest 实测 `numTotalTests` 一致；基线 `docs/score-baseline.json` 的 `unitTests` 由 `npm run score` 复核 |
+| `npm run sync:zhen-sha-size` | 重新生成 `docs/zhen-sha-production-size.json`：滚动快照统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`），漂移时 `npm run test:unit` 失败并提示重跑本命令；`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不随引擎 PR 回写，两者口径不同 |
 | `npm run score` | 运行 score 时先执行 `npm run build`（`check:budget` 读取 `dist/`，因此干净检出上无需手动预构建），再汇总六条校验并与 `docs/score-baseline.json` 对比：默认打印「指标 / 当前值 / 基线值 / 差值」表格，并在末尾输出一行 `SCORE_JSON <json>`；任一指标退化时退出 1，指标变好只报差值、不自动更新基线；`npm run score -- --update` 用当前值重建基线（快照不完整时拒绝写入并退出 2） |
 | `npm run test:e2e` | 先构建，再用 `vite preview` 跑全部 Playwright 项目（Chromium 桌面 / Pixel 7 + `mobile-webkit`） |
-| `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
-| `npm run lint` | oxlint（覆盖 `src`、`tests` 与 `scripts`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块依赖方向检查（失败同样返回非 0） |
+| `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，镇煞结算页（结算层命中内容 / 三动作首屏 / 触屏保存 1080×1440 PNG），2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
+| `npm run lint` | oxlint（覆盖 `src`、`tests`、`scripts` 与 `server`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块依赖方向检查（失败同样返回非 0） |
 | `npm run check:budget` | 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，`dist/assets` 全部 JS chunk 合计 ≤450 KB gzip，`dist/assets/zhen-sha-view-*.js` 合计 ≤35 KB gzip。0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计判定；所有 gzip 数字由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 打印的 gzip 不是门禁输入 |
-| `npm run screenshots` | 构建后生成 `docs/screenshots/` 中的界面截图 |
+| `npm run screenshots` | 构建后生成 `docs/screenshots/` 中的界面截图；其中 `after-blank-desktop.png` / `after-blank-mobile.png` 已分别被 desktop / mobile 固定环境 sha256 清单收录，宿主命令会在写第一张空白图前被写前护栏拒绝并提示 `npm run screenshots:container -- screenshots`。Chromium 的 hub 图未被清单收录且先于空白图写盘，所以失败的宿主运行也会改写 `after-hub-desktop.png`；容器命令还会写出 `after-hub-desktop.png` / `after-hub-mobile.png`，提交前都用 `git checkout -- docs/screenshots/after-hub-*.png` 还原 |
 | `npm run screenshots:webkit` | 构建后用 WebKit 生成大厅与空白画布的 375×667 手机截图；两张图已被固定环境 sha256 清单收录，宿主命令会在写出前被拒绝，重拍用 `npm run screenshots:container -- screenshots:webkit` |
 | `npm run screenshots:snake` | 生成贪食蛇 Before / After 截图（开发服务器 + 固定首果；游玩图固定 seed / tick）；ready / gameover 桌面图与手机图为 #14 历史证据，脚本默认跳过并警告，确需重建时只能在固定容器内用 `npm run screenshots:container -- screenshots:snake --allow-historical-overwrite`，并同步 `capture-sha256-manifest.json` 条目（若收录）；对照口径见 `docs/screenshots/README.md` 的「历史 After 证据与当前构建不一致（Issue #137）」 |
 | `npm run screenshots:snake:webkit` | 用开发服务器 + WebKit 生成贪食蛇手机 ready 截图（Issue #342 的落定口径：同一 READY 场景一次性预热页先于提交页；提交页等待 READY 标题计算色与零动画，经 `settleWebkitReadyPaint` 滚动往返、D-pad 取景与 `repaintWebkitReadyOverlay` 遮罩重绘后，以 `{ stable: true }` 连续两帧逐字节一致原子落盘，不稳定直接抛错）；该图已被固定环境 sha256 清单收录，宿主命令会在写出前被拒绝，重拍用 `npm run screenshots:container -- screenshots:snake:webkit` |
@@ -268,9 +294,9 @@ pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和
 
 扫雷截图脚本不再提供通用 `--before` 模式：显式传入会报错并以非零状态退出；`touch-before` / `narrow-before` / `min-before` / `restart-before` / `large-before` 等模式保留，分别指向各自的历史基线。
 
-游戏与界面截图脚本新增了 `--webkit` 家族的命令（`capture-baseline.mjs` 仍只用于基线仓库状态）；Chromium 模式的命令、文件名与输出保持不变。WebKit 模式使用 `iPhone SE (3rd gen)` 设备模拟（375×667，DPR 2，深色，`reducedMotion: reduce`；成绩榜为 320×640），窄屏矩阵按 320×640 / 360×640 / 375×667 / 412×839 显式覆盖视口。脚本日志会为每张图打印 `engine / viewport / theme` 记录，来源表见 [docs/screenshots/README.md](docs/screenshots/README.md)。注意：`screenshots:webkit` / `screenshots:snake:webkit` / `screenshots:2048:webkit` / `screenshots:breakout:webkit` / `screenshots:minesweeper:webkit` / `screenshots:minesweeper:scores:webkit` 在宿主上会在清单收录的 `after-hub-webkit.png` / `after-snake-webkit.png` / `after-blank-webkit.png` / `after-2048-playing-webkit.png` / `after-2048-gameover-webkit.png` / `after-breakout-playing-webkit.png` / `after-breakout-ready-webkit.png` / `after-breakout-levelclear-webkit.png` / `after-breakout-gameover-webkit.png` / `after-minesweeper-ready-webkit.png` / `after-minesweeper-playing-webkit.png` / `after-minesweeper-lost-webkit.png` / `after-minesweeper-won-webkit.png` / `after-minesweeper-scores-webkit.png` 前被写前护栏拒绝；刷新这些已收录证据必须用 `npm run screenshots:container -- <target>`（见下一段）。`after-2048-ready-webkit.png` 自 Issue #374 起不在逐字节清单内，但 `screenshots:2048:webkit` 在写它之前仍用已收录的 playing 条目校验固定 `webkit` 环境，所以宿主命令也会在写 ready 前被拒绝。
+游戏与界面截图脚本新增了 `--webkit` 家族的命令（`capture-baseline.mjs` 仍只用于基线仓库状态）；Chromium 模式的命令、文件名与输出保持不变。WebKit 模式使用 `iPhone SE (3rd gen)` 设备模拟（375×667，DPR 2，深色，`reducedMotion: reduce`；成绩榜为 320×640），窄屏矩阵按 320×640 / 360×640 / 375×667 / 412×839 显式覆盖视口。脚本日志会为每张图打印 `engine / viewport / theme` 记录，来源表见 [docs/screenshots/README.md](docs/screenshots/README.md)。注意：`screenshots:webkit` / `screenshots:snake:webkit` / `screenshots:2048:webkit` / `screenshots:breakout:webkit` / `screenshots:minesweeper:webkit` / `screenshots:minesweeper:scores:webkit` 在宿主上会在清单收录的 `after-hub-webkit.png` / `after-snake-webkit.png` / `after-blank-webkit.png` / `after-2048-playing-webkit.png` / `after-2048-gameover-webkit.png` / `after-breakout-playing-webkit.png` / `after-breakout-ready-webkit.png` / `after-breakout-levelclear-webkit.png` / `after-breakout-gameover-webkit.png` / `after-minesweeper-ready-webkit.png` / `after-minesweeper-playing-webkit.png` / `after-minesweeper-lost-webkit.png` / `after-minesweeper-won-webkit.png` / `after-minesweeper-scores-webkit.png` 前被写前护栏拒绝；刷新这些已收录证据必须用 `npm run screenshots:container -- <target>`（见下一段）。`after-2048-ready-webkit.png` 自 Issue #374 起不在逐字节清单内，但 `screenshots:2048:webkit` 在写它之前仍用已收录的 playing 条目校验固定 `webkit` 环境，所以宿主命令也会在写 ready 前被拒绝。Chromium 的宿主 `npm run screenshots` 同样会在写出 `after-blank-desktop.png` 前被 desktop 清单拒绝（`after-blank-mobile.png` 归属 mobile 清单），重拍用 `npm run screenshots:container -- screenshots`；该命令写出的 hub 图提交前需还原。
 
-清单收录的 WebKit 证据（`docs/screenshots/capture-sha256-manifest.json`）在写盘前还有环境护栏：`captureScreenshot` 会先用产生该图的上下文目标比对清单里的 source / target / DPR / 平台 / 镜像 tag+digest / EGL 变量 / 字体包版本；宿主重跑或指纹不一致时在写出任何字节前非零退出，并给出期望 / 实际指纹与固定容器重拍命令，目标 PNG 保持不变。确需刷新时只能用 `npm run screenshots:container -- <target>`；固定容器内指纹一致但新哈希与清单不同时，捕获会打印必须同步清单 `sha256` / `provenance` 与 `docs/screenshots/README.md` 的 checklist，并在清单更新前让 `npm run verify:screenshots:sha256` 继续失败。未收录的截图不受影响。详见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「已提交证据 sha256 清单与校验」。
+清单收录的 WebKit 证据（`docs/screenshots/capture-sha256-manifest.json`）与 Chromium 空白画布证据（`docs/screenshots/capture-sha256-manifest-desktop.json` / `capture-sha256-manifest-mobile.json`）在写盘前还有环境护栏：`captureScreenshot` 会发现清单集合并按文件找到所属清单，再用产生该图的上下文目标比对清单里的 source / target / DPR / 平台 / 镜像 tag+digest / EGL 变量 / 字体包版本；宿主重跑或指纹不一致时在写出任何字节前非零退出，并给出期望 / 实际指纹与固定容器重拍命令，目标 PNG 保持不变。因此宿主 `npm run screenshots` 会在写 `after-blank-desktop.png` 前被 desktop 清单拒绝；确需刷新时只能用 `npm run screenshots:container -- <target>`。固定容器内指纹一致但新哈希与清单不同时，捕获会打印必须同步清单 `sha256` / `provenance` 与 `docs/screenshots/README.md` 的 checklist，并在所属清单更新前让 `npm run verify:screenshots:sha256` 继续失败。未收录的截图不受影响。详见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「已提交证据 sha256 清单与校验」。
 
 首次运行端到端测试前需要安装 Chromium 与 WebKit 两个引擎：
 
@@ -368,7 +394,7 @@ games/<game>/scene → 对应引擎（动态 import）
 ## 新增一个游戏
 
 1. 新建 `src/games/<id>/index.ts`，导出 `GameModule`：编写 `meta`，在 `mount()` 内动态 `import()` 自己的视图。
-2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏可复用 `src/engine/phaser2d.ts` 的 `createPhaser2DGame()`；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势与测试）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景；最小示例参考 `src/games/blank/`。
+2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏可复用 `src/engine/phaser2d.ts` 的 `createPhaser2DGame()`；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势、结算战绩符与测试；hash 路由后加 `?debug=1`（例如 `#/games/zhen-sha?debug=1`）安装调试接缝，用 `seed` 固定种子（缺省或非法值回退 `1`），用 `inputs=block@180,charge@541,strike@542` 指定绝对 tick 动作计划（非法条目逐条忽略），用 `step(n)` 手动固定步进，并通过 `window.__playground` 暴露 `getState` / `input` / `step` / `restart` / `destroy`）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景；最小示例参考 `src/games/blank/`。
 3. 在 `src/games/registry.ts` 的 `games` 数组里注册；大厅会自动出现一张卡片。
 4. 需要新资源时放到 `public/games/<id>/`，在场景 `preload()` 里加载。
 
@@ -395,22 +421,22 @@ games/<game>/scene → 对应引擎（动态 import）
 
 ```bash
 npm run typecheck    # 通过
-npm run lint         # 通过（oxlint 覆盖 src、tests 与 scripts；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 1846 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run lint         # 通过（oxlint 覆盖 src、tests、scripts 与 server；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
+npm run test:unit    # 2672 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 35.66 KB (11.61 KB gzip)
-# All JS chunks: 412.87 KB gzip (2D game budget 450 KB)
-# CSS: 15.41 KB gzip
-# Zhen Sha view JS: zhen-sha-view-BYnoInRl.js 7.07 KB gzip (per-game budget 35 KB)
+# Entry JS: 35.97 KB (11.73 KB gzip)
+# All JS chunks: 414.98 KB gzip (2D game budget 450 KB)
+# CSS: 15.49 KB gzip
+# Zhen Sha view JS: zhen-sha-view-D-1Dvzpr.js 9.05 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 162 passed（桌面 94 + 手机 36 + WebKit 32）
+npm run test:e2e     # 173 passed（桌面 102 + 手机 36 + WebKit 35）
 ```
 
-CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前运行 `npm run score`（见上文「CI 检查顺序」）。该步骤只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 CI 不会改写基线；基线退化或损坏时 job 直接失败，新基线仍由人显式运行 `--update` 后提交。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
+CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前运行 `npm run score`（见上文「CI 检查顺序」）。该步骤只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
 
-截图证据的夜间复现由 [.github/workflows/capture-repro.yml](.github/workflows/capture-repro.yml) 按 `docs/screenshots/capture-sha256-manifest.json` 的 `command` 连续两跑并校验环境指纹；独立的并发负载闸门由 [.github/workflows/capture-repro-load.yml](.github/workflows/capture-repro-load.yml) 对三个受影响的 WebKit target 重复至少 4 跑并注入宿主 CPU 负载。失败信息与重拍步骤见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「夜间固定容器两跑复现与排障」与「并发负载截图复现」；两个 workflow 都不提交、不改清单。
+截图证据的夜间复现由 [.github/workflows/capture-repro.yml](.github/workflows/capture-repro.yml) 按清单集合（`docs/screenshots/capture-sha256-manifest*.json`）的 `command` 连续两跑并逐份校验环境指纹；当前 3 份清单 / 16 个 capture 派生 7 个 target / 14 次捕获，Chromium 桌面 + 手机空白图共用同一条 `screenshots` 命令但分别匹配 desktop / mobile 清单。独立的并发负载闸门由 [.github/workflows/capture-repro-load.yml](.github/workflows/capture-repro-load.yml) 对三个受影响的 WebKit target 重复至少 4 跑并注入宿主 CPU 负载。失败信息与重拍步骤见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「夜间固定容器两跑复现与排障」与「并发负载截图复现」；两个 workflow 都不提交、不改清单。
 
 CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake-watch` 巡检、固定镜像与回退边界见 [docs/ci-flaky-policy.md](docs/ci-flaky-policy.md) 第 2–5 节；截图捕获与 CI 共用的镜像 pin、升级清单见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「固定捕获环境」。
 
@@ -436,7 +462,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 12. `Check target e2e flakes`
 13. `WebKit narrow screenshot smoke test`
 
-检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
+检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
 
 ### 浏览器覆盖范围
 
@@ -453,6 +479,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/tetris.mobile.webkit.spec.ts`：俄罗斯方块手机端的触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，复用 `tests/e2e/tetris-mobile-cases.ts`。
   - `tests/e2e/2048.mobile.webkit.spec.ts`：2048 手机端从 READY 遮罩滑动开始、合并计分与无横向溢出，复用 `tests/e2e/2048-mobile-cases.ts`；触摸滑动由跨引擎指针事件 helper 注入。
   - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入。
+  - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [docs/screenshots/README.md](docs/screenshots/README.md)，Chromium 模式无回归。
 
 ```bash
