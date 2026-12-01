@@ -369,9 +369,6 @@ function mountView(
   signal: AbortSignal = new AbortController().signal,
   services: GameServices = createServices(),
 ): MountedView {
-  if (!activeContext) {
-    throw new Error('the canvas stub was not installed');
-  }
   const root = document.createElement('div');
   document.body.append(root);
   const handle = mountZhenSha(root, services, signal);
