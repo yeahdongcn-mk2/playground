@@ -33,6 +33,7 @@
 
 import { randomInt, randomUUID } from 'node:crypto';
 import {
+  FINISHED_RETENTION_MS,
   JOIN_TIMEOUT_MS,
   MATCH_TIMEOUT_MS,
   ROOM_CAPACITY,
@@ -123,6 +124,8 @@ export interface RoomManagerOptions {
   readonly turnTimeoutMs?: number;
   /** Whole-match window in milliseconds; defaults to the design's 900 s. */
   readonly matchTimeoutMs?: number;
+  /** Finished result-retention window in milliseconds; defaults to the design's 120 s. */
+  readonly finishedRetentionMs?: number;
   /** Seed source for a new match; defaults to 32 bits from `node:crypto`. */
   readonly createSeed?: () => number;
 }
@@ -280,6 +283,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
   private readonly joinTimeoutMs: number;
   private readonly turnTimeoutMs: number;
   private readonly matchTimeoutMs: number;
+  private readonly finishedRetentionMs: number;
   private readonly createSeed: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -287,6 +291,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
     this.joinTimeoutMs = options.joinTimeoutMs ?? JOIN_TIMEOUT_MS;
     this.turnTimeoutMs = options.turnTimeoutMs ?? TURN_TIMEOUT_MS;
     this.matchTimeoutMs = options.matchTimeoutMs ?? MATCH_TIMEOUT_MS;
+    this.finishedRetentionMs = options.finishedRetentionMs ?? FINISHED_RETENTION_MS;
     this.createSeed = options.createSeed ?? randomSeed;
   }
 
@@ -387,6 +392,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
       turnPlayerId: null,
       joinDeadlineAt: now + this.joinTimeoutMs,
       deadlineAt: null,
+      finishedDeadlineAt: null,
       stateReason: null,
     };
 
@@ -882,6 +888,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
       turnPlayerId: null,
       deadlineAt: null,
       joinDeadlineAt: this.now() + this.joinTimeoutMs,
+      finishedDeadlineAt: null,
       stateReason: 'rematch',
       ...(nextSeries === undefined ? {} : { series: nextSeries }),
     });
@@ -963,6 +970,25 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
       return reject('deadline-passed', { roomId }, room);
     }
     return this.finishByTimer(entry, timer);
+  }
+
+  /**
+   * Seam for the finished result-retention window (design 3.4).
+   *
+   * The lifecycle slice records `finishedDeadlineAt`, and the deadline
+   * scheduler dispatches the `retention` timer here once that window elapses.
+   * The actual expiry — dissolve with reason `retention-expired` and one
+   * `room_closed` per seat — is intentionally not implemented here yet. Until
+   * then this placeholder changes no state: an unknown room answers
+   * `room-not-found` and a live room answers `invalid-state`, which the
+   * scheduler treats as a stale wakeup and drops.
+   */
+  expireFinishedRetention(roomId: RoomId): RoomCommandResult {
+    const entry = this.rooms.get(roomId);
+    if (entry === undefined) {
+      return reject('room-not-found', { roomId });
+    }
+    return reject('invalid-state', { roomId }, entry.record);
   }
 
   /**
@@ -1189,6 +1215,7 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
       state: 'finished',
       turnPlayerId: null,
       deadlineAt: null,
+      finishedDeadlineAt: this.now() + this.finishedRetentionMs,
       stateReason: reason,
       ...(series === undefined ? {} : { series }),
     });

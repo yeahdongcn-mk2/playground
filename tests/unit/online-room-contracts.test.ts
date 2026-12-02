@@ -6,6 +6,7 @@ import {
   broadcastToSeats,
   createRoomId,
   DEFAULT_ROOM_SERVER_PORT,
+  FINISHED_RETENTION_MS,
   issuePlayerToken,
   JOIN_TIMEOUT_MS,
   MATCH_TIMEOUT_MS,
@@ -27,6 +28,11 @@ import {
   type RoomRecord,
   type RoomSeat,
 } from '../../server/room/contracts';
+import type { DeadlineRoomManager } from '../../server/room/deadline-scheduler';
+import {
+  createRoomManager,
+  type InMemoryRoomManager,
+} from '../../server/room/room-manager';
 import {
   createProtocolError,
   validateClientMessage,
@@ -62,6 +68,7 @@ interface LifecycleDesign {
     readonly join: LifecycleTimer;
     readonly turn: LifecycleTimer;
     readonly match: LifecycleTimer;
+    readonly finished: LifecycleTimer;
   };
   readonly events: readonly LifecycleEvent[];
 }
@@ -172,6 +179,7 @@ function makeRoom(overrides: Partial<RoomRecord> = {}): RoomRecord {
     turnPlayerId: null,
     joinDeadlineAt: JOINED_AT + JOIN_TIMEOUT_MS,
     deadlineAt: null,
+    finishedDeadlineAt: null,
     stateReason: null,
     ...overrides,
   };
@@ -311,10 +319,11 @@ function stubMatchManager(
 }
 
 describe('online room contracts constants', () => {
-  it('pins the join, turn and match timeouts, capacity and default port', () => {
+  it('pins the join, turn, match and finished-retention timeouts, capacity and default port', () => {
     expect(JOIN_TIMEOUT_MS).toBe(120_000);
     expect(TURN_TIMEOUT_MS).toBe(30_000);
     expect(MATCH_TIMEOUT_MS).toBe(900_000);
+    expect(FINISHED_RETENTION_MS).toBe(120_000);
     expect(ROOM_CAPACITY).toBe(2);
     expect(DEFAULT_ROOM_SERVER_PORT).toBe(8787);
   });
@@ -324,6 +333,7 @@ describe('online room contracts constants', () => {
     expect(JOIN_TIMEOUT_MS).toBe(LIFECYCLE.timers.join.defaultMs);
     expect(TURN_TIMEOUT_MS).toBe(LIFECYCLE.timers.turn.defaultMs);
     expect(MATCH_TIMEOUT_MS).toBe(LIFECYCLE.timers.match.defaultMs);
+    expect(FINISHED_RETENTION_MS).toBe(LIFECYCLE.timers.finished.defaultMs);
   });
 
   it('declares every lifecycle event the room manager owns', () => {
@@ -444,6 +454,19 @@ describe('online room public state', () => {
     // @ts-expect-error publicRoomState deliberately has no playerToken field.
     const leaked: PublicRoomState = { ...publicRoomState(room), playerToken: 'leaked' };
     expect(leaked.roomId).toBe(room.roomId);
+  });
+
+  it('keeps the finished retention deadline server-internal', () => {
+    const room = makeRoom({
+      state: 'finished',
+      stateReason: 'mine-hit',
+      finishedDeadlineAt: JOINED_AT + FINISHED_RETENTION_MS,
+    });
+    const state = publicRoomState(room);
+
+    expect(Object.hasOwn(state, 'finishedDeadlineAt')).toBe(false);
+    expect(JSON.stringify(state)).not.toContain('finishedDeadlineAt');
+    expect(validateServerMessage(state).ok).toBe(true);
   });
 
   it('produces a public state the #482 server validator accepts', () => {
@@ -736,5 +759,125 @@ describe('online match manager contract', () => {
 
     expect(protocolCode).toBe('invalid-action');
     expect(roomCode).toBe('room-full');
+  });
+});
+
+/** Connection for a manager-level test command; `playerToken` proves a seat. */
+function managerConnection(connectionId: string, playerToken: string | null): RoomConnection {
+  return { connectionId, playerToken };
+}
+
+interface CreatedRoom {
+  readonly roomId: string;
+  readonly hostToken: string;
+}
+
+/** `create` a room through the real manager and return its id and host seat. */
+function createHostRoom(manager: InMemoryRoomManager): CreatedRoom {
+  const created = manager.create(
+    managerConnection('connection_manager_host', null),
+    CREATE_MESSAGE,
+  );
+  if (!created.ok || created.boundToken === undefined) {
+    throw new Error('create did not seat the host');
+  }
+  const roomState = created.deliveries[0]?.message;
+  if (roomState?.type !== 'room_state') {
+    throw new Error('create did not deliver a room_state');
+  }
+  return { roomId: roomState.roomId, hostToken: created.boundToken };
+}
+
+interface SeatedMatch extends CreatedRoom {
+  readonly guestToken: string;
+  readonly matchId: string;
+}
+
+/** join → both ready → start, so the real manager holds a playing match. */
+function joinAndStartMatch(manager: InMemoryRoomManager, room: CreatedRoom): SeatedMatch {
+  const joined = manager.join(managerConnection('connection_manager_guest', null), {
+    ...JOIN_MESSAGE,
+    roomId: room.roomId,
+  });
+  if (!joined.ok || joined.boundToken === undefined) {
+    throw new Error('join did not seat the guest');
+  }
+  const guestToken = joined.boundToken;
+  const host = managerConnection('connection_manager_host', room.hostToken);
+  const guest = managerConnection('connection_manager_guest', guestToken);
+  for (const connection of [host, guest]) {
+    if (!manager.ready(connection, { ...READY_MESSAGE, roomId: room.roomId }).ok) {
+      throw new Error('ready was rejected');
+    }
+  }
+  if (!manager.start(host, { ...START_MESSAGE, roomId: room.roomId }).ok) {
+    throw new Error('start was rejected');
+  }
+  const match = manager.getMatch(room.roomId);
+  if (match === null) {
+    throw new Error('start did not create a match');
+  }
+  return { ...room, guestToken, matchId: match.matchId };
+}
+
+describe('online room finished retention window', () => {
+  it('records create, finish and rematch deadlines from the retention window', () => {
+    let now = JOINED_AT;
+    const manager = createRoomManager({ now: () => now, createSeed: () => 7 });
+    const created = createHostRoom(manager);
+
+    expect(manager.getRoom(created.roomId)?.finishedDeadlineAt).toBeNull();
+
+    const room = joinAndStartMatch(manager, created);
+    now = JOINED_AT + 500_000;
+    const finished = manager.finishMatch(room.roomId, room.matchId, 'forfeit');
+    expect(finished.ok).toBe(true);
+    const finishedRoom = manager.getRoom(room.roomId);
+    expect(finishedRoom?.state).toBe('finished');
+    expect(finishedRoom?.finishedDeadlineAt).toBe(now + FINISHED_RETENTION_MS);
+
+    const host = managerConnection('connection_manager_host', room.hostToken);
+    const guest = managerConnection('connection_manager_guest', room.guestToken);
+    expect(manager.rematch(host, { ...REMATCH_MESSAGE, roomId: room.roomId }).ok).toBe(true);
+    expect(manager.rematch(guest, { ...REMATCH_MESSAGE, roomId: room.roomId }).ok).toBe(true);
+    const rematched = manager.getRoom(room.roomId);
+    expect(rematched?.state).toBe('ready');
+    expect(rematched?.finishedDeadlineAt).toBeNull();
+  });
+
+  it('honours RoomManagerOptions.finishedRetentionMs', () => {
+    let now = JOINED_AT;
+    const manager = createRoomManager({
+      now: () => now,
+      createSeed: () => 7,
+      finishedRetentionMs: 5_000,
+    });
+    const room = joinAndStartMatch(manager, createHostRoom(manager));
+
+    now += 1_000;
+    expect(manager.finishMatch(room.roomId, room.matchId, 'mine-hit').ok).toBe(true);
+    expect(manager.getRoom(room.roomId)?.finishedDeadlineAt).toBe(now + 5_000);
+  });
+
+  it('keeps the retention seam on the manager the deadline scheduler drives', () => {
+    const manager = createRoomManager();
+    const seam: DeadlineRoomManager = manager;
+    expect(typeof seam.expireFinishedRetention).toBe('function');
+
+    const missing = seam.expireFinishedRetention('room_missing');
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.code).toBe('room-not-found');
+    }
+  });
+
+  it('rejects a retention expiry for a room that is not finished', () => {
+    const manager = createRoomManager({ createSeed: () => 7 });
+    const created = createHostRoom(manager);
+    const before = manager.getRoom(created.roomId);
+
+    const result = manager.expireFinishedRetention(created.roomId);
+    expect(result.ok).toBe(false);
+    expect(manager.getRoom(created.roomId)).toBe(before);
   });
 });
