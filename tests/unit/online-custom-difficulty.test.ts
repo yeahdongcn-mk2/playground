@@ -9,6 +9,8 @@
  *   room, so a rejected host cannot leak a half-built table;
  * - the first-click safe zone is part of the capacity rule, so a 5x5 board
  *   cannot hold 17 mines even though 17 is below its 25 cells;
+ * - the fixed online policy rejects `firstClickSafe: false` even though the
+ *   single-player engine keeps accepting it;
  * - a legal 12x12/20 room keeps that config from `create` through `ready` and
  *   `start` into the retained replay record, and both seats start on the same
  *   12-row, 12-column board.
@@ -191,6 +193,35 @@ describe('custom difficulty create validation', () => {
       rows: 5,
       cols: 5,
       mines: 16,
+      firstClickSafe: true,
+    });
+  });
+
+  it('rejects an online room whose first click is not safe', () => {
+    const manager = makeManager();
+
+    // The first online release fixes `firstClickSafe: true` for both seats and
+    // the replay audit, so a board that is legal in single player with an
+    // unsafe first click must be refused without creating a room record.
+    expectRejectedCreate(
+      manager,
+      { rows: 9, cols: 9, mines: 10, firstClickSafe: false },
+      'first-click-unsafe',
+    );
+    expect(manager.roomCount).toBe(0);
+
+    // The very same board under the fixed online policy is still accepted.
+    const created = expectOk(
+      manager.create(
+        connection(),
+        createMessage({ rows: 9, cols: 9, mines: 10, firstClickSafe: true }),
+      ),
+    );
+    expect(manager.roomCount).toBe(1);
+    expect(roomStateOf(created).config).toStrictEqual({
+      rows: 9,
+      cols: 9,
+      mines: 10,
       firstClickSafe: true,
     });
   });

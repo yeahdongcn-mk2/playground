@@ -350,6 +350,14 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
       return reject('bad-request', { requestId: message.requestId });
     }
 
+    // The first online release fixes the shared first-click-safe rule: both
+    // seats and the replay audit are specified against `firstClickSafe: true`
+    // (design 2.3, 2.5 and 4.6). The single-player engine keeps supporting
+    // `firstClickSafe: false`; only an online room refuses it.
+    if (config.firstClickSafe !== true) {
+      return reject('bad-request', { requestId: message.requestId });
+    }
+
     const displayName = normalizeDisplayName(message.displayName);
     if (displayName === null) {
       return reject('bad-request', { requestId: message.requestId });
