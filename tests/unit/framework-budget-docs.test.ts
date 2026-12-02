@@ -15,6 +15,15 @@ const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const LABEL = 'docs/framework.md';
 const KB = 1024;
 
+/**
+ * The section 12 marker for the plain check:budget row. The trailing comment
+ * marker is required because `npm run check:budget-docs` also starts with
+ * `npm run check:budget` and must not satisfy this gate's row lookup.
+ */
+const BUDGET_ROW = 'npm run check:budget #';
+const BUDGET_DOCS_ROW = 'npm run check:budget-docs';
+const SCORE_BASELINE_ROW = 'npm run check:score-baseline';
+
 /** A budget limit spelled the way the docs write it. */
 function limitKb(limit: number): string {
   return `${limit / KB} KB`;
@@ -49,6 +58,32 @@ function testSection(): string {
   return section(FRAMEWORK, '## 12. ');
 }
 
+/** Section 13 (环境与命令), which records the CI command sequence. */
+function environmentSection(): string {
+  return section(FRAMEWORK, '## 13. ');
+}
+
+/** The ordered commands of the CI sequence recorded in section 13. */
+function ciSequence(): string[] {
+  const text = environmentSection();
+  const prefix = 'CI（`.github/workflows/ci.yml`）按';
+  const start = text.indexOf(prefix);
+  expect(start, '第 13 节应记录 CI 顺序').toBeGreaterThanOrEqual(0);
+  const end = text.indexOf('的顺序执行', start + prefix.length);
+  expect(end, '第 13 节 CI 顺序应以「的顺序执行」结尾').toBeGreaterThan(start);
+  return text
+    .slice(start + prefix.length, end)
+    .split('→')
+    .map((step) => step.trim().replace(/^`|`$/g, ''));
+}
+
+/** The position of exactly one command in the section 13 CI sequence. */
+function sequenceIndex(sequence: string[], command: string): number {
+  const positions = sequence.flatMap((candidate, index) => (candidate === command ? [index] : []));
+  expect(positions, `第 13 节 CI 顺序应恰好包含一次：${command}`).toHaveLength(1);
+  return positions[0] ?? -1;
+}
+
 /** The documented section 14 bullet that lists the current gzip measurements. */
 function budgetBullet(): string {
   return uniqueLine(FRAMEWORK, '入口 JS 约', LABEL);
@@ -62,7 +97,7 @@ describe('framework check:budget documentation', () => {
   });
 
   it('names every gzip gate in the section 12 check:budget command', () => {
-    const line = uniqueLine(testSection(), 'npm run check:budget', 'docs/framework.md 第 12 节');
+    const line = uniqueLine(testSection(), BUDGET_ROW, 'docs/framework.md 第 12 节');
 
     for (const marker of [
       '入口不含引擎标记',
@@ -86,6 +121,53 @@ describe('framework check:budget documentation', () => {
     ]) {
       expect(line, `第 12 节的 check:budget 命令行缺少：${marker}`).toContain(marker);
     }
+  });
+
+  it('documents check:budget-docs and check:score-baseline in the section 12 command table', () => {
+    const section12 = testSection();
+
+    const budgetDocs = uniqueLine(section12, BUDGET_DOCS_ROW, 'docs/framework.md 第 12 节');
+    for (const marker of ['构建后', 'README', '第 14 节', 'dist/', '非 0 退出']) {
+      expect(budgetDocs, `第 12 节的 check:budget-docs 命令行缺少：${marker}`).toContain(marker);
+    }
+
+    const scoreBaseline = uniqueLine(section12, SCORE_BASELINE_ROW, 'docs/framework.md 第 12 节');
+    for (const marker of [
+      '构建后',
+      'entryGzipBytes',
+      'totalJsGzipBytes',
+      'docs/score-baseline.json',
+      '退出 1',
+      '--update',
+    ]) {
+      expect(scoreBaseline, `第 12 节的 check:score-baseline 命令行缺少：${marker}`).toContain(
+        marker,
+      );
+    }
+
+    // The table follows the CI order: check:budget, then its docs gate.
+    const budgetIndex = section12.indexOf(BUDGET_ROW);
+    expect(budgetIndex, '第 12 节应记录 check:budget 行').toBeGreaterThanOrEqual(0);
+    expect(
+      section12.indexOf(BUDGET_DOCS_ROW),
+      '第 12 节应把 check:budget-docs 放在 check:budget 之后',
+    ).toBeGreaterThan(budgetIndex);
+  });
+
+  it('keeps check:budget-docs between check:budget and check:score-baseline in the section 13 CI order', () => {
+    const sequence = ciSequence();
+    const budget = sequenceIndex(sequence, 'check:budget');
+    const budgetDocs = sequenceIndex(sequence, 'check:budget-docs');
+    const scoreBaseline = sequenceIndex(sequence, 'check:score-baseline');
+
+    expect(
+      budgetDocs,
+      '第 13 节 CI 顺序应把 check:budget-docs 放在 check:budget 之后',
+    ).toBeGreaterThan(budget);
+    expect(
+      scoreBaseline,
+      '第 13 节 CI 顺序应把 check:score-baseline 放在 check:budget-docs 之后',
+    ).toBeGreaterThan(budgetDocs);
   });
 
   it('names every gzip gate and measurement rule in the section 14 budget bullet', () => {
@@ -117,7 +199,7 @@ describe('framework check:budget documentation', () => {
 
   it('matches the zhen-sha view glob the gate implements', () => {
     for (const line of [
-      uniqueLine(testSection(), 'npm run check:budget', 'docs/framework.md 第 12 节'),
+      uniqueLine(testSection(), BUDGET_ROW, 'docs/framework.md 第 12 节'),
       budgetBullet(),
     ]) {
       expect(line).toContain('dist/assets/zhen-sha-view-*.js');

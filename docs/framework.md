@@ -289,11 +289,13 @@ npm run test:unit    # Vitest：storage / input / router / dom 与六个游戏�
 npm run sync:zhen-sha-size # 刷新 docs/zhen-sha-production-size.json：统计 src/games/zhen-sha/ 下所有非测试源文件，历史评估表冻结于 43c9ab1
 npm run build        # 类型检查 + 生产构建
 npm run check:budget # 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，dist/assets 全部 JS chunk 合计 ≤450 KB gzip，dist/assets/zhen-sha-view-*.js 合计 ≤35 KB gzip；0 个匹配视为失败并提示先 npm run build，多个匹配按合计判定，gzip 由 node:zlib 的 gzipSync 默认级别测得（Vite build 打印的 gzip 不是门禁输入）
+npm run check:budget-docs # 构建后逐项比对 README「验证」段与第 14 节的预算数字和 dist/ 实测，不一致时非 0 退出并指出文档路径
+npm run check:score-baseline # 构建后校验 docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist/ 实测完全相等，不一致时退出 1 并提示 npm run score -- --update 重建基线
 npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pixel 7 与 mobile-webkit
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget` 通过；`npm run test:unit` 2741 passed；`npm run test:e2e` 174 passed（桌面 103 + 手机 36 + WebKit 35）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 2741 passed；`npm run test:e2e` 174 passed（桌面 103 + 手机 36 + WebKit 35）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
