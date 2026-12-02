@@ -1051,8 +1051,8 @@ describe('room WebSocket/HTTP transport', () => {
 
   it('rejects invalid custom configs on a real socket without sending room_state', async () => {
     // Unlike the fake-manager transport tests above, this one runs the real
-    // `InMemoryRoomManager` behind the real WebSocket server, so the engine's
-    // `validateConfig` rules decide what reaches the table.
+    // `InMemoryRoomManager` behind the real WebSocket server, so `validateConfig`
+    // and the fixed first-click-safe online policy decide what reaches the table.
     const manager = createRoomManager({
       now: () => 1_700_000_000_000,
       createSeed: () => 7,
@@ -1072,6 +1072,12 @@ describe('room WebSocket/HTTP transport', () => {
       {
         label: 'mines-above-safe-capacity',
         config: { rows: 5, cols: 5, mines: 17, firstClickSafe: true },
+      },
+      // `validateConfig` accepts an unsafe first click (the single-player engine
+      // supports it); the fixed online policy must still refuse it on the wire.
+      {
+        label: 'first-click-unsafe',
+        config: { rows: 12, cols: 12, mines: 20, firstClickSafe: false },
       },
     ];
 
