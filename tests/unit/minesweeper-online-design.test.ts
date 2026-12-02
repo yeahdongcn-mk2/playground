@@ -665,8 +665,10 @@ describe('minesweeper online room lifecycle design', () => {
     expect(transition.to).toBe('dissolved');
     expect(transition.timer).toBe('finished');
     expect(transition.reason).toBe('retention-expired');
-    expect(transition.guard).toContain('room_closed');
-    expect(transition.guard).toContain('timeout');
+    // A bare `timeout` token would also match a guard that publishes a
+    // timeout. Pin the falsifiable semantics: one room_closed and no timeout.
+    expect(transition.guard).toContain('只广播一条 room_closed');
+    expect(transition.guard).toMatch(/不(?:发布|发|新增)[^。\n]*timeout/);
   });
 
   it('documents the finished retention window in 3.4, 3.5, 5.3 and 5.6', () => {
@@ -679,20 +681,46 @@ describe('minesweeper online room lifecycle design', () => {
 
     for (const [label, section] of Object.entries(sections)) {
       expect(section, `${label} must state the 120 s window`).toMatch(/120\s*s/);
-      expect(section, `${label} must state the end start point`).toContain('end');
-      expect(section, `${label} must state rematch cancels the window`).toContain('rematch');
+      // Falsifiable: the window must be anchored to `end` (settlement
+      // complete), not to `start` or another event that merely appears in
+      // the section.
+      expect(section, `${label} must start the window at end`).toMatch(
+        /`end`[^。\n]{0,20}起算/,
+      );
+      // Falsifiable: `rematch` must cancel the window. Merely accepting
+      // `rematch` (as 3.4/3.5 already do elsewhere) is not enough.
+      expect(section, `${label} must cancel the window on rematch`).toMatch(
+        /`rematch`[^。\n]{0,20}(?<!不)取消/,
+      );
+      // Falsifiable: expiry must not add a timeout message/event; the token
+      // alone appears in unrelated timeout rules in these sections.
+      expect(section, `${label} must not send a timeout on expiry`).toMatch(
+        /不(?:发|发布|新增)[^。\n]*`timeout`|不会再收到[^。\n]*`timeout`/,
+      );
       expect(section, `${label} must mention room_closed`).toContain('room_closed');
-      expect(section, `${label} must mention the absence of timeout`).toContain('timeout');
     }
 
-    expect(sections['3.4']).toContain('retention-expired');
+    // Pin the individual sentences so rewording them to the opposite
+    // semantics fails even when a neighbouring sentence still has the token.
+    expect(sections['3.4']).toContain('从 `end` 结算完成时起算');
+    expect(sections['3.4']).toContain('`rematch` 成功时取消');
     expect(sections['3.4']).toContain('只广播一条 `room_closed`');
+    expect(sections['3.4']).toContain('不新增 `timeout` 消息');
+    expect(sections['3.4']).toContain('retention-expired');
     expect(sections['3.5']).toContain('120000');
+    expect(sections['3.5']).toContain('`end` 结算完成时起算');
+    expect(sections['3.5']).toContain('`rematch` 成功即取消该计时器');
     expect(sections['3.5']).toContain('只广播一条 `room_closed`');
     expect(sections['3.5']).toContain('不发布 `timeout`');
+    expect(sections['3.5']).toContain('retention-expired');
+    expect(sections['5.3']).toContain('从 `end` 结算完成起算，`rematch` 成功时取消');
+    expect(sections['5.3']).toContain('不会再收到 `end` 或 `timeout`');
     expect(sections['5.3']).toContain('retention-expired');
-    expect(sections['5.6']).toContain('retention-expired');
+    expect(sections['5.6']).toContain('120 s 保留窗口（从 `end` 起算）');
+    expect(sections['5.6']).toContain('窗口内 `rematch` 成功则取消');
+    expect(sections['5.6']).toContain('只广播 `room_closed`');
     expect(sections['5.6']).toContain('不发 `timeout`');
+    expect(sections['5.6']).toContain('retention-expired');
   });
 });
 
