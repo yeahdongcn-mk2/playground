@@ -23,11 +23,12 @@
  * One timer per room is the idempotency rule. A refresh cancels the previous
  * handle before arming the new deadline, and the callback proves it is still
  * the current generation before running, so a duplicated wakeup or a second
- * refresh cannot produce a second `timeout`. If a timer wakes before the
+ * refresh cannot produce a second terminal result. If a timer wakes before the
  * manager's clock reaches the deadline, the manager rejects it with
  * `deadline-passed`; the scheduler does not deliver that rejection on the wire
- * and simply re-arms for the remaining time. If the room has already moved to
- * `finished`, `dissolved` or vanished, the callback is a no-op.
+ * and simply re-arms for the remaining time. If the room has `dissolved` or
+ * vanished, the callback is a no-op; if it just became `finished`, the success
+ * path re-reads the table and arms the retention window below.
  *
  * The clock and timer surface is injectable. The default is `Date.now` plus the
  * global one-shot timers, so production needs no configuration, while tests can
@@ -173,9 +174,10 @@ interface PendingDeadline {
  *   whichever comes first. On an exact tie the match cap wins: it ends the
  *   match by safe-cell ranking instead of forfeiting the current player, which
  *   is what design 3.4 asks for at the 15-minute boundary;
- * - `finished` / `dissolved` and an unknown room have no deadline here: the
- *   `retention` branch is wired through `fire` below, but arming it (reading
- *   `finishedDeadlineAt`) is not implemented yet.
+ * - `finished` keeps the result for `finishedDeadlineAt` when it is set, so a
+ *   turn/match timeout arms the retention window as soon as it finishes the
+ *   room; a finished record without one (or a `dissolved`/unknown room) has no
+ *   deadline and therefore no timer.
  */
 function earliestDeadline(
   manager: DeadlineRoomManager,
@@ -187,6 +189,11 @@ function earliestDeadline(
   }
   if (room.state === 'waiting' || room.state === 'ready') {
     return { timer: 'join', deadlineAt: room.joinDeadlineAt };
+  }
+  if (room.state === 'finished') {
+    return room.finishedDeadlineAt === null
+      ? null
+      : { timer: 'retention', deadlineAt: room.finishedDeadlineAt };
   }
   if (room.state !== 'playing') {
     return null;
@@ -293,10 +300,13 @@ export function createDeadlineScheduler(
         : manager.timeout(roomId, timer);
     if (result.ok) {
       deliver(result.deliveries);
-      // A successful expiry is terminal: the room is already finished
-      // (retention) or has been moved to finished/dissolved by `timeout`, so
-      // no deadline remains. `pending` was emptied above and nothing here may
-      // arm another timer.
+      // A successful timeout or retention expiry moved the room on. Re-read
+      // the table instead of assuming the room is gone: a turn/match timeout
+      // leaves it `finished`, so this refresh immediately arms the retention
+      // window; a join/retention expiry removed it, so the refresh is a no-op.
+      // `pending` was emptied above, and a refresh after delivery cannot arm a
+      // second terminal timer for the same room.
+      refresh(roomId);
       return;
     }
     if (result.code === 'deadline-passed') {

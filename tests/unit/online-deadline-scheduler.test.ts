@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  FINISHED_RETENTION_MS,
   JOIN_TIMEOUT_MS,
   MATCH_TIMEOUT_MS,
   TURN_TIMEOUT_MS,
@@ -8,6 +9,7 @@ import {
   type RoomCommandSuccess,
   type RoomConnection,
   type RoomDelivery,
+  type RoomRecord,
 } from '../../server/room/contracts';
 import {
   createDeadlineScheduler,
@@ -156,6 +158,17 @@ class FakeClock implements DeadlineClock {
     return this.timers.size;
   }
 
+  /** Earliest pending due time, or null when nothing is armed. */
+  nextDueAt(): number | null {
+    let earliest: number | null = null;
+    for (const timer of this.timers.values()) {
+      if (earliest === null || timer.dueAt < earliest) {
+        earliest = timer.dueAt;
+      }
+    }
+    return earliest;
+  }
+
   advance(ms: number): void {
     const target = this.current + Math.max(0, ms);
     for (;;) {
@@ -262,6 +275,18 @@ function startRoom(manager: InMemoryRoomManager): StartedRoom {
   return { ...room, matchId: match.matchId };
 }
 
+/** Finished room whose retention deadline is set, for timer assertions. */
+function finishedRoom(
+  manager: InMemoryRoomManager,
+  roomId: string,
+): RoomRecord & { readonly finishedDeadlineAt: number } {
+  const room = manager.getRoom(roomId);
+  if (room === undefined || room.finishedDeadlineAt === null) {
+    throw new Error(`expected a finished room with a retention deadline: ${roomId}`);
+  }
+  return room as RoomRecord & { readonly finishedDeadlineAt: number };
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -309,7 +334,16 @@ describe('createDeadlineScheduler', () => {
     expect(messagesOfType(harness.delivered, 'end')[0]?.reason).toBe('turn-timeout');
     expect(messagesOfType(harness.delivered, 'room_state')[0]?.state).toBe('finished');
     expect(harness.manager.getRoom(room.roomId)?.state).toBe('finished');
-    expect(harness.clock.timerCount).toBe(0);
+
+    // Finishing the room immediately arms one retention timer for the window
+    // that started at the `end` event.
+    const finished = finishedRoom(harness.manager, room.roomId);
+    expect(finished.finishedDeadlineAt).toBe(
+      NOW + TURN_TIMEOUT_MS + FINISHED_RETENTION_MS,
+    );
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.timerCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finished.finishedDeadlineAt);
   });
 
   it('fires the 15-minute match cap when the turn window cannot expire first', () => {
@@ -423,14 +457,20 @@ describe('createDeadlineScheduler', () => {
     expect(messagesOfType(harness.delivered, 'timeout')).toHaveLength(2);
     expect(messagesOfType(harness.delivered, 'end')).toHaveLength(2);
 
-    // Refreshing a finished room must not resurrect a timer for its retained
-    // match deadline.
+    // Refreshing a finished room must re-arm exactly one retention timer, not
+    // resurrect the retained match deadline.
     harness.scheduler.refresh(room.roomId);
     harness.scheduler.refresh(room.roomId);
-    expect(harness.clock.timerCount).toBe(0);
-    expect(harness.scheduler.scheduledRoomCount).toBe(0);
-    harness.clock.advance(MATCH_TIMEOUT_MS);
+    const finished = finishedRoom(harness.manager, room.roomId);
+    expect(harness.clock.timerCount).toBe(1);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finished.finishedDeadlineAt);
+
+    // Up to (but not across) the retention deadline no second terminal result
+    // is produced; the expiry itself is covered by the retention tests.
+    harness.clock.advance(FINISHED_RETENTION_MS - 1);
     expect(harness.delivered).toHaveLength(1);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
   });
 
   it('ignores a duplicate wakeup after the terminal timeout', () => {
@@ -448,6 +488,55 @@ describe('createDeadlineScheduler', () => {
     expect(timeoutSpy).toHaveBeenCalledTimes(1);
     expect(harness.delivered).toHaveLength(batches);
     expect(messagesOfType(harness.delivered, 'timeout')).toHaveLength(timeouts);
+  });
+
+  it('expires the retention window through its seam and never through timeout', () => {
+    const harness = createHarness();
+    const room = startRoom(harness.manager);
+    harness.scheduler.refresh(room.roomId);
+
+    // Finish with the scheduler first so the room is already `finished` and
+    // its retention window is armed; the retention expiry is the only timer
+    // left to run.
+    harness.clock.advance(TURN_TIMEOUT_MS);
+    const finished = finishedRoom(harness.manager, room.roomId);
+    expect(harness.clock.nextDueAt()).toBe(finished.finishedDeadlineAt);
+    const timeoutSpy = vi.spyOn(harness.manager, 'timeout');
+    const expireSpy = vi
+      .spyOn(harness.manager, 'expireFinishedRetention')
+      .mockImplementation((expiringRoomId) =>
+        harness.manager.dissolve(expiringRoomId, 'retention-expired'),
+      );
+    const batchesBeforeRetention = harness.delivered.length;
+
+    harness.clock.advance(FINISHED_RETENTION_MS);
+
+    expect(expireSpy).toHaveBeenCalledTimes(1);
+    expect(expireSpy).toHaveBeenCalledWith(room.roomId);
+    expect(timeoutSpy).not.toHaveBeenCalled();
+    expect(harness.manager.getRoom(room.roomId)).toBeUndefined();
+    expect(harness.scheduler.scheduledRoomCount).toBe(0);
+    expect(harness.clock.timerCount).toBe(0);
+
+    // Retention expiry delivers only the one `room_closed` per seat: it must
+    // never publish a `timeout` or `end` message.
+    const retentionBatches = harness.delivered.slice(batchesBeforeRetention);
+    expect(retentionBatches).toHaveLength(1);
+    expect(messagesOfType(retentionBatches, 'room_closed')).toHaveLength(2);
+    expect(messagesOfType(retentionBatches, 'timeout')).toHaveLength(0);
+    expect(messagesOfType(retentionBatches, 'end')).toHaveLength(0);
+    // The earlier turn timeout is still the only timeout/end batch.
+    expect(messagesOfType(harness.delivered, 'timeout')).toHaveLength(2);
+    expect(messagesOfType(harness.delivered, 'end')).toHaveLength(2);
+
+    // A duplicate wakeup and any later refresh cannot produce a second
+    // terminal result for the removed room.
+    harness.clock.replayFired();
+    expect(expireSpy).toHaveBeenCalledTimes(1);
+    expect(harness.delivered).toHaveLength(batchesBeforeRetention + 1);
+    harness.scheduler.refresh(room.roomId);
+    expect(expireSpy).toHaveBeenCalledTimes(1);
+    expect(harness.scheduler.scheduledRoomCount).toBe(0);
   });
 
   it('treats an early wakeup as rejected and still produces one terminal result', () => {
@@ -479,7 +568,9 @@ describe('createDeadlineScheduler', () => {
     expect(timeouts).toHaveLength(2);
     expect(timeouts[0]?.timer).toBe('turn');
     expect(harness.manager.getRoom(room.roomId)?.state).toBe('finished');
-    expect(harness.clock.timerCount).toBe(0);
+    const finished = finishedRoom(harness.manager, room.roomId);
+    expect(harness.clock.timerCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finished.finishedDeadlineAt);
   });
 
   it('ignores a superseded callback after a refresh replaces the retry timer', () => {
@@ -514,22 +605,32 @@ describe('createDeadlineScheduler', () => {
     expect(timeoutSpy).toHaveBeenCalledTimes(2);
     expect(messagesOfType(harness.delivered, 'timeout')).toHaveLength(2);
     expect(harness.manager.getRoom(room.roomId)?.state).toBe('finished');
-    expect(harness.clock.timerCount).toBe(0);
+    expect(harness.clock.timerCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(
+      finishedRoom(harness.manager, room.roomId).finishedDeadlineAt,
+    );
   });
 
-  it('cancels a pending timer when the room finishes without the scheduler', () => {
+  it('arms the retention timer when the room finishes without the scheduler', () => {
     const harness = createHarness();
     const room = startRoom(harness.manager);
     harness.scheduler.refresh(room.roomId);
     expect(harness.clock.timerCount).toBe(1);
 
+    // The room finishes outside the scheduler (an action or forfeit), so the
+    // next delivery-driven refresh has to replace the turn timer with the
+    // retention window instead of cancelling it.
     expectOk(harness.manager.finishMatch(room.roomId, room.matchId, 'forfeit'));
     harness.scheduler.refresh(room.roomId);
-    expect(harness.clock.timerCount).toBe(0);
-    expect(harness.scheduler.scheduledRoomCount).toBe(0);
+    const finished = finishedRoom(harness.manager, room.roomId);
+    expect(harness.clock.timerCount).toBe(1);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finished.finishedDeadlineAt);
 
-    harness.clock.advance(MATCH_TIMEOUT_MS);
+    // The old turn deadline is gone; only the retention deadline remains.
+    harness.clock.advance(FINISHED_RETENTION_MS - 1);
     expect(harness.delivered).toHaveLength(0);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
   });
 
   it('drops the timer when a room is dissolved, even without a refresh', () => {
@@ -553,10 +654,14 @@ describe('createDeadlineScheduler', () => {
   it('re-arms at the restarted join deadline after a rematch', () => {
     const harness = createHarness();
     const room = startRoom(harness.manager);
+    const expireSpy = vi.spyOn(harness.manager, 'expireFinishedRetention');
 
     harness.scheduler.refresh(room.roomId);
     harness.clock.advance(TURN_TIMEOUT_MS);
     expect(harness.manager.getRoom(room.roomId)?.state).toBe('finished');
+    const finished = finishedRoom(harness.manager, room.roomId);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finished.finishedDeadlineAt);
 
     expectOk(
       harness.manager.rematch(connection(room.hostToken), rematchMessage(room.roomId)),
@@ -568,14 +673,19 @@ describe('createDeadlineScheduler', () => {
     expect(ready?.state).toBe('ready');
     expect(ready?.joinDeadlineAt).toBe(NOW + TURN_TIMEOUT_MS + JOIN_TIMEOUT_MS);
 
+    // The refresh replaces the finished room's retention timer with the new
+    // join window; the retention seam must never run for this room.
     harness.scheduler.refresh(room.roomId);
     expect(harness.clock.timerCount).toBe(1);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(ready?.joinDeadlineAt);
 
     harness.clock.advance(JOIN_TIMEOUT_MS - 1);
     expect(harness.manager.getRoom(room.roomId)?.state).toBe('ready');
     harness.clock.advance(1);
     expect(harness.manager.getRoom(room.roomId)).toBeUndefined();
     expect(harness.scheduler.scheduledRoomCount).toBe(0);
+    expect(expireSpy).not.toHaveBeenCalled();
   });
 
   it('releases every room timer on cancelAll', () => {
@@ -610,6 +720,8 @@ describe('createDeadlineScheduler', () => {
     expect(harness.manager.getRoom(first.roomId)?.state).toBe('playing');
     expect(harness.manager.getRoom(second.roomId)?.state).toBe('finished');
     expect(messagesOfType(harness.delivered, 'timeout')).toHaveLength(2);
-    expect(harness.scheduler.scheduledRoomCount).toBe(0);
+    // The second room is finished and keeps its retention window; the first
+    // room's timer was cancelled by hand and stays playing.
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
   });
 });
