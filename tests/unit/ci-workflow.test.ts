@@ -45,6 +45,7 @@ const VERIFY_CHECK_ORDER = [
   'Production build',
   'Bundle budget',
   'Budget docs',
+  'Score baseline bytes',
   'Score baseline',
   'End-to-end tests',
   'Check target e2e flakes',
@@ -183,6 +184,9 @@ const isBudget = (step: WorkflowStep): boolean => (step.run ?? '').trim() === BU
 const BUDGET_DOCS_COMMAND = 'npm run check:budget-docs';
 const isBudgetDocs = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === BUDGET_DOCS_COMMAND;
+const SCORE_BASELINE_BYTES_COMMAND = 'npm run check:score-baseline';
+const isScoreBaselineBytes = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === SCORE_BASELINE_BYTES_COMMAND;
 const SCORE_COMMAND = 'npm run score';
 const isScore = (step: WorkflowStep): boolean => (step.run ?? '').trim() === SCORE_COMMAND;
 const isScreenshotDocDims = (step: WorkflowStep): boolean =>
@@ -219,6 +223,7 @@ describe('CI workflow', () => {
       'npm run build',
       'npm run check:budget',
       'npm run check:budget-docs',
+      'npm run check:score-baseline',
       'npm run test:e2e',
     ];
     for (const command of requiredCommands) {
@@ -385,6 +390,28 @@ describe('CI workflow', () => {
     expect(budgetIndex).toBeGreaterThan(buildIndex);
     expect(budgetDocsIndex).toBeGreaterThan(budgetIndex);
     expect(scoreIndex).toBeGreaterThan(budgetDocsIndex);
+    expect(verify?.['timeout-minutes']).toBe(20);
+  });
+
+  it('runs the exact score baseline bytes gate between the budget docs gate and the score baseline', () => {
+    const step = requireStep(isScoreBaselineBytes, 'a score baseline bytes step');
+    expect(step.name).toBe('Score baseline bytes');
+    expect((step.run ?? '').trim()).toBe(SCORE_BASELINE_BYTES_COMMAND);
+    // The exact-byte gate only reads dist/ and the committed baseline, so
+    // --update would rewrite what it is guarding and continue-on-error would
+    // hide the stale baseline this step exists to catch.
+    expect((step.run ?? '').trim()).not.toContain('--update');
+    expect(step['continue-on-error']).toBeUndefined();
+
+    // It reuses the same dist/ measurement as Bundle budget and must freeze
+    // the baseline before Score compares the rounded KB figures, so it runs
+    // after the docs gate and before Score.
+    const budgetDocsIndex = stepIndex(isBudgetDocs);
+    const bytesIndex = stepIndex(isScoreBaselineBytes);
+    const scoreIndex = stepIndex(isScore);
+    expect(budgetDocsIndex).toBeGreaterThanOrEqual(0);
+    expect(bytesIndex).toBeGreaterThan(budgetDocsIndex);
+    expect(scoreIndex).toBeGreaterThan(bytesIndex);
     expect(verify?.['timeout-minutes']).toBe(20);
   });
 

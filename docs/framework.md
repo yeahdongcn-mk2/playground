@@ -348,14 +348,16 @@ npm run build
 npm run preview
 npm run docs:counts:write   # 生成单测计数：默认跑 test:unit，或用 --report 复用已有 Vitest JSON 报告
 npm run verify:doc-counts   # 校验三份文档记录的单测计数（基线 unitTests 由 npm run score 复核）
+npm run check:score-baseline # 构建后校验 docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist/ 实测完全相等
 ```
 
-Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）。CI（`.github/workflows/ci.yml`）按 `npm ci` → `pre-commit` → `typecheck` → `lint` → `test:unit` → `Generate doc test counts` → `verify:doc-counts` → `verify:screenshots:doc-dims` → `verify:screenshots:sha256` → `build` → `check:budget` → `score` → `test:e2e` → `check-e2e-flakes` → WebKit 窄屏截图的顺序执行；`Unit tests` 产出的 Vitest JSON 报告同时供 `Generate doc test counts` 与 `verify:doc-counts` 复用，不重跑单测；PR 路径只让生成器写工作区、不提交，合入 main 后 `doc-counts-sync` 重跑生成与校验并只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。三份文档计数是生成产物，子任务不再修改它们；`score` 内部的 `verify:doc-counts` 未传 `--report`，会按 score 现有的采集语义再跑一次单测，`score` 步骤只与 `docs/score-baseline.json` 对比、不传 `--update`，基线退化直接让 job 失败；`verify` 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium / WebKit 与系统依赖），不再在运行时安装浏览器。
+Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）。CI（`.github/workflows/ci.yml`）按 `npm ci` → `pre-commit` → `typecheck` → `lint` → `test:unit` → `Generate doc test counts` → `verify:doc-counts` → `verify:screenshots:doc-dims` → `verify:screenshots:sha256` → `build` → `check:budget` → `check:score-baseline` → `score` → `test:e2e` → `check-e2e-flakes` → WebKit 窄屏截图的顺序执行；`Unit tests` 产出的 Vitest JSON 报告同时供 `Generate doc test counts` 与 `verify:doc-counts` 复用，不重跑单测；PR 路径只让生成器写工作区、不提交，合入 main 后 `doc-counts-sync` 重跑生成与校验并只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。三份文档计数是生成产物，子任务不再修改它们；`check:score-baseline` 在 `check:budget` 之后、`score` 之前只读 `dist/` 与基线，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`score` 内部的 `verify:doc-counts` 未传 `--report`，会按 score 现有的采集语义再跑一次单测，`score` 步骤只与 `docs/score-baseline.json` 对比、不传 `--update`，基线退化直接让 job 失败；`verify` 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium / WebKit 与系统依赖），不再在运行时安装浏览器。
 
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含 Phaser；Phaser 只在进入使用 Phaser 的 2D 游戏时加载（本地构建 chunk 约 1.3 MB / 357 KB gzip），扫雷等 DOM 游戏不加载它。
 - 入口 JS 约 11.73 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤450 KB gzip（当前约 416.12 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 10.19 KB gzip）：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景。
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度曲线由砖块行数与球速控制。

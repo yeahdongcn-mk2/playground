@@ -119,6 +119,15 @@ jobs:
       - name: Budget docs
         run: npm run check:budget-docs
 
+      # Exact-byte freshness gate for docs/score-baseline.json. It reads the
+      # same dist/ measurement as Bundle budget and the committed baseline,
+      # requiring entryGzipBytes / totalJsGzipBytes to match the build exactly:
+      # Score below compares rounded KB figures, so a stale baseline can hide a
+      # few bytes of growth (Issue #530). Never pass --update here and never
+      # downgrade a stale baseline to a warning.
+      - name: Score baseline bytes
+        run: npm run check:score-baseline
+
       # Score compares the current checks against docs/score-baseline.json.
       # It must never run with --update here: the Generate step above may
       # rewrite the working-tree unitTests from the measured report, and

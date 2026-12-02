@@ -56,6 +56,7 @@
     "lint": "oxlint --deny-warnings src tests scripts server && node scripts/check-boundaries.mjs",
     "check:budget": "node scripts/check-budget.mjs",
     "check:budget-docs": "node scripts/check-budget-docs.mjs",
+    "check:score-baseline": "node scripts/check-score-baseline.mjs",
     "verify:screenshots:webkit": "node scripts/verify-screenshot-artifacts.mjs",
     "verify:screenshots:sha256": "node scripts/verify-screenshot-sha256.mjs",
     "verify:screenshots:repro": "node scripts/verify-screenshot-repro.mjs",
