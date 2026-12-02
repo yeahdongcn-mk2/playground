@@ -747,6 +747,37 @@ describe('CI workflow', () => {
     );
   });
 
+  it('lists the budget docs gate in the tech stack ADR local command block', () => {
+    const section = techStackDecisionSectionSeven();
+    // Match whole command lines instead of substrings: `npm run check:budget`
+    // is a prefix of `npm run check:budget-docs`, so a substring search would
+    // mistake one command for the other.
+    const commandLineIndex = (command: string): number =>
+      section.split('\n').findIndex((line) => {
+        const trimmed = line.trim();
+        return trimmed === command || trimmed.startsWith(`${command} `);
+      });
+
+    const budgetIndex = commandLineIndex(BUDGET_COMMAND);
+    const budgetDocsIndex = commandLineIndex(BUDGET_DOCS_COMMAND);
+    const scoreBaselineIndex = commandLineIndex(SCORE_BASELINE_BYTES_COMMAND);
+
+    expect(budgetIndex, `tech stack ADR §7 must list "${BUDGET_COMMAND}"`).toBeGreaterThanOrEqual(0);
+    expect(
+      budgetDocsIndex,
+      `tech stack ADR §7 must list "${BUDGET_DOCS_COMMAND}"`,
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      scoreBaselineIndex,
+      `tech stack ADR §7 must list "${SCORE_BASELINE_BYTES_COMMAND}"`,
+    ).toBeGreaterThanOrEqual(0);
+
+    // check:budget-docs reads the same dist/ build as check:budget and must
+    // finish before the exact-byte baseline check freezes the build.
+    expect(budgetDocsIndex).toBeGreaterThan(budgetIndex);
+    expect(scoreBaselineIndex).toBeGreaterThan(budgetDocsIndex);
+  });
+
   it('drops the stale CI order and dist archive claim from the tech stack ADR', () => {
     const section = techStackDecisionSectionSeven();
     for (const fragment of [
