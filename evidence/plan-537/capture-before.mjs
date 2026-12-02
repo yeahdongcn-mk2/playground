@@ -4,7 +4,7 @@
  * Usage:
  *   node evidence/plan-537/capture-before.mjs <base-url> [out-dir]
  *
- * `base-url` must serve a production build of `origin/main` @ 987bac9, the
+ * `base-url` must serve a production build of `origin/main` @ 70433e18, the
  * baseline revision named in the evidence README. The script asserts the two
  * baseline facts the comparison claims: the hub has no online entry, and the
  * online route still shows the placeholder page instead of a mounted room.
@@ -16,7 +16,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const base = process.argv[2] ?? 'http://127.0.0.1:4408';
+const base = process.argv[2] ?? 'http://127.0.0.1:4418';
 const out = resolve(process.argv[3] ?? 'evidence/plan-537');
 mkdirSync(out, { recursive: true });
 
