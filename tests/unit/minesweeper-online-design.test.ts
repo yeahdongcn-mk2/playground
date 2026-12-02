@@ -37,6 +37,7 @@ interface LifecycleTransition {
   readonly event: string;
   readonly to: string;
   readonly timer?: string;
+  readonly reason?: string;
   readonly guard: string;
 }
 
@@ -45,6 +46,7 @@ interface LifecycleTimer {
   readonly defaultMs: number;
   readonly start: string;
   readonly reset: string;
+  readonly cancel?: string;
   readonly onExpire: string;
   readonly reason: string;
 }
@@ -617,13 +619,80 @@ describe('minesweeper online room lifecycle design', () => {
     expect(timeoutTimers.has('turn')).toBe(true);
     expect(timeoutTimers.has('match')).toBe(true);
 
+    // Every declared timer must drive at least one transition, so a timer
+    // cannot be added to the contract without an expiry outcome.
+    const timerTransitions = new Set(
+      TRANSITIONS.filter((transition) => transition.timer !== undefined).map(
+        (transition) => transition.timer,
+      ),
+    );
+    for (const timer of Object.keys(lifecycle.timers)) {
+      expect(timerTransitions.has(timer)).toBe(true);
+    }
+
     const byName = new Map(lifecycle.states.map((state) => [state.name, state]));
     expect(byName.get('waiting')?.timers).toContain('join');
     expect(byName.get('ready')?.timers).toContain('join');
     expect(byName.get('playing')?.timers).toEqual(expect.arrayContaining(['turn', 'match']));
-    for (const terminal of lifecycle.terminalStates) {
-      expect(byName.get(terminal)?.timers ?? []).toHaveLength(0);
+    expect(byName.get('finished')?.timers).toEqual(['finished']);
+    expect(byName.get('dissolved')?.timers ?? []).toHaveLength(0);
+  });
+
+  it('retains finished results for 120 s and dissolves on expiry', () => {
+    const finished = lifecycle.timers.finished;
+    expect(finished).toBeDefined();
+    if (finished === undefined) {
+      throw new Error('The design must declare the finished retention timer.');
     }
+    expect(finished.scope).toBe('finished');
+    expect(finished.defaultMs).toBe(120000);
+    expect(finished.start).toBe('end');
+    expect(finished.reset).toBe('never');
+    expect(finished.cancel).toBe('on-rematch');
+    expect(finished.onExpire).toBe('dissolve');
+    expect(finished.reason).toBe('retention-expired');
+
+    const finishedState = lifecycle.states.find((state) => state.name === 'finished');
+    expect(finishedState?.timers).toEqual(['finished']);
+
+    const transition = TRANSITIONS.find((candidate) => candidate.id === 't-finished-timeout');
+    expect(transition).toBeDefined();
+    if (transition === undefined) {
+      throw new Error('The design must declare the t-finished-timeout transition.');
+    }
+    expect(transition.from).toBe('finished');
+    expect(transition.event).toBe('dissolve');
+    expect(transition.to).toBe('dissolved');
+    expect(transition.timer).toBe('finished');
+    expect(transition.reason).toBe('retention-expired');
+    expect(transition.guard).toContain('room_closed');
+    expect(transition.guard).toContain('timeout');
+  });
+
+  it('documents the finished retention window in 3.4, 3.5, 5.3 and 5.6', () => {
+    const sections = {
+      '3.4': sectionBetween('### 3.4 三种时限与超时处置', '### 3.5 finished 结果保留窗口'),
+      '3.5': sectionBetween('### 3.5 finished 结果保留窗口', '## 4. 状态同步与裁决协议'),
+      '5.3': sectionBetween('### 5.3 重连与状态恢复', '### 5.4 幂等与重复提交'),
+      '5.6': sectionBetween('### 5.6 宽限期用尽后的结局', '### 5.7 契约 JSON'),
+    };
+
+    for (const [label, section] of Object.entries(sections)) {
+      expect(section, `${label} must state the 120 s window`).toMatch(/120\s*s/);
+      expect(section, `${label} must state the end start point`).toContain('end');
+      expect(section, `${label} must state rematch cancels the window`).toContain('rematch');
+      expect(section, `${label} must mention room_closed`).toContain('room_closed');
+      expect(section, `${label} must mention the absence of timeout`).toContain('timeout');
+    }
+
+    expect(sections['3.4']).toContain('retention-expired');
+    expect(sections['3.4']).toContain('只广播一条 `room_closed`');
+    expect(sections['3.5']).toContain('120000');
+    expect(sections['3.5']).toContain('只广播一条 `room_closed`');
+    expect(sections['3.5']).toContain('不发布 `timeout`');
+    expect(sections['5.3']).toContain('retention-expired');
+    expect(sections['5.6']).toContain('retention-expired');
+    expect(sections['5.6']).toContain('不发 `timeout`');
   });
 });
 
@@ -1278,7 +1347,10 @@ describe('minesweeper online implementation plan design', () => {
 
   it('keeps the plan contracts aligned with lifecycle, protocol and hosting', () => {
     expect([...implementationPlan.contracts.roomStates].sort()).toEqual([...STATES].sort());
-    for (const timer of ['join', 'turn', 'match']) {
+    expect(Object.keys(implementationPlan.contracts.timersMs).sort()).toEqual(
+      Object.keys(lifecycle.timers).sort(),
+    );
+    for (const timer of Object.keys(lifecycle.timers)) {
       expect(implementationPlan.contracts.timersMs[timer]).toBe(lifecycle.timers[timer]?.defaultMs);
     }
     expect(implementationPlan.contracts.hostingChoice).toBe(hosting.choice);

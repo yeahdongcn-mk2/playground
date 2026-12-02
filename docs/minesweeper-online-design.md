@@ -10,7 +10,7 @@
 | --- | --- |
 | [1. 背景与范围](#1-背景与范围) | 现状、目标与不在范围内的内容 |
 | [2. 与现有单机玩法和规则引擎参数化的关系](#2-与现有单机玩法和规则引擎参数化的关系) | 复用什么、单机不回归的保障、系列赛落地与排行榜/自定义难度的后续接入 |
-| [3. 房间生命周期](#3-房间生命周期) | 状态、事件、转移、三种时限与 `design:room-lifecycle` 契约 |
+| [3. 房间生命周期](#3-房间生命周期) | 状态、事件、转移、三种时限、结果保留窗口与 `design:room-lifecycle` 契约 |
 | [4. 状态同步与裁决协议](#4-状态同步与裁决协议) | 回合制、共享棋盘、服务端权威、消息与 `design:protocol` 契约 |
 | [5. 断线与重连](#5-断线与重连) | 心跳、宽限、席位、恢复、幂等与 `design:reconnect` 契约 |
 | [6. 承载方案选型](#6-承载方案选型) | 候选方案、对比、选型、演进与 `design:hosting` 契约 |
@@ -34,7 +34,7 @@
 
 因此本设计不另起棋盘模型，而是在现有引擎之上增加一层「房间 + 协议 + 裁决」边界。本文要回答五件事：
 
-1. 房间从创建到销毁经过哪些状态，哪些事件推动转移，三种时限分别在何时生效、到期后如何处置；
+1. 房间从创建到销毁经过哪些状态，哪些事件推动转移，三种时限与结果保留窗口分别在何时生效、到期后如何处置；
 2. 同步采用回合制还是实时、棋盘是共享还是每人一份、谁裁决踩雷与胜负；
 3. 消息有哪些、字段是什么，行动如何排序、去重与冲突处理，确定性从哪来；
 4. 如何划分联机概念与单机状态模型，以及掉线检测、宽限期、重连恢复与宽限用尽后的结局；
@@ -110,7 +110,7 @@
 | `waiting` | 房间已创建，座位未满或尚未全员就绪 | 等待加入 / 准备时限 |
 | `ready` | 座位已满且全员就绪，等待房主开局 | 等待加入 / 准备时限 |
 | `playing` | 服务端持有权威棋盘，按回合接受行动 | 回合时限 + 整局时限 |
-| `finished` | 本局已结束并保留结果，可重开或解散；终态 | 无（重开窗口由房间层另行清理） |
+| `finished` | 本局已结束并保留结果，可重开或解散；终态 | 结果保留窗口 120 s（`end` 起算，`rematch` 取消；到期 `dissolve`，reason `retention-expired`） |
 | `dissolved` | 房间已销毁，不可恢复；终态 | 无 |
 
 ### 3.2 事件与转移
@@ -126,7 +126,7 @@
 | `timeout` | 服务端 | `waiting`/`ready → dissolved`，或 `playing → finished` |
 | `rematch` | 双方 | `finished → ready`，保留座位，新一局在 `start` 时生成新 seed |
 | `leave` | 客户端 | 非对局阶段离房；对局中的连接断开不算房间事件 |
-| `dissolve` | 房主或服务端 | `waiting` / `ready` / `playing` / `finished → dissolved` |
+| `dissolve` | 房主、服务端或 `finished` 计时器 | `waiting` / `ready` / `playing` / `finished → dissolved`；`finished` 保留窗口到期时 reason 为 `retention-expired`，只广播 `room_closed`，不发 `timeout` |
 
 ```text
 idle ──create──▶ waiting ──join──▶ waiting ──ready(全员)──▶ ready ──start──▶ playing
@@ -139,10 +139,10 @@ idle ──create──▶ waiting ──join──▶ waiting ──ready(全�
                                                                               finished
                                                                                   │ rematch
                                                                                   └──────▶ ready
-finished ──dissolve──▶ dissolved
+finished ──dissolve / retention-expired──▶ dissolved
 ```
 
-`playing` 中的 socket 断开只更新玩家 presence，不产生新的房间状态；只有 `timeout` 事件让房间进入 `finished` 或 `dissolved`。这是断线超时功能的边界，详见第 5 节。
+`playing` 中的 socket 断开只更新玩家 presence，不产生新的房间状态；本局只由 `end` / `timeout` 结束，`finished` 的保留窗口到期则由 `finished` 计时器触发 `dissolve`（见 3.5）。这是断线超时功能的边界，详见第 5 节。
 
 ### 3.3 契约 JSON
 
@@ -184,8 +184,8 @@ finished ──dissolve──▶ dissolved
     {
       "name": "finished",
       "kind": "terminal",
-      "timers": [],
-      "description": "本局已结束并保留结果，可 rematch 或 dissolve。"
+      "timers": ["finished"],
+      "description": "本局已结束并保留结果，可 rematch 或 dissolve；结果保留窗口 120 s，从 end 起算，rematch 成功时取消。"
     },
     {
       "name": "dissolved",
@@ -270,6 +270,15 @@ finished ──dissolve──▶ dissolved
       "reset": "never",
       "onExpire": "end",
       "reason": "match-timeout"
+    },
+    "finished": {
+      "scope": "finished",
+      "defaultMs": 120000,
+      "start": "end",
+      "reset": "never",
+      "cancel": "on-rematch",
+      "onExpire": "dissolve",
+      "reason": "retention-expired"
     }
   },
   "transitions": [
@@ -415,7 +424,16 @@ finished ──dissolve──▶ dissolved
       "from": "finished",
       "event": "dissolve",
       "to": "dissolved",
-      "guard": "重开窗口结束或房主关闭房间"
+      "guard": "房主关闭房间"
+    },
+    {
+      "id": "t-finished-timeout",
+      "from": "finished",
+      "event": "dissolve",
+      "to": "dissolved",
+      "timer": "finished",
+      "reason": "retention-expired",
+      "guard": "结果保留窗口到期，只广播一条 room_closed，不发布 timeout"
     }
   ]
 }
@@ -477,7 +495,28 @@ finished ──dissolve──▶ dissolved
 - `turn` 与 `match` 同时到期时，先到期的计时器生效；服务端按到期事件串行处理，保证只产生一个终态。
 - 超时由服务端计时器触发，客户端时间只用于展示倒计时，不能作为裁决依据。
 - 重开（`rematch`）回到 `ready` 后，`join` 时限重新起算；新一局使用新 seed，旧局行动日志不再复用。
-- 房间层在 `finished` 保留结果一段时间供双方查看；窗口结束或房主关闭时通过 `dissolve` 进入终态 `dissolved`。
+- `finished` 另设独立的 `finished` 计时器（结果保留窗口 120 s），从 `end` 结算完成时起算；`rematch` 成功时取消，到期以 `dissolve`（reason `retention-expired`）进入 `dissolved`，只广播一条 `room_closed`，不新增 `timeout` 消息。窗口细节见 3.5。
+
+### 3.5 finished 结果保留窗口
+
+`finished` 不是无时限的停放态：结果只保留 120 s 供双方查看与决定是否 `rematch`，到期由服务端清理。该窗口是 `design:room-lifecycle` 的第四个计时器 `finished`，不与 `join` / `turn` / `match` 共用。
+
+| 项 | 值 |
+| --- | --- |
+| 计时器 | `finished` |
+| 默认窗口 | 120000 ms（120 s） |
+| 作用域 / 起算 | 仅 `finished`；`end` 结算完成时起算 |
+| 取消 | `rematch` 成功（`finished → ready`）时取消 |
+| 到期处置 | `dissolve`（reason `retention-expired`），`finished → dissolved`（`t-finished-timeout`） |
+| 广播 | 只发一条 `room_closed`，不发 `timeout` / `end` |
+
+补充规则：
+
+- 窗口只影响 `finished` 的清理，不延长 `join`、`turn` 或 `match`；`playing` 结束仍由 `end` / `timeout` 决定，进入 `finished` 后才启动 120 s 窗口。
+- 窗口内双方可查看 `end` 结果、重连恢复 `end` 与 `room_state(finished)`，并接受 `rematch`；`rematch` 成功即取消该计时器，房间回到 `ready`，之后不会被旧窗口解散。
+- 窗口到期只产生一个终态：服务端串行队列保证只触发一次 `dissolve`，只广播一条 `room_closed`，不发布 `timeout`，也不产生 `end`；重复到期或并发 `dissolve` 被状态已变化拒绝。
+- 房主在窗口内主动关闭房间仍走 `t-dissolve-finished`，与到期清理共用 `finished → dissolved`，二者先到者生效，不产生第二个终态。
+- 窗口到期后房间为 `dissolved`，重连按 5.3 返回 `room-not-found` / `room_closed`，不再恢复结果。
 
 ## 4. 状态同步与裁决协议
 
@@ -844,7 +883,7 @@ A/B: rematch ──────────▶ room_state(ready)
 - 恢复粒度由房间状态决定：
   - `waiting` / `ready`：恢复座位与 `room_state`；对局尚未开始，不产生棋盘快照。
   - `playing`：恢复当前 `snapshot` 与房间状态；若离线期间本局已结束，则改为下发 `end` 结果与 `room_state(finished)`。
-  - `finished`：结果仍在保留窗口内时，恢复 `end` 结果与 `room_state(finished)`，并允许在窗口内接受 `rematch`。
+  - `finished`：结果仍在 120 s 保留窗口内（从 `end` 结算完成起算，`rematch` 成功时取消）时，恢复 `end` 结果与 `room_state(finished)`，并允许在窗口内接受 `rematch`；窗口到期后房间已按 3.5 以 `dissolve`（reason `retention-expired`）进入 `dissolved`，重连只返回 `room-not-found` / `room_closed`，不会再收到 `end` 或 `timeout`。
   - `dissolved`：房间已销毁，返回 `room-not-found` / `room_closed`，不恢复座位或结果；这是 `room-not-found` 的来源之一，不是唯一来源。
 - **失效 `playerToken` 的恢复粒度**：非房主在 `waiting` / `ready` 因宽限用尽释放席位、或房间已 `dissolved` 后，原 `playerToken` 即失效；客户端带它在重连 `join` 中会收到 `room-not-found`。客户端收到后清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。`room-not-found` 因此同时表示「房间不存在 / 已 `dissolved`」与「token 已失效」，客户端不需要区分两者，都按清除 token、进入终态处理。
 - 重连不改变状态机：`playing` 中重连仍是 `playing`，`finished` 中重连仍是 `finished`；只有 `timeout` / `end` / `rematch` / `dissolve` / `leave` 等既有事件能推动转移。
@@ -862,7 +901,7 @@ A/B: rematch ──────────▶ room_state(ready)
 - 承载选型是服务端权威（第 6 节），**不是 P2P**；裁决、棋盘与计时器都在服务端，因此不存在「主机迁移」。房主掉线不会把权威状态交给其中一名玩家；若未来改成 P2P，需要重新设计权威与迁移规则，不属于本设计。
 - 房主在 `waiting` / `ready` 掉线：宽限内重连恢复房主身份；宽限用尽仍离线时，房间失去开局能力，按 `leave` 解散（`waiting → dissolved` 或 `ready → dissolved`）。
 - 非房主在 `waiting` / `ready` 掉线：宽限内恢复；宽限用尽后服务端释放席位，`waiting` 保持 `waiting`，`ready` 回到 `waiting`。被释放的 `playerToken` 失效：客户端带旧 token 重连 `join` 会收到 `room-not-found`；客户端清除本地 `playerToken` 并进入终态，不再用旧 token 重连；若房间仍有空位，用户可按一次新的 `join` 重新加入。
-- 房主在 `playing` / `finished` 掉线：与普通玩家相同，对局继续；服务端仍持有权威棋盘，房主身份在剩余房间生命周期内保留，不转交他人。若房主在重开窗口内一直离线，房间按第 3.4 节的窗口规则 `dissolve`。
+- 房主在 `playing` / `finished` 掉线：与普通玩家相同，对局继续；服务端仍持有权威棋盘，房主身份在剩余房间生命周期内保留，不转交他人。若房主在 120 s 保留窗口内一直离线，房间按第 3.5 节的窗口规则以 `dissolve`（reason `retention-expired`）进入 `dissolved`。
 
 ### 5.6 宽限期用尽后的结局
 
@@ -873,7 +912,7 @@ A/B: rematch ──────────▶ room_state(ready)
 | `waiting` / `ready` | 房主 | 解散房间 | `→ dissolved`（`leave`） |
 | `playing` | 当前回合玩家 | 判负，对手获胜 | `playing → finished`（`timeout(turn)`） |
 | `playing` | 非当前回合玩家 | 保留席位；轮到他时按 `turn` 时限判负；若 `match` 先到期则按整局时限结算 | `playing → finished`（`timeout(turn\|match)`） |
-| `finished` | 任意 | 保留结果，不转移；重开窗口结束后解散 | 无（窗口结束走 `dissolve`） |
+| `finished` | 任意 | 保留结果，不转移；120 s 保留窗口（从 `end` 起算）到期后解散，窗口内 `rematch` 成功则取消 | `finished → dissolved`（`dissolve`，reason `retention-expired`；只广播 `room_closed`，不发 `timeout`） |
 | `dissolved` | 任意 | 不可恢复 | 无（`room-not-found`） |
 
 补充：
@@ -881,6 +920,7 @@ A/B: rematch ──────────▶ room_state(ready)
 - `playing` 中宽限用尽但未轮到掉线者时，不会立刻改房间状态；等服务端把回合交给他，再由 `turn` 计时器按 30 s 判负。`match` 时限先到则按第 3.4 节按进度判定，不因掉线特殊处理。
 - 双方都掉线时不另设「双方掉线」状态；仍由先到期的 `turn` / `match` 计时器产生 `finished`，由服务端串行队列保证只产生一个结果。
 - `join` 时限（120 s）与宽限期独立：宽限期只保留席位，不延长房间等待加入的总时限；`join` 到期仍然 `dissolved`。
+- `finished` 的 120 s 保留窗口是独立计时器：从 `end` 结算完成起算，`rematch` 成功时取消；到期只产生一个 `dissolve` 终态和一条 `room_closed`，不发布 `timeout`，也不影响 `join` / `turn` / `match`。
 - 宽限用尽只对 `playing` 产生判负；`waiting` / `ready` 是释放席位或解散，不产生胜负。
 - `room-not-found` 不只覆盖「房间不存在 / 已 `dissolved`」：非房主宽限用尽释放席位后旧 `playerToken` 同样失效，带它 `join` 也返回 `room-not-found`；客户端清除本地 `playerToken` 并进入终态，若房间仍有空位按一次新的 `join` 重新加入。
 
@@ -1331,7 +1371,7 @@ A 与 B 是本次需要决定的两种承载方式；C、D 作为已评估的替
 
 新增/更新 `tests/unit/minesweeper-online-design.test.ts`，读取本文并解析六个标记块：
 
-- `design:room-lifecycle`：断言状态名唯一、初始态存在、每个转移的 `from`/`to` 都是已声明状态、所有状态从初始态可达、终态只允许重开/解散出边、创建/加入/就绪/开局/结束/超时六类事件都有转移、三种计时器都有对应超时转移。
+- `design:room-lifecycle`：断言状态名唯一、初始态存在、每个转移的 `from`/`to` 都是已声明状态、所有状态从初始态可达、终态只允许重开/解散出边、创建/加入/就绪/开局/结束/超时六类事件都有转移、`join` / `turn` / `match` 计时器都有对应超时转移、`finished` 计时器有对应 `dissolve` 转移且窗口为 120 s。
 - `design:protocol`：断言同步模型为回合制、裁决为服务端、棋盘共享、seed 与首点安全约束、断线不直接改变房间状态；消息表中每条消息都有方向与非空字段，字段名唯一，且至少覆盖 `join`、`snapshot`、`action`、`end` 及完整房间生命周期消息。
 - `design:reconnect`：断言心跳检测 < 宽限 < 判负超时且三者均为正数、宽限值与 `design:protocol.disconnect.graceMs` 一致、判负超时与 `turn` 计时器一致；枚举的每个状态都在 `design:room-lifecycle` 中声明，重连/掉线/超时结局要么对应已有合法转移，要么停留在终态；恢复方式明确为全量快照或事件回放。
 - `design:hosting`：断言 `choice` 属于 `candidates`、每项候选 id 唯一、被否候选不在 `choice` 且都有非空理由、除 `choice` 外的候选都出现在 `rejected` 中；选型理由覆盖部署、成本、延迟、权威与反作弊、断线恢复、数据与隐私、可测试性、与静态部署的关系，每条理由都同时给出选用方案与被否方案；`references` 包含 `docs/tech-stack-decision.md` 与 `docs/framework.md`，演进阶段与重新评估条件非空，且 `choice` 的权威模型与 `design:protocol.hosting.requiresServer` 一致。
@@ -1398,7 +1438,8 @@ engine-adapter
     "timersMs": {
       "join": 120000,
       "turn": 30000,
-      "match": 900000
+      "match": 900000,
+      "finished": 120000
     },
     "hostingChoice": "dedicated-room-service",
     "protocolVersion": 1
