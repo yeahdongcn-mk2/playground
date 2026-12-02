@@ -52,8 +52,12 @@ function successRuns(overrides: Record<string, FakeRun> = {}): Record<string, Fa
     lint: { stdout: 'Module boundaries OK (69 source files).\n' },
     'check:budget': {
       stdout: [
-        'Entry JS: 24.58 KB (11.16 KB gzip)',
-        'All JS chunks: 410.58 KB gzip (2D game budget 450 KB)',
+        // The KB figures reverse to 11418 / 420424 bytes. The exact contract
+        // differs from both, so a snapshot that matches the baseline proves
+        // the CLI never reconstructs bytes from the rounded KB numbers.
+        'Entry JS: 24.58 KB (11.15 KB gzip)',
+        'All JS chunks: 410.57 KB gzip (2D game budget 450 KB)',
+        `BUDGET_METRICS {"entryGzipBytes":${CURRENT_ENTRY_GZIP_BYTES},"totalJsGzipBytes":${CURRENT_TOTAL_JS_GZIP_BYTES}}`,
         'Budget check OK: shell is engine-free and within the 2D download budget.',
         '',
       ].join('\n'),
@@ -174,6 +178,27 @@ describeCli('score CLI', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('结论: 与基线一致');
     expect(result.stdout).toContain('SCORE_JSON');
+  });
+
+  it('uses the exact BUDGET_METRICS bytes instead of the rounded KB figures', () => {
+    const dir = makeProject();
+
+    const result = runScoreCli(dir);
+
+    expect(result.status).toBe(0);
+    expect(Math.round(11.15 * 1024)).toBe(11418);
+    expect(Math.round(410.57 * 1024)).toBe(420424);
+    const scoreJsonLine = result.stdout
+      .split('\n')
+      .find((line) => line.startsWith('SCORE_JSON '));
+    expect(scoreJsonLine).toBeDefined();
+    const snapshot = JSON.parse(
+      (scoreJsonLine ?? '').slice('SCORE_JSON '.length),
+    ) as { entryGzipBytes: number; totalJsGzipBytes: number };
+    expect(snapshot.entryGzipBytes).toBe(CURRENT_ENTRY_GZIP_BYTES);
+    expect(snapshot.totalJsGzipBytes).toBe(CURRENT_TOTAL_JS_GZIP_BYTES);
+    expect(snapshot.entryGzipBytes).not.toBe(Math.round(11.15 * 1024));
+    expect(snapshot.totalJsGzipBytes).not.toBe(Math.round(410.57 * 1024));
   });
 
   it('exits 0 and reports better metrics without updating the baseline', () => {

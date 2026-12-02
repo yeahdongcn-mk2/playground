@@ -36,8 +36,8 @@ export interface ScoreSnapshot {
 }
 
 export interface ParsedBudgetMetrics {
-  entryGzipBytes: number | null;
-  totalJsGzipBytes: number | null;
+  entryGzipBytes: number;
+  totalJsGzipBytes: number;
 }
 
 export interface ScoreBaseline {
@@ -80,8 +80,7 @@ export class ScoreBaselineError extends Error {
   constructor(message: string);
 }
 
-export function kbToBytes(kilobytes: number): number;
-export function parseBudgetMetrics(output: string): ParsedBudgetMetrics;
+export function parseBudgetMetrics(output: string): ParsedBudgetMetrics | null;
 export function parseUnitTests(output: string): number | null;
 export function classifyCheckResult(
   definition: CheckDefinition,
