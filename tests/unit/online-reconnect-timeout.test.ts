@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FINISHED_RETENTION_MS,
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_MISSED_BEATS,
   MATCH_TIMEOUT_MS,
@@ -700,6 +701,9 @@ describe('online reconnect and timeout acceptance (#485)', () => {
     expect(timeout.deadlineAt).toBe(NOW + TURN_TIMEOUT_MS);
     expect(timeout.resultingState).toBe('finished');
     expect(timeout.reason).toBe('turn-timeout');
+    const finished = harness.manager.getRoom(room.roomId);
+    expect(finished?.finishedDeadlineAt).toBe(NOW + 25_000 + FINISHED_RETENTION_MS);
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
 
     const end = firstEnd(room.guest);
     expect(end.reason).toBe('turn-timeout');
@@ -927,6 +931,13 @@ describe('online reconnect and timeout acceptance (#485)', () => {
     expect(end.reason).toBe('turn-timeout');
     expect(end.winnerId).toBe(room.guestId);
     expect(roomSequence(harness.manager, room.roomId)).toBe(finishedSeq);
+
+    // Resuming the finished seat leaves exactly one timer in place: the same
+    // retention deadline the turn timeout armed.
+    expect(harness.manager.getRoom(room.roomId)?.finishedDeadlineAt).toBe(
+      NOW + TURN_TIMEOUT_MS + FINISHED_RETENTION_MS,
+    );
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
   });
 
   it('ends at the 15-minute match cap when it precedes the turn deadline', () => {
@@ -950,7 +961,10 @@ describe('online reconnect and timeout acceptance (#485)', () => {
     expect(timeout.deadlineAt).toBe(NOW + MATCH_TIMEOUT_MS);
     expect(timeout.reason).toBe('match-timeout');
     expect(firstEnd(room.host).reason).toBe('match-timeout');
-    expect(harness.scheduler.scheduledRoomCount).toBe(0);
+    expect(harness.manager.getRoom(room.roomId)?.finishedDeadlineAt).toBe(
+      NOW + MATCH_TIMEOUT_MS + FINISHED_RETENTION_MS,
+    );
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
   });
 
   it('returns a duplicate action from cache without moving seq, turn or deadline', () => {

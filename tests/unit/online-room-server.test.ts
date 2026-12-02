@@ -3,6 +3,7 @@ import { WebSocket } from 'ws';
 import {
   broadcastToSeats,
   createRoomId,
+  FINISHED_RETENTION_MS,
   HEARTBEAT_INTERVAL_MS,
   issuePlayerToken,
   JOIN_TIMEOUT_MS,
@@ -1872,12 +1873,23 @@ describe('room deadline wiring', () => {
       'turn end',
     );
     expect(harness.manager.getRoom(roomId)?.state).toBe('finished');
-    expect(harness.scheduler.scheduledRoomCount).toBe(0);
+    const finishedRoom = harness.manager.getRoom(roomId);
+    if (finishedRoom === undefined || finishedRoom.finishedDeadlineAt === null) {
+      throw new Error('turn timeout must record the retention deadline');
+    }
+    // The finished room keeps exactly one timer: its retention window, which
+    // started at the `end` event.
+    expect(finishedRoom.finishedDeadlineAt).toBe(
+      START + TURN_TIMEOUT_MS + 10_000 + FINISHED_RETENTION_MS,
+    );
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finishedRoom.finishedDeadlineAt);
     expect(host.received.filter((message) => message.type === 'timeout')).toHaveLength(1);
     expect(host.received.filter((message) => message.type === 'end')).toHaveLength(1);
 
-    // Re-joining the retained match cannot resurrect its timer, and the
-    // resume itself must re-send the retained end (not just match the old one).
+    // Re-joining the retained match re-arms that same retention deadline
+    // instead of resurrecting the finished match's turn timer, and the resume
+    // itself must re-send the retained end (not just match the old one).
     const framesBeforeResume = replacement.received.length;
     replacement.send(
       joinMessage(roomId, { playerToken: guestToken, requestId: 'req-resume-finished' }),
@@ -1889,14 +1901,15 @@ describe('room deadline wiring', () => {
       'resumed end',
       framesBeforeResume,
     );
-    expect(harness.scheduler.scheduledRoomCount).toBe(0);
-    expect(harness.clock.nextDueAt()).toBeNull();
+    expect(harness.scheduler.scheduledRoomCount).toBe(1);
+    expect(harness.clock.nextDueAt()).toBe(finishedRoom.finishedDeadlineAt);
     expect(
       harness.manager.getRoom(roomId)?.seats.find((seat) => seat.isHost)?.playerToken,
     ).toBe(hostToken);
 
-    // `rematch` restarts the join window: the scheduler must arm the new join
-    // deadline instead of leaving the finished match's timer cancelled.
+    // `rematch` restarts the join window: the scheduler must replace the
+    // retention timer with the new join deadline instead of leaving the
+    // finished match's timer in place.
     host.send({ type: 'rematch', requestId: 'req-rematch-host', roomId, accept: true });
     replacement.send({
       type: 'rematch',
@@ -2112,7 +2125,15 @@ describe('room deadline wiring', () => {
     );
     expect(end).toMatchObject({ type: 'end', reason: 'match-timeout' });
     expect(manager.getRoom(created.roomId)?.state).toBe('finished');
-    expect(scheduler.scheduledRoomCount).toBe(0);
+    const finishedRoom = manager.getRoom(created.roomId);
+    if (finishedRoom === undefined || finishedRoom.finishedDeadlineAt === null) {
+      throw new Error('match timeout must record the retention deadline');
+    }
+    expect(finishedRoom.finishedDeadlineAt).toBe(
+      START + MATCH_TIMEOUT_MS + FINISHED_RETENTION_MS,
+    );
+    expect(scheduler.scheduledRoomCount).toBe(1);
+    expect(clock.nextDueAt()).toBe(finishedRoom.finishedDeadlineAt);
     expect(host.received.filter((message) => message.type === 'timeout')).toHaveLength(1);
     expect(host.received.filter((message) => message.type === 'end')).toHaveLength(1);
   });
