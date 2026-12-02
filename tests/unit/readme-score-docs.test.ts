@@ -138,20 +138,43 @@ describe('README score documentation', () => {
     }
   });
 
-  it('keeps the exact-byte gate between Budget docs and Score baseline in every document', () => {
+  it('keeps the exact-byte gate between Budget docs and Score baseline in README and framework §13', () => {
+    // README's ordered list is pinned to the real ci.yml verify steps by
+    // tests/unit/ci-workflow.test.ts. Derive the expected gate chain from it
+    // instead of restating a second copy that can drift (Issue #602).
     const order = readmeCiCheckOrder();
-    const budgetDocsIndex = order.indexOf('Budget docs');
-    const bytesIndex = order.indexOf('Score baseline bytes');
-    const scoreIndex = order.indexOf('Score baseline');
-    expect(budgetDocsIndex).toBeGreaterThanOrEqual(0);
-    expect(bytesIndex).toBeGreaterThan(budgetDocsIndex);
-    expect(scoreIndex).toBeGreaterThan(bytesIndex);
+    const gates = [
+      ['Bundle budget', '`check:budget`'],
+      ['Budget docs', '`check:budget-docs`'],
+      ['Score baseline bytes', '`check:score-baseline`'],
+      ['Score baseline', '`score`'],
+    ] as const;
+
+    let readmeIndex = -1;
+    for (const [step] of gates) {
+      const index = order.indexOf(step);
+      expect(index, `README「CI 检查顺序」缺少「${step}」`).toBeGreaterThan(readmeIndex);
+      readmeIndex = index;
+    }
 
     // docs/framework.md §13 keeps the command list and the CI sequence, and
     // §14 explains what the gate adds over the rounded `score` comparison.
     const thirteen = section(FRAMEWORK, '## 13. 环境与命令');
     expect(thirteen).toContain('npm run check:score-baseline');
-    expect(thirteen).toContain('`check:budget` → `check:score-baseline` → `score`');
+    const sequenceStart = thirteen.indexOf('CI（`.github/workflows/ci.yml`）按');
+    expect(sequenceStart).toBeGreaterThanOrEqual(0);
+    const sequenceEnd = thirteen.indexOf('的顺序执行', sequenceStart);
+    expect(sequenceEnd).toBeGreaterThan(sequenceStart);
+    const sequence = thirteen.slice(sequenceStart, sequenceEnd);
+    let frameworkIndex = -1;
+    for (const [step, script] of gates) {
+      const index = sequence.indexOf(script);
+      expect(
+        index,
+        `docs/framework.md §13 的 CI 顺序缺少或错放「${step}」（${script}）`,
+      ).toBeGreaterThan(frameworkIndex);
+      frameworkIndex = index;
+    }
     expect(thirteen).toContain('entryGzipBytes');
     expect(thirteen).toContain('totalJsGzipBytes');
     const fourteen = section(FRAMEWORK, '## 14. 性能与已知限制');
