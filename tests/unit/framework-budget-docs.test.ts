@@ -12,6 +12,9 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
 const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
+const PACKAGE = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+  scripts?: Record<string, string>;
+};
 const LABEL = 'docs/framework.md';
 const KB = 1024;
 
@@ -49,6 +52,11 @@ function testSection(): string {
   return section(FRAMEWORK, '## 12. ');
 }
 
+/** Section 13 (环境与命令), which holds the CI command order. */
+function environmentSection(): string {
+  return section(FRAMEWORK, '## 13. ');
+}
+
 /** The documented section 14 bullet that lists the current gzip measurements. */
 function budgetBullet(): string {
   return uniqueLine(FRAMEWORK, '入口 JS 约', LABEL);
@@ -62,7 +70,11 @@ describe('framework check:budget documentation', () => {
   });
 
   it('names every gzip gate in the section 12 check:budget command', () => {
-    const line = uniqueLine(testSection(), 'npm run check:budget', 'docs/framework.md 第 12 节');
+    const line = uniqueLine(
+      testSection(),
+      'npm run check:budget #',
+      'docs/framework.md 第 12 节',
+    );
 
     for (const marker of [
       '入口不含引擎标记',
@@ -117,7 +129,11 @@ describe('framework check:budget documentation', () => {
 
   it('matches the zhen-sha view glob the gate implements', () => {
     for (const line of [
-      uniqueLine(testSection(), 'npm run check:budget', 'docs/framework.md 第 12 节'),
+      uniqueLine(
+        testSection(),
+        'npm run check:budget #',
+        'docs/framework.md 第 12 节',
+      ),
       budgetBullet(),
     ]) {
       expect(line).toContain('dist/assets/zhen-sha-view-*.js');
@@ -167,5 +183,74 @@ describe('framework check:budget documentation', () => {
     const readmeAllJs = /All JS chunks: ([\d.]+) KB gzip/.exec(verification);
     expect(readmeAllJs?.[1], 'README 应记录全部 JS 的 gzip 实测值').toBeDefined();
     expect(allJs?.[2]).toBe(readmeAllJs?.[1]);
+  });
+});
+
+describe('framework check:budget-docs documentation', () => {
+  it('pins the documented command to the real CLI', () => {
+    // The docs gate must point at the comparison CLI, not another budget
+    // script that would silently check the wrong thing.
+    expect(PACKAGE.scripts?.['check:budget-docs']).toBe(
+      'node scripts/check-budget-docs.mjs',
+    );
+  });
+
+  it('records exactly one check:budget-docs command in section 12 and names what it compares', () => {
+    const line = uniqueLine(
+      testSection(),
+      'npm run check:budget-docs',
+      'docs/framework.md 第 12 节',
+    );
+
+    for (const marker of [
+      '构建后',
+      'README',
+      '「验证」段',
+      '第 14 节',
+      'Entry',
+      'All JS',
+      'CSS',
+      'Zhen Sha view chunk 名',
+      'dist/',
+      '逐项',
+      '非 0 退出',
+    ]) {
+      expect(line, `第 12 节的 check:budget-docs 命令行缺少：${marker}`).toContain(marker);
+    }
+  });
+
+  it('lists the docs gate in section 13 and places it in the CI order', () => {
+    const thirteen = environmentSection();
+    const commands = thirteen
+      .split('\n')
+      .filter((line) => line.trimStart().startsWith('npm run check:budget-docs'));
+    expect(
+      commands,
+      'docs/framework.md 第 13 节的命令块应恰好记录一次 npm run check:budget-docs',
+    ).toHaveLength(1);
+
+    // The gate consumes the same build + check:budget measurement, so CI must
+    // run it after check:budget and before score freezes the outcome.
+    expect(thirteen).toContain(
+      '`build` → `check:budget` → `check:budget-docs` → `score` → `test:e2e`',
+    );
+  });
+
+  it('names the gate and README comparison in the section 14 budget bullet', () => {
+    const line = budgetBullet();
+
+    for (const marker of [
+      'check:budget-docs',
+      'README',
+      '「验证」段',
+      'Entry',
+      'All JS',
+      'CSS',
+      'Zhen Sha chunk 名',
+      'dist/',
+      '非 0 退出',
+    ]) {
+      expect(line, `第 14 节的预算条目缺少：${marker}`).toContain(marker);
+    }
   });
 });
