@@ -385,6 +385,7 @@ class FakeRoomManager implements MatchRoomManager {
       turnPlayerId: this.turnPlayerId,
       joinDeadlineAt: this.joinDeadlineAt,
       deadlineAt: this.deadlineAt,
+      finishedDeadlineAt: null,
       stateReason: null,
     };
   }

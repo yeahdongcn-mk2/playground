@@ -78,11 +78,22 @@ export interface DeadlineMatchSource {
 }
 
 /**
+ * Timer kind the scheduler can hand to the room layer.
+ *
+ * {@link TimeoutTimer} covers the join/turn/match lifecycles. `retention` is
+ * the finished result-retention window (`design:room-lifecycle.timers.finished`)
+ * and is adjudicated by {@link DeadlineRoomManager.expireFinishedRetention}
+ * instead of the `timeout` command, whose wire message it must not produce.
+ */
+export type DeadlineTimerKind = TimeoutTimer | 'retention';
+
+/**
  * Room-layer half of the deadline seam.
  *
  * `InMemoryRoomManager` satisfies it as-is: `getRoom`/`getMatch` are the
- * read-only projection of the table, and `timeout` is the only room command the
- * scheduler may issue. No setter or direct record mutation is exposed.
+ * read-only projection of the table, `timeout` adjudicates the join/turn/match
+ * windows, and `expireFinishedRetention` owns the finished window. No setter or
+ * direct record mutation is exposed.
  */
 export interface DeadlineRoomManager {
   /** Live room record, or `undefined` once the room was dissolved/removed. */
@@ -91,6 +102,8 @@ export interface DeadlineRoomManager {
   getMatch(roomId: RoomId): DeadlineMatchSource | null;
   /** Ask the room layer to adjudicate one expired lifecycle timer. */
   timeout(roomId: RoomId, timer: TimeoutTimer): RoomCommandResult;
+  /** Ask the room layer to dissolve a finished room whose retention window ended. */
+  expireFinishedRetention(roomId: RoomId): RoomCommandResult;
 }
 
 /**
@@ -105,7 +118,7 @@ export type DeadlineDeliverySink = (deliveries: readonly RoomDelivery[]) => void
 
 /** Construction options for {@link createDeadlineScheduler}. */
 export interface DeadlineSchedulerOptions {
-  /** Room state source and the only command the scheduler may issue. */
+  /** Room state source and the only commands the scheduler may issue. */
   readonly manager: DeadlineRoomManager;
   /** Delivery sink for the room messages a timeout produced. */
   readonly deliver: DeadlineDeliverySink;
@@ -141,13 +154,13 @@ const systemDeadlineClock: DeadlineClock = {
 
 /** The earliest deadline of one room, with the timer that adjudicates it. */
 interface EarliestDeadline {
-  readonly timer: TimeoutTimer;
+  readonly timer: DeadlineTimerKind;
   readonly deadlineAt: number;
 }
 
 /** One in-flight timer and the generation token its callback must match. */
 interface PendingDeadline {
-  readonly timer: TimeoutTimer;
+  readonly timer: DeadlineTimerKind;
   readonly deadlineAt: number;
   handle: DeadlineTimer | null;
 }
@@ -160,8 +173,9 @@ interface PendingDeadline {
  *   whichever comes first. On an exact tie the match cap wins: it ends the
  *   match by safe-cell ranking instead of forfeiting the current player, which
  *   is what design 3.4 asks for at the 15-minute boundary;
- * - `finished` / `dissolved` and an unknown room have no deadline, so a
- *   refresh or a late callback cancels instead of firing.
+ * - `finished` / `dissolved` and an unknown room have no deadline here: the
+ *   `retention` branch is wired through `fire` below, but arming it (reading
+ *   `finishedDeadlineAt`) is not implemented yet.
  */
 function earliestDeadline(
   manager: DeadlineRoomManager,
@@ -269,13 +283,20 @@ export function createDeadlineScheduler(
       return;
     }
 
-    const result = manager.timeout(roomId, deadline.timer);
+    const timer = deadline.timer;
+    // The finished-retention window dissolves a room with a bare
+    // `room_closed`; it must never be routed through `timeout`, which would
+    // publish a wire `timeout` message that design 3.4 forbids for retention.
+    const result =
+      timer === 'retention'
+        ? manager.expireFinishedRetention(roomId)
+        : manager.timeout(roomId, timer);
     if (result.ok) {
       deliver(result.deliveries);
-      // A successful timeout is terminal: `timeout` only returns `ok` after
-      // moving the room to `finished` or dissolving it, so the room has no
-      // deadline left. `pending` was already emptied above and nothing here
-      // may arm another timer.
+      // A successful expiry is terminal: the room is already finished
+      // (retention) or has been moved to finished/dissolved by `timeout`, so
+      // no deadline remains. `pending` was emptied above and nothing here may
+      // arm another timer.
       return;
     }
     if (result.code === 'deadline-passed') {

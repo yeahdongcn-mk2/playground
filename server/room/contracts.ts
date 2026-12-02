@@ -73,6 +73,17 @@ export const TURN_TIMEOUT_MS = 30_000;
 export const MATCH_TIMEOUT_MS = 900_000;
 
 /**
+ * How long a `finished` room keeps its result before the retention window
+ * expires.
+ *
+ * Design 3.4 (`design:room-lifecycle.timers.finished`): the window starts at
+ * the `end` event that records `finished`, never resets, and is cancelled by a
+ * successful `rematch`. Expiring it dissolves the room with reason
+ * `retention-expired` and broadcasts only `room_closed`, never a `timeout`.
+ */
+export const FINISHED_RETENTION_MS = 120_000;
+
+/**
  * Application-level WebSocket ping interval (design 5.1 and the
  * `design:reconnect` `heartbeat.intervalMs` value).
  *
@@ -241,6 +252,14 @@ export interface RoomRecord {
   readonly joinDeadlineAt: number;
   /** Absolute deadline of the current turn, or null outside a `.playing` match. */
   readonly deadlineAt: number | null;
+  /**
+   * Absolute end of the finished result-retention window, or null outside
+   * `finished` (and after a successful `rematch` clears it).
+   *
+   * Server-only bookkeeping for the retention timer: it is deliberately not
+   * part of `publicRoomState`, so it never reaches a client.
+   */
+  readonly finishedDeadlineAt: number | null;
   readonly stateReason: string | null;
   /**
    * Best-of-three state, absent until a series starts.
