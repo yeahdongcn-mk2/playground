@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSnapshot,
-  kbToBytes,
   parseBudgetMetrics,
   parseUnitTests,
 } from '../../scripts/lib/score.mjs';
@@ -17,10 +16,17 @@ const LINT_OK = [
   '',
 ].join('\n');
 
+const BUDGET_ENTRY_BYTES = 8317;
+const BUDGET_TOTAL_JS_BYTES = 422229;
+
+// The printed KB figures reverse to 8315 / 422226 bytes. Keeping the exact
+// contract intentionally different proves the snapshot never uses the rounded
+// KB numbers.
 const BUDGET_OK = [
   'Entry JS: 24.58 KB (8.12 KB gzip)',
   'All JS chunks: 412.33 KB gzip (2D game budget 450 KB)',
   'CSS: 9.10 KB gzip',
+  `BUDGET_METRICS {"entryGzipBytes":${BUDGET_ENTRY_BYTES},"totalJsGzipBytes":${BUDGET_TOTAL_JS_BYTES}}`,
   'Budget check OK: shell is engine-free and within the 2D download budget.',
   '',
 ].join('\n');
@@ -28,6 +34,7 @@ const BUDGET_OK = [
 const BUDGET_OVER_LIMIT = [
   'Entry JS: 60.00 KB (52.00 KB gzip)',
   'All JS chunks: 500.00 KB gzip (2D game budget 450 KB)',
+  'BUDGET_METRICS {"entryGzipBytes":53251,"totalJsGzipBytes":512003}',
   'Budget check failed:',
   '  - entry JS is 52.00 KB gzip, over the 50 KB budget',
   '',
@@ -98,8 +105,8 @@ describe('buildSnapshot', () => {
       'verify:screenshots:webkit': 'pass',
     });
     expect(snapshot.unitTests).toBe(1258);
-    expect(snapshot.entryGzipBytes).toBe(8315);
-    expect(snapshot.totalJsGzipBytes).toBe(422226);
+    expect(snapshot.entryGzipBytes).toBe(BUDGET_ENTRY_BYTES);
+    expect(snapshot.totalJsGzipBytes).toBe(BUDGET_TOTAL_JS_BYTES);
     expect(snapshot.gitCommit).toBe(COMMIT);
     expect(snapshot.generatedAt).toBe(GENERATED_AT);
     expect(snapshot.error).toEqual({});
@@ -117,7 +124,7 @@ describe('buildSnapshot', () => {
     expect(snapshot.checks['verify:screenshots:sha256']).toBe('fail');
     expect(snapshot.checks.lint).toBe('pass');
     expect(snapshot.unitTests).toBe(1258);
-    expect(snapshot.entryGzipBytes).toBe(8315);
+    expect(snapshot.entryGzipBytes).toBe(BUDGET_ENTRY_BYTES);
     expect(snapshot.error).toEqual({});
   });
 
@@ -139,17 +146,58 @@ describe('buildSnapshot', () => {
     expect(snapshot.error['verify:screenshots:doc-dims']).toContain('cannot read README');
   });
 
-  it('keeps the parsed gzip sizes when check:budget fails on an over-budget build', () => {
+  it('keeps the exact gzip sizes when check:budget fails on an over-budget build', () => {
     const results = passingResults();
     results[1] = failing('check:budget', BUDGET_OVER_LIMIT);
 
     const snapshot = snapshotFrom(results);
 
     expect(snapshot.checks['check:budget']).toBe('fail');
-    expect(snapshot.entryGzipBytes).toBe(53248);
-    expect(snapshot.totalJsGzipBytes).toBe(512000);
+    expect(snapshot.entryGzipBytes).toBe(53251);
+    expect(snapshot.totalJsGzipBytes).toBe(512003);
     expect(snapshot.error).toEqual({});
   });
+
+  it('uses the exact BUDGET_METRICS bytes instead of the rounded KB figures', () => {
+    const snapshot = snapshotFrom(passingResults());
+
+    expect(Math.round(8.12 * 1024)).toBe(8315);
+    expect(Math.round(412.33 * 1024)).toBe(422226);
+    expect(snapshot.entryGzipBytes).toBe(BUDGET_ENTRY_BYTES);
+    expect(snapshot.totalJsGzipBytes).toBe(BUDGET_TOTAL_JS_BYTES);
+    expect(snapshot.entryGzipBytes).not.toBe(Math.round(8.12 * 1024));
+    expect(snapshot.totalJsGzipBytes).not.toBe(Math.round(412.33 * 1024));
+  });
+
+  it.each([
+    [
+      'missing',
+      BUDGET_OK.split('\n')
+        .filter((line) => !line.startsWith('BUDGET_METRICS'))
+        .join('\n'),
+    ],
+    [
+      'duplicated',
+      `${BUDGET_OK}BUDGET_METRICS {"entryGzipBytes":8317,"totalJsGzipBytes":422229}\n`,
+    ],
+    [
+      'invalid',
+      BUDGET_OK.replace('"entryGzipBytes":8317', '"entryGzipBytes":8317.5'),
+    ],
+  ])(
+    'reports null exact bytes and an error for a %s BUDGET_METRICS line',
+    (_label, budgetOutput) => {
+      const results = passingResults();
+      results[1] = ok('check:budget', budgetOutput);
+
+      const snapshot = snapshotFrom(results);
+
+      expect(snapshot.entryGzipBytes).toBeNull();
+      expect(snapshot.totalJsGzipBytes).toBeNull();
+      expect(snapshot.error.entryGzipBytes).toContain('BUDGET_METRICS');
+      expect(snapshot.error.totalJsGzipBytes).toContain('BUDGET_METRICS');
+    },
+  );
 
   it('marks a check:budget exit without a violation block as an execution error', () => {
     const results = passingResults();
@@ -181,8 +229,8 @@ describe('buildSnapshot', () => {
     expect(snapshot.unitTests).toBeNull();
     expect(snapshot.error['check:budget']).toContain('success marker');
     expect(snapshot.error['verify:doc-counts']).toContain('success marker');
-    expect(snapshot.error.entryGzipBytes).toContain('entry gzip size');
-    expect(snapshot.error.totalJsGzipBytes).toContain('total JS gzip size');
+    expect(snapshot.error.entryGzipBytes).toContain('exact entry gzip bytes');
+    expect(snapshot.error.totalJsGzipBytes).toContain('exact total JS gzip bytes');
     expect(snapshot.error.unitTests).toContain('numTotalTests');
   });
 
@@ -267,27 +315,46 @@ describe('buildSnapshot', () => {
 });
 
 describe('parseBudgetMetrics', () => {
-  it('converts the KB figures printed by check:budget into bytes', () => {
+  it('reads the exact bytes from the BUDGET_METRICS contract line', () => {
     expect(parseBudgetMetrics(BUDGET_OK)).toEqual({
-      entryGzipBytes: 8315,
-      totalJsGzipBytes: 422226,
+      entryGzipBytes: BUDGET_ENTRY_BYTES,
+      totalJsGzipBytes: BUDGET_TOTAL_JS_BYTES,
     });
   });
 
-  it('returns null only for the line that is missing', () => {
-    expect(parseBudgetMetrics('Entry JS: 24.58 KB (8.12 KB gzip)\n')).toEqual({
-      entryGzipBytes: 8315,
-      totalJsGzipBytes: null,
-    });
-  });
-
-  it('returns null for an unparseable KB figure instead of NaN', () => {
+  it('never reconstructs bytes from the rounded KB figures', () => {
     expect(
-      parseBudgetMetrics('Entry JS: 24.58 KB (1.2.3 KB gzip)\nAll JS chunks: x KB gzip\n'),
-    ).toEqual({
-      entryGzipBytes: null,
-      totalJsGzipBytes: null,
-    });
+      parseBudgetMetrics(
+        'Entry JS: 24.58 KB (8.12 KB gzip)\nAll JS chunks: 412.33 KB gzip\n',
+      ),
+    ).toBeNull();
+  });
+
+  it('returns null when the contract line is missing', () => {
+    expect(
+      parseBudgetMetrics(
+        BUDGET_OK.split('\n')
+          .filter((line) => !line.startsWith('BUDGET_METRICS'))
+          .join('\n'),
+      ),
+    ).toBeNull();
+  });
+
+  it('returns null for a duplicated contract line', () => {
+    expect(
+      parseBudgetMetrics(
+        `${BUDGET_OK}BUDGET_METRICS {"entryGzipBytes":8317,"totalJsGzipBytes":422229}\n`,
+      ),
+    ).toBeNull();
+  });
+
+  it.each([
+    'BUDGET_METRICS {"entryGzipBytes":8317}',
+    'BUDGET_METRICS {"entryGzipBytes":8317.5,"totalJsGzipBytes":422229}',
+    'BUDGET_METRICS {"entryGzipBytes":"8317","totalJsGzipBytes":422229}',
+    'BUDGET_METRICS not-json',
+  ])('returns null for an invalid contract payload: %s', (line) => {
+    expect(parseBudgetMetrics(line)).toBeNull();
   });
 });
 
@@ -304,12 +371,5 @@ describe('parseUnitTests', () => {
 
   it('returns null when no count is reported', () => {
     expect(parseUnitTests('OK: something unrelated\n')).toBeNull();
-  });
-});
-
-describe('kbToBytes', () => {
-  it('rounds the rounded KB figure back to whole bytes', () => {
-    expect(kbToBytes(8.12)).toBe(8315);
-    expect(kbToBytes(0)).toBe(0);
   });
 });

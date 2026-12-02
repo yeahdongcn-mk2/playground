@@ -8,6 +8,11 @@
  * status, then passes them here; parsing stays pure so the unit tests can use
  * fixed fixtures instead of spawning npm.
  */
+import { parseBudgetMetrics } from './budget-metrics.mjs';
+
+// Re-exported so the score tooling exposes the shared exact-byte contract
+// alongside the snapshot helpers; the implementation lives in budget-metrics.
+export { parseBudgetMetrics };
 
 /** The six checks, their npm scripts and the success marker in their output. */
 export const CHECK_DEFINITIONS = [
@@ -46,16 +51,9 @@ export const CHECK_DEFINITIONS = [
   },
 ];
 
-const ENTRY_GZIP_PATTERN = /Entry JS:.*?\(([\d.]+) KB gzip\)/;
-const TOTAL_JS_GZIP_PATTERN = /All JS chunks:\s*([\d.]+) KB gzip/;
 const UNIT_TESTS_FIELD_PATTERN = /numTotalTests\s*[=:]\s*(\d+)/;
 const UNIT_TESTS_OK_PATTERN = /单测计数均为\s*(\d+)/;
 const MISSING_SCRIPT_PATTERN = /Missing script:/i;
-
-/** Convert the KB number printed by check:budget to whole bytes. */
-export function kbToBytes(kilobytes) {
-  return Math.round(kilobytes * 1024);
-}
 
 function combinedOutput(result) {
   if (result === undefined || result === null) return '';
@@ -72,33 +70,6 @@ function summarizeOutput(result) {
     }
   }
   return '';
-}
-
-/** Convert one captured KB figure to whole bytes; unparseable input is null. */
-function parseKilobytes(match) {
-  if (match === null) return null;
-  const kilobytes = Number(match[1]);
-  return Number.isFinite(kilobytes) ? kbToBytes(kilobytes) : null;
-}
-
-/**
- * Parse the two gzip sizes printed by `npm run check:budget`.
- *
- * A missing line or a number that does not parse yields null for that value
- * instead of throwing, so a partially broken budget run still produces the
- * rest of the snapshot and cannot inject NaN into the baseline.
- *
- * @returns {{ entryGzipBytes: number | null, totalJsGzipBytes: number | null }}
- */
-export function parseBudgetMetrics(output) {
-  const text = String(output ?? '');
-  const entry = ENTRY_GZIP_PATTERN.exec(text);
-  const total = TOTAL_JS_GZIP_PATTERN.exec(text);
-
-  return {
-    entryGzipBytes: parseKilobytes(entry),
-    totalJsGzipBytes: parseKilobytes(total),
-  };
 }
 
 /**
@@ -273,11 +244,11 @@ export function buildSnapshot({
   }
 
   const budget = parseBudgetMetrics(combinedOutput(byName.get('check:budget')));
-  if (budget.entryGzipBytes === null) {
-    error.entryGzipBytes = 'check:budget output did not report the entry gzip size';
-  }
-  if (budget.totalJsGzipBytes === null) {
-    error.totalJsGzipBytes = 'check:budget output did not report the total JS gzip size';
+  if (budget === null) {
+    error.entryGzipBytes =
+      'check:budget output did not report exact entry gzip bytes from BUDGET_METRICS';
+    error.totalJsGzipBytes =
+      'check:budget output did not report exact total JS gzip bytes from BUDGET_METRICS';
   }
 
   const unitTests = parseUnitTests(combinedOutput(byName.get('verify:doc-counts')));
@@ -293,8 +264,8 @@ export function buildSnapshot({
 
   return {
     unitTests,
-    entryGzipBytes: budget.entryGzipBytes,
-    totalJsGzipBytes: budget.totalJsGzipBytes,
+    entryGzipBytes: budget?.entryGzipBytes ?? null,
+    totalJsGzipBytes: budget?.totalJsGzipBytes ?? null,
     checks,
     gitCommit: commit,
     generatedAt,
