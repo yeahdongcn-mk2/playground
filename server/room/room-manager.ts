@@ -981,22 +981,34 @@ export class InMemoryRoomManager implements MatchRoomManager, PresenceRoomManage
   }
 
   /**
-   * Seam for the finished result-retention window (design 3.4).
+   * Expire the finished result-retention window (design 3.4/3.5).
    *
    * The lifecycle slice records `finishedDeadlineAt`, and the deadline
    * scheduler dispatches the `retention` timer here once that window elapses.
-   * The actual expiry — dissolve with reason `retention-expired` and one
-   * `room_closed` per seat — is intentionally not implemented here yet. Until
-   * then this placeholder changes no state: an unknown room answers
-   * `room-not-found` and a live room answers `invalid-state`, which the
-   * scheduler treats as a stale wakeup and drops.
+   * An unknown room answers `room-not-found`; a room that is not `finished`,
+   * or whose window was already cleared by a successful rematch, answers
+   * `invalid-state` without touching the table; a wakeup before the deadline
+   * answers `deadline-passed` so the scheduler can retry 1 ms later.
+   *
+   * At or after the deadline the room dissolves with reason
+   * `retention-expired`: every current seat receives exactly one `room_closed`
+   * (`finalState: 'dissolved'`), no `timeout` or `end` is produced, and the
+   * table row is removed. A later call therefore answers `room-not-found` and
+   * can never produce a second terminal state.
    */
   expireFinishedRetention(roomId: RoomId): RoomCommandResult {
     const entry = this.rooms.get(roomId);
     if (entry === undefined) {
       return reject('room-not-found', { roomId });
     }
-    return reject('invalid-state', { roomId }, entry.record);
+    const room = entry.record;
+    if (room.state !== 'finished' || room.finishedDeadlineAt === null) {
+      return reject('invalid-state', { roomId }, room);
+    }
+    if (this.now() < room.finishedDeadlineAt) {
+      return reject('deadline-passed', { roomId }, room);
+    }
+    return this.dissolveEntry(entry, 'retention-expired');
   }
 
   /**

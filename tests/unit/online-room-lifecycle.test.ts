@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FINISHED_RETENTION_MS,
   JOIN_TIMEOUT_MS,
   MATCH_TIMEOUT_MS,
   RECONNECT_GRACE_MS,
@@ -2802,6 +2803,113 @@ describe('online room finished and rematch', () => {
       () => manager.rematch(connection(created.hostToken), rematchMessage(created.roomId)),
       'invalid-state',
     );
+  });
+});
+
+describe('online room finished retention expiry', () => {
+  it('dissolves at the deadline with one room_closed per seat and no timeout or end', () => {
+    let now = NOW;
+    const room = playingRoom({ now: () => now });
+    expectOk(room.manager.finishMatch(room.roomId, room.match.matchId, 'forfeit'));
+
+    const finished = snapshot(room.manager, room.roomId);
+    expect(finished.state).toBe('finished');
+    expect(finished.finishedDeadlineAt).toBe(NOW + FINISHED_RETENTION_MS);
+    const playerTokens = finished.seats.map((seat) => seat.playerToken);
+
+    // The window closes exactly at its deadline: the boundary is inclusive.
+    now = finished.finishedDeadlineAt!;
+    const result = room.manager.expireFinishedRetention(room.roomId);
+
+    expectRoomClosedBroadcast(result, {
+      roomId: room.roomId,
+      seq: finished.seq + 1,
+      reason: 'retention-expired',
+      playerTokens,
+    });
+    expect(messagesOfType(result, 'room_closed')).toHaveLength(playerTokens.length);
+    expect(messagesOfType(result, 'timeout')).toEqual([]);
+    expect(messagesOfType(result, 'end')).toEqual([]);
+    expect(room.manager.getRoom(room.roomId)).toBeUndefined();
+    expect(room.manager.getMatch(room.roomId)).toBeNull();
+    expect(room.manager.roomCount).toBe(0);
+  });
+
+  it('returns deadline-passed one millisecond early without touching the table', () => {
+    let now = NOW;
+    const room = playingRoom({ now: () => now });
+    expectOk(room.manager.finishMatch(room.roomId, room.match.matchId, 'forfeit'));
+
+    const before = snapshot(room.manager, room.roomId);
+    const beforeMatch = room.manager.getMatch(room.roomId);
+    now = before.finishedDeadlineAt! - 1;
+    expectRejectedWithoutChange(
+      room.manager,
+      room.roomId,
+      () => room.manager.expireFinishedRetention(room.roomId),
+      'deadline-passed',
+    );
+
+    const after = room.manager.getRoom(room.roomId);
+    expect(after?.state).toBe('finished');
+    expect(after?.seq).toBe(before.seq);
+    expect(after?.seats).toEqual(before.seats);
+    expect(after?.finishedDeadlineAt).toBe(before.finishedDeadlineAt);
+    expect(room.manager.getMatch(room.roomId)).toBe(beforeMatch);
+    expect(room.manager.roomCount).toBe(1);
+  });
+
+  it('returns room-not-found after the dissolve and emits no second room_closed', () => {
+    let now = NOW;
+    const room = playingRoom({ now: () => now });
+    expectOk(room.manager.finishMatch(room.roomId, room.match.matchId, 'forfeit'));
+    const finished = snapshot(room.manager, room.roomId);
+
+    now = finished.finishedDeadlineAt!;
+    const first = room.manager.expireFinishedRetention(room.roomId);
+    expectRoomClosedBroadcast(first, {
+      roomId: room.roomId,
+      seq: finished.seq + 1,
+      reason: 'retention-expired',
+      playerTokens: finished.seats.map((seat) => seat.playerToken),
+    });
+
+    const second = room.manager.expireFinishedRetention(room.roomId);
+    expectError(second, 'room-not-found');
+    expect('deliveries' in second).toBe(false);
+    expect(room.manager.getRoom(room.roomId)).toBeUndefined();
+    expect(room.manager.roomCount).toBe(0);
+  });
+
+  it('clears the window on a successful rematch and rejects the stale expiry', () => {
+    let now = NOW;
+    const room = playingRoom({ now: () => now });
+    expectOk(room.manager.finishMatch(room.roomId, room.match.matchId, 'forfeit'));
+    const finished = snapshot(room.manager, room.roomId);
+    const oldDeadline = finished.finishedDeadlineAt!;
+
+    now += 1_000;
+    expectOk(
+      room.manager.rematch(connection(room.hostToken), rematchMessage(room.roomId, true)),
+    );
+    expectOk(
+      room.manager.rematch(connection(room.guestToken), rematchMessage(room.roomId, true)),
+    );
+    const ready = room.manager.getRoom(room.roomId);
+    expect(ready?.state).toBe('ready');
+    expect(ready?.finishedDeadlineAt).toBeNull();
+
+    // The old window would have elapsed, but the rematch already cleared it.
+    now = oldDeadline;
+    expectRejectedWithoutChange(
+      room.manager,
+      room.roomId,
+      () => room.manager.expireFinishedRetention(room.roomId),
+      'invalid-state',
+    );
+    expect(room.manager.getRoom(room.roomId)?.state).toBe('ready');
+    expect(room.manager.getRoom(room.roomId)?.finishedDeadlineAt).toBeNull();
+    expect(room.manager.roomCount).toBe(1);
   });
 });
 
