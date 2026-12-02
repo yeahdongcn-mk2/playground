@@ -11,6 +11,9 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
+const PACKAGE = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+  scripts?: Record<string, string>;
+};
 const KB = 1024;
 
 /** A budget limit spelled the way the README writes it. */
@@ -94,6 +97,53 @@ describe('README check:budget documentation', () => {
     expect(row).toContain('dist/assets/zhen-sha-view-*.js');
     expect(ZHEN_SHA_VIEW_CHUNK.test('zhen-sha-view-BxyVRsgc.js')).toBe(true);
     expect(ZHEN_SHA_VIEW_CHUNK.test('zhen-sha-view.css')).toBe(false);
+  });
+
+  it('has exactly one check:budget-docs row that explains the post-build comparison', () => {
+    const row = commandRow('npm run check:budget-docs');
+
+    // The documented command must map to the real CLI, not another budget
+    // script that would make the CI gate silently check the wrong thing.
+    expect(PACKAGE.scripts?.['check:budget-docs']).toBe('node scripts/check-budget-docs.mjs');
+
+    for (const marker of [
+      'npm run build',
+      '逐项与 `dist/` 实测值比对',
+      'README',
+      '「验证」段',
+      'Entry JS',
+      'All JS chunks',
+      'CSS',
+      'Zhen Sha view JS chunk 名',
+      'docs/framework.md',
+      '第 14 节',
+      'dist/',
+      '任一项不一致时非 0 退出',
+    ]) {
+      expect(
+        row,
+        `npm run check:budget-docs 的命令表行缺少：${marker}`,
+      ).toContain(marker);
+    }
+  });
+
+  it('records a passing check:budget-docs run in the verification section', () => {
+    const verification = section(README, '## 验证');
+    const lines = verification
+      .split('\n')
+      .filter((line) => line.trimStart().startsWith('npm run check:budget-docs'));
+    expect(
+      lines,
+      'README 的「验证」段落应恰好记录一次 npm run check:budget-docs',
+    ).toHaveLength(1);
+    const [line] = lines;
+    if (line === undefined) {
+      throw new Error('README 的「验证」段落缺少 npm run check:budget-docs 的通过记录');
+    }
+
+    for (const marker of ['通过', 'README', 'docs/framework.md', '第 14 节', 'dist']) {
+      expect(line, `npm run check:budget-docs 的通过记录缺少：${marker}`).toContain(marker);
+    }
   });
 
   it('shows the real check:budget output with a measurable Zhen Sha view line', () => {

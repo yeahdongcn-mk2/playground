@@ -114,6 +114,11 @@ jobs:
       - name: Bundle budget
         run: npm run check:budget
 
+      # The docs gate reads the same dist/ measurement as Bundle budget and
+      # compares README's "验证" block and docs/framework.md section 14 with it.
+      - name: Budget docs
+        run: npm run check:budget-docs
+
       # Score compares the current checks against docs/score-baseline.json.
       # It must never run with --update here: the Generate step above may
       # rewrite the working-tree unitTests from the measured report, and

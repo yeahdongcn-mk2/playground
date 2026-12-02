@@ -44,6 +44,7 @@ const VERIFY_CHECK_ORDER = [
   'Screenshot evidence sha256 manifest',
   'Production build',
   'Bundle budget',
+  'Budget docs',
   'Score baseline',
   'End-to-end tests',
   'Check target e2e flakes',
@@ -179,6 +180,9 @@ const isDocCountsGenerate = (step: WorkflowStep): boolean =>
 const isBuild = (step: WorkflowStep): boolean => (step.run ?? '').trim() === 'npm run build';
 const BUDGET_COMMAND = 'npm run check:budget';
 const isBudget = (step: WorkflowStep): boolean => (step.run ?? '').trim() === BUDGET_COMMAND;
+const BUDGET_DOCS_COMMAND = 'npm run check:budget-docs';
+const isBudgetDocs = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === BUDGET_DOCS_COMMAND;
 const SCORE_COMMAND = 'npm run score';
 const isScore = (step: WorkflowStep): boolean => (step.run ?? '').trim() === SCORE_COMMAND;
 const isScreenshotDocDims = (step: WorkflowStep): boolean =>
@@ -214,6 +218,7 @@ describe('CI workflow', () => {
       SCREENSHOT_SHA256_COMMAND,
       'npm run build',
       'npm run check:budget',
+      'npm run check:budget-docs',
       'npm run test:e2e',
     ];
     for (const command of requiredCommands) {
@@ -358,6 +363,28 @@ describe('CI workflow', () => {
     expect(buildIndex).toBeGreaterThanOrEqual(0);
     expect(stepIndex(isScreenshotSha256)).toBeGreaterThan(docDimsIndex);
     expect(stepIndex(isScreenshotSha256)).toBeLessThan(buildIndex);
+    expect(verify?.['timeout-minutes']).toBe(20);
+  });
+
+  it('runs the budget docs gate between the bundle budget and the score baseline', () => {
+    const step = requireStep(isBudgetDocs, 'a budget docs step');
+    expect(step.name).toBe('Budget docs');
+    expect((step.run ?? '').trim()).toBe(BUDGET_DOCS_COMMAND);
+    // The docs gate only reads dist/ and the committed documents, so a stale
+    // value must fail the job instead of being downgraded to a warning.
+    expect(step['continue-on-error']).toBeUndefined();
+
+    // scripts/check-budget-docs.mjs compares README and docs/framework.md with the
+    // same dist/ measurement as `check:budget`, so it must run after both the
+    // build and the bundle budget gate, and before score freezes the outcome.
+    const buildIndex = stepIndex(isBuild);
+    const budgetIndex = stepIndex(isBudget);
+    const budgetDocsIndex = stepIndex(isBudgetDocs);
+    const scoreIndex = stepIndex(isScore);
+    expect(buildIndex).toBeGreaterThanOrEqual(0);
+    expect(budgetIndex).toBeGreaterThan(buildIndex);
+    expect(budgetDocsIndex).toBeGreaterThan(budgetIndex);
+    expect(scoreIndex).toBeGreaterThan(budgetDocsIndex);
     expect(verify?.['timeout-minutes']).toBe(20);
   });
 
