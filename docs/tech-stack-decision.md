@@ -177,6 +177,7 @@ npm run docs:counts:write           # 生成单测计数（默认跑 test:unit�
 npm run verify:doc-counts           # 校验三份文档计数（基线 unitTests 由 score 复核）
 npm run build                       # typecheck + vite build → dist/
 npm run check:budget                # 入口 chunk 无引擎 + gzip 预算
+npm run check:score-baseline        # 构建后校验 docs/score-baseline.json 的精确字节与 dist 实测一致
 npm run preview                     # 本地预览生产构建
 npm run test:e2e                    # 先 build；webServer 只拉起 preview
 ```

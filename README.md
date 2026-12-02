@@ -261,6 +261,7 @@ npm run demo
 | `npm run lint` | oxlint（覆盖 `src`、`tests`、`scripts` 与 `server`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块依赖方向检查（失败同样返回非 0） |
 | `npm run check:budget` | 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，`dist/assets` 全部 JS chunk 合计 ≤450 KB gzip，`dist/assets/zhen-sha-view-*.js` 合计 ≤35 KB gzip。0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计判定；所有 gzip 数字由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 打印的 gzip 不是门禁输入 |
 | `npm run check:budget-docs` | 构建后运行（`npm run build`）：把 README「验证」段的 Entry JS（原始 / gzip）、All JS chunks、CSS、Zhen Sha view JS chunk 名与 gzip 体积，以及 `docs/framework.md` 第 14 节的 Entry / All JS / Zhen Sha gzip 数字，逐项与 `dist/` 实测值比对；任一项不一致时非 0 退出并指出文档路径 |
+| `npm run check:score-baseline` | 构建后运行（`npm run build`）：把 `dist/` 的入口与全部 JS chunk 精确 gzip 字节数（`entryGzipBytes` / `totalJsGzipBytes`）与 `docs/score-baseline.json` 比较，两个字段必须完全相等；`npm run score` 的 KB 四舍五入会隐藏几字节的基线漂移。任一字段不一致时退出 1，并打印字段 / 实测 / 基线 / 差值，提示用 `npm run score -- --update` 重建基线；`dist/` 缺失、基线缺失或损坏时退出 2 |
 | `npm run screenshots` | 构建后生成 `docs/screenshots/` 中的界面截图；其中 `after-blank-desktop.png` / `after-blank-mobile.png` 已分别被 desktop / mobile 固定环境 sha256 清单收录，宿主命令会在写第一张空白图前被写前护栏拒绝并提示 `npm run screenshots:container -- screenshots`。Chromium 的 hub 图未被清单收录且先于空白图写盘，所以失败的宿主运行也会改写 `after-hub-desktop.png`；容器命令还会写出 `after-hub-desktop.png` / `after-hub-mobile.png`，提交前都用 `git checkout -- docs/screenshots/after-hub-*.png` 还原 |
 | `npm run screenshots:webkit` | 构建后用 WebKit 生成大厅与空白画布的 375×667 手机截图；两张图已被固定环境 sha256 清单收录，宿主命令会在写出前被拒绝，重拍用 `npm run screenshots:container -- screenshots:webkit` |
 | `npm run screenshots:snake` | 生成贪食蛇 Before / After 截图（开发服务器 + 固定首果；游玩图固定 seed / tick）；ready / gameover 桌面图与手机图为 #14 历史证据，脚本默认跳过并警告，确需重建时只能在固定容器内用 `npm run screenshots:container -- screenshots:snake --allow-historical-overwrite`，并同步 `capture-sha256-manifest.json` 条目（若收录）；对照口径见 `docs/screenshots/README.md` 的「历史 After 证据与当前构建不一致（Issue #137）」 |
@@ -432,11 +433,12 @@ npm run check:budget # 通过，实际输出：
 # Zhen Sha view JS: zhen-sha-view-CxoP_GvN.js 10.19 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
+npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
 npm run test:e2e     # 174 passed（桌面 103 + 手机 36 + WebKit 35）
 ```
 
-CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前运行 `npm run score`（见上文「CI 检查顺序」）。该步骤只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
+CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
 
 截图证据的夜间复现由 [.github/workflows/capture-repro.yml](.github/workflows/capture-repro.yml) 按清单集合（`docs/screenshots/capture-sha256-manifest*.json`）的 `command` 连续两跑并逐份校验环境指纹；当前 3 份清单 / 16 个 capture 派生 7 个 target / 14 次捕获，Chromium 桌面 + 手机空白图共用同一条 `screenshots` 命令但分别匹配 desktop / mobile 清单。独立的并发负载闸门由 [.github/workflows/capture-repro-load.yml](.github/workflows/capture-repro-load.yml) 对三个受影响的 WebKit target 重复至少 4 跑并注入宿主 CPU 负载。失败信息与重拍步骤见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「夜间固定容器两跑复现与排障」与「并发负载截图复现」；两个 workflow 都不提交、不改清单。
 
@@ -460,12 +462,13 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 8. `Production build`
 9. `Bundle budget`
 10. `Budget docs`
-11. `Score baseline`
-12. `End-to-end tests`
-13. `Check target e2e flakes`
-14. `WebKit narrow screenshot smoke test`
+11. `Score baseline bytes`
+12. `Score baseline`
+13. `End-to-end tests`
+14. `Check target e2e flakes`
+15. `WebKit narrow screenshot smoke test`
 
-检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
+检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
 
 ### 浏览器覆盖范围
 
