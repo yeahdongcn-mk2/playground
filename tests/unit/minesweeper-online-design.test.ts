@@ -702,6 +702,12 @@ describe('minesweeper online room lifecycle design', () => {
 
     // Pin the individual sentences so rewording them to the opposite
     // semantics fails even when a neighbouring sentence still has the token.
+    // The generic `/120\s*s/` above is satisfied by 3.4's `join` row, which
+    // also uses a 120 s timeout, so pin 3.4's retention window explicitly:
+    // rewording it to another duration (for example 60 s) must fail.
+    expect(sections['3.4'], '3.4 must state the 120 s retention window').toContain(
+      '结果保留窗口 120 s',
+    );
     expect(sections['3.4']).toContain('从 `end` 结算完成时起算');
     expect(sections['3.4']).toContain('`rematch` 成功时取消');
     expect(sections['3.4']).toContain('只广播一条 `room_closed`');
