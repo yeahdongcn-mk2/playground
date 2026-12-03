@@ -1,0 +1,174 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Issue #520 added three host-side tooling commands. Their names alone do not
+ * tell an operator when to use them, so both the README command table and
+ * `docs/framework.md` section 13 must keep the same flags and paths, the
+ * purpose, the root cause and the deployment boundary next to the commands.
+ * These cases read tracked repository files only, never `node_modules`.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
+const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
+
+const README_COMMANDS_HEADING = '## 命令';
+const README_TOOLING_NOTE_PREFIX = '**容器 CI 与工作树依赖（#520）**：';
+const FRAMEWORK_ENV_HEADING = '## 13. 环境与命令';
+const FRAMEWORK_TOOLING_NOTE_PREFIX = '这三条命令';
+
+interface ToolingCommand {
+  /** npm script name, without the `npm run ` prefix. */
+  readonly name: string;
+  /** Terms the command's own line must explain so it is not listed bare. */
+  readonly purpose: readonly string[];
+}
+
+const TOOLING_COMMANDS: readonly ToolingCommand[] = [
+  {
+    name: 'ci:container',
+    purpose: ['typecheck', 'lint', 'test:unit', 'build', 'e2e', 'uid/gid'],
+  },
+  {
+    name: 'deps:worktree',
+    purpose: ['node_modules', '缓存', '硬链接'],
+  },
+  {
+    name: 'reclaim:root-owned',
+    purpose: ['dist/', 'test-results/', 'node_modules/.vite/', '--dry-run'],
+  },
+];
+
+/** Flag and path literals both documents must keep identical per command. */
+const SHARED_COMMAND_LITERALS: readonly {
+  readonly name: string;
+  readonly literals: readonly string[];
+}[] = [
+  {
+    name: 'ci:container',
+    literals: ['固定 Playwright 镜像', 'npm ci', '--e2e', '--steps', '--dry-run', 'uid/gid'],
+  },
+  {
+    name: 'deps:worktree',
+    literals: [
+      '.node_modules-cache/<lockHash>/node_modules',
+      '硬链接',
+      '--status',
+      '--dry-run',
+      '--prune',
+    ],
+  },
+  {
+    name: 'reclaim:root-owned',
+    literals: ['--root', '$HOME/dsh-3090/work', 'chown', '--dry-run'],
+  },
+];
+
+/** Root cause: the container writes as root, and every tree copies node_modules. */
+const ROOT_CAUSE_TERMS = ['容器', 'root', '每棵', 'node_modules', '线性增长'] as const;
+/** Boundary: prepare runs outside this repo and nothing here calls the commands. */
+const BOUNDARY_TERMS = ['部署侧', '不会自动执行'] as const;
+
+/** The text of a level-2 section, up to the next level-2 heading. */
+function section(text: string, heading: string): string {
+  const start = text.indexOf(heading);
+  if (start < 0) {
+    throw new Error(`missing section: ${heading}`);
+  }
+  const afterHeading = text.slice(start + heading.length);
+  const next = afterHeading.indexOf('\n## ');
+  return next < 0 ? text.slice(start) : text.slice(start, start + heading.length + next);
+}
+
+/** The paragraph whose first line starts with `marker`, up to the next blank line. */
+function paragraphStartingWith(text: string, marker: string): string {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.startsWith(marker));
+  if (start < 0) {
+    throw new Error(`missing paragraph: ${marker}`);
+  }
+  const paragraph: string[] = [];
+  for (let index = start; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    if (index > start && line.trim() === '') {
+      break;
+    }
+    paragraph.push(line);
+  }
+  return paragraph.join('\n');
+}
+
+function lineWithCommand(text: string, command: string): string {
+  const expected = `npm run ${command}`;
+  const line = text.split('\n').find((candidate) => candidate.includes(expected));
+  if (line === undefined) {
+    throw new Error(`missing command: ${expected}`);
+  }
+  return line;
+}
+
+function expectRootCauseAndBoundary(docName: string, scope: string): void {
+  for (const term of ROOT_CAUSE_TERMS) {
+    expect(scope, `${docName} should explain the root cause with "${term}"`).toContain(term);
+  }
+  for (const term of BOUNDARY_TERMS) {
+    expect(scope, `${docName} should explain the boundary with "${term}"`).toContain(term);
+  }
+}
+
+describe('agent tooling documentation', () => {
+  const commandSection = section(README, README_COMMANDS_HEADING);
+  const frameworkSection = section(FRAMEWORK, FRAMEWORK_ENV_HEADING);
+  const readmeNote = paragraphStartingWith(commandSection, README_TOOLING_NOTE_PREFIX);
+  const frameworkNote = paragraphStartingWith(frameworkSection, FRAMEWORK_TOOLING_NOTE_PREFIX);
+
+  it('lists the three tooling commands with their purpose in the README command table', () => {
+    for (const { name, purpose } of TOOLING_COMMANDS) {
+      const line = lineWithCommand(commandSection, name);
+      expect(
+        line.trim().startsWith(`| \`npm run ${name}\``),
+        `README command table should list ${name}`,
+      ).toBe(true);
+      for (const term of purpose) {
+        expect(line, `README should explain ${name} with "${term}"`).toContain(term);
+      }
+    }
+  });
+
+  it('lists the three tooling commands with their purpose in docs/framework.md section 13', () => {
+    for (const { name, purpose } of TOOLING_COMMANDS) {
+      const line = lineWithCommand(frameworkSection, name);
+      expect(
+        line.trim().startsWith(`npm run ${name}`),
+        `docs/framework.md should list ${name} in the environment command block`,
+      ).toBe(true);
+      for (const term of purpose) {
+        expect(line, `docs/framework.md should explain ${name} with "${term}"`).toContain(term);
+      }
+    }
+  });
+
+  it('keeps command flags and paths consistent across both documents', () => {
+    for (const { name, literals } of SHARED_COMMAND_LITERALS) {
+      const readmeLine = lineWithCommand(commandSection, name);
+      const frameworkLine = lineWithCommand(frameworkSection, name);
+      for (const literal of literals) {
+        expect(readmeLine, `README should document "${literal}" for ${name}`).toContain(literal);
+        expect(frameworkLine, `docs/framework.md should document "${literal}" for ${name}`).toContain(
+          literal,
+        );
+      }
+    }
+  });
+
+  it('explains the root cause and boundary in the README tooling note', () => {
+    expectRootCauseAndBoundary('README.md', readmeNote);
+  });
+
+  it('explains the root cause and boundary in docs/framework.md section 13', () => {
+    expectRootCauseAndBoundary('docs/framework.md', frameworkNote);
+  });
+});

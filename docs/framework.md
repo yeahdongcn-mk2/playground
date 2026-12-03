@@ -351,7 +351,12 @@ npm run preview
 npm run docs:counts:write   # 生成单测计数：默认跑 test:unit，或用 --report 复用已有 Vitest JSON 报告
 npm run verify:doc-counts   # 校验三份文档记录的单测计数（基线 unitTests 由 npm run score 复核）
 npm run check:score-baseline # 构建后校验 docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist/ 实测完全相等
+npm run ci:container        # 固定 Playwright 镜像内按调用者 uid/gid 跑：缺依赖时先 npm ci，再 typecheck → lint → test:unit → build；--e2e 追加 test:e2e，--steps 只跑列出步骤，--dry-run 只打印 docker 命令
+npm run deps:worktree       # 为生成的工作树建立/复用共享 node_modules 缓存（<workRoot>/.node_modules-cache/<lockHash>/node_modules），并硬链接进当前工作树；--status / --dry-run 只读，--prune 清理无引用缓存
+npm run reclaim:root-owned  # 回收工作树根下 root 拥有的产物（常见为 dist/、test-results/、node_modules/.vite/ 等全部命中路径）：先在宿主统计，再在固定容器内把命中路径 chown 给调用者；--root 指定根目录（默认 $HOME/dsh-3090/work），--dry-run 只统计
 ```
+
+这三条命令覆盖 #520 的完整磁盘链路：容器默认以 root 写产物，宿主用户删不掉 `dist/`、`test-results/`、`node_modules/.vite/`；每棵生成工作树各复制一份 `node_modules` 会让磁盘随任务数线性增长。`ci:container` 让容器步骤以调用者 uid/gid 运行，`deps:worktree` 让同一 lock 指纹的工作树共享依赖缓存（缓存根为 `<workRoot>/.node_modules-cache/`），`reclaim:root-owned` 在清理前回收历史 root 产物。边界：宿主侧 prepare 不在本仓库内，部署侧仍需调用这些脚本；它们不会自动执行，本仓库也不会在构建或测试时隐式调用。
 
 Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）。CI（`.github/workflows/ci.yml`）按 `npm ci` → `pre-commit` → `typecheck` → `lint` → `test:unit` → `Generate doc test counts` → `verify:doc-counts` → `verify:screenshots:doc-dims` → `verify:screenshots:sha256` → `build` → `check:budget` → `check:budget-docs` → `check:score-baseline` → `score` → `test:e2e` → `check-e2e-flakes` → WebKit 窄屏截图的顺序执行；`Unit tests` 产出的 Vitest JSON 报告同时供 `Generate doc test counts` 与 `verify:doc-counts` 复用，不重跑单测；PR 路径只让生成器写工作区、不提交，合入 main 后 `doc-counts-sync` 重跑生成与校验并只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。三份文档计数是生成产物，子任务不再修改它们；`check:score-baseline` 在 `check:budget-docs` 之后、`score` 之前只读 `dist/` 与基线，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`score` 内部的 `verify:doc-counts` 未传 `--report`，会按 score 现有的采集语义再跑一次单测，`score` 步骤只与 `docs/score-baseline.json` 对比、不传 `--update`，基线退化直接让 job 失败；`verify` 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium / WebKit 与系统依赖），不再在运行时安装浏览器。
 
