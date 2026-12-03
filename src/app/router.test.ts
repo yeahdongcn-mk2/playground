@@ -4,7 +4,14 @@ import {
   onlineRoomHref as clientOnlineRoomHref,
   parseOnlineRoomHref,
 } from '../games/minesweeper/online/client/contracts';
-import { gameHref, onlineRoomHref, parseRoute } from './router';
+import { encodeReportLink } from '../share/report-link';
+import {
+  gameHref,
+  onlineRoomHref,
+  parseReportRoute,
+  parseRoute,
+  reportHref,
+} from './router';
 
 describe('parseRoute', () => {
   it('treats empty hashes as the hub', () => {
@@ -29,6 +36,13 @@ describe('parseRoute', () => {
 
   it('exposes the canonical game href', () => {
     expect(gameHref('blank')).toBe('#/games/blank');
+  });
+
+  it('leaves report deep links to parseReportRoute', () => {
+    expect(parseRoute('#/report/snake/abc_123')).toEqual({
+      kind: 'unknown',
+      path: 'report/snake/abc_123',
+    });
   });
 
   it('parses the online room entry without a room', () => {
@@ -126,5 +140,75 @@ describe('parseRoute', () => {
       expect(parseRoute(href)).toEqual({ kind: 'online', roomId });
       expect(parseOnlineRoomHref(href)).toEqual({ roomId });
     }
+  });
+});
+
+describe('parseReportRoute', () => {
+  it('parses the report deep link and ignores its query', () => {
+    expect(parseReportRoute('#/report/snake/abc_123')).toEqual({
+      kind: 'report',
+      gameId: 'snake',
+      code: 'abc_123',
+    });
+    expect(parseReportRoute('#report/zhen-sha/xyz-9')).toEqual({
+      kind: 'report',
+      gameId: 'zhen-sha',
+      code: 'xyz-9',
+    });
+    expect(parseReportRoute('#/report/2048/code?from=share&utm=x')).toEqual({
+      kind: 'report',
+      gameId: '2048',
+      code: 'code',
+    });
+    expect(parseReportRoute('#/report/minesweeper/code/')).toEqual({
+      kind: 'report',
+      gameId: 'minesweeper',
+      code: 'code',
+    });
+  });
+
+  it('rejects non-report paths and malformed report paths', () => {
+    expect(parseReportRoute('')).toBeNull();
+    expect(parseReportRoute('#/games/blank')).toBeNull();
+    expect(parseReportRoute('#/online/minesweeper')).toBeNull();
+    for (const hash of [
+      '#/report',
+      '#/report/',
+      '#/report/snake',
+      '#/report/snake/',
+      '#/report//code',
+      '#/report/snake/code/extra',
+      '#/report/Snake/code',
+      '#/report/Bad_Game/code',
+    ]) {
+      expect(parseReportRoute(hash)).toBeNull();
+    }
+  });
+
+  it('keeps the code segment verbatim', () => {
+    expect(parseReportRoute('#/report/snake/abc%2F123')).toEqual({
+      kind: 'report',
+      gameId: 'snake',
+      code: 'abc%2F123',
+    });
+  });
+
+  it('builds the report href and round-trips an encoded code', () => {
+    expect(reportHref('snake', 'abc_123')).toBe('#/report/snake/abc_123');
+
+    const code = encodeReportLink({
+      gameId: 'snake',
+      gameTitle: '贪食蛇',
+      result: 'won',
+      primaryNumber: 120,
+      secondaryNumbers: [4, 132],
+      timeLabel: '2026-12-03 21:25',
+      accent: '#a3e635',
+    });
+    expect(parseReportRoute(reportHref('snake', code))).toEqual({
+      kind: 'report',
+      gameId: 'snake',
+      code,
+    });
   });
 });
