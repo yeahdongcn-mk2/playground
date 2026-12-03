@@ -1,5 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
@@ -203,18 +213,104 @@ interface CliResult {
   readonly stderr: string;
 }
 
+interface RunCliOptions {
+  readonly env?: NodeJS.ProcessEnv;
+  /** Extra module loaded before the CLI, used to script the caller identity. */
+  readonly preload?: string;
+}
+
 /** Execute the real entry file as a child process. */
-function runCli(args: readonly string[]): CliResult {
-  const result = spawnSync(process.execPath, [CLI_SCRIPT, ...args], {
+function runCli(
+  args: readonly string[],
+  { env = process.env, preload }: RunCliOptions = {},
+): CliResult {
+  const nodeArgs = preload === undefined ? [CLI_SCRIPT] : ['--import', preload, CLI_SCRIPT];
+  const result = spawnSync(process.execPath, [...nodeArgs, ...args], {
     cwd: PROJECT_ROOT,
     encoding: 'utf8',
     timeout: 30_000,
+    env,
   });
   return {
     status: result.status,
     error: result.error,
     stdout: result.stdout ?? '',
     stderr: result.stderr ?? '',
+  };
+}
+
+interface FakeDocker {
+  readonly binDir: string;
+  readonly logPath: string;
+  readonly preloadPath: string;
+  readonly cleanup: () => void;
+}
+
+/** Caller identity forced by the preload; differs from the local uid here. */
+const LOCAL_TEST_UID = typeof process.getuid === 'function' ? process.getuid() : 0;
+const PRELOAD_UID = LOCAL_TEST_UID === 4242 ? 4243 : 4242;
+const PRELOAD_GID = 4242;
+
+/**
+ * A fake `docker` on PATH that answers the two preflight probes and exits the
+ * `run` call with `runExitCode`; the log records `info`, `image` and the run's
+ * `--user` value.
+ *
+ * `preloadPath` forces the caller identity the CLI reads to a non-root uid/gid:
+ * the CI verify job runs these tests as root, and the real CLI must refuse root
+ * before Docker is touched, so overriding the identity is the only way to make
+ * the exit-code path reachable in both environments. The identity also differs
+ * from the local developer uid, and the test asserts it reaches
+ * `docker run --user`, so a preload that silently stopped working cannot pass.
+ */
+function createFakeDocker(runExitCode: number): FakeDocker {
+  const root = mkdtempSync(join(tmpdir(), 'run-ci-container-'));
+  const binDir = join(root, 'bin');
+  const logPath = join(root, 'docker-calls.log');
+  const preloadPath = join(root, 'non-root-identity.mjs');
+  mkdirSync(binDir);
+  writeFileSync(
+    join(binDir, 'docker'),
+    [
+      '#!/bin/sh',
+      'command_name="$1"',
+      'if [ -n "${FAKE_DOCKER_LOG:-}" ]; then',
+      '  case "$command_name" in',
+      '    info) printf \'%s\\n\' "info" >> "$FAKE_DOCKER_LOG" ;;',
+      '    image) printf \'%s\\n\' "image" >> "$FAKE_DOCKER_LOG" ;;',
+      '    run)',
+      '      user="missing"',
+      '      previous=""',
+      '      shift',
+      '      for argument in "$@"; do',
+      '        if [ "$previous" = "--user" ]; then user="$argument"; fi',
+      '        previous="$argument"',
+      '      done',
+      '      printf \'run user=%s\\n\' "$user" >> "$FAKE_DOCKER_LOG"',
+      '      ;;',
+      '  esac',
+      'fi',
+      'if [ "$command_name" = "info" ]; then exit 0; fi',
+      'if [ "$command_name" = "image" ] && [ "$2" = "inspect" ]; then',
+      '  printf \'%s\\n\' "linux/amd64"',
+      '  exit 0',
+      'fi',
+      `if [ "$command_name" = "run" ]; then exit ${runExitCode}; fi`,
+      'exit 1',
+      '',
+    ].join('\n'),
+  );
+  chmodSync(join(binDir, 'docker'), 0o755);
+  writeFileSync(
+    preloadPath,
+    `process.getuid = () => ${PRELOAD_UID};\n` +
+      `process.getgid = () => ${PRELOAD_GID};\n`,
+  );
+  return {
+    binDir,
+    logPath,
+    preloadPath,
+    cleanup: () => rmSync(root, { recursive: true, force: true }),
   };
 }
 
@@ -270,6 +366,21 @@ describe('resolveCiSteps', () => {
       'build',
     ]);
     expect(resolveCiSteps({ steps: ['unit'] })).toEqual(['test:unit']);
+  });
+
+  it('accepts the e2e alias and emits the canonical e2e script', () => {
+    expect(resolveCiSteps({ steps: ['e2e'] })).toEqual([CI_E2E_STEP]);
+
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps: resolveCiSteps({ steps: ['e2e'] }),
+        uid: UID,
+        gid: GID,
+      }),
+    );
+
+    expect(script).toContain('npm run test:e2e');
   });
 
   it('rejects an unknown step name with the valid list', () => {
@@ -467,6 +578,20 @@ describe('packageLockHash', () => {
         },
       }),
     ).toThrow(/Cannot read .*package-lock\.json.*ENOENT/);
+  });
+
+  it('reads package-lock.json from the requested repoRoot', () => {
+    const seen: string[] = [];
+
+    packageLockHash({
+      repoRoot: '/tmp/other-worktree',
+      readFile: (path) => {
+        seen.push(path);
+        return Buffer.from('lockfile');
+      },
+    });
+
+    expect(seen).toEqual([resolve('/tmp/other-worktree', 'package-lock.json')]);
   });
 });
 
@@ -738,9 +863,40 @@ describe('CLI entry', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Unknown CI step "deploy"');
+    expect(result.stderr).toMatch(/^run-ci-container: Unknown CI step "deploy"/);
     expect(result.stdout).toBe('');
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'propagates a non-zero container exit code to the process exit code',
+    () => {
+      const fake = createFakeDocker(9);
+      try {
+        const path =
+          process.env.PATH === undefined
+            ? fake.binDir
+            : `${fake.binDir}${delimiter}${process.env.PATH}`;
+        const result = runCli(['--steps', 'typecheck'], {
+          env: {
+            ...process.env,
+            PATH: path,
+            FAKE_DOCKER_LOG: fake.logPath,
+          },
+          preload: fake.preloadPath,
+        });
+
+        expect(result.error).toBeUndefined();
+        expect(result.status).toBe(9);
+        expect(readFileSync(fake.logPath, 'utf8').trim().split('\n')).toEqual([
+          'info',
+          'image',
+          `run user=${PRELOAD_UID}:${PRELOAD_GID}`,
+        ]);
+      } finally {
+        fake.cleanup();
+      }
+    },
+  );
 
   it('prints the dry-run argv and exits 0 for the caller identity', () => {
     const result = runCli(['--dry-run']);
