@@ -759,21 +759,19 @@ describe('minesweeper online sync and adjudication protocol', () => {
     expect(series.bestOf).toBe(series.maxRounds);
     expect(series.winsRequired * 2 - 1).toBe(series.maxRounds);
 
-    // The prose tracks the shipped server series and the unimplemented room
-    // score UI instead of the old "not playable / pure static" status.
+    // The prose tracks the shipped server series and the wired room score UI
+    // instead of the old "not playable / pure static" status.
     for (const stale of [
       '系列赛尚不可玩',
       '服务端记分与 UI 尚未实现',
       '当前仓库是纯静态前端',
       '服务端记分与客户端系列比分 UI 仍不在本设计范围',
       '不做系列赛的服务端记分',
-      '房间页已显示系列比分',
-      '系列比分 UI 已完成',
     ]) {
       expect(DESIGN).not.toContain(stale);
     }
 
-    // The status and UI-gap claims belong to the sections that own them, so a
+    // The status and wiring claims belong to the sections that own them, so a
     // match elsewhere in the document cannot satisfy these assertions.
     const seriesSection = sectionBetween(
       '### 2.5 系列赛落地与排行榜、自定义难度的后续接入',
@@ -790,11 +788,12 @@ describe('minesweeper online sync and adjudication protocol', () => {
     const nonGoals = sectionBetween('## 9. 非目标与后续风险', '## 10. 术语表');
 
     expect(seriesSection).toContain('服务端跨局记分、先手轮换与 rematch 推进已实现');
-    expect(seriesSection).toContain('房间页目前不显示系列比分');
     for (const section of [seriesSection, lifecycleSection, protocolSection]) {
       expect(section).toContain('server/room/series.ts');
       expect(section).toContain('src/games/minesweeper/online/client/series.ts');
-      expect(section).toContain('房间页接入尚缺');
+      expect(section).toContain('并已接入房间页');
+      expect(section).not.toContain('房间页接入尚缺');
+      expect(section).not.toContain('房间页目前不显示系列比分');
       expect(section).not.toContain('系列赛尚不可玩');
     }
     expect(nonGoals).not.toContain('系列赛');

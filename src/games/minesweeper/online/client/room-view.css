@@ -33,6 +33,63 @@
   color: #fecaca;
 }
 
+/* One series block is shared by the running and result cards. */
+.online-room__series {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 16px;
+  padding: 14px 18px;
+  border: 1px solid rgba(34, 211, 238, 0.3);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(120deg, rgba(34, 211, 238, 0.1), transparent 55%),
+    var(--surface);
+}
+
+/* The author `display: grid` above would otherwise beat the UA `[hidden]` rule. */
+.online-room__series[hidden] {
+  display: none;
+}
+
+.online-room__series-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.online-room__series-kicker {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.online-room__series-score {
+  color: var(--cyan-bright);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.online-room__series-round {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.online-room__series-status {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
 .online-room__card {
   display: flex;
   flex-direction: column;
@@ -338,6 +395,16 @@
 @media (max-width: 560px) {
   .online-room__card {
     padding: 18px 15px;
+  }
+
+  .online-room__series {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 12px 15px;
+  }
+
+  .online-room__series-status {
+    grid-column: auto;
   }
 
   .online-room__actions .button {

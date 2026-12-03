@@ -97,7 +97,7 @@
 - **自定义难度**：单机的 `parseCustomDifficulty()` 已复用 `validateConfig()` 校验行、列、雷数与首点安全容量；联机建房可直接调用同一个校验函数，只接受 `MIN_ROWS`–`MAX_ROWS`、`MIN_COLS`–`MAX_COLS` 范围内且通过雷数与安全区检查的配置。首版联机固定 `firstClickSafe: true`；后续若要开放自定义，把校验后的 `MinesweeperConfig` 连同规则版本写入 `create` 与重放记录即可。
 - **难度预设**：`src/games/minesweeper/difficulty.ts` 的初级/中级/高级仍是房间难度选项来源；自定义配置通过同一 `validateConfig` 校验，不另写一套边界。
 - **排行榜**：首版 `end` 已携带 `matchId`、`winnerId`、`finalSnapshot` 与 seed，服务端保留 replay 记录；后续排行榜应以服务端权威结果为准，按「规则版本 + 配置（行/列/雷数/首点策略）+ 模式」分组，不接受客户端上报成绩。排行字段可以新增在结算服务或 `end` 的扩展字段中，不需要改动房间状态机、同步协议或 `MinesweeperStatus`。
-- **三局两胜系列赛**：`SeriesState` / `SeriesRoundResult` 与 `room_state.series` 的字段契约由 3.3 的 `design:series` 固定；服务端跨局记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层）。首局 `start` 后 `room_state.series` 携带当前（或刚结束的）`round`、双方 `wins`、该局 `firstMoverId`、`decided` / `winnerId` 与逐局 `history`（每条记录该局 `matchId`、`winnerId` / `loserId`、`reason` 与开局的 `firstMoverId`）；未决胜时 `rematch` 推进到下一局并把 `firstMoverId` 轮换给另一席位，决胜后 `rematch` 重置为 0:0 的新系列。客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺，房间页目前不显示系列比分。`finished` / `ready` 仍是唯一状态机，`room_state.series` 仍为可选字段。
+- **三局两胜系列赛**：`SeriesState` / `SeriesRoundResult` 与 `room_state.series` 的字段契约由 3.3 的 `design:series` 固定；服务端跨局记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层）。首局 `start` 后 `room_state.series` 携带当前（或刚结束的）`round`、双方 `wins`、该局 `firstMoverId`、`decided` / `winnerId` 与逐局 `history`（每条记录该局 `matchId`、`winnerId` / `loserId`、`reason` 与开局的 `firstMoverId`）；未决胜时 `rematch` 推进到下一局并把 `firstMoverId` 轮换给另一席位，决胜后 `rematch` 重置为 0:0 的新系列。客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，并已接入房间页：进行中与结算区域显示系列比分、当前局与系列赛状态。`finished` / `ready` 仍是唯一状态机，`room_state.series` 仍为可选字段。
 - **范围边界**：排行榜与自定义难度仍需要新的产品/实现决策（排行维度、账号/匿名、自定义参数范围），因此保留为后续接入点，不在本设计的首版范围；系列赛的服务端记分、先手轮换与 rematch 推进已按上面的契约落地。
 
 ## 3. 房间生命周期
@@ -439,7 +439,7 @@ finished ──dissolve / retention-expired──▶ dissolved
 }
 ```
 
-系列赛（三局两胜）不新增房间状态：`finished` / `ready` 仍是唯一状态机，`rematch` 仍从 `finished` 回 `ready`。跨局比分、当前轮次与先手轮换只通过 `room_state.series` 表达。下方 `design:series` 固定三局两胜参数与 `room_state.series` 的字段映射：round 1 由 host 先手，之后每局轮换；任一方先到 2 胜即结束系列赛，否则最多打满 3 局；平局轮次计入 `history` 但不加分，打满 `maxRounds` 仍未到 2 胜时系列赛以 `winnerId: null` 结束；系列赛结束后 `rematch` 重置为新系列。服务端已按该契约实现跨局记分、先手轮换与 rematch 推进（`server/room/series.ts` 与房间层）；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺，房间页目前不显示系列比分。`design:series` 的 `status` 保持 `contract-only`，因为该块只固定契约、不随实现进度更新；服务端与客户端的状态以上述正文为准。
+系列赛（三局两胜）不新增房间状态：`finished` / `ready` 仍是唯一状态机，`rematch` 仍从 `finished` 回 `ready`。跨局比分、当前轮次与先手轮换只通过 `room_state.series` 表达。下方 `design:series` 固定三局两胜参数与 `room_state.series` 的字段映射：round 1 由 host 先手，之后每局轮换；任一方先到 2 胜即结束系列赛，否则最多打满 3 局；平局轮次计入 `history` 但不加分，打满 `maxRounds` 仍未到 2 胜时系列赛以 `winnerId: null` 结束；系列赛结束后 `rematch` 重置为新系列。服务端已按该契约实现跨局记分、先手轮换与 rematch 推进（`server/room/series.ts` 与房间层）；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，并已接入房间页：进行中与结算区域显示系列比分、当前局与系列赛状态。`design:series` 的 `status` 保持 `contract-only`，因为该块只固定契约、不随实现进度更新；服务端与客户端的状态以上述正文为准。
 
 <!-- design:series -->
 ```json
@@ -559,7 +559,7 @@ A/B: rematch ──────────▶ room_state(ready)
 
 方向约定：`client-to-server` 表示客户端意图，`server-to-client` 表示服务端权威结果或广播。所有成功改变状态的服务端消息都带单调递增的 `seq`；客户端按统一规则去重：`seq` 小于本地已应用值（`lastSeq`）的消息丢弃；`seq` 等于 `lastSeq` 时按 facet 类型合并：同一 facet 重复丢弃，`room_state` 可合并 presence 变化；同一次状态变化的多条 facet 共享同一个 `seq`，不能整条丢弃，presence 更新不改变 `seq`。
 
-`room_state` 新增可选 `series` 字段承载跨局比分、当前轮次与系列赛赢家；`end` 仍只表达单局结果，不携带 `series`，也不新增 room state。系列赛契约由 3.3 的 `design:series` 固定；服务端记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层），`room_state.series` 随 `room_state` 下发；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，但房间页接入尚缺（见第 2.5 节）。
+`room_state` 新增可选 `series` 字段承载跨局比分、当前轮次与系列赛赢家；`end` 仍只表达单局结果，不携带 `series`，也不新增 room state。系列赛契约由 3.3 的 `design:series` 固定；服务端记分、先手轮换与 rematch 推进已实现（`server/room/series.ts` 与房间层），`room_state.series` 随 `room_state` 下发；客户端展示契约已在 `src/games/minesweeper/online/client/series.ts` 固定，并已接入房间页（见第 2.5 节）。
 
 ### 4.4 契约 JSON
 

@@ -204,11 +204,12 @@ interface SeriesRoundResult {
  * Cross-round best-of-three state carried by the optional
  * `room_state.series` field.
  *
- * The contract is fixed by `design:series` but is not wired into the server or
- * the UI yet: the room state machine stays `ready → playing → finished`, with
- * `finished → ready` as the only rematch edge. `wins` is keyed by `playerId`;
- * `firstMoverId` is the current round's first mover and alternates from the
- * host in round 1. `history` lists completed rounds in round order.
+ * The contract is fixed by `design:series` and is wired through both the
+ * server (cross-round scoring and rematch) and the room page (score, round and
+ * status labels): the room state machine stays `ready → playing → finished`,
+ * with `finished → ready` as the only rematch edge. `wins` is keyed by
+ * `playerId`; `firstMoverId` is the current round's first mover and alternates
+ * from the host in round 1. `history` lists completed rounds in round order.
  */
 interface SeriesState {
   readonly bestOf: number;
