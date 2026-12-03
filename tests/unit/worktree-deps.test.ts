@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { CAPTURE_LOCK_HASH_FILE } from '../../scripts/run-container-capture.mjs';
 import {
   WORKTREE_DEPS_GENERATOR,
   WORKTREE_DEPS_MARKER,
@@ -290,6 +291,14 @@ describe('worktree-deps shared cache', () => {
     ) as { lockHash: string };
     expect(marker.lockHash).toBe(hashLockfile(LOCK_BODY_A));
 
+    // The container entries read this shared marker; a linked tree must carry
+    // it so ci:container / screenshots:container never replace it with npm ci.
+    for (const tree of [treeA, treeB]) {
+      expect(readFileSync(join(tree, CAPTURE_LOCK_HASH_FILE), 'utf8')).toBe(
+        `${hashLockfile(LOCK_BODY_A)}\n`,
+      );
+    }
+
     const third = await runCli(treeB, [], fakeNpm.env);
     expect(third.code).toBe(0);
     expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(1);
@@ -332,6 +341,45 @@ describe('worktree-deps shared cache', () => {
       cacheDir: cacheNodeModulesFor(workRoot, LOCK_BODY_A),
     });
     expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(1);
+  });
+
+  it('repairs a missing or stale container lock marker on reuse', async () => {
+    const workRoot = makeTempDir();
+    const tree = makeWorktree(workRoot, WORKTREE_A);
+    const fakeNpm = createFakeNpm();
+    const lockHash = hashLockfile(LOCK_BODY_A);
+    const markerPath = join(tree, CAPTURE_LOCK_HASH_FILE);
+
+    expect((await runCli(tree, [], fakeNpm.env)).code).toBe(0);
+    expect(readFileSync(markerPath, 'utf8')).toBe(`${lockHash}\n`);
+
+    rmSync(markerPath, { force: true });
+    const healedMissing = await runCli(tree, [], fakeNpm.env);
+    expect(healedMissing.code).toBe(0);
+    expect(healedMissing.stdout).toMatch(/already hard-links/);
+    expect(readFileSync(markerPath, 'utf8')).toBe(`${lockHash}\n`);
+
+    for (const stale of [
+      '',
+      'not-a-lock-hash\n',
+      `${hashLockfile(LOCK_BODY_B)}\n`,
+      lockHash,
+    ]) {
+      writeFileSync(markerPath, stale);
+      const healed = await runCli(tree, [], fakeNpm.env);
+      expect(healed.code).toBe(0);
+      expect(healed.stdout).toMatch(/already hard-links/);
+      expect(readFileSync(markerPath, 'utf8')).toBe(`${lockHash}\n`);
+    }
+
+    // Repairing the marker must still be the reuse action, not a relink.
+    expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(1);
+    const status = await runCli(tree, ['--status'], fakeNpm.env);
+    expect(status.code).toBe(0);
+    expect(JSON.parse(status.stdout.trim())).toEqual({
+      action: 'reuse',
+      cacheDir: cacheNodeModulesFor(workRoot, LOCK_BODY_A),
+    });
   });
 });
 
@@ -452,6 +500,9 @@ describe('worktree-deps lock hash changes', () => {
       readFileSync(join(tree, 'node_modules', WORKTREE_DEPS_MARKER), 'utf8'),
     ) as { lockHash: string };
     expect(marker.lockHash).toBe(hashLockfile(LOCK_BODY_B));
+    expect(readFileSync(join(tree, CAPTURE_LOCK_HASH_FILE), 'utf8')).toBe(
+      `${hashLockfile(LOCK_BODY_B)}\n`,
+    );
 
     const dryPrune = await runCli(tree, ['--prune', '--dry-run'], fakeNpm.env);
     expect(dryPrune.code).toBe(0);
