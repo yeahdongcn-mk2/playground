@@ -54,6 +54,7 @@ const CAPTURE_SCRIPT_FILES = [
   'capture-breakout-screenshots.mjs',
   'capture-minesweeper-scores-screenshots.mjs',
   'capture-minesweeper-screenshots.mjs',
+  'plan-579-series-evidence.mjs',
 ] as const;
 
 /**
@@ -580,7 +581,7 @@ describe('npm screenshot target declarations', () => {
 });
 
 describe('capture script declaration wiring', () => {
-  it('declares, prints early and asserts every target in all six scripts', () => {
+  it('declares, prints early and asserts every target in all capture scripts', () => {
     for (const file of CAPTURE_SCRIPT_FILES) {
       const source = readFileSync(join(ROOT, 'scripts', file), 'utf8');
 

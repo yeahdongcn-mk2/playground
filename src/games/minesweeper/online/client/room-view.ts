@@ -1062,7 +1062,7 @@ function roomShellHtml(
 
     <section class="online-room__series" data-testid="series" aria-label="系列赛比分" hidden>
       <div class="online-room__series-head">
-        <span class="online-room__series-kicker">SERIES · 三局两胜</span>
+        <span class="online-room__series-kicker">SERIES</span>
         <strong class="online-room__series-score" data-testid="series-score">0 : 0</strong>
       </div>
       <p class="online-room__series-round" data-testid="series-round">第 1 局 / 三局两胜</p>

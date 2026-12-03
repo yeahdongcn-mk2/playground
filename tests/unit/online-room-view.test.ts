@@ -170,6 +170,21 @@ function makeRoomViewState(
 
 type RoomSeries = NonNullable<RoomStateMessage['series']>;
 
+function makeSeriesRound(
+  roundNumber: number,
+  winnerId: string | null,
+  firstMoverId: string,
+): RoomSeries['history'][number] {
+  return {
+    round: roundNumber,
+    matchId: `series-match-${roundNumber}`,
+    winnerId,
+    loserId: winnerId === null ? null : winnerId === HOST_ID ? GUEST_ID : HOST_ID,
+    reason: 'mine-hit',
+    firstMoverId,
+  };
+}
+
 function makeSeries(overrides: Partial<RoomSeries> = {}): RoomSeries {
   return {
     bestOf: 3,
@@ -180,7 +195,7 @@ function makeSeries(overrides: Partial<RoomSeries> = {}): RoomSeries {
     firstMoverId: GUEST_ID,
     decided: false,
     winnerId: null,
-    history: [],
+    history: [makeSeriesRound(1, HOST_ID, HOST_ID)],
     ...overrides,
   };
 }
@@ -1834,6 +1849,34 @@ describe('online room series', () => {
     harness.handle.destroy();
   });
 
+  it('hides the series block again when the room returns to ready', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const store = firstStore(harness);
+
+    store.push(
+      makeRoomViewState(
+        { seq: 9, state: 'playing', matchId: MATCH_ID, turnPlayerId: HOST_ID, series: makeSeries() },
+        makeSnapshot(),
+      ),
+    );
+    const series = byTestId<HTMLElement>(harness.root, 'series');
+    expect(series.hidden).toBe(false);
+
+    store.push(
+      makeRoomViewState({
+        seq: 10,
+        state: 'ready',
+        matchId: MATCH_ID,
+        turnPlayerId: null,
+        series: makeSeries(),
+      }),
+    );
+    expect(series.hidden).toBe(true);
+
+    harness.handle.destroy();
+  });
+
   it('renders a 1 : 1 series in round 3', () => {
     const harness = mountHarness({ roomId: null });
     createHost(harness);
@@ -1850,6 +1893,10 @@ describe('online room series', () => {
             round: 3,
             wins: { [HOST_ID]: 1, [GUEST_ID]: 1 },
             firstMoverId: HOST_ID,
+            history: [
+              makeSeriesRound(1, HOST_ID, HOST_ID),
+              makeSeriesRound(2, GUEST_ID, GUEST_ID),
+            ],
           }),
         },
         makeSnapshot(),
@@ -1879,6 +1926,11 @@ describe('online room series', () => {
         firstMoverId: HOST_ID,
         decided: true,
         winnerId: HOST_ID,
+        history: [
+          makeSeriesRound(1, HOST_ID, HOST_ID),
+          makeSeriesRound(2, GUEST_ID, GUEST_ID),
+          makeSeriesRound(3, HOST_ID, HOST_ID),
+        ],
       }),
       end: makeEnd({ seq: 30, winnerId: HOST_ID, loserId: GUEST_ID }),
     });
@@ -1887,9 +1939,12 @@ describe('online room series', () => {
     const status = byTestId<HTMLElement>(harness.root, 'series-status').textContent ?? '';
     expect(status).toContain('系列赛结束');
     expect(status).toContain('你获胜');
-    expect(byTestId<HTMLButtonElement>(harness.root, 'rematch').textContent).toBe(
-      '再来一轮系列赛',
-    );
+    const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
+    expect(rematch.textContent).toBe('再来一轮系列赛');
+
+    click(harness.root, 'rematch');
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
 
     harness.handle.destroy();
   });
@@ -1898,7 +1953,14 @@ describe('online room series', () => {
     const harness = mountHarness({ roomId: null });
     createHost(harness);
     const transport = firstTransport(harness);
-    pushFinished(harness, { seq: 20, series: makeSeries() });
+    // Round 1 has just finished; the series still sits at round 1 until the
+    // rematch advances it.
+    const undecidedRoundOne = makeSeries({
+      round: 1,
+      firstMoverId: HOST_ID,
+      history: [makeSeriesRound(1, HOST_ID, HOST_ID)],
+    });
+    pushFinished(harness, { seq: 20, series: undecidedRoundOne });
 
     const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
     expect(rematch.textContent).toBe('下一局');
@@ -1912,7 +1974,11 @@ describe('online room series', () => {
       accept: true,
     });
 
-    pushFinished(harness, { seq: 21, series: makeSeries(), stateReason: 'rematch-declined' });
+    pushFinished(harness, {
+      seq: 21,
+      series: undecidedRoundOne,
+      stateReason: 'rematch-declined',
+    });
     expect(rematch.disabled).toBe(false);
     expect(rematch.textContent).toBe('下一局');
 
@@ -1929,8 +1995,9 @@ describe('online room series', () => {
     expect(rematch.disabled).toBe(true);
     expect(rematch.textContent).toBe('已申请下一局，等待对手');
 
-    // A later round can arrive while the room is still `finished`; the new
-    // match id/round is enough to treat the old vote as spent.
+    // A reconnect can deliver the next round's `finished` state without the
+    // intermediate ready/playing frames; the new match id/round treats the
+    // old vote as spent.
     pushFinished(harness, {
       seq: 22,
       matchId: NEXT_MATCH_ID,
@@ -1938,6 +2005,10 @@ describe('online room series', () => {
         round: 3,
         wins: { [HOST_ID]: 1, [GUEST_ID]: 1 },
         firstMoverId: HOST_ID,
+        history: [
+          makeSeriesRound(1, HOST_ID, HOST_ID),
+          makeSeriesRound(2, GUEST_ID, GUEST_ID),
+        ],
       }),
     });
 
