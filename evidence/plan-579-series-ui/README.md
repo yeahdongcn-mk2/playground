@@ -107,11 +107,12 @@ After（`beb1470e`，系列比分区块与新的 rematch 文案）：
 
 ## 采集环境
 
-- 本目录的 16 张图在 `65c6ef37` 上通过固定容器入口采集（`capture-report.json`
-  的 `imageDigest` 记录了镜像摘要）。按评审要求，本子任务不改 `package.json`
-  与共享的 `tests/unit/capture-targets.test.ts`，因此脚本最终放在本目录
+- 本目录的 Before 8 张在 `65c6ef37`、After 8 张在 `4463393f` 通过固定容器入口
+  采集（After 是按评审结论重采的那次；`capture-report.json` 的 `imageDigest`
+  记录了镜像摘要）。按评审要求，本子任务不改 `package.json` 与共享的
+  `tests/unit/capture-targets.test.ts`，因此脚本最终放在本目录
   （`capture-series.mjs`），当时的临时 `screenshots:plan-579-series` target 与
-  契约测试登记已撤销；脚本本身与采集逻辑未变。
+  契约测试登记已撤销；移动位置只改了导入路径与 `SCRIPT_NAME`，采样逻辑未变。
 - 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`），Playwright `1.64.1`，Chromium `156.0.8078.80`，Node `26.13.0`。
 - 字体：`fonts-freefont-ttf` / `fonts-ipafont-gothic` / `fonts-liberation` /
@@ -138,7 +139,9 @@ node evidence/plan-579-series-ui/capture-series.mjs
 
 脚本 `evidence/plan-579-series-ui/capture-series.mjs` 自己启动两棵树的 Vite dev
 server（After 用 `PREVIEW_PORT`，默认 4195；Before 用其 +1），因此无需手工开服务器。
-产物写回本目录，`capture-report.json` 与 PNG 会一起刷新。
+产物写回本目录，`capture-report.json` 与 PNG 会一起刷新。宿主直接运行使用本机
+Playwright Chromium，`imageDigest` 记为 `host`，只用于视觉复核；上表提交的 PNG
+字节来自固定容器镜像，二者不保证逐字节相同。
 只跑声明打印可用：
 
 ```bash

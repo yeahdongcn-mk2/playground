@@ -1945,6 +1945,10 @@ describe('online room series', () => {
       end: makeEnd({ seq: 30, winnerId: HOST_ID, loserId: GUEST_ID }),
     });
 
+    expectUniqueTestId(harness.root, 'series');
+    expectUniqueTestId(harness.root, 'series-score');
+    expectUniqueTestId(harness.root, 'series-round');
+    expectUniqueTestId(harness.root, 'series-status');
     expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('2 : 1');
     const status = byTestId<HTMLElement>(harness.root, 'series-status').textContent ?? '';
     expect(status).toContain('系列赛结束');
