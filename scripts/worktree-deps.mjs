@@ -20,6 +20,10 @@
  *   only real hard-link trees this script generated are replaced. A real or
  *   foreign `node_modules` is refused with a non-zero exit and a `reclaim` hint;
  *   an unmarked cache entry is treated as an incomplete install and rebuilt;
+ * - the lock marker shared by `ci:container` and `screenshots:container`
+ *   (`node_modules/.capture-package-lock-hash`) is written whenever a tree is
+ *   linked, and repaired on reuse, so the container install step reuses the
+ *   hard-link tree instead of replacing it with its own `npm ci`;
  * - a `mkdir` lock under the cache root serialises install / link / prune, the
  *   new tree is built at `node_modules.tmp` and swapped in with `renameSync`,
  *   and SIGINT/SIGTERM remove the temporary tree and an incomplete cache;
@@ -48,7 +52,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
@@ -56,6 +60,7 @@ import {
   WORKTREE_CACHE_DIRECTORY,
   worktreeDepsPlan,
 } from './lib/worktree-deps.mjs';
+import { CAPTURE_LOCK_HASH_FILE } from './run-container-capture.mjs';
 
 /** Value stored in every marker this script writes. */
 export const WORKTREE_DEPS_GENERATOR = 'scripts/worktree-deps.mjs';
@@ -65,6 +70,14 @@ export const WORKTREE_DEPS_MARKER = '.worktree-deps.json';
 
 /** Marker inside a cache entry, written only after a successful `npm ci`. */
 export const WORKTREE_DEPS_CACHE_MARKER = '.worktree-deps-cache.json';
+
+/**
+ * File name of the lock marker `ci:container` and `screenshots:container`
+ * share inside `node_modules`. Writing it while linking keeps the container
+ * install condition false, so neither entry replaces the hard-link tree with
+ * its own `npm ci` and deletes this script's marker.
+ */
+const CAPTURE_LOCK_HASH_MARKER_NAME = basename(CAPTURE_LOCK_HASH_FILE);
 
 const MARKER_VERSION = 1;
 const LOCK_DIRECTORY = '.lock';
@@ -463,6 +476,35 @@ function writeWorktreeMarker(nodeModulesPath, lockHash) {
   );
 }
 
+function captureLockHashMarkerPath(nodeModulesPath) {
+  return join(nodeModulesPath, CAPTURE_LOCK_HASH_MARKER_NAME);
+}
+
+/**
+ * Write the container lock marker in the same format
+ * `ensureContainerDependencies` writes (`<sha256>\n`).
+ *
+ * The hard-link tree may already carry a cache-owned, hard-linked marker; it is
+ * removed first so truncating it never rewrites the shared cache file.
+ */
+function writeCaptureLockHashMarker(nodeModulesPath, lockHash) {
+  const markerPath = captureLockHashMarkerPath(nodeModulesPath);
+  rmSync(markerPath, { force: true });
+  writeFileSync(markerPath, `${lockHash}\n`);
+}
+
+/** Restore a missing or stale container lock marker without relinking. */
+function ensureCaptureLockHashMarker(nodeModulesPath, lockHash) {
+  let current = null;
+  try {
+    current = readFileSync(captureLockHashMarkerPath(nodeModulesPath), 'utf8');
+  } catch {
+    current = null;
+  }
+  if (current === `${lockHash}\n`) return;
+  writeCaptureLockHashMarker(nodeModulesPath, lockHash);
+}
+
 function pathExists(path) {
   try {
     lstatSync(path);
@@ -475,6 +517,7 @@ function pathExists(path) {
 function activateTree(repoRoot, tmpPath, lockHash) {
   const nodeModulesPath = join(repoRoot, 'node_modules');
   writeWorktreeMarker(tmpPath, lockHash);
+  writeCaptureLockHashMarker(tmpPath, lockHash);
   const backupPath = join(repoRoot, `node_modules.stale-${process.pid}`);
   rmSync(backupPath, { recursive: true, force: true });
   let hadExisting = false;
@@ -739,6 +782,7 @@ async function run({ mode, repoRoot, workRoot, dryRun }, { stdout, stderr }) {
       return 1;
     }
     if (plan.action === 'reuse') {
+      ensureCaptureLockHashMarker(plan.nodeModulesPath, lockHash);
       stdout.write(`[worktree-deps] ${plan.reason}\n`);
       return 0;
     }
