@@ -18,9 +18,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  WORKTREE_DEPS_GENERATOR,
   WORKTREE_DEPS_MARKER,
   hashLockfile,
   parseWorktreeDepsArgs,
+  readWorktreeMarker,
   resolveWorktreeDepsPaths,
 } from '../../scripts/worktree-deps.mjs';
 
@@ -330,6 +332,99 @@ describe('worktree-deps shared cache', () => {
       cacheDir: cacheNodeModulesFor(workRoot, LOCK_BODY_A),
     });
     expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(1);
+  });
+});
+
+// Issue #620: the t1 `reuse` branch only owns the legacy node_modules symlink
+// into the cache. A hard-link tree this CLI generated is recognised by its
+// marker, so the CLI must plan its cache separately from t1's layout checks.
+describe('worktree-deps CLI boundary contract', () => {
+  it('reuses a legacy node_modules symlink into an existing cache', async () => {
+    const workRoot = makeTempDir();
+    const treeA = makeWorktree(workRoot, WORKTREE_A);
+    const treeB = makeWorktree(workRoot, WORKTREE_B);
+    const fakeNpm = createFakeNpm();
+
+    expect((await runCli(treeA, [], fakeNpm.env)).code).toBe(0);
+    const cacheDir = cacheNodeModulesFor(workRoot, LOCK_BODY_A);
+    symlinkSync(cacheDir, join(treeB, 'node_modules'), 'dir');
+    const linkIno = lstatSync(join(treeB, 'node_modules')).ino;
+
+    const status = await runCli(treeB, ['--status'], fakeNpm.env);
+    expect(status.code).toBe(0);
+    expect(JSON.parse(status.stdout.trim())).toEqual({ action: 'reuse', cacheDir });
+
+    const reused = await runCli(treeB, [], fakeNpm.env);
+    expect(reused.code).toBe(0);
+    expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(1);
+    const nodeModules = join(treeB, 'node_modules');
+    expect(lstatSync(nodeModules).isSymbolicLink()).toBe(true);
+    expect(lstatSync(nodeModules).ino).toBe(linkIno);
+    expect(readlinkSync(nodeModules)).toBe(cacheDir);
+  });
+
+  it('plans install-cache for a marker tree whose cache is missing', async () => {
+    const workRoot = makeTempDir();
+    const tree = makeWorktree(workRoot, WORKTREE_A);
+    const fakeNpm = createFakeNpm();
+
+    expect((await runCli(tree, [], fakeNpm.env)).code).toBe(0);
+    expect(readWorktreeMarker(join(tree, 'node_modules'))).toEqual({
+      lockHash: hashLockfile(LOCK_BODY_A),
+    });
+
+    const cacheParent = cacheParentFor(workRoot, LOCK_BODY_A);
+    rmSync(cacheParent, { recursive: true, force: true });
+    const cacheDir = cacheNodeModulesFor(workRoot, LOCK_BODY_A);
+
+    const status = await runCli(tree, ['--status'], fakeNpm.env);
+    expect(status.code).toBe(0);
+    expect(JSON.parse(status.stdout.trim())).toEqual({
+      action: 'install-cache',
+      cacheDir,
+    });
+    expect(existsSync(cacheParent)).toBe(false);
+    expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(1);
+
+    const dryRun = await runCli(tree, ['--dry-run'], fakeNpm.env);
+    expect(dryRun.code).toBe(0);
+    const plan = JSON.parse(dryRun.stdout) as {
+      action: string;
+      cacheDir: string;
+      reason: string;
+    };
+    expect(plan.action).toBe('install-cache');
+    expect(plan.cacheDir).toBe(cacheDir);
+    expect(plan.reason).toMatch(/missing or incomplete/);
+  });
+
+  it('refuses a real node_modules tree with an invalid marker', async () => {
+    const workRoot = makeTempDir();
+    const tree = makeWorktree(workRoot, WORKTREE_A);
+    const fakeNpm = createFakeNpm();
+    const nodeModules = join(tree, 'node_modules');
+    mkdirSync(nodeModules, { recursive: true });
+    writeFileSync(join(nodeModules, 'keep.txt'), 'keep me\n');
+
+    const lockHash = hashLockfile(LOCK_BODY_A);
+    const invalidMarkers = [
+      { generator: 'scripts/other.mjs', version: 1, lockHash },
+      { generator: WORKTREE_DEPS_GENERATOR, version: 2, lockHash },
+      { generator: WORKTREE_DEPS_GENERATOR, version: 1, lockHash: 'not-a-lock-hash' },
+    ];
+    for (const marker of invalidMarkers) {
+      writeFileSync(join(nodeModules, WORKTREE_DEPS_MARKER), `${JSON.stringify(marker)}\n`);
+
+      const result = await runCli(tree, [], fakeNpm.env);
+      expect(result.code).not.toBe(0);
+      expect(result.stderr).toMatch(/refusing to replace/);
+      expect(result.stderr).toMatch(/reclaim/);
+      expect(lstatSync(nodeModules).isDirectory()).toBe(true);
+      expect(readFileSync(join(nodeModules, 'keep.txt'), 'utf8')).toBe('keep me\n');
+    }
+
+    expect(readNpmCalls(fakeNpm.logPath)).toHaveLength(0);
+    expect(existsSync(cacheParentFor(workRoot, LOCK_BODY_A))).toBe(false);
   });
 });
 
