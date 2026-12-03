@@ -1,6 +1,6 @@
 // `reportHref` is the canonical builder for the report route; re-exporting the
-// share-module helper keeps the shell's navigation links and the link encoder
-// from drifting apart.
+// share-module helper gives the report page and copy action (#633 t2/t3) a
+// single href source instead of a second formatter.
 export { reportHref } from '../share/report-link';
 
 export type Route =
@@ -12,14 +12,15 @@ export type Route =
 /**
  * A parsed `#/report/<game>/<code>` deep link.
  *
- * Kept out of {@link Route} on purpose: the report page belongs to its own
- * task, so the shell's generic parser must not have to branch on it yet.
+ * Kept out of {@link Route} on purpose: the read-only report page (#633 t2,
+ * wired in `src/app/app.ts`) owns the dispatch, so the shell's generic parser
+ * must not have to branch on it yet.
  */
-export interface ReportRoute {
+export type ReportRoute = {
   readonly kind: 'report';
   readonly gameId: string;
   readonly code: string;
-}
+};
 
 /** Canonical online Minesweeper entry; mirrors the online client contract. */
 const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
@@ -27,8 +28,11 @@ const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
 /** Query parameter that carries the room id on the online entry. */
 const ONLINE_ROOM_QUERY_PARAM = 'room';
 
-/** A path segment that names a game, matching the existing `#/games/<id>` shape. */
-const REPORT_GAME_ID = /^[a-z0-9][a-z0-9-]*$/;
+/**
+ * One path segment that names a game, shared by `#/games/<id>` and
+ * `#/report/<game>/<code>` so the two parsers cannot drift apart.
+ */
+const GAME_ID_SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 
 /** Split `#<path>?<query>` into a slash-trimmed path and the raw query text. */
 function splitHash(hash: string): { path: string; query: string } {
@@ -51,6 +55,8 @@ function splitHash(hash: string): { path: string; query: string } {
  * is decoded into `roomId` (an empty value means the create/join screen);
  * every other `#/online/*` path stays unknown so the online client keeps
  * ownership of its own routes instead of the shell guessing.
+ *
+ * Report links are parsed by {@link parseReportRoute} and stay unknown here.
  */
 export function parseRoute(hash: string): Route {
   const { path, query } = splitHash(hash);
@@ -61,8 +67,8 @@ export function parseRoute(hash: string): Route {
   if (path === '' || path === 'home') {
     return { kind: 'home' };
   }
-  const match = /^games\/([a-z0-9][a-z0-9-]*)$/.exec(path);
-  if (match?.[1]) {
+  const match = /^games\/([^/]+)$/.exec(path);
+  if (match?.[1] && GAME_ID_SEGMENT.test(match[1])) {
     return { kind: 'game', id: match[1] };
   }
   return { kind: 'unknown', path };
@@ -74,9 +80,8 @@ export function parseRoute(hash: string): Route {
  *
  * The code is left verbatim for `decodeReportLink`. The query string is
  * ignored; a missing game or code, an empty segment, an invalid game id or any
- * extra segment yields `null`. {@link parseRoute} deliberately keeps reporting
- * these paths as unknown until the report page task wires this parser into the
- * app shell.
+ * extra segment yields `null`. The report page (#633 t2) calls this first in
+ * `src/app/app.ts` and falls back to {@link parseRoute} when it returns `null`.
  */
 export function parseReportRoute(hash: string): ReportRoute | null {
   const { path } = splitHash(hash);
@@ -90,7 +95,7 @@ export function parseReportRoute(hash: string): ReportRoute | null {
   }
   const gameId = rest.slice(0, separator);
   const code = rest.slice(separator + 1);
-  if (!REPORT_GAME_ID.test(gameId) || code === '' || code.includes('/')) {
+  if (!GAME_ID_SEGMENT.test(gameId) || code === '' || code.includes('/')) {
     return null;
   }
   return { kind: 'report', gameId, code };

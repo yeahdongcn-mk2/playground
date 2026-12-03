@@ -390,8 +390,9 @@ export function decodeReportLink(code: string): ReportLinkDecodeResult {
 /**
  * Build the canonical `#/report/<game>/<code>` href for one code.
  *
- * The game id and code both come from the trusted link encoder, so they are
- * already URL-safe path segments.
+ * The game id comes from a known report card (not from the encoder) and the
+ * code is `encodeReportLink` output, so both are already URL-safe path
+ * segments. Callers must not pass arbitrary user text here.
  */
 export function reportHref(gameId: string, code: string): string {
   return `#/report/${gameId}/${code}`;

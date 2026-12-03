@@ -111,9 +111,11 @@ function payloadFrom(code: string): Record<string, unknown> {
 
 describe('report link encoding', () => {
   it('covers one fixture for every reportable game', () => {
-    expect(FIXTURES.map((card) => card.gameId)).toEqual([
-      ...REPORT_SUMMARY_GAME_IDS,
-    ]);
+    // Compare as sets so adding a fixture in a different order from the
+    // registry does not fail the coverage assertion.
+    expect(FIXTURES.map((card) => card.gameId).sort()).toEqual(
+      [...REPORT_SUMMARY_GAME_IDS].sort(),
+    );
   });
 
   it('round-trips every game fixture to a deep-equal card', () => {
