@@ -70,6 +70,13 @@ describe('isCaptureScriptTarget', () => {
       expect(isCaptureScriptTarget(value), String(value)).toBe(false);
     }
   });
+
+  it('rejects a NUL byte instead of passing it to the filesystem', () => {
+    expect(isCaptureScriptTarget('evidence/\0capture.mjs')).toBe(false);
+    expect(() => resolveCaptureScriptTarget('evidence/\0capture.mjs', { repoRoot })).toThrow(
+      /NUL byte/,
+    );
+  });
 });
 
 describe('resolveCaptureScriptTarget', () => {
@@ -121,13 +128,23 @@ describe('resolveCaptureScriptTarget', () => {
     ).toThrow(/backslashes/);
   });
 
-  it('rejects .. traversal beyond the repository', () => {
-    expect(() => resolveCaptureScriptTarget('../outside.mjs', { repoRoot })).toThrow(
-      /"\.\." segment.*escape the repository/,
-    );
+  it('rejects .. traversal beyond the repository before probing the filesystem', () => {
+    const probed: string[] = [];
+    const existsSync = (path: string): boolean => {
+      probed.push(path);
+      return true;
+    };
+
     expect(() =>
-      resolveCaptureScriptTarget('evidence/../../outside.mjs', { repoRoot }),
+      resolveCaptureScriptTarget('../outside.mjs', { repoRoot, existsSync }),
+    ).toThrow(/"\.\." segment.*escape the repository/);
+    expect(() =>
+      resolveCaptureScriptTarget('evidence/../../outside.mjs', {
+        repoRoot,
+        existsSync,
+      }),
     ).toThrow(/"\.\." segment/);
+    expect(probed).toEqual([]);
   });
 
   it('rejects an empty target', () => {
@@ -160,15 +177,6 @@ describe('resolveCaptureScriptTarget', () => {
           `\\(resolved to .*missing\\.mjs\\)`,
       ),
     );
-  });
-
-  it('rejects a script outside the repository when existsSync would accept it', () => {
-    expect(() =>
-      resolveCaptureScriptTarget('../outside.mjs', {
-        repoRoot,
-        existsSync: () => true,
-      }),
-    ).toThrow(/escape the repository/);
   });
 
   it('requires an absolute repoRoot', () => {

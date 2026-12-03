@@ -1,5 +1,5 @@
 import { existsSync as defaultExistsSync } from 'node:fs';
-import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
+import { isAbsolute, posix, resolve } from 'node:path';
 import { CAPTURE_REPO_ROOT } from './capture-env.mjs';
 
 /**
@@ -53,9 +53,10 @@ function describeValue(value) {
  * Why a value is not a repository-relative `.mjs` capture script path.
  *
  * Returns `null` when the value is acceptable. The checks are intentionally
- * syntactic only: whether the path exists and stays inside the repository is
- * decided by {@link resolveCaptureScriptTarget}, which receives the filesystem
- * probe.
+ * syntactic only: {@link resolveCaptureScriptTarget} decides whether the path
+ * exists, while containment is guaranteed here by rejecting absolute paths and
+ * `..` segments (a relative path with neither can never leave the repository
+ * when it is resolved against its root).
  *
  * A clean POSIX relative path is required instead of normalizing arbitrary
  * input: backslashes, drive letters, URL schemes, absolute paths and `..`
@@ -96,17 +97,6 @@ function captureScriptTargetProblem(value) {
   if (segments.includes('..')) {
     return 'it contains a ".." segment that can escape the repository';
   }
-
-  const normalized = posix.normalize(value);
-  if (
-    normalized === '' ||
-    normalized === '.' ||
-    normalized === '..' ||
-    normalized.startsWith('../') ||
-    isAbsolute(normalized)
-  ) {
-    return 'it does not resolve to a file inside the repository';
-  }
   return null;
 }
 
@@ -134,11 +124,11 @@ export function isCaptureScriptTarget(value) {
  * `evidence/plan/capture.mjs`). The normalized path is what a declaration must
  * name, and the returned `absolutePath` is what the entry can hand to node.
  *
- * Absolute paths, drive letters, backslashes, empty values, non-`.mjs` files,
- * `..` traversal, and paths outside the repository are rejected with an error
- * that names the offending value and the expected shape. A path that does not
- * exist on disk is rejected with the resolved absolute path, so a typo in an
- * evidence directory is easy to spot.
+ * Absolute paths, drive letters, backslashes, empty values, non-`.mjs` files
+ * and `..` traversal are rejected with an error that names the offending value
+ * and the expected shape. A path that does not exist on disk is rejected with
+ * the resolved absolute path, so a typo in an evidence directory is easy to
+ * spot.
  *
  * Both `repoRoot` and `existsSync` are injectable so unit tests and callers can
  * resolve against a temporary repository or a fake filesystem.
@@ -172,18 +162,6 @@ export function resolveCaptureScriptTarget(
   const script = posix.normalize(value);
   const root = resolve(repoRoot);
   const absolutePath = resolve(root, script);
-  const repositoryRelative = relative(root, absolutePath);
-  if (
-    repositoryRelative === '' ||
-    repositoryRelative === '..' ||
-    repositoryRelative.startsWith(`..${sep}`) ||
-    isAbsolute(repositoryRelative)
-  ) {
-    throw new Error(
-      `Invalid capture script target ${describeValue(value)}: it resolves ` +
-        `outside the repository ${JSON.stringify(root)}.`,
-    );
-  }
 
   if (!existsSync(absolutePath)) {
     throw new Error(

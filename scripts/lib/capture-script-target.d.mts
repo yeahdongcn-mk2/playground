@@ -23,15 +23,17 @@ export interface ResolvedCaptureScriptTarget {
  *
  * Accepts `./` prefixes and repeated `/`; rejects absolute paths, Windows drive
  * letters, backslashes, URLs, empty values, non-`.mjs` files and `..` segments.
- * Existence and containment are checked by {@link resolveCaptureScriptTarget}.
+ * Existence is checked by {@link resolveCaptureScriptTarget}; rejecting
+ * absolute paths and `..` segments keeps a resolved path inside the
+ * repository.
  */
 export function isCaptureScriptTarget(value: unknown): boolean;
 
 /**
  * Normalize and validate one repository-relative capture script path.
  *
- * Throws a readable error for unsupported path shapes, paths that escape the
- * repository, and paths that do not exist.
+ * Throws a readable error for unsupported path shapes (including `..`
+ * traversal), and for paths that do not exist.
  */
 export function resolveCaptureScriptTarget(
   value: unknown,
