@@ -108,13 +108,13 @@ describe('evidence/plan-555 evidence index', () => {
     ]);
   });
 
-  it('keeps the missing-evidence claims true for this revision', () => {
+  it('records the wired series DOM and keeps the remaining e2e gap', () => {
     const roomView = readFileSync(ROOM_VIEW, 'utf8');
     for (const domMarker of ['series-score', 'series-round', 'series-status']) {
       expect(
         roomView,
-        `room-view.ts 已出现 ${domMarker}；请按 #579 更新本证据索引后再改断言`,
-      ).not.toContain(domMarker);
+        `room-view.ts 应已接入 ${domMarker}（#579 t1）`,
+      ).toContain(domMarker);
     }
     expect(
       existsSync(E2E_SPEC),

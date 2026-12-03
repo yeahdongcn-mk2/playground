@@ -69,6 +69,7 @@ const DECLARED_PREVIEW_PORTS: Record<string, number> = {
   'capture-breakout-screenshots.mjs': 4185,
   'capture-minesweeper-screenshots.mjs': 4186,
   'capture-minesweeper-scores-screenshots.mjs': 4192,
+  'plan-579-series-evidence.mjs': 4195,
 };
 
 /** The expected default port of one repository-relative capture script path. */

@@ -57,6 +57,7 @@ import {
   type Unsubscribe,
 } from './contracts';
 import { PROTOCOL_VERSION } from '../types';
+import { seriesView, type RoomSeriesView } from './series';
 import type {
   ActionMessage,
   ClientToServerMessage,
@@ -82,6 +83,8 @@ const MAX_NICKNAME_LENGTH = 24;
 const HUB_HREF = '#/';
 /** Select value that reveals the custom rows/columns/mines fields. */
 const CUSTOM_DIFFICULTY_ID = 'custom';
+/** Rematch label shown while this seat's vote is waiting for the opponent. */
+const REMATCH_PENDING_TEXT = '已申请下一局，等待对手';
 
 const PRESENCE_LABELS: Readonly<Record<PlayerPresence, string>> = Object.freeze({
   online: '在线',
@@ -165,6 +168,11 @@ export function mountOnlineRoomView(
   const presenceWarning = query<HTMLElement>(root, '[data-testid="presence-warning"]');
   const roomError = query<HTMLElement>(root, '[data-testid="room-error"]');
 
+  const series = query<HTMLElement>(root, '[data-testid="series"]');
+  const seriesScore = query<HTMLElement>(root, '[data-testid="series-score"]');
+  const seriesRound = query<HTMLElement>(root, '[data-testid="series-round"]');
+  const seriesStatus = query<HTMLElement>(root, '[data-testid="series-status"]');
+
   const waitingTitle = query<HTMLElement>(root, '[data-testid="waiting-title"]');
   const roomIdText = query<HTMLElement>(root, '[data-testid="room-id"]');
   const roomShareLink = query<HTMLAnchorElement>(root, '[data-testid="room-share-link"]');
@@ -213,6 +221,8 @@ export function mountOnlineRoomView(
   let rematchRequested = false;
   // Last `stateReason` rendered; used to notice the explicit decline once.
   let lastStateReason: string | null = null;
+  // Series round/match fingerprint; a new round clears the pending rematch.
+  let lastSeriesProgressKey: string | null = null;
   let ticker: ReturnType<typeof setInterval> | null = null;
   let requestCounter = 0;
   let actionCounter = 0;
@@ -374,6 +384,7 @@ export function mountOnlineRoomView(
     destroyBoardRenderer();
     rematchRequested = false;
     lastStateReason = null;
+    lastSeriesProgressKey = null;
   }
 
   function activeRoomId(): string {
@@ -456,6 +467,14 @@ export function mountOnlineRoomView(
     }
     lastStateReason = roomStateReason;
 
+    // A new round (or a reset series) is a new rematch decision even if the
+    // server happens to publish it while the room is still `finished`.
+    const seriesProgressKey = seriesProgressKeyFor(state.room);
+    if (lastSeriesProgressKey !== null && seriesProgressKey !== lastSeriesProgressKey) {
+      rematchRequested = false;
+    }
+    lastSeriesProgressKey = seriesProgressKey;
+
     landing.hidden = !(phase === 'idle' && seat === null);
     connecting.hidden = !(phase === 'idle' && seat !== null);
     waiting.hidden = !(phase === 'waiting' || phase === 'ready');
@@ -477,6 +496,14 @@ export function mountOnlineRoomView(
     }
     if (phase !== 'finished') {
       rematchRequested = false;
+    }
+
+    // One shared series block serves both the running and the result screen, so
+    // the three testids stay unique no matter which phase is visible.
+    const showSeries = phase === 'playing' || phase === 'finished';
+    series.hidden = !showSeries;
+    if (showSeries) {
+      renderSeries(state);
     }
 
     if (lastRenderedPhase === 'playing' && phase !== 'playing') {
@@ -694,7 +721,22 @@ export function mountOnlineRoomView(
     setText(statDuration, formatDuration(end.stats.durationMs));
 
     rematchButton.disabled = rematchRequested;
-    rematchButton.textContent = rematchRequested ? '已申请重开，等待对手' : '再来一局';
+    rematchButton.textContent = rematchRequested
+      ? REMATCH_PENDING_TEXT
+      : currentSeriesView(state).rematchText;
+  }
+
+  /**
+   * The single series score block shared by the playing and result cards.
+   *
+   * `state.room?.series` is optional, so an old server message still renders
+   * the documented fallback of 0 : 0 in round 1 instead of an empty block.
+   */
+  function renderSeries(state: RoomClientState): void {
+    const view = currentSeriesView(state);
+    setText(seriesScore, view.scoreText);
+    setText(seriesRound, view.roundText);
+    setText(seriesStatus, view.statusText);
   }
 
   function resultDetailText(state: RoomClientState, end: EndMessage): string {
@@ -889,7 +931,7 @@ export function mountOnlineRoomView(
     seat.transport.send(rematch);
     rematchRequested = true;
     rematchButton.disabled = true;
-    rematchButton.textContent = '已申请重开，等待对手';
+    rematchButton.textContent = REMATCH_PENDING_TEXT;
   });
 
   query<HTMLButtonElement>(root, '[data-testid="cancel-connect"]').addEventListener(
@@ -965,6 +1007,25 @@ function playerName(room: RoomClientRoom | null, playerId: string | null): strin
   return room.players.find((player) => player.playerId === playerId)?.displayName ?? null;
 }
 
+/** Project the optional wire series through the pure display contract. */
+function currentSeriesView(state: RoomClientState): RoomSeriesView {
+  const room = state.room;
+  return seriesView(
+    room?.series,
+    state.selfId,
+    room?.players.map((player) => player.playerId) ?? [],
+  );
+}
+
+/** Fingerprint the series progress so a new round can clear a pending vote. */
+function seriesProgressKeyFor(room: RoomClientRoom | null): string {
+  return [
+    room?.matchId ?? '',
+    room?.series?.round ?? 0,
+    String(room?.series?.decided ?? false),
+  ].join('|');
+}
+
 /** Format milliseconds as `m:ss`; expiries and negative values show `0:00`. */
 function formatDuration(elapsedMs: number): string {
   const totalSeconds = Math.max(0, Math.ceil(elapsedMs / 1000));
@@ -998,6 +1059,15 @@ function roomShellHtml(
     <div class="online-room__banner online-room__banner--presence" data-testid="presence-warning"
       role="status" hidden></div>
     <div class="online-room__error" data-testid="room-error" role="alert" hidden></div>
+
+    <section class="online-room__series" data-testid="series" aria-label="系列赛比分" hidden>
+      <div class="online-room__series-head">
+        <span class="online-room__series-kicker">SERIES · 三局两胜</span>
+        <strong class="online-room__series-score" data-testid="series-score">0 : 0</strong>
+      </div>
+      <p class="online-room__series-round" data-testid="series-round">第 1 局 / 三局两胜</p>
+      <p class="online-room__series-status" data-testid="series-status"></p>
+    </section>
 
     <section class="online-room__card" data-testid="landing" aria-labelledby="online-landing-title">
       <p class="panel-kicker">CREATE / JOIN</p>
@@ -1130,7 +1200,7 @@ function roomShellHtml(
         <div><dt>用时</dt><dd data-testid="stat-duration">—</dd></div>
       </dl>
       <div class="online-room__actions">
-        <button class="button button--primary" type="button" data-testid="rematch">再来一局</button>
+        <button class="button button--primary" type="button" data-testid="rematch">下一局</button>
         <button class="button button--ghost" type="button" data-testid="finished-lobby">返回大厅</button>
       </div>
     </section>

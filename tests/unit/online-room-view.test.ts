@@ -168,6 +168,23 @@ function makeRoomViewState(
   });
 }
 
+type RoomSeries = NonNullable<RoomStateMessage['series']>;
+
+function makeSeries(overrides: Partial<RoomSeries> = {}): RoomSeries {
+  return {
+    bestOf: 3,
+    winsRequired: 2,
+    maxRounds: 3,
+    round: 2,
+    wins: { [HOST_ID]: 1, [GUEST_ID]: 0 },
+    firstMoverId: GUEST_ID,
+    decided: false,
+    winnerId: null,
+    history: [],
+    ...overrides,
+  };
+}
+
 function makeEnd(overrides: Partial<EndMessage> = {}): EndMessage {
   return {
     type: 'end',
@@ -1651,7 +1668,7 @@ describe('online room result', () => {
     const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
     click(harness.root, 'rematch');
     expect(rematch.disabled).toBe(true);
-    expect(rematch.textContent).toBe('已申请重开，等待对手');
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
 
     // The server clears the match and returns both seats to ready.
     store.push(
@@ -1660,7 +1677,7 @@ describe('online room result', () => {
     pushFinished(22, NEXT_MATCH_ID);
 
     expect(rematch.disabled).toBe(false);
-    expect(rematch.textContent).toBe('再来一局');
+    expect(rematch.textContent).toBe('下一局');
 
     harness.handle.destroy();
   });
@@ -1692,27 +1709,27 @@ describe('online room result', () => {
     const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
     click(harness.root, 'rematch');
     expect(rematch.disabled).toBe(true);
-    expect(rematch.textContent).toBe('已申请重开，等待对手');
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
     expect(rematchMessages()).toHaveLength(1);
 
     // The opponent declines: the server keeps `finished` and the result but
     // broadcasts `rematch-declined` after clearing both votes.
     pushFinished(21, 'rematch-declined');
     expect(rematch.disabled).toBe(false);
-    expect(rematch.textContent).toBe('再来一局');
+    expect(rematch.textContent).toBe('下一局');
 
     click(harness.root, 'rematch');
     const sent = rematchMessages();
     expect(sent).toHaveLength(2);
     expect(sent[1]).toMatchObject({ type: 'rematch', roomId: ROOM_ID, accept: true });
     expect(rematch.disabled).toBe(true);
-    expect(rematch.textContent).toBe('已申请重开，等待对手');
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
 
     // A later push that still carries the same reason (e.g. a presence
     // update) must not clear the vote submitted after the decline.
     pushFinished(22, 'rematch-declined');
     expect(rematch.disabled).toBe(true);
-    expect(rematch.textContent).toBe('已申请重开，等待对手');
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
     expect(rematchMessages()).toHaveLength(2);
 
     harness.handle.destroy();
@@ -1744,6 +1761,254 @@ describe('online room result', () => {
     expect(harness.navigations).toEqual(['#/']);
 
     harness.handle.destroy();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Series score block and rematch labels
+// ---------------------------------------------------------------------------
+
+describe('online room series', () => {
+  interface PushFinishedOptions {
+    readonly seq: number;
+    readonly series?: RoomSeries;
+    readonly end?: EndMessage;
+    readonly stateReason?: string | null;
+    readonly matchId?: string;
+  }
+
+  function pushFinished(harness: Harness, options: PushFinishedOptions): void {
+    const matchId = options.matchId ?? MATCH_ID;
+    const store = firstStore(harness);
+    store.push(
+      Object.freeze({
+        phase: 'finished' as const,
+        connection: 'connected' as RoomConnectionStatus,
+        lastSeq: options.seq,
+        role: 'host' as const,
+        selfId: HOST_ID,
+        room: makeRoom({
+          seq: options.seq,
+          state: 'finished',
+          matchId,
+          stateReason: options.stateReason ?? null,
+          players: [hostPlayer(), guestPlayer()],
+          ...(options.series === undefined ? {} : { series: options.series }),
+        }),
+        snapshot: makeSnapshot(),
+        end: options.end ?? makeEnd({ seq: options.seq, matchId }),
+        error: null,
+      }),
+    );
+  }
+
+  it('shows the self-first score, round and status while a series is running', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const store = firstStore(harness);
+
+    expect(byTestId<HTMLElement>(harness.root, 'series').hidden).toBe(true);
+
+    store.push(
+      makeRoomViewState(
+        {
+          seq: 9,
+          state: 'playing',
+          matchId: MATCH_ID,
+          turnPlayerId: HOST_ID,
+          series: makeSeries(),
+        },
+        makeSnapshot(),
+      ),
+    );
+
+    expect(byTestId<HTMLElement>(harness.root, 'series').hidden).toBe(false);
+    expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('1 : 0');
+    expect(byTestId<HTMLElement>(harness.root, 'series-round').textContent).toBe(
+      '第 2 局 / 三局两胜',
+    );
+    expect(byTestId<HTMLElement>(harness.root, 'series-status').textContent).toBe(
+      '你 1 : 0 对手',
+    );
+
+    harness.handle.destroy();
+  });
+
+  it('renders a 1 : 1 series in round 3', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const store = firstStore(harness);
+
+    store.push(
+      makeRoomViewState(
+        {
+          seq: 9,
+          state: 'playing',
+          matchId: MATCH_ID,
+          turnPlayerId: HOST_ID,
+          series: makeSeries({
+            round: 3,
+            wins: { [HOST_ID]: 1, [GUEST_ID]: 1 },
+            firstMoverId: HOST_ID,
+          }),
+        },
+        makeSnapshot(),
+      ),
+    );
+
+    expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('1 : 1');
+    expect(byTestId<HTMLElement>(harness.root, 'series-round').textContent).toBe(
+      '第 3 局 / 三局两胜',
+    );
+    expect(byTestId<HTMLElement>(harness.root, 'series-status').textContent).toBe(
+      '你 1 : 1 对手',
+    );
+
+    harness.handle.destroy();
+  });
+
+  it('shows the decided 2 : 1 series and swaps the rematch label', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+
+    pushFinished(harness, {
+      seq: 30,
+      series: makeSeries({
+        round: 3,
+        wins: { [HOST_ID]: 2, [GUEST_ID]: 1 },
+        firstMoverId: HOST_ID,
+        decided: true,
+        winnerId: HOST_ID,
+      }),
+      end: makeEnd({ seq: 30, winnerId: HOST_ID, loserId: GUEST_ID }),
+    });
+
+    expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('2 : 1');
+    const status = byTestId<HTMLElement>(harness.root, 'series-status').textContent ?? '';
+    expect(status).toContain('系列赛结束');
+    expect(status).toContain('你获胜');
+    expect(byTestId<HTMLButtonElement>(harness.root, 'rematch').textContent).toBe(
+      '再来一轮系列赛',
+    );
+
+    harness.handle.destroy();
+  });
+
+  it('requests the next round, then restores the label after a decline', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const transport = firstTransport(harness);
+    pushFinished(harness, { seq: 20, series: makeSeries() });
+
+    const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
+    expect(rematch.textContent).toBe('下一局');
+
+    click(harness.root, 'rematch');
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
+    expect(transport.sent.at(-1)).toMatchObject({
+      type: 'rematch',
+      roomId: ROOM_ID,
+      accept: true,
+    });
+
+    pushFinished(harness, { seq: 21, series: makeSeries(), stateReason: 'rematch-declined' });
+    expect(rematch.disabled).toBe(false);
+    expect(rematch.textContent).toBe('下一局');
+
+    harness.handle.destroy();
+  });
+
+  it('restores the rematch button when the series advances to a new round', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    pushFinished(harness, { seq: 20, series: makeSeries() });
+
+    const rematch = byTestId<HTMLButtonElement>(harness.root, 'rematch');
+    click(harness.root, 'rematch');
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('已申请下一局，等待对手');
+
+    // A later round can arrive while the room is still `finished`; the new
+    // match id/round is enough to treat the old vote as spent.
+    pushFinished(harness, {
+      seq: 22,
+      matchId: NEXT_MATCH_ID,
+      series: makeSeries({
+        round: 3,
+        wins: { [HOST_ID]: 1, [GUEST_ID]: 1 },
+        firstMoverId: HOST_ID,
+      }),
+    });
+
+    expect(rematch.disabled).toBe(false);
+    expect(rematch.textContent).toBe('下一局');
+    expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('1 : 1');
+
+    harness.handle.destroy();
+  });
+
+  it('falls back to 0 : 0 in round 1 for old messages without a series', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const store = firstStore(harness);
+
+    store.push(
+      makeRoomViewState(
+        { seq: 9, state: 'playing', matchId: MATCH_ID, turnPlayerId: HOST_ID },
+        makeSnapshot(),
+      ),
+    );
+
+    expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('0 : 0');
+    expect(byTestId<HTMLElement>(harness.root, 'series-round').textContent).toBe(
+      '第 1 局 / 三局两胜',
+    );
+    expect(byTestId<HTMLElement>(harness.root, 'series-status').textContent).toBe(
+      '你 0 : 0 对手',
+    );
+
+    pushFinished(harness, { seq: 20 });
+    expect(byTestId<HTMLButtonElement>(harness.root, 'rematch').textContent).toBe('下一局');
+
+    harness.handle.destroy();
+  });
+
+  it('restores the score and current round after a reconnect or refresh', () => {
+    const harness = mountHarness({ roomId: null });
+    createHost(harness);
+    const store = firstStore(harness);
+    const series = makeSeries({ round: 2 });
+
+    store.push(
+      Object.freeze({
+        ...makeRoomViewState(
+          { seq: 9, state: 'playing', matchId: MATCH_ID, turnPlayerId: HOST_ID, series },
+          makeSnapshot(),
+        ),
+        connection: 'reconnecting' as RoomConnectionStatus,
+      }),
+    );
+    expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('1 : 0');
+    expect(byTestId<HTMLElement>(harness.root, 'series-round').textContent).toBe(
+      '第 2 局 / 三局两胜',
+    );
+    harness.handle.destroy();
+
+    // A refresh mounts a fresh view; the room state still carries the series.
+    const remounted = mountHarness({ roomId: null });
+    createHost(remounted);
+    firstStore(remounted).push(
+      makeRoomViewState(
+        { seq: 10, state: 'playing', matchId: MATCH_ID, turnPlayerId: HOST_ID, series },
+        makeSnapshot(),
+      ),
+    );
+    expect(byTestId<HTMLElement>(remounted.root, 'series-score').textContent).toBe('1 : 0');
+    expect(byTestId<HTMLElement>(remounted.root, 'series-round').textContent).toBe(
+      '第 2 局 / 三局两胜',
+    );
+    remounted.handle.destroy();
   });
 });
 
@@ -1986,5 +2251,9 @@ describe('online room visibility rules', () => {
 
   it('hides custom fields with an author rule that beats the grid display', () => {
     expect(hidesHiddenElements(ROOM_VIEW_CSS, '.online-room__custom-fields')).toBe(true);
+  });
+
+  it('hides the inactive series block with an author rule that beats the grid display', () => {
+    expect(hidesHiddenElements(ROOM_VIEW_CSS, '.online-room__series')).toBe(true);
   });
 });
