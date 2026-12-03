@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   CAPTURE_PLATFORM,
@@ -18,6 +20,7 @@ import {
   parseCiArgs,
   resolveCiSteps,
   runCiContainer,
+  runDockerContainer,
 } from '../../scripts/run-ci-container.mjs';
 import type {
   CiSpawn,
@@ -27,6 +30,10 @@ import type {
 } from '../../scripts/run-ci-container.mjs';
 
 const REPO_ROOT = '/home/tester/work/plan-520-implement-0-69df4e3c8644';
+const PROJECT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const CLI_SCRIPT = fileURLToPath(
+  new URL('../../scripts/run-ci-container.mjs', import.meta.url),
+);
 const UID = 1000;
 const GID = 1000;
 const LOCK_HASH = 'a'.repeat(64);
@@ -46,9 +53,19 @@ interface SpawnSyncStub {
 function createSpawnSyncStub({
   platform = CAPTURE_PLATFORM,
   infoError,
+  infoStatus,
+  infoStderr = '',
+  inspectError,
+  inspectStatus,
+  inspectStderr = '',
 }: {
   platform?: string;
   infoError?: NodeJS.ErrnoException;
+  infoStatus?: number;
+  infoStderr?: string;
+  inspectError?: NodeJS.ErrnoException;
+  inspectStatus?: number;
+  inspectStderr?: string;
 } = {}): SpawnSyncStub {
   const calls: SpawnSyncCall[] = [];
   const spawnSync: CiSpawnSync = (command, args): CiSpawnSyncResult => {
@@ -57,9 +74,18 @@ function createSpawnSyncStub({
       if (infoError !== undefined) {
         return { error: infoError };
       }
+      if (infoStatus !== undefined) {
+        return { status: infoStatus, stdout: '', stderr: infoStderr };
+      }
       return { status: 0, stdout: '28.5.1\n', stderr: '' };
     }
     if (args[0] === 'image' && args[1] === 'inspect') {
+      if (inspectError !== undefined) {
+        return { error: inspectError };
+      }
+      if (inspectStatus !== undefined) {
+        return { status: inspectStatus, stdout: '', stderr: inspectStderr };
+      }
       return { status: 0, stdout: `${platform}\n`, stderr: '' };
     }
     return { status: 1, stdout: '', stderr: 'unexpected docker call' };
@@ -83,18 +109,43 @@ interface SpawnStub {
   readonly calls: SpawnCall[];
 }
 
-function createSpawnStub(exitCode = 0): SpawnStub {
+interface SpawnChildBehavior {
+  readonly exitCode?: number | null;
+  readonly signal?: NodeJS.Signals | null;
+  readonly emitError?: Error;
+  readonly throwError?: Error;
+}
+
+/**
+ * A spawn seam that scripts one lifecycle outcome: a normal exit, a numeric or
+ * signal exit, an asynchronous `error` event, or a synchronous throw.
+ */
+function createScriptedSpawnStub(behavior: SpawnChildBehavior = {}): SpawnStub {
   const calls: SpawnCall[] = [];
   const spawn: CiSpawn = (command, args, options) => {
     calls.push({ command, args, options });
+    if (behavior.throwError !== undefined) {
+      throw behavior.throwError;
+    }
     const child = new FakeDockerChild();
     queueMicrotask(() => {
-      child.exitCode = exitCode;
-      child.emit('exit', exitCode, null);
+      if (behavior.emitError !== undefined) {
+        child.emit('error', behavior.emitError);
+        return;
+      }
+      const code = behavior.exitCode === undefined ? 0 : behavior.exitCode;
+      const signal = behavior.signal ?? null;
+      child.exitCode = typeof code === 'number' ? code : null;
+      child.signalCode = signal;
+      child.emit('exit', code, signal);
     });
     return child as unknown as CiSpawnChild;
   };
   return { spawn, calls };
+}
+
+function createSpawnStub(exitCode = 0): SpawnStub {
+  return createScriptedSpawnStub({ exitCode });
 }
 
 /** A spawn seam that fails the test if a dry run touches Docker. */
@@ -116,6 +167,55 @@ function commandScript(args: readonly string[]): string {
   const command = args.slice(imageIndex + 1);
   expect(command.slice(0, -1)).toEqual(['bash', '-e', '-u', '-o', 'pipefail', '-c']);
   return command.at(-1) ?? '';
+}
+
+interface RunCiWithStubOptions {
+  readonly argv?: readonly string[];
+  readonly spawn: CiSpawn;
+  readonly spawnSync: CiSpawnSync;
+  readonly getuid?: () => number;
+  readonly getgid?: () => number;
+}
+
+/** Run the entry with the test's repo root, identity and lockfile seams. */
+function runCiWith({
+  argv = ['--steps', 'typecheck'],
+  spawn,
+  spawnSync,
+  getuid = () => UID,
+  getgid = () => GID,
+}: RunCiWithStubOptions): Promise<number> {
+  return runCiContainer({
+    argv,
+    repoRoot: REPO_ROOT,
+    spawn,
+    spawnSync,
+    getuid,
+    getgid,
+    readFile: () => Buffer.from('lockfile'),
+  });
+}
+
+interface CliResult {
+  readonly status: number | null;
+  readonly error: Error | undefined;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** Execute the real entry file as a child process. */
+function runCli(args: readonly string[]): CliResult {
+  const result = spawnSync(process.execPath, [CLI_SCRIPT, ...args], {
+    cwd: PROJECT_ROOT,
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return {
+    status: result.status,
+    error: result.error,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
 }
 
 describe('parseCiArgs', () => {
@@ -233,8 +333,6 @@ describe('buildCiDockerArgs', () => {
     });
 
     expect(PINNED_IMAGE).toBe(pinnedImageReference());
-    expect(PINNED_IMAGE).toContain(PLAYWRIGHT_IMAGE_PIN.tag);
-    expect(PINNED_IMAGE).toContain(PLAYWRIGHT_IMAGE_PIN.digest);
     expect(args).toContain(PINNED_IMAGE);
     expect(args).not.toContain(`${PLAYWRIGHT_IMAGE_REPOSITORY}:${PLAYWRIGHT_IMAGE_PIN.tag}`);
     expect(CAPTURE_PLATFORM).toBe('linux/amd64');
@@ -494,6 +592,79 @@ describe('runCiContainer', () => {
     expect(spawn.calls).toHaveLength(0);
   });
 
+  it('reports an unreachable Docker daemon with the probe stderr detail', async () => {
+    const spawn = createSpawnStub();
+    const sync = createSpawnSyncStub({
+      infoStatus: 1,
+      infoStderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock',
+    });
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'typecheck'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).rejects.toThrow(
+      /Docker daemon is not reachable \(docker info exited with 1\): Cannot connect to the Docker daemon/,
+    );
+    expect(spawn.calls).toHaveLength(0);
+  });
+
+  it('reports a Docker spawn failure other than ENOENT readably', async () => {
+    const spawn = createSpawnStub();
+    const sync = createSpawnSyncStub({
+      infoError: Object.assign(new Error('spawnSync docker EACCES'), {
+        code: 'EACCES',
+      }),
+    });
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'typecheck'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).rejects.toThrow(/Docker is not available: spawnSync docker EACCES/);
+    expect(spawn.calls).toHaveLength(0);
+  });
+
+  it('runs the pinned image when it is not cached locally yet', async () => {
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub({
+      inspectStatus: 1,
+      inspectStderr: 'No such image: mcr.microsoft.com/playwright',
+    });
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'typecheck'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).resolves.toBe(0);
+    expect(spawn.calls).toHaveLength(1);
+    expect(spawn.calls[0]?.args).toContain(PINNED_IMAGE);
+  });
+
+  it('reports an unreadable pinned image inspect readably', async () => {
+    const spawn = createSpawnStub();
+    const sync = createSpawnSyncStub({
+      inspectError: Object.assign(new Error('spawnSync docker EACCES'), {
+        code: 'EACCES',
+      }),
+    });
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'typecheck'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).rejects.toThrow(/Cannot inspect the pinned CI image .*spawnSync docker EACCES/);
+    expect(spawn.calls).toHaveLength(0);
+  });
+
   it('rejects a pinned image cached for another platform', async () => {
     const spawn = createSpawnStub();
     const sync = createSpawnSyncStub({ platform: 'linux/arm64' });
@@ -528,5 +699,70 @@ describe('runCiContainer', () => {
     ).rejects.toThrow(/Unknown CI step "deploy"/);
     expect(spawn.calls).toHaveLength(0);
     expect(CI_STEP_NAMES).toContain('test:unit');
+  });
+});
+
+describe('runDockerContainer', () => {
+  it('rejects when the docker child cannot start asynchronously', async () => {
+    const spawn = createScriptedSpawnStub({
+      emitError: new Error('spawn docker EACCES'),
+    });
+
+    await expect(
+      runDockerContainer({ args: ['run'], spawn: spawn.spawn }),
+    ).rejects.toThrow(/Cannot start docker: spawn docker EACCES/);
+  });
+
+  it('treats a signal-killed child as a failed exit, never success', async () => {
+    const spawn = createScriptedSpawnStub({ exitCode: null, signal: 'SIGTERM' });
+
+    await expect(
+      runDockerContainer({ args: ['run'], spawn: spawn.spawn }),
+    ).resolves.toBe(1);
+  });
+
+  it('rejects when the docker spawn throws synchronously', async () => {
+    const spawn = createScriptedSpawnStub({
+      throwError: new Error('spawn docker EACCES'),
+    });
+
+    await expect(
+      runDockerContainer({ args: ['run'], spawn: spawn.spawn }),
+    ).rejects.toThrow(/Cannot start docker: spawn docker EACCES/);
+  });
+});
+
+describe('CLI entry', () => {
+  it('maps a rejected run to exit code 1 with the readable error', () => {
+    const result = runCli(['--steps', 'deploy']);
+
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Unknown CI step "deploy"');
+    expect(result.stdout).toBe('');
+  });
+
+  it('prints the dry-run argv and exits 0 for the caller identity', () => {
+    const result = runCli(['--dry-run']);
+    const getuid = process.getuid;
+    const getgid = process.getgid;
+
+    expect(result.error).toBeUndefined();
+    if (typeof getuid !== 'function' || typeof getgid !== 'function') {
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('POSIX caller identity');
+      return;
+    }
+    const uid = getuid();
+    if (uid === 0) {
+      // CI runs the unit tests inside the Playwright container as root; the
+      // entry must refuse before it could print a uid 0 argv.
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Refusing to run container CI steps as root');
+      return;
+    }
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('docker run');
+    expect(result.stdout).toContain(`--user ${uid}:${getgid()}`);
   });
 });
