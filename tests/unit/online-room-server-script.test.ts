@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer as createNetServer, connect, type Server } from 'node:net';
 import { dirname, resolve } from 'node:path';
@@ -361,47 +361,210 @@ function hasLiveGroupMember(
   return sawUnknownMember;
 }
 
+/** One row of `ps -A -o pid=,stat=,pgid=`: pid, full state field and group id. */
+interface PsProcessRow {
+  readonly pid: number;
+  readonly stat: string;
+  readonly processGroup: number;
+}
+
+/**
+ * Parse one row of `ps -A -o pid=,stat=,pgid=` output.
+ *
+ * The `stat` field is kept whole because its first character is the process
+ * state (`Z` for a zombie). The `=` suffixes suppress the header and the three
+ * columns are whitespace separated, so a valid row has exactly three fields.
+ */
+function parsePsRow(line: string): PsProcessRow | null {
+  const fields = line.trim().split(/\s+/);
+  if (fields.length !== 3) {
+    return null;
+  }
+  const [rawPid, stat, rawProcessGroup] = fields;
+  if (rawPid === undefined || stat === undefined || rawProcessGroup === undefined) {
+    return null;
+  }
+  if (!/^\d+$/.test(rawPid) || !/^[A-Za-z][A-Za-z0-9+<>.-]*$/.test(stat)) {
+    return null;
+  }
+  if (!/^\d+$/.test(rawProcessGroup)) {
+    return null;
+  }
+  const pid = Number(rawPid);
+  const processGroup = Number(rawProcessGroup);
+  if (!Number.isSafeInteger(pid) || !Number.isSafeInteger(processGroup)) {
+    return null;
+  }
+  return { pid, stat, processGroup };
+}
+
+/** True for a `ps` state field whose process is a zombie (`Z`, `Z+`, ...). */
+function isZombieStat(stat: string): boolean {
+  return stat.startsWith('Z');
+}
+
+/**
+ * True when `ps` output lists a non-zombie member of `groupId`.
+ *
+ * Separated from command execution so the zombie filter can be tested with
+ * synthetic output on Linux CI. Empty or unparsable output leaves the group's
+ * state unknown, so the answer stays conservative (`true`) and `warn` receives
+ * a diagnostic instead of the group being silently treated as gone.
+ */
+function hasLivePsGroupMember(
+  groupId: number,
+  psOutput: string,
+  warn: (message: string) => void,
+): boolean {
+  const lines = psOutput.split('\n').filter((line) => line.trim() !== '');
+  if (lines.length === 0) {
+    warn(`ps returned no rows while checking process group ${groupId}; assuming it is still alive`);
+    return true;
+  }
+
+  let sawLiveMember = false;
+  let sawUnparsableRow = false;
+  for (const line of lines) {
+    const row = parsePsRow(line);
+    if (row === null) {
+      sawUnparsableRow = true;
+      continue;
+    }
+    if (row.processGroup === groupId && !isZombieStat(row.stat)) {
+      sawLiveMember = true;
+    }
+  }
+
+  if (sawUnparsableRow) {
+    warn(
+      `could not parse a ps row while checking process group ${groupId}; ` +
+        'assuming it is still alive',
+    );
+    return true;
+  }
+  return sawLiveMember;
+}
+
+/** What a `ps -A -o pid=,stat=,pgid=` invocation produced. */
+interface PsCommandResult {
+  readonly stdout: string;
+  readonly error: Error | undefined;
+  readonly status: number | null;
+  readonly signal: NodeJS.Signals | null;
+}
+
+/** Run the POSIX `ps` table used for the non-Linux group liveness check. */
+function runPsProcessTable(): PsCommandResult {
+  const result = spawnSync('ps', ['-A', '-o', 'pid=,stat=,pgid='], {
+    encoding: 'utf8',
+    timeout: 5_000,
+  });
+  return {
+    stdout: result.stdout ?? '',
+    error: result.error,
+    status: result.status,
+    signal: result.signal,
+  };
+}
+
+/**
+ * True while `ps` reports a live non-zombie member of `groupId`.
+ *
+ * A command failure, timeout or unusable output keeps the conservative answer
+ * (`true`) and emits a diagnostic warning so the failure is not read as a gone
+ * group. `runPs` is injectable so the failure paths are testable on any OS.
+ */
+function isProcessGroupAliveViaPs(
+  groupId: number,
+  runPs: () => PsCommandResult = runPsProcessTable,
+  warn: (message: string) => void = console.warn,
+): boolean {
+  const result = runPs();
+  if (result.error !== undefined) {
+    warn(
+      `ps failed while checking process group ${groupId}: ${result.error.message}; ` +
+        'assuming it is still alive',
+    );
+    return true;
+  }
+  if (result.signal !== null) {
+    warn(
+      `ps was killed by ${result.signal} while checking process group ${groupId}; ` +
+        'assuming it is still alive',
+    );
+    return true;
+  }
+  if (result.status !== 0) {
+    warn(
+      `ps exited with status ${String(result.status)} while checking process group ${groupId}; ` +
+        'assuming it is still alive',
+    );
+    return true;
+  }
+  return hasLivePsGroupMember(groupId, result.stdout, warn);
+}
+
+/** Platforms whose `ps` accepts the POSIX `-A -o pid=,stat=,pgid=` form. */
+function hasPosixPsTable(platform: NodeJS.Platform): boolean {
+  return (
+    platform === 'darwin' ||
+    platform === 'freebsd' ||
+    platform === 'openbsd' ||
+    platform === 'netbsd'
+  );
+}
+
 /**
  * True while the child's process group still has a live (non-zombie) member.
  *
  * `kill(-pgid, 0)` also succeeds for an unreaped zombie. In a CI container PID 1
  * does not always reap orphans, so the server killed by SIGTERM can linger as a
- * zombie and make that probe report a live group forever. On Linux, confirm
- * through `/proc` that at least one member is not in state `Z`; the check
- * mirrors `isProcessGroupAlive` in `scripts/install-playwright-ci.mjs`.
+ * zombie and make that probe report a live group forever.
+ *
+ * On Linux this mirrors the `/proc` check in `isProcessGroupAlive` in
+ * `scripts/install-playwright-ci.mjs`, which only runs on Linux CI. This test
+ * helper additionally handles darwin/BSD through `ps`, because the room-server
+ * tests also run locally on macOS. The wrapper is not used there, so the two
+ * implementations are no longer identical.
  */
 function isProcessGroupAlive(groupId: number): boolean {
   try {
     process.kill(-groupId, 0);
   } catch (error) {
     // ESRCH means the group is gone. EPERM means it still exists but we may not
-    // signal it, so fall through to the /proc check instead of guessing.
+    // signal it, so fall through to the platform-specific check instead of
+    // guessing.
     if ((error as NodeJS.ErrnoException).code !== 'EPERM') {
       return false;
     }
   }
 
-  if (process.platform !== 'linux') {
-    return true;
+  if (process.platform === 'linux') {
+    try {
+      return hasLiveGroupMember(
+        groupId,
+        () => readdirSync('/proc'),
+        (pid) => {
+          try {
+            return readFileSync(`/proc/${pid}/stat`, 'utf8');
+          } catch {
+            // The process exited between listing /proc and reading its stat.
+            return null;
+          }
+        },
+      );
+    } catch {
+      // If /proc is unreadable, keep the conservative kill(0) answer.
+      return true;
+    }
   }
 
-  try {
-    return hasLiveGroupMember(
-      groupId,
-      () => readdirSync('/proc'),
-      (pid) => {
-        try {
-          return readFileSync(`/proc/${pid}/stat`, 'utf8');
-        } catch {
-          // The process exited between listing /proc and reading its stat.
-          return null;
-        }
-      },
-    );
-  } catch {
-    // If /proc is unreadable, keep the conservative kill(0) answer.
-    return true;
+  if (hasPosixPsTable(process.platform)) {
+    return isProcessGroupAliveViaPs(groupId);
   }
+
+  // Windows has no POSIX process groups; keep the conservative kill(0) answer.
+  return true;
 }
 
 /** Resolve once no live (non-zombie) process remains in the child's group. */
@@ -579,6 +742,123 @@ describe('process group liveness parsing', () => {
     ).toBe(true);
   });
 });
+
+describe('process group liveness parsing through ps', () => {
+  /** Build one `ps -A -o pid=,stat=,pgid=` table row. */
+  function psRow(pid: number, stat: string, processGroup: number): string {
+    return `${pid} ${stat} ${processGroup}`;
+  }
+
+  function warningCollector(): { warn: (message: string) => void; warnings: string[] } {
+    const warnings: string[] = [];
+    return { warnings, warn: (message) => warnings.push(message) };
+  }
+
+  it('treats a group that only has zombie members as gone', () => {
+    const { warn, warnings } = warningCollector();
+    expect(
+      hasLivePsGroupMember(11, [psRow(11, 'Z', 11), psRow(12, 'Z+', 11)].join('\n'), warn),
+    ).toBe(false);
+    expect(warnings).toEqual([]);
+  });
+
+  it('reports a mixed group with a live member as alive', () => {
+    const { warn, warnings } = warningCollector();
+    expect(
+      hasLivePsGroupMember(21, [psRow(21, 'Z', 21), psRow(22, 'S+', 21)].join('\n'), warn),
+    ).toBe(true);
+    expect(warnings).toEqual([]);
+  });
+
+  it('ignores live processes in other groups', () => {
+    const { warn, warnings } = warningCollector();
+    expect(hasLivePsGroupMember(31, psRow(32, 'R', 99), warn)).toBe(false);
+    expect(warnings).toEqual([]);
+  });
+
+  it('stays conservative when ps returns no rows', () => {
+    const { warn, warnings } = warningCollector();
+    expect(hasLivePsGroupMember(41, '', warn)).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('41');
+  });
+
+  it('stays conservative when a ps row cannot be parsed', () => {
+    const { warn, warnings } = warningCollector();
+    // The valid row has no live member of group 42, but the malformed row
+    // leaves the table's completeness in doubt.
+    expect(
+      hasLivePsGroupMember(42, [psRow(43, 'S', 99), 'not a ps row'].join('\n'), warn),
+    ).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('42');
+  });
+
+  it('stays conservative when the ps command fails', () => {
+    const { warn, warnings } = warningCollector();
+    const failure = Object.assign(new Error('spawn ps EACCES'), { code: 'EACCES' });
+    expect(
+      isProcessGroupAliveViaPs(
+        51,
+        () => ({ stdout: '', error: failure, status: null, signal: null }),
+        warn,
+      ),
+    ).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('51');
+    expect(warnings[0]).toContain('EACCES');
+  });
+
+  it('stays conservative when the ps command times out', () => {
+    const { warn, warnings } = warningCollector();
+    const timeout = Object.assign(new Error('ps timed out'), { code: 'ETIMEDOUT' });
+    expect(
+      isProcessGroupAliveViaPs(
+        52,
+        () => ({ stdout: '', error: timeout, status: null, signal: null }),
+        warn,
+      ),
+    ).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('52');
+  });
+});
+
+const PS_TABLE_PLATFORMS: readonly NodeJS.Platform[] = [
+  'linux',
+  'darwin',
+  'freebsd',
+  'openbsd',
+  'netbsd',
+];
+
+it.skipIf(!PS_TABLE_PLATFORMS.includes(process.platform))(
+  'parses the real ps process table and sees this live process',
+  () => {
+    const result = runPsProcessTable();
+    expect(result.error).toBeUndefined();
+    expect(result.signal).toBeNull();
+    expect(result.status).toBe(0);
+
+    const lines = result.stdout.split('\n').filter((line) => line.trim() !== '');
+    expect(lines.length).toBeGreaterThan(0);
+
+    const rows = lines.map(parsePsRow);
+    expect(rows.filter((row) => row === null)).toEqual([]);
+    const ownRows = rows.filter(
+      (row): row is PsProcessRow => row !== null && row.pid === process.pid,
+    );
+    expect(ownRows).toHaveLength(1);
+    const ownRow = ownRows[0];
+    if (ownRow === undefined) {
+      throw new Error('ps output did not contain this process');
+    }
+
+    // This test runner is alive, so its own non-zombie row must keep the group
+    // alive; that also proves the command's output columns parse as expected.
+    expect(isProcessGroupAliveViaPs(ownRow.processGroup)).toBe(true);
+  },
+);
 
 describe.skipIf(process.platform === 'win32')('process group liveness probe', () => {
   it('reports a group with a live member as still alive', async () => {
