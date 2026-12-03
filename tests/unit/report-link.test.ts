@@ -236,6 +236,25 @@ describe('report link decoding errors', () => {
     ).toMatchObject({ ok: false, code: 'not-a-string' });
   });
 
+  it('rejects non-canonical base64url with non-zero unused pad bits', () => {
+    // "AB" carries the same data byte as the canonical two-character "AA", but
+    // sets the low four unused bits of the final character; "AAB" does the
+    // same for a three-character final quantum. Without the pad-bit masks both
+    // would decode successfully and only fail later on their payload.
+    expect(decodeReportLink('AB')).toMatchObject({
+      ok: false,
+      code: 'invalid-base64url',
+    });
+    expect(decodeReportLink('AAB')).toMatchObject({
+      ok: false,
+      code: 'invalid-base64url',
+    });
+
+    // The canonical spellings pass the base64url stage and fail on the text.
+    expect(decodeReportLink('AA')).toMatchObject({ ok: false, code: 'invalid-json' });
+    expect(decodeReportLink('AAA')).toMatchObject({ ok: false, code: 'invalid-json' });
+  });
+
   it('rejects truncated and tampered codes without throwing', () => {
     const valid = encodeReportLink(FIXTURE);
     for (const code of [

@@ -5,7 +5,13 @@ import {
   parseOnlineRoomHref,
 } from '../games/minesweeper/online/client/contracts';
 import { reportHref as sharedReportHref } from '../share/report-link';
-import { gameHref, onlineRoomHref, parseRoute, reportHref } from './router';
+import {
+  gameHref,
+  onlineRoomHref,
+  parseReportRoute,
+  parseRoute,
+  reportHref,
+} from './router';
 
 describe('parseRoute', () => {
   it('treats empty hashes as the hub', () => {
@@ -32,58 +38,11 @@ describe('parseRoute', () => {
     expect(gameHref('blank')).toBe('#/games/blank');
   });
 
-  it('parses the report deep link and ignores its query', () => {
+  it('leaves report deep links to parseReportRoute', () => {
     expect(parseRoute('#/report/snake/abc_123')).toEqual({
-      kind: 'report',
-      gameId: 'snake',
-      code: 'abc_123',
-    });
-    expect(parseRoute('#report/zhen-sha/xyz-9')).toEqual({
-      kind: 'report',
-      gameId: 'zhen-sha',
-      code: 'xyz-9',
-    });
-    expect(parseRoute('#/report/2048/code?from=share&utm=x')).toEqual({
-      kind: 'report',
-      gameId: '2048',
-      code: 'code',
-    });
-    expect(parseRoute('#/report/minesweeper/code/')).toEqual({
-      kind: 'report',
-      gameId: 'minesweeper',
-      code: 'code',
-    });
-  });
-
-  it('rejects report paths with a missing game, missing code or extra segment', () => {
-    expect(parseRoute('#/report')).toEqual({ kind: 'unknown', path: 'report' });
-    expect(parseRoute('#/report/snake')).toEqual({
       kind: 'unknown',
-      path: 'report/snake',
+      path: 'report/snake/abc_123',
     });
-    expect(parseRoute('#/report/snake/')).toEqual({
-      kind: 'unknown',
-      path: 'report/snake',
-    });
-    expect(parseRoute('#/report//code')).toEqual({
-      kind: 'unknown',
-      path: 'report//code',
-    });
-    expect(parseRoute('#/report/snake/code/extra')).toEqual({
-      kind: 'unknown',
-      path: 'report/snake/code/extra',
-    });
-    expect(parseRoute('#/report/Bad_Game/code')).toEqual({
-      kind: 'unknown',
-      path: 'report/Bad_Game/code',
-    });
-  });
-
-  it('builds the report href from the shared link helper', () => {
-    expect(reportHref('snake', 'abc_123')).toBe('#/report/snake/abc_123');
-    expect(reportHref('zhen-sha', 'xyz-9')).toBe(
-      sharedReportHref('zhen-sha', 'xyz-9'),
-    );
   });
 
   it('parses the online room entry without a room', () => {
@@ -181,5 +140,54 @@ describe('parseRoute', () => {
       expect(parseRoute(href)).toEqual({ kind: 'online', roomId });
       expect(parseOnlineRoomHref(href)).toEqual({ roomId });
     }
+  });
+});
+
+describe('parseReportRoute', () => {
+  it('parses the report deep link and ignores its query', () => {
+    expect(parseReportRoute('#/report/snake/abc_123')).toEqual({
+      kind: 'report',
+      gameId: 'snake',
+      code: 'abc_123',
+    });
+    expect(parseReportRoute('#report/zhen-sha/xyz-9')).toEqual({
+      kind: 'report',
+      gameId: 'zhen-sha',
+      code: 'xyz-9',
+    });
+    expect(parseReportRoute('#/report/2048/code?from=share&utm=x')).toEqual({
+      kind: 'report',
+      gameId: '2048',
+      code: 'code',
+    });
+    expect(parseReportRoute('#/report/minesweeper/code/')).toEqual({
+      kind: 'report',
+      gameId: 'minesweeper',
+      code: 'code',
+    });
+  });
+
+  it('rejects non-report paths and malformed report paths', () => {
+    expect(parseReportRoute('')).toBeNull();
+    expect(parseReportRoute('#/games/blank')).toBeNull();
+    expect(parseReportRoute('#/online/minesweeper')).toBeNull();
+    for (const hash of [
+      '#/report',
+      '#/report/',
+      '#/report/snake',
+      '#/report/snake/',
+      '#/report//code',
+      '#/report/snake/code/extra',
+      '#/report/Bad_Game/code',
+    ]) {
+      expect(parseReportRoute(hash)).toBeNull();
+    }
+  });
+
+  it('builds the report href from the shared link helper', () => {
+    expect(reportHref('snake', 'abc_123')).toBe('#/report/snake/abc_123');
+    expect(reportHref('zhen-sha', 'xyz-9')).toBe(
+      sharedReportHref('zhen-sha', 'xyz-9'),
+    );
   });
 });
