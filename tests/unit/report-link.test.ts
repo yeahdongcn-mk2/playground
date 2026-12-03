@@ -138,6 +138,26 @@ describe('report link encoding', () => {
     expect(decodeReportLink(code)).toEqual({ ok: true, card });
   });
 
+  it('accepts the accent widths declared by the report-card contract', () => {
+    // The contract allows #rgb, #rrggbb and #rrggbbaa. Every fixture uses a
+    // six-digit colour, so only these assertions fail if the decoder narrows
+    // HEX_COLOR to six digits and silently rejects valid short/long links.
+    for (const accent of ['#abc', '#aabbccdd']) {
+      const card: ReportCard = { ...FIXTURE, accent };
+      expect(decodeReportLink(encodeReportLink(card))).toEqual({ ok: true, card });
+    }
+  });
+
+  it('accepts a title exactly at the text length ceiling', () => {
+    // REPORT_LINK_MAX_TEXT_LENGTH is inclusive: the out-of-range test covers
+    // the rejected +1 case, so this one pins the accepted boundary itself.
+    const card: ReportCard = {
+      ...FIXTURE,
+      gameTitle: 'x'.repeat(REPORT_LINK_MAX_TEXT_LENGTH),
+    };
+    expect(decodeReportLink(encodeReportLink(card))).toEqual({ ok: true, card });
+  });
+
   it('produces the same code for the same input twice', () => {
     const first = encodeReportLink(FIXTURE);
     const second = encodeReportLink({
