@@ -71,11 +71,18 @@ describe('isCaptureScriptTarget', () => {
     }
   });
 
-  it('rejects a NUL byte instead of passing it to the filesystem', () => {
+  it('rejects a NUL byte before probing the filesystem', () => {
+    const probed: string[] = [];
+    const existsSync = (path: string): boolean => {
+      probed.push(path);
+      return true;
+    };
+
     expect(isCaptureScriptTarget('evidence/\0capture.mjs')).toBe(false);
-    expect(() => resolveCaptureScriptTarget('evidence/\0capture.mjs', { repoRoot })).toThrow(
-      /NUL byte/,
-    );
+    expect(() =>
+      resolveCaptureScriptTarget('evidence/\0capture.mjs', { repoRoot, existsSync }),
+    ).toThrow(/NUL byte/);
+    expect(probed).toEqual([]);
   });
 });
 

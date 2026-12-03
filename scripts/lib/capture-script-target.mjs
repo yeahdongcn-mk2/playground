@@ -106,8 +106,9 @@ function captureScriptTargetProblem(value) {
  * This is the cheap gate the container entry can use before touching the
  * filesystem. It accepts `./` prefixes and repeated `/`, and rejects absolute
  * paths, Windows drive letters, backslashes, URLs, empty values, non-`.mjs`
- * files and `..` segments. Existence and containment are checked by
- * {@link resolveCaptureScriptTarget}.
+ * files and `..` segments. Existence is checked by
+ * {@link resolveCaptureScriptTarget}; rejecting absolute paths and `..`
+ * segments keeps a resolved path inside the repository.
  *
  * @param {unknown} value
  * @returns {boolean}
