@@ -308,9 +308,11 @@ function cardFromPayload(payload: unknown): ReportLinkDecodeResult {
  * Only the seven summary fields are serialised. The result is deterministic for
  * the same input and contains no board, replay or high-score data.
  *
- * The card is expected to be valid (as produced by the report-summary
- * adapters). A malformed value is a programming error, so it throws
- * `TypeError` instead of silently producing a link that decoding would reject.
+ * The card must describe a real finished game. The report-summary placeholder
+ * (`gameId: 'unknown'`) is an error fallback, not a shareable result, so a
+ * caller must not encode it. Any malformed value is a programming error, so
+ * this function throws `TypeError` instead of silently producing a link that
+ * decoding would reject.
  */
 export function encodeReportLink(card: ReportCard): string {
   if (!isRecord(card)) {

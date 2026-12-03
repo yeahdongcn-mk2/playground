@@ -10,7 +10,10 @@ import {
   decodeReportLink,
   encodeReportLink,
 } from '../../src/share/report-link';
-import { REPORT_SUMMARY_GAME_IDS } from '../../src/share/report-summary';
+import {
+  REPORT_SUMMARY_GAME_IDS,
+  reportSummaryPlaceholder,
+} from '../../src/share/report-summary';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REPORT_LINK_SOURCE = join(ROOT, 'src', 'share', 'report-link.ts');
@@ -171,6 +174,9 @@ describe('report link encoding', () => {
       { ...FIXTURE, gameTitle: '   ' },
       { ...FIXTURE, gameTitle: 'x'.repeat(REPORT_LINK_MAX_TEXT_LENGTH + 1) },
       { ...FIXTURE, accent: 'red' },
+      // The report-summary fallback carries gameId 'unknown'; it is a recovery
+      // value, not a finished game, so it must never become a share link.
+      reportSummaryPlaceholder(),
     ];
 
     for (const card of cases) {
