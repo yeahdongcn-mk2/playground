@@ -56,7 +56,10 @@ const DEFAULT_PREVIEW_PORT = 4195;
 const ARGS = process.argv.slice(2);
 
 /** Always records one desktop DPR-1 and one mobile DPR-2 context. */
-function captureTargets(_args) {
+function captureTargets(args) {
+  // This evidence target always records one desktop and one mobile pass; it
+  // takes no target-changing flags, so the declaration is argv-independent.
+  void args;
   return [CAPTURE_TARGET_IDS.DESKTOP, CAPTURE_TARGET_IDS.MOBILE];
 }
 
@@ -159,7 +162,7 @@ async function stopServer(child) {
   });
 }
 
-async function loadScenario(page, url, state) {
+async function loadScenario(page, url, state, phase) {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForFunction(
     () => document.body.dataset.evidenceReady === 'true',
@@ -185,6 +188,36 @@ async function loadScenario(page, url, state) {
     throw new Error(
       `${state.id}: horizontal overflow (${metrics.scrollWidth} > ${metrics.clientWidth})`,
     );
+  }
+  const expectSeries = phase === 'after';
+  if (metrics.seriesVisible !== expectSeries) {
+    throw new Error(
+      `${state.id}: series block visible=${String(metrics.seriesVisible)}, expected ${String(expectSeries)} for ${phase}`,
+    );
+  }
+  if (phase === 'after') {
+    const rematch = await page.evaluate(() => {
+      const button = document.querySelector('[data-testid="rematch"]');
+      return button === null
+        ? null
+        : {
+            text: button.textContent ?? '',
+            disabled: button.hasAttribute('disabled'),
+          };
+    });
+    if (state.id === 'finished-2-1' && rematch?.text !== '再来一轮系列赛') {
+      throw new Error(
+        `${state.id}: expected the decided rematch label, got ${JSON.stringify(rematch)}`,
+      );
+    }
+    if (
+      state.pending &&
+      (rematch?.text !== '已申请下一局，等待对手' || !rematch.disabled)
+    ) {
+      throw new Error(
+        `${state.id}: expected the pending rematch state, got ${JSON.stringify(rematch)}`,
+      );
+    }
   }
   return metrics;
 }
@@ -221,7 +254,7 @@ async function capturePhase(browser, origin, phase) {
       for (const state of STATES) {
         const name = `${phase}-${state.id}${state.pending ? '-pending' : ''}-${viewport.kind}.png`;
         const url = harnessUrl(origin, state);
-        const metrics = await loadScenario(page, url, state);
+        const metrics = await loadScenario(page, url, state, phase);
         await captureScreenshot(page, name, {
           engine: ENGINE,
           fullPage: true,

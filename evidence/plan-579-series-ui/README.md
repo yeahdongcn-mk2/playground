@@ -8,7 +8,7 @@ Playwright 上下文、同一视口与主题，构造相同的房间状态。
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `dd80f3e7`（任务开始时 `origin/main`） | `79d39450`（本分支产品提交） |
+| 产品代码 | `dd80f3e7`（任务开始时 `origin/main`） | `beb1470e`（本分支产品提交） |
 | 场景 | 联机扫雷房间页（真实 `App` 外壳 + 生产 `mountOnlineRoom`） | 同左 |
 | 房间状态 | 进行中 1:0 / 进行中 1:1 / 结算 2:1 决胜 / 结算 1:0 点击 rematch 后 | 同左 |
 | 视口 | 1440×1000（DPR 1）；390×844（DPR 2） | 同左 |
@@ -37,7 +37,7 @@ Before/After 的差异只来自两棵树的 `src/` 产品代码；证据页、�
 | `playing-1-0` | 进行中，第 2 局 | 1 : 0，未决胜 |
 | `playing-1-1` | 进行中，第 3 局 | 1 : 1，未决胜 |
 | `finished-2-1` | 已结算，第 3 局 | 2 : 1，决胜，host 胜 |
-| `finished-1-0` + `rematch=pending` | 已结算，第 2 局 | 1 : 0，未决胜；加载后点击 rematch |
+| `finished-1-0` + `rematch=pending` | 已结算，第 1 局 | 1 : 0，未决胜；加载后点击 rematch |
 
 ## 截图
 
@@ -54,18 +54,18 @@ Before（`dd80f3e7`，无系列比分区块）：
 | `before-finished-2-1-mobile.png` | finished-2-1 | 390×844 / 780×1688 | 2 | `3a82f30aa8cb101108945350633ab35a6d011a72ac55264addc6489b42490811` |
 | `before-finished-1-0-pending-mobile.png` | finished-1-0（pending） | 390×844 / 780×1688 | 2 | `0115d4784c4287ed9db1e1162c2c1a19cc4b7ff3384136fc4157eb57c6f75ebf` |
 
-After（`79d39450`，系列比分区块与新的 rematch 文案）：
+After（`beb1470e`，系列比分区块与新的 rematch 文案）：
 
 | 文件 | 状态 | CSS 视口 / PNG 尺寸 | DPR | sha256 |
 | --- | --- | --- | --- | --- |
-| `after-playing-1-0-desktop.png` | playing-1-0 | 1440×1000 / 1440×2227 | 1 | `08d4526df10dee221083c916ee43c20059fd37f2045adf7e5c14d804eab701b5` |
-| `after-playing-1-1-desktop.png` | playing-1-1 | 1440×1000 / 1440×2227 | 1 | `9f3d1bb5904e7921ee562fa633cc6e5eb0d59af8c4f2cb063a69a4db37c474a2` |
-| `after-finished-2-1-desktop.png` | finished-2-1 | 1440×1000 / 1440×1000 | 1 | `24908f00104ce1bed317e69828ed4ab8a87a556725a0f09e0ea58ea714f1fad1` |
-| `after-finished-1-0-pending-desktop.png` | finished-1-0（pending） | 1440×1000 / 1440×1000 | 1 | `18fcf0c6c906fa097a5601c2ba92c97804b024c78819adae955f04104653d5cf` |
-| `after-playing-1-0-mobile.png` | playing-1-0 | 390×844 / 780×2708 | 2 | `4997b0e2925ef8734e0720b67ff383ab1484fc2098b43e9f7c674ace237351d2` |
-| `after-playing-1-1-mobile.png` | playing-1-1 | 390×844 / 780×2708 | 2 | `0af9998f280c2ba9b0bb0c5afbe2a9644add23f353d68ebe961a79ad6b364e14` |
-| `after-finished-2-1-mobile.png` | finished-2-1 | 390×844 / 780×1850 | 2 | `503f9a034164c6f403130b363e41d6c9321dcf3104c43fb4d095519bfce7af1a` |
-| `after-finished-1-0-pending-mobile.png` | finished-1-0（pending） | 390×844 / 780×1898 | 2 | `61f3e9e4fea91140414f0568fad2059eda475df1949c8f3be228d4bfb26cf74a` |
+| `after-playing-1-0-desktop.png` | playing-1-0 | 1440×1000 / 1440×2227 | 1 | `bced0675444606150494412999150884a1fb63a517060ddd74c2b24112c678b4` |
+| `after-playing-1-1-desktop.png` | playing-1-1 | 1440×1000 / 1440×2227 | 1 | `9414266690ef38493f14ba8c325c472f372b657bdb8272054ebdab857751f589` |
+| `after-finished-2-1-desktop.png` | finished-2-1 | 1440×1000 / 1440×1000 | 1 | `66f6fe62e4f5071f39b13a8833e1f745d3444327eb5467b9e1d37421fc570c14` |
+| `after-finished-1-0-pending-desktop.png` | finished-1-0（pending） | 1440×1000 / 1440×1000 | 1 | `31148e13fa96a2d6ed0d5e9474ae43588db4b56772fb5a34c75fb1ed39719cf3` |
+| `after-playing-1-0-mobile.png` | playing-1-0 | 390×844 / 780×2708 | 2 | `1b2176c6fd38dd0217e393aee1ad5407de55a39f18f9ead91c9543f266bc9e80` |
+| `after-playing-1-1-mobile.png` | playing-1-1 | 390×844 / 780×2708 | 2 | `a0ba4fbf9ca2789c32aa86d601678af5c906a1808690b31135793bd5c46f81d7` |
+| `after-finished-2-1-mobile.png` | finished-2-1 | 390×844 / 780×1850 | 2 | `8cc1a6bfbc88cfcf87a8434b50a04577c1d713b98f23f0cc26f3e853cb8cfeb8` |
+| `after-finished-1-0-pending-mobile.png` | finished-1-0（pending） | 390×844 / 780×1898 | 2 | `c9f767dece170542e66048701d7701928bf3128811989d597928ff2fbabd725a` |
 
 ### 关键 Before / After
 
@@ -94,7 +94,7 @@ After（`79d39450`，系列比分区块与新的 rematch 文案）：
 ## 实测与判别
 
 - After 的 1:0 与 1:1 两张桌面图像只在系列比分文本区域有差异：像素差分包围盒为
-  `(80, 230) – (264, 285)`，即 `series-score` / `series-round` / `series-status`
+  `(80, 230) – (200, 285)`，即 `series-score` / `series-round` / `series-status`
   所在的区块；其余像素一致。这说明两张图的差异来自系列赛数据，而不是随机抖动。
 - 每张截图采集前都断言 `document.documentElement.scrollWidth <= clientWidth`。
   16 张图全部通过，宽度记录见 [`capture-report.json`](capture-report.json)

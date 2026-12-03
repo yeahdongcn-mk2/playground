@@ -131,13 +131,16 @@ function seriesFor(
         ],
       };
     case 'finished-1-0':
+      // Round 1 has just finished: the series stays on round 1 until a
+      // rematch advances it, so this is the reachable state right after the
+      // first round (not a finished round 2 still at 1:0).
       return {
         bestOf: 3,
         winsRequired: 2,
         maxRounds: 3,
-        round: 2,
+        round: 1,
         wins: { [HOST_ID]: 1, [GUEST_ID]: 0 },
-        firstMoverId: GUEST_ID,
+        firstMoverId: HOST_ID,
         decided: false,
         winnerId: null,
         history: [round(1, 'series-match-1', HOST_ID, HOST_ID)],
@@ -212,6 +215,8 @@ function snapshot(scenario: Scenario): SnapshotMessage {
     roomId: ROOM_ID,
     matchId: scenario.matchId,
     seq: 9,
+    // Mid-round fixture: several moves already happened, so the current turn
+    // is not necessarily the round's first mover.
     turnPlayerId: HOST_ID,
     turnId: 3,
     seedHash: 'series-seed-hash',
