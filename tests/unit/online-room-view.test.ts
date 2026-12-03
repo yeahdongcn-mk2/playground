@@ -573,6 +573,11 @@ function byTestId<T extends Element>(root: ParentNode, testId: string): T {
   return element;
 }
 
+/** Assert the view renders exactly one node for a test id (no duplicated block). */
+function expectUniqueTestId(root: ParentNode, testId: string): void {
+  expect(root.querySelectorAll(`[data-testid="${testId}"]`)).toHaveLength(1);
+}
+
 function click(root: ParentNode, testId: string): void {
   byTestId<HTMLButtonElement>(root, testId).click();
 }
@@ -1823,6 +1828,7 @@ describe('online room series', () => {
     const store = firstStore(harness);
 
     expect(byTestId<HTMLElement>(harness.root, 'series').hidden).toBe(true);
+    expectUniqueTestId(harness.root, 'series');
 
     store.push(
       makeRoomViewState(
@@ -1838,6 +1844,10 @@ describe('online room series', () => {
     );
 
     expect(byTestId<HTMLElement>(harness.root, 'series').hidden).toBe(false);
+    expectUniqueTestId(harness.root, 'series');
+    expectUniqueTestId(harness.root, 'series-score');
+    expectUniqueTestId(harness.root, 'series-round');
+    expectUniqueTestId(harness.root, 'series-status');
     expect(byTestId<HTMLElement>(harness.root, 'series-score').textContent).toBe('1 : 0');
     expect(byTestId<HTMLElement>(harness.root, 'series-round').textContent).toBe(
       '第 2 局 / 三局两胜',

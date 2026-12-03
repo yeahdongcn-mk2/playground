@@ -54,7 +54,6 @@ const CAPTURE_SCRIPT_FILES = [
   'capture-breakout-screenshots.mjs',
   'capture-minesweeper-scores-screenshots.mjs',
   'capture-minesweeper-screenshots.mjs',
-  'plan-579-series-evidence.mjs',
 ] as const;
 
 /**
@@ -70,7 +69,6 @@ const DECLARED_PREVIEW_PORTS: Record<string, number> = {
   'capture-breakout-screenshots.mjs': 4185,
   'capture-minesweeper-screenshots.mjs': 4186,
   'capture-minesweeper-scores-screenshots.mjs': 4192,
-  'plan-579-series-evidence.mjs': 4195,
 };
 
 /** The expected default port of one repository-relative capture script path. */
@@ -581,7 +579,7 @@ describe('npm screenshot target declarations', () => {
 });
 
 describe('capture script declaration wiring', () => {
-  it('declares, prints early and asserts every target in all capture scripts', () => {
+  it('declares, prints early and asserts every target in all six scripts', () => {
     for (const file of CAPTURE_SCRIPT_FILES) {
       const source = readFileSync(join(ROOT, 'scripts', file), 'utf8');
 

@@ -54,7 +54,6 @@
     "screenshots:minesweeper:scores-before": "node scripts/capture-minesweeper-scores-screenshots.mjs --before",
     "screenshots:minesweeper:scores-clear": "npm run build && node scripts/capture-minesweeper-scores-screenshots.mjs --clear",
     "screenshots:minesweeper:scores-clear-before": "node scripts/capture-minesweeper-scores-screenshots.mjs --before --clear",
-    "screenshots:plan-579-series": "node scripts/plan-579-series-evidence.mjs",
     "screenshots:baseline": "node scripts/capture-baseline.mjs",
     "score": "node scripts/score.mjs",
     "lint": "oxlint --deny-warnings src tests scripts server && node scripts/check-boundaries.mjs",

@@ -14,8 +14,17 @@
  * explains. After is the working tree. Both are served by Vite dev and captured
  * with the same Playwright contexts, viewport, dark theme and scenarios.
  *
- * The script owns the two dev servers, so it is a single `screenshots:*` target
- * and can run through `npm run screenshots:container -- screenshots:plan-579-series`.
+ * The script owns the two dev servers, so one invocation records every state:
+ *
+ *   node evidence/plan-579-series-ui/capture-series.mjs
+ *
+ * It is intentionally kept inside the evidence directory instead of `scripts/`
+ * plus a `screenshots:*` package target: the ticket scope only covers the room
+ * view, its tests, the design doc and this evidence directory, and
+ * `tests/unit/capture-targets.test.ts` is shared with the other capture tasks.
+ * The committed PNGs were captured on the review branch with the script
+ * temporarily declared as that container target; the reproduction below runs
+ * the same script directly against the prepared baseline tree.
  */
 import { spawn } from 'node:child_process';
 import {
@@ -32,12 +41,12 @@ import { join, resolve } from 'node:path';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
-} from './lib/capture-env.mjs';
+} from '../../scripts/lib/capture-env.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
   printCaptureTargets,
-} from './lib/capture-targets.mjs';
+} from '../../scripts/lib/capture-targets.mjs';
 import {
   assertAllDeclaredCaptureTargets,
   captureScreenshot,
@@ -47,11 +56,11 @@ import {
   engineLabel,
   launchCaptureBrowser,
   parseCaptureEngine,
-} from './lib/capture-runtime.mjs';
-import { assertPortAvailable, parsePreviewPort } from './lib/preview-port.mjs';
-import { waitForPreviewServer } from './lib/preview-server.mjs';
+} from '../../scripts/lib/capture-runtime.mjs';
+import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
+import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 
-const SCRIPT_NAME = 'scripts/plan-579-series-evidence.mjs';
+const SCRIPT_NAME = 'evidence/plan-579-series-ui/capture-series.mjs';
 const DEFAULT_PREVIEW_PORT = 4195;
 const ARGS = process.argv.slice(2);
 

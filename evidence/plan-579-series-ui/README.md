@@ -107,14 +107,19 @@ After（`beb1470e`，系列比分区块与新的 rematch 文案）：
 
 ## 采集环境
 
-- 通过 `npm run screenshots:container -- screenshots:plan-579-series` 在固定容器内采集。
+- 本目录的 16 张图在 `65c6ef37` 上通过固定容器入口采集（`capture-report.json`
+  的 `imageDigest` 记录了镜像摘要）。按评审要求，本子任务不改 `package.json`
+  与共享的 `tests/unit/capture-targets.test.ts`，因此脚本最终放在本目录
+  （`capture-series.mjs`），当时的临时 `screenshots:plan-579-series` target 与
+  契约测试登记已撤销；脚本本身与采集逻辑未变。
 - 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`），Playwright `1.64.1`，Chromium `156.0.8078.80`，Node `26.13.0`。
 - 字体：`fonts-freefont-ttf` / `fonts-ipafont-gothic` / `fonts-liberation` /
   `fonts-noto-color-emoji` / `fonts-tlwg-loma-otf` / `fonts-unifont` /
   `fonts-wqy-zenhei`，与仓库固定捕获环境一致。
-- 容器采集留痕：`test-results/capture-container/screenshots-plan-579-series-*.log`
-  （未提交，复现时重新生成）。
+- 采集脚本依赖仓库根 `node_modules` 里的 `@playwright/test`；容器内运行时使用
+  镜像自带的同版本 Chromium。当时的容器留痕在
+  `test-results/capture-container/screenshots-plan-579-series-*.log`（未提交）。
 
 ## 复现
 
@@ -127,18 +132,18 @@ git archive dd80f3e7 | tar -x -C .plan/plan-579-before
 # 2) 复用依赖缓存，避免每个工作树重复安装
 npm run deps:worktree
 
-# 3) 走固定容器入口重新采集（脚本会把 harness 复制进 Before 树）
-npm run screenshots:container -- screenshots:plan-579-series
+# 3) 采集（脚本会把 harness 复制进 Before 树，并自己启动两棵树的 Vite dev server）
+node evidence/plan-579-series-ui/capture-series.mjs
 ```
 
-脚本 `scripts/plan-579-series-evidence.mjs` 自己启动两棵树的 Vite dev server
-（After 用 `PREVIEW_PORT`，默认 4195；Before 用其 +1），因此无需手工开服务器。
+脚本 `evidence/plan-579-series-ui/capture-series.mjs` 自己启动两棵树的 Vite dev
+server（After 用 `PREVIEW_PORT`，默认 4195；Before 用其 +1），因此无需手工开服务器。
 产物写回本目录，`capture-report.json` 与 PNG 会一起刷新。
 只跑声明打印可用：
 
 ```bash
-node scripts/plan-579-series-evidence.mjs --print-capture-targets
-# {"script":"scripts/plan-579-series-evidence.mjs","targets":["desktop","mobile"],"previewPort":4195}
+node evidence/plan-579-series-ui/capture-series.mjs --print-capture-targets
+# {"script":"evidence/plan-579-series-ui/capture-series.mjs","targets":["desktop","mobile"],"previewPort":4195}
 ```
 
 ## 声明边界
