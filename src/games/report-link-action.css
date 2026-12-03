@@ -1,0 +1,40 @@
+/*
+ * Shared "copy report link" action.
+ *
+ * The button keeps the global `.button` look; this file only adds the action
+ * layout, the 44px touch target and the read-only manual-copy field that
+ * appears when the Clipboard API is unavailable.
+ */
+
+.report-link-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-link-action__button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.report-link-action__fallback {
+  flex: 1 1 17rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: rgba(4, 7, 14, 0.75);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.report-link-action__fallback[hidden] {
+  display: none;
+}
