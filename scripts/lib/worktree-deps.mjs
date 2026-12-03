@@ -1,15 +1,28 @@
 /**
  * Shared dependency plan for generated worktrees (Issue #520).
  *
- * A generated worktree gets one shared `node_modules` per `package-lock.json`
- * hash instead of its own copy. The cache lives outside every worktree:
+ * A generated worktree shares one `node_modules` per `package-lock.json` hash
+ * instead of keeping its own copy. The cache lives outside every worktree:
  *
  *   <workRoot>/.node_modules-cache/<lockHash>/node_modules
  *
- * The worktree gets a `node_modules` symlink to that cache. `worktreeDepsPlan`
- * is the pure decision function: it only looks at the file system through
- * injected probes and returns what the install / link step should do next. It
- * does not create, remove or install anything.
+ * The worktree and the cache are joined in one of two shapes:
+ *
+ * - legacy symlink layout: `<worktree>/node_modules` is a symlink to the cache
+ *   directory;
+ * - hard-link tree layout: `scripts/worktree-deps.mjs` recursively hard-links
+ *   the cache's `node_modules` into a real directory (`linkSync` for files,
+ *   `mkdirSync` for directories, symlinks rebuilt) and records the lock hash
+ *   that built it in `node_modules/.worktree-deps.json`.
+ *
+ * `worktreeDepsPlan` only judges an empty slot or the legacy symlink layout. A
+ * real `node_modules` directory, including a marker hard-link tree, is always
+ * refused: recognising the worktree marker and the cache-ready marker belongs
+ * to the CLI layer that owns those files.
+ *
+ * `worktreeDepsPlan` is the pure decision function: it only looks at the file
+ * system through injected probes and returns what the install / link step
+ * should do next. It does not create, remove or install anything.
  *
  * Only a real generated worktree is accepted: its directory name ends in a
  * 12-character hex id and its `.git` is a worktree pointer file, not a full
@@ -77,10 +90,12 @@ function assertAbsoluteish(name, value) {
  * - `install-cache`: the per-lock-hash cache is missing; install dependencies
  *   into `cacheDir` first (the caller owns that install). Also returned when
  *   `nodeModulesPath` already links to the missing cache path.
- * - `link`: the cache exists and the worktree has no `node_modules`; symlink
- *   `nodeModulesPath` to `cacheDir`.
- * - `reuse`: `nodeModulesPath` already links to this hash's cache, and that
- *   cache directory really exists.
+ * - `link`: the cache exists and the worktree has no `node_modules`; point
+ *   `nodeModulesPath` at this hash's `cacheDir`. The CLI builds a recursive
+ *   hard-link tree there; older callers may create a symlink instead.
+ * - `reuse`: `nodeModulesPath` is already a legacy symlink to this hash's
+ *   cache, and that cache directory really exists. A hard-link tree generated
+ *   by the CLI is not reused here; the CLI recognises it by its marker.
  * - `refuse`: the layout is not one this contract may touch; `reason` names
  *   the exact condition. The caller must fall back to the old behaviour.
  *

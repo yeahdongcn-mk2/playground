@@ -1,7 +1,9 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -189,6 +191,38 @@ describe('worktreeDepsPlan refusal', () => {
 
     expect(plan.action).toBe('refuse');
     expect(plan.reason).toMatch(/already exists/);
+  });
+
+  it('refuses the CLI marker hard-link tree for the current lock hash', () => {
+    const workRoot = makeTempDir();
+    const repoRoot = makeWorktree(workRoot);
+    makeCache(workRoot);
+    const nodeModulesPath = join(repoRoot, 'node_modules');
+    mkdirSync(nodeModulesPath, { recursive: true });
+    const markerPath = join(nodeModulesPath, '.worktree-deps.json');
+    const marker = `${JSON.stringify({
+      generator: 'scripts/worktree-deps.mjs',
+      version: 1,
+      lockHash: LOCK_HASH,
+    })}\n`;
+    writeFileSync(markerPath, marker);
+    const linkedFilePath = join(nodeModulesPath, 'package.json');
+    writeFileSync(linkedFilePath, '{ "name": "hard-linked-cache" }\n');
+
+    const plan = worktreeDepsPlan({ repoRoot, workRoot, lockHash: LOCK_HASH });
+
+    // t1 must not read the marker: a real node_modules tree is refused even
+    // when the marker matches the current lock hash and the cache exists.
+    // Recognising the marker and its cache-ready sibling is the CLI's job.
+    expect(plan.action).toBe('refuse');
+    expect(plan.reason).toMatch(/already exists/);
+    expect(plan.nodeModulesPath).toBe(nodeModulesPath);
+    const stat = lstatSync(nodeModulesPath);
+    expect(stat.isDirectory()).toBe(true);
+    expect(stat.isSymbolicLink()).toBe(false);
+    expect(readFileSync(markerPath, 'utf8')).toBe(marker);
+    expect(readFileSync(linkedFilePath, 'utf8')).toBe('{ "name": "hard-linked-cache" }\n');
+    expect(existsSync(cachePath(workRoot))).toBe(true);
   });
 
   it('refuses a node_modules symlink for a different lock hash', () => {
