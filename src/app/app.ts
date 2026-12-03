@@ -176,6 +176,13 @@ export class App {
       return;
     }
 
+    if (route.kind === 'report') {
+      // The report page is wired by the deep-link task; keep a recoverable
+      // page instead of falling through to the single-player game route.
+      this.renderRouteError('战报深链尚未接入', '战报页面正在接入，请先返回大厅。', false);
+      return;
+    }
+
     const game = findGame(route.id);
     if (!game) {
       this.renderRouteError('没有找到这个游戏', `游戏 ${route.id} 尚未注册到大厅。`, true);

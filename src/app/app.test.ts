@@ -65,3 +65,19 @@ describe('App online route', () => {
     expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
   });
 });
+
+describe('App report route', () => {
+  it('renders a recoverable placeholder for a report deep link', async () => {
+    const { root } = await startAt('#/report/snake/abc_123');
+
+    expect(root.dataset.route).toBe('report');
+    expect(routeTitle(root)).toBe('战报深链尚未接入');
+    expect(document.title).toBe('战报深链尚未接入 · Playground Arcade');
+
+    const back = root.querySelector<HTMLAnchorElement>('#view .route-error-actions a');
+    expect(back?.getAttribute('href')).toBe('#/');
+    expect(back?.textContent).toBe('返回大厅');
+    // The placeholder is not retryable: it is not a load failure.
+    expect(root.querySelector('#view [data-action="retry"]')).toBeNull();
+  });
+});

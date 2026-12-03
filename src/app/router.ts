@@ -1,7 +1,13 @@
+// `reportHref` is the canonical builder for the report route; re-exporting the
+// share-module helper keeps the shell's navigation links and the link encoder
+// from drifting apart.
+export { reportHref } from '../share/report-link';
+
 export type Route =
   | { readonly kind: 'home' }
   | { readonly kind: 'game'; readonly id: string }
   | { readonly kind: 'online'; readonly roomId: string | null }
+  | { readonly kind: 'report'; readonly gameId: string; readonly code: string }
   | { readonly kind: 'unknown'; readonly path: string };
 
 /** Canonical online Minesweeper entry; mirrors the online client contract. */
@@ -9,6 +15,9 @@ const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
 
 /** Query parameter that carries the room id on the online entry. */
 const ONLINE_ROOM_QUERY_PARAM = 'room';
+
+/** A path segment that names a game, matching the existing `#/games/<id>` shape. */
+const REPORT_GAME_ID = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * Parse the tiny hash router used by the static shell.
@@ -21,6 +30,10 @@ const ONLINE_ROOM_QUERY_PARAM = 'room';
  * is decoded into `roomId` (an empty value means the create/join screen);
  * every other `#/online/*` path stays unknown so the online client keeps
  * ownership of its own routes instead of the shell guessing.
+ *
+ * `#/report/<game>/<code>` opens one read-only report card. The code is left
+ * verbatim for `decodeReportLink`; a missing game or code, an empty segment or
+ * any extra segment keeps the whole path unknown.
  */
 export function parseRoute(hash: string): Route {
   const raw = hash.startsWith('#') ? hash.slice(1) : hash;
@@ -33,6 +46,18 @@ export function parseRoute(hash: string): Route {
   }
   if (path === '' || path === 'home') {
     return { kind: 'home' };
+  }
+  if (path.startsWith('report/')) {
+    const rest = path.slice('report/'.length);
+    const separator = rest.indexOf('/');
+    if (separator > 0) {
+      const gameId = rest.slice(0, separator);
+      const code = rest.slice(separator + 1);
+      if (REPORT_GAME_ID.test(gameId) && code !== '' && !code.includes('/')) {
+        return { kind: 'report', gameId, code };
+      }
+    }
+    return { kind: 'unknown', path };
   }
   const match = /^games\/([a-z0-9][a-z0-9-]*)$/.exec(path);
   if (match?.[1]) {

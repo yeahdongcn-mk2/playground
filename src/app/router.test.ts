@@ -4,7 +4,8 @@ import {
   onlineRoomHref as clientOnlineRoomHref,
   parseOnlineRoomHref,
 } from '../games/minesweeper/online/client/contracts';
-import { gameHref, onlineRoomHref, parseRoute } from './router';
+import { reportHref as sharedReportHref } from '../share/report-link';
+import { gameHref, onlineRoomHref, parseRoute, reportHref } from './router';
 
 describe('parseRoute', () => {
   it('treats empty hashes as the hub', () => {
@@ -29,6 +30,60 @@ describe('parseRoute', () => {
 
   it('exposes the canonical game href', () => {
     expect(gameHref('blank')).toBe('#/games/blank');
+  });
+
+  it('parses the report deep link and ignores its query', () => {
+    expect(parseRoute('#/report/snake/abc_123')).toEqual({
+      kind: 'report',
+      gameId: 'snake',
+      code: 'abc_123',
+    });
+    expect(parseRoute('#report/zhen-sha/xyz-9')).toEqual({
+      kind: 'report',
+      gameId: 'zhen-sha',
+      code: 'xyz-9',
+    });
+    expect(parseRoute('#/report/2048/code?from=share&utm=x')).toEqual({
+      kind: 'report',
+      gameId: '2048',
+      code: 'code',
+    });
+    expect(parseRoute('#/report/minesweeper/code/')).toEqual({
+      kind: 'report',
+      gameId: 'minesweeper',
+      code: 'code',
+    });
+  });
+
+  it('rejects report paths with a missing game, missing code or extra segment', () => {
+    expect(parseRoute('#/report')).toEqual({ kind: 'unknown', path: 'report' });
+    expect(parseRoute('#/report/snake')).toEqual({
+      kind: 'unknown',
+      path: 'report/snake',
+    });
+    expect(parseRoute('#/report/snake/')).toEqual({
+      kind: 'unknown',
+      path: 'report/snake',
+    });
+    expect(parseRoute('#/report//code')).toEqual({
+      kind: 'unknown',
+      path: 'report//code',
+    });
+    expect(parseRoute('#/report/snake/code/extra')).toEqual({
+      kind: 'unknown',
+      path: 'report/snake/code/extra',
+    });
+    expect(parseRoute('#/report/Bad_Game/code')).toEqual({
+      kind: 'unknown',
+      path: 'report/Bad_Game/code',
+    });
+  });
+
+  it('builds the report href from the shared link helper', () => {
+    expect(reportHref('snake', 'abc_123')).toBe('#/report/snake/abc_123');
+    expect(reportHref('zhen-sha', 'xyz-9')).toBe(
+      sharedReportHref('zhen-sha', 'xyz-9'),
+    );
   });
 
   it('parses the online room entry without a room', () => {
