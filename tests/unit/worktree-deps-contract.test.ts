@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -127,6 +128,21 @@ describe('worktreeDepsPlan layout', () => {
     expect(plan.cacheDir).toBe(cacheDir);
     expect(plan.reason).toMatch(/already links/);
   });
+
+  it('asks for the cache install when node_modules links to a missing cache', () => {
+    const workRoot = makeTempDir();
+    const repoRoot = makeWorktree(workRoot);
+    const cacheDir = cachePath(workRoot);
+    symlinkSync(cacheDir, join(repoRoot, 'node_modules'), 'dir');
+
+    const plan = worktreeDepsPlan({ repoRoot, workRoot, lockHash: LOCK_HASH });
+
+    expect(existsSync(cacheDir)).toBe(false);
+    expect(plan.action).toBe('install-cache');
+    expect(plan.cacheDir).toBe(cacheDir);
+    expect(plan.nodeModulesPath).toBe(join(repoRoot, 'node_modules'));
+    expect(plan.reason).toMatch(/cache is missing/);
+  });
 });
 
 describe('worktreeDepsPlan refusal', () => {
@@ -200,6 +216,34 @@ describe('worktreeDepsPlan refusal', () => {
 
     expect(plan.action).toBe('refuse');
     expect(plan.reason).toMatch(/already exists/);
+  });
+
+  it('refuses a cache path that exists but is not a directory', () => {
+    const workRoot = makeTempDir();
+    const repoRoot = makeWorktree(workRoot);
+    const cacheDir = cachePath(workRoot);
+    mkdirSync(dirname(cacheDir), { recursive: true });
+    writeFileSync(cacheDir, 'not a directory\n');
+
+    const plan = worktreeDepsPlan({ repoRoot, workRoot, lockHash: LOCK_HASH });
+
+    expect(plan.action).toBe('refuse');
+    expect(plan.cacheDir).toBe(cacheDir);
+    expect(plan.reason).toMatch(/not a directory/);
+  });
+
+  it('refuses a node_modules link to a cache path that is not a directory', () => {
+    const workRoot = makeTempDir();
+    const repoRoot = makeWorktree(workRoot);
+    const cacheDir = cachePath(workRoot);
+    mkdirSync(dirname(cacheDir), { recursive: true });
+    writeFileSync(cacheDir, 'not a directory\n');
+    symlinkSync(cacheDir, join(repoRoot, 'node_modules'), 'dir');
+
+    const plan = worktreeDepsPlan({ repoRoot, workRoot, lockHash: LOCK_HASH });
+
+    expect(plan.action).toBe('refuse');
+    expect(plan.reason).toMatch(/not a directory/);
   });
 
   it('refuses a cache that would live inside the worktree', () => {

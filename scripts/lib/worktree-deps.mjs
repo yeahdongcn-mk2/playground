@@ -43,6 +43,26 @@ function refuse(cacheDir, nodeModulesPath, reason) {
   return { action: 'refuse', cacheDir, nodeModulesPath, reason };
 }
 
+/**
+ * Classify the per-hash cache path.
+ *
+ * `existsSync` is false both for a missing path and for a dangling symlink, so
+ * an unusable cache is never treated as installed. `lstatSync` avoids
+ * following a cache symlink: only a real directory is a usable cache.
+ */
+function inspectCacheDirectory(cacheDir, existsSyncProbe, lstatSyncProbe) {
+  if (!existsSyncProbe(cacheDir)) {
+    return { state: 'missing' };
+  }
+  let cacheStat;
+  try {
+    cacheStat = lstatSyncProbe(cacheDir);
+  } catch {
+    return { state: 'unreadable' };
+  }
+  return { state: cacheStat.isDirectory() ? 'directory' : 'not-directory' };
+}
+
 function assertAbsoluteish(name, value) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new TypeError(`worktreeDepsPlan needs a non-empty ${name} path.`);
@@ -55,10 +75,12 @@ function assertAbsoluteish(name, value) {
  * Returns `{ action, cacheDir, nodeModulesPath, reason }` where action is:
  *
  * - `install-cache`: the per-lock-hash cache is missing; install dependencies
- *   into `cacheDir` first (the caller owns that install).
+ *   into `cacheDir` first (the caller owns that install). Also returned when
+ *   `nodeModulesPath` already links to the missing cache path.
  * - `link`: the cache exists and the worktree has no `node_modules`; symlink
  *   `nodeModulesPath` to `cacheDir`.
- * - `reuse`: `nodeModulesPath` already links to this hash's cache.
+ * - `reuse`: `nodeModulesPath` already links to this hash's cache, and that
+ *   cache directory really exists.
  * - `refuse`: the layout is not one this contract may touch; `reason` names
  *   the exact condition. The caller must fall back to the old behaviour.
  *
@@ -134,8 +156,11 @@ export function worktreeDepsPlan({
     );
   }
 
+  const cache = inspectCacheDirectory(cacheDir, existsSync, lstatSync);
+
   // A dangling symlink is not reported by existsSync, but it still occupies
-  // node_modules and must be refused instead of overwritten.
+  // node_modules. It is reused only when it already points at this hash's
+  // cache; any other link is refused instead of overwritten.
   let nodeModulesStat = null;
   try {
     nodeModulesStat = lstatSync(nodeModulesPath);
@@ -159,6 +184,26 @@ export function worktreeDepsPlan({
       );
     }
     if (target === resolve(cacheDir)) {
+      if (cache.state === 'missing') {
+        return {
+          action: 'install-cache',
+          cacheDir,
+          nodeModulesPath,
+          reason:
+            `The worktree already links node_modules to the cache for lock hash ` +
+            `${lockHash}, but the cache is missing; install dependencies into it first.`,
+        };
+      }
+      if (cache.state === 'unreadable') {
+        return refuse(cacheDir, nodeModulesPath, `Cannot inspect ${cacheDir}.`);
+      }
+      if (cache.state === 'not-directory') {
+        return refuse(
+          cacheDir,
+          nodeModulesPath,
+          `Cache path ${cacheDir} exists but is not a directory.`,
+        );
+      }
       return {
         action: 'reuse',
         cacheDir,
@@ -174,20 +219,17 @@ export function worktreeDepsPlan({
     );
   }
 
-  if (existsSync(cacheDir)) {
-    let cacheStat;
-    try {
-      cacheStat = lstatSync(cacheDir);
-    } catch {
-      return refuse(cacheDir, nodeModulesPath, `Cannot inspect ${cacheDir}.`);
-    }
-    if (!cacheStat.isDirectory()) {
-      return refuse(
-        cacheDir,
-        nodeModulesPath,
-        `Cache path ${cacheDir} exists but is not a directory.`,
-      );
-    }
+  if (cache.state === 'unreadable') {
+    return refuse(cacheDir, nodeModulesPath, `Cannot inspect ${cacheDir}.`);
+  }
+  if (cache.state === 'not-directory') {
+    return refuse(
+      cacheDir,
+      nodeModulesPath,
+      `Cache path ${cacheDir} exists but is not a directory.`,
+    );
+  }
+  if (cache.state === 'directory') {
     return {
       action: 'link',
       cacheDir,
