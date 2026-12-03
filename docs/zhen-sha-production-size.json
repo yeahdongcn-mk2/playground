@@ -35,6 +35,10 @@
       "lines": 180
     },
     {
+      "file": "report.ts",
+      "lines": 86
+    },
+    {
       "file": "settlement.ts",
       "lines": 518
     },
@@ -51,5 +55,5 @@
       "lines": 865
     }
   ],
-  "total": 4100
+  "total": 4186
 }
