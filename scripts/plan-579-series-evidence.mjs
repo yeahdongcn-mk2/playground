@@ -21,8 +21,11 @@ import { spawn } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
+  readlinkSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -109,8 +112,22 @@ function prepareBeforeRoot(beforeRoot) {
     copyFileSync(join(REPO_ROOT, EVIDENCE_DIR, file), join(beforeEvidence, file));
   }
   const link = join(beforeRoot, 'node_modules');
-  if (!existsSync(link)) {
-    symlinkSync(join(REPO_ROOT, 'node_modules'), link, 'dir');
+  const target = join(REPO_ROOT, 'node_modules');
+  let current = null;
+  try {
+    const stats = lstatSync(link);
+    current = stats.isSymbolicLink() ? readlinkSync(link) : null;
+    if (!stats.isSymbolicLink()) {
+      return;
+    }
+  } catch {
+    current = null;
+  }
+  if (current !== target) {
+    if (current !== null) {
+      unlinkSync(link);
+    }
+    symlinkSync(target, link, 'dir');
   }
 }
 
