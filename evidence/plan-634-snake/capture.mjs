@@ -116,7 +116,15 @@ function checkBox(label, box, viewport, minimum = 0) {
   }
 }
 
-async function captureViewport(browser, options, viewport) {
+function screenshotPaths(options, viewport) {
+  const screenshot = resolve(
+    options.outDir,
+    `${options.mode}-${viewport.name}.png`,
+  );
+  return { screenshot, temporaryScreenshot: `${screenshot}.tmp` };
+}
+
+async function captureViewport(browser, options, viewport, paths) {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: 1,
@@ -185,13 +193,9 @@ async function captureViewport(browser, options, viewport) {
     }
   }
 
-  const screenshot = resolve(
-    options.outDir,
-    `${options.mode}-${viewport.name}.png`,
-  );
+  const { screenshot, temporaryScreenshot } = paths;
   // Capture into a temporary file: the committed PNGs must stay untouched when
   // any check below fails, so a bad build cannot overwrite valid evidence.
-  const temporaryScreenshot = `${screenshot}.tmp`;
   // The `.tmp` suffix defeats extension-based type detection, so name the
   // format explicitly.
   await page.screenshot({ path: temporaryScreenshot, type: 'png' });
@@ -255,13 +259,19 @@ mkdirSync(options.outDir, { recursive: true });
 
 const browser = await chromium.launch();
 const captures = [];
+// Track every temporary file this run may create, including the in-flight
+// viewport: a capture that throws after `page.screenshot` never reaches
+// `captures`, but its `.tmp` still has to be removed.
+const temporaryScreenshots = [];
 try {
   for (const viewport of VIEWPORTS) {
-    captures.push(await captureViewport(browser, options, viewport));
+    const paths = screenshotPaths(options, viewport);
+    temporaryScreenshots.push(paths.temporaryScreenshot);
+    captures.push(await captureViewport(browser, options, viewport, paths));
   }
 } catch (error) {
-  for (const capture of captures) {
-    rmSync(capture.temporaryScreenshot, { force: true });
+  for (const temporaryScreenshot of temporaryScreenshots) {
+    rmSync(temporaryScreenshot, { force: true });
   }
   throw error;
 } finally {
