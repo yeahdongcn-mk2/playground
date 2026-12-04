@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -9,6 +9,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGE_PATH = join(ROOT, 'package.json');
 const OXLINT_BIN = join(ROOT, 'node_modules', 'oxlint', 'bin', 'oxlint');
 const BOUNDARY_CHECK = 'node scripts/check-boundaries.mjs';
+const EVIDENCE_DIR = join(ROOT, 'evidence');
 
 interface PackageJson {
   scripts?: Record<string, string>;
@@ -31,9 +32,12 @@ function oxlintFlags(): string[] {
   return oxlintArgs().filter((argument) => argument.startsWith('-'));
 }
 
-/** Run oxlint on one fixture with the real switches from the lint command. */
-function runOxlintOnFixture(fixture: string): { status: number | null; output: string } {
-  const result = spawnSync(process.execPath, [OXLINT_BIN, ...oxlintFlags(), fixture], {
+/**
+ * Run the oxlint step of `npm run lint` with its real arguments, so a fixture
+ * is only caught when its directory is actually one of the configured targets.
+ */
+function runOxlintOnRealTargets(): { status: number | null; output: string } {
+  const result = spawnSync(process.execPath, [OXLINT_BIN, ...oxlintArgs()], {
     cwd: ROOT,
     encoding: 'utf8',
   });
@@ -64,14 +68,6 @@ describe('lint coverage contract', () => {
     expect(oxlintArgs()).toContain('--deny-warnings');
   });
 
-  it('keeps the evidence directory inside the real oxlint targets', () => {
-    // Issue #690: the capture scripts under evidence/ were outside every static
-    // check, so an unused variable went unnoticed and a syntax error only
-    // surfaced when the container executed the script.
-    expect(oxlintArgs()).toContain('evidence');
-    expect(statSync(join(ROOT, 'evidence')).isDirectory()).toBe(true);
-  });
-
   it('exits non-zero for a warning-producing fixture under the real oxlint flags', () => {
     const dir = mkdtempSync(join(tmpdir(), 'lint-deny-warnings-'));
     try {
@@ -94,34 +90,32 @@ describe('lint coverage contract', () => {
     }
   });
 
-  it('fails and names an evidence-style fixture that declares an unused variable', () => {
+  it('fails and names an evidence capture script with an unused variable', () => {
     // Same shape as an evidence capture script: a top-level unused function is
     // what `no-unused-vars` reported for evidence/plan-665-report-states/.
-    const dir = mkdtempSync(join(tmpdir(), 'lint-evidence-unused-'));
+    const fixture = join(EVIDENCE_DIR, `lint-coverage-unused-${process.pid}.mjs`);
     try {
-      const fixture = join(dir, 'unused-variable.mjs');
       writeFileSync(fixture, 'function sleep(milliseconds) {}\n');
-      const { status, output } = runOxlintOnFixture(fixture);
+      const { status, output } = runOxlintOnRealTargets();
 
       expect(status, output).toBeGreaterThan(0);
       expect(output).toContain('no-unused-vars');
-      expect(output).toContain('unused-variable.mjs');
+      expect(output).toContain(relative(ROOT, fixture));
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(fixture, { force: true });
     }
   });
 
-  it('fails and names an evidence-style fixture that does not parse', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'lint-evidence-syntax-'));
+  it('fails and names an evidence capture script that does not parse', () => {
+    const fixture = join(EVIDENCE_DIR, `lint-coverage-syntax-${process.pid}.mjs`);
     try {
-      const fixture = join(dir, 'syntax-error.mjs');
       writeFileSync(fixture, 'export const broken = ;\n');
-      const { status, output } = runOxlintOnFixture(fixture);
+      const { status, output } = runOxlintOnRealTargets();
 
       expect(status, output).toBeGreaterThan(0);
-      expect(output).toContain('syntax-error.mjs');
+      expect(output).toContain(relative(ROOT, fixture));
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(fixture, { force: true });
     }
   });
 
