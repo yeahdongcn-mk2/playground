@@ -7,20 +7,30 @@ import { describe, expect, it } from 'vitest';
  * The generic "没有找到这个页面" error renders the raw unknown hash inside
  * `.route-error > p`, so a deliberately long, unbroken hash used to widen the
  * document (scrollWidth 19692 at 1440px, 19680 at 320px in the issue).
- * `overflow-wrap: anywhere` lets that message wrap, and unlike `break-word` it
- * also shrinks the paragraph's min-content width inside the grid container, so
- * no extra `min-width: 0` is required.
+ *
+ * Only values that shrink the paragraph's min-content width count as a fix:
+ * `overflow-wrap: anywhere` and `word-break: break-all`. `overflow-wrap:
+ * break-word` / `word-wrap: break-word` wrap the visible text but leave the
+ * min-content width untouched, so the grid track still widens to the whole
+ * unbroken token (measured in the PR #673 review: 19680/19692 again). This
+ * guard therefore rejects every `break-word` value, including the deprecated
+ * `word-break: break-word`, whose min-content behaviour this guard does not
+ * rely on.
+ *
+ * Browsers apply the last declaration of a property, and a later
+ * `.route-error > p` rule overrides an earlier one, so the guard checks the
+ * value that actually wins instead of the first match in the file.
  *
  * The browser-level 320×640 / 1440×1000 layout check stays in the e2e/capture
  * layers; this cheap CSS-rule guard keeps the contract from regressing.
  */
 const APP_CSS = readFileSync(new URL('../../src/styles/app.css', import.meta.url), 'utf8');
 
-/** Any of these declarations makes arbitrary long words wrap. */
+/** Values that shrink an unbroken token's min-content width. */
 const WRAP_DECLARATIONS: Readonly<Record<string, readonly string[]>> = {
-  'overflow-wrap': ['anywhere', 'break-word'],
-  'word-wrap': ['break-word'],
-  'word-break': ['break-word', 'break-all'],
+  'overflow-wrap': ['anywhere'],
+  'word-wrap': ['anywhere'],
+  'word-break': ['break-all'],
 };
 
 /** The declaration bodies of every rule whose selector is exactly `selector`. */
@@ -39,19 +49,57 @@ function declarations(body: string): Array<{ property: string; value: string }> 
     .filter((entry) => entry !== '')
     .map((entry) => {
       const colon = entry.indexOf(':');
-      return colon === -1
-        ? { property: entry, value: '' }
-        : { property: entry.slice(0, colon).trim(), value: entry.slice(colon + 1).trim() };
+      if (colon === -1) return { property: entry, value: '' };
+      return {
+        property: entry.slice(0, colon).trim().toLowerCase(),
+        value: entry
+          .slice(colon + 1)
+          .replace(/!\s*important\s*$/i, '')
+          .trim()
+          .toLowerCase(),
+      };
     });
 }
 
-/** The first wrapping declaration in a rule body, if any. */
+/** The value each property ends up with inside one rule body (later wins). */
+function finalValues(body: string): Map<string, string> {
+  const values = new Map<string, string>();
+  for (const { property, value } of declarations(body)) {
+    values.set(property, value);
+  }
+  return values;
+}
+
+/** The wrapping declarations that actually apply to the given final values. */
+function wrappingDeclarations(
+  values: ReadonlyMap<string, string>,
+): Array<{ property: string; value: string }> {
+  return [...values]
+    .filter(([property, value]) => (WRAP_DECLARATIONS[property] ?? []).includes(value))
+    .map(([property, value]) => ({ property, value }));
+}
+
+/** The wrapping declaration that survives the in-rule cascade, if any. */
 function wrappingDeclaration(
   body: string,
 ): { property: string; value: string } | undefined {
-  return declarations(body).find(({ property, value }) =>
-    (WRAP_DECLARATIONS[property] ?? []).includes(value),
-  );
+  return wrappingDeclarations(finalValues(body))[0];
+}
+
+/**
+ * The wrapping declarations in effect after every matching rule, in source
+ * order, so a later rule that overrides a property is honoured.
+ */
+function effectiveWrappingDeclarations(
+  bodies: readonly string[],
+): Array<{ property: string; value: string }> {
+  const values = new Map<string, string>();
+  for (const body of bodies) {
+    for (const [property, value] of finalValues(body)) {
+      values.set(property, value);
+    }
+  }
+  return wrappingDeclarations(values);
 }
 
 describe('route error wrapping contract', () => {
@@ -60,9 +108,9 @@ describe('route error wrapping contract', () => {
 
     expect(bodies.length, 'app.css must keep a `.route-error > p` rule').toBeGreaterThan(0);
     expect(
-      bodies.some((body) => wrappingDeclaration(body) !== undefined),
-      '`.route-error > p` must declare overflow-wrap: anywhere (or an equivalent wrap rule)',
-    ).toBe(true);
+      effectiveWrappingDeclarations(bodies),
+      '`.route-error > p` must end up with overflow-wrap: anywhere (or word-break: break-all)',
+    ).not.toHaveLength(0);
   });
 
   it('does not re-establish a single unbreakable line in the route error blocks', () => {
@@ -90,9 +138,42 @@ describe('route error wrapping contract', () => {
       }
     }
   });
+});
 
-  it('fails to recognize the wrapping declaration when it is missing', () => {
-    // The pre-fix rule body from Issue #662: colour only, no wrapping.
-    expect(wrappingDeclaration('color: var(--muted);')).toBeUndefined();
+describe('wrapping declaration detection', () => {
+  it.each([
+    'overflow-wrap: anywhere;',
+    'word-wrap: anywhere;',
+    'word-break: break-all;',
+    'color: var(--muted); overflow-wrap: anywhere;',
+    'overflow-wrap: break-word; overflow-wrap: anywhere;',
+    'overflow-wrap: ANYWHERE !important;',
+  ])('accepts a declaration that shrinks min-content width: %s', (body) => {
+    expect(wrappingDeclaration(body)).toBeDefined();
+  });
+
+  it.each([
+    'color: var(--muted);',
+    'overflow-wrap: normal;',
+    'overflow-wrap: break-word;',
+    'word-wrap: break-word;',
+    'word-break: break-word;',
+    'overflow-wrap: anywhere; overflow-wrap: normal;',
+    'word-wrap: anywhere; word-wrap: normal;',
+    'word-break: break-all; word-break: normal;',
+  ])('rejects a declaration that leaves min-content width intact: %s', (body) => {
+    expect(wrappingDeclaration(body)).toBeUndefined();
+  });
+
+  it('honours a later rule overriding an earlier wrapping declaration', () => {
+    expect(
+      effectiveWrappingDeclarations(['overflow-wrap: anywhere;', 'overflow-wrap: normal;']),
+    ).toHaveLength(0);
+  });
+
+  it('keeps a wrapping declaration contributed by a later rule', () => {
+    expect(
+      effectiveWrappingDeclarations(['color: var(--muted);', 'overflow-wrap: anywhere;']),
+    ).toHaveLength(1);
   });
 });
