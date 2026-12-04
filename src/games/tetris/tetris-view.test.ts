@@ -285,6 +285,34 @@ describe('tetris report save action', () => {
     expect(secondLabel).not.toBe(firstLabel);
   });
 
+  it('rebuilds the settlement when a full board ends again immediately after 再来一局', async () => {
+    const view = await mountView(fullBoardHash());
+    const firstButton = saveButtons(view.root)[0]!;
+    const firstLabel = vi.mocked(toReportSummary).mock.calls[0]![2];
+    expect(firstButton).toBeDefined();
+
+    vi.setSystemTime(new Date('2026-12-04T02:39:00.000Z'));
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="overlay"] [data-action="primary"]')!
+      .click();
+
+    // The full debug board tops out again on the first spawn, so this restart
+    // stays in `gameover` and the generic "left gameover" cleanup never runs.
+    // Only the pre-restart clear can replace the old button and summary here.
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    expect(game.dataset.status).toBe('gameover');
+    const buttons = saveButtons(view.root);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).not.toBe(firstButton);
+    expect(firstButton.isConnected).toBe(false);
+    expect(toReportSummary).toHaveBeenCalledTimes(2);
+    const secondLabel = vi.mocked(toReportSummary).mock.calls[1]![2];
+    expect(secondLabel).toBe(
+      formatReportTimeLabel(new Date('2026-12-04T02:39:00.000Z')),
+    );
+    expect(secondLabel).not.toBe(firstLabel);
+  });
+
   it('keeps focusing 再来一局 when the round ends', async () => {
     const view = await mountView(READY_HASH);
     playUntilGameOver(view);

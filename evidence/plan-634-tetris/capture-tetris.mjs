@@ -22,11 +22,15 @@
  * - the After button boxes are under 44px or leave the first screen;
  * - the page scrolls horizontally at either viewport.
  *
+ * Every PNG is first written to a temporary path and renamed to its committed
+ * name only after all assertions pass, so a failing run on a bad build leaves
+ * the existing evidence untouched.
+ *
  * The printed JSON is the operator record used by README.md (PNG dims, sha256,
  * button boxes and scroll widths); the PNGs are the committed evidence.
  */
 import { createHash } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 
@@ -136,14 +140,25 @@ async function capture(browser, baseUrl, mode, viewport) {
     baseUrl,
     viewport,
   );
+  let tempPath = null;
   try {
     const metrics = await readMetrics(page);
     const name = `${mode}-tetris-gameover-${viewport.label}.png`;
     const path = join(outputDir, name);
-    await page.screenshot({ path, fullPage: false, animations: 'disabled' });
-    const bytes = await readFile(path);
+    // Stage the capture under a temporary name; the caller renames it to
+    // `path` only after every assertion passed.
+    tempPath = `${path}.tmp`;
+    await page.screenshot({
+      path: tempPath,
+      type: 'png',
+      fullPage: false,
+      animations: 'disabled',
+    });
+    const bytes = await readFile(tempPath);
     return {
       name,
+      path,
+      tempPath,
       baseUrl,
       pageErrors,
       metrics,
@@ -154,6 +169,11 @@ async function capture(browser, baseUrl, mode, viewport) {
         height: bytes.readUInt32BE(20),
       },
     };
+  } catch (error) {
+    if (tempPath !== null) {
+      await unlink(tempPath).catch(() => {});
+    }
+    throw error;
   } finally {
     await context.close();
   }
@@ -242,15 +262,24 @@ function assertAfter(state, viewport) {
 
 const browser = await chromium.launch();
 const results = {};
+const pending = new Set();
+const publish = [];
 try {
   for (const viewport of VIEWPORTS) {
     const before = await capture(browser, args.before, 'before', viewport);
+    pending.add(before.tempPath);
     assertCommon(before, viewport);
     assertBefore(before);
 
     const after = await capture(browser, args.after, 'after', viewport);
+    pending.add(after.tempPath);
     assertCommon(after, viewport);
     assertAfter(after, viewport);
+
+    publish.push(
+      [before.tempPath, before.path],
+      [after.tempPath, after.path],
+    );
 
     results[viewport.label] = {
       viewport,
@@ -274,8 +303,18 @@ try {
       },
     };
   }
+
+  // Publish only after every viewport passed, so a failing run never replaces
+  // the committed evidence with screenshots from a bad build.
+  for (const [from, to] of publish) {
+    await rename(from, to);
+    pending.delete(from);
+  }
 } finally {
   await browser.close();
+  for (const tempPath of pending) {
+    await unlink(tempPath).catch(() => {});
+  }
 }
 
 process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);

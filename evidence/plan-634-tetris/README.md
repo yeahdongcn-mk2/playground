@@ -43,8 +43,9 @@ Before / After 的差异只来自 `src/games/tetris/` 的产品代码与 CSS；�
 
 ## 几何断言
 
-采集脚本在写图后直接读取终局遮罩内按钮的 `getBoundingClientRect()`，并在以下
-条件不满足时失败而不是写出误导性证据：
+采集脚本对每张图先读取终局遮罩内按钮的 `getBoundingClientRect()`，把 PNG 写到
+`<最终名>.tmp`，只有以下条件全部满足后才把临时文件 rename 为最终名；断言失败时
+不会覆盖仓库里已有的证据：
 
 - Before 的保存按钮计数必须为 0；After 必须恰好为 1。
 - After 的「再来一局」与「保存战报」都必须完整位于 320×640 / 1440×1000 首屏
@@ -89,7 +90,7 @@ node evidence/plan-634-tetris/capture-tetris.mjs \
 ```
 
 脚本把尺寸、sha256、按钮盒子与 scroll 宽度以 JSON 打印到 stdout；脚本自身断言
-Before 无保存按钮、After 有明显的保存按钮与上述几何条件。
+Before 无保存按钮、After 有明显的保存按钮与上述几何条件，全部通过后才发布 PNG。
 
 ## 局限
 
