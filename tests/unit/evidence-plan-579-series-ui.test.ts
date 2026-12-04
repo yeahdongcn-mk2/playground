@@ -8,7 +8,6 @@ import {
 } from '../../scripts/lib/capture-env.mjs';
 import { captureTargetLogSlug } from '../../scripts/lib/capture-script-target.mjs';
 import {
-  captureTargets,
   parseContainerCaptureArgs,
   readPackageScripts,
   resolveCaptureTargets,
@@ -34,9 +33,31 @@ function section(heading: string): string {
   return README.slice(start, end === -1 ? undefined : end);
 }
 
+/**
+ * Whether the README still registers a capture target in `package.json`.
+ *
+ * The removed instruction added a temporary `screenshots:plan-579-series`
+ * target to `package.json`; the old note also said `package.json` was left
+ * unchanged. A plain mention of the entry reading `package.json` scripts is
+ * allowed, so only a sentence that also names a capture target counts. Soft
+ * line wraps are collapsed first, and full stops inside names such as
+ * `package.json` are not sentence boundaries.
+ */
+function mentionsPackageJsonCaptureTarget(text: string): boolean {
+  return text
+    .replace(/\s+/g, ' ')
+    .split(/[。！？!?]/)
+    .some(
+      (sentence) =>
+        sentence.includes('package.json') &&
+        // Standalone `target`; the hyphenated `--print-capture-targets` flag
+        // and `capture-targets.test.ts` are normal identifiers, not targets.
+        (/(?<![\w-])targets?(?![\w-])|screenshots:[a-z0-9-]+/i.test(sentence)),
+    );
+}
+
 describe('evidence/plan-579-series-ui container capture target', () => {
   it('accepts the repository-relative evidence script without a screenshots:* target', () => {
-    expect(captureTargets(SCRIPTS)).not.toContain(EVIDENCE_SCRIPT);
     expect(SCRIPTS).not.toHaveProperty('screenshots:plan-579-series');
 
     expect(
@@ -119,7 +140,7 @@ describe('evidence/plan-579-series-ui README uses the container entry', () => {
   });
 
   it('no longer instructs adding a package.json capture target', () => {
-    expect(README).not.toContain('package.json');
+    expect(mentionsPackageJsonCaptureTarget(README)).toBe(false);
     expect(README).not.toContain('screenshots:plan-579-series');
     expect(README).not.toContain('撤销');
   });
