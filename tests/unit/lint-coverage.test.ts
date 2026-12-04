@@ -1,15 +1,17 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGE_PATH = join(ROOT, 'package.json');
 const OXLINT_BIN = join(ROOT, 'node_modules', 'oxlint', 'bin', 'oxlint');
 const BOUNDARY_CHECK = 'node scripts/check-boundaries.mjs';
 const EVIDENCE_DIR = join(ROOT, 'evidence');
+/** Prefix of the throwaway `.mjs` files the two evidence tests create. */
+const EVIDENCE_FIXTURE_PREFIX = 'lint-coverage-';
 
 interface PackageJson {
   scripts?: Record<string, string>;
@@ -48,6 +50,17 @@ function runOxlintOnRealTargets(): { status: number | null; output: string } {
 }
 
 describe('lint coverage contract', () => {
+  beforeAll(() => {
+    // A hard-killed run cannot reach the per-test `finally`; drop the
+    // deliberately broken fixtures a previous run may have left behind so a
+    // stale file cannot fail the real lint gate forever.
+    for (const name of readdirSync(EVIDENCE_DIR)) {
+      if (name.startsWith(EVIDENCE_FIXTURE_PREFIX) && name.endsWith('.mjs')) {
+        rmSync(join(EVIDENCE_DIR, name), { force: true });
+      }
+    }
+  });
+
   it('makes npm run lint check src, tests, scripts, server and evidence with oxlint', () => {
     expect(lintCommand.startsWith('oxlint ')).toBe(true);
     expect(oxlintArgs()).toEqual(
