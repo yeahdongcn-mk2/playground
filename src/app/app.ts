@@ -75,20 +75,35 @@ const SHELL_HTML = `
   </footer>
 `;
 
+/** Options for {@link App}; tests inject the page reload seam. */
+export interface AppOptions {
+  /**
+   * Reload the whole document after the lazy report chunk fails.
+   *
+   * A failed dynamic `import()` stays cached in the module map, so re-running
+   * the route cannot recover from a transient chunk failure. The default
+   * reloads the page, which starts a fresh module graph; tests inject a spy
+   * because jsdom's `location.reload` is not spyable.
+   */
+  readonly reload?: () => void;
+}
+
 export class App {
   private readonly root: HTMLElement;
   private readonly storage = createBrowserStorage();
   private readonly audio: AudioService;
   private readonly playHistory: PlayHistory;
   private readonly reduceMotion: boolean;
+  private readonly reload: () => void;
   private readonly view: HTMLElement;
   private readonly soundButton: HTMLButtonElement;
   private currentHandle: GameHandle | null = null;
   private currentController: AbortController | null = null;
   private renderToken = 0;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
+    this.reload = options.reload ?? (() => window.location.reload());
     this.audio = new AudioService(this.storage);
     this.playHistory = new PlayHistory(this.storage);
     this.reduceMotion = prefersReducedMotion();
@@ -151,6 +166,7 @@ export class App {
   private async renderRoute(): Promise<void> {
     const token = (this.renderToken += 1);
     this.destroyCurrentGame();
+    this.view.removeAttribute('aria-busy');
     window.scrollTo(0, 0);
 
     const hash = window.location.hash;
@@ -161,18 +177,46 @@ export class App {
     // renderer and page code stay out of the shell, and the page owns the
     // Chinese error state.
     if (isReportHash(hash)) {
+      // Clear the previous route before awaiting the lazy chunk: on a cold
+      // deep link the shell must show a loading status, and when switching
+      // from a game the old game DOM must not stay visible under a report URL.
+      this.root.dataset.route = 'report';
+      this.view.className = 'view view--report';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderReportLoading();
+
+      let reportModule: typeof import('./report-page') | null = null;
       try {
-        const { renderReportPage } = await import('./report-page');
-        if (token !== this.renderToken) {
-          return;
+        reportModule = await import('./report-page');
+      } catch (error) {
+        // A failed chunk import stays cached in the module map, so retrying
+        // this route in place cannot recover: reload the document instead.
+        if (token === this.renderToken) {
+          console.error('Failed to load the report page', error);
+          this.root.dataset.route = 'report';
+          this.renderRouteError(
+            '战报页面加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
         }
-        const page = renderReportPage(hash);
-        this.root.dataset.route = 'report';
+        return;
+      }
+
+      if (reportModule === null || token !== this.renderToken) {
+        return;
+      }
+
+      try {
+        const page = reportModule.renderReportPage(hash);
         this.view.className = 'view view--report';
         this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
         document.title = `${page.title} · Playground Arcade`;
-        return;
       } catch (error) {
+        // A render-time failure is not a chunk/network failure: keep the
+        // in-place retry so a deterministic bug does not reload-loop.
         if (token === this.renderToken) {
           console.error('Failed to render the report page', error);
           this.root.dataset.route = 'report';
@@ -182,8 +226,8 @@ export class App {
             true,
           );
         }
-        return;
       }
+      return;
     }
 
     const route = parseRoute(hash);
@@ -257,7 +301,13 @@ export class App {
     }
   }
 
-  private renderRouteError(title: string, message: string, retry: boolean): void {
+  private renderRouteError(
+    title: string,
+    message: string,
+    retry: boolean,
+    onRetry?: () => void,
+  ): void {
+    this.view.removeAttribute('aria-busy');
     this.view.className = 'view view--game';
     this.view.replaceChildren();
     const section = document.createElement('section');
@@ -276,6 +326,10 @@ export class App {
     document.title = `${title} · Playground Arcade`;
 
     section.querySelector<HTMLButtonElement>('[data-action="retry"]')?.addEventListener('click', () => {
+      if (onRetry !== undefined) {
+        onRetry();
+        return;
+      }
       void this.renderRoute();
     });
   }
@@ -297,10 +351,25 @@ export class App {
 }
 
 function renderRouteLoading(title: string): string {
+  return renderLoadingStatus(`正在加载「${title}」…`);
+}
+
+/**
+ * Loading placeholder for the lazily imported report page.
+ *
+ * The copy is static, so a hostile deep link cannot inject markup into the
+ * status region before the page validates it.
+ */
+function renderReportLoading(): string {
+  return renderLoadingStatus('正在加载战报…');
+}
+
+/** One Chinese status region shared by the game and report loading states. */
+function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">
       <span class="spinner" aria-hidden="true"></span>
-      <p>正在加载「${escapeHtml(title)}」…</p>
+      <p>${escapeHtml(message)}</p>
     </div>
   `;
 }
