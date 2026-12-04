@@ -249,16 +249,20 @@ function readMetrics(page, phase) {
       rect.right <= outer.right;
     let focusable = false;
     if (saveButton instanceof HTMLElement) {
-      saveButton.focus();
+      saveButton.focus({ preventScroll: true });
       focusable = document.activeElement === saveButton;
       // The screenshot is captured after this measurement. Restore the focus
       // the game itself sets on the primary button at game over, so the After
       // capture keeps the same focused control as the Before capture instead
       // of showing a save-button focus ring that Before cannot have.
       if (primary instanceof HTMLElement) {
-        primary.focus();
+        primary.focus({ preventScroll: true });
       }
     }
+    // Assert the state the screenshot is about to capture. Before has no save
+    // button and keeps the game's gameover focus; After must be back on it.
+    const primaryFocused =
+      primary instanceof HTMLElement && document.activeElement === primary;
 
     return {
       phase: currentPhase,
@@ -267,6 +271,7 @@ function readMetrics(page, phase) {
       documentClientWidth: document.documentElement.clientWidth,
       documentScrollHeight: document.documentElement.scrollHeight,
       overlayHidden: overlay instanceof HTMLElement ? overlay.hidden : null,
+      primaryFocused,
       saveButtonCount: document.querySelectorAll(
         '[data-testid="report-save-button"]',
       ).length,
@@ -319,6 +324,11 @@ function assertCaptureContract(metrics, phase) {
   }
   if (metrics.overlayHidden !== false) {
     throw new Error(`${phase}: the game-over overlay is not visible`);
+  }
+  if (metrics.primaryFocused !== true) {
+    throw new Error(
+      `${phase}: the primary button is not focused for the screenshot`,
+    );
   }
   if (phase === 'before') {
     if (metrics.saveButtonCount !== 0) {

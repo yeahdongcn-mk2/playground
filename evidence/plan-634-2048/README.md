@@ -56,9 +56,9 @@
 数值取自 [`capture-report.json`](capture-report.json) 的 `metrics`；所有截图在采集
 前由脚本断言一次，任一声明失败脚本会以非零退出且不写 `capture-report.json`。
 截图前脚本只短暂聚焦「保存战报」验证 `saveButtonFocusable`，随后把焦点还给
-「再来一局」，因此 Before/After 截图的焦点都在主按钮上。目录里可能保留上一次
-成功采集的 PNG 与报告；只有一次完整成功的采集才会被当作证据，重跑时以新的
-`capture-report.json` 为准。
+「再来一局」，并把 `primaryFocused` 纳入采集前置断言，因此 Before/After 截图都被
+锁定在主按钮上。目录里可能保留上一次成功采集的 PNG 与报告；只有一次完整成功的
+采集才会被当作证据，重跑时以新的 `capture-report.json` 为准。
 
 | 截图 | `scrollWidth / clientWidth` | 结算 stage | 保存按钮盒 | 再来一局按钮盒 | 保存按钮在 stage / 首屏内 | 可键盘聚焦 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -135,5 +135,5 @@ node evidence/plan-634-2048/capture.mjs --print-capture-targets
   `scripts/*.mjs` 声明逐一比对，新增永久 target 属于本子任务范围外的共享捕获
   工具链改动。README 因此给出直接运行脚本与临时 target 两种复现方式。
 - 容器内没有挂载主仓库的 `.git` 目录，采集时 After commit 从
-  `.plan/plan-634-after-commit`（流程产物，未提交）读取；该文件内容就是上表的
-  `cf68df77`。
+  `.plan/plan-634-after-commit`（流程产物，未提交）读取，记录的是本次采集的
+  HEAD；被构建的 2048 产品代码仍是上表的 `cf68df77`。

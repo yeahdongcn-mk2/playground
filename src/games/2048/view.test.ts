@@ -239,7 +239,7 @@ describe('2048 report save action visibility', () => {
     expect(saveButtons(root)).toHaveLength(0);
   });
 
-  it('adds exactly one save button next to 再来一局 on game over', async () => {
+  it('adds exactly one save button and pins the gameover status', async () => {
     const root = await mount(STUCK_BOARD);
 
     finishStuckRun(root);
