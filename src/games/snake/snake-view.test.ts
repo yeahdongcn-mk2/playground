@@ -1,0 +1,375 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AudioService } from '../../core/audio';
+import type { GameHandle, GameServices } from '../../core/game';
+import { StorageService, type KeyValueStore } from '../../core/storage';
+import type { ReportCard } from '../../share/report-card';
+import type { SnakeEngine, SnakeSnapshot, StepResult } from './engine';
+import type { SnakeSceneCallbacks } from './scene';
+import { formatReportTimeLabel } from '../report-save-action';
+import { mountSnake } from './snake-view';
+
+/**
+ * The Phaser presentation layer is replaced with one recording stand-in so the
+ * view can run in jsdom: the tests hold the real engine and call the view's
+ * callbacks exactly like the scene would on a frame. The shared PNG renderer is
+ * replaced too, because jsdom has no Canvas 2D context; the shared action's own
+ * test covers the bitmap, and these tests cover which summary the view hands it.
+ */
+const harness = vi.hoisted(() => ({
+  scenes: [] as Array<unknown>,
+  exportedCards: [] as Array<unknown>,
+}));
+
+vi.mock('./scene', () => ({
+  SnakeScene: class {
+    constructor(engine: unknown, callbacks: unknown) {
+      harness.scenes.push({ engine, callbacks });
+      (callbacks as SnakeSceneCallbacks).onReady?.();
+    }
+
+    resetRunState(): void {
+      // The real scene only resets drawing state; nothing to do in jsdom.
+    }
+
+    requestFixedTicks(): void {
+      // The real capture seam is not exercised by these tests.
+    }
+  },
+}));
+
+vi.mock('../../engine/phaser2d', () => ({
+  createPhaser2DGame: () => ({
+    game: {
+      loop: {
+        wake(): void {},
+        sleep(): void {},
+      },
+    },
+    destroy(): void {},
+  }),
+}));
+
+vi.mock('../../share/report-card-renderer', () => ({
+  exportReportCardPng: (card: unknown): Promise<Blob> => {
+    harness.exportedCards.push(card);
+    return Promise.resolve(new Blob(['png'], { type: 'image/png' }));
+  },
+}));
+
+interface CapturedScene {
+  readonly engine: SnakeEngine;
+  readonly callbacks: SnakeSceneCallbacks;
+}
+
+interface MountedView {
+  readonly root: HTMLElement;
+  readonly handle: GameHandle;
+  readonly scene: CapturedScene;
+}
+
+class MemoryStore implements KeyValueStore {
+  readonly values = new Map<string, string>();
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+const NOW = new Date(2026, 11, 4, 10, 0, 0).getTime();
+const HIGH_SCORE_KEY = 'playground:v1:snake.highscore';
+
+let mounted: MountedView | null = null;
+let clickedAnchors: HTMLAnchorElement[] = [];
+let services: GameServices;
+let store: MemoryStore;
+
+function createServices(): GameServices {
+  const audio = {
+    get enabled(): boolean {
+      throw new Error('the snake view must not read audio.enabled');
+    },
+    play: vi.fn(),
+    unlock: vi.fn(),
+  } as unknown as AudioService;
+  return {
+    storage: new StorageService(store),
+    audio,
+    reduceMotion: true,
+  };
+}
+
+function sceneState(): CapturedScene {
+  const captured = harness.scenes.at(-1) as CapturedScene | undefined;
+  if (!captured) {
+    throw new Error('the snake view should construct one scene');
+  }
+  return captured;
+}
+
+async function mount(): Promise<MountedView> {
+  window.location.hash = '#/games/snake?debug=1';
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handle = await mountSnake(root, services, new AbortController().signal);
+  const view = { root, handle, scene: sceneState() };
+  mounted = view;
+  return view;
+}
+
+function button(root: HTMLElement, selector: string): HTMLButtonElement {
+  const element = root.querySelector<HTMLButtonElement>(selector);
+  if (!element) {
+    throw new Error(`Expected button ${selector}`);
+  }
+  return element;
+}
+
+function press(element: HTMLButtonElement): void {
+  // Dispatch instead of `.click()` because the anchor download is stubbed on
+  // HTMLElement.prototype and must not swallow the view's real click listener.
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+}
+
+function saveButtons(root: HTMLElement): HTMLButtonElement[] {
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="report-save-button"]',
+    ),
+  );
+}
+
+function overlayActions(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-testid="overlay-actions"]');
+}
+
+function overlayTitle(root: HTMLElement): string {
+  return root.querySelector<HTMLElement>('[data-testid="overlay-title"]')
+    ?.textContent ?? '';
+}
+
+function announcerText(root: HTMLElement): string {
+  return root.querySelector<HTMLElement>('[data-testid="announcer"]')
+    ?.textContent ?? '';
+}
+
+/** Step the real engine until it reports game over, calling the view's hook. */
+function dieAgainstTopWall(scene: CapturedScene): void {
+  scene.engine.turn('up');
+  for (let step = 0; step < 100; step += 1) {
+    if (scene.engine.currentStatus !== 'running') {
+      break;
+    }
+    const result: StepResult = scene.engine.step();
+    scene.callbacks.onStep(result);
+  }
+  expect(scene.engine.currentStatus).toBe('gameover');
+}
+
+/** Flush the click handler's export promise and its deferred URL release. */
+async function settleSave(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0);
+}
+
+function exportedCard(index: number): ReportCard {
+  const card = harness.exportedCards[index] as ReportCard | undefined;
+  if (!card) {
+    throw new Error(`Expected exported card #${index}`);
+  }
+  return card;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  harness.scenes.length = 0;
+  harness.exportedCards.length = 0;
+  clickedAnchors = [];
+  store = new MemoryStore();
+  services = createServices();
+
+  // jsdom has no object URL support, and a real anchor click would attempt a
+  // navigation. Record the synthetic download instead.
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(() => 'blob:snake-report'),
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  });
+  vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this instanceof HTMLAnchorElement) {
+      clickedAnchors.push(this);
+    }
+  });
+});
+
+afterEach(() => {
+  mounted?.handle.destroy();
+  mounted?.root.remove();
+  mounted = null;
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  window.location.hash = '';
+  Reflect.deleteProperty(URL, 'createObjectURL');
+  Reflect.deleteProperty(URL, 'revokeObjectURL');
+});
+
+describe('snake terminal report save action', () => {
+  it('shows no save button while ready, running or paused', async () => {
+    const { root } = await mount();
+    expect(saveButtons(root)).toHaveLength(0);
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(sceneState().engine.currentStatus).toBe('running');
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(overlayActions(root)?.classList.contains('snake-overlay-actions--split'))
+      .toBe(false);
+
+    press(button(root, '[data-action="pause"]'));
+    expect(sceneState().engine.currentStatus).toBe('paused');
+    expect(overlayTitle(root)).toBe('已暂停');
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('adds exactly one 1080×1440 save action on game over and exports the round', async () => {
+    const { root, scene } = await mount();
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const buttons = saveButtons(root);
+    expect(buttons).toHaveLength(1);
+    expect(root.querySelectorAll('[data-testid="report-save-action"]')).toHaveLength(
+      1,
+    );
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(overlayActions(root)?.classList.contains('snake-overlay-actions--split'))
+      .toBe(true);
+    // "再来一局" plus exactly one save action, in that order.
+    expect(overlayActions(root)?.children).toHaveLength(2);
+
+    const label = buttons[0]?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('保存战报');
+    expect(label).toContain('1080×1440');
+    expect(label).toContain('PNG');
+    expect(buttons[0]?.tabIndex).toBe(0);
+
+    press(buttons[0] as HTMLButtonElement);
+    await settleSave();
+
+    expect(harness.exportedCards).toHaveLength(1);
+    expect(exportedCard(0)).toMatchObject({
+      gameId: 'snake',
+      gameTitle: '贪食蛇',
+      result: 'lost',
+      primaryNumber: 0,
+      timeLabel: formatReportTimeLabel(new Date(NOW)),
+    });
+    expect(clickedAnchors).toHaveLength(1);
+    expect(clickedAnchors[0]?.download).toContain('snake');
+    expect(clickedAnchors[0]?.getAttribute('href')).toBe('blob:snake-report');
+    expect(announcerText(root)).toBe('战报已保存');
+  });
+
+  it('keeps one button and the settlement time across repeated terminal syncs', async () => {
+    const { root, scene } = await mount();
+    const firstLabel = formatReportTimeLabel(new Date(NOW));
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const saveButton = saveButtons(root)[0];
+    expect(saveButton).toBeDefined();
+
+    // A later terminal sync (visibility change, duplicate step callback, ...)
+    // must reuse the action created at settlement, not recreate it at a new
+    // time or append a second button.
+    vi.setSystemTime(NOW + 60_000);
+    for (let repeat = 0; repeat < 3; repeat += 1) {
+      scene.callbacks.onStep('idle');
+    }
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(saveButtons(root)[0]).toBe(saveButton);
+
+    press(saveButton as HTMLButtonElement);
+    await settleSave();
+    expect(harness.exportedCards).toHaveLength(1);
+    expect(exportedCard(0).timeLabel).toBe(firstLabel);
+  });
+
+  it('clears the action on restart and exports a fresh summary next round', async () => {
+    store.setItem(HIGH_SCORE_KEY, '70');
+    const { root, scene } = await mount();
+    const firstLabel = formatReportTimeLabel(new Date(NOW));
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    expect(root.querySelector('[data-testid="best"]')?.textContent).toBe('70');
+    press(saveButtons(root)[0] as HTMLButtonElement);
+    await settleSave();
+
+    // "再来一局" still restarts the round and removes the finished round's
+    // action; the stored best score is untouched.
+    vi.setSystemTime(NOW + 120_000);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'))
+      .toBe(true);
+
+    dieAgainstTopWall(scene);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(root.querySelector('[data-testid="best"]')?.textContent).toBe('70');
+
+    press(saveButtons(root)[0] as HTMLButtonElement);
+    await settleSave();
+    expect(harness.exportedCards).toHaveLength(2);
+    expect(exportedCard(1).timeLabel).toBe(
+      formatReportTimeLabel(new Date(NOW + 120_000)),
+    );
+    expect(exportedCard(1).timeLabel).not.toBe(firstLabel);
+  });
+
+  it('treats a won final state like game over and reports the win', async () => {
+    const { root, scene } = await mount();
+    const won: SnakeSnapshot = {
+      ...scene.engine.state,
+      status: 'won',
+      score: 40,
+    };
+    Object.defineProperty(scene.engine, 'state', {
+      configurable: true,
+      get: () => won,
+    });
+
+    scene.callbacks.onStep('won');
+
+    expect(overlayTitle(root)).toBe('全盘制胜');
+    expect(saveButtons(root)).toHaveLength(1);
+
+    press(saveButtons(root)[0] as HTMLButtonElement);
+    await settleSave();
+
+    expect(harness.exportedCards).toHaveLength(1);
+    expect(exportedCard(0)).toMatchObject({
+      gameId: 'snake',
+      result: 'won',
+      primaryNumber: 40,
+      timeLabel: formatReportTimeLabel(new Date(NOW)),
+    });
+    expect(announcerText(root)).toBe('战报已保存');
+  });
+});
