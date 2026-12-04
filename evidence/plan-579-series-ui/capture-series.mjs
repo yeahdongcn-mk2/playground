@@ -198,6 +198,17 @@ async function loadScenario(page, url, state, phase) {
       `${state.id}: horizontal overflow (${metrics.scrollWidth} > ${metrics.clientWidth})`,
     );
   }
+  if (!state.id.startsWith('finished')) {
+    const countdowns = await page.evaluate(() => ({
+      turn: document.querySelector('[data-testid="turn-countdown"]')?.textContent ?? null,
+      match: document.querySelector('[data-testid="match-countdown"]')?.textContent ?? null,
+    }));
+    if (countdowns.turn !== '0:30' || countdowns.match !== '10:00') {
+      throw new Error(
+        `${state.id}: frozen countdowns expected 0:30 / 10:00, got ${JSON.stringify(countdowns)}`,
+      );
+    }
+  }
   const expectSeries = phase === 'after';
   if (metrics.seriesVisible !== expectSeries) {
     throw new Error(
