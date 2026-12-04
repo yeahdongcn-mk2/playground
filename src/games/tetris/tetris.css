@@ -132,9 +132,27 @@
   font-weight: 700;
 }
 
-.tetris-overlay-card .button {
-  width: 100%;
+/* Result actions: the start / resume / restart button and, on the finished
+ * overlay, the shared save-report action appended by the view. Stacking keeps
+ * both buttons comfortably tappable on the narrowest 320px screen. */
+.tetris-overlay-actions {
+  display: grid;
+  gap: 10px;
   margin-top: 18px;
+}
+
+.tetris-overlay-card .tetris-overlay-actions .button {
+  width: 100%;
+  margin-top: 0;
+}
+
+.tetris-overlay-card .tetris-overlay-actions .report-save-action {
+  display: grid;
+  width: 100%;
+}
+
+.tetris-overlay-card .tetris-overlay-actions .report-save-action__button {
+  width: 100%;
 }
 
 .tetris-panel {
