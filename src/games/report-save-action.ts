@@ -22,14 +22,16 @@
 
 import {
   REPORT_CARD_HEIGHT,
-  REPORT_CARD_PLACEHOLDER,
   REPORT_CARD_WIDTH,
   reportCardPngFilename,
   type ReportCard,
   type ReportCardCanvasFactory,
 } from '../share/report-card';
 import { exportReportCardPng } from '../share/report-card-renderer';
+import { formatReportTimeLabel } from '../share/report-time';
 import './report-save-action.css';
+
+export { formatReportTimeLabel };
 
 /** Visible text on the save button. */
 const SAVE_ACTION_LABEL = '保存战报';
@@ -42,27 +44,6 @@ const SAVE_SUCCESS_MESSAGE = '战报已保存';
 
 /** Live-region text when the export or the download cannot start. */
 const SAVE_FAILURE_MESSAGE = '战报保存失败，请重试';
-
-/**
- * A local-time label format shared by every game.
- *
- * The label is exactly `YYYY-MM-DD HH:mm` in the browser's local time zone; it
- * reads only the supplied {@link Date}, so the same instant always produces the
- * same string on the same machine. An invalid date falls back to the report
- * card's own "unknown time" label instead of throwing.
- */
-export function formatReportTimeLabel(date: Date): string {
-  if (!Number.isFinite(date.getTime())) {
-    return REPORT_CARD_PLACEHOLDER.timeLabel;
-  }
-
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day} ${hours}:${minutes}`;
-}
 
 /** Injectable dependencies that keep the action deterministic in tests. */
 export interface ReportSaveActionDependencies {
