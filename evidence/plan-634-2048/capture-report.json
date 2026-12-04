@@ -1,0 +1,235 @@
+{
+  "engine": "Chromium",
+  "previewPort": 4196,
+  "beforePort": 4197,
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "baselineCommit": "b4d55eb96cf15a944fa85616067ed738c7eaffba",
+  "afterCommit": "cf68df774da30fe191a5a7a609119d0ecbb407ef",
+  "scenario": {
+    "url": "<origin>/#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
+    "board": "2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8",
+    "seed": "135",
+    "input": "ArrowLeft"
+  },
+  "rows": [
+    {
+      "file": "before-2048-gameover-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "469ff14e047877b98772c6a088e46dc65d4ef5d845c49c73aaa0dd7bc010684d",
+      "metrics": {
+        "phase": "before",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentScrollWidth": 1440,
+        "documentClientWidth": 1440,
+        "documentScrollHeight": 1000,
+        "overlayHidden": false,
+        "saveButtonCount": 0,
+        "saveButton": null,
+        "saveButtonLabel": null,
+        "saveButtonTabIndex": null,
+        "saveButtonFocusable": false,
+        "primary": {
+          "top": 497.265625,
+          "right": 698,
+          "bottom": 542.8125,
+          "left": 424,
+          "width": 274,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 192.140625,
+          "right": 801,
+          "bottom": 672.140625,
+          "left": 321,
+          "width": 480,
+          "height": 480
+        },
+        "saveInsideStage": false,
+        "saveInsideViewport": false,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4197"
+    },
+    {
+      "file": "before-2048-gameover-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "f351d6acb021e3e70cd2ab85b48c56b5db4b44eaaf234c5f7bed54b7e22f9485",
+      "metrics": {
+        "phase": "before",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "documentScrollHeight": 1343,
+        "overlayHidden": false,
+        "saveButtonCount": 0,
+        "saveButton": null,
+        "saveButtonLabel": null,
+        "saveButtonTabIndex": null,
+        "saveButtonFocusable": false,
+        "primary": {
+          "top": 445.96875,
+          "right": 274,
+          "bottom": 491.515625,
+          "left": 46,
+          "width": 228,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 235.40625,
+          "right": 308,
+          "bottom": 531.40625,
+          "left": 12,
+          "width": 296,
+          "height": 296
+        },
+        "saveInsideStage": false,
+        "saveInsideViewport": false,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4197"
+    },
+    {
+      "file": "after-2048-gameover-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "a2a9d786e9d7d18da736f12bb1ade5d62bbd90ba2cca4bd4147ffe083921494b",
+      "metrics": {
+        "phase": "after",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentScrollWidth": 1440,
+        "documentClientWidth": 1440,
+        "documentScrollHeight": 1000,
+        "overlayHidden": false,
+        "saveButtonCount": 1,
+        "saveButton": {
+          "top": 497.265625,
+          "right": 698,
+          "bottom": 542.8125,
+          "left": 565,
+          "width": 133,
+          "height": 45.546875
+        },
+        "saveButtonLabel": "保存战报：下载本局战报，生成 1080×1440 PNG 图片",
+        "saveButtonTabIndex": 0,
+        "saveButtonFocusable": true,
+        "primary": {
+          "top": 497.265625,
+          "right": 557,
+          "bottom": 542.8125,
+          "left": 424,
+          "width": 133,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 192.140625,
+          "right": 801,
+          "bottom": 672.140625,
+          "left": 321,
+          "width": 480,
+          "height": 480
+        },
+        "saveInsideStage": true,
+        "saveInsideViewport": true,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4196"
+    },
+    {
+      "file": "after-2048-save-report-1080x1440.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "png": {
+        "width": 1080,
+        "height": 1440
+      },
+      "sha256": "14cc7a9cb89e5cca957b0046446c0a81856626b806ef72e4971ffdb6fafee81f",
+      "suggestedFilename": "report-card-2048-1796351454817.png",
+      "announcer": "战报已保存"
+    },
+    {
+      "file": "after-2048-gameover-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "8111b33651120e67337df00645149d7ae352ab492aeff58d83f1b7a30ced04d0",
+      "metrics": {
+        "phase": "after",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "documentScrollHeight": 1343,
+        "overlayHidden": false,
+        "saveButtonCount": 1,
+        "saveButton": {
+          "top": 445.96875,
+          "right": 274,
+          "bottom": 491.515625,
+          "left": 164,
+          "width": 110,
+          "height": 45.546875
+        },
+        "saveButtonLabel": "保存战报：下载本局战报，生成 1080×1440 PNG 图片",
+        "saveButtonTabIndex": 0,
+        "saveButtonFocusable": true,
+        "primary": {
+          "top": 445.96875,
+          "right": 156,
+          "bottom": 491.515625,
+          "left": 46,
+          "width": 110,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 235.40625,
+          "right": 308,
+          "bottom": 531.40625,
+          "left": 12,
+          "width": 296,
+          "height": 296
+        },
+        "saveInsideStage": true,
+        "saveInsideViewport": true,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4196"
+    }
+  ]
+}
