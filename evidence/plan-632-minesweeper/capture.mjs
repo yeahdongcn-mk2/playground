@@ -28,9 +28,9 @@
  *   mkdir -p .plan/plan-632-minesweeper-before
  *   git archive d8a0e6c4 | tar -x -C .plan/plan-632-minesweeper-before
  *
- * The committed PNGs were recorded through `npm run screenshots:container` with
- * the temporary `screenshots:plan-632-minesweeper` package target; the target is
- * not kept because it is shared capture tooling outside this ticket's scope.
+ * The committed PNGs were recorded through
+ * `npm run screenshots:container -- evidence/plan-632-minesweeper/capture.mjs`,
+ * which runs this repository-relative script directly.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -80,7 +80,8 @@
   （`linux/amd64`），Playwright `1.64.1`，Chromium `156.0.8078.80`，Node `26.13.0`。
 - 通过固定容器入口采集，`capture-report.json` 的 `imageDigest` 记录了上面的镜像
   摘要；Before 与 After 各自构建自己的 `dist` 并由脚本启动 `vite preview`。
-- 容器运行留痕在 `test-results/capture-container/screenshots-plan-634-2048-*.log`
+- 容器运行留痕在
+  `test-results/capture-container/evidence-plan-634-2048-capture.mjs-*.log`
   （未提交）。截图字体、EGL 变量与仓库固定捕获环境一致。
 
 ## 复现
@@ -99,20 +100,13 @@ npm run deps:worktree
 node evidence/plan-634-2048/capture.mjs
 ```
 
-容器入口复现时，把下面这行临时加入 `package.json` 的 `scripts`（采集完成后撤销，
-不要提交；原因见「声明边界」）：
-
-```json
-"screenshots:plan-634-2048": "node evidence/plan-634-2048/capture.mjs"
-```
-
-然后执行：
+容器入口直接运行本目录的脚本：
 
 ```bash
 # 容器内没有挂载主仓库 .git，采集脚本会回退读取这个流程标记；它记录本次要
 # 构建/采集的提交，不提交到仓库。
 git rev-parse HEAD > .plan/plan-634-after-commit
-npm run screenshots:container -- screenshots:plan-634-2048
+npm run screenshots:container -- evidence/plan-634-2048/capture.mjs
 ```
 
 在已经包含证据/基线提交的分支 HEAD 上重跑时，标记会记录当时的 HEAD，
@@ -130,10 +124,6 @@ node evidence/plan-634-2048/capture.mjs --print-capture-targets
 
 - 本证据只证明 2048 在 gameover 遮罩上的保存入口接线，不涉及其他五款游戏、镇煞
   现有战绩符、共享动作实现或历史 `docs/screenshots/` 截图。
-- 临时 `screenshots:plan-634-2048` target 在采集后已撤销，不提交：共享的
-  `tests/unit/capture-targets.test.ts` 会把 `package.json` 里每个截图 target 与其
-  `scripts/*.mjs` 声明逐一比对，新增永久 target 属于本子任务范围外的共享捕获
-  工具链改动。README 因此给出直接运行脚本与临时 target 两种复现方式。
 - 容器内没有挂载主仓库的 `.git` 目录，采集时 After commit 从
   `.plan/plan-634-after-commit`（流程产物，未提交）读取，记录的是本次采集的
   HEAD；被构建的 2048 产品代码仍是上表的 `cf68df77`。
