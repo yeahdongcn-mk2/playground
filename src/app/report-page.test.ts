@@ -1,0 +1,414 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  REPORT_CARD_HEIGHT,
+  REPORT_CARD_WIDTH,
+  type ReportCard,
+} from '../share/report-card';
+import {
+  REPORT_LINK_MAX_CODE_LENGTH,
+  REPORT_LINK_VERSION,
+  encodeReportLink,
+} from '../share/report-link';
+import {
+  REPORT_PAGE_ERROR_TITLE,
+  renderReportPage,
+  resolveReportPageState,
+} from './report-page';
+
+const TIME_LABEL = '2026-12-03 21:25';
+
+/** One complete card per reportable game, in registry order. */
+const FIXTURES = [
+  {
+    gameId: 'snake',
+    gameTitle: '贪食蛇',
+    result: 'won',
+    primaryNumber: 120,
+    secondaryNumbers: [4, 132],
+    accent: '#a3e635',
+  },
+  {
+    gameId: 'tetris',
+    gameTitle: '俄罗斯方块',
+    result: 'lost',
+    primaryNumber: 2400,
+    secondaryNumbers: [12, 2],
+    accent: '#c084fc',
+  },
+  {
+    gameId: '2048',
+    gameTitle: '2048',
+    result: 'won',
+    primaryNumber: 12345,
+    secondaryNumbers: [2048, 5],
+    accent: '#fbbf24',
+  },
+  {
+    gameId: 'breakout',
+    gameTitle: '打砖块',
+    result: 'lost',
+    primaryNumber: 1250,
+    secondaryNumbers: [3, 2],
+    accent: '#22d3ee',
+  },
+  {
+    gameId: 'minesweeper',
+    gameTitle: '扫雷',
+    result: 'won',
+    primaryNumber: 42.5,
+    secondaryNumbers: [10, 81, 0],
+    accent: '#f472b6',
+  },
+  {
+    gameId: 'zhen-sha',
+    gameTitle: '镇煞',
+    result: 'ended',
+    primaryNumber: 7,
+    secondaryNumbers: [42, 0.5, 3],
+    accent: '#f6c453',
+  },
+] as const satisfies readonly Omit<ReportCard, 'timeLabel'>[];
+
+const RESULT_LABELS: Readonly<Record<ReportCard['result'], string>> = {
+  won: '胜利',
+  lost: '失败',
+  ended: '结束',
+};
+
+function cardFor(fixture: (typeof FIXTURES)[number]): ReportCard {
+  return {
+    ...fixture,
+    secondaryNumbers: [...fixture.secondaryNumbers],
+    timeLabel: TIME_LABEL,
+  };
+}
+
+const SNAKE = cardFor(FIXTURES[0]);
+const SNAKE_HASH = `#/report/snake/${encodeReportLink(SNAKE)}`;
+
+const BLANK_CARD: ReportCard = {
+  gameId: 'blank',
+  gameTitle: '空白画布',
+  result: 'ended',
+  primaryNumber: 0,
+  secondaryNumbers: [],
+  timeLabel: TIME_LABEL,
+  accent: '#94a3b8',
+};
+
+// The test runs under jsdom, where `import.meta.url` is an http URL, so read
+// repository files from the working directory (the repo root) instead.
+const APP_CSS = readFileSync('src/styles/app.css', 'utf8');
+const REPORT_PAGE_SOURCE = readFileSync('src/app/report-page.ts', 'utf8');
+
+/** Encode arbitrary JSON the way a hostile or stale client could. */
+function rawCode(payload: unknown): string {
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+}
+
+const VALID_PAYLOAD = {
+  version: REPORT_LINK_VERSION,
+  gameId: 'snake',
+  gameTitle: '贪食蛇',
+  result: 'won',
+  primaryNumber: 120,
+  secondaryNumbers: [4, 132],
+  timeLabel: TIME_LABEL,
+  accent: '#a3e635',
+};
+
+interface FakeCanvas {
+  readonly calls: string[];
+  restore(): void;
+}
+
+/**
+ * Install a recording 2D context so the real shared renderer can run in jsdom.
+ *
+ * jsdom ships `getContext` without a Canvas implementation; the fake records
+ * the primitive calls instead, which also proves `drawReportCard` was used.
+ */
+function installFakeCanvas(): FakeCanvas {
+  const calls: string[] = [];
+  const original = Object.getOwnPropertyDescriptor(
+    HTMLCanvasElement.prototype,
+    'getContext',
+  );
+  const context: Record<string, unknown> = {
+    fillRect: (...args: number[]) => calls.push(`fillRect:${args.join(',')}`),
+    fillText: (...args: unknown[]) => calls.push(`fillText:${String(args[0])}`),
+    beginPath: () => calls.push('beginPath'),
+    arc: () => calls.push('arc'),
+    stroke: () => calls.push('stroke'),
+    save: () => calls.push('save'),
+    restore: () => calls.push('restore'),
+    clearRect: (...args: number[]) => calls.push(`clearRect:${args.join(',')}`),
+    scale: (...args: number[]) => calls.push(`scale:${args.join(',')}`),
+    moveTo: () => calls.push('moveTo'),
+    lineTo: () => calls.push('lineTo'),
+  };
+
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value(this: HTMLCanvasElement, kind: string) {
+      calls.push(`getContext:${kind}`);
+      return kind === '2d'
+        ? (context as unknown as CanvasRenderingContext2D)
+        : null;
+    },
+  });
+
+  return {
+    calls,
+    restore() {
+      if (original === undefined) {
+        delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>)
+          .getContext;
+        return;
+      }
+      Object.defineProperty(
+        HTMLCanvasElement.prototype,
+        'getContext',
+        original,
+      );
+    },
+  };
+}
+
+/** The report page's own stylesheet block, bounded by the next section. */
+function reportCssBlock(): string {
+  const start = APP_CSS.indexOf('/* ---------- report page ---------- */');
+  const end = APP_CSS.indexOf('/* ---------- responsive ---------- */', start);
+  if (start < 0 || end < 0) {
+    throw new Error('src/styles/app.css is missing the report page block');
+  }
+  return APP_CSS.slice(start, end);
+}
+
+let canvas: FakeCanvas;
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  window.localStorage.clear();
+  canvas = installFakeCanvas();
+});
+
+afterEach(() => {
+  canvas.restore();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+describe('report page ready state', () => {
+  it('renders one h1, the game result and both CTAs', () => {
+    const page = renderReportPage(SNAKE_HASH);
+
+    expect(page.state.kind).toBe('ready');
+    expect(page.element.querySelectorAll('h1')).toHaveLength(1);
+    expect(page.element.querySelector('h1')?.textContent).toBe('贪食蛇');
+    expect(page.element.textContent).toContain(`结果：${RESULT_LABELS.won}`);
+    expect(page.element.textContent).toContain(`分享时间：${TIME_LABEL}`);
+
+    const playAgain = page.element.querySelector<HTMLAnchorElement>(
+      '[data-testid="report-play-again"]',
+    );
+    expect(playAgain?.textContent).toBe('再玩一局');
+    expect(playAgain?.getAttribute('href')).toBe('#/games/snake');
+    // Anchors are keyboard operable unless an explicit negative tabindex
+    // removes them from the tab order.
+    expect(playAgain?.getAttribute('tabindex')).not.toBe('-1');
+
+    const home = page.element.querySelector<HTMLAnchorElement>(
+      '[data-testid="report-home"]',
+    );
+    expect(home?.textContent).toBe('返回大厅');
+    expect(home?.getAttribute('href')).toBe('#/');
+    expect(home?.getAttribute('tabindex')).not.toBe('-1');
+
+    expect(page.title).toBe('贪食蛇 战报');
+  });
+
+  it('paints the shared card on a 1080x1440 canvas with a text alternative', () => {
+    const page = renderReportPage(SNAKE_HASH);
+    const drawn = page.canvas;
+
+    expect(drawn).not.toBeNull();
+    expect(drawn?.width).toBe(REPORT_CARD_WIDTH);
+    expect(drawn?.height).toBe(REPORT_CARD_HEIGHT);
+    expect(drawn?.getAttribute('role')).toBe('img');
+
+    const label = drawn?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('贪食蛇');
+    expect(label).toContain(RESULT_LABELS.won);
+    expect(label).toContain(String(SNAKE.primaryNumber));
+    expect(label).toContain(TIME_LABEL);
+
+    // The shared renderer really ran: it starts with save + clearRect and
+    // paints the game title and the result badge.
+    expect(canvas.calls[0]).toBe('getContext:2d');
+    expect(canvas.calls).toContain('save');
+    expect(canvas.calls).toContain(
+      `clearRect:0,0,${REPORT_CARD_WIDTH},${REPORT_CARD_HEIGHT}`,
+    );
+    expect(canvas.calls).toContain('fillText:贪食蛇');
+    expect(canvas.calls).toContain('fillText:胜');
+  });
+
+  it.each(FIXTURES)('renders the $gameId card and its play-again link', (fixture) => {
+    const card = cardFor(fixture);
+    const page = renderReportPage(
+      `#/report/${fixture.gameId}/${encodeReportLink(card)}`,
+    );
+
+    expect(page.state.kind).toBe('ready');
+    expect(page.element.querySelector('h1')?.textContent).toBe(
+      fixture.gameTitle,
+    );
+    expect(page.element.textContent).toContain(
+      `结果：${RESULT_LABELS[fixture.result]}`,
+    );
+    expect(
+      page.element
+        .querySelector('[data-testid="report-play-again"]')
+        ?.getAttribute('href'),
+    ).toBe(`#/games/${fixture.gameId}`);
+  });
+
+  it('escapes a hostile card title and time label instead of injecting HTML', () => {
+    const hostile: ReportCard = {
+      ...SNAKE,
+      gameTitle: '<img src=x onerror=alert(1)>',
+      timeLabel: '</h1><script>bad()</script>',
+    };
+    const page = renderReportPage(
+      `#/report/snake/${encodeReportLink(hostile)}`,
+    );
+
+    expect(page.state.kind).toBe('ready');
+    expect(page.element.querySelector('img')).toBeNull();
+    expect(page.element.querySelector('script')).toBeNull();
+    expect(page.element.querySelector('h1')?.textContent).toBe(
+      hostile.gameTitle,
+    );
+    expect(page.element.textContent).toContain(hostile.timeLabel);
+  });
+});
+
+describe('report page error state', () => {
+  it('renders the Chinese error state when the report path cannot be parsed', () => {
+    const page = renderReportPage('#/report/');
+
+    expect(page.state).toMatchObject({ kind: 'error', reason: 'invalid-route' });
+    expect(page.title).toBe(REPORT_PAGE_ERROR_TITLE);
+    expect(page.canvas).toBeNull();
+    expect(page.element.querySelectorAll('h1')).toHaveLength(1);
+    expect(page.element.querySelector('h1')?.textContent).toBe(
+      REPORT_PAGE_ERROR_TITLE,
+    );
+    expect(page.element.textContent).toContain('战报链接格式不正确');
+    expect(page.element.querySelector('canvas')).toBeNull();
+    expect(
+      page.element
+        .querySelector('[data-testid="report-home"]')
+        ?.getAttribute('href'),
+    ).toBe('#/');
+    expect(canvas.calls).toEqual([]);
+  });
+
+  const MALFORMED: ReadonlyArray<readonly [string, string, string]> = [
+    ['missing code', '#/report', 'invalid-route'],
+    ['empty path', '#/report/', 'invalid-route'],
+    ['missing code after game', '#/report/snake', 'invalid-route'],
+    ['empty code', '#/report/snake/', 'invalid-route'],
+    ['extra segment', '#/report/snake/abc/def', 'invalid-route'],
+    ['uppercase game id', '#/report/SNAKE/abc', 'invalid-route'],
+    ['invalid base64url', '#/report/snake/$$$$', 'unreadable-link'],
+    ['truncated base64url', '#/report/snake/abcde', 'unreadable-link'],
+    [
+      'too long',
+      `#/report/snake/${'a'.repeat(REPORT_LINK_MAX_CODE_LENGTH + 1)}`,
+      'unreadable-link',
+    ],
+    [
+      'non-JSON',
+      `#/report/snake/${Buffer.from('not json', 'utf8').toString('base64url')}`,
+      'unreadable-link',
+    ],
+    [
+      'unknown game payload',
+      `#/report/pacman/${rawCode({ ...VALID_PAYLOAD, gameId: 'pacman' })}`,
+      'unreadable-link',
+    ],
+    [
+      'route game id differs from the card',
+      `#/report/snake/${encodeReportLink(cardFor(FIXTURES[1]))}`,
+      'game-mismatch',
+    ],
+    [
+      'blank game has no report',
+      `#/report/blank/${encodeReportLink(BLANK_CARD)}`,
+      'unsupported-game',
+    ],
+  ];
+
+  it.each(MALFORMED)(
+    'renders a Chinese error state for %s without throwing',
+    (_name, hash, reason) => {
+      const page = renderReportPage(hash);
+
+      expect(page.state).toMatchObject({ kind: 'error', reason });
+      expect(page.title).toBe(REPORT_PAGE_ERROR_TITLE);
+      expect(page.element.querySelectorAll('h1')).toHaveLength(1);
+      expect(page.element.querySelector('h1')?.textContent).toBe(
+        REPORT_PAGE_ERROR_TITLE,
+      );
+      expect(page.element.querySelector('canvas')).toBeNull();
+      expect(page.canvas).toBeNull();
+      expect(page.element.textContent).toContain('返回大厅');
+      expect(canvas.calls).toEqual([]);
+    },
+  );
+
+  it('never throws for a pathological hash', () => {
+    expect(() => resolveReportPageState(`#/report/snake/${'x'.repeat(5000)}`)).not
+      .toThrow();
+    expect(() => resolveReportPageState('#/report/\u0000/\u0000')).not.toThrow();
+    expect(() => renderReportPage('#/report/snake/%')).not.toThrow();
+  });
+});
+
+describe('report page read-only contract', () => {
+  it('reads only the link and never storage', () => {
+    const getItem = vi.spyOn(window.localStorage, 'getItem');
+    const setItem = vi.spyOn(window.localStorage, 'setItem');
+
+    renderReportPage(SNAKE_HASH);
+    renderReportPage('#/report/snake/$$$$');
+
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('keeps storage, game mounting and clocks out of the page source', () => {
+    expect(REPORT_PAGE_SOURCE).not.toMatch(
+      /localStorage|sessionStorage|createBrowserStorage/,
+    );
+    expect(REPORT_PAGE_SOURCE).not.toMatch(/findGame|\.mount\(/);
+    expect(REPORT_PAGE_SOURCE).not.toMatch(/Date\.now|Math\.random|fetch\(/);
+  });
+
+  it('keeps the page inside narrow viewports without animations', () => {
+    const block = reportCssBlock();
+
+    expect(block).toContain('min-width: 0');
+    expect(block).toContain('flex-wrap: wrap');
+    expect(block).toContain('overflow-wrap: anywhere');
+    expect(block).toContain('width: 100%');
+    expect(block).not.toMatch(/animation|@keyframes/);
+    // The shared reduced-motion override still disables transitions globally.
+    expect(APP_CSS).toContain('@media (prefers-reduced-motion: reduce)');
+  });
+});

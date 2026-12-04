@@ -1,6 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReportCard } from '../share/report-card';
+import { encodeReportLink } from '../share/report-link';
 import { App } from './app';
+
+const TIME_LABEL = '2026-12-03 21:25';
+const REPORT_CARD: ReportCard = {
+  gameId: 'snake',
+  gameTitle: '贪食蛇',
+  result: 'won',
+  primaryNumber: 120,
+  secondaryNumbers: [4, 132],
+  timeLabel: TIME_LABEL,
+  accent: '#a3e635',
+};
+const REPORT_HASH = `#/report/snake/${encodeReportLink(REPORT_CARD)}`;
 
 /**
  * The shell reads `window.location.hash` on start, so each case pins the hash
@@ -23,15 +37,81 @@ function routeTitle(root: HTMLElement): string | null {
   return root.querySelector<HTMLElement>('#view h1')?.textContent ?? null;
 }
 
+/** Let the lazily imported report page finish its first render. */
+async function waitForReportTitle(
+  root: HTMLElement,
+  title: string,
+): Promise<void> {
+  await vi.waitFor(() => {
+    expect(routeTitle(root)).toBe(title);
+  });
+}
+
+interface FakeCanvas {
+  readonly calls: string[];
+  restore(): void;
+}
+
+/**
+ * jsdom has no Canvas implementation. Record the 2D primitives so the real
+ * shared renderer can paint the report card without throwing.
+ */
+function installFakeCanvas(): FakeCanvas {
+  const calls: string[] = [];
+  const original = Object.getOwnPropertyDescriptor(
+    HTMLCanvasElement.prototype,
+    'getContext',
+  );
+  const context: Record<string, unknown> = {
+    fillRect: () => calls.push('fillRect'),
+    fillText: (...args: unknown[]) => calls.push(`fillText:${String(args[0])}`),
+    beginPath: () => calls.push('beginPath'),
+    arc: () => calls.push('arc'),
+    stroke: () => calls.push('stroke'),
+    save: () => calls.push('save'),
+    restore: () => calls.push('restore'),
+    clearRect: () => calls.push('clearRect'),
+    scale: () => calls.push('scale'),
+    moveTo: () => calls.push('moveTo'),
+    lineTo: () => calls.push('lineTo'),
+  };
+
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value(this: HTMLCanvasElement, kind: string) {
+      return kind === '2d'
+        ? (context as unknown as CanvasRenderingContext2D)
+        : null;
+    },
+  });
+
+  return {
+    calls,
+    restore() {
+      if (original === undefined) {
+        return;
+      }
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', original);
+    },
+  };
+}
+
+let canvas: FakeCanvas;
+
 beforeEach(() => {
   document.body.replaceChildren();
+  window.localStorage.clear();
+  canvas = installFakeCanvas();
   // jsdom does not implement scrolling; the shell calls it on every route render.
   Object.defineProperty(window, 'scrollTo', { value: vi.fn(), configurable: true });
 });
 
 afterEach(() => {
+  canvas.restore();
   document.body.replaceChildren();
   window.history.replaceState({}, '', '/');
+  vi.restoreAllMocks();
 });
 
 describe('App online route', () => {
@@ -63,5 +143,63 @@ describe('App online route', () => {
     expect(root.dataset.route).toBe('unknown');
     expect(routeTitle(root)).toBe('没有找到这个页面');
     expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+  });
+});
+
+describe('App report route', () => {
+  it('dispatches a valid report deep link without mounting a game', async () => {
+    const readItem = vi.spyOn(window.localStorage, 'getItem');
+    const writeItem = vi.spyOn(window.localStorage, 'setItem');
+
+    const { root } = await startAt(REPORT_HASH);
+    await waitForReportTitle(root, '贪食蛇');
+
+    expect(root.dataset.route).toBe('report');
+    expect(document.title).toBe('贪食蛇 战报 · Playground Arcade');
+    // The shell's generic parser is never consulted for a mounted game here.
+    expect(root.querySelector('#view .game-mount')).toBeNull();
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+    expect(root.querySelectorAll('#view canvas')).toHaveLength(1);
+
+    expect(
+      root
+        .querySelector('[data-testid="report-play-again"]')
+        ?.getAttribute('href'),
+    ).toBe('#/games/snake');
+    expect(
+      root.querySelector('[data-testid="report-home"]')?.getAttribute('href'),
+    ).toBe('#/');
+
+    // The page reads only the URL: no high-score or last-played key is read
+    // and nothing is written (the shell itself only reads settings.sound).
+    const readKeys = readItem.mock.calls.map(([key]) => String(key));
+    expect(readKeys.some((key) => /lastPlayed|score/i.test(key))).toBe(false);
+    const writtenKeys = writeItem.mock.calls.map(([key]) => String(key));
+    expect(writtenKeys.some((key) => /lastPlayed|score/i.test(key))).toBe(false);
+  });
+
+  it('routes malformed #/report/ paths to the Chinese report error state', async () => {
+    const { root } = await startAt('#/report/');
+    await waitForReportTitle(root, '战报链接不可用');
+
+    expect(root.dataset.route).toBe('report');
+    expect(document.title).toBe('战报链接不可用 · Playground Arcade');
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+    expect(root.querySelector('#view canvas')).toBeNull();
+    expect(root.querySelector('#view .game-mount')).toBeNull();
+    expect(root.querySelector('#view .route-error')).toBeNull();
+    expect(canvas.calls).toEqual([]);
+  });
+
+  it('keeps a decoded-but-mismatched game off the page', async () => {
+    const tetris = encodeReportLink({ ...REPORT_CARD, gameId: 'tetris' });
+    const { root } = await startAt(`#/report/snake/${tetris}`);
+    await waitForReportTitle(root, '战报链接不可用');
+
+    expect(root.dataset.route).toBe('report');
+    expect(root.querySelector('#view canvas')).toBeNull();
+    expect(root.querySelector('#view')?.textContent).toContain(
+      '战报链接与页面中的游戏不一致',
+    );
   });
 });

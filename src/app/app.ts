@@ -5,7 +5,7 @@ import { createBrowserStorage } from '../core/storage';
 import { findGame, games } from '../games/registry';
 import { renderHub } from './hub';
 import { PlayHistory } from './play-history';
-import { gameHref, parseRoute } from './router';
+import { gameHref, isReportRoute, parseRoute } from './router';
 
 const REPO_URL = 'https://github.com/yeahdongcn-mk2/playground';
 const FRAMEWORK_DOC_URL = `${REPO_URL}/blob/main/docs/framework.md`;
@@ -153,7 +153,25 @@ export class App {
     this.destroyCurrentGame();
     window.scrollTo(0, 0);
 
-    const route = parseRoute(window.location.hash);
+    const hash = window.location.hash;
+
+    // Hand every report deep link, including malformed ones, to the lazily
+    // loaded read-only page: the shell bundle must not pay for the card
+    // renderer and the link codec, and the page owns the Chinese error state.
+    if (isReportRoute(hash)) {
+      const { renderReportPage } = await import('./report-page');
+      if (token !== this.renderToken) {
+        return;
+      }
+      const page = renderReportPage(hash);
+      this.root.dataset.route = 'report';
+      this.view.className = 'view view--report';
+      this.view.replaceChildren(page.element);
+      document.title = `${page.title} · Playground Arcade`;
+      return;
+    }
+
+    const route = parseRoute(hash);
     this.root.dataset.route = route.kind;
 
     if (route.kind === 'home') {

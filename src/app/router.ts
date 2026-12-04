@@ -1,7 +1,7 @@
-// `reportHref` is the canonical builder for the report route; re-exporting the
-// share-module helper gives the report page and copy action (#633 t2/t3) a
-// single href source instead of a second formatter.
-export { reportHref } from '../share/report-link';
+// The report page imports the share codec directly, so this shell module does
+// not re-export `reportHref`: a re-export here would make the whole share-link
+// codec part of the eagerly loaded shell chunk as soon as the lazy report page
+// imports the router.
 
 export type Route =
   | { readonly kind: 'home' }
@@ -99,6 +99,20 @@ export function parseReportRoute(hash: string): ReportRoute | null {
     return null;
   }
   return { kind: 'report', gameId, code };
+}
+
+/**
+ * True for any hash under the `report` path, including malformed deep links.
+ *
+ * The shell uses this to hand *every* `#/report/...` URL to the read-only
+ * report page, so a truncated or non-JSON code still reaches the page's own
+ * Chinese error state instead of falling through to the generic not-found
+ * page. It stays separate from {@link parseReportRoute} because that parser
+ * intentionally returns `null` for a malformed path.
+ */
+export function isReportRoute(hash: string): boolean {
+  const { path } = splitHash(hash);
+  return path === 'report' || path.startsWith('report/');
 }
 
 /**
