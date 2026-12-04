@@ -37,23 +37,28 @@ function section(heading: string): string {
  * Whether the README still registers a capture target in `package.json`.
  *
  * The removed instruction added a temporary `screenshots:plan-579-series`
- * target to `package.json`; the old note also said `package.json` was left
- * unchanged. A plain mention of the entry reading `package.json` scripts is
- * allowed, so only a sentence that also names a capture target counts. Soft
- * line wraps are collapsed first, and full stops inside names such as
- * `package.json` are not sentence boundaries.
+ * target to `package.json` and recorded that it was reverted. A plain mention
+ * of the entry reading `package.json` scripts is allowed, so only a sentence
+ * that also names a screenshots target other than the `screenshots:container`
+ * entry counts. Soft line wraps are collapsed first, and both Chinese and
+ * English sentence boundaries (including trailing closing punctuation) are
+ * honoured so a neighbouring sentence cannot supply the other half of the
+ * match. Full stops inside names such as `package.json` are not boundaries.
  */
 function mentionsPackageJsonCaptureTarget(text: string): boolean {
   return text
     .replace(/\s+/g, ' ')
-    .split(/[。！？!?]/)
-    .some(
-      (sentence) =>
-        sentence.includes('package.json') &&
-        // Standalone `target`; the hyphenated `--print-capture-targets` flag
-        // and `capture-targets.test.ts` are normal identifiers, not targets.
-        (/(?<![\w-])targets?(?![\w-])|screenshots:[a-z0-9-]+/i.test(sentence)),
-    );
+    .split(/(?<=[。！？!?])\s*|(?<=[.!?])["'”’)\]`*_]*\s+/)
+    .some((sentence) => {
+      if (!sentence.includes('package.json')) {
+        return false;
+      }
+      // `screenshots:container` is the documented entry itself, never a target;
+      // other names (including a hypothetical `screenshots:container-*`) are.
+      return (sentence.match(/screenshots:[a-z0-9-]+/gi) ?? []).some(
+        (target) => target.toLowerCase() !== 'screenshots:container',
+      );
+    });
 }
 
 describe('evidence/plan-579-series-ui container capture target', () => {
@@ -143,5 +148,51 @@ describe('evidence/plan-579-series-ui README uses the container entry', () => {
     expect(mentionsPackageJsonCaptureTarget(README)).toBe(false);
     expect(README).not.toContain('screenshots:plan-579-series');
     expect(README).not.toContain('撤销');
+
+    // Both helper directions are pinned here: restoring the removed
+    // instruction must fail, while a normal mention of the entry reading
+    // `package.json` scripts (including the `screenshots:container` command)
+    // must pass. `screenshots:*` is a placeholder, not a captured target, and
+    // Chinese / English sentence boundaries plus the exact entry exclusion are
+    // pinned so the match cannot leak across sentences or drop real targets.
+    for (const [label, text, expected] of [
+      [
+        'removed instruction',
+        '按评审要求，本子任务不改 `package.json` 与共享的 `tests/unit/capture-targets.test.ts`，因此脚本最终放在本目录（`capture-series.mjs`），当时的临时 `screenshots:plan-579-series` target 与契约测试登记已撤销；移动位置只改了导入路径与 `SCRIPT_NAME`，采样逻辑未变。',
+        true,
+      ],
+      [
+        'entry reads package.json scripts',
+        '入口读取 `package.json` 的 `scripts`，再执行 `npm run screenshots:container -- <target>`。',
+        false,
+      ],
+      [
+        'screenshots:* placeholder',
+        '入口读取 `package.json` 的 `scripts`，不依赖 `screenshots:*` target。',
+        false,
+      ],
+      [
+        'English sentence boundary',
+        'The entry reads scripts from package.json. The capture target is screenshots:snake.',
+        false,
+      ],
+      [
+        'Chinese sentence boundary',
+        '本子任务不改 `package.json`。临时 `screenshots:plan-579-series` target 已撤销。',
+        false,
+      ],
+      [
+        'closing punctuation before the next sentence',
+        'Do not change `package.json`.** The capture target is `screenshots:snake`.',
+        false,
+      ],
+      [
+        'another screenshots target next to the entry',
+        '`package.json` 的 scripts 同时声明 `screenshots:container` 与 `screenshots:container-web`。',
+        true,
+      ],
+    ] as const) {
+      expect(mentionsPackageJsonCaptureTarget(text), label).toBe(expected);
+    }
   });
 });
