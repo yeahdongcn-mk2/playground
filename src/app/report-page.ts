@@ -8,12 +8,12 @@
  * exported without mounting a game or reading any stored state.
  *
  * The page is deliberately lazy: `src/app/app.ts` imports it only when the hash
- * is a report deep link, keeping the renderer and the codec out of the shell
- * bundle. It reads the URL it is given and nothing else: no clock, no storage,
- * no high score and no save. Every malformed or hostile link becomes a Chinese
- * error state instead of an exception, and the route's game id must both match
- * the decoded card and belong to the six reportable games (the `blank` example
- * has no result to report).
+ * is a report deep link, keeping the card renderer and the page code out of the
+ * eagerly loaded shell bundle. It reads the URL it is given and nothing else: no
+ * clock, no storage, no high score and no save. Every malformed or hostile link
+ * becomes a Chinese error state instead of an exception, and the route's game id
+ * must both match the decoded card and belong to the six reportable games (the
+ * `blank` example has no result to report).
  */
 
 import { escapeHtml } from '../core/dom';
@@ -153,9 +153,17 @@ export function resolveReportPageState(hash: string): ReportPageState {
   return { kind: 'ready', card: { ...card, gameId: card.gameId } };
 }
 
-/** Text alternative for the visual card; it repeats the visible summary. */
+/**
+ * Text alternative for the visual card; it repeats every visible summary value,
+ * including the up-to-three supporting numbers that otherwise exist only in
+ * the canvas pixels.
+ */
 function canvasTextAlternative(card: ReportPageCard): string {
-  return `${card.gameTitle}战报：结果${RESULT_LABELS[card.result]}，主数字 ${card.primaryNumber}，时间 ${card.timeLabel}`;
+  const secondary =
+    card.secondaryNumbers.length === 0
+      ? ''
+      : `，附加数字 ${card.secondaryNumbers.join('、')}`;
+  return `${card.gameTitle}战报：结果${RESULT_LABELS[card.result]}，主数字 ${card.primaryNumber}${secondary}，时间 ${card.timeLabel}`;
 }
 
 function buildErrorElement(doc: Document, message: string): HTMLElement {

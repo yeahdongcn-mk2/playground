@@ -148,8 +148,11 @@ describe('App online route', () => {
 
 describe('App report route', () => {
   it('dispatches a valid report deep link without mounting a game', async () => {
-    const readItem = vi.spyOn(window.localStorage, 'getItem');
-    const writeItem = vi.spyOn(window.localStorage, 'setItem');
+    // jsdom implements Storage through a Proxy, so a spy on the instance never
+    // sees `window.localStorage.getItem(...)`; spy on the shared prototype
+    // instead or the read-only probe below is vacuously true.
+    const readItem = vi.spyOn(Storage.prototype, 'getItem');
+    const writeItem = vi.spyOn(Storage.prototype, 'setItem');
 
     const { root } = await startAt(REPORT_HASH);
     await waitForReportTitle(root, '贪食蛇');
@@ -173,9 +176,51 @@ describe('App report route', () => {
     // The page reads only the URL: no high-score or last-played key is read
     // and nothing is written (the shell itself only reads settings.sound).
     const readKeys = readItem.mock.calls.map(([key]) => String(key));
+    // The shell always reads its sound setting while mounting, which proves
+    // this spy observes the App's real storage reads instead of a no-op.
+    expect(readKeys).toContain('playground:v1:settings.sound');
     expect(readKeys.some((key) => /lastPlayed|score/i.test(key))).toBe(false);
     const writtenKeys = writeItem.mock.calls.map(([key]) => String(key));
     expect(writtenKeys.some((key) => /lastPlayed|score/i.test(key))).toBe(false);
+  });
+
+  it('proves the storage probe observes a real read', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+
+    window.localStorage.getItem('playground:v1:snake.highscore');
+
+    expect(getItem).toHaveBeenCalledWith('playground:v1:snake.highscore');
+  });
+
+  it('dispatches the bare #/report path to the report error state', async () => {
+    const { root } = await startAt('#/report');
+    await waitForReportTitle(root, '战报链接不可用');
+
+    expect(root.dataset.route).toBe('report');
+    expect(root.querySelector('#view canvas')).toBeNull();
+  });
+
+  it('leaves a lookalike path to the generic not-found page', async () => {
+    const { root } = await startAt('#/reports/snake/abc');
+
+    expect(root.dataset.route).toBe('unknown');
+    expect(routeTitle(root)).toBe('没有找到这个页面');
+  });
+
+  it('renders a recoverable Chinese error when the report card cannot paint', async () => {
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      writable: true,
+      value: () => null,
+    });
+
+    const { root } = await startAt(REPORT_HASH);
+    await waitForReportTitle(root, '战报页面加载失败');
+
+    expect(root.dataset.route).toBe('report');
+    expect(root.querySelector('#view .route-error')).not.toBeNull();
+    expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+    expect(root.querySelector('#view .game-mount')).toBeNull();
   });
 
   it('routes malformed #/report/ paths to the Chinese report error state', async () => {

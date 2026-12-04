@@ -244,6 +244,9 @@ describe('report page ready state', () => {
     expect(label).toContain('贪食蛇');
     expect(label).toContain(RESULT_LABELS.won);
     expect(label).toContain(String(SNAKE.primaryNumber));
+    // Supporting numbers exist only on the canvas, so the text alternative
+    // has to repeat them for screen readers.
+    expect(label).toContain(`附加数字 ${SNAKE.secondaryNumbers.join('、')}`);
     expect(label).toContain(TIME_LABEL);
 
     // The shared renderer really ran: it starts with save + clearRect and
@@ -275,6 +278,9 @@ describe('report page ready state', () => {
         .querySelector('[data-testid="report-play-again"]')
         ?.getAttribute('href'),
     ).toBe(`#/games/${fixture.gameId}`);
+    expect(page.canvas?.getAttribute('aria-label')).toContain(
+      `附加数字 ${card.secondaryNumbers.join('、')}`,
+    );
   });
 
   it('escapes a hostile card title and time label instead of injecting HTML', () => {
@@ -382,14 +388,25 @@ describe('report page error state', () => {
 
 describe('report page read-only contract', () => {
   it('reads only the link and never storage', () => {
-    const getItem = vi.spyOn(window.localStorage, 'getItem');
-    const setItem = vi.spyOn(window.localStorage, 'setItem');
+    // jsdom implements Storage through a Proxy, so spying on the instance
+    // never sees `window.localStorage.getItem(...)`; the shared prototype is
+    // the only observation point that can fail on a real read.
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
 
     renderReportPage(SNAKE_HASH);
     renderReportPage('#/report/snake/$$$$');
 
     expect(getItem).not.toHaveBeenCalled();
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('proves the storage probe observes a real read', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+
+    window.localStorage.getItem('playground:v1:snake.highscore');
+
+    expect(getItem).toHaveBeenCalledWith('playground:v1:snake.highscore');
   });
 
   it('keeps storage, game mounting and clocks out of the page source', () => {
@@ -400,7 +417,10 @@ describe('report page read-only contract', () => {
     expect(REPORT_PAGE_SOURCE).not.toMatch(/Date\.now|Math\.random|fetch\(/);
   });
 
-  it('keeps the page inside narrow viewports without animations', () => {
+  // Static guard only: this sees the CSS text, not a laid-out 320x640 page.
+  // Real horizontal-overflow coverage lives in the browser screenshot suite
+  // (#632), so do not read this test as proof that the layout does not scroll.
+  it('keeps the narrow-viewport CSS rules and avoids keyframe animations', () => {
     const block = reportCssBlock();
 
     expect(block).toContain('min-width: 0');

@@ -4,13 +4,13 @@ import {
   onlineRoomHref as clientOnlineRoomHref,
   parseOnlineRoomHref,
 } from '../games/minesweeper/online/client/contracts';
-import { encodeReportLink, reportHref } from '../share/report-link';
+import { encodeReportLink } from '../share/report-link';
 import {
   gameHref,
-  isReportRoute,
   onlineRoomHref,
   parseReportRoute,
   parseRoute,
+  reportHref,
 } from './router';
 
 describe('parseRoute', () => {
@@ -140,24 +140,6 @@ describe('parseRoute', () => {
       expect(parseRoute(href)).toEqual({ kind: 'online', roomId });
       expect(parseOnlineRoomHref(href)).toEqual({ roomId });
     }
-  });
-});
-
-describe('isReportRoute', () => {
-  it('matches every report path, including malformed ones', () => {
-    expect(isReportRoute('#/report/snake/abc_123')).toBe(true);
-    expect(isReportRoute('#report/snake/abc_123')).toBe(true);
-    expect(isReportRoute('#/report/')).toBe(true);
-    expect(isReportRoute('#/report')).toBe(true);
-    expect(isReportRoute('#/report?from=share')).toBe(true);
-    expect(isReportRoute('#/report/snake/abc?from=share')).toBe(true);
-  });
-
-  it('leaves unrelated routes to the generic parser', () => {
-    expect(isReportRoute('#/')).toBe(false);
-    expect(isReportRoute('#/games/blank')).toBe(false);
-    expect(isReportRoute('#/reports/snake/abc')).toBe(false);
-    expect(isReportRoute('#/nope')).toBe(false);
   });
 });
 
