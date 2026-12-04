@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { dprForCaptureTarget } from '../../scripts/lib/capture-env.mjs';
+import { captureTargetLogSlug } from '../../scripts/lib/capture-script-target.mjs';
 import {
   readPackageScripts,
   resolveCaptureTargets,
@@ -109,6 +110,22 @@ function readPngSize(file: string): { width: number; height: number } {
 
 const FIXED_ENV = section(SCREENSHOTS_README, FIXED_ENV_HEADING);
 const TOUCH_SECTION = section(SCREENSHOTS_README, TOUCH_SECTION_HEADING);
+const CONTAINER_COMMAND = lineStartingWith(FIXED_ENV, '- 容器命令：');
+
+/**
+ * The repository-relative evidence script the container command documents.
+ *
+ * The docs test resolves this exact value through the entry instead of pinning
+ * a hand-written target list, so a changed example cannot drift from what
+ * `--print-capture-targets` actually declares.
+ */
+function documentedCaptureScriptExample(): string {
+  const match = /`(evidence\/[^`\s]+\.mjs)`/.exec(CONTAINER_COMMAND);
+  if (match?.[1] === undefined) {
+    throw new Error('the container command documents no evidence .mjs example');
+  }
+  return match[1];
+}
 
 describe('capture target docs (Issue #209)', () => {
   it('lists mobile-touch at DPR 2.625 with the Pixel 7 412×839 touch evidence', () => {
@@ -228,6 +245,63 @@ describe('capture target docs (Issue #209)', () => {
     );
     expect(example).toContain(`browser=${CHROMIUM_VERSION}`);
     expect(example).not.toContain('browser=27.2');
+  });
+});
+
+describe('capture script target docs (Issue #647)', () => {
+  it('documents both accepted container target forms', () => {
+    expect(CONTAINER_COMMAND).toContain('两种形式');
+    expect(CONTAINER_COMMAND).toContain('截图 npm script');
+    expect(CONTAINER_COMMAND).toContain('`.mjs` 证据脚本路径');
+    expect(CONTAINER_COMMAND).toContain(
+      '`evidence/plan-579-series-ui/capture-series.mjs`',
+    );
+  });
+
+  it('documents the rejected capture script path shapes', () => {
+    expect(CONTAINER_COMMAND).toContain(
+      '绝对路径、盘符、反斜杠、URL、`../` 越界与不存在的文件会被拒绝',
+    );
+  });
+
+  it('documents the declaration contract shared by both target forms', () => {
+    expect(CONTAINER_COMMAND).toContain('两种形式共用同一份 `--print-capture-targets` 声明契约');
+    expect(CONTAINER_COMMAND).toContain('无声明（声明缺失）');
+    expect(CONTAINER_COMMAND).toContain('退出码非 0');
+    expect(CONTAINER_COMMAND).toContain('非 JSON');
+    expect(CONTAINER_COMMAND).toContain('JSON 或目标非法');
+    expect(CONTAINER_COMMAND).toContain('`script` 不匹配');
+    expect(CONTAINER_COMMAND).toContain('`previewPort` 非法');
+    expect(CONTAINER_COMMAND).toContain('非 0 退出并给出可读错误');
+    expect(CONTAINER_COMMAND).toContain('不会启动容器');
+  });
+
+  it('documents script-path passthrough and the unchanged npm target semantics', () => {
+    expect(CONTAINER_COMMAND).toContain('透传参数原样传给脚本');
+    expect(CONTAINER_COMMAND).toContain(
+      'npm target 的命令、DPR、镜像与既有截图命令语义不变',
+    );
+  });
+
+  it('documents one log slug rule for both target forms', () => {
+    expect(CONTAINER_COMMAND).toContain('同一 slug 规则');
+    expect(CONTAINER_COMMAND).toContain(
+      `${captureTargetLogSlug('screenshots:minesweeper')}-<timestamp>.log`,
+    );
+    expect(CONTAINER_COMMAND).toContain(
+      `${captureTargetLogSlug(documentedCaptureScriptExample())}-<timestamp>.log`,
+    );
+  });
+
+  it('resolves the documented evidence script example through the entry', () => {
+    const resolved = resolveCaptureTargets(documentedCaptureScriptExample(), [], {
+      scripts: SCRIPTS,
+    });
+    expect(resolved.targets).toEqual(['desktop', 'mobile']);
+    expect(resolved.targets.map((target) => dprForCaptureTarget(target))).toEqual([
+      1, 2,
+    ]);
+    expect(resolved.previewPort).toBe(4195);
   });
 });
 
