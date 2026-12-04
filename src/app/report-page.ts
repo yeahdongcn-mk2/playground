@@ -150,7 +150,26 @@ export function resolveReportPageState(hash: string): ReportPageState {
     };
   }
 
+  // Re-state the narrowed game id so the object keeps the ReportPageCard type.
   return { kind: 'ready', card: { ...card, gameId: card.gameId } };
+}
+
+/**
+ * Format one card number exactly as the shared renderer paints it.
+ *
+ * The renderer rounds fractions to at most three decimals, so the text
+ * alternative must say the same value a sighted reader sees instead of echoing
+ * the raw JSON float. Keep in sync with `formatNumber` in
+ * src/share/report-card-renderer.ts.
+ */
+function displayNumber(value: number): string {
+  if (!Number.isFinite(value)) {
+    return '0';
+  }
+  if (Number.isInteger(value)) {
+    return `${value}`;
+  }
+  return `${Math.round(value * 1000) / 1000}`;
 }
 
 /**
@@ -162,8 +181,12 @@ function canvasTextAlternative(card: ReportPageCard): string {
   const secondary =
     card.secondaryNumbers.length === 0
       ? ''
-      : `，附加数字 ${card.secondaryNumbers.join('、')}`;
-  return `${card.gameTitle}战报：结果${RESULT_LABELS[card.result]}，主数字 ${card.primaryNumber}${secondary}，时间 ${card.timeLabel}`;
+      : `，附加数字 ${card.secondaryNumbers.map(displayNumber).join('、')}`;
+  return [
+    `${card.gameTitle}战报：结果${RESULT_LABELS[card.result]}`,
+    `主数字 ${displayNumber(card.primaryNumber)}${secondary}`,
+    `时间 ${card.timeLabel}`,
+  ].join('，');
 }
 
 function buildErrorElement(doc: Document, message: string): HTMLElement {

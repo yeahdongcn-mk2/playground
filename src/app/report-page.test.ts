@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   REPORT_CARD_HEIGHT,
@@ -98,10 +100,12 @@ const BLANK_CARD: ReportCard = {
   accent: '#94a3b8',
 };
 
-// The test runs under jsdom, where `import.meta.url` is an http URL, so read
-// repository files from the working directory (the repo root) instead.
-const APP_CSS = readFileSync('src/styles/app.css', 'utf8');
-const REPORT_PAGE_SOURCE = readFileSync('src/app/report-page.ts', 'utf8');
+// Resolve repository files from this test's own location so the checks do not
+// depend on the working directory Vitest was started from.
+const TEST_DIR = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = join(TEST_DIR, '..', '..');
+const APP_CSS = readFileSync(join(REPO_ROOT, 'src/styles/app.css'), 'utf8');
+const REPORT_PAGE_SOURCE = readFileSync(join(TEST_DIR, 'report-page.ts'), 'utf8');
 
 /** Encode arbitrary JSON the way a hostile or stale client could. */
 function rawCode(payload: unknown): string {
@@ -258,6 +262,33 @@ describe('report page ready state', () => {
     );
     expect(canvas.calls).toContain('fillText:贪食蛇');
     expect(canvas.calls).toContain('fillText:胜');
+  });
+
+  it('formats text-alternative numbers like the painted card', () => {
+    const precise: ReportCard = {
+      ...SNAKE,
+      primaryNumber: 0.3333333333333333,
+      secondaryNumbers: [1.23456, 2, 3],
+    };
+    const page = renderReportPage(
+      `#/report/snake/${encodeReportLink(precise)}`,
+    );
+    const label = page.canvas?.getAttribute('aria-label') ?? '';
+
+    expect(label).toContain('主数字 0.333，');
+    expect(label).toContain('附加数字 1.235、2、3');
+    expect(label).not.toContain('0.3333333333333333');
+  });
+
+  it('omits the supporting-number phrase when a card has none', () => {
+    const noSecondary: ReportCard = { ...SNAKE, secondaryNumbers: [] };
+    const page = renderReportPage(
+      `#/report/snake/${encodeReportLink(noSecondary)}`,
+    );
+    const label = page.canvas?.getAttribute('aria-label') ?? '';
+
+    expect(label).not.toContain('附加数字');
+    expect(label).toContain('主数字 120');
   });
 
   it.each(FIXTURES)('renders the $gameId card and its play-again link', (fixture) => {
@@ -420,13 +451,17 @@ describe('report page read-only contract', () => {
   // Static guard only: this sees the CSS text, not a laid-out 320x640 page.
   // Real horizontal-overflow coverage lives in the browser screenshot suite
   // (#632), so do not read this test as proof that the layout does not scroll.
-  it('keeps the narrow-viewport CSS rules and avoids keyframe animations', () => {
+  it('keeps the static report-page CSS guardrails', () => {
     const block = reportCssBlock();
 
-    expect(block).toContain('min-width: 0');
-    expect(block).toContain('flex-wrap: wrap');
-    expect(block).toContain('overflow-wrap: anywhere');
-    expect(block).toContain('width: 100%');
+    // Rule-scoped checks: touching another rule's declaration must not satisfy
+    // these guards.
+    expect(block).toMatch(/\.report-page\s*\{[^}]*min-width:\s*0/);
+    expect(block).toMatch(/\.report-page__actions\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(block).toMatch(
+      /\.report-page__actions \.button\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    );
+    expect(block).toMatch(/\.report-page__card\s*\{[^}]*width:\s*100%/);
     expect(block).not.toMatch(/animation|@keyframes/);
     // The shared reduced-motion override still disables transitions globally.
     expect(APP_CSS).toContain('@media (prefers-reduced-motion: reduce)');

@@ -4,6 +4,13 @@ import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { App } from './app';
 
+// App imports the report page dynamically, so the lazy-import failure and
+// pending-import race tests install a per-test `vi.doMock` and reset the module
+// registry around it instead of changing the shared module graph.
+const reportModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+}));
+
 const TIME_LABEL = '2026-12-03 21:25';
 const REPORT_CARD: ReportCard = {
   gameId: 'snake',
@@ -55,6 +62,8 @@ interface FakeCanvas {
 /**
  * jsdom has no Canvas implementation. Record the 2D primitives so the real
  * shared renderer can paint the report card without throwing.
+ *
+ * Keep in sync with the fake canvas in src/app/report-page.test.ts.
  */
 function installFakeCanvas(): FakeCanvas {
   const calls: string[] = [];
@@ -159,7 +168,7 @@ describe('App report route', () => {
 
     expect(root.dataset.route).toBe('report');
     expect(document.title).toBe('贪食蛇 战报 · Playground Arcade');
-    // The shell's generic parser is never consulted for a mounted game here.
+    // A report link must render the report page, not a game mount.
     expect(root.querySelector('#view .game-mount')).toBeNull();
     expect(root.querySelectorAll('#view h1')).toHaveLength(1);
     expect(root.querySelectorAll('#view canvas')).toHaveLength(1);
@@ -207,7 +216,40 @@ describe('App report route', () => {
     expect(routeTitle(root)).toBe('没有找到这个页面');
   });
 
+  it.each([
+    [
+      'without the leading slash',
+      `#report/snake/${encodeReportLink(REPORT_CARD)}`,
+      '贪食蛇',
+    ],
+    ['with a query-only bare path', '#/report?from=share', '战报链接不可用'],
+    [
+      'with a trailing slash before the query',
+      '#/report/?from=share',
+      '战报链接不可用',
+    ],
+    [
+      'with a duplicated leading slash',
+      `#//report/snake/${encodeReportLink(REPORT_CARD)}`,
+      '贪食蛇',
+    ],
+    [
+      'with a trailing slash after the code',
+      `#/report/snake/${encodeReportLink(REPORT_CARD)}/`,
+      '贪食蛇',
+    ],
+    ['for a reporting lookalike', '#/reporting', '没有找到这个页面'],
+  ])('dispatches a report hash %s', async (_name, hash, title) => {
+    const { root } = await startAt(hash);
+    await waitForReportTitle(root, title);
+
+    expect(root.dataset.route).toBe(
+      title === '没有找到这个页面' ? 'unknown' : 'report',
+    );
+  });
+
   it('renders a recoverable Chinese error when the report card cannot paint', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
       configurable: true,
       writable: true,
@@ -219,8 +261,79 @@ describe('App report route', () => {
 
     expect(root.dataset.route).toBe('report');
     expect(root.querySelector('#view .route-error')).not.toBeNull();
-    expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
     expect(root.querySelector('#view .game-mount')).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith(
+      'Failed to render the report page',
+      expect.any(Error),
+    );
+
+    // Restore a working canvas and retry: the retry action re-renders and
+    // recovers instead of leaving the error page stuck.
+    canvas.restore();
+    canvas = installFakeCanvas();
+    root
+      .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+      ?.click();
+    await waitForReportTitle(root, '贪食蛇');
+    expect(root.dataset.route).toBe('report');
+  });
+
+  it('shows a retryable error when the lazy report chunk fails to load', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.resetModules();
+    vi.doMock('./report-page', () => {
+      throw new Error('report page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt(REPORT_HASH);
+      await waitForReportTitle(root, '战报页面加载失败');
+
+      expect(root.dataset.route).toBe('report');
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(root.querySelector('#view .game-mount')).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the report page',
+        expect.any(Error),
+      );
+    } finally {
+      vi.doUnmock('./report-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not let a late report import overwrite a newer route', async () => {
+    let release!: () => void;
+    reportModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./report-page', async (importOriginal) => {
+      await reportModuleGate.pending;
+      return importOriginal();
+    });
+
+    try {
+      const { root } = await startAt(REPORT_HASH);
+
+      window.history.replaceState({}, '', '#/');
+      window.dispatchEvent(new Event('hashchange'));
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      // Flush the late import resolution and the aborted first render.
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('一块画布');
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      reportModuleGate.pending = null;
+      vi.doUnmock('./report-page');
+      vi.resetModules();
+    }
   });
 
   it('routes malformed #/report/ paths to the Chinese report error state', async () => {
