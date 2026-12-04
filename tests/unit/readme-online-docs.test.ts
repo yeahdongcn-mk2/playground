@@ -167,9 +167,11 @@ describe('README online Minesweeper documentation', () => {
     }
   });
 
-  it('marks the online entry as not wired yet', () => {
-    expect(online).toContain('联机房间入口尚未接入');
-    expect(online).toMatch(/入口仍在接入/);
+  it('marks the online entry as wired from the hub and the route', () => {
+    expect(online).toContain('入口已接入');
+    expect(online).toContain('`#/online/minesweeper`');
+    expect(online).not.toContain('联机房间入口尚未接入');
+    expect(online).not.toMatch(/入口仍在接入/);
   });
 
   it('makes no unverified shipped or playtested claims', () => {
