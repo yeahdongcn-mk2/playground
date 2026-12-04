@@ -72,9 +72,10 @@ function font(size: number, weight: number): string {
  * Format one contract number without locale or clock input.
  *
  * Integers print verbatim and fractions keep at most three decimals, so the
- * same card always paints the same string on every machine.
+ * same card always paints the same string on every machine. Exported so the
+ * report page's text alternative can reuse the exact painted format.
  */
-function formatNumber(value: number): string {
+export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) {
     return '0';
   }

@@ -1,8 +1,3 @@
-// `reportHref` is the canonical builder for the report route; re-exporting the
-// share-module helper gives the report page and copy action (#633 t2/t3) a
-// single href source instead of a second formatter.
-export { reportHref } from '../share/report-link';
-
 export type Route =
   | { readonly kind: 'home' }
   | { readonly kind: 'game'; readonly id: string }
@@ -12,7 +7,7 @@ export type Route =
 /**
  * A parsed `#/report/<game>/<code>` deep link.
  *
- * Kept out of {@link Route} on purpose: the read-only report page (#633 t2,
+ * Kept out of {@link Route} on purpose: the read-only report page (#632 t0,
  * wired in `src/app/app.ts`) owns the dispatch, so the shell's generic parser
  * must not have to branch on it yet.
  */
@@ -80,8 +75,8 @@ export function parseRoute(hash: string): Route {
  *
  * The code is left verbatim for `decodeReportLink`. The query string is
  * ignored; a missing game or code, an empty segment, an invalid game id or any
- * extra segment yields `null`. The report page (#633 t2) calls this first in
- * `src/app/app.ts` and falls back to {@link parseRoute} when it returns `null`.
+ * extra segment yields `null`. The report page (#632 t0) calls this from
+ * `src/app/report-page.ts`; the shell routes every report prefix to that page.
  */
 export function parseReportRoute(hash: string): ReportRoute | null {
   const { path } = splitHash(hash);

@@ -1240,6 +1240,92 @@ kbd {
   font-size: 0.82rem;
 }
 
+/* ---------- report page ---------- */
+
+.view--report {
+  padding-block: clamp(18px, 5vw, 52px) 8px;
+}
+
+.report-page {
+  display: grid;
+  gap: clamp(14px, 2.4vw, 22px);
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  margin-inline: auto;
+  justify-items: start;
+}
+
+.report-page h1 {
+  margin: 0;
+  max-width: 100%;
+  font-size: clamp(1.7rem, 6vw, 2.6rem);
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.report-page__result {
+  color: var(--muted);
+  font-size: clamp(0.95rem, 2.6vw, 1.05rem);
+  overflow-wrap: anywhere;
+}
+
+.report-page__result strong {
+  color: var(--text);
+}
+
+.report-page__card {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: clamp(6px, 1.8vw, 14px);
+  border: 1px solid var(--border);
+  border-radius: clamp(12px, 3vw, 20px);
+  background: rgba(10, 18, 32, 0.6);
+}
+
+.report-page__canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  background: #131117;
+}
+
+.report-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-page__actions .button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.report-page__meta,
+.report-page__error-detail {
+  max-width: 100%;
+  color: var(--dim);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.report-page__error-detail {
+  color: var(--muted);
+  font-size: clamp(0.95rem, 2.6vw, 1.05rem);
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 1080px) {
