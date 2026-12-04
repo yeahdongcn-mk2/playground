@@ -32,7 +32,7 @@
 | `after-2048-gameover-1440x1000.png` | After | 同一局结算，「保存战报」在「再来一局」右侧 | 1440×1000 | 1440×1000 | 1 | `ced28463fca343916b03621010ada82454d57e838b534f1afd73c871085dad90` |
 | `before-2048-gameover-320x640.png` | Before | 2048 结算，无保存按钮 | 320×640 | 640×1280 | 2 | `f351d6acb021e3e70cd2ab85b48c56b5db4b44eaaf234c5f7bed54b7e22f9485` |
 | `after-2048-gameover-320x640.png` | After | 同一局结算，两个按钮都在首屏且不横向溢出 | 320×640 | 640×1280 | 2 | `c4b2457c94d83e3a0593dece9ff551f85545f4133c2ff0757f19da9f1c61a9c3` |
-| `after-2048-save-report-1080x1440.png` | After | 点击「保存战报」实际下载的战报 PNG（采集时文件名 `report-card-2048-1796353494889.png`） | — | 1080×1440 | — | `25009e07ded3cba6d7a7d9dbe0bfcb8d85bf68a191e0126e021f0dc9f49a5b84` |
+| `after-2048-save-report-1080x1440.png` | After | 点击「保存战报」实际下载的战报 PNG（采集时文件名 `report-card-2048-1796353910520.png`） | — | 1080×1440 | — | `8ae371c55da898a990f706181d4143010499f261f69b2052f7f9f77125985c9d` |
 
 桌面（上 Before，下 After）：
 

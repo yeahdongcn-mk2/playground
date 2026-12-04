@@ -4,7 +4,7 @@
   "beforePort": 4197,
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
   "baselineCommit": "b4d55eb96cf15a944fa85616067ed738c7eaffba",
-  "afterCommit": "d2e03eb7b97e737aa1c4280d67f919678b8fc0b1",
+  "afterCommit": "f0fa2baf01789100a3954bc6858c97ae019ba7fd",
   "scenario": {
     "url": "<origin>/#/games/2048?debug=1&board=2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8&seed=135",
     "board": "2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8",
@@ -32,6 +32,7 @@
         "documentClientWidth": 1440,
         "documentScrollHeight": 1000,
         "overlayHidden": false,
+        "primaryFocused": true,
         "saveButtonCount": 0,
         "saveButton": null,
         "saveButtonLabel": null,
@@ -80,6 +81,7 @@
         "documentClientWidth": 320,
         "documentScrollHeight": 1343,
         "overlayHidden": false,
+        "primaryFocused": true,
         "saveButtonCount": 0,
         "saveButton": null,
         "saveButtonLabel": null,
@@ -128,6 +130,7 @@
         "documentClientWidth": 1440,
         "documentScrollHeight": 1000,
         "overlayHidden": false,
+        "primaryFocused": true,
         "saveButtonCount": 1,
         "saveButton": {
           "top": 497.265625,
@@ -172,8 +175,8 @@
         "width": 1080,
         "height": 1440
       },
-      "sha256": "25009e07ded3cba6d7a7d9dbe0bfcb8d85bf68a191e0126e021f0dc9f49a5b84",
-      "suggestedFilename": "report-card-2048-1796353494889.png",
+      "sha256": "8ae371c55da898a990f706181d4143010499f261f69b2052f7f9f77125985c9d",
+      "suggestedFilename": "report-card-2048-1796353910520.png",
       "announcer": "战报已保存"
     },
     {
@@ -196,6 +199,7 @@
         "documentClientWidth": 320,
         "documentScrollHeight": 1343,
         "overlayHidden": false,
+        "primaryFocused": true,
         "saveButtonCount": 1,
         "saveButton": {
           "top": 445.96875,
