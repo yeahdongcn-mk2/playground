@@ -18,7 +18,7 @@
  */
 import { chromium } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -189,8 +189,13 @@ async function captureViewport(browser, options, viewport) {
     options.outDir,
     `${options.mode}-${viewport.name}.png`,
   );
-  await page.screenshot({ path: screenshot });
-  const image = readPngSize(screenshot);
+  // Capture into a temporary file: the committed PNGs must stay untouched when
+  // any check below fails, so a bad build cannot overwrite valid evidence.
+  const temporaryScreenshot = `${screenshot}.tmp`;
+  // The `.tmp` suffix defeats extension-based type detection, so name the
+  // format explicitly.
+  await page.screenshot({ path: temporaryScreenshot, type: 'png' });
+  const image = readPngSize(temporaryScreenshot);
   if (image.width !== viewport.width || image.height !== viewport.height) {
     fail(
       `${screenshot} is ${image.width}x${image.height}, expected ` +
@@ -235,6 +240,8 @@ async function captureViewport(browser, options, viewport) {
     mode: options.mode,
     viewport: `${viewport.width}x${viewport.height}`,
     screenshot: screenshot.replace(`${process.cwd()}/`, ''),
+    screenshotPath: screenshot,
+    temporaryScreenshot,
     image,
     saveButton: saveBox,
     replayButton: replayBox,
@@ -247,13 +254,31 @@ const options = parseArgs(process.argv.slice(2));
 mkdirSync(options.outDir, { recursive: true });
 
 const browser = await chromium.launch();
-const results = [];
+const captures = [];
 try {
   for (const viewport of VIEWPORTS) {
-    results.push(await captureViewport(browser, options, viewport));
+    captures.push(await captureViewport(browser, options, viewport));
   }
+} catch (error) {
+  for (const capture of captures) {
+    rmSync(capture.temporaryScreenshot, { force: true });
+  }
+  throw error;
 } finally {
   await browser.close();
+}
+
+// Publish the new PNGs only after every viewport passed. A failed run removes
+// its temporary captures and leaves the committed evidence untouched.
+const results = [];
+for (const capture of captures) {
+  const { temporaryScreenshot, screenshotPath, ...published } = capture;
+  if (process.exitCode === 1) {
+    rmSync(temporaryScreenshot, { force: true });
+  } else {
+    renameSync(temporaryScreenshot, screenshotPath);
+  }
+  results.push(published);
 }
 
 console.log(JSON.stringify({ results }, null, 2));

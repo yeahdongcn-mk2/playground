@@ -253,7 +253,9 @@ describe('snake terminal report save action', () => {
   });
 
   it('adds exactly one 1080×1440 save action on game over and exports the round', async () => {
-    const { root, scene } = await mount();
+    // Pin the fruit away from the straight-up death path: a random first fruit
+    // landing on (10,9)…(10,0) would be eaten and change score/title.
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
 
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
     dieAgainstTopWall(scene);
@@ -358,6 +360,18 @@ describe('snake terminal report save action', () => {
     expect(saveButtons(root)).toHaveLength(0);
     expect(root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'))
       .toBe(true);
+
+    // The split grid belongs to the finished round: pausing the new round must
+    // show the single-column overlay again, not a stale two-column layout with
+    // a half-width "继续游戏" button.
+    press(button(root, '[data-action="pause"]'));
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(
+      overlayActions(root)?.classList.contains('snake-overlay-actions--split'),
+    ).toBe(false);
+    expect(saveButtons(root)).toHaveLength(0);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
 
     dieAgainstTopWall(scene);
     expect(saveButtons(root)).toHaveLength(1);
