@@ -2,6 +2,12 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import {
+  createReportSaveAction,
+  formatReportTimeLabel,
+  type ReportSaveAction,
+} from '../report-save-action';
+import { toReportSummary } from '../report-summary';
 import { resolveDebugSeed } from './debug';
 import {
   createSeededRng,
@@ -56,9 +62,11 @@ const VIEW_HTML = `
                 引擎加载中，马上开始。
               </p>
               <p class="game-2048-overlay-score" data-testid="overlay-score" hidden></p>
-              <button class="button button--primary" type="button" data-action="primary" disabled>
-                开始游戏
-              </button>
+              <div class="game-2048-overlay-actions" data-testid="overlay-actions">
+                <button class="button button--primary" type="button" data-action="primary" disabled>
+                  开始游戏
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -330,6 +338,7 @@ export async function mount2048(
   const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
   const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
   const overlayScore = query<HTMLElement>(root, '[data-testid="overlay-score"]');
+  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
   const primaryButton = query<HTMLButtonElement>(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
@@ -350,6 +359,7 @@ export async function mount2048(
   let best = services.storage.getNumber(BEST_SCORE_KEY, 0);
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
+  let reportSaveAction: ReportSaveAction | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -392,6 +402,16 @@ export async function mount2048(
       setText(primaryButton, '再来一局');
     }
 
+    // The save action exists only while the game-over overlay is visible and
+    // is created once per settled run: a second sync in the same run (e.g. the
+    // first direction key on an already-unmovable starting board) must not
+    // create a second button or refresh the settlement time.
+    if (settled) {
+      ensureReportSaveAction(state);
+    } else {
+      clearReportSaveAction();
+    }
+
     if (state.status !== lastStatus) {
       announce(state.status);
       lastStatus = state.status;
@@ -407,6 +427,31 @@ export async function mount2048(
     }
   }
 
+  /**
+   * Build the report summary and the shared save action for the first sync
+   * that observes this run's game-over state. The settlement time is read here
+   * and nowhere else, so repeated syncs keep the same time label.
+   */
+  function ensureReportSaveAction(state: Game2048Snapshot): void {
+    if (reportSaveAction !== null) {
+      return;
+    }
+    const summary = toReportSummary(
+      '2048',
+      state,
+      formatReportTimeLabel(new Date()),
+    );
+    const action = createReportSaveAction(summary, { announcer });
+    reportSaveAction = action;
+    overlayActions.append(action.element);
+  }
+
+  /** Remove the finished run's save action when leaving the game-over state. */
+  function clearReportSaveAction(): void {
+    reportSaveAction?.element.remove();
+    reportSaveAction = null;
+  }
+
   function startRun(): void {
     blurActiveElement();
     started = true;
@@ -418,6 +463,10 @@ export async function mount2048(
 
   function restartRun(): void {
     blurActiveElement();
+    // Clear before the engine reset: a debug board that is already finished
+    // would otherwise make the post-restart sync keep the old action and its
+    // first settlement time.
+    clearReportSaveAction();
     engine.restart();
     started = true;
     setText(announcer, '游戏重新开始');
