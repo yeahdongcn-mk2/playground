@@ -284,12 +284,16 @@ describe('App report route', () => {
     }
   });
 
-  it('clears the previous route DOM before the report chunk arrives', async () => {
-    const { root } = await startAt('#/');
+  it('clears the previous game DOM and handle before the report chunk arrives', async () => {
+    const { root } = await startAt('#/games/minesweeper');
+    const debugWindow = window as unknown as {
+      __playground?: { gameId?: string };
+    };
     await vi.waitFor(() => {
-      expect(routeTitle(root)).toContain('一块画布');
+      expect(root.querySelector('[data-testid="minesweeper-game"]')).not.toBeNull();
+      expect(debugWindow.__playground?.gameId).toBe('minesweeper');
     });
-    expect(root.querySelector('#view .hub')).not.toBeNull();
+    expect(root.dataset.route).toBe('game');
 
     let release!: () => void;
     reportModuleGate.pending = new Promise<void>((resolve) => {
@@ -308,12 +312,21 @@ describe('App report route', () => {
       await vi.waitFor(() => {
         expect(root.querySelector('#view .route-loading')).not.toBeNull();
       });
-      // The old hub DOM is gone while the lazy page is still pending.
+      // Switching from a mounted game must clear the old game DOM while the
+      // lazy report chunk is still pending.
+      expect(
+        root.querySelectorAll('[data-testid="minesweeper-game"]'),
+      ).toHaveLength(0);
+      // destroyCurrentGame() must also tear down the mounted game, not only
+      // clear the view: destroying the handle removes the debug seam.
+      expect(debugWindow.__playground).toBeUndefined();
       expect(routeTitle(root)).toBeNull();
-      expect(root.querySelector('#view .hub')).toBeNull();
+      expect(root.dataset.route).toBe('report');
+      expect(root.querySelector('#view')?.getAttribute('aria-busy')).toBe('true');
 
       release();
       await waitForReportTitle(root, '贪食蛇');
+      expect(root.querySelector('[data-testid="minesweeper-game"]')).toBeNull();
       expect(root.dataset.route).toBe('report');
     } finally {
       reportModuleGate.pending = null;

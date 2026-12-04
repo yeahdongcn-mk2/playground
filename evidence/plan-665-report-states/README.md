@@ -6,7 +6,7 @@
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `f84a56ee`（任务开始时 `origin/main`，含懒加载战报页但无 loading / 重载重试 / canvas 降级） | `b9f33931fc5e49d463d47fb234bf19a8ce4eb9f7`（本分支产品提交；之后的证据提交只新增 `evidence/` 与证据审计单测，不改变 `dist/`） |
+| 产品代码 | `f84a56ee`（任务开始时 `origin/main`，含懒加载战报页但无 loading / 重载重试 / canvas 降级） | `b9f33931fc5e49d463d47fb234bf19a8ce4eb9f7`（本分支产品提交；之后的提交只改 `evidence/` 与测试，不改变产品代码与 `dist/`） |
 | 场景 | `#/report/snake/<code>`，code 见下 | 同左 |
 | 视口 | 1440×1000（DPR 1）；320×640（DPR 2，PNG 640×1280） | 同左 |
 | 主题 / 动效 | `dark` / `reducedMotion: reduce` | 同左 |
@@ -163,7 +163,7 @@ npm run deps:worktree
 npm run screenshots:container -- evidence/plan-665-report-states/capture.mjs
 ```
 
-脚本自行构建基线树与当前树、各自启动 preview、录制 16 张 PNG，并写出 `capture-report.json`（含每次采集的 DOM 指标、document 请求数与 sha256）。容器固定镜像、Chromium 与字体；本目录的 `imageDigest` 必须等于固定镜像 pin，宿主直接运行会记为 `host` 并导致证据审计失败。
+脚本自行构建基线树与当前树、各自启动 preview、录制 16 张 PNG，并写出 `capture-report.json`（含每次采集的 DOM 指标、document 请求数与 sha256）。容器固定镜像、Chromium 与字体；本目录记录的 `imageDigest` 是本次容器采集所用的固定镜像 pin，宿主直接运行会记为 `host`，与容器采集记录不一致。
 
 ## 局限
 
