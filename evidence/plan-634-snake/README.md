@@ -6,9 +6,11 @@ Before / After 截图，供 PR 描述直接引用。
 
 - **Before（baseline）**：`main` @ `b4d55eb96cf15a944fa85616067ed738c7eaffba`（独立 worktree 的 production build，
   不含本分支改动；此时仓库已合入共享保存动作与摘要，但贪食蛇尚未接线）
-- **After（changed revision）**：`agent/plan-634-t0` @ `d69ea00287eec04a5563483e36531b0addb7f38e`
-  （`src/games/snake/snake-view.ts`、`snake.css` 与 `snake-view.test.ts`；之后若再
-  提交，只改测试、本 `evidence/` 目录与流程产物，不改 UI 代码）
+- **After（changed revision）**：`agent/plan-632-run2-t0` @ `12cd5cdd`
+  （重落 PR #659 的贪食蛇接线，UI 代码与 `agent/plan-634-t0` @
+  `d69ea00287eec04a5563483e36531b0addb7f38e` 相同；`src/games/snake/snake-view.ts`、
+  `snake.css` 与 `snake-view.test.ts`；之后若再提交，只改文档、本 `evidence/` 目录与
+  流程产物，不改 UI 代码）
 - **场景**：`#/games/snake?debug=1&food=0,0` → 点「开始游戏」→ 按 `↑` 撞上顶墙
   → 终局遮罩「撞上了」，得分 0。Before 与 After 用同一操作序列。
 - **视口与主题**：1440×1000 与 320×640，DPR 1，Chromium，深色主题，
@@ -17,7 +19,7 @@ Before / After 截图，供 PR 描述直接引用。
 | 状态 | 1440×1000 | 320×640 |
 | --- | --- | --- |
 | Before（`b4d55eb96cf15a944fa85616067ed738c7eaffba`） | [`before-desktop.png`](./before-desktop.png) | [`before-mobile.png`](./before-mobile.png) |
-| After（`d69ea00287eec04a5563483e36531b0addb7f38e`） | [`after-desktop.png`](./after-desktop.png) | [`after-mobile.png`](./after-mobile.png) |
+| After（`12cd5cdd`） | [`after-desktop.png`](./after-desktop.png) | [`after-mobile.png`](./after-mobile.png) |
 
 After 的两张图里「保存战报」完整可见，与「再来一局」并排；Before 中没有该按钮。
 
@@ -64,6 +66,18 @@ After 的两张图里「保存战报」完整可见，与「再来一局」并�
 - After 点击保存按钮会真的产生下载：文件名含 `snake`，PNG 头尺寸为 1080×1440
   且非空（下载文件是临时产物，不提交）。
 
+## 重落核对（2026-12-04）
+
+本目录随 PR #659 的贪食蛇接线重落到当前 main（`9db41b39`）。Before 基线保持
+`b4d55eb9`；After 产品提交为 `12cd5cdd`，其 UI 代码与 PR #659 的
+`d69ea002` 相同。对这一版 production build 重跑 `--mode after` 采集到临时目录
+（不覆盖仓库 PNG），两张 After 图的 sha256 与上表逐字节一致：
+
+- `after-desktop.png`：`3d37f557be7997df95a4494d7a04d76ccfc2c14e633ec5462e10afdd76107571`
+- `after-mobile.png`：`9db4d11170ec129b3d1124056fd1a3551ced7b3bb2baf4728a9848bc2c0c99c7`
+- 下载核对：`report-card-snake-<timestamp>.png`，PNG 头 `1080×1440`，118,618 字节。
+- 按钮盒、44px 触控、320×640 首屏与零横向滚动断言均与上表一致（`RESULT: PASS`）。
+
 ## 复现方式
 
 先准备两份 production build（都不要在 main 工作树上直接改代码）：
@@ -76,8 +90,8 @@ npm run deps:worktree
 npm run ci:container -- --steps build
 npm run preview -- --host 127.0.0.1 --port 4398 --strictPort
 
-# After：本分支产品提交 `d69ea00287eec04a5563483e36531b0addb7f38e`（其后只改测试/证据的提交不影响 UI）
-cd "$HOME/dsh-3090/work/plan-634-implement-0-bd5116322fc7"
+# After：本分支产品提交 `12cd5cdd`（其后只改文档/证据的提交不影响 UI）
+cd "$HOME/dsh-3090/work/plan-632-implement-0-affd0eea9772"
 npm run ci:container -- --steps build
 npm run preview -- --host 127.0.0.1 --port 4399 --strictPort
 ```
