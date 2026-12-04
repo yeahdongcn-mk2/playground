@@ -63,6 +63,11 @@ function environmentSection(): string {
   return section(FRAMEWORK, '## 13. ');
 }
 
+/** Section 14 (性能与已知限制), which records the Phaser chunk measurement. */
+function performanceSection(): string {
+  return section(FRAMEWORK, '## 14. ');
+}
+
 /** The ordered commands of the CI sequence recorded in section 13. */
 function ciSequence(): string[] {
   const text = environmentSection();
@@ -249,5 +254,24 @@ describe('framework check:budget documentation', () => {
     const readmeAllJs = /All JS chunks: ([\d.]+) KB gzip/.exec(verification);
     expect(readmeAllJs?.[1], 'README 应记录全部 JS 的 gzip 实测值').toBeDefined();
     expect(allJs?.[2]).toBe(readmeAllJs?.[1]);
+  });
+
+  it('records the Phaser chunk with the gzipSync measurement instead of the Vite figure', () => {
+    const line = uniqueLine(
+      performanceSection(),
+      '本地构建 chunk 约',
+      'docs/framework.md 第 14 节',
+    );
+
+    // Vite prints its own gzip column (previously 357.00 KB); the section 14
+    // rule requires the `node:zlib` gzipSync default-level value with two
+    // decimals, like every other gzip number in this section.
+    expect(
+      /本地构建 chunk 约 1\.3 MB \/ \d+\.\d{2} KB gzip/.exec(line)?.[0],
+      '第 14 节应记录两位小数的 Phaser chunk gzip 实测值',
+    ).toBeDefined();
+    expect(line, '第 14 节应标注 Phaser chunk 的测量来源').toContain('gzipSync 默认级别');
+    expect(line, '第 14 节不应保留 Vite 的 357 KB gzip 数字').not.toContain('357');
+    expect(line, '第 14 节不应把 Vite 的 gzip 列当作来源').not.toContain('Vite');
   });
 });
