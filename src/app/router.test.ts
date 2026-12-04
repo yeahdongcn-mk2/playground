@@ -4,12 +4,13 @@ import {
   onlineRoomHref as clientOnlineRoomHref,
   parseOnlineRoomHref,
 } from '../games/minesweeper/online/client/contracts';
-import { encodeReportLink, reportHref } from '../share/report-link';
+import { encodeReportLink } from '../share/report-link';
 import {
   gameHref,
   onlineRoomHref,
   parseReportRoute,
   parseRoute,
+  reportHref,
 } from './router';
 
 describe('parseRoute', () => {

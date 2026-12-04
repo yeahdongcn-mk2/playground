@@ -1,0 +1,52 @@
+[
+  {
+    "name": "before-report-page-1440x1000.png",
+    "mode": "before",
+    "viewport": "1440x1000",
+    "sha256": "f518bec31fb3f698a6a9724ee90bc0fbe8c43b6ee46e4f6f524edc7fe3a6ae4d",
+    "png": { "width": 1440, "height": 1000 },
+    "scrollWidth": 1477,
+    "clientWidth": 1440
+  },
+  {
+    "name": "after-report-page-1440x1000.png",
+    "mode": "after",
+    "viewport": "1440x1000",
+    "sha256": "60c8d476f42fb820faf1aaf81b58972f4d37250c9fa75144ac1501cee4eab547",
+    "png": { "width": 1440, "height": 1000 },
+    "canvas": {
+      "width": 1080,
+      "height": 1440,
+      "ariaLabel": "贪食蛇战报：结果胜利，主数字 120，附加数字 4、132，时间 2026-12-03 21:25"
+    },
+    "pixelStats": { "differing": 15648, "distinctColors": 637 },
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "runningAnimations": 0
+  },
+  {
+    "name": "before-report-page-320x640.png",
+    "mode": "before",
+    "viewport": "320x640",
+    "sha256": "c4f824155ee17e29d54f638ce286ed185d34cbee2f8ded0ad4474b50a4c4798c",
+    "png": { "width": 320, "height": 640 },
+    "scrollWidth": 1465,
+    "clientWidth": 320
+  },
+  {
+    "name": "after-report-page-320x640.png",
+    "mode": "after",
+    "viewport": "320x640",
+    "sha256": "5bdf9083a179adcb8347f52ae75e2d83dfcba5a791e17e25a277a85016981400",
+    "png": { "width": 320, "height": 640 },
+    "canvas": {
+      "width": 1080,
+      "height": 1440,
+      "ariaLabel": "贪食蛇战报：结果胜利，主数字 120，附加数字 4、132，时间 2026-12-03 21:25"
+    },
+    "pixelStats": { "differing": 15648, "distinctColors": 637 },
+    "scrollWidth": 320,
+    "clientWidth": 320,
+    "runningAnimations": 0
+  }
+]
