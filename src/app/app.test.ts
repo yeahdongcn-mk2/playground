@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
-import { App } from './app';
+import { App, type AppOptions } from './app';
 
 // App imports the report page dynamically, so the lazy-import failure and
 // pending-import race tests install a per-test `vi.doMock` and reset the module
@@ -27,12 +27,15 @@ const REPORT_HASH = `#/report/snake/${encodeReportLink(REPORT_CARD)}`;
  * The shell reads `window.location.hash` on start, so each case pins the hash
  * before constructing the App and lets the first render settle.
  */
-async function startAt(hash: string): Promise<{ root: HTMLElement }> {
+async function startAt(
+  hash: string,
+  options: AppOptions = {},
+): Promise<{ root: HTMLElement }> {
   window.history.replaceState({}, '', hash);
   const root = document.createElement('div');
   root.id = 'app';
   document.body.append(root);
-  const app = new App(root);
+  const app = new App(root, options);
   app.start();
   await vi.waitFor(() => {
     expect(root.querySelector('#view')).not.toBeNull();
@@ -248,8 +251,79 @@ describe('App report route', () => {
     );
   });
 
-  it('renders a recoverable Chinese error when the report card cannot paint', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('shows a Chinese status placeholder while the report chunk loads', async () => {
+    let release!: () => void;
+    reportModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./report-page', async (importOriginal) => {
+      await reportModuleGate.pending;
+      return importOriginal();
+    });
+
+    try {
+      const { root } = await startAt(REPORT_HASH);
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载战报');
+      expect(root.dataset.route).toBe('report');
+      expect(root.querySelector('#view')?.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('#view canvas')).toBeNull();
+
+      release();
+      await waitForReportTitle(root, '贪食蛇');
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+      expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+    } finally {
+      reportModuleGate.pending = null;
+      vi.doUnmock('./report-page');
+      vi.resetModules();
+    }
+  });
+
+  it('clears the previous route DOM before the report chunk arrives', async () => {
+    const { root } = await startAt('#/');
+    await vi.waitFor(() => {
+      expect(routeTitle(root)).toContain('一块画布');
+    });
+    expect(root.querySelector('#view .hub')).not.toBeNull();
+
+    let release!: () => void;
+    reportModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./report-page', async (importOriginal) => {
+      await reportModuleGate.pending;
+      return importOriginal();
+    });
+
+    try {
+      window.history.replaceState({}, '', REPORT_HASH);
+      window.dispatchEvent(new Event('hashchange'));
+
+      await vi.waitFor(() => {
+        expect(root.querySelector('#view .route-loading')).not.toBeNull();
+      });
+      // The old hub DOM is gone while the lazy page is still pending.
+      expect(routeTitle(root)).toBeNull();
+      expect(root.querySelector('#view .hub')).toBeNull();
+
+      release();
+      await waitForReportTitle(root, '贪食蛇');
+      expect(root.dataset.route).toBe('report');
+    } finally {
+      reportModuleGate.pending = null;
+      vi.doUnmock('./report-page');
+      vi.resetModules();
+    }
+  });
+
+  it('shows the text summary instead of a network error when the canvas cannot paint', async () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
       configurable: true,
       writable: true,
@@ -257,45 +331,106 @@ describe('App report route', () => {
     });
 
     const { root } = await startAt(REPORT_HASH);
-    await waitForReportTitle(root, '战报页面加载失败');
-
-    expect(root.dataset.route).toBe('report');
-    expect(root.querySelector('#view .route-error')).not.toBeNull();
-    expect(root.querySelector('#view .game-mount')).toBeNull();
-    expect(consoleError).toHaveBeenCalledWith(
-      'Failed to render the report page',
-      expect.any(Error),
-    );
-
-    // Restore a working canvas and retry: the retry action re-renders and
-    // recovers instead of leaving the error page stuck.
-    canvas.restore();
-    canvas = installFakeCanvas();
-    root
-      .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
-      ?.click();
     await waitForReportTitle(root, '贪食蛇');
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="report-text-summary"]'),
+      ).not.toBeNull();
+    });
+
+    const summary = root.querySelector('#view [data-testid="report-text-summary"]');
+    expect(summary?.textContent).toContain('主数字 120');
+    expect(summary?.textContent).toContain('附加数字 4、132');
+    expect(summary?.textContent).toContain('时间 2026-12-03 21:25');
     expect(root.dataset.route).toBe('report');
+    expect(root.querySelector('#view .route-error')).toBeNull();
+    expect(root.querySelector('#view')?.textContent).not.toContain(
+      '请检查网络后重试',
+    );
+    expect(consoleWarn).toHaveBeenCalled();
   });
 
-  it('shows a retryable error when the lazy report chunk fails to load', async () => {
+  it('reloads the page on chunk failure and recovers once the chunk is available', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
     vi.resetModules();
     vi.doMock('./report-page', () => {
       throw new Error('report page chunk failed to load');
     });
 
     try {
-      const { root } = await startAt(REPORT_HASH);
+      const { root } = await startAt(REPORT_HASH, {
+        reload: () => {
+          reloads += 1;
+        },
+      });
       await waitForReportTitle(root, '战报页面加载失败');
 
       expect(root.dataset.route).toBe('report');
       expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
       expect(root.querySelector('#view .game-mount')).toBeNull();
       expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the report page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A failed dynamic import stays cached, so retrying in place cannot
+      // recover: the action must reload the document instead.
+      expect(reloads).toBe(1);
+      expect(routeTitle(root)).toBe('战报页面加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./report-page');
+      vi.resetModules();
+    }
+
+    // Simulate the reloaded document: the same deep link now loads the chunk.
+    const recovered = await startAt(REPORT_HASH);
+    await waitForReportTitle(recovered.root, '贪食蛇');
+    expect(recovered.root.dataset.route).toBe('report');
+    expect(recovered.root.querySelector('#view canvas')).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for a render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./report-page', () => ({
+      renderReportPage: () => {
+        attempts += 1;
+        throw new Error('report render failed');
+      },
+    }));
+
+    try {
+      const { root } = await startAt(REPORT_HASH, {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForReportTitle(root, '战报页面加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
         'Failed to render the report page',
         expect.any(Error),
       );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A render bug is not a cached chunk failure: retry must re-render in
+      // place, so a deterministic exception cannot turn into a reload loop.
+      await vi.waitFor(() => {
+        expect(attempts).toBe(2);
+      });
+      expect(reloads).toBe(0);
+      expect(routeTitle(root)).toBe('战报页面加载失败');
+      root.remove();
     } finally {
       vi.doUnmock('./report-page');
       vi.resetModules();

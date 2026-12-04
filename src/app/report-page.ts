@@ -90,7 +90,12 @@ export interface RenderedReportPage {
   readonly title: string;
   /** Parsed state; `error` means the canvas is absent. */
   readonly state: ReportPageState;
-  /** Painted canvas on a ready page, `null` on an error page. */
+  /**
+   * Painted canvas on a ready page. `null` on an error page and whenever the
+   * card cannot be painted (for example because the browser cannot create a
+   * 2D context): the page then shows the visible text summary instead of the
+   * card pixels.
+   */
   readonly canvas: HTMLCanvasElement | null;
 }
 
@@ -228,11 +233,41 @@ function buildCardElement(doc: Document, card: ReportPageCard): HTMLElement {
 }
 
 /**
+ * Visible text summary used when the card cannot be painted.
+ *
+ * It reuses {@link canvasTextAlternative} so the fallback, the canvas
+ * `aria-label` and a painted card all state the same primary number,
+ * supporting numbers and time. The page keeps the title, result and both CTAs;
+ * only the card pixels are replaced by readable text, so a broken canvas never
+ * becomes a network-error page. The caller decides that a paint failure is a
+ * capability or renderer problem rather than a link or network error.
+ */
+function buildCardFallback(doc: Document, card: ReportPageCard): HTMLElement {
+  const fallback = doc.createElement('div');
+  fallback.className = 'report-page__fallback';
+  fallback.setAttribute('data-testid', 'report-text-summary');
+
+  const kicker = doc.createElement('p');
+  kicker.className = 'report-page__fallback-kicker';
+  kicker.textContent = '战报卡文字摘要';
+
+  const summary = doc.createElement('p');
+  summary.className = 'report-page__fallback-summary';
+  summary.textContent = canvasTextAlternative(card);
+
+  fallback.append(kicker, summary);
+  return fallback;
+}
+
+/**
  * Render one report deep link into a detached page element.
  *
  * A ready link paints the shared card on a 1080 x 1440 backing canvas (CSS
  * scales it to the container) and exposes the game title, the result and the
- * two calls to action. A malformed link renders the error state and no canvas.
+ * two calls to action. If painting the card fails (for example because the
+ * browser cannot create a 2D context), the card is replaced by the visible text
+ * summary instead of throwing or showing a network error. A malformed link
+ * renders the error state and no canvas.
  */
 export function renderReportPage(
   hash: string,
@@ -255,12 +290,23 @@ export function renderReportPage(
   if (canvas === null) {
     throw new Error('战报页面缺少 canvas 容器');
   }
-  drawReportCard(canvas, state.card);
+
+  let painted: HTMLCanvasElement | null = canvas;
+  try {
+    drawReportCard(canvas, state.card);
+  } catch (error) {
+    // A paint failure (for example a missing 2D context) is a capability or
+    // renderer problem, not a link or network error: keep the page and expose
+    // the same values as readable text.
+    console.warn('Failed to paint the report card; showing the text summary', error);
+    canvas.replaceWith(buildCardFallback(doc, state.card));
+    painted = null;
+  }
 
   return {
     element,
     title: `${state.card.gameTitle} 战报`,
     state,
-    canvas,
+    canvas: painted,
   };
 }

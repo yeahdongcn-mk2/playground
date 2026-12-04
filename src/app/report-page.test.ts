@@ -334,6 +334,68 @@ describe('report page ready state', () => {
   });
 });
 
+describe('report page canvas fallback', () => {
+  it('renders the summary as visible text when the 2D context is unavailable', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      writable: true,
+      value: () => null,
+    });
+
+    const page = renderReportPage(SNAKE_HASH);
+
+    expect(page.state.kind).toBe('ready');
+    expect(page.title).toBe('贪食蛇 战报');
+    expect(page.canvas).toBeNull();
+    expect(page.element.querySelector('canvas')).toBeNull();
+    expect(page.element.querySelector('h1')?.textContent).toBe('贪食蛇');
+    expect(page.element.textContent).toContain(`结果：${RESULT_LABELS.won}`);
+
+    const summary = page.element.querySelector<HTMLElement>(
+      '[data-testid="report-text-summary"]',
+    );
+    expect(summary).not.toBeNull();
+    // Same numbers and time the painted card (and its aria-label) would show.
+    expect(summary?.textContent).toContain('主数字 120');
+    expect(summary?.textContent).toContain('附加数字 4、132');
+    expect(summary?.textContent).toContain('时间 2026-12-03 21:25');
+
+    // The fallback keeps both CTAs.
+    expect(
+      page.element
+        .querySelector('[data-testid="report-play-again"]')
+        ?.getAttribute('href'),
+    ).toBe('#/games/snake');
+    expect(
+      page.element
+        .querySelector('[data-testid="report-home"]')
+        ?.getAttribute('href'),
+    ).toBe('#/');
+    expect(consoleWarn).toHaveBeenCalled();
+  });
+
+  it('omits the supporting-number phrase in the fallback too', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      writable: true,
+      value: () => null,
+    });
+
+    const noSecondary: ReportCard = { ...SNAKE, secondaryNumbers: [] };
+    const page = renderReportPage(
+      `#/report/snake/${encodeReportLink(noSecondary)}`,
+    );
+    const summary = page.element.querySelector(
+      '[data-testid="report-text-summary"]',
+    );
+
+    expect(summary?.textContent).not.toContain('附加数字');
+    expect(summary?.textContent).toContain('主数字 120');
+  });
+});
+
 describe('report page error state', () => {
   it('renders the Chinese error state when the report path cannot be parsed', () => {
     const page = renderReportPage('#/report/');
@@ -462,6 +524,15 @@ describe('report page read-only contract', () => {
       /\.report-page__actions \.button\s*\{[^}]*overflow-wrap:\s*anywhere/,
     );
     expect(block).toMatch(/\.report-page__card\s*\{[^}]*width:\s*100%/);
+    // The text fallback sits inside the existing card frame, so it must not
+    // add a second border/background of its own, and long text must wrap.
+    expect(block).toMatch(
+      /\.report-page__fallback\s*\{[^}]*min-width:\s*0[^}]*padding:\s*clamp/,
+    );
+    expect(block).not.toMatch(/\.report-page__fallback\s*\{[^}]*border:/);
+    expect(block).toMatch(
+      /\.report-page__fallback-summary\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    );
     expect(block).not.toMatch(/animation|@keyframes/);
     // The shared reduced-motion override still disables transitions globally.
     expect(APP_CSS).toContain('@media (prefers-reduced-motion: reduce)');

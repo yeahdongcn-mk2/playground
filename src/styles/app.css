@@ -1298,6 +1298,27 @@ kbd {
   background: #131117;
 }
 
+.report-page__fallback {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(16px, 4vw, 28px);
+}
+
+.report-page__fallback-kicker {
+  color: var(--dim);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+}
+
+.report-page__fallback-summary {
+  color: var(--text);
+  font-size: clamp(0.95rem, 2.7vw, 1.08rem);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .report-page__actions {
   display: flex;
   flex-wrap: wrap;
