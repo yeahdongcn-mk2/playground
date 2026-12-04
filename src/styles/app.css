@@ -1224,6 +1224,9 @@ kbd {
 
 .route-error > p {
   color: var(--muted);
+  /* Issue #662: the unknown-hash message can be one unbroken token; `anywhere`
+     wraps it and shrinks its min-content width inside the grid container. */
+  overflow-wrap: anywhere;
 }
 
 .route-error-actions {
