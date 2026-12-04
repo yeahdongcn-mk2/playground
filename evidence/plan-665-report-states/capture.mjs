@@ -130,10 +130,6 @@ function gameUrl(origin) {
   return `${origin}/#/games/blank`;
 }
 
-function sleep(milliseconds) {
-  return new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds));
-}
-
 /** Point the baseline tree at this checkout's node_modules (same lockfile). */
 function linkSharedDependencies(beforeRoot) {
   const link = join(beforeRoot, 'node_modules');

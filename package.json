@@ -56,7 +56,7 @@
     "screenshots:minesweeper:scores-clear-before": "node scripts/capture-minesweeper-scores-screenshots.mjs --before --clear",
     "screenshots:baseline": "node scripts/capture-baseline.mjs",
     "score": "node scripts/score.mjs",
-    "lint": "oxlint --deny-warnings src tests scripts server && node scripts/check-boundaries.mjs",
+    "lint": "oxlint --deny-warnings src tests scripts server evidence && node scripts/check-boundaries.mjs",
     "check:budget": "node scripts/check-budget.mjs",
     "check:budget-docs": "node scripts/check-budget-docs.mjs",
     "check:score-baseline": "node scripts/check-score-baseline.mjs",

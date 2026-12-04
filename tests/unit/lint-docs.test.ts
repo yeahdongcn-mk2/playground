@@ -259,9 +259,11 @@ describe('lint coverage guard', () => {
     expect(() => expectLintCoverage(regression)).toThrow();
   });
 
-  it('accepts the current wording that lists every oxlint target', () => {
-    const current =
-      'oxlint（覆盖 `src`、`tests`、`scripts` 与 `server`）+ `scripts/check-boundaries.mjs` 模块边界检查';
+  it('accepts a line that lists every oxlint target', () => {
+    // Build the sample from the same TARGETS the checker reads, so adding or
+    // removing a lint target never requires editing this guard again.
+    const targets = TARGETS.map((target) => `\`${target}\``).join('、');
+    const current = `oxlint（覆盖 ${targets}）+ \`${BOUNDARY_CHECK}\` 模块边界检查`;
     expect(() => expectLintCoverage(current)).not.toThrow();
   });
 

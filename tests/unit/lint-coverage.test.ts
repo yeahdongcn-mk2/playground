@@ -1,14 +1,17 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGE_PATH = join(ROOT, 'package.json');
 const OXLINT_BIN = join(ROOT, 'node_modules', 'oxlint', 'bin', 'oxlint');
 const BOUNDARY_CHECK = 'node scripts/check-boundaries.mjs';
+const EVIDENCE_DIR = join(ROOT, 'evidence');
+/** Prefix of the throwaway `.mjs` files the two evidence tests create. */
+const EVIDENCE_FIXTURE_PREFIX = 'lint-coverage-';
 
 interface PackageJson {
   scripts?: Record<string, string>;
@@ -26,10 +29,43 @@ function oxlintArgs(): string[] {
   return step === undefined ? [] : step.split(/\s+/).slice(1);
 }
 
+/** Only the switches of the real command, so a fixture is checked like a real file. */
+function oxlintFlags(): string[] {
+  return oxlintArgs().filter((argument) => argument.startsWith('-'));
+}
+
+/**
+ * Run the oxlint step of `npm run lint` with its real arguments, so a fixture
+ * is only caught when its directory is actually one of the configured targets.
+ */
+function runOxlintOnRealTargets(): { status: number | null; output: string } {
+  const result = spawnSync(process.execPath, [OXLINT_BIN, ...oxlintArgs()], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  const output = `${result.stdout}${result.stderr}`;
+
+  expect(result.error, output).toBeUndefined();
+  return { status: result.status, output };
+}
+
 describe('lint coverage contract', () => {
-  it('makes npm run lint check src, tests, scripts and server with oxlint', () => {
+  beforeAll(() => {
+    // A hard-killed run cannot reach the per-test `finally`; drop the
+    // deliberately broken fixtures a previous run may have left behind so a
+    // stale file cannot fail the real lint gate forever.
+    for (const name of readdirSync(EVIDENCE_DIR)) {
+      if (name.startsWith(EVIDENCE_FIXTURE_PREFIX) && name.endsWith('.mjs')) {
+        rmSync(join(EVIDENCE_DIR, name), { force: true });
+      }
+    }
+  });
+
+  it('makes npm run lint check src, tests, scripts, server and evidence with oxlint', () => {
     expect(lintCommand.startsWith('oxlint ')).toBe(true);
-    expect(oxlintArgs()).toEqual(expect.arrayContaining(['src', 'tests', 'scripts', 'server']));
+    expect(oxlintArgs()).toEqual(
+      expect.arrayContaining(['src', 'tests', 'scripts', 'server', 'evidence']),
+    );
   });
 
   it('keeps the module boundary check after oxlint', () => {
@@ -52,7 +88,7 @@ describe('lint coverage contract', () => {
       // `no-control-regex` warns by default; the repository only suppresses
       // the rule at its one intentional use (scripts/lib/e2e-flakes.mjs).
       writeFileSync(fixture, 'export const range = /[\\x00-\\x08]/;\n');
-      const flags = oxlintArgs().filter((argument) => argument.startsWith('-'));
+      const flags = oxlintFlags();
       const result = spawnSync(process.execPath, [OXLINT_BIN, ...flags, fixture], {
         cwd: ROOT,
         encoding: 'utf8',
@@ -67,7 +103,36 @@ describe('lint coverage contract', () => {
     }
   });
 
-  it('reports no warnings or errors for src, tests, scripts and server', () => {
+  it('fails and names an evidence capture script with an unused variable', () => {
+    // Same shape as an evidence capture script: a top-level unused function is
+    // what `no-unused-vars` reported for evidence/plan-665-report-states/.
+    const fixture = join(EVIDENCE_DIR, `lint-coverage-unused-${process.pid}.mjs`);
+    try {
+      writeFileSync(fixture, 'function sleep(milliseconds) {}\n');
+      const { status, output } = runOxlintOnRealTargets();
+
+      expect(status, output).toBeGreaterThan(0);
+      expect(output).toContain('no-unused-vars');
+      expect(output).toContain(relative(ROOT, fixture));
+    } finally {
+      rmSync(fixture, { force: true });
+    }
+  });
+
+  it('fails and names an evidence capture script that does not parse', () => {
+    const fixture = join(EVIDENCE_DIR, `lint-coverage-syntax-${process.pid}.mjs`);
+    try {
+      writeFileSync(fixture, 'export const broken = ;\n');
+      const { status, output } = runOxlintOnRealTargets();
+
+      expect(status, output).toBeGreaterThan(0);
+      expect(output).toContain(relative(ROOT, fixture));
+    } finally {
+      rmSync(fixture, { force: true });
+    }
+  });
+
+  it('reports no warnings or errors for src, tests, scripts, server and evidence', () => {
     const result = spawnSync(process.execPath, [OXLINT_BIN, '--format=json', ...oxlintArgs()], {
       cwd: ROOT,
       encoding: 'utf8',
