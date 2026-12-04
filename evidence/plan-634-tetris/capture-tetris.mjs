@@ -23,8 +23,8 @@
  * - the page scrolls horizontally at either viewport.
  *
  * Every PNG is first written to a temporary path and renamed to its committed
- * name only after all assertions pass, so a failing run on a bad build leaves
- * the existing evidence untouched.
+ * name only after all assertions pass, so a failed assertion on a bad build
+ * never replaces the existing evidence.
  *
  * The printed JSON is the operator record used by README.md (PNG dims, sha256,
  * button boxes and scroll widths); the PNGs are the committed evidence.
@@ -175,7 +175,9 @@ async function capture(browser, baseUrl, mode, viewport) {
     }
     throw error;
   } finally {
-    await context.close();
+    // A close failure must not mask the result or skip the caller's staged-file
+    // cleanup; the caller publishes or removes every `.tmp` itself.
+    await context.close().catch(() => {});
   }
 }
 
@@ -304,17 +306,21 @@ try {
     };
   }
 
-  // Publish only after every viewport passed, so a failing run never replaces
-  // the committed evidence with screenshots from a bad build.
+  // Publish only after every viewport's assertions passed, so the bad-build
+  // failure being guarded never replaces the committed evidence. Renames stay
+  // sequential per file: a late filesystem error could still leave a mixed
+  // old/new set, but it cannot happen before the assertions.
   for (const [from, to] of publish) {
     await rename(from, to);
     pending.delete(from);
   }
 } finally {
-  await browser.close();
+  // Remove staged `.tmp` files before closing the browser: a close failure
+  // must not leave temporary evidence beside the committed PNGs.
   for (const tempPath of pending) {
     await unlink(tempPath).catch(() => {});
   }
+  await browser.close();
 }
 
 process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);

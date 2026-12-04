@@ -289,7 +289,7 @@ describe('tetris report save action', () => {
     const view = await mountView(fullBoardHash());
     const firstButton = saveButtons(view.root)[0]!;
     const firstLabel = vi.mocked(toReportSummary).mock.calls[0]![2];
-    expect(firstButton).toBeDefined();
+    expect(saveButtons(view.root)).toHaveLength(1);
 
     vi.setSystemTime(new Date('2026-12-04T02:39:00.000Z'));
     view.root
