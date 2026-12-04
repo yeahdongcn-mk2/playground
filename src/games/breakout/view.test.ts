@@ -1,0 +1,466 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { crc32 } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AudioService } from '../../core/audio';
+import type { GameHandle, GameServices } from '../../core/game';
+import { StorageService, type KeyValueStore } from '../../core/storage';
+import {
+  type BreakoutEngine,
+  type BreakoutStatus,
+  type BreakoutUpdate,
+} from './engine';
+import { mountBreakout } from './view';
+
+/**
+ * The view test runs the real Breakout engine, view and shared save action.
+ * Phaser and its scene are replaced seams (jsdom has no WebGL renderer), so the
+ * mocked scene records the engine and callbacks and becomes ready immediately.
+ * The shared PNG renderer stays real: jsdom's canvas is replaced with a fake 2D
+ * context and a `toBlob` that encodes a minimal 1080x1440 PNG header, so the
+ * test asserts the actual exported bitmap size instead of a mocked constant.
+ */
+
+const sceneState = vi.hoisted(() => ({
+  engine: null as BreakoutEngine | null,
+  callbacks: null as null | {
+    onStep: (result: BreakoutUpdate) => void;
+    onReady?: () => void;
+    onFixedSteps?: (steps: number) => void;
+  },
+}));
+
+vi.mock('./scene', () => ({
+  BreakoutScene: class {
+    constructor(
+      engine: BreakoutEngine,
+      callbacks: NonNullable<typeof sceneState.callbacks>,
+    ) {
+      sceneState.engine = engine;
+      sceneState.callbacks = callbacks;
+      queueMicrotask(() => callbacks.onReady?.());
+    }
+
+    requestFixedSteps(): void {}
+  },
+}));
+
+vi.mock('../../engine/phaser2d', () => ({
+  createPhaser2DGame: () => ({
+    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
+    destroy: (): void => {},
+  }),
+}));
+
+const GAMEOVER_HASH = '#/games/breakout?debug=1&lives=1&ball=240,700,0,600';
+const LEVELCLEAR_HASH = '#/games/breakout?debug=1&bricks=0,0&ball=44,130,0,-600';
+
+/** The shared save action owns the 44px touch target for its button. */
+const SHARED_SAVE_CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', 'report-save-action.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+
+const BREAKOUT_CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', 'breakout', 'breakout.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+
+class MemoryStore implements KeyValueStore {
+  private readonly values = new Map<string, string>();
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+interface Mounted {
+  readonly root: HTMLElement;
+  readonly handle: GameHandle;
+}
+
+let mounted: Mounted | null = null;
+let createObjectURL: ReturnType<typeof vi.fn>;
+const clickedAnchors: HTMLAnchorElement[] = [];
+const renderedTexts: string[] = [];
+const requestedCanvases: Array<{ width: number; height: number }> = [];
+let fetchSpy: ReturnType<typeof vi.spyOn> | null = null;
+let xhrOpenSpy: ReturnType<typeof vi.spyOn>;
+let xhrSendSpy: ReturnType<typeof vi.spyOn>;
+let webSocketSendSpy: ReturnType<typeof vi.spyOn>;
+
+const originalCreateObjectURL = Object.getOwnPropertyDescriptor(
+  URL,
+  'createObjectURL',
+);
+const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
+  URL,
+  'revokeObjectURL',
+);
+const originalGetContext = HTMLCanvasElement.prototype.getContext;
+const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+
+function createServices(): GameServices {
+  return {
+    storage: new StorageService(new MemoryStore()),
+    audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
+    reduceMotion: false,
+  };
+}
+
+async function mount(hash: string): Promise<HTMLElement> {
+  window.location.hash = hash;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handle = await mountBreakout(
+    root,
+    createServices(),
+    new AbortController().signal,
+  );
+  mounted = { root, handle };
+  return root;
+}
+
+function gameRoot(root: HTMLElement): HTMLElement {
+  const element = root.querySelector<HTMLElement>('[data-testid="breakout-game"]');
+  if (!element) {
+    throw new Error('Expected the Breakout game root');
+  }
+  return element;
+}
+
+function overlayTitle(root: HTMLElement): string {
+  return (
+    root.querySelector<HTMLElement>('[data-testid="overlay-title"]')?.textContent ??
+    ''
+  );
+}
+
+function saveButtons(root: HTMLElement): HTMLButtonElement[] {
+  return [
+    ...root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="report-save-button"]',
+    ),
+  ];
+}
+
+function primaryButton(root: HTMLElement): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>(
+    '[data-testid="overlay"] [data-action="primary"]',
+  );
+  if (!button) {
+    throw new Error('Expected the overlay primary button');
+  }
+  return button;
+}
+
+function announcerText(root: HTMLElement): string {
+  return (
+    root.querySelector<HTMLElement>('[data-testid="announcer"]')?.textContent ?? ''
+  );
+}
+
+function requireEngine(): BreakoutEngine {
+  const engine = sceneState.engine;
+  if (!engine) {
+    throw new Error('Expected the mocked scene to receive the engine');
+  }
+  return engine;
+}
+
+/** Advance the real engine until it reaches `status`, syncing like a frame. */
+function advanceUntil(status: BreakoutStatus): void {
+  const engine = requireEngine();
+  for (let step = 0; step < 2_000; step += 1) {
+    const result = engine.update(1000 / 120);
+    sceneState.callbacks?.onStep(result);
+    if (engine.currentStatus === status) {
+      return;
+    }
+  }
+  throw new Error(`Breakout did not reach ${status}`);
+}
+
+/** Minimal valid PNG: signature plus an IHDR for the given dimensions. */
+function pngBytes(width: number, height: number): Uint8Array {
+  const type = new TextEncoder().encode('IHDR');
+  const data = new Uint8Array(13);
+  const dataView = new DataView(data.buffer);
+  dataView.setUint32(0, width);
+  dataView.setUint32(4, height);
+  data[8] = 8;
+  data[9] = 6;
+  const crcInput = new Uint8Array(type.length + data.length);
+  crcInput.set(type, 0);
+  crcInput.set(data, type.length);
+  const chunk = new Uint8Array(4 + type.length + data.length + 4);
+  const chunkView = new DataView(chunk.buffer);
+  chunkView.setUint32(0, data.length);
+  chunk.set(type, 4);
+  chunk.set(data, 8);
+  chunkView.setUint32(8 + data.length, crc32(crcInput));
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const bytes = new Uint8Array(signature.length + chunk.length);
+  bytes.set(signature, 0);
+  bytes.set(chunk, signature.length);
+  return bytes;
+}
+
+/** Fake 2D context: every method is a no-op that records painted text. */
+function createFakeContext(): CanvasRenderingContext2D {
+  const target: Record<PropertyKey, unknown> = {};
+  return new Proxy(target, {
+    get(object, property) {
+      if (property in object) {
+        return object[property];
+      }
+      const value = (...args: unknown[]): undefined => {
+        if (property === 'fillText' && typeof args[0] === 'string') {
+          renderedTexts.push(args[0]);
+        }
+        return undefined;
+      };
+      object[property] = value;
+      return value;
+    },
+    set(object, property, value) {
+      object[property] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+  sceneState.engine = null;
+  sceneState.callbacks = null;
+  clickedAnchors.length = 0;
+  renderedTexts.length = 0;
+  requestedCanvases.length = 0;
+
+  createObjectURL = vi.fn(() => 'blob:breakout-report');
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: createObjectURL,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  });
+
+  HTMLCanvasElement.prototype.getContext = vi.fn(function (
+    this: HTMLCanvasElement,
+  ) {
+    requestedCanvases.push({ width: this.width, height: this.height });
+    return createFakeContext();
+  }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.toBlob = function (
+    this: HTMLCanvasElement,
+    callback: BlobCallback,
+  ): void {
+    const png = pngBytes(this.width, this.height);
+    callback(new Blob([png.buffer as ArrayBuffer], { type: 'image/png' }));
+  };
+
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    clickedAnchors.push(this);
+  });
+
+  fetchSpy =
+    typeof globalThis.fetch === 'function'
+      ? vi.spyOn(globalThis, 'fetch')
+      : null;
+  xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+  xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+  webSocketSendSpy = vi.spyOn(WebSocket.prototype, 'send');
+});
+
+afterEach(() => {
+  mounted?.handle.destroy();
+  mounted?.root.remove();
+  mounted = null;
+  sceneState.engine = null;
+  sceneState.callbacks = null;
+  window.location.hash = '';
+  document.body.replaceChildren();
+
+  if (originalCreateObjectURL) {
+    Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+  } else {
+    Reflect.deleteProperty(URL, 'createObjectURL');
+  }
+  if (originalRevokeObjectURL) {
+    Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+  } else {
+    Reflect.deleteProperty(URL, 'revokeObjectURL');
+  }
+  HTMLCanvasElement.prototype.getContext = originalGetContext;
+  HTMLCanvasElement.prototype.toBlob = originalToBlob;
+
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('breakout report save action visibility and focus', () => {
+  it('shows no save button while the run is in progress', async () => {
+    const root = await mount(GAMEOVER_HASH);
+
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('adds exactly one focusable save button on the game-over overlay', async () => {
+    const root = await mount(GAMEOVER_HASH);
+
+    advanceUntil('gameover');
+
+    expect(gameRoot(root).dataset.status).toBe('gameover');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    const buttons = saveButtons(root);
+    expect(buttons).toHaveLength(1);
+    const button = buttons[0];
+    if (!button) {
+      throw new Error('Expected the save button');
+    }
+    expect(button.textContent).toBe('保存战报');
+    expect(button.getAttribute('aria-label')).toContain('保存战报');
+    expect(button.getAttribute('aria-label')).toContain('1080×1440');
+    expect(button.tabIndex).toBe(0);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    const actions = root.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    expect(actions).not.toBeNull();
+    expect(actions?.contains(primaryButton(root))).toBe(true);
+    expect(actions?.contains(button)).toBe(true);
+  });
+
+  it('adds a save button on the level-clear overlay and drops it next level', async () => {
+    const root = await mount(LEVELCLEAR_HASH);
+
+    advanceUntil('levelclear');
+
+    expect(overlayTitle(root)).toBe('第 1 关清空');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(primaryButton(root).textContent?.trim()).toBe('进入第 2 关');
+
+    primaryButton(root).click();
+
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('keeps the existing primary focus and restart behavior', async () => {
+    const root = await mount(GAMEOVER_HASH);
+    advanceUntil('gameover');
+
+    const primary = primaryButton(root);
+    expect(document.activeElement).toBe(primary);
+
+    primary.click();
+
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('keeps the shared 44px touch target and the stacked action row', () => {
+    expect(SHARED_SAVE_CSS).toMatch(
+      /\.report-save-action__button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions\s*\{[^}]*display:\s*grid/,
+    );
+  });
+});
+
+describe('breakout report save action export', () => {
+  it('exports a non-empty 1080x1440 PNG with the game id in the filename', async () => {
+    const root = await mount(GAMEOVER_HASH);
+    advanceUntil('gameover');
+    const button = saveButtons(root)[0];
+    if (!button) {
+      throw new Error('Expected the save button');
+    }
+
+    button.click();
+
+    await vi.waitFor(() =>
+      expect(announcerText(root)).toBe('战报已保存'),
+    );
+
+    // The real shared renderer asked for a 1080x1440 offscreen canvas and
+    // painted the Breakout summary onto it.
+    expect(requestedCanvases).toContainEqual({ width: 1080, height: 1440 });
+    expect(renderedTexts).toContain('breakout');
+    expect(renderedTexts).toContain('打砖块');
+    expect(renderedTexts).toContain('2026-12-04 08:05');
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+    expect(blob.size).toBeGreaterThan(0);
+    expect(blob.type).toBe('image/png');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect(Array.from(bytes.slice(0, 8))).toEqual([
+      137, 80, 78, 71, 13, 10, 26, 10,
+    ]);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getUint32(16)).toBe(1080);
+    expect(view.getUint32(20)).toBe(1440);
+
+    expect(clickedAnchors).toHaveLength(1);
+    expect(clickedAnchors[0]?.download).toMatch(
+      /^report-card-breakout-\d+\.png$/,
+    );
+    await vi.waitFor(() =>
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1),
+    );
+
+    // Exporting a card is a local canvas operation: no network at all.
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(xhrOpenSpy).not.toHaveBeenCalled();
+    expect(xhrSendSpy).not.toHaveBeenCalled();
+    expect(webSocketSendSpy).not.toHaveBeenCalled();
+  });
+
+  it('replaces the settlement action on a later run instead of reusing it', async () => {
+    const root = await mount(GAMEOVER_HASH);
+    advanceUntil('gameover');
+    const firstButton = saveButtons(root)[0];
+    if (!firstButton) {
+      throw new Error('Expected the first save button');
+    }
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    primaryButton(root).click();
+    expect(saveButtons(root)).toHaveLength(0);
+
+    advanceUntil('gameover');
+    const secondButton = saveButtons(root)[0];
+    expect(secondButton).toBeDefined();
+    expect(secondButton).not.toBe(firstButton);
+    expect(firstButton.isConnected).toBe(false);
+
+    secondButton?.click();
+    await vi.waitFor(() =>
+      expect(announcerText(root)).toBe('战报已保存'),
+    );
+    expect(renderedTexts).toContain('2026-12-04 09:30');
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+  });
+});

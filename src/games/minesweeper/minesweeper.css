@@ -244,6 +244,29 @@
   line-height: 1.65;
 }
 
+/* Result actions: the restart button and, on a finished game, the shared
+ * save-report action appended by the view. Stacking keeps both buttons full
+ * width and comfortably tappable on the 320px minimum. */
+.minesweeper-overlay-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.minesweeper-overlay-card .minesweeper-overlay-actions .button {
+  width: 100%;
+  margin-top: 0;
+}
+
+.minesweeper-overlay-card .minesweeper-overlay-actions .report-save-action {
+  display: grid;
+  width: 100%;
+}
+
+.minesweeper-overlay-card .minesweeper-overlay-actions .report-save-action__button {
+  width: 100%;
+}
+
 .minesweeper-overlay-card .button {
   width: 100%;
   margin-top: 18px;

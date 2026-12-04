@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { crc32 } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
@@ -1448,4 +1451,312 @@ describe('minesweeper touch click suppression', () => {
     clickRelease(root, 3, 3);
     expect(cell(root, 3, 3).dataset.revealed).toBe('true');
   });
+});
+
+/**
+ * The shared save action is imported by the view, so these tests exercise the
+ * real action, summary adapter and PNG renderer. jsdom has no canvas encoder:
+ * a fake 2D context plus a `toBlob` that emits a minimal 1080x1440 PNG header
+ * make the exported bitmap size observable without mocking the renderer.
+ */
+const SHARED_SAVE_CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', 'report-save-action.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+const MINESWEEPER_CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', 'minesweeper', 'minesweeper.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+
+const originalCreateObjectURL = Object.getOwnPropertyDescriptor(
+  URL,
+  'createObjectURL',
+);
+const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
+  URL,
+  'revokeObjectURL',
+);
+const originalGetContext = HTMLCanvasElement.prototype.getContext;
+const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+
+const reportState = {
+  clickedAnchors: [] as HTMLAnchorElement[],
+  renderedTexts: [] as string[],
+  requestedCanvases: [] as Array<{ width: number; height: number }>,
+  createObjectURL: null as ReturnType<typeof vi.fn> | null,
+  fetchSpy: null as ReturnType<typeof vi.spyOn> | null,
+  xhrOpenSpy: null as ReturnType<typeof vi.spyOn> | null,
+  xhrSendSpy: null as ReturnType<typeof vi.spyOn> | null,
+  webSocketSendSpy: null as ReturnType<typeof vi.spyOn> | null,
+};
+
+function saveButtons(root: HTMLElement): HTMLButtonElement[] {
+  return [
+    ...root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="report-save-button"]',
+    ),
+  ];
+}
+
+function overlayPrimary(root: HTMLElement): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>(
+    '[data-testid="overlay-primary"]',
+  );
+  if (!button) {
+    throw new Error('Expected the overlay primary button');
+  }
+  return button;
+}
+
+/** Minimal valid PNG: signature plus an IHDR for the given dimensions. */
+function pngBytes(width: number, height: number): Uint8Array {
+  const type = new TextEncoder().encode('IHDR');
+  const data = new Uint8Array(13);
+  const dataView = new DataView(data.buffer);
+  dataView.setUint32(0, width);
+  dataView.setUint32(4, height);
+  data[8] = 8;
+  data[9] = 6;
+  const crcInput = new Uint8Array(type.length + data.length);
+  crcInput.set(type, 0);
+  crcInput.set(data, type.length);
+  const chunk = new Uint8Array(4 + type.length + data.length + 4);
+  const chunkView = new DataView(chunk.buffer);
+  chunkView.setUint32(0, data.length);
+  chunk.set(type, 4);
+  chunk.set(data, 8);
+  chunkView.setUint32(8 + data.length, crc32(crcInput));
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const bytes = new Uint8Array(signature.length + chunk.length);
+  bytes.set(signature, 0);
+  bytes.set(chunk, signature.length);
+  return bytes;
+}
+
+/** Fake 2D context: every method is a no-op that records painted text. */
+function createFakeContext(): CanvasRenderingContext2D {
+  const target: Record<PropertyKey, unknown> = {};
+  return new Proxy(target, {
+    get(object, property) {
+      if (property in object) {
+        return object[property];
+      }
+      const value = (...args: unknown[]): undefined => {
+        if (property === 'fillText' && typeof args[0] === 'string') {
+          reportState.renderedTexts.push(args[0]);
+        }
+        return undefined;
+      };
+      object[property] = value;
+      return value;
+    },
+    set(object, property, value) {
+      object[property] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+describe('minesweeper report save action', () => {
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+  reportState.clickedAnchors.length = 0;
+  reportState.renderedTexts.length = 0;
+  reportState.requestedCanvases.length = 0;
+
+  const createObjectURL = vi.fn(() => 'blob:minesweeper-report');
+  reportState.createObjectURL = createObjectURL;
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: createObjectURL,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  });
+
+  HTMLCanvasElement.prototype.getContext = vi.fn(function (
+    this: HTMLCanvasElement,
+  ) {
+    reportState.requestedCanvases.push({
+      width: this.width,
+      height: this.height,
+    });
+    return createFakeContext();
+  }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.toBlob = function (
+    this: HTMLCanvasElement,
+    callback: BlobCallback,
+  ): void {
+    const png = pngBytes(this.width, this.height);
+    callback(new Blob([png.buffer as ArrayBuffer], { type: 'image/png' }));
+  };
+
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    reportState.clickedAnchors.push(this);
+  });
+
+  reportState.fetchSpy =
+    typeof globalThis.fetch === 'function'
+      ? vi.spyOn(globalThis, 'fetch')
+      : null;
+  reportState.xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+  reportState.xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+  reportState.webSocketSendSpy = vi.spyOn(WebSocket.prototype, 'send');
+});
+
+afterEach(() => {
+  if (originalCreateObjectURL) {
+    Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+  } else {
+    Reflect.deleteProperty(URL, 'createObjectURL');
+  }
+  if (originalRevokeObjectURL) {
+    Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+  } else {
+    Reflect.deleteProperty(URL, 'revokeObjectURL');
+  }
+  HTMLCanvasElement.prototype.getContext = originalGetContext;
+  HTMLCanvasElement.prototype.toBlob = originalToBlob;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('minesweeper report save action visibility', () => {
+  it('adds exactly one focusable save button on the win overlay', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    expect(cell(root, 2, 2).dataset.revealed).toBe('true');
+    const buttons = saveButtons(root);
+    expect(buttons).toHaveLength(1);
+    const button = buttons[0];
+    if (!button) {
+      throw new Error('Expected the save button');
+    }
+    expect(button.textContent).toBe('保存战报');
+    expect(button.getAttribute('aria-label')).toContain('保存战报');
+    expect(button.getAttribute('aria-label')).toContain('1080×1440');
+    expect(button.tabIndex).toBe(0);
+    // The finished game still focuses the restart button; the save button is
+    // an additional focus target, not a replacement.
+    expect(document.activeElement).toBe(overlayPrimary(root));
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    const actions = root.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    expect(actions).not.toBeNull();
+    expect(actions?.contains(overlayPrimary(root))).toBe(true);
+    expect(actions?.contains(button)).toBe(true);
+  });
+
+  it('adds exactly one save button on the loss overlay', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+
+    clickCell(root, MINE_ROW, MINE_COL);
+
+    expect(statusOf(root)).toBe('lost');
+    expect(saveButtons(root)).toHaveLength(1);
+  });
+
+  it('keeps the shared 44px touch target and the stacked action row', () => {
+    expect(SHARED_SAVE_CSS).toMatch(
+      /\.report-save-action__button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
+    );
+    expect(MINESWEEPER_CSS).toMatch(
+      /\.minesweeper-overlay-actions\s*\{[^}]*display:\s*grid/,
+    );
+  });
+});
+
+describe('minesweeper report save action export', () => {
+  it('exports a non-empty 1080x1440 PNG with the game id in the filename', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, MINE_ROW, MINE_COL);
+    const button = saveButtons(root)[0];
+    if (!button) {
+      throw new Error('Expected the save button');
+    }
+
+    button.click();
+
+    await vi.waitFor(() =>
+      expect(announcerText(root)).toBe('战报已保存'),
+    );
+
+    expect(reportState.requestedCanvases).toContainEqual({
+      width: 1080,
+      height: 1440,
+    });
+    expect(reportState.renderedTexts).toContain('minesweeper');
+    expect(reportState.renderedTexts).toContain('扫雷');
+    expect(reportState.renderedTexts).toContain('2026-12-04 08:05');
+
+    expect(reportState.createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = reportState.createObjectURL?.mock.calls[0]?.[0] as Blob;
+    expect(blob.size).toBeGreaterThan(0);
+    expect(blob.type).toBe('image/png');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect(Array.from(bytes.slice(0, 8))).toEqual([
+      137, 80, 78, 71, 13, 10, 26, 10,
+    ]);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getUint32(16)).toBe(1080);
+    expect(view.getUint32(20)).toBe(1440);
+
+    expect(reportState.clickedAnchors).toHaveLength(1);
+    expect(reportState.clickedAnchors[0]?.download).toMatch(
+      /^report-card-minesweeper-\d+\.png$/,
+    );
+    await vi.waitFor(() =>
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1),
+    );
+
+    // Exporting a card is a local canvas operation: no network at all.
+    expect(reportState.fetchSpy).not.toHaveBeenCalled();
+    expect(reportState.xhrOpenSpy).not.toHaveBeenCalled();
+    expect(reportState.xhrSendSpy).not.toHaveBeenCalled();
+    expect(reportState.webSocketSendSpy).not.toHaveBeenCalled();
+  });
+
+  it('replaces the finished game action on a later win', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const firstButton = saveButtons(root)[0];
+    if (!firstButton) {
+      throw new Error('Expected the first save button');
+    }
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    clickRestart(root);
+    expect(statusOf(root)).toBe('ready');
+    expect(saveButtons(root)).toHaveLength(0);
+
+    clickCell(root, 2, 2);
+    const secondButton = saveButtons(root)[0];
+    expect(secondButton).toBeDefined();
+    expect(secondButton).not.toBe(firstButton);
+    expect(firstButton.isConnected).toBe(false);
+
+    secondButton?.click();
+    await vi.waitFor(() =>
+      expect(announcerText(root)).toBe('战报已保存'),
+    );
+    expect(reportState.renderedTexts).toContain('2026-12-04 09:30');
+    expect(reportState.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+});
 });

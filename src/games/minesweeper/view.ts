@@ -1,5 +1,11 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices } from '../../core/game';
+import {
+  createReportSaveAction,
+  formatReportTimeLabel,
+  type ReportSaveAction,
+} from '../report-save-action';
+import { toReportSummary } from '../report-summary';
 import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
@@ -106,8 +112,10 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
               <p class="panel-kicker" data-testid="overlay-kicker">RESULT</p>
               <h2 id="minesweeper-overlay-title" data-testid="overlay-title">棋局结束</h2>
               <p class="minesweeper-overlay-body" data-testid="overlay-body">点击「再来一局」重新开始。</p>
-              <button class="button button--primary" type="button" data-action="restart"
-                data-testid="overlay-primary">再来一局</button>
+              <div class="minesweeper-overlay-actions" data-testid="overlay-actions">
+                <button class="button button--primary" type="button" data-action="restart"
+                  data-testid="overlay-primary">再来一局</button>
+              </div>
             </div>
           </div>
         </div>
@@ -473,6 +481,7 @@ export async function mountMinesweeper(
   const overlayKicker = query<HTMLElement>(root, '[data-testid="overlay-kicker"]');
   const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
   const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
+  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
   const primaryButton = query<HTMLButtonElement>(root, '[data-testid="overlay-primary"]');
   const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
   const mobileRestartButton = query<HTMLButtonElement>(
@@ -522,6 +531,13 @@ export async function mountMinesweeper(
   let currentConfig: Readonly<MinesweeperConfig> = DEFAULT_MINESWEEPER_CONFIG;
   let engine: MinesweeperEngine;
   let cellButtons: HTMLButtonElement[][] = [];
+  /**
+   * The save action for the current finished game. It is created once on the
+   * first won / lost sync so the settlement time cannot change, and replaced
+   * only when a new game finishes again.
+   */
+  let reportSaveAction: ReportSaveAction | null = null;
+  let reportSaveStatus: MinesweeperStatus | null = null;
 
   interface TouchGesture {
     readonly pointerId: number;
@@ -733,6 +749,9 @@ export async function mountMinesweeper(
     hideDifficultyError();
 
     stopClock();
+    // A rebuilt board is a fresh game: drop the finished game's save action
+    // before the new engine so its settlement cannot leak into the next board.
+    clearReportSaveAction();
     // Like restart, a rebuild must keep the suppression that cancelTouchGesture
     // adds: the finger is still down and its release click will target the
     // rebuilt board. Rows / columns may change, so the token is detached from
@@ -848,6 +867,14 @@ export async function mountMinesweeper(
       }
     }
 
+    // The finished overlay (won or lost) carries exactly one shared save
+    // action; ready / playing overlays never keep one from a previous game.
+    if (finished) {
+      ensureReportSaveAction(state, state.status);
+    } else {
+      clearReportSaveAction();
+    }
+
     if (state.status === 'playing') {
       startClock();
     } else {
@@ -877,6 +904,38 @@ export async function mountMinesweeper(
         primaryButton.focus({ preventScroll: true });
       }
     }
+  }
+
+  /**
+   * Build the report summary and shared save action for the first sync that
+   * observes this game's finished state. The settlement time is read here and
+   * nowhere else, so repeated syncs keep the same label; a different outcome
+   * replaces the previous action.
+   */
+  function ensureReportSaveAction(
+    state: MinesweeperSnapshot,
+    status: MinesweeperStatus,
+  ): void {
+    if (reportSaveAction !== null && reportSaveStatus === status) {
+      return;
+    }
+    clearReportSaveAction();
+    const summary = toReportSummary(
+      'minesweeper',
+      state,
+      formatReportTimeLabel(new Date()),
+    );
+    const action = createReportSaveAction(summary, { announcer });
+    reportSaveAction = action;
+    reportSaveStatus = status;
+    overlayActions.append(action.element);
+  }
+
+  /** Remove the finished game's save action so the next game starts fresh. */
+  function clearReportSaveAction(): void {
+    reportSaveAction?.element.remove();
+    reportSaveAction = null;
+    reportSaveStatus = null;
   }
 
   function currentCell(target: EventTarget | null): { row: number; col: number } | null {
@@ -934,6 +993,7 @@ export async function mountMinesweeper(
     // press from another finger before this one lifts must not drop it.
     cancelTouchGesture(true);
     services.audio.unlock();
+    clearReportSaveAction();
     engine.restart();
     stopClock();
     lastStatus = engine.currentStatus;
