@@ -261,7 +261,7 @@ describe('lint coverage guard', () => {
 
   it('accepts the current wording that lists every oxlint target', () => {
     const current =
-      'oxlint（覆盖 `src`、`tests`、`scripts` 与 `server`）+ `scripts/check-boundaries.mjs` 模块边界检查';
+      'oxlint（覆盖 `src`、`tests`、`scripts`、`server` 与 `evidence`）+ `scripts/check-boundaries.mjs` 模块边界检查';
     expect(() => expectLintCoverage(current)).not.toThrow();
   });
 
