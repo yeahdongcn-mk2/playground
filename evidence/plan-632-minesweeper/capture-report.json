@@ -1,0 +1,237 @@
+{
+  "engine": "Chromium",
+  "previewPort": 4202,
+  "beforePort": 4203,
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "baselineCommit": "d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02",
+  "afterCommit": "048cf47ea991c26b98760a68625a40dc255ba451",
+  "scenario": {
+    "url": "<origin>/#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=0&mines=0,0",
+    "gameOverTitle": "踩到地雷"
+  },
+  "rows": [
+    {
+      "file": "before-minesweeper-lost-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "7a291d7c004ae6d1cd1dd562a1561c0771c387846c98edf0c68540a01d293156",
+      "metrics": {
+        "phase": "before",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentScrollWidth": 1440,
+        "documentClientWidth": 1440,
+        "documentScrollHeight": 1529,
+        "overlayHidden": false,
+        "primaryFocused": true,
+        "saveButtonCount": 0,
+        "saveButton": null,
+        "saveButtonLabel": null,
+        "saveButtonTabIndex": null,
+        "saveButtonFocusable": false,
+        "primary": {
+          "top": 488.46875,
+          "right": 698,
+          "bottom": 534.015625,
+          "left": 424,
+          "width": 274,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 192.140625,
+          "right": 811,
+          "bottom": 692.140625,
+          "left": 311,
+          "width": 500,
+          "height": 500
+        },
+        "saveInsideStage": false,
+        "saveInsideViewport": false,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4203"
+    },
+    {
+      "file": "before-minesweeper-lost-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "dc550c1484f81ce65220b440d6e7bc1a089cbfb6938382c035b721b35dbc19c4",
+      "metrics": {
+        "phase": "before",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "documentScrollHeight": 1960,
+        "overlayHidden": false,
+        "primaryFocused": true,
+        "saveButtonCount": 0,
+        "saveButton": null,
+        "saveButtonLabel": null,
+        "saveButtonTabIndex": null,
+        "saveButtonFocusable": false,
+        "primary": {
+          "top": 404.546875,
+          "right": 286,
+          "bottom": 450.09375,
+          "left": 34,
+          "width": 252,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 200.78125,
+          "right": 320,
+          "bottom": 520.78125,
+          "left": 0,
+          "width": 320,
+          "height": 320
+        },
+        "saveInsideStage": false,
+        "saveInsideViewport": false,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4203"
+    },
+    {
+      "file": "after-minesweeper-lost-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "4f766f409f58efb310f197343efffd6bd956daccc32ffa46cd21f441b1a3e1eb",
+      "metrics": {
+        "phase": "after",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentScrollWidth": 1440,
+        "documentClientWidth": 1440,
+        "documentScrollHeight": 1529,
+        "overlayHidden": false,
+        "primaryFocused": true,
+        "saveButtonCount": 1,
+        "saveButton": {
+          "top": 516.25,
+          "right": 698,
+          "bottom": 561.796875,
+          "left": 424,
+          "width": 274,
+          "height": 45.546875
+        },
+        "saveButtonLabel": "保存战报：下载本局战报，生成 1080×1440 PNG 图片",
+        "saveButtonTabIndex": 0,
+        "saveButtonFocusable": true,
+        "primary": {
+          "top": 460.703125,
+          "right": 698,
+          "bottom": 506.25,
+          "left": 424,
+          "width": 274,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 192.140625,
+          "right": 811,
+          "bottom": 692.140625,
+          "left": 311,
+          "width": 500,
+          "height": 500
+        },
+        "saveInsideStage": true,
+        "saveInsideViewport": true,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4202"
+    },
+    {
+      "file": "after-minesweeper-save-report-1080x1440.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "png": {
+        "width": 1080,
+        "height": 1440
+      },
+      "sha256": "eba1e62d0251a380754cc9c3556b026db8d904499752aa5da8784bf49c57410b",
+      "suggestedFilename": "report-card-minesweeper-1796382116137.png",
+      "announcer": "战报已保存"
+    },
+    {
+      "file": "after-minesweeper-lost-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "5cfd727ef77ddbbdc017d553916a90f12c9f3d76dec774d32c69ecc884c7947e",
+      "metrics": {
+        "phase": "after",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "documentScrollHeight": 1960,
+        "overlayHidden": false,
+        "primaryFocused": true,
+        "saveButtonCount": 1,
+        "saveButton": {
+          "top": 432.328125,
+          "right": 286,
+          "bottom": 477.875,
+          "left": 34,
+          "width": 252,
+          "height": 45.546875
+        },
+        "saveButtonLabel": "保存战报：下载本局战报，生成 1080×1440 PNG 图片",
+        "saveButtonTabIndex": 0,
+        "saveButtonFocusable": true,
+        "primary": {
+          "top": 376.78125,
+          "right": 286,
+          "bottom": 422.328125,
+          "left": 34,
+          "width": 252,
+          "height": 45.546875
+        },
+        "primaryText": "再来一局",
+        "stage": {
+          "top": 200.78125,
+          "right": 320,
+          "bottom": 520.78125,
+          "left": 0,
+          "width": 320,
+          "height": 320
+        },
+        "saveInsideStage": true,
+        "saveInsideViewport": true,
+        "primaryInsideViewport": true
+      },
+      "origin": "http://127.0.0.1:4202"
+    }
+  ]
+}
