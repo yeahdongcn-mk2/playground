@@ -93,17 +93,35 @@ describe.each(CASES)('$directory repro docs', ({ directory, ...rest }) => {
   });
 
   it('keeps the existing prerequisites before the container command', () => {
-    expect(repro).toContain(`mkdir -p ${rest.baselineRoot}`);
-    expect(repro).toContain(`git archive ${rest.baselineCommit}`);
-    expect(repro).toContain(rest.baselineRoot);
-    for (const prerequisite of rest.extraPrerequisites) {
-      expect(repro).toContain(prerequisite);
+    const commandIndex = repro.indexOf(
+      `npm run screenshots:container -- ${script}`,
+    );
+    expect(
+      commandIndex,
+      'repro section documents the container command',
+    ).toBeGreaterThanOrEqual(0);
+
+    const prerequisites = [
+      `mkdir -p ${rest.baselineRoot}`,
+      `git archive ${rest.baselineCommit}`,
+      ...rest.extraPrerequisites,
+    ];
+    for (const prerequisite of prerequisites) {
+      const prerequisiteIndex = repro.indexOf(prerequisite);
+      expect(
+        prerequisiteIndex,
+        `repro section documents prerequisite: ${prerequisite}`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        prerequisiteIndex,
+        `prerequisite must come before the container command: ${prerequisite}`,
+      ).toBeLessThan(commandIndex);
     }
   });
 
   it('no longer tells readers to add a package.json screenshot target', () => {
     expect(repro).not.toContain('package.json');
-    expect(readme).not.toMatch(/screenshots:plan-/);
+    expect(readme).not.toMatch(/screenshots[:-]plan-/);
     expect(readme).not.toMatch(/临时[^\n]*target|temporary[^\n]*target/i);
   });
 });
@@ -118,7 +136,7 @@ describe.each(CASES)('$directory capture script header', ({ directory }) => {
 
   it('no longer claims a temporary package target recorded the PNGs', () => {
     expect(header).not.toMatch(/temporary|临时/i);
-    expect(header).not.toMatch(/screenshots:plan-/);
+    expect(header).not.toMatch(/screenshots[:-]plan-/);
     expect(header).not.toMatch(/package target|package\.json/i);
   });
 });

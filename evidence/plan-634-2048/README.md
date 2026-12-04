@@ -80,7 +80,8 @@
   （`linux/amd64`），Playwright `1.64.1`，Chromium `156.0.8078.80`，Node `26.13.0`。
 - 通过固定容器入口采集，`capture-report.json` 的 `imageDigest` 记录了上面的镜像
   摘要；Before 与 After 各自构建自己的 `dist` 并由脚本启动 `vite preview`。
-- 容器运行留痕在 `test-results/capture-container/screenshots-plan-634-2048-*.log`
+- 容器运行留痕在
+  `test-results/capture-container/evidence-plan-634-2048-capture.mjs-*.log`
   （未提交）。截图字体、EGL 变量与仓库固定捕获环境一致。
 
 ## 复现
