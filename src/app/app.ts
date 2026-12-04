@@ -153,7 +153,40 @@ export class App {
     this.destroyCurrentGame();
     window.scrollTo(0, 0);
 
-    const route = parseRoute(window.location.hash);
+    const hash = window.location.hash;
+
+    // Hand every report deep link, including malformed ones, to the lazily
+    // loaded read-only page. The prefix check is local to the shell so this
+    // page task does not change the shared router's public surface; the card
+    // renderer and page code stay out of the shell, and the page owns the
+    // Chinese error state.
+    if (isReportHash(hash)) {
+      try {
+        const { renderReportPage } = await import('./report-page');
+        if (token !== this.renderToken) {
+          return;
+        }
+        const page = renderReportPage(hash);
+        this.root.dataset.route = 'report';
+        this.view.className = 'view view--report';
+        this.view.replaceChildren(page.element);
+        document.title = `${page.title} · Playground Arcade`;
+        return;
+      } catch (error) {
+        if (token === this.renderToken) {
+          console.error('Failed to render the report page', error);
+          this.root.dataset.route = 'report';
+          this.renderRouteError(
+            '战报页面加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+        return;
+      }
+    }
+
+    const route = parseRoute(hash);
     this.root.dataset.route = route.kind;
 
     if (route.kind === 'home') {
@@ -270,6 +303,25 @@ function renderRouteLoading(title: string): string {
       <p>正在加载「${escapeHtml(title)}」…</p>
     </div>
   `;
+}
+
+/**
+ * True for every `#/report...` path, including malformed deep links.
+ *
+ * The shared router intentionally parses only well-formed report links, so
+ * the shell's dispatch check stays local: any hash under the report path must
+ * reach the report page's own Chinese error state instead of falling through
+ * to the generic not-found page. Keeping it here also keeps this page task
+ * from changing the shared router's public surface.
+ */
+function isReportHash(hash: string): boolean {
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  const queryStart = raw.indexOf('?');
+  const path = (queryStart === -1 ? raw : raw.slice(0, queryStart)).replace(
+    /^\/+|\/+$/g,
+    '',
+  );
+  return path === 'report' || path.startsWith('report/');
 }
 
 function prefersReducedMotion(): boolean {
