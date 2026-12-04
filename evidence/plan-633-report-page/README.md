@@ -1,15 +1,22 @@
 # #632 t0：只读战报深链页 Before / After
 
 本目录最初由 PR #653（#633 t1）采集。本条子任务把同一页面落到当前 main 后，
-用同一脚本、同一深链、同一组 Playwright 上下文，在 `9db41b39`（当前 main，
+用同一脚本、同一深链、同一组 Playwright 上下文，在 `9db41b39`（采集时的 main，
 还没有报告页）与报告页产品提交 `eb85d8f` 的 `dist/` 上重拍；四张 PNG 的
 sha256 与 PR #653 原证据逐字节一致。两版使用同一个深链、同一视口、主题与动效偏好。
+
+PR #666 现已 rebase 到 `c498505c`（新 main），产品提交改写为 `384190e7`；
+rebase 只把文档计数与预算数字随新 main 重新同步，报告页渲染代码与 CSS 未变，
+因此本目录四张 PNG 与上面的采集口径仍然对应当前分支。Before 截图仍来自
+`9db41b39`，未随 main 之后的 #673 重拍；#673 只给通用「没有找到这个页面」
+错误页补了 `overflow-wrap: anywhere`，改变的是 Before 侧长 hash 的换行，
+不改变报告页（After）的渲染。
 
 ## 对比口径
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `9db41b39`（当前 main，还没有报告页） | `eb85d8f`（含 `src/app/report-page.ts` 与 `app.ts` 分派；其后的 review-fix 提交只恢复 router 再导出并同步预算数字，未改渲染） |
+| 产品代码 | `9db41b39`（采集时的 main，还没有报告页；main 之后的 #673 只改了该错误页的换行） | `eb85d8f`（原始产品提交，rebase 后为 `384190e7`；含 `src/app/report-page.ts` 与 `app.ts` 分派；其后的 review-fix 提交只恢复 router 再导出并同步预算数字，未改渲染） |
 | 场景 | `#/report/snake/<code>` 深链 | 同左 |
 | 页面状态 | 共享 router 不认识报告路径，落到「没有找到这个页面」 | 懒加载只读战报页，绘制共享 1080×1440 战报卡 |
 | 视口 | 1440×1000、320×640（DPR 1） | 同左 |
