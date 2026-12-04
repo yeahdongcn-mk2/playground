@@ -31,7 +31,7 @@ function oxlintFlags(): string[] {
   return oxlintArgs().filter((argument) => argument.startsWith('-'));
 }
 
-/** Run oxlint on one fixture exactly like `npm run lint` would run it. */
+/** Run oxlint on one fixture with the real switches from the lint command. */
 function runOxlintOnFixture(fixture: string): { status: number | null; output: string } {
   const result = spawnSync(process.execPath, [OXLINT_BIN, ...oxlintFlags(), fixture], {
     cwd: ROOT,
@@ -65,9 +65,9 @@ describe('lint coverage contract', () => {
   });
 
   it('keeps the evidence directory inside the real oxlint targets', () => {
-    // Issue #690: the capture scripts under evidence/ used to be linted by
-    // nothing, so an unused variable or a syntax error only surfaced when the
-    // container actually executed the script.
+    // Issue #690: the capture scripts under evidence/ were outside every static
+    // check, so an unused variable went unnoticed and a syntax error only
+    // surfaced when the container executed the script.
     expect(oxlintArgs()).toContain('evidence');
     expect(statSync(join(ROOT, 'evidence')).isDirectory()).toBe(true);
   });
