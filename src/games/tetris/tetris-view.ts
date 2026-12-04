@@ -14,6 +14,12 @@ import {
   type TetrisSnapshot,
   type TetrisStatus,
 } from './engine';
+import {
+  createReportSaveAction,
+  formatReportTimeLabel,
+  type ReportSaveAction,
+} from '../report-save-action';
+import { toReportSummary } from '../report-summary';
 import { TETROMINO_COLORS } from './palette';
 import type { TetrisAction, TetrisScene } from './scene';
 import './tetris.css';
@@ -76,9 +82,11 @@ const VIEW_HTML = `
                 引擎加载中，马上开始。
               </p>
               <p class="tetris-overlay-score" data-testid="overlay-score" hidden></p>
-              <button class="button button--primary" type="button" data-action="primary" disabled>
-                开始游戏
-              </button>
+              <div class="tetris-overlay-actions" data-testid="overlay-actions">
+                <button class="button button--primary" type="button" data-action="primary" disabled>
+                  开始游戏
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -198,6 +206,7 @@ export async function mountTetris(
   const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
   const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
   const overlayScore = query<HTMLElement>(root, '[data-testid="overlay-score"]');
+  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
   const primaryButton = query<HTMLButtonElement>(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
@@ -221,6 +230,13 @@ export async function mountTetris(
   let renderedNext: TetrominoType | null = null;
   let scene: TetrisScene | null = null;
   let pausedByVisibility = false;
+  /**
+   * The save action created for the current finished round. It is kept across
+   * repeated `sync()` calls so the settlement time label and the button are
+   * created exactly once per round; it is removed when the round leaves
+   * `gameover`.
+   */
+  let saveAction: ReportSaveAction | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -261,6 +277,37 @@ export async function mountTetris(
       grid.push(cell);
     }
     nextElement.replaceChildren(...grid);
+  }
+
+  /**
+   * Remove the finished round's save action, if any, so the next settlement
+   * starts from a fresh summary.
+   */
+  function clearSaveAction(): void {
+    if (saveAction === null) {
+      return;
+    }
+    saveAction.element.remove();
+    saveAction = null;
+  }
+
+  /**
+   * Build this round's summary and save action exactly once. The settlement
+   * time is read here, on the first `gameover` sync, so later syncs of the same
+   * round cannot change the label or append a second button.
+   */
+  function ensureSaveAction(): void {
+    if (saveAction !== null) {
+      return;
+    }
+    const summary = toReportSummary(
+      'tetris',
+      engine.state,
+      formatReportTimeLabel(new Date()),
+    );
+    const action = createReportSaveAction(summary, { announcer });
+    overlayActions.append(action.element);
+    saveAction = action;
   }
 
   function sync(result?: StepResult): void {
@@ -310,8 +357,15 @@ export async function mountTetris(
           );
           overlayScore.hidden = false;
           setText(primaryButton, '再来一局');
+          ensureSaveAction();
           break;
       }
+    }
+
+    // Only the finished overlay carries the save action; ready, paused and
+    // running must not show a button from an earlier round.
+    if (state.status !== 'gameover') {
+      clearSaveAction();
     }
 
     if (state.status !== lastStatus) {
@@ -355,6 +409,9 @@ export async function mountTetris(
   }
 
   function restartRun(): void {
+    // Clear before the restart so a round that ends immediately (a test board
+    // that is already full) still gets a fresh settlement time and summary.
+    clearSaveAction();
     engine.restart();
     startRun();
   }
