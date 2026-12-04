@@ -74,10 +74,7 @@ After：
 ```bash
 mkdir -p .plan/plan-632-breakout-before
 git archive d8a0e6c4 | tar -x -C .plan/plan-632-breakout-before
-# 临时在 package.json scripts 中加入：
-#   "screenshots:plan-632-breakout": "node evidence/plan-632-breakout/capture.mjs"
-npm run screenshots:container -- screenshots:plan-632-breakout
-# 采集后删除临时 target
+npm run screenshots:container -- evidence/plan-632-breakout/capture.mjs
 ```
 
 脚本会构建 Before 基线树与当前树、各自启动 preview、打开上面的确定性场景，写出 PNG、下载的战报卡与 `capture-report.json`。容器会固定镜像、Chromium 与字体；宿主直接运行时 `imageDigest` 记为 `host`。

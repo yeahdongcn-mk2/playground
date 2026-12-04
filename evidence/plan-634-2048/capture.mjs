@@ -26,9 +26,9 @@
  *   mkdir -p .plan/plan-634-before
  *   git archive b4d55eb9 | tar -x -C .plan/plan-634-before
  *
- * The committed PNGs were recorded through `npm run screenshots:container` with
- * the temporary `screenshots:plan-634-2048` package target; the target is not
- * kept because it is shared capture tooling outside this ticket's scope.
+ * The committed PNGs were recorded through
+ * `npm run screenshots:container -- evidence/plan-634-2048/capture.mjs`,
+ * which runs this repository-relative script directly.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
