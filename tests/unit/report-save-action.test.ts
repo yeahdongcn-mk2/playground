@@ -7,6 +7,7 @@ import {
   REPORT_CARD_WIDTH,
   type ReportCard,
 } from '../../src/share/report-card';
+import { formatReportTimeLabel as sharedFormatReportTimeLabel } from '../../src/share/report-time';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -261,6 +262,10 @@ function flushMacrotask(): Promise<void> {
 }
 
 describe('formatReportTimeLabel', () => {
+  it('re-exports the shared report-time formatter', () => {
+    expect(formatReportTimeLabel).toBe(sharedFormatReportTimeLabel);
+  });
+
   it('formats a fixed Date as local YYYY-MM-DD HH:mm, dropping seconds', () => {
     const date = new Date(2026, 11, 4, 8, 5, 59, 999);
 
