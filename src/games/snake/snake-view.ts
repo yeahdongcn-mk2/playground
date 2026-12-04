@@ -1,7 +1,13 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
-import type { Cell, Direction, SnakeStatus, StepResult } from './engine';
+import type {
+  Cell,
+  Direction,
+  SnakeSnapshot,
+  SnakeStatus,
+  StepResult,
+} from './engine';
 import {
   createSeededRng,
   DEFAULT_SNAKE_CONFIG,
@@ -10,6 +16,12 @@ import {
 } from './engine';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
 import type { SnakeScene } from './scene';
+import {
+  createReportSaveAction,
+  formatReportTimeLabel,
+  type ReportSaveAction,
+} from '../report-save-action';
+import { toReportSummary } from '../report-summary';
 import './snake.css';
 
 /** Local equivalents of the small DOM helpers this view needs. */
@@ -65,9 +77,11 @@ const VIEW_HTML = `
                 引擎加载中，马上开始。
               </p>
               <p class="snake-overlay-score" data-testid="overlay-score" hidden></p>
-              <button class="button button--primary" type="button" data-action="primary" disabled>
-                开始游戏
-              </button>
+              <div class="snake-overlay-actions" data-testid="overlay-actions">
+                <button class="button button--primary" type="button" data-action="primary" disabled>
+                  开始游戏
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -163,6 +177,7 @@ export async function mountSnake(
   const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
   const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
   const overlayScore = query<HTMLElement>(root, '[data-testid="overlay-score"]');
+  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
   const primaryButton = query<HTMLButtonElement>(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
@@ -205,11 +220,44 @@ export async function mountSnake(
   mountSignal.addEventListener('abort', () => controller.abort(), { once: true });
   let pausedByVisibility = false;
   /**
+   * The terminal overlay's save action, created once per finished round.
+   *
+   * The time label is sampled on the first sync that observes a terminal status
+   * and the action is reused for every later sync of the same round, so a
+   * repeated step/visibility callback can neither refresh the label nor append
+   * a second button. Starting a new round removes it; the next finish builds a
+   * fresh summary.
+   */
+  let saveAction: ReportSaveAction | null = null;
+  /**
    * Set once a debug fixed-tick count is requested. It keeps focus / visibility
    * events from waking the loop or pausing the engine before the deterministic
    * screenshot state has been advanced and frozen.
    */
   let debugTicksPaused = false;
+
+  /** Create the terminal overlay's save action for this finished round. */
+  function ensureSaveAction(state: SnakeSnapshot): void {
+    if (saveAction !== null) {
+      return;
+    }
+    saveAction = createReportSaveAction(
+      toReportSummary('snake', state, formatReportTimeLabel(new Date())),
+      { announcer },
+    );
+    overlayActions.classList.add('snake-overlay-actions--split');
+    overlayActions.append(saveAction.element);
+  }
+
+  /** Remove the finished round's save action when the round leaves the terminal state. */
+  function clearSaveAction(): void {
+    if (saveAction === null) {
+      return;
+    }
+    saveAction.element.remove();
+    saveAction = null;
+    overlayActions.classList.remove('snake-overlay-actions--split');
+  }
 
   function sync(result?: StepResult): void {
     const state = engine.state;
@@ -282,7 +330,15 @@ export async function mountSnake(
     }
 
     if (state.status === 'gameover' || state.status === 'won') {
-      primaryButton.focus({ preventScroll: true });
+      ensureSaveAction(state);
+      // Focus the replay action only on the transition into the terminal
+      // state. A later terminal sync (visibility change or a duplicate step
+      // callback) must not pull focus off the save button.
+      if (state.status !== lastStatus) {
+        primaryButton.focus({ preventScroll: true });
+      }
+    } else {
+      clearSaveAction();
     }
 
     if (state.status !== lastStatus) {

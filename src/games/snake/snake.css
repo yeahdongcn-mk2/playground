@@ -143,6 +143,35 @@
   margin-top: 18px;
 }
 
+/* Terminal overlay: "再来一局" and the shared "保存战报" action sit side by
+   side so both stay inside the square stage (and the first phone screen) even
+   at 320px. Non-terminal overlays keep the full-width primary button. */
+.snake-overlay-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.snake-overlay-actions--split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.snake-overlay-card .snake-overlay-actions .button {
+  width: 100%;
+  margin-top: 0;
+}
+
+.snake-overlay-actions .report-save-action {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.snake-overlay-actions .report-save-action__button {
+  width: 100%;
+}
+
 .snake-panel {
   display: grid;
   gap: 12px;
@@ -266,6 +295,15 @@
 
   .snake-overlay-card h2 {
     font-size: 1.35rem;
+  }
+
+  .snake-overlay-actions {
+    gap: 8px;
+  }
+
+  .snake-overlay-actions--split .button {
+    padding-inline: 12px;
+    font-size: 0.86rem;
   }
 
   .snake-dpad {
