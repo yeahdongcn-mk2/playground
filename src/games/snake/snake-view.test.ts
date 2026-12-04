@@ -300,7 +300,8 @@ describe('snake terminal report save action', () => {
     expect(label).toContain('保存战报');
     expect(label).toContain('1080×1440');
     expect(label).toContain('PNG');
-    expect(buttons[0]?.tabIndex).toBe(0);
+    buttons[0]?.focus();
+    expect(document.activeElement).toBe(buttons[0]);
 
     press(buttons[0] as HTMLButtonElement);
     await settleSave();
@@ -364,6 +365,12 @@ describe('snake terminal report save action', () => {
     expect(saveButtons(root)).toHaveLength(1);
     expect(saveButtons(root)[0]).toBe(saveButton);
 
+    // A user who tabbed to the save action keeps focus there across the
+    // duplicate terminal sync; only entering the terminal state moves focus.
+    saveButton?.focus();
+    scene.callbacks.onStep('idle');
+    expect(document.activeElement).toBe(saveButton);
+
     press(saveButton as HTMLButtonElement);
     await settleSave();
     expect(harness.exportedCards).toHaveLength(1);
@@ -373,8 +380,9 @@ describe('snake terminal report save action', () => {
   it('clears the action on restart and exports a fresh summary next round', async () => {
     store.setItem(HIGH_SCORE_KEY, '70');
     // The fixed first fruit sits directly in front of the starting snake, so
-    // round one can score while round two dies immediately with score 0.
-    const { root, scene } = await mount('#/games/snake?debug=1&food=11,10');
+    // round one can score while round two dies immediately with score 0. The
+    // seed pins every fruit spawned after the first one.
+    const { root, scene } = await mount('#/games/snake?debug=1&food=11,10&seed=7');
     const firstLabel = formatReportTimeLabel(new Date(NOW));
 
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
@@ -445,6 +453,9 @@ describe('snake terminal report save action', () => {
 
     expect(overlayTitle(root)).toBe('全盘制胜');
     expect(saveButtons(root)).toHaveLength(1);
+    expect(
+      overlayActions(root)?.classList.contains('snake-overlay-actions--split'),
+    ).toBe(true);
     // A won round keeps the same terminal-overlay focus behavior as a loss.
     expect(document.activeElement).toBe(
       button(root, '[data-testid="overlay"] [data-action="primary"]'),
@@ -468,7 +479,7 @@ describe('snake terminal overlay CSS contract', () => {
   it('puts the finished actions in two equal columns, not the live overlays', () => {
     // Ready / running / paused keep the single full-width primary button.
     expect(SNAKE_CSS).toMatch(
-      /\.snake-overlay-actions\s*\{[^}]*display:\s*grid/,
+      /\.snake-overlay-actions\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*1fr/,
     );
     expect(SNAKE_CSS).toMatch(
       /\.snake-overlay-actions--split\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,

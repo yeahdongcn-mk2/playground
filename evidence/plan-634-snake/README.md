@@ -1,4 +1,4 @@
-# #634 贪食蛇「保存战报」Before / After 证据
+# #632 重落 #634 贪食蛇「保存战报」Before / After 证据
 
 PR 用户可见的改动只有一处：贪食蛇终局遮罩（`status` 为 `gameover` / `won`）在
 「再来一局」旁新增共享「保存战报」按钮。本目录保存同一场景、同一视口下的
@@ -6,11 +6,11 @@ Before / After 截图，供 PR 描述直接引用。
 
 - **Before（baseline）**：`main` @ `b4d55eb96cf15a944fa85616067ed738c7eaffba`（独立 worktree 的 production build，
   不含本分支改动；此时仓库已合入共享保存动作与摘要，但贪食蛇尚未接线）
-- **After（changed revision）**：`agent/plan-632-run2-t0` @ `12cd5cdd`
-  （重落 PR #659 的贪食蛇接线，UI 代码与 `agent/plan-634-t0` @
-  `d69ea00287eec04a5563483e36531b0addb7f38e` 相同；`src/games/snake/snake-view.ts`、
-  `snake.css` 与 `snake-view.test.ts`；之后若再提交，只改文档、本 `evidence/` 目录与
-  流程产物，不改 UI 代码）
+- **After（changed revision）**：`agent/plan-632-run2-t0` 的产品提交 `12cd5cdd`
+  （重落 PR #659 的贪食蛇接线；`src/games/snake/snake-view.ts` 与 `snake.css`
+  和 `agent/plan-634-t0` @ `d69ea00287eec04a5563483e36531b0addb7f38e` 逐字节相同，
+  测试在同目录的 `snake-view.test.ts` 上加强；之后若再提交，只改文档、本
+  `evidence/` 目录与流程产物，不改 UI 代码）
 - **场景**：`#/games/snake?debug=1&food=0,0` → 点「开始游戏」→ 按 `↑` 撞上顶墙
   → 终局遮罩「撞上了」，得分 0。Before 与 After 用同一操作序列。
 - **视口与主题**：1440×1000 与 320×640，DPR 1，Chromium，深色主题，
@@ -69,9 +69,9 @@ After 的两张图里「保存战报」完整可见，与「再来一局」并�
 ## 重落核对（2026-12-04）
 
 本目录随 PR #659 的贪食蛇接线重落到当前 main（`9db41b39`）。Before 基线保持
-`b4d55eb9`；After 产品提交为 `12cd5cdd`，其 UI 代码与 PR #659 的
-`d69ea002` 相同。对这一版 production build 重跑 `--mode after` 采集到临时目录
-（不覆盖仓库 PNG），两张 After 图的 sha256 与上表逐字节一致：
+`b4d55eb9`；After 产品提交为 `12cd5cdd`，其中 `snake-view.ts` 与 `snake.css` 和
+PR #659 的 `d69ea002` 逐字节相同（测试文件在本分支加强）。对这一版 production build
+重跑 `--mode after` 采集到临时目录（不覆盖仓库 PNG），两张 After 图的 sha256 与上表逐字节一致：
 
 - `after-desktop.png`：`3d37f557be7997df95a4494d7a04d76ccfc2c14e633ec5462e10afdd76107571`
 - `after-mobile.png`：`9db4d11170ec129b3d1124056fd1a3551ced7b3bb2baf4728a9848bc2c0c99c7`
@@ -110,5 +110,6 @@ node evidence/plan-634-snake/capture.mjs --mode after  --base-url http://127.0.0
 
 - 只接线贪食蛇自己的终局遮罩；没有改 `src/games/report-save-action.*`、
   引擎、最高分存储、`docs/screenshots/` 历史截图或其他游戏。
-- 证据只覆盖 Chromium 的桌面与 320×640 视口；WebKit 手机行为由仓库既有
-  `tests/e2e/snake.mobile.webkit.spec.ts` 覆盖，本目录不声称采集了 WebKit 截图。
+- 证据只覆盖 Chromium 的桌面与 320×640 视口，本目录不声称覆盖 WebKit 或真机截图。
+  仓库既有的 `tests/e2e/snake.mobile.webkit.spec.ts` 覆盖贪食蛇手机端操作与终局重开，
+  但尚未对「保存战报」按钮做 WebKit 断言；该矩阵由 #632 的三项目 e2e 子任务补齐。

@@ -249,7 +249,7 @@ export async function mountSnake(
     overlayActions.append(saveAction.element);
   }
 
-  /** Remove the finished round's save action when a new round starts. */
+  /** Remove the finished round's save action when the round leaves the terminal state. */
   function clearSaveAction(): void {
     if (saveAction === null) {
       return;
@@ -331,7 +331,12 @@ export async function mountSnake(
 
     if (state.status === 'gameover' || state.status === 'won') {
       ensureSaveAction(state);
-      primaryButton.focus({ preventScroll: true });
+      // Focus the replay action only on the transition into the terminal
+      // state. A later terminal sync (visibility change or a duplicate step
+      // callback) must not pull focus off the save button.
+      if (state.status !== lastStatus) {
+        primaryButton.focus({ preventScroll: true });
+      }
     } else {
       clearSaveAction();
     }

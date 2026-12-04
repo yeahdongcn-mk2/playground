@@ -148,6 +148,7 @@
    at 320px. Non-terminal overlays keep the full-width primary button. */
 .snake-overlay-actions {
   display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 18px;
 }
