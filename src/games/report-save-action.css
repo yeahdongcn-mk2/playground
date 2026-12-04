@@ -1,0 +1,22 @@
+/*
+ * Shared "save report card" action.
+ *
+ * The button keeps the global `.button` look and the global `:focus-visible`
+ * ring; this file only adds the action layout and the 44px touch target. The
+ * action deliberately contains no animation, transition or
+ * `prefers-reduced-motion` query: saving a PNG behaves identically when the
+ * user has reduced motion enabled.
+ */
+
+.report-save-action {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-save-action__button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
