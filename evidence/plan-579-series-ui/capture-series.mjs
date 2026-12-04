@@ -16,15 +16,15 @@
  *
  * The script owns the two dev servers, so one invocation records every state:
  *
- *   node evidence/plan-579-series-ui/capture-series.mjs
+ *   npm run screenshots:container -- evidence/plan-579-series-ui/capture-series.mjs
  *
- * It is intentionally kept inside the evidence directory instead of `scripts/`
- * plus a `screenshots:*` package target: the ticket scope only covers the room
- * view, its tests, the design doc and this evidence directory, and
- * `tests/unit/capture-targets.test.ts` is shared with the other capture tasks.
- * The committed PNGs were captured on the review branch with the script
- * temporarily declared as that container target; the reproduction below runs
- * the same script directly against the prepared baseline tree.
+ * The container entry accepts this repository-relative `.mjs` path directly
+ * (Issue #647) and runs it inside the pinned Playwright image, so no
+ * `screenshots:*` package target is needed; the script's own
+ * `--print-capture-targets` declaration supplies the desktop/mobile targets and
+ * default preview port. Running the file with node is still useful for that
+ * declaration and for host previews, but only the container bytes are the
+ * committed evidence.
  */
 import { spawn } from 'node:child_process';
 import {
