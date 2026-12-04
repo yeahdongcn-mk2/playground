@@ -251,6 +251,13 @@ function readMetrics(page, phase) {
     if (saveButton instanceof HTMLElement) {
       saveButton.focus();
       focusable = document.activeElement === saveButton;
+      // The screenshot is captured after this measurement. Restore the focus
+      // the game itself sets on the primary button at game over, so the After
+      // capture keeps the same focused control as the Before capture instead
+      // of showing a save-button focus ring that Before cannot have.
+      if (primary instanceof HTMLElement) {
+        primary.focus();
+      }
     }
 
     return {

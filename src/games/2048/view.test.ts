@@ -244,6 +244,13 @@ describe('2048 report save action visibility', () => {
 
     finishStuckRun(root);
 
+    // The two-column CSS contract is keyed on this runtime attribute, so pin
+    // its actual value: a wrong status string must fail here instead of
+    // leaving the finished-run row on the single-column layout.
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="2048-game"]')?.dataset.status,
+    ).toBe('gameover');
+
     const buttons = saveButtons(root);
     expect(buttons).toHaveLength(1);
     const button = buttons[0];
