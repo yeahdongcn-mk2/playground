@@ -17,6 +17,7 @@ import {
   assertContainerCaptureEnvironment,
   resolveCaptureImage,
 } from '../../scripts/lib/capture-env.mjs';
+import { captureTargetLogSlug } from '../../scripts/lib/capture-script-target.mjs';
 import { DEFAULT_PREVIEW_PORT as SHARED_DEFAULT_PREVIEW_PORT } from '../../scripts/lib/preview-port.mjs';
 import {
   CAPTURE_IMAGE_BUILD_LABEL,
@@ -26,6 +27,7 @@ import {
   captureTargets,
   ensureCaptureImage,
   ensureContainerDependencies,
+  isNpmCaptureTarget,
   localCaptureImageName,
   parseCaptureScriptCommand,
   parseContainerCaptureArgs,
@@ -37,6 +39,8 @@ import {
 } from '../../scripts/run-container-capture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CAPTURE_SCRIPT = 'evidence/plan-579-series-ui/capture-series.mjs';
+const CAPTURE_SCRIPT_PORT = 4195;
 // The declaration tests spawn the real capture scripts (which import
 // Playwright), so several cases together exceed the default 5s.
 vi.setConfig({ testTimeout: 30_000 });
@@ -268,6 +272,44 @@ describe('container capture target whitelist', () => {
     expect(() =>
       parseContainerCaptureArgs(['screenshots:unknown'], { scripts: SCRIPTS }),
     ).toThrow(/Unknown container capture target "screenshots:unknown".*screenshots:webkit/);
+    expect(() =>
+      parseContainerCaptureArgs(['not-a-target'], { scripts: SCRIPTS }),
+    ).toThrow(/Unknown container capture target "not-a-target".*screenshots:webkit/);
+  });
+
+  it('distinguishes npm targets from capture script paths', () => {
+    expect(isNpmCaptureTarget('screenshots:webkit', { scripts: SCRIPTS })).toBe(true);
+    expect(isNpmCaptureTarget(CAPTURE_SCRIPT, { scripts: SCRIPTS })).toBe(false);
+  });
+
+  it('accepts a repository-relative capture script path and normalizes it', () => {
+    expect(
+      parseContainerCaptureArgs(
+        [`./evidence//plan-579-series-ui/./capture-series.mjs`, '--before'],
+        { scripts: SCRIPTS, repoRoot: ROOT },
+      ),
+    ).toEqual({ target: CAPTURE_SCRIPT, passthrough: ['--before'] });
+  });
+
+  it('rejects invalid capture script paths with readable reasons', () => {
+    const cases: Array<[string, RegExp]> = [
+      [`/repo/${CAPTURE_SCRIPT}`, /absolute path; use a repository-relative path/],
+      ['C:\\repo\\capture.mjs', /Windows drive path/],
+      ['evidence\\plan-579-series-ui\\capture-series.mjs', /backslashes/],
+      ['file:///evidence/capture.mjs', /":" \(URL scheme\)/],
+      ['../outside.mjs', /"\.\." segment.*escape the repository/],
+      [
+        'evidence/plan-579-series-ui/missing.mjs',
+        /Capture script not found: "evidence\/plan-579-series-ui\/missing\.mjs"/,
+      ],
+    ];
+
+    for (const [value, expected] of cases) {
+      expect(
+        () => parseContainerCaptureArgs([value], { scripts: SCRIPTS, repoRoot: ROOT }),
+        value,
+      ).toThrow(expected);
+    }
   });
 });
 
@@ -627,6 +669,110 @@ describe('container capture target declaration', () => {
   });
 });
 
+describe('capture script path target', () => {
+  it('resolves the script declaration from the script path and passthrough', () => {
+    expect(
+      resolveCaptureTargets(CAPTURE_SCRIPT, ['--before'], { scripts: SCRIPTS }),
+    ).toEqual({
+      script: CAPTURE_SCRIPT,
+      targets: ['desktop', 'mobile'],
+      previewPort: CAPTURE_SCRIPT_PORT,
+    });
+  });
+
+  it('runs only the script path plus passthrough when printing the declaration', () => {
+    const calls: string[][] = [];
+    const declarationSpawnSync = ((
+      command: string,
+      args: readonly string[],
+    ) => {
+      calls.push([command, ...args]);
+      return spawnSyncResult({
+        stdout: JSON.stringify({
+          script: CAPTURE_SCRIPT,
+          targets: ['desktop'],
+          previewPort: CAPTURE_SCRIPT_PORT,
+        }),
+      });
+    }) as unknown as typeof spawnSync;
+
+    expect(
+      resolveCaptureTargets(CAPTURE_SCRIPT, ['--before', '--webkit'], {
+        scripts: SCRIPTS,
+        spawnSync: declarationSpawnSync,
+        repoRoot: ROOT,
+      }).script,
+    ).toBe(CAPTURE_SCRIPT);
+    expect(calls).toEqual([
+      [
+        process.execPath,
+        CAPTURE_SCRIPT,
+        '--before',
+        '--webkit',
+        '--print-capture-targets',
+      ],
+    ]);
+  });
+
+  it('fails readably when the script declaration is missing, invalid or mismatched', () => {
+    const declaration = {
+      script: CAPTURE_SCRIPT,
+      targets: ['desktop'],
+      previewPort: CAPTURE_SCRIPT_PORT,
+    };
+    const message = (stdout: string): string => {
+      try {
+        resolveCaptureTargets(CAPTURE_SCRIPT, [], {
+          scripts: SCRIPTS,
+          spawnSync: fakeSpawnSync({ status: 0, stdout }),
+          repoRoot: ROOT,
+        });
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+      return '';
+    };
+
+    expect(message('')).toMatch(
+      /Cannot resolve capture targets for "evidence\/plan-579-series-ui\/capture-series\.mjs".*did not print one JSON capture-target declaration \(empty stdout\)/,
+    );
+    expect(message('not json')).toMatch(
+      /did not print one JSON capture-target declaration \(not json\)/,
+    );
+    expect(message('null')).toMatch(/is not a JSON object/);
+    expect(
+      message(JSON.stringify({ ...declaration, script: 'evidence/other.mjs' })),
+    ).toMatch(
+      'Capture target declaration script mismatch: expected ' +
+        `"${CAPTURE_SCRIPT}", got "evidence/other.mjs".`,
+    );
+    expect(
+      message(JSON.stringify({ ...declaration, targets: ['tablet'] })),
+    ).toMatch(/Unknown capture target "tablet"/);
+    expect(message(JSON.stringify({ ...declaration, targets: [] }))).toMatch(
+      /declared no capture targets/,
+    );
+    expect(
+      message(JSON.stringify({ script: CAPTURE_SCRIPT, targets: ['desktop'] })),
+    ).toMatch(/declared no previewPort/);
+    expect(
+      message(JSON.stringify({ ...declaration, previewPort: 0 })),
+    ).toMatch(/invalid previewPort 0.*between 1 and 65535/);
+  });
+
+  it('fails readably when the declaration process exits non-zero', () => {
+    expect(() =>
+      resolveCaptureTargets(CAPTURE_SCRIPT, [], {
+        scripts: SCRIPTS,
+        spawnSync: fakeSpawnSync({ status: 2, stderr: 'boom' }),
+        repoRoot: ROOT,
+      }),
+    ).toThrow(
+      /Cannot resolve capture targets for "evidence\/plan-579-series-ui\/capture-series\.mjs".*exited with code 2: boom/,
+    );
+  });
+});
+
 describe('docker run construction', () => {
   const image = resolveCaptureImage({ version: '1.64.1' });
 
@@ -676,6 +822,31 @@ describe('docker run construction', () => {
     expect(image.reference).toBe(
       `${PLAYWRIGHT_IMAGE_REPOSITORY}:${PLAYWRIGHT_IMAGE_PIN.tag}@${PLAYWRIGHT_IMAGE_PIN.digest}`,
     );
+  });
+
+  it('runs a capture script path with node instead of an npm target', () => {
+    const args = buildDockerRunArgs({
+      target: `./evidence//plan-579-series-ui/./capture-series.mjs`,
+      passthrough: ['--before', '--webkit'],
+      repoRoot: ROOT,
+      image,
+      spawnSync: declarationAwareSpawnSync(),
+      containerImage: localCaptureImageName(),
+      previewPort: CAPTURE_SCRIPT_PORT,
+      env: {},
+    });
+
+    const envArgs = envArgsOf(args);
+    expect(envArgs).toContain('CAPTURE_TARGET=desktop,mobile');
+    expect(envArgs).toContain('CAPTURE_TARGET_DPR=1,2');
+    expect(envArgs).toContain(`PREVIEW_PORT=${CAPTURE_SCRIPT_PORT}`);
+    // The normalized script path is the container command, not an npm target.
+    expect(args.slice(-4)).toEqual([
+      localCaptureImageName(),
+      CAPTURE_SCRIPT,
+      '--before',
+      '--webkit',
+    ]);
   });
 
   it('declares desktop DPR 1 and mobile DPR 2 for a Chromium screenshot target', () => {
@@ -1002,6 +1173,24 @@ describe('capture image build input', () => {
     expect(calls).toEqual([inspectCall(), platformInspectCall()]);
   });
 
+  it('keeps a capture script path in the recapture command', () => {
+    const { spawnSync: spawnSyncFake } = recordingSpawnSync([
+      { status: 0, stdout: `${fingerprintOf()}\n` },
+      { status: 0, stdout: 'linux/arm64\n' },
+    ]);
+
+    expect(() =>
+      ensureCaptureImage({
+        spawnSync: spawnSyncFake,
+        readFile: readDockerfile(),
+        repoRoot: '/repo',
+        target: CAPTURE_SCRIPT,
+      }),
+    ).toThrow(
+      `re-capture with: npm run screenshots:container -- ${CAPTURE_SCRIPT}`,
+    );
+  });
+
   it('validates the runtime (last) FROM of a multi-stage Dockerfile', () => {
     const multiStageDockerfile = `FROM busybox:1 AS build\n${PINNED_FROM}\n`;
     const { calls, spawnSync: spawnSyncFake } = recordingSpawnSync([
@@ -1262,6 +1451,49 @@ describe('in-container capture run', () => {
     ]);
   });
 
+  it('re-resolves a capture script path and runs node with the passthrough args', async () => {
+    const calls: Array<{ command: string; args: readonly string[] }> = [];
+    const nodeSpawns: string[][] = [];
+    const declarationAware = declarationAwareSpawnSync();
+    const spawnSyncFake = ((command: string, args: readonly string[]) => {
+      if (command === process.execPath) {
+        nodeSpawns.push([command, ...args]);
+      }
+      return declarationAware(command, args);
+    }) as unknown as typeof spawnSync;
+    const code = await runContainerCapture({
+      argv: [CAPTURE_SCRIPT, '--before', '--webkit'],
+      env: {
+        ...CONTAINER_ENV,
+        CAPTURE_TARGET: 'desktop,mobile',
+        CAPTURE_TARGET_DPR: '1,2',
+      },
+      spawn: fakeSpawn((command, args) => calls.push({ command, args: [...args] })),
+      spawnSync: spawnSyncFake,
+      ensureDependencies: async () => false,
+      logger: { log: () => {} },
+    });
+
+    expect(code).toBe(0);
+    // The container re-resolved the same script path declaration, then ran the
+    // script directly instead of an npm target.
+    expect(nodeSpawns).toEqual([
+      [
+        process.execPath,
+        CAPTURE_SCRIPT,
+        '--before',
+        '--webkit',
+        '--print-capture-targets',
+      ],
+    ]);
+    expect(calls).toEqual([
+      {
+        command: process.execPath,
+        args: [CAPTURE_SCRIPT, '--before', '--webkit'],
+      },
+    ]);
+  });
+
   it('fails before running npm when a required EGL variable is missing', async () => {
     const calls: string[] = [];
     const env: Env = { ...CONTAINER_ENV };
@@ -1381,8 +1613,7 @@ describe('host container capture run', () => {
     const logDir = mkdtempSync(join(tmpdir(), 'capture-container-'));
     tempDirs.push(logDir);
     const now = '2026-11-12T00-00-00-000Z';
-    const safeTarget = target.replace(/[^a-zA-Z0-9._-]+/g, '-');
-    const logPath = join(logDir, `${safeTarget}-${now}.log`);
+    const logPath = join(logDir, `${captureTargetLogSlug(target)}-${now}.log`);
     const calls: Array<{ command: string; args: readonly string[] }> = [];
     const spawn = vi.fn((command: string, args: readonly string[]) => {
       calls.push({ command, args: [...args] });
@@ -1451,6 +1682,62 @@ describe('host container capture run', () => {
 
     stdout.mockRestore();
     stderr.mockRestore();
+  });
+
+  it('resolves a capture script path on the host and runs node inside docker', async () => {
+    const nodeSpawns: string[][] = [];
+    const declarationAware = declarationAwareSpawnSync();
+    const spawnSyncFake = ((command: string, args: readonly string[]) => {
+      if (command === process.execPath) {
+        nodeSpawns.push([command, ...args]);
+      }
+      return declarationAware(command, args);
+    }) as unknown as typeof spawnSync;
+    const harness = hostHarness({
+      target: CAPTURE_SCRIPT,
+      passthrough: ['--before', '--webkit'],
+      env: {},
+      spawnSync: spawnSyncFake,
+    });
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    await expect(runContainerCapture(harness.options)).resolves.toBe(0);
+
+    // The host resolved the declaration with node <script> <passthrough...>.
+    expect(nodeSpawns).toEqual([
+      [
+        process.execPath,
+        CAPTURE_SCRIPT,
+        '--before',
+        '--webkit',
+        '--print-capture-targets',
+      ],
+    ]);
+    expect(harness.checkPort).toHaveBeenCalledWith(CAPTURE_SCRIPT_PORT);
+    expect(harness.calls).toHaveLength(1);
+    const envArgs = envArgsOf(harness.calls[0]?.args ?? []);
+    expect(envArgs).toContain('CAPTURE_TARGET=desktop,mobile');
+    expect(envArgs).toContain('CAPTURE_TARGET_DPR=1,2');
+    expect(envArgs).toContain(`PREVIEW_PORT=${CAPTURE_SCRIPT_PORT}`);
+    expect(harness.calls[0]?.args.slice(-3)).toEqual([
+      CAPTURE_SCRIPT,
+      '--before',
+      '--webkit',
+    ]);
+    // The log name flattens the script path into one safe file name.
+    expect(harness.logPath).toContain(
+      'evidence-plan-579-series-ui-capture-series.mjs-',
+    );
+    expect(harness.logger.log).toHaveBeenCalledWith(
+      `capture log: ${harness.logPath}`,
+    );
+    await vi.waitFor(
+      () => {
+        expect(readFileSync(harness.logPath, 'utf8')).toContain('container stdout\n');
+      },
+      { timeout: 5000 },
+    );
   });
 
   it('rejects a non-amd64 image before spawning docker run or writing evidence', async () => {
