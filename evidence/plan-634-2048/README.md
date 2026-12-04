@@ -16,6 +16,7 @@
 | 渲染 | 生产构建产物（`vite build` + `vite preview`），固定 Playwright 容器内 Chromium headless | 同左 |
 | 结算遮罩元素 | `overlay` + `overlay-card` + 单独的「再来一局」按钮 | 同左，外加共享动作生成的「保存战报」按钮 |
 | 保存按钮 | 不存在（`data-testid="report-save-button"` 数量 0） | 恰好 1 个，位于「再来一局」右侧同一行 |
+| 焦点 | gameover 后自动聚焦「再来一局」 | 同左；「保存战报」的可聚焦性只在截图前短暂探测，随后焦点还给「再来一局」 |
 
 产品差异只来自 `src/games/2048/view.ts` 与 `src/games/2048/2048.css`；另有新增的
 `src/games/2048/view.test.ts` 覆盖接线行为。引擎、最高分存储、重开逻辑和共享
@@ -28,10 +29,10 @@
 | 文件 | 阶段 | 场景 | CSS 视口 | PNG 尺寸 | DPR | sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `before-2048-gameover-1440x1000.png` | Before | 2048 结算，无保存按钮 | 1440×1000 | 1440×1000 | 1 | `469ff14e047877b98772c6a088e46dc65d4ef5d845c49c73aaa0dd7bc010684d` |
-| `after-2048-gameover-1440x1000.png` | After | 同一局结算，「保存战报」在「再来一局」右侧 | 1440×1000 | 1440×1000 | 1 | `a2a9d786e9d7d18da736f12bb1ade5d62bbd90ba2cca4bd4147ffe083921494b` |
+| `after-2048-gameover-1440x1000.png` | After | 同一局结算，「保存战报」在「再来一局」右侧 | 1440×1000 | 1440×1000 | 1 | `ced28463fca343916b03621010ada82454d57e838b534f1afd73c871085dad90` |
 | `before-2048-gameover-320x640.png` | Before | 2048 结算，无保存按钮 | 320×640 | 640×1280 | 2 | `f351d6acb021e3e70cd2ab85b48c56b5db4b44eaaf234c5f7bed54b7e22f9485` |
-| `after-2048-gameover-320x640.png` | After | 同一局结算，两个按钮都在首屏且不横向溢出 | 320×640 | 640×1280 | 2 | `8111b33651120e67337df00645149d7ae352ab492aeff58d83f1b7a30ced04d0` |
-| `after-2048-save-report-1080x1440.png` | After | 点击「保存战报」实际下载的战报 PNG（采集时文件名 `report-card-2048-1796351454817.png`） | — | 1080×1440 | — | `14cc7a9cb89e5cca957b0046446c0a81856626b806ef72e4971ffdb6fafee81f` |
+| `after-2048-gameover-320x640.png` | After | 同一局结算，两个按钮都在首屏且不横向溢出 | 320×640 | 640×1280 | 2 | `c4b2457c94d83e3a0593dece9ff551f85545f4133c2ff0757f19da9f1c61a9c3` |
+| `after-2048-save-report-1080x1440.png` | After | 点击「保存战报」实际下载的战报 PNG（采集时文件名 `report-card-2048-1796353494889.png`） | — | 1080×1440 | — | `25009e07ded3cba6d7a7d9dbe0bfcb8d85bf68a191e0126e021f0dc9f49a5b84` |
 
 桌面（上 Before，下 After）：
 
@@ -54,8 +55,10 @@
 
 数值取自 [`capture-report.json`](capture-report.json) 的 `metrics`；所有截图在采集
 前由脚本断言一次，任一声明失败脚本会以非零退出且不写 `capture-report.json`。
-目录里可能保留上一次成功采集的 PNG 与报告；只有一次完整成功的采集才会被当作
-证据，重跑时以新的 `capture-report.json` 为准。
+截图前脚本只短暂聚焦「保存战报」验证 `saveButtonFocusable`，随后把焦点还给
+「再来一局」，因此 Before/After 截图的焦点都在主按钮上。目录里可能保留上一次
+成功采集的 PNG 与报告；只有一次完整成功的采集才会被当作证据，重跑时以新的
+`capture-report.json` 为准。
 
 | 截图 | `scrollWidth / clientWidth` | 结算 stage | 保存按钮盒 | 再来一局按钮盒 | 保存按钮在 stage / 首屏内 | 可键盘聚焦 |
 | --- | --- | --- | --- | --- | --- | --- |
