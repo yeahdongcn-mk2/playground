@@ -10,6 +10,13 @@
  * pixel after the handshake comes from the production room view, CSS and board
  * renderer.
  *
+ * Besides the faked WebSocket, the frozen wall clock is another input this
+ * page deliberately fixes: `Date.now` is pinned before any deadline is
+ * computed, so the playing HUD always reads 0:30 / 10:00 and the committed
+ * captures do not depend on when they run. The override is global because the
+ * Before tree's `src/` has no clock-injection seam; the same file is copied
+ * into it.
+ *
  * The same file is copied into the Before worktree (base main), so Before and
  * After load an identical page and only the product code differs.
  */
@@ -30,7 +37,14 @@ const ROOM_ID = 'series-evidence-room';
 const HOST_ID = 'player_host';
 const GUEST_ID = 'player_guest';
 const CONFIG = { rows: 9, cols: 9, mines: 10, firstClickSafe: true } as const;
-const NOW = Date.now();
+/**
+ * Frozen page clock. Both the fixture deadlines below and the production room
+ * view's countdown refresh read `Date.now`, so pinning it globally makes the
+ * playing HUD read exactly 0:30 / 10:00 regardless of the capture wall clock.
+ */
+const FROZEN_NOW = 1_700_000_000_000;
+Date.now = () => FROZEN_NOW;
+const NOW = FROZEN_NOW;
 
 type ScenarioId =
   | 'playing-1-0'
