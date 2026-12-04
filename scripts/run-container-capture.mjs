@@ -29,6 +29,13 @@ import {
   resolveCaptureImage,
 } from './lib/capture-env.mjs';
 import { PRINT_CAPTURE_TARGETS_FLAG } from './lib/capture-targets.mjs';
+import {
+  CAPTURE_SCRIPT_EXTENSION,
+  CAPTURE_SCRIPT_TARGET_EXAMPLE,
+  assertCaptureDeclarationScript,
+  captureTargetLogSlug,
+  resolveCaptureScriptTarget,
+} from './lib/capture-script-target.mjs';
 import { assertPortAvailable, parsePreviewPort } from './lib/preview-port.mjs';
 
 /**
@@ -37,11 +44,16 @@ import { assertPortAvailable, parsePreviewPort } from './lib/preview-port.mjs';
  * Host side:
  *   npm run screenshots:container -- <target> [passthrough...]
  *
+ * `<target>` is either a `screenshots*` npm script from `package.json` or a
+ * repository-relative `.mjs` evidence capture script (Issue #647), so a
+ * one-off Before / After script does not have to grow the shared target list.
  * It preflights Docker, the pinned image tag against package-lock.json, the
- * target whitelist and the target's preview port, resolves the capture targets
- * from the target script's `--print-capture-targets` declaration, builds the
- * local capture image from docker/capture/Dockerfile when needed, then runs the
- * existing `npm run <target>` command inside the fixed Playwright container.
+ * target and the target's preview port, resolves the capture targets from the
+ * target script's `--print-capture-targets` declaration, builds the local
+ * capture image from docker/capture/Dockerfile when needed, then runs either
+ * `npm run <target>` (npm target) or `node <script> <passthrough...>` (script
+ * path) inside the fixed Playwright container.
+ *
  * Both `docker build` and `docker run` request the fixed `linux/amd64`
  * platform, and the built or reused image is inspected so a wrong platform is
  * rejected before a capture starts. The repository is mounted at /work, so the
@@ -90,6 +102,37 @@ export function captureTargets(scripts) {
         !EXCLUDED_TARGETS.has(name),
     )
     .sort();
+}
+
+/**
+ * Whether a container target is one of the `screenshots*` npm scripts.
+ *
+ * Every other accepted target is a repository-relative `.mjs` capture script
+ * path (Issue #647); the two kinds differ in how their declaration is resolved
+ * and in the command the container runs, so callers ask this instead of
+ * re-implementing the whitelist.
+ */
+export function isNpmCaptureTarget(target, { scripts = readPackageScripts() } = {}) {
+  return typeof target === 'string' && captureTargets(scripts).includes(target);
+}
+
+/**
+ * Whether an unknown value was meant to be a capture script path.
+ *
+ * Used only for error selection: a path-like value keeps the specific
+ * validation error from `resolveCaptureScriptTarget` ("absolute path",
+ * "Windows drive path", ".. segment", "not found", ...), while an unrelated
+ * value gets the `Unknown container capture target` error that lists the npm
+ * targets.
+ */
+function looksLikeCaptureScriptTarget(value) {
+  return (
+    typeof value === 'string' &&
+    (value.endsWith(CAPTURE_SCRIPT_EXTENSION) ||
+      value.includes('/') ||
+      value.includes('\\') ||
+      value.startsWith('.'))
+  );
 }
 
 /**
@@ -154,18 +197,21 @@ function validateDeclaredPreviewPort(target, script, value) {
  * Capture targets and preview port (Issue #293) one container run records, read
  * from the target script's own `--print-capture-targets` declaration.
  *
- * The container entry does not keep a script-name / flag mapping. It parses the
- * target's npm command for the node script and the script's built-in arguments,
- * appends the container passthrough arguments and asks the same script to print
- * its declaration:
+ * The container entry does not keep a script-name / flag mapping. An npm target
+ * is parsed for the node script and the script's built-in arguments; a
+ * repository-relative `.mjs` target runs that script directly. Either way the
+ * container passthrough arguments are appended and the same script is asked to
+ * print its declaration:
  *
- *   node <script> <script args...> <passthrough...> --print-capture-targets
+ *   npm target:     node <script> <script args...> <passthrough...> --print-capture-targets
+ *   capture script: node <script> <passthrough...> --print-capture-targets
  *
- * The printed one-line JSON is the only source of truth. The script path must
- * match the npm command, the targets must be a non-empty subset of the fixed
- * capture-env DPR contract, and the script's default preview port must be a
- * 1-65535 integer. A missing declaration / non-zero exit / invalid JSON / bad
- * port fails with a readable error before a container is started.
+ * The printed one-line JSON is the only source of truth. The declared `script`
+ * must name the same path the entry runs (the npm command's script, or the
+ * normalized capture script path), the targets must be a non-empty subset of
+ * the fixed capture-env DPR contract, and the script's default preview port
+ * must be a 1-65535 integer. A missing declaration / non-zero exit / invalid
+ * JSON / bad port fails with a readable error before a container is started.
  */
 export function resolveCaptureTargets(
   target,
@@ -175,15 +221,28 @@ export function resolveCaptureTargets(
     spawnSync = defaultSpawnSync,
     repoRoot = CAPTURE_REPO_ROOT,
     env = process.env,
+    existsSync = defaultExistsSync,
   } = {},
 ) {
-  const { script, args } = parseCaptureScriptCommand(scripts[target], target);
-  const invocation = [
-    script,
-    ...args,
-    ...passthrough,
-    PRINT_CAPTURE_TARGETS_FLAG,
-  ];
+  const npmTarget = isNpmCaptureTarget(target, { scripts });
+  let script;
+  let invocation;
+  if (npmTarget) {
+    const parsed = parseCaptureScriptCommand(scripts[target], target);
+    script = parsed.script;
+    invocation = [
+      script,
+      ...parsed.args,
+      ...passthrough,
+      PRINT_CAPTURE_TARGETS_FLAG,
+    ];
+  } else {
+    // A script path is validated (shape, containment, existence) before node
+    // runs it. The normalized path is what the declaration must name, so a
+    // different spelling in the printed JSON is caught below.
+    script = resolveCaptureScriptTarget(target, { repoRoot, existsSync }).script;
+    invocation = [script, ...passthrough, PRINT_CAPTURE_TARGETS_FLAG];
+  }
   const printable = invocation.join(' ');
   const result = spawnSync(process.execPath, invocation, {
     cwd: repoRoot,
@@ -225,11 +284,22 @@ export function resolveCaptureTargets(
         `"node ${printable}" is not a JSON object.`,
     );
   }
-  if (declaration.script !== script) {
-    throw new Error(
-      `Cannot resolve capture targets for "${target}": the declaration names ` +
-        `script "${String(declaration.script)}" but the npm command runs "${script}".`,
-    );
+  if (npmTarget) {
+    if (declaration.script !== script) {
+      throw new Error(
+        `Cannot resolve capture targets for "${target}": the declaration names ` +
+          `script "${String(declaration.script)}" but the npm command runs "${script}".`,
+      );
+    }
+  } else {
+    try {
+      assertCaptureDeclarationScript(declaration, script);
+    } catch (error) {
+      throw new Error(
+        `Cannot resolve capture targets for "${target}": ` +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
   }
 
   let declaredTargets;
@@ -260,23 +330,40 @@ export function resolveCaptureTargets(
 /** Parse `<target> [passthrough...]` from the npm wrapper. */
 export function parseContainerCaptureArgs(
   argv = process.argv.slice(2),
-  { scripts = readPackageScripts() } = {},
+  {
+    scripts = readPackageScripts(),
+    repoRoot = CAPTURE_REPO_ROOT,
+    existsSync = defaultExistsSync,
+  } = {},
 ) {
   const allowed = captureTargets(scripts);
   const [target, ...passthrough] = argv;
+  const targetHelp =
+    `Available targets: ${allowed.join(', ')}; or a repository-relative .mjs ` +
+    `capture script such as ${CAPTURE_SCRIPT_TARGET_EXAMPLE}.`;
   if (target === undefined || target === '') {
     throw new Error(
-      'Usage: npm run screenshots:container -- <target> [passthrough...]. ' +
-        `Available targets: ${allowed.join(', ')}.`,
+      `Usage: npm run screenshots:container -- <target> [passthrough...]. ${targetHelp}`,
     );
   }
-  if (!allowed.includes(target)) {
-    throw new Error(
-      `Unknown container capture target "${target}". ` +
-        `Available targets: ${allowed.join(', ')}.`,
-    );
+  if (allowed.includes(target)) {
+    return { target, passthrough };
   }
-  return { target, passthrough };
+
+  try {
+    // A script path is normalized to its POSIX repository-relative spelling, so
+    // the declaration assertion, docker command and log name all agree on one
+    // value even when the caller typed `./` or repeated `/`.
+    const resolved = resolveCaptureScriptTarget(target, { repoRoot, existsSync });
+    return { target: resolved.script, passthrough };
+  } catch (error) {
+    if (!looksLikeCaptureScriptTarget(target)) {
+      throw new Error(
+        `Unknown container capture target "${target}". ${targetHelp}`,
+      );
+    }
+    throw error;
+  }
 }
 
 /** Fail with a readable error when the Docker CLI or daemon is missing. */
@@ -537,17 +624,23 @@ export function buildDockerRunArgs({
   env = process.env,
   scripts = readPackageScripts(),
   spawnSync = defaultSpawnSync,
+  existsSync = defaultExistsSync,
 } = {}) {
   if (image === undefined || containerImage === undefined) {
     throw new Error('buildDockerRunArgs needs the resolved capture image.');
   }
-  const { targets: declaredTargets, previewPort: declaredPreviewPort } =
+  const { targets: declaredTargets, previewPort: declaredPreviewPort, script } =
     declaration ??
     resolveCaptureTargets(target, passthrough, {
       scripts,
       spawnSync,
       repoRoot,
+      env,
+      existsSync,
     });
+  const containerTarget = isNpmCaptureTarget(target, { scripts })
+    ? target
+    : script;
   const resolvedPreviewPort =
     previewPort === undefined ? declaredPreviewPort : previewPort;
   const args = [
@@ -592,7 +685,7 @@ export function buildDockerRunArgs({
     args.push('--env', `BASE_URL=${env.BASE_URL}`);
   }
 
-  args.push(containerImage, target, ...passthrough);
+  args.push(containerImage, containerTarget, ...passthrough);
   return args;
 }
 
@@ -685,7 +778,11 @@ export async function runContainerCapture({
   gid = typeof process.getgid === 'function' ? process.getgid() : 1000,
 } = {}) {
   const scripts = readPackageScripts({ packagePath, readFile });
-  const { target, passthrough } = parseContainerCaptureArgs(argv, { scripts });
+  const { target, passthrough } = parseContainerCaptureArgs(argv, {
+    scripts,
+    repoRoot,
+    existsSync,
+  });
   const image = resolveCaptureImage({ readFile, lockfilePath });
 
   if (env[CAPTURE_CONTAINER_FLAG] === '1') {
@@ -700,11 +797,12 @@ export async function runContainerCapture({
     // The declaration comes from the target script itself, not from a
     // script-name / flag table. Re-resolve it inside the container and compare
     // the result with the values the host injected.
-    const { targets } = resolveCaptureTargets(target, passthrough, {
+    const { script, targets } = resolveCaptureTargets(target, passthrough, {
       scripts,
       spawnSync,
       repoRoot,
       env,
+      existsSync,
     });
     assertContainerCaptureEnvironment({
       env,
@@ -712,15 +810,23 @@ export async function runContainerCapture({
       version: image.version,
     });
 
+    // npm targets run through their npm script; a capture script path runs
+    // node directly, with the passthrough flags appended unchanged.
+    const npmTarget = isNpmCaptureTarget(target, { scripts });
+    const command = npmTarget ? 'npm' : process.execPath;
+    const commandArgs = npmTarget
+      ? ['run', target, ...(passthrough.length > 0 ? ['--', ...passthrough] : [])]
+      : [script, ...passthrough];
+    const commandLabel = npmTarget ? `npm run ${target}` : `node ${script}`;
     const { code, signal } = await runCommand({
       spawn: spawnImpl,
-      command: 'npm',
-      args: ['run', target, ...(passthrough.length > 0 ? ['--', ...passthrough] : [])],
+      command,
+      args: commandArgs,
       env,
     });
     if (code !== 0) {
       throw new Error(
-        `Capture command "npm run ${target}" failed` +
+        `Capture command "${commandLabel}" failed` +
           `${signal === null || signal === undefined ? ` (exit ${code})` : ` (signal ${signal})`}.`,
       );
     }
@@ -736,6 +842,7 @@ export async function runContainerCapture({
     spawnSync,
     repoRoot,
     env,
+    existsSync,
   });
   const previewPort = parsePreviewPort(env.PREVIEW_PORT, declaration.previewPort);
   // A non-empty BASE_URL points the capture at an external preview, so the
@@ -774,11 +881,11 @@ export async function runContainerCapture({
     gid,
     scripts,
     spawnSync,
+    existsSync,
   });
 
   mkdirSync(logDir, { recursive: true });
-  const safeTarget = target.replace(/[^a-zA-Z0-9._-]+/g, '-');
-  const logPath = join(logDir, `${safeTarget}-${now()}.log`);
+  const logPath = join(logDir, `${captureTargetLogSlug(target)}-${now()}.log`);
   const stream = createWriteStream(logPath);
 
   logger.log(`capture image: ${localImage} (${image.reference})`);

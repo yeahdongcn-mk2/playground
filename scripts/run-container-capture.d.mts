@@ -35,9 +35,12 @@ export interface RunContainerCaptureOptions {
 
 export interface ParseContainerCaptureArgsOptions {
   scripts?: Record<string, string>;
+  repoRoot?: string;
+  existsSync?: (path: string) => boolean;
 }
 
 export interface ParsedContainerCaptureArgs {
+  /** npm target name, or the normalized repository-relative capture script path. */
   target: string;
   passthrough: string[];
 }
@@ -76,6 +79,7 @@ export interface BuildDockerRunArgsOptions {
   env?: Record<string, string | undefined>;
   scripts?: Record<string, string>;
   spawnSync?: typeof spawnSync;
+  existsSync?: (path: string) => boolean;
 }
 
 export interface ResolveCaptureTargetsOptions {
@@ -83,6 +87,7 @@ export interface ResolveCaptureTargetsOptions {
   spawnSync?: typeof spawnSync;
   repoRoot?: string;
   env?: Record<string, string | undefined>;
+  existsSync?: (path: string) => boolean;
 }
 
 export interface ParsedCaptureScriptCommand {
@@ -121,6 +126,11 @@ export function readPackageScripts(options?: {
   readFile?: (path: string, encoding?: 'utf8') => string;
 }): Record<string, string>;
 export function captureTargets(scripts: Record<string, string>): string[];
+/** Whether the value is one of the accepted `screenshots*` npm targets. */
+export function isNpmCaptureTarget(
+  target: string,
+  options?: { scripts?: Record<string, string> },
+): boolean;
 export function parseCaptureScriptCommand(
   command: string | undefined,
   target?: string,
