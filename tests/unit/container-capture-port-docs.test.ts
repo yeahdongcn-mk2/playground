@@ -140,13 +140,18 @@ describe('container capture declaration docs (Issue #293)', () => {
     );
   });
 
-  it('documents the declared targets for the minesweeper examples', () => {
-    expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:minesweeper'));
-    expect(CONTAINER_COMMAND).toContain(
-      targetContract('screenshots:minesweeper:touch-before'),
-    );
-    expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:webkit'));
-  });
+  // Three `--print-capture-targets` spawns can exceed the 5 s default under load.
+  it(
+    'documents the declared targets for the minesweeper examples',
+    () => {
+      expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:minesweeper'));
+      expect(CONTAINER_COMMAND).toContain(
+        targetContract('screenshots:minesweeper:touch-before'),
+      );
+      expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:webkit'));
+    },
+    30_000,
+  );
 
   it('documents that before, clear and allow-historical-overwrite never change the target', () => {
     expect(CONTAINER_COMMAND).toContain(
