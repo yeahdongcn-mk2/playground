@@ -221,6 +221,40 @@ const vector = directions.vector(); // 对角线已归一化
 - 全局开关存在 `settings.sound`，页头按钮与所有游戏共享。
 - 没有 `AudioContext` 的环境静默降级。
 
+### 战报卡与深链（`src/share/` 与 `src/app/report-page.ts`）
+
+战报卡是「一局结束后的只读快照」，六款完整游戏共用同一份契约，`blank` 示例不参与。所有时间文本由调用方传入，共享模块不读时钟、storage 或网络，因此同一输入总能得到同一张卡。
+
+**卡契约**：`src/share/report-card.ts` 定义 `ReportCard` 类型，字段为 `gameId`、`gameTitle`、`result`、`primaryNumber`、`secondaryNumbers`、`timeLabel` 与 `accent`；`result` 只接受 `REPORT_CARD_RESULTS` 的 `won`、`lost`、`ended`，`primaryNumber` 与 `secondaryNumbers` 必须是非负有限数，`secondaryNumbers` 最多 `REPORT_CARD_MAX_SECONDARY_NUMBERS`（3）项，`accent` 接受 3 / 6 / 8 位十六进制颜色。设计尺寸固定为 `REPORT_CARD_WIDTH` × `REPORT_CARD_HEIGHT` = 1080×1440（3:4），PNG MIME 为 `REPORT_CARD_PNG_MIME` = `image/png`。`validateReportCard` 逐字段返回 `issues`，`normalizeReportCard` 用 `REPORT_CARD_PLACEHOLDER` 兜底，`reportCardPngFilename` 生成 `report-card-<gameId>-<timestamp>.png`。卡 codec 认识的游戏 id 由 `REPORT_CARD_KNOWN_GAME_IDS` 列出（含 `blank`，共 7 个），`isReportCardKnownGameId` 是唯一判定入口；摘要与报告页只发布下面六款。
+
+**渲染**：`src/share/report-card-renderer.ts` 的 `drawReportCard(canvas, card)` 把同一份 1080×1440 设计按 canvas 尺寸缩放绘制，`exportReportCardPng(card)` 输出 PNG；渲染器不加载图片、字体文件或 URL，平台访问只保留在可注入的离屏 canvas 工厂里。
+
+**摘要**：`src/share/report-summary.ts` 的 `REPORT_SUMMARY_GAME_IDS` 恰好六款：`snake`、`tetris`、`2048`、`breakout`、`minesweeper`、`zhen-sha`；`blank` 故意除外，因为它没有可报告的结果。各游戏的纯 `report.ts` 实现 `ReportSummaryAdapter<State>`，`src/games/report-summary.ts` 按 game id 分派；非法输入回退到 `REPORT_SUMMARY_PLACEHOLDER` / `reportSummaryPlaceholder()`。六款摘要的字段来源如下：
+
+| gameId | 标题 | primaryNumber | secondaryNumbers | 结果映射 |
+| --- | --- | --- | --- | --- |
+| `snake` | 贪食蛇 | 得分 | 蛇长、每步毫秒数 | `won` → won，`gameover` → lost，其余 → ended |
+| `tetris` | 俄罗斯方块 | 得分 | 消行数、等级 | `gameover` → lost，其余 → ended |
+| `2048` | 2048 | 得分 | 最大方块、空格数 | `gameover` → lost，其余 → ended |
+| `breakout` | 打砖块 | 得分 | 关卡、剩余生命 | `levelclear` → won，`gameover` → lost，其余 → ended |
+| `minesweeper` | 扫雷 | 用时秒数 | 雷数、格数、剩余雷数 | `won` → won，`lost` → lost，其余 → ended |
+| `zhen-sha` | 镇煞 | 完美格挡数 | 用时秒数、首领阶段、刀光数 | `won` → won，`lost` → lost，其余 → ended |
+
+六款游戏各自的标题与强调色来自对应的 `report.ts`（强调色依次为 `#a3e635`、`#c084fc`、`#fbbf24`、`#22d3ee`、`#f472b6`、`#f6c453`）；五款共享保存入口的游戏用 `formatReportTimeLabel` 生成一次时间文本，镇煞沿用结算页自己的用时读法。
+
+**深链编解码**：`src/share/report-link.ts` 导出 `encodeReportLink` / `decodeReportLink` / `reportHref`，用版本化 JSON + 无填充 base64url（UTF-8）承载上述七个摘要字段，不携带棋盘、回放、最高分或存档。`encodeReportLink(card)` 只接受 `REPORT_CARD_KNOWN_GAME_IDS` 里的卡，占位 id `unknown` 不是可分享结果，非法输入抛 `TypeError`；`decodeReportLink(code)` 从不抛异常，返回 `ok: true` 或带稳定错误码的失败结果。单条 code 上限 `REPORT_LINK_MAX_CODE_LENGTH`（2048）字符，标题 / 时间文本上限 `REPORT_LINK_MAX_TEXT_LENGTH`（120）个 UTF-16 单位，当前 `REPORT_LINK_VERSION` 为 1。十个 `ReportLinkErrorCode` 依次是：`not-a-string`、`empty`、`too-long`、`invalid-base64url`、`invalid-utf8`、`invalid-json`、`invalid-payload`、`unsupported-version`、`unknown-game`、`invalid-field`。`reportHref(gameId, code)` 生成唯一规范形式 `#/report/<game>/<code>`。
+
+**只读页面**：`src/app/app.ts` 只在 hash 命中 report 前缀时懒加载 `import('./report-page')`，渲染器与页面代码不进入常驻 shell。`src/app/report-page.ts` 的 `resolveReportPageState` 先经 `src/app/router.ts` 的 `parseReportRoute` 校验路径，再用 `decodeReportLink` 解码；只有 route game 与 code 内的 game 都是六款之一且彼此一致时才返回 ready，`renderReportPage` 才绘制 1080×1440 canvas 并提供「再玩一局 / 返回大厅」；canvas 无法创建 2D 上下文时退回同值的文字摘要，不把渲染失败误报成链接错误。页面只读 URL：不读 storage、不读时钟、不读最高分、不写存档，也不 mount 游戏。
+
+非法或不可用链接统一显示 `REPORT_PAGE_ERROR_TITLE`（`战报链接不可用`）与四类 `ReportPageErrorReason`：
+
+- `invalid-route`：路径不匹配 `#/report/<game>/<code>`（缺段、空段、大写 game id、多余段），文案为「战报链接格式不正确，请确认链接完整。」
+- `unreadable-link`：`decodeReportLink` 返回任一错误码（损坏、截断、非 JSON、未知版本、未知游戏等），页面按错误码显示固定中文，例如「战报链接已损坏或包含非法字符。」
+- `game-mismatch`：route 的 game 与 code 内的 game 不一致，文案为「战报链接与页面中的游戏不一致。」
+- `unsupported-game`：两者一致但 game 不在六款可报告游戏内（目前只有 `blank`），文案为「战报链接中的游戏暂不支持战报。」
+
+**保存入口**：贪食蛇、俄罗斯方块、2048、打砖块、扫雷五款游戏在结算动作组使用共享 `src/games/report-save-action.ts` 的「保存战报」，下载 `report-card-<gameId>-<timestamp>.png`；镇煞故意保留 `src/games/zhen-sha/zhen-sha-view.ts` 自己的「保存战绩符」，不挂共享「保存战报」，这是六款中唯一的例外，避免结算出现两个保存入口。
+
 ## 10. 新增一个 2D 游戏
 
 以新建 `my-game` 为例：
@@ -319,7 +353,7 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 
 现有 Playwright 覆盖：
 
-- `mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 Chromium 8 视口矩阵，并覆盖窄屏边界用例（用计算样式钉住短窄查询的 min-width / max-width / max-height 边界）；`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/report-card.spec.ts` 在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链。
+- `chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵，`tests/e2e/report-card.spec.ts` 在桌面运行 5 款共享「保存战报」与镇煞唯一「保存战绩符」，以及 5 条合法 / 11 条非法战报深链；`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 Chromium 8 视口矩阵，并覆盖窄屏边界用例（用计算样式钉住短窄查询的 min-width / max-width / max-height 边界），另运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例（与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`）。桌面与两个手机入口的布局、下载 helper 共用 `tests/e2e/report-card-page.ts`。
 - `mobile-webkit` 项目使用 `devices['iPhone SE (3rd gen)']`（WebKit 引擎），运行 `tests/e2e/minesweeper.webkit.spec.ts` 冒烟、`tests/e2e/minesweeper.narrow.webkit.spec.ts` 的 WebKit 4 视口矩阵（环境假设用例另记录真实 tap 的 pointerdown / pointerup / click，要求 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入形状与真实一致），以及复用共享用例模块的手机端用例：`tests/e2e/framework.mobile.webkit.spec.ts`（共享 `tests/e2e/framework-mobile-cases.ts`）、`tests/e2e/minesweeper.mobile.webkit.spec.ts`（轻点 / 长按 / 双指针 / 取消与重开焦点，并断言长按未插旗 / 已插旗格只切换一次旗标且不翻开，共享 `tests/e2e/minesweeper-mobile-touch-cases.ts`）、`tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`（触屏难度预设与自定义表单，共享 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`）、`tests/e2e/snake.mobile.webkit.spec.ts`（D-pad 触屏、触屏 / 键盘混用、暂停与死亡重开，共享 `tests/e2e/snake-mobile-cases.ts`）、`tests/e2e/tetris.mobile.webkit.spec.ts`（触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，共享 `tests/e2e/tetris-mobile-cases.ts`）、`tests/e2e/2048.mobile.webkit.spec.ts`（滑动开始 / 合并计分 / 无横向溢出，共享 `tests/e2e/2048-mobile-cases.ts`）、`tests/e2e/breakout.mobile.webkit.spec.ts`（拖动挡板 / 无横向溢出，共享 `tests/e2e/breakout-mobile-cases.ts`）、`tests/e2e/report-card.mobile.webkit.spec.ts`（5 款共享保存点击下载 1080×1440 PNG、镇煞唯一保存控件、5 条合法 / 11 条非法深链与 320×640 布局，共享 `tests/e2e/report-card-mobile-cases.ts`）和 `tests/e2e/2048-ready-determinism.webkit.spec.ts`（两次全新 WebKit 进程重跑 2048 READY，要求两跑 sha256 一致，并观察 overlay 隐藏 / 恢复接缝执行）以及 `tests/e2e/zhen-sha.mobile.webkit.spec.ts`（镇煞固定胜利结算：结算层命中结算内容而非 sticky 页眉、结算卡与三个动作在 375×667 首屏内且触控目标 ≥44px、触屏保存非空 1080×1440 PNG 并释放 object URL）。滑动与拖动统一由 `tests/e2e/touch-input.ts` 注入；该模块只保留 `Page` / `Locator` 手势适配层，常量、类型与 `dispatchTouchPointerEvent` 直接 re-export 自截图脚本共用实现 `scripts/lib/touch-input.mjs`。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [screenshots/README.md](./screenshots/README.md)，Chromium 模式无回归。
 
@@ -370,4 +404,4 @@ Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约�
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度曲线由砖块行数与球速控制。
 - 扫雷提供初级 / 中级 / 高级三档预设与 5–30 行、5–30 列的自定义棋盘；没有撤销、问号标记、道具或在线排行榜。
 - Lint 使用 oxlint 而不是 ESLint：TypeScript 7 暂无 JS Compiler API，`typescript-eslint` 的 peer 范围也尚未覆盖 TS 7；oxlint 负责 `src` / `tests` / `scripts` / `server` / `evidence` 的 JS/TS 语法与常见规则，error 与 warning 都会让 `npm run lint` 失败（warning 经 `--deny-warnings` 升级），目录边界由本地脚本 `scripts/check-boundaries.mjs` 补足，边界检查失败同样返回非 0。
-- 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏首屏契约已在 Chromium 8 视口与 WebKit 4 视口验证，framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048 与打砖块的手机端 spec 也已在两引擎运行，四个 WebKit 视口都断言重开入口在首屏内，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。2048 与 breakout 的手机端 spec 也已在两引擎运行。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。扫雷窄屏契约的边界是最低支持视口 320×640（高度 <640 不保证）；宽度 ≥340px 且高度 ≥640px 时 81 格 ≥36×36px，320–339px 为几何降级区间（每格 ≥34×34px），因为 9×36px 加边框与 gap 无法放进 320px；矩阵外组合（例如 375×640、400×667）不承诺重开入口在首屏内，列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
+- 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏首屏契约已在 Chromium 8 视口与 WebKit 4 视口验证，framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048、打砖块与战报的手机端 spec 也已在两引擎运行，四个 WebKit 视口都断言重开入口在首屏内，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。2048 与 breakout 的手机端 spec 也已在两引擎运行。战报三项目用例分别为桌面 `tests/e2e/report-card.spec.ts`、Chromium 手机 `tests/e2e/report-card.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/report-card.mobile.webkit.spec.ts`；两个手机入口共用 `tests/e2e/report-card-mobile-cases.ts`，桌面与手机共用 `tests/e2e/report-card-page.ts`。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。扫雷窄屏契约的边界是最低支持视口 320×640（高度 <640 不保证）；宽度 ≥340px 且高度 ≥640px 时 81 格 ≥36×36px，320–339px 为几何降级区间（每格 ≥34×34px），因为 9×36px 加边框与 gap 无法放进 320px；矩阵外组合（例如 375×640、400×667）不承诺重开入口在首屏内，列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
