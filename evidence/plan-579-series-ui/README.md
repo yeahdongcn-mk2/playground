@@ -107,20 +107,40 @@ After（`beb1470e`，系列比分区块与新的 rematch 文案）：
 
 ## 采集环境
 
-- 本目录的 Before 8 张在 `65c6ef37`、After 8 张在 `4463393f` 通过固定容器入口
-  采集（After 是按评审结论重采的那次；`capture-report.json` 的 `imageDigest`
-  记录了镜像摘要）。按评审要求，本子任务不改 `package.json` 与共享的
-  `tests/unit/capture-targets.test.ts`，因此脚本最终放在本目录
-  （`capture-series.mjs`），当时的临时 `screenshots:plan-579-series` target 与
-  契约测试登记已撤销；移动位置只改了导入路径与 `SCRIPT_NAME`，采样逻辑未变。
+- 2026-12-04 用新入口
+  `npm run screenshots:container -- evidence/plan-579-series-ui/capture-series.mjs`
+  在固定容器内重采本目录 16 张 PNG 与 `capture-report.json`。入口接受仓库相对
+  的脚本路径，按脚本的 `--print-capture-targets` 声明注入
+  `CAPTURE_TARGET=desktop,mobile` / `CAPTURE_TARGET_DPR=1,2` 与默认
+  `PREVIEW_PORT=4195`，并把产物经挂载写回本目录；不依赖临时 `screenshots:*`
+  target。本次重采的 After 树为 `c498505c`（当前 main，包含已合入的系列比分
+  产品提交），Before 仍为任务基线 `dd80f3e7`。
+- 本次重采日志：`test-results/capture-container/evidence-plan-579-series-ui-capture-series.mjs-2026-12-04T14-05-34-038Z.log`
+  （未提交）。日志含两行
+  `capture-env: source=container target=desktop dpr=1 ...` /
+  `... target=mobile dpr=2 ...` 与 pinned 镜像 digest。
 - 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`），Playwright `1.64.1`，Chromium `156.0.8078.80`，Node `26.13.0`。
 - 字体：`fonts-freefont-ttf` / `fonts-ipafont-gothic` / `fonts-liberation` /
   `fonts-noto-color-emoji` / `fonts-tlwg-loma-otf` / `fonts-unifont` /
   `fonts-wqy-zenhei`，与仓库固定捕获环境一致。
 - 采集脚本依赖仓库根 `node_modules` 里的 `@playwright/test`；容器内运行时使用
-  镜像自带的同版本 Chromium。当时的容器留痕在
-  `test-results/capture-container/screenshots-plan-579-series-*.log`（未提交）。
+  镜像自带的同版本 Chromium。宿主直接运行只用于视觉复核，`imageDigest` 记为
+  `host`；提交的 PNG 字节以固定容器为准。
+
+### 本次重采与已提交 PNG 的逐字节差异
+
+16 张 PNG 中 15 张与已提交字节一致；`after-playing-1-1-desktop.png` 不一致：
+已提交 `9414266690ef38493f14ba8c325c472f372b657bdb8272054ebdab857751f589`
+（500835 字节），本次重采
+`6d4d39363f2b374aefd9053673ed62f6ba926d597e47e8c38843aa4a33c8cf36`
+（500631 字节）。像素差仅落在进行中 HUD 的两个倒计时数值：`turn-countdown`
+的 x 529–551 与 `match-countdown` 的 x 964–1013，y 512–526，共 669 像素；
+系列比分区块、棋盘与其余画面一致。原因是证据页把 `snapshot.deadlineAt` /
+`matchDeadlineAt` 设为页面加载时的 `Date.now()` 加固定时长，倒计时按墙钟刷新，
+两次采集的秒级相位不同。历史证据不应为凑哈希重写，因此恢复已提交字节，上表
+哈希与 `capture-report.json` 保持原值；本次重采证明入口与固定环境可复现其余
+15 张。
 
 ## 复现
 
@@ -133,21 +153,18 @@ git archive dd80f3e7 | tar -x -C .plan/plan-579-before
 # 2) 复用依赖缓存，避免每个工作树重复安装
 npm run deps:worktree
 
-# 3) 采集（脚本会把 harness 复制进 Before 树，并自己启动两棵树的 Vite dev server）
-node evidence/plan-579-series-ui/capture-series.mjs
+# 3) 在固定 Playwright 镜像内重采（入口读取脚本声明并写回本目录）
+npm run screenshots:container -- evidence/plan-579-series-ui/capture-series.mjs
 ```
 
 脚本 `evidence/plan-579-series-ui/capture-series.mjs` 自己启动两棵树的 Vite dev
 server（After 用 `PREVIEW_PORT`，默认 4195；Before 用其 +1），因此无需手工开服务器。
-产物写回本目录，`capture-report.json` 与 PNG 会一起刷新。宿主直接运行使用本机
-Playwright Chromium，`imageDigest` 记为 `host`，只用于视觉复核；上表提交的 PNG
-字节来自固定容器镜像，二者不保证逐字节相同。
-只跑声明打印可用：
-
-```bash
-node evidence/plan-579-series-ui/capture-series.mjs --print-capture-targets
-# {"script":"evidence/plan-579-series-ui/capture-series.mjs","targets":["desktop","mobile"],"previewPort":4195}
-```
+产物写回本目录，`capture-report.json` 与 PNG 会一起刷新；容器日志写到
+`test-results/capture-container/evidence-plan-579-series-ui-capture-series.mjs-<timestamp>.log`。
+入口以仓库相对脚本路径为 target 直接执行脚本；入口先从脚本的
+`--print-capture-targets` 声明取得唯一来源的 target / DPR / 默认端口
+（本脚本为 `targets=desktop,mobile`、`previewPort=4195`），该声明只打印一行
+JSON，不启动 preview 或浏览器。不依赖临时 `screenshots:*` target。
 
 ## 声明边界
 
