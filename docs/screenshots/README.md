@@ -192,6 +192,30 @@
 | `before-hub-hero-320x640.png` | 大厅首屏（Before：orb 视觉区 + 「开始贪食蛇」主 CTA） | 320×640 / 640×1280 | `d01ee645cf07577a2abdea391fef8546b1d196de20711bf09f2a5c12601cb660` |
 | `after-hub-hero-320x640.png` | 大厅首屏（After：镇煞 hero 特色卡；主 CTA 位于首屏下方） | 320×640 / 640×1280 | `9b36cb06ad7584110f241ab36939caf1b4daa3de29043b394efe3beed727ffc4` |
 
+## #633–#636 战报保存 Before/After 来源（Issue #632 / 子任务 3）
+
+本节是五款游戏「保存战报」接线时随各自接线 PR 提交的 Before / After 证据目录索引。五组截图都保留在 `evidence/` 下，本目录只登记每个证据目录的 README 入口，不复制 PNG、不新增截图表格行：
+
+- 贪食蛇（#634）：[`evidence/plan-634-snake/`](../../evidence/plan-634-snake/README.md)。Before 为 `main` @ `b4d55eb96cf15a944fa85616067ed738c7eaffba`，After 为 `5d65f5ab`（PR #659 的接线；随后 #667 重落为当前 main 的 `d8a0e6c4`，重落基线 `9db41b39`）；1440×1000 / 320×640，DPR 1，宿主 Chromium，深色主题。
+- 2048（#634 run2 work2）：[`evidence/plan-634-2048/`](../../evidence/plan-634-2048/README.md)。Before 为 `b4d55eb96cf15a944fa85616067ed738c7eaffba`，After 为 `cf68df774da30fe191a5a7a609119d0ecbb407ef`；1440×1000（DPR 1）/ 320×640（DPR 2），固定 Playwright 容器内 Chromium headless。
+- 俄罗斯方块（#634 t1）：[`evidence/plan-634-tetris/`](../../evidence/plan-634-tetris/README.md)。Before 为 `b4d55eb96cf15a944fa85616067ed738c7eaffba`，After 为 `8e654921b8a435e1298187ab5a0cae350f34f438`；1440×1000 / 320×640，两个视口均为 DPR 1，宿主 Chromium headless。
+- 打砖块（#632 t1）：[`evidence/plan-632-breakout/`](../../evidence/plan-632-breakout/README.md)。Before 为 `d8a0e6c4`，After 为 `048cf47e`；1440×1000（DPR 1）/ 320×640（DPR 2），固定 Playwright 容器内 headless Chromium。
+- 扫雷（#632 t1）：[`evidence/plan-632-minesweeper/`](../../evidence/plan-632-minesweeper/README.md)。Before 为 `d8a0e6c4`，After 为 `048cf47e`；1440×1000（DPR 1）/ 320×640（DPR 2），固定 Playwright 容器内 headless Chromium，与打砖块一致。
+
+为什么保留在 `evidence/` 而不复制进本目录：
+
+- 五组 Before 都需要改动前的历史构建，无法用当前 `dist` 重现。按「历史 After 证据与当前构建不一致（Issue #137）」的口径，它们只代表各自改动时点的历史证据，不能作为当前构建的逐字节基准；复制进 `docs/screenshots/` 会要求新的固定环境 sha256 清单与 doc-dims 行，却无法提供可复现的当前构建，因此本节只提供每个证据目录的 README 入口。
+- 本节不新增任何 `docs/screenshots/` 下的 PNG，也不改已有截图的字节；`verify:screenshots:doc-dims` 的 30 行 / 30 文件 / 16 个完整 sha256 计数保持不变。
+
+审计结论（2026-12-04，Issue #632 / 子任务 3）：
+
+- 五个目录都至少有一对同一场景的 Before / After，覆盖 1440×1000 与 320×640；各目录内 Before / After 使用同一视口、DPR、深色主题与 `reducedMotion: reduce`，README 记录了基线 commit 与变更 commit。
+- 每张 PNG 的 sha256 都与目录 README 的记录逐字节一致；README 里的相对链接都存在。
+- 捕获来源都是真实 Chromium 浏览器：贪食蛇为宿主 Chromium，俄罗斯方块为宿主 Chromium headless，2048 / 打砖块 / 扫雷为固定 Playwright 容器内 Chromium headless；不是 mockup，也没有为本次索引重拍任何截图。
+- 本次审计未发现缺图、sha256 不符或视口不一致，因此没有为这些证据另开 follow-up 单，也没有重新捕获任何 PNG。
+
+结构守卫：`tests/unit/evidence-plan-632.test.ts` 锁定五个目录、每个目录的 Before / After 文件清单、基线 commit 与 PNG 视口矩阵，并在 `npm run test:unit` 时重新校验 README 记录的 sha256、相对链接、真实捕获来源与「不是 mockup」声明。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。
