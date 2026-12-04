@@ -115,8 +115,8 @@ function sceneState(): CapturedScene {
   return captured;
 }
 
-async function mount(): Promise<MountedView> {
-  window.location.hash = '#/games/snake?debug=1';
+async function mount(hash = '#/games/snake?debug=1'): Promise<MountedView> {
+  window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
   const handle = await mountSnake(root, services, new AbortController().signal);
@@ -159,6 +159,13 @@ function overlayTitle(root: HTMLElement): string {
 function announcerText(root: HTMLElement): string {
   return root.querySelector<HTMLElement>('[data-testid="announcer"]')
     ?.textContent ?? '';
+}
+
+/** Advance exactly one real engine tick and notify the view like the scene does. */
+function stepOnce(scene: CapturedScene): StepResult {
+  const result = scene.engine.step();
+  scene.callbacks.onStep(result);
+  return result;
 }
 
 /** Step the real engine until it reports game over, calling the view's hook. */
@@ -260,7 +267,18 @@ describe('snake terminal report save action', () => {
     expect(overlayActions(root)?.classList.contains('snake-overlay-actions--split'))
       .toBe(true);
     // "再来一局" plus exactly one save action, in that order.
-    expect(overlayActions(root)?.children).toHaveLength(2);
+    const actions = overlayActions(root)?.children;
+    expect(actions).toHaveLength(2);
+    expect(actions?.[0]).toBe(
+      button(root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(
+      actions?.[1]?.querySelector('[data-testid="report-save-button"]'),
+    ).not.toBeNull();
+    // The terminal overlay still moves focus to the primary replay action.
+    expect(document.activeElement).toBe(
+      button(root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
 
     const label = buttons[0]?.getAttribute('aria-label') ?? '';
     expect(label).toContain('保存战报');
@@ -312,14 +330,25 @@ describe('snake terminal report save action', () => {
 
   it('clears the action on restart and exports a fresh summary next round', async () => {
     store.setItem(HIGH_SCORE_KEY, '70');
-    const { root, scene } = await mount();
+    // The fixed first fruit sits directly in front of the starting snake, so
+    // round one can score while round two dies immediately with score 0.
+    const { root, scene } = await mount('#/games/snake?debug=1&food=11,10');
     const firstLabel = formatReportTimeLabel(new Date(NOW));
 
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(root.querySelector('[data-testid="score"]')?.textContent).toBe('10');
     dieAgainstTopWall(scene);
     expect(root.querySelector('[data-testid="best"]')?.textContent).toBe('70');
     press(saveButtons(root)[0] as HTMLButtonElement);
     await settleSave();
+    expect(exportedCard(0)).toMatchObject({
+      result: 'lost',
+      timeLabel: firstLabel,
+    });
+    // The random fruit after the first one may or may not be eaten on the way
+    // to the wall, but round one must have scored where round two does not.
+    expect(exportedCard(0).primaryNumber).toBeGreaterThan(0);
 
     // "再来一局" still restarts the round and removes the finished round's
     // action; the stored best score is untouched.
@@ -337,9 +366,12 @@ describe('snake terminal report save action', () => {
     press(saveButtons(root)[0] as HTMLButtonElement);
     await settleSave();
     expect(harness.exportedCards).toHaveLength(2);
-    expect(exportedCard(1).timeLabel).toBe(
-      formatReportTimeLabel(new Date(NOW + 120_000)),
-    );
+    // A new round's summary, not a rebuilt copy of round one's payload.
+    expect(exportedCard(1)).toMatchObject({
+      primaryNumber: 0,
+      secondaryNumbers: [3, 150],
+      timeLabel: formatReportTimeLabel(new Date(NOW + 120_000)),
+    });
     expect(exportedCard(1).timeLabel).not.toBe(firstLabel);
   });
 
@@ -359,6 +391,10 @@ describe('snake terminal report save action', () => {
 
     expect(overlayTitle(root)).toBe('全盘制胜');
     expect(saveButtons(root)).toHaveLength(1);
+    // A won round keeps the same terminal-overlay focus behavior as a loss.
+    expect(document.activeElement).toBe(
+      button(root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
 
     press(saveButtons(root)[0] as HTMLButtonElement);
     await settleSave();

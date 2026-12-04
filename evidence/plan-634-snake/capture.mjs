@@ -171,28 +171,6 @@ async function captureViewport(browser, options, viewport) {
     replayBox = await replayButton.boundingBox();
     checkBox(`${viewport.name} replay button`, replayBox, viewport, 44);
     await checkLabelFits(replayButton, `${viewport.name} replay button`);
-
-    const downloadPromise = page.waitForEvent('download');
-    await saveButton.click();
-    const download = await downloadPromise;
-    const filename = download.suggestedFilename();
-    if (!filename.includes('snake')) {
-      fail(`download file name does not include snake: "${filename}"`);
-    }
-    const downloadPath = await download.path();
-    if (downloadPath === null) {
-      fail('the download has no path');
-    } else {
-      report = readPngSize(downloadPath);
-      if (report.width !== 1080 || report.height !== 1440) {
-        fail(
-          `downloaded report is ${report.width}x${report.height}, expected 1080x1440`,
-        );
-      }
-      if (report.bytes === 0) {
-        fail('the downloaded report is empty');
-      }
-    }
   }
 
   if (viewport.width === 320) {
@@ -218,6 +196,34 @@ async function captureViewport(browser, options, viewport) {
       `${screenshot} is ${image.width}x${image.height}, expected ` +
         `${viewport.width}x${viewport.height}`,
     );
+  }
+
+  // The screenshot is the freshly settled overlay in both modes, before any
+  // save click, so Before and After show the same interaction state. The After
+  // download check then runs on a separate click after the capture.
+  if (options.mode === 'after') {
+    const saveButton = page.getByTestId('report-save-button');
+    const downloadPromise = page.waitForEvent('download');
+    await saveButton.click();
+    const download = await downloadPromise;
+    const filename = download.suggestedFilename();
+    if (!filename.includes('snake')) {
+      fail(`download file name does not include snake: "${filename}"`);
+    }
+    const downloadPath = await download.path();
+    if (downloadPath === null) {
+      fail('the download has no path');
+    } else {
+      report = readPngSize(downloadPath);
+      if (report.width !== 1080 || report.height !== 1440) {
+        fail(
+          `downloaded report is ${report.width}x${report.height}, expected 1080x1440`,
+        );
+      }
+      if (report.bytes === 0) {
+        fail('the downloaded report is empty');
+      }
+    }
   }
 
   if (pageErrors.length > 0) {

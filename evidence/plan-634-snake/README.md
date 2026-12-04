@@ -8,7 +8,7 @@ Before / After 截图，供 PR 描述直接引用。
   不含本分支改动；此时仓库已合入共享保存动作与摘要，但贪食蛇尚未接线）
 - **After（changed revision）**：`agent/plan-634-t0` @ `d69ea00287eec04a5563483e36531b0addb7f38e`
   （`src/games/snake/snake-view.ts`、`snake.css` 与 `snake-view.test.ts`；之后若再
-  提交，只改本 `evidence/` 目录与流程产物，不改 UI 代码）
+  提交，只改测试、本 `evidence/` 目录与流程产物，不改 UI 代码）
 - **场景**：`#/games/snake?debug=1&food=0,0` → 点「开始游戏」→ 按 `↑` 撞上顶墙
   → 终局遮罩「撞上了」，得分 0。Before 与 After 用同一操作序列。
 - **视口与主题**：1440×1000 与 320×640，DPR 1，Chromium，深色主题，
@@ -39,8 +39,8 @@ After 的两张图里「保存战报」完整可见，与「再来一局」并�
 | --- | --- | --- | --- |
 | `before-desktop.png` | 1440×1000 | 391842 | `dc10c472d67f6806cafba8f181e7e63344d1175d18e96bd15f0bd73689042a57` |
 | `before-mobile.png` | 320×640 | 118920 | `7b50f9c4effddc1ee83a181d4b915b4a89e9758a0feb1be9a83829628a4dfd2c` |
-| `after-desktop.png` | 1440×1000 | 392987 | `282a41345c2b40231c6d8b53749844028612e450eb7786786bcdba3945393c73` |
-| `after-mobile.png` | 320×640 | 119852 | `2b6cb25e37da323a5cf34f21686aa9b30aedc474a36e8b2ab4bc970b569faf9c` |
+| `after-desktop.png` | 1440×1000 | 393552 | `3d37f557be7997df95a4494d7a04d76ccfc2c14e633ec5462e10afdd76107571` |
+| `after-mobile.png` | 320×640 | 120661 | `9db4d11170ec129b3d1124056fd1a3551ced7b3bb2baf4728a9848bc2c0c99c7` |
 
 ## 脚本核对的按钮与布局
 
@@ -59,6 +59,8 @@ After 的两张图里「保存战报」完整可见，与「再来一局」并�
 - 两个按钮都完整落在对应视口首屏内（`x/y + 宽高` 不超过视口）。
 - 320×640 下 `document.documentElement.scrollWidth - clientWidth === 0`，
   页面不横向滚动。
+- 两张 After 截图都在点击保存之前采集，与 Before 的「刚进入终局遮罩」状态一致；
+  下载核对在截图之后单独点击触发，不会改变截图里的焦点、按钮或播报状态。
 - After 点击保存按钮会真的产生下载：文件名含 `snake`，PNG 头尺寸为 1080×1440
   且非空（下载文件是临时产物，不提交）。
 
@@ -74,7 +76,7 @@ npm run deps:worktree
 npm run ci:container -- --steps build
 npm run preview -- --host 127.0.0.1 --port 4398 --strictPort
 
-# After：本分支（8923fa79 或其后只改证据的提交）
+# After：本分支产品提交 `d69ea00287eec04a5563483e36531b0addb7f38e`（其后只改测试/证据的提交不影响 UI）
 cd "$HOME/dsh-3090/work/plan-634-implement-0-bd5116322fc7"
 npm run ci:container -- --steps build
 npm run preview -- --host 127.0.0.1 --port 4399 --strictPort
