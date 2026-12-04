@@ -1,0 +1,463 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AudioService } from '../../core/audio';
+import type { GameHandle, GameServices } from '../../core/game';
+import { StorageService, type KeyValueStore } from '../../core/storage';
+import type { ReportCard } from '../../share/report-card';
+import { mount2048 } from './view';
+
+/**
+ * The view test runs the real 2048 engine, view, DOM and shared save action.
+ * Phaser, its scene and the shared PNG renderer are replaced seams: jsdom has
+ * no canvas / WebGL renderer and no PNG encoder, so the fake runtime becomes
+ * ready immediately and the renderer returns a small blob. Everything else the
+ * test asserts (rules, overlay, summary, download flow, announcer) is
+ * production code; `URL.createObjectURL` and the synthetic anchor click are
+ * stubbed only because jsdom does not implement downloads.
+ */
+
+const renderer = vi.hoisted(() => ({
+  cards: [] as ReportCard[],
+}));
+
+vi.mock('../../share/report-card-renderer', () => ({
+  exportReportCardPng: async (card: ReportCard): Promise<Blob> => {
+    renderer.cards.push(card);
+    return new Blob(['png'], { type: 'image/png' });
+  },
+}));
+
+vi.mock('../../engine/phaser2d', () => ({
+  createPhaser2DGame: () => ({
+    game: {
+      loop: {
+        sleep: (): void => {},
+        wake: (): void => {},
+      },
+    },
+    destroy: (): void => {},
+  }),
+}));
+
+vi.mock('./scene', () => ({
+  Game2048Scene: class {
+    private readonly onReady: (() => void) | undefined;
+
+    constructor(options: { onReady?: () => void }) {
+      this.onReady = options.onReady;
+      queueMicrotask(() => this.onReady?.());
+    }
+
+    render(): void {}
+  },
+}));
+
+const COLOR_BOARD = '2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.';
+const MERGE_BOARD = '2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.';
+/** Full board whose first left press merges the top row and ends the run. */
+const STUCK_BOARD = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8';
+/** Full board without a single legal move, so mount is already game over. */
+const DEAD_BOARD = '2,4,2,4/4,2,4,2/2,4,2,4/4,2,4,2';
+const DEBUG_SEED = '135';
+const BEST_KEY = 'playground:v1:2048.best';
+
+/** Comments removed, so prose cannot satisfy a declaration assertion. */
+const OVERLAY_CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', '2048', '2048.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** The shared save action owns the 44px touch target for its button. */
+const SHARED_SAVE_CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', 'report-save-action.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+
+class MemoryStore implements KeyValueStore {
+  readonly values = new Map<string, string>();
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+interface Mounted {
+  readonly root: HTMLElement;
+  readonly handle: GameHandle;
+  readonly store: MemoryStore;
+}
+
+let mounted: Mounted | null = null;
+let createObjectURL: ReturnType<typeof vi.fn>;
+let clickedAnchors: HTMLAnchorElement[];
+
+const originalCreateObjectURL = URL.createObjectURL;
+const originalRevokeObjectURL = URL.revokeObjectURL;
+
+function createServices(store: MemoryStore): GameServices {
+  return {
+    storage: new StorageService(store),
+    audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
+    reduceMotion: false,
+  };
+}
+
+function gameHash(board: string): string {
+  return `#/games/2048?debug=1&board=${board}&seed=${DEBUG_SEED}`;
+}
+
+async function mount(
+  board: string,
+  store = new MemoryStore(),
+): Promise<HTMLElement> {
+  window.location.hash = gameHash(board);
+  const root = document.createElement('div');
+  document.body.append(root);
+  const services = createServices(store);
+  const handle = await mount2048(root, services, new AbortController().signal);
+  mounted = { root, handle, store };
+  return root;
+}
+
+function press(direction: 'ArrowLeft' | 'ArrowRight'): void {
+  window.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      code: direction,
+      key: direction,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
+function textOf(root: HTMLElement, testId: string): string {
+  return root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+    ?.textContent?.trim() ?? '';
+}
+
+function saveButtons(root: HTMLElement): NodeListOf<HTMLButtonElement> {
+  return root.querySelectorAll<HTMLButtonElement>(
+    '[data-testid="report-save-button"]',
+  );
+}
+
+function overlays(root: HTMLElement): {
+  readonly overlay: HTMLElement;
+  readonly title: HTMLElement;
+  readonly primary: HTMLButtonElement;
+  readonly actions: HTMLElement;
+} {
+  const overlay = root.querySelector<HTMLElement>('[data-testid="overlay"]');
+  const title = root.querySelector<HTMLElement>('[data-testid="overlay-title"]');
+  const primary = root.querySelector<HTMLButtonElement>('[data-action="primary"]');
+  const actions = root.querySelector<HTMLElement>(
+    '[data-testid="overlay-actions"]',
+  );
+  if (!overlay || !title || !primary || !actions) {
+    throw new Error('Expected the 2048 overlay, title, primary and actions');
+  }
+  return { overlay, title, primary, actions };
+}
+
+/** Press the first direction key and assert the deterministic game over. */
+function finishStuckRun(root: HTMLElement): void {
+  press('ArrowLeft');
+  expect(textOf(root, 'status')).toBe('已结束');
+  expect(textOf(root, 'overlay-title')).toBe('无路可走');
+  expect(textOf(root, 'overlay-score')).toBe('本局 4 分 · 最大方块 16');
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  // The settlement label is formatted in local time and drops seconds.
+  vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+  renderer.cards.length = 0;
+  clickedAnchors = [];
+
+  createObjectURL = vi.fn(() => 'blob:2048-report');
+  URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+  URL.revokeObjectURL = vi.fn();
+  // jsdom would try to navigate on the synthetic `<a download>` click; every
+  // other element keeps its native click so buttons stay usable.
+  const nativeClick = HTMLElement.prototype.click;
+  vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this instanceof HTMLAnchorElement) {
+      clickedAnchors.push(this);
+      return;
+    }
+    nativeClick.call(this);
+  });
+});
+
+afterEach(() => {
+  mounted?.handle.destroy();
+  mounted?.root.remove();
+  mounted = null;
+  window.location.hash = '';
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  if (originalCreateObjectURL) {
+    URL.createObjectURL = originalCreateObjectURL;
+  } else {
+    Reflect.deleteProperty(URL, 'createObjectURL');
+  }
+  if (originalRevokeObjectURL) {
+    URL.revokeObjectURL = originalRevokeObjectURL;
+  } else {
+    Reflect.deleteProperty(URL, 'revokeObjectURL');
+  }
+});
+
+describe('2048 report save action visibility', () => {
+  it('shows no save button while the overlay is ready', async () => {
+    const root = await mount(COLOR_BOARD);
+
+    expect(textOf(root, 'overlay-title')).toBe('合并出 2048');
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(overlays(root).primary.textContent?.trim()).toBe('开始游戏');
+  });
+
+  it('shows no save button while a run is in progress', async () => {
+    const root = await mount(MERGE_BOARD);
+
+    press('ArrowLeft');
+
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('adds exactly one save button next to 再来一局 on game over', async () => {
+    const root = await mount(STUCK_BOARD);
+
+    finishStuckRun(root);
+
+    const buttons = saveButtons(root);
+    expect(buttons).toHaveLength(1);
+    const button = buttons[0];
+    if (!button) {
+      throw new Error('Expected the save button');
+    }
+    expect(button.textContent).toBe('保存战报');
+    expect(button.getAttribute('aria-label')).toContain('1080×1440');
+    expect(button.getAttribute('aria-label')).toContain('保存战报');
+    expect(button.tabIndex).toBe(0);
+
+    const { primary, actions } = overlays(root);
+    expect(primary.textContent?.trim()).toBe('再来一局');
+    // The save wrapper is the primary button's sibling inside the same row.
+    expect(button.parentElement?.parentElement).toBe(actions);
+    expect(primary.parentElement).toBe(actions);
+    expect(actions.parentElement?.className).toContain('game-2048-overlay-card');
+  });
+});
+
+describe('2048 report save action export', () => {
+  it('exports the finished run summary and announces through the existing live region', async () => {
+    const root = await mount(STUCK_BOARD);
+    finishStuckRun(root);
+    const button = saveButtons(root)[0];
+    if (!button) {
+      throw new Error('Expected the save button');
+    }
+
+    button.click();
+
+    await vi.waitFor(() =>
+      expect(textOf(root, 'announcer')).toBe('战报已保存'),
+    );
+
+    expect(renderer.cards).toHaveLength(1);
+    expect(renderer.cards[0]).toEqual({
+      gameId: '2048',
+      gameTitle: '2048',
+      result: 'lost',
+      primaryNumber: 4,
+      secondaryNumbers: [16, 0],
+      timeLabel: '2026-12-04 08:05',
+      accent: '#fbbf24',
+    });
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickedAnchors).toHaveLength(1);
+    expect(clickedAnchors[0]?.download).toMatch(/^report-card-2048-\d+\.png$/);
+    // The action uses the caller's existing announcer and adds no second one.
+    expect(
+      root.querySelector('[data-testid="report-save-status"]'),
+    ).toBeNull();
+  });
+
+  it('keeps one button and the first settlement time when the same run syncs again', async () => {
+    // This board is already game over at mount, so the next direction key
+    // starts the run and calls sync() a second time for the same finished run.
+    const root = await mount(DEAD_BOARD);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    expect(saveButtons(root)).toHaveLength(1);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    press('ArrowLeft');
+    expect(saveButtons(root)).toHaveLength(1);
+
+    saveButtons(root)[0]?.click();
+    await vi.waitFor(() =>
+      expect(textOf(root, 'announcer')).toBe('战报已保存'),
+    );
+
+    expect(renderer.cards).toHaveLength(1);
+    expect(renderer.cards[0]?.timeLabel).toBe('2026-12-04 08:05');
+  });
+});
+
+describe('2048 restart after a finished run', () => {
+  it('removes the save action on restart and builds a new summary next game', async () => {
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+    const root = await mount(STUCK_BOARD);
+    finishStuckRun(root);
+    saveButtons(root)[0]?.click();
+    await vi.waitFor(() =>
+      expect(textOf(root, 'announcer')).toBe('战报已保存'),
+    );
+    expect(renderer.cards[0]?.timeLabel).toBe('2026-12-04 08:05');
+
+    // Restart: the finished overlay and its save action go away, the score
+    // resets and the board returns to the debug starting position.
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!restart) {
+      throw new Error('Expected the restart button');
+    }
+    restart.click();
+
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(overlays(root).overlay.hidden).toBe(true);
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'status')).toBe('进行中');
+
+    // The next finished run creates exactly one new button and exports the new
+    // settlement time instead of reusing the first run's summary.
+    finishStuckRun(root);
+    expect(saveButtons(root)).toHaveLength(1);
+    saveButtons(root)[0]?.click();
+    await vi.waitFor(() =>
+      expect(textOf(root, 'announcer')).toBe('战报已保存'),
+    );
+    expect(renderer.cards).toHaveLength(2);
+    expect(renderer.cards[1]?.timeLabel).toBe('2026-12-04 09:30');
+    expect(renderer.cards[1]?.primaryNumber).toBe(4);
+  });
+
+  it('rebuilds the save action when restart lands on another finished board', async () => {
+    // A debug board can already be finished at mount. Restart then immediately
+    // syncs back into gameover, which must still replace the action and get a
+    // fresh settlement time instead of keeping the mount-time summary.
+    const root = await mount(DEAD_BOARD);
+    expect(saveButtons(root)).toHaveLength(1);
+
+    // The restart button is disabled until the run starts; one direction key
+    // starts this already-finished run without leaving gameover.
+    press('ArrowLeft');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!restart) {
+      throw new Error('Expected the restart button');
+    }
+    restart.click();
+
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    saveButtons(root)[0]?.click();
+    await vi.waitFor(() =>
+      expect(textOf(root, 'announcer')).toBe('战报已保存'),
+    );
+
+    expect(renderer.cards).toHaveLength(1);
+    expect(renderer.cards[0]?.timeLabel).toBe('2026-12-04 09:30');
+  });
+
+  it('keeps restart and best-score behavior unchanged', async () => {
+    const store = new MemoryStore();
+    store.setItem(BEST_KEY, '100');
+    const root = await mount(STUCK_BOARD, store);
+
+    expect(textOf(root, 'best')).toBe('100');
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEY)).toBe('100');
+    expect(textOf(root, 'score')).toBe('4');
+
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!restart) {
+      throw new Error('Expected the restart button');
+    }
+    expect(restart.disabled).toBe(false);
+    restart.click();
+
+    expect(restart.disabled).toBe(false);
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEY)).toBe('100');
+
+    // A score below the stored best must not overwrite it.
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEY)).toBe('100');
+  });
+
+  it('records a new best score from the finished run', async () => {
+    const store = new MemoryStore();
+    const root = await mount(STUCK_BOARD, store);
+
+    expect(textOf(root, 'best')).toBe('0');
+    finishStuckRun(root);
+
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_KEY)).toBe('4');
+  });
+});
+
+describe('2048 overlay action CSS contract', () => {
+  it('uses two equal columns only for the finished-run actions row', () => {
+    // Ready / running keep the single full-width primary button.
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-overlay-actions\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*1fr/,
+    );
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048\[data-status="gameover"\] \.game-2048-overlay-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    );
+  });
+
+  it('keeps both action labels on one line and the save wrapper shrinkable', () => {
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-overlay-actions \.button\s*\{[^}]*white-space:\s*nowrap/,
+    );
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-overlay-actions \.report-save-action\s*\{[^}]*display:\s*flex[^}]*min-width:\s*0/,
+    );
+  });
+
+  it('keeps the shared save button at the 44px touch target', () => {
+    expect(SHARED_SAVE_CSS).toMatch(
+      /\.report-save-action__button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
+    );
+  });
+});

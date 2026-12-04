@@ -138,6 +138,37 @@
   margin-top: 18px;
 }
 
+/*
+ * The finished-run actions row holds "再来一局" and the shared "保存战报"
+ * action side by side, so the second button fits the same overlay card. Both
+ * children keep the global 44px touch target; the row only owns its spacing.
+ */
+.game-2048-overlay-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.game-2048[data-status="gameover"] .game-2048-overlay-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.game-2048-overlay-actions .button {
+  width: 100%;
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.game-2048-overlay-actions .report-save-action {
+  display: flex;
+  min-width: 0;
+}
+
+.game-2048-overlay-actions .report-save-action__button {
+  width: 100%;
+}
+
 .game-2048-swipe-hint {
   display: none;
   margin-top: 12px;
