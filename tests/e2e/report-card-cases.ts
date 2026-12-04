@@ -24,6 +24,12 @@
  *
  * The scenarios are data only. They intentionally import nothing so the unit
  * guard can load them without a browser or Playwright runtime.
+ *
+ * The same file also carries the read-only `#/report/<game>/<code>` deep-link
+ * contract: one fixed share code per shared-save game, plus the unusable links
+ * whose Chinese error state the page must keep. Neither table drives a browser
+ * test; `tests/unit/report-card-e2e-cases.test.ts` decodes the codes and
+ * resolves the error states directly.
  */
 
 /** The shared "save report card" button every non-Zhen-Sha game mounts. */
@@ -221,3 +227,193 @@ export const ZHEN_SHA_SAVE_SCENARIO = scenarios.find(
 
 /** The fixed Minesweeper win cell used by the desktop spec. */
 export const MINESWEEPER_WIN_CELL_TEST_ID = `cell-${MINESWEEPER_WIN_CELL}`;
+
+/** One legal `#/report/<game>/<code>` deep link for a shared-save game. */
+export interface ReportDeepLinkScenario {
+  readonly gameId: SharedReportCardGameId;
+  /** Canonical hash, exactly as the card's share action copies it. */
+  readonly hash: string;
+  /** Card title carried by the code and rendered as the page heading. */
+  readonly cardTitle: string;
+  /** Card result carried by the code. */
+  readonly result: 'won' | 'lost' | 'ended';
+  /** Card headline number carried by the code. */
+  readonly primaryNumber: number;
+}
+
+/** Page reason behind an unusable report link; mirrors `ReportPageErrorReason`. */
+export type ReportDeepLinkErrorReason =
+  | 'invalid-route'
+  | 'unreadable-link'
+  | 'game-mismatch'
+  | 'unsupported-game';
+
+/** One unusable deep link and the Chinese error state the page must show. */
+export interface ReportDeepLinkErrorCase {
+  /** Reason `resolveReportPageState` must return for {@link hash}. */
+  readonly reason: ReportDeepLinkErrorReason;
+  readonly hash: string;
+  /** Exact Chinese copy the page must show for this link. */
+  readonly message: string;
+  /** Human-readable summary of what makes the hash unusable. */
+  readonly description: string;
+}
+
+/**
+ * Fixed share codes for the five shared-save games.
+ *
+ * Each code is the deterministic `encodeReportLink` output for the card fields
+ * recorded in {@link REPORT_DEEP_LINK_SCENARIOS}; the time label is the fixed
+ * `2026-12-03 21:25`. The error table reuses these codes to derive truncated,
+ * mismatched and extra-segment links from a real link instead of a lookalike.
+ */
+const SNAKE_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMCwic2Vjb25kYXJ5TnVtYmVycyI6WzQsMTMyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNhM2U2MzUifQ';
+
+const TETRIS_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6MjQwMCwic2Vjb25kYXJ5TnVtYmVycyI6WzEyLDJdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTAzIDIxOjI1IiwiYWNjZW50IjoiI2MwODRmYyJ9';
+
+const GAME_2048_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4IiwiZ2FtZVRpdGxlIjoiMjA0OCIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjEyMzQ1LCJzZWNvbmRhcnlOdW1iZXJzIjpbMjA0OCw1XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNmYmJmMjQifQ';
+
+const BREAKOUT_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJicmVha291dCIsImdhbWVUaXRsZSI6IuaJk-egluWdlyIsInJlc3VsdCI6Imxvc3QiLCJwcmltYXJ5TnVtYmVyIjoxMjUwLCJzZWNvbmRhcnlOdW1iZXJzIjpbMywyXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiMyMmQzZWUifQ';
+
+const MINESWEEPER_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsImdhbWVUaXRsZSI6IuaJq-mbtyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLjUsInNlY29uZGFyeU51bWJlcnMiOlsxMCw4MSwwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNmNDcyYjYifQ';
+
+const deepLinkScenarios: readonly ReportDeepLinkScenario[] = [
+  {
+    gameId: 'snake',
+    hash: `#/report/snake/${SNAKE_REPORT_CODE}`,
+    cardTitle: '贪食蛇',
+    result: 'won',
+    primaryNumber: 120,
+  },
+  {
+    gameId: 'tetris',
+    hash: `#/report/tetris/${TETRIS_REPORT_CODE}`,
+    cardTitle: '俄罗斯方块',
+    result: 'lost',
+    primaryNumber: 2400,
+  },
+  {
+    gameId: '2048',
+    hash: `#/report/2048/${GAME_2048_REPORT_CODE}`,
+    cardTitle: '2048',
+    result: 'won',
+    primaryNumber: 12345,
+  },
+  {
+    gameId: 'breakout',
+    hash: `#/report/breakout/${BREAKOUT_REPORT_CODE}`,
+    cardTitle: '打砖块',
+    result: 'lost',
+    primaryNumber: 1250,
+  },
+  {
+    gameId: 'minesweeper',
+    hash: `#/report/minesweeper/${MINESWEEPER_REPORT_CODE}`,
+    cardTitle: '扫雷',
+    result: 'won',
+    primaryNumber: 42.5,
+  },
+];
+
+/** One fixed legal deep link per shared-save game, in registry order. */
+export const REPORT_DEEP_LINK_SCENARIOS: readonly ReportDeepLinkScenario[] =
+  Object.freeze(deepLinkScenarios);
+
+/**
+ * A well-formed code whose payload names a game the card codec does not know.
+ * The page must reject it as an unreadable link, not crash on the payload.
+ */
+const UNKNOWN_GAME_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJwYWNtYW4iLCJnYW1lVGl0bGUiOiLlkIPosYbkuroiLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6OTk5LCJzZWNvbmRhcnlOdW1iZXJzIjpbXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wMyAyMToyNSIsImFjY2VudCI6IiNmYWNjMTUifQ';
+
+/**
+ * A well-formed blank-card code: the card codec knows `blank`, but the page
+ * deliberately does not publish a report for the example game.
+ */
+const BLANK_REPORT_CODE =
+  'eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJibGFuayIsImdhbWVUaXRsZSI6IuepuueZveeUu-W4gyIsInJlc3VsdCI6ImVuZGVkIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6W10sInRpbWVMYWJlbCI6IjIwMjYtMTItMDMgMjE6MjUiLCJhY2NlbnQiOiIjOTRhM2I4In0';
+
+const deepLinkErrorCases: readonly ReportDeepLinkErrorCase[] = [
+  {
+    reason: 'invalid-route',
+    hash: '#/report/',
+    message: '战报链接格式不正确，请确认链接完整。',
+    description: 'empty report path',
+  },
+  {
+    reason: 'invalid-route',
+    hash: '#/report/snake',
+    message: '战报链接格式不正确，请确认链接完整。',
+    description: 'missing code after game id',
+  },
+  {
+    reason: 'invalid-route',
+    hash: `#/report/snake/${SNAKE_REPORT_CODE}/extra`,
+    message: '战报链接格式不正确，请确认链接完整。',
+    description: 'extra path segment after the code',
+  },
+  {
+    reason: 'invalid-route',
+    hash: `#/report/SNAKE/${SNAKE_REPORT_CODE}`,
+    message: '战报链接格式不正确，请确认链接完整。',
+    description: 'uppercase game id',
+  },
+  {
+    reason: 'unreadable-link',
+    hash: '#/report/snake/$$$$',
+    message: '战报链接已损坏或包含非法字符。',
+    description: 'corrupted base64url characters',
+  },
+  {
+    reason: 'unreadable-link',
+    hash: `#/report/snake/${SNAKE_REPORT_CODE.slice(0, 40)}`,
+    message: '战报链接内容不是合法的战报数据。',
+    description: 'truncated share code',
+  },
+  {
+    reason: 'unreadable-link',
+    hash: '#/report/snake/bm90IGpzb24',
+    message: '战报链接内容不是合法的战报数据。',
+    description: 'non-JSON share payload',
+  },
+  {
+    reason: 'unreadable-link',
+    hash: `#/report/pacman/${UNKNOWN_GAME_REPORT_CODE}`,
+    message: '战报链接中的游戏暂不支持战报。',
+    description: 'unknown game payload',
+  },
+  {
+    reason: 'game-mismatch',
+    hash: `#/report/tetris/${SNAKE_REPORT_CODE}`,
+    message: '战报链接与页面中的游戏不一致。',
+    description: 'card game differs from the route game',
+  },
+  {
+    reason: 'game-mismatch',
+    hash: `#/report/snake/${TETRIS_REPORT_CODE}`,
+    message: '战报链接与页面中的游戏不一致。',
+    description: 'route game differs from the card game',
+  },
+  {
+    reason: 'unsupported-game',
+    hash: `#/report/blank/${BLANK_REPORT_CODE}`,
+    message: '战报链接中的游戏暂不支持战报。',
+    description: 'blank game has no report',
+  },
+];
+
+/**
+ * Every unusable deep link the page contract pins, grouped by page reason.
+ *
+ * `invalid-route` covers the malformed paths, `unreadable-link` covers damaged
+ * or truncated codes and an unknown game payload, `game-mismatch` covers a
+ * code whose card names a different game than the route, and `unsupported-game`
+ * covers the known blank example that has no report to show.
+ */
+export const REPORT_DEEP_LINK_ERROR_CASES: readonly ReportDeepLinkErrorCase[] =
+  Object.freeze(deepLinkErrorCases);
