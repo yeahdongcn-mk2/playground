@@ -133,6 +133,30 @@
   font-weight: 700;
 }
 
+/* Result actions: the start / resume / next-level / restart button and, on a
+ * settlement, the shared save-report action appended by the view. Stacking
+ * keeps the level-clear label (which grows with the level number) on one line
+ * and both buttons comfortably tappable at the 320px minimum. */
+.breakout-overlay-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.breakout-overlay-card .breakout-overlay-actions .button {
+  width: 100%;
+  margin-top: 0;
+}
+
+.breakout-overlay-card .breakout-overlay-actions .report-save-action {
+  display: grid;
+  width: 100%;
+}
+
+.breakout-overlay-card .breakout-overlay-actions .report-save-action__button {
+  width: 100%;
+}
+
 .breakout-overlay-card .button {
   width: 100%;
   margin-top: 18px;

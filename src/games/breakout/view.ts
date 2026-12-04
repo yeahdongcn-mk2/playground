@@ -13,6 +13,12 @@ import {
   type BrickSpec,
   type InitialBall,
 } from './engine';
+import {
+  createReportSaveAction,
+  formatReportTimeLabel,
+  type ReportSaveAction,
+} from '../report-save-action';
+import { toReportSummary } from '../report-summary';
 import { courtXFromClientX } from './geometry';
 import type { BreakoutScene } from './scene';
 import './breakout.css';
@@ -64,9 +70,11 @@ const VIEW_HTML = `
                 引擎加载中，马上开始。
               </p>
               <p class="breakout-overlay-score" data-testid="overlay-score" hidden></p>
-              <button class="button button--primary" type="button" data-action="primary" disabled>
-                开始游戏
-              </button>
+              <div class="breakout-overlay-actions" data-testid="overlay-actions">
+                <button class="button button--primary" type="button" data-action="primary" disabled>
+                  开始游戏
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -336,6 +344,7 @@ export async function mountBreakout(
   const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
   const overlayBody = query<HTMLElement>(root, '[data-testid="overlay-body"]');
   const overlayScore = query<HTMLElement>(root, '[data-testid="overlay-score"]');
+  const overlayActions = query<HTMLElement>(root, '[data-testid="overlay-actions"]');
   const primaryButton = query<HTMLButtonElement>(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
@@ -355,6 +364,14 @@ export async function mountBreakout(
   let lastStatus: BreakoutStatus = engine.currentStatus;
   let activeScene: BreakoutScene | null = null;
   let debugStepsPaused = false;
+  /**
+   * The save action for the current settlement (a cleared level or a finished
+   * run). It is kept across repeated `sync()` calls so the settlement time and
+   * the button are created exactly once, and it is replaced when the next
+   * settlement starts with a different outcome.
+   */
+  let reportSaveAction: ReportSaveAction | null = null;
+  let reportSaveStatus: BreakoutStatus | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -428,6 +445,45 @@ export async function mountBreakout(
         primaryButton.focus({ preventScroll: true });
       }
     }
+
+    // A cleared level and a finished run are both settlements: each gets one
+    // shared save action. Ready / running overlays never keep an old button.
+    if (state.status === 'levelclear' || state.status === 'gameover') {
+      ensureReportSaveAction(state, state.status);
+    } else {
+      clearReportSaveAction();
+    }
+  }
+
+  /**
+   * Build the summary and shared save action for one settlement. The
+   * settlement time is read here and nowhere else, so repeated syncs keep the
+   * same label; a different settlement outcome replaces the previous action.
+   */
+  function ensureReportSaveAction(
+    state: BreakoutSnapshot,
+    status: BreakoutStatus,
+  ): void {
+    if (reportSaveAction !== null && reportSaveStatus === status) {
+      return;
+    }
+    clearReportSaveAction();
+    const summary = toReportSummary(
+      'breakout',
+      state,
+      formatReportTimeLabel(new Date()),
+    );
+    const action = createReportSaveAction(summary, { announcer });
+    reportSaveAction = action;
+    reportSaveStatus = status;
+    overlayActions.append(action.element);
+  }
+
+  /** Remove the settlement action so the next settlement starts fresh. */
+  function clearReportSaveAction(): void {
+    reportSaveAction?.element.remove();
+    reportSaveAction = null;
+    reportSaveStatus = null;
   }
 
   function announce(status: BreakoutStatus): void {
@@ -469,6 +525,7 @@ export async function mountBreakout(
 
   function nextLevelRun(): void {
     blurActiveElement();
+    clearReportSaveAction();
     if (!engine.nextLevel()) {
       sync();
       return;
@@ -482,6 +539,7 @@ export async function mountBreakout(
 
   function restartRun(): void {
     blurActiveElement();
+    clearReportSaveAction();
     engine.restart();
     started = engine.currentStatus !== 'ready';
     if (!started) {
