@@ -48,19 +48,27 @@ describe('evidence/plan-555 evidence index', () => {
     }
   });
 
-  it('states both missing evidence gaps and their owner', () => {
+  it('records the delivered UI and spec plus the remaining evidence gaps', () => {
     expect(README).toContain('#556');
-    expect(README).toContain('未合入 main');
-    expect(README).toContain('Before/After');
     expect(README).toContain('room-view.ts');
     expect(README).toContain('series-score');
+    expect(README).toContain('series-round');
+    expect(README).toContain('series-status');
 
     expect(README).toContain('#554');
     expect(README).toContain('tests/e2e/online-series.spec.ts');
-    expect(README).toContain('不存在');
+    expect(README).toContain('双浏览器');
+
+    expect(README).toContain('Before/After');
+    expect(README).toContain('缺失');
+    expect(README).toContain('e2e 运行输出');
 
     expect(README).toContain('#579');
     expect(README).toContain('缺口归属');
+
+    // The delivered UI/spec must not still be described as missing.
+    expect(README).not.toContain('未合入 main');
+    expect(README).not.toMatch(/online-series\.spec\.ts[^\n]*不存在/);
   });
 
   it('links only repository paths that exist', () => {
@@ -77,6 +85,7 @@ describe('evidence/plan-555 evidence index', () => {
       '../../tests/unit/online-room-series-state.test.ts',
       '../../src/games/minesweeper/online/client/series.ts',
       '../../src/games/minesweeper/online/client/room-view.ts',
+      '../../tests/e2e/online-series.spec.ts',
       '../plan-540/README.md',
     ];
     for (const link of expectedLinks) {
