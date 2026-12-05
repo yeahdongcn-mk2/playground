@@ -158,10 +158,12 @@ Before 必须是从任务基线提交导出的 `.plan/` 基线树，After 是当
 rm -rf .plan/plan-665-before
 mkdir -p .plan/plan-665-before
 git archive f84a56ee | tar -x -C .plan/plan-665-before
-git rev-parse b9f33931fc5e49d463d47fb234bf19a8ce4eb9f7 > .plan/plan-665-after-commit
+git rev-parse HEAD > .plan/plan-665-after-commit
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-665-report-states/capture.mjs
 ```
+
+`git rev-parse HEAD` 把本次采集所用的 HEAD 写入 `.plan/plan-665-after-commit`，`capture-report.json` 的 `afterCommit` 与该值一致；在其它 HEAD 重采时该值会随之变化。上表「对比口径」中的 After 产品提交 `b9f33931fc5e49d463d47fb234bf19a8ce4eb9f7` 仍是固定的产品代码标识，`capture-report.json` 中的 DOM 断言也不随重采改变——之后的提交只改 `evidence/` 与测试，不改变产品代码与 `dist/`。
 
 脚本自行构建基线树与当前树、各自启动 preview、录制 16 张 PNG，并写出 `capture-report.json`（含每次采集的 DOM 指标、document 请求数与 sha256）。容器固定镜像、Chromium 与字体；本目录记录的 `imageDigest` 是本次容器采集所用的固定镜像 pin，宿主直接运行会记为 `host`，与容器采集记录不一致。
 
