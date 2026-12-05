@@ -213,7 +213,7 @@ pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和
 
 ## 联机扫雷
 
-**当前状态：入口仍在接入。** 当前 `src/app/app.ts` 对 `#/online/minesweeper` 仍渲染「联机房间入口尚未接入」占位，入口接线尚未合入；房间服务、房间页组件与系列赛契约已在本仓库实现并有单测覆盖，但暂时还不能从站点实际创建房间，邀请链接也不能完成对局。
+**当前状态：入口已接线。** `src/app/app.ts` 已按 online 路由渲染，`src/app/online-route.ts` 懒加载 `mountOnlineRoom`：`#/online/minesweeper` 用于创建或加入房间，`?room=<roomId>` 深链会预填房间号，离开路由时销毁房间视图并中止加载，加载失败可重试。房间服务、房间页组件与系列赛契约均在本仓库实现，并有单测与 e2e 覆盖。
 
 联机扫雷由静态站点与独立房间服务组成，本机一次启动两者：
 
@@ -223,9 +223,9 @@ npm run demo
 
 `npm run demo` 就是 `package.json` 的 `scripts.demo`（`node scripts/run-demo.mjs`）：`dist/` 不存在时会先构建，再用 `vite preview` 在 `http://127.0.0.1:8080` 提供 `dist/`，同时启动监听 `127.0.0.1:8787` 的房间服务，并让站点把 `/ws` 代理到该服务；已有 `dist/` 时直接复用，改过代码需先 `npm run build`。Docker 方式等价：`docker compose up -d --build`，`compose.yaml` 默认发布同样的 8080 站点与 8787 房间服务。只启动房间服务用 `npm run server:room`（`tsx server/room/main.ts`）。
 
-接入后，`#/online/minesweeper` 是创建或加入房间的入口：房主用分享链接 `#/online/minesweeper?room=<roomId>` 邀请对手，对手打开链接后房间号已预填，填入昵称并提交「加入房间」后才进入房间；一个房间只有两个座位。
+现在，`#/online/minesweeper` 是创建或加入房间的入口：房主用分享链接 `#/online/minesweeper?room=<roomId>` 邀请对手，对手打开链接后房间号已预填，填入昵称并提交「加入房间」后才进入房间；一个房间只有两个座位。
 
-系列赛按三局两胜进行，`room_state.series` 的字段与参数由 [docs/minesweeper-online-design.md](docs/minesweeper-online-design.md) 的 `design:series` 契约固定：第 1 局由房主先手，之后每局轮换先手；任一方先到 2 胜即结束，否则最多打满 3 局（平局记录但不加分）。服务端跨局记分与先手轮换已在房间层实现；客户端系列比分展示契约在 `src/games/minesweeper/online/client/series.ts`，房间页的比分 UI 接入尚未完成。
+系列赛按三局两胜进行，`room_state.series` 的字段与参数由 [docs/minesweeper-online-design.md](docs/minesweeper-online-design.md) 的 `design:series` 契约固定：第 1 局由房主先手，之后每局轮换先手；任一方先到 2 胜即结束，否则最多打满 3 局（平局记录但不加分）。服务端跨局记分与先手轮换已在房间层实现；客户端系列比分展示契约在 `src/games/minesweeper/online/client/series.ts`，房间页已接入系列比分 UI：`series-score` / `series-round` / `series-status` 由 `src/games/minesweeper/online/client/room-view.ts` 渲染，进行中与结算共用同一个系列比分区块。
 
 已知限制：
 
