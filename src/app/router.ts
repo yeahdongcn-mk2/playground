@@ -5,6 +5,7 @@ export { reportHref } from '../share/report-link';
 
 export type Route =
   | { readonly kind: 'home' }
+  | { readonly kind: 'records' }
   | { readonly kind: 'game'; readonly id: string }
   | { readonly kind: 'online'; readonly roomId: string | null }
   | { readonly kind: 'unknown'; readonly path: string };
@@ -21,6 +22,9 @@ export type ReportRoute = {
   readonly gameId: string;
   readonly code: string;
 };
+
+/** Canonical records-page entry; the hub and the shell share this spelling. */
+const RECORDS_HREF = '#/records';
 
 /** Canonical online Minesweeper entry; mirrors the online client contract. */
 const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
@@ -51,6 +55,10 @@ function splitHash(hash: string): { path: string; query: string } {
  * query string (`#/games/blank?debug=1`) is ignored by the shell and can be
  * inspected by the game itself.
  *
+ * `#/records` (also `#records`, with a trailing slash or a query) is the
+ * read-only records page. Only that exact segment is recognized; lookalikes
+ * such as `#/record` or `#/records/extra` stay unknown.
+ *
  * `#/online/minesweeper` is the online room entry. Its optional `room` query
  * is decoded into `roomId` (an empty value means the create/join screen);
  * every other `#/online/*` path stays unknown so the online client keeps
@@ -66,6 +74,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === '' || path === 'home') {
     return { kind: 'home' };
+  }
+  if (path === 'records') {
+    return { kind: 'records' };
   }
   const match = /^games\/([^/]+)$/.exec(path);
   if (match?.[1] && GAME_ID_SEGMENT.test(match[1])) {
@@ -117,4 +128,14 @@ export function onlineRoomHref(roomId: string | null = null): string {
 
 export function gameHref(id: string): string {
   return `#/games/${id}`;
+}
+
+/**
+ * Build the records-page href for shell links.
+ *
+ * The hub entry and the shell route share this one spelling so a rename cannot
+ * leave one side pointing at an unknown route.
+ */
+export function recordsHref(): string {
+  return RECORDS_HREF;
 }
