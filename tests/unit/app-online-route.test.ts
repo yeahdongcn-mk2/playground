@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../src/app/app';
+import { App, type AppOptions } from '../../src/app/app';
 import {
+  OnlineRoomLoadError,
   openOnlineRoute,
   type OnlineRoomClientModule,
-  type OnlineRoomModuleLoader,
   type OnlineRoomMountOptions,
 } from '../../src/app/online-route';
 
@@ -41,7 +41,7 @@ function createFakeClient(): {
 
 const apps: App[] = [];
 
-function startApp(loadOnlineRoom?: OnlineRoomModuleLoader): {
+function startApp(options: AppOptions = {}): {
   root: HTMLElement;
   app: App;
 } {
@@ -49,7 +49,7 @@ function startApp(loadOnlineRoom?: OnlineRoomModuleLoader): {
   const root = document.createElement('div');
   root.id = 'app';
   document.body.append(root);
-  const app = new App(root, loadOnlineRoom === undefined ? {} : { loadOnlineRoom });
+  const app = new App(root, options);
   apps.push(app);
   app.start();
   return { root, app };
@@ -113,9 +113,50 @@ describe('openOnlineRoute', () => {
     expect(mounts[0]?.options).toEqual({ roomId: 'room_42' });
   });
 
+  it('rejects with a typed load error that keeps the loader error as cause', async () => {
+    const cause = new Error('chunk request failed');
+    const load = vi.fn(async (): Promise<OnlineRoomClientModule> => {
+      throw cause;
+    });
+    const root = document.createElement('div');
+
+    const route = openOnlineRoute(root, 'room_offline', { load });
+
+    const error: unknown = await route.ready.then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(OnlineRoomLoadError);
+    expect((error as Error).message).toBe('Failed to load the online room client');
+    expect((error as Error).cause).toBe(cause);
+    expect((error as Error).name).toBe('OnlineRoomLoadError');
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(root.childNodes).toHaveLength(0);
+  });
+
+  it('keeps an already typed load error instead of wrapping it again', async () => {
+    const cause = new Error('chunk request failed');
+    const typed = new OnlineRoomLoadError(cause);
+    const load = vi.fn(async (): Promise<OnlineRoomClientModule> => {
+      throw typed;
+    });
+    const root = document.createElement('div');
+
+    const route = openOnlineRoute(root, 'room_typed', { load });
+
+    const error: unknown = await route.ready.then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBe(typed);
+    expect((error as Error).cause).toBe(cause);
+  });
+
   it('ignores a load that settles after destroy', async () => {
     const { module, mounts } = createFakeClient();
-    let resolveClient: ((client: OnlineRoomClientModule) => void) | undefined;
+    let resolveClient: (client: OnlineRoomClientModule) => void = () => {
+      throw new Error('the loader was not called');
+    };
     const load = vi.fn(
       () =>
         new Promise<OnlineRoomClientModule>((resolve) => {
@@ -125,14 +166,39 @@ describe('openOnlineRoute', () => {
     const root = document.createElement('div');
 
     const route = openOnlineRoute(root, 'room_slow', { load });
+    expect(load).toHaveBeenCalledTimes(1);
     route.destroy();
     route.destroy();
     expect(root.childNodes).toHaveLength(0);
 
-    resolveClient?.(module);
+    resolveClient(module);
     await route.ready;
 
     expect(mounts).toHaveLength(0);
+    expect(root.childNodes).toHaveLength(0);
+  });
+
+  it('resolves when the loader rejects after destroy', async () => {
+    let rejectClient: (error: unknown) => void = () => {
+      throw new Error('the loader was not called');
+    };
+    const load = vi.fn(
+      () =>
+        new Promise<OnlineRoomClientModule>((_resolve, reject) => {
+          rejectClient = reject;
+        }),
+    );
+    const root = document.createElement('div');
+
+    const route = openOnlineRoute(root, 'room_late_failure', { load });
+    expect(load).toHaveBeenCalledTimes(1);
+    route.destroy();
+    rejectClient(new Error('late chunk failure'));
+
+    // Leaving the route must not surface a rejected `ready` for a page the
+    // user already left, even when the in-flight load fails afterwards.
+    await expect(route.ready).resolves.toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(1);
     expect(root.childNodes).toHaveLength(0);
   });
 
@@ -153,12 +219,13 @@ describe('openOnlineRoute', () => {
     expect(root.childNodes).toHaveLength(0);
   });
 
-  it('rejects ready when mounting fails and clears the mount point on destroy', async () => {
+  it('rejects with the original mount error and clears the mount point on destroy', async () => {
+    const mountError = new Error('mount failed');
     const module: OnlineRoomClientModule = {
       mountOnlineRoom(mountRoot) {
         // Leave a partial render behind so destroy() has to clear it.
         mountRoot.innerHTML = '<div data-testid="partial-online-room">partial</div>';
-        throw new Error('mount failed');
+        throw mountError;
       },
     };
     const load = vi.fn(async (): Promise<OnlineRoomClientModule> => module);
@@ -166,7 +233,13 @@ describe('openOnlineRoute', () => {
 
     const route = openOnlineRoute(root, 'room_broken', { load });
 
-    await expect(route.ready).rejects.toThrow('mount failed');
+    // A mount failure is not a chunk failure: the shell must keep the original
+    // error (and therefore its in-place retry) instead of the typed wrapper.
+    const error: unknown = await route.ready.then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBe(mountError);
     expect(load).toHaveBeenCalledTimes(1);
     expect(root.querySelector('[data-testid="partial-online-room"]')).not.toBeNull();
 
@@ -209,7 +282,7 @@ describe('App online route wiring', () => {
           resolveClient = resolve;
         }),
     );
-    const { root } = startApp(load);
+    const { root } = startApp({ loadOnlineRoom: load });
 
     navigate('#/online/minesweeper?room=room_loading');
 
@@ -232,7 +305,7 @@ describe('App online route wiring', () => {
   it('loads the online client only while the online route is active', async () => {
     const { module, mounts } = createFakeClient();
     const load = vi.fn(async (): Promise<OnlineRoomClientModule> => module);
-    const { root } = startApp(load);
+    const { root } = startApp({ loadOnlineRoom: load });
 
     expect(load).not.toHaveBeenCalled();
 
@@ -253,7 +326,7 @@ describe('App online route wiring', () => {
   it('destroys the previous room when switching online routes', async () => {
     const { module, mounts } = createFakeClient();
     const load = vi.fn(async (): Promise<OnlineRoomClientModule> => module);
-    const { root } = startApp(load);
+    const { root } = startApp({ loadOnlineRoom: load });
 
     navigate('#/online/minesweeper?room=room_a');
     await vi.waitFor(() => {
@@ -273,7 +346,7 @@ describe('App online route wiring', () => {
   it('destroys the room and restores the hub when leaving the route', async () => {
     const { module, mounts } = createFakeClient();
     const load = vi.fn(async (): Promise<OnlineRoomClientModule> => module);
-    const { root } = startApp(load);
+    const { root } = startApp({ loadOnlineRoom: load });
 
     navigate('#/online/minesweeper?room=room_leave');
     await vi.waitFor(() => {
@@ -293,7 +366,7 @@ describe('App online route wiring', () => {
   it('destroys the room on beforeunload', async () => {
     const { module, mounts } = createFakeClient();
     const load = vi.fn(async (): Promise<OnlineRoomClientModule> => module);
-    const { root } = startApp(load);
+    const { root } = startApp({ loadOnlineRoom: load });
 
     navigate('#/online/minesweeper');
     await vi.waitFor(() => {
@@ -306,18 +379,18 @@ describe('App online route wiring', () => {
     expect(root.querySelector('[data-testid="fake-online-room"]')).toBeNull();
   });
 
-  it('renders a retryable error and retries the same room', async () => {
-    const { module, mounts } = createFakeClient();
-    let attempt = 0;
+  it('reloads the document on a chunk failure instead of rerunning the failed load', async () => {
     const load = vi.fn(async (): Promise<OnlineRoomClientModule> => {
-      attempt += 1;
-      if (attempt === 1) {
-        throw new Error('network down');
-      }
-      return module;
+      throw new Error('network down');
     });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { root } = startApp(load);
+    let reloads = 0;
+    const { root } = startApp({
+      loadOnlineRoom: load,
+      reload: () => {
+        reloads += 1;
+      },
+    });
 
     navigate('#/online/minesweeper?room=room_retry');
     await vi.waitFor(() => {
@@ -327,15 +400,63 @@ describe('App online route wiring', () => {
     expect(root.querySelector('#view h1')?.textContent).toBe('联机房间加载失败');
     expect(document.title).toBe('联机房间加载失败 · Playground Arcade');
     expect(load).toHaveBeenCalledTimes(1);
+    expect(consoleError).toHaveBeenCalledWith(
+      'Failed to load the online room client',
+      expect.any(Error),
+    );
+
+    root.querySelector<HTMLButtonElement>('#view [data-action="retry"]')?.click();
+    // Retrying the route in place would hit the cached chunk failure again, so
+    // the shell must reload the document and never call the loader again.
+    expect(reloads).toBe(1);
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a mount failure in place without reloading the document', async () => {
+    const { module: fake, mounts } = createFakeClient();
+    let mountAttempts = 0;
+    const module: OnlineRoomClientModule = {
+      mountOnlineRoom(root, options) {
+        mountAttempts += 1;
+        if (mountAttempts === 1) {
+          throw new Error('mount failed');
+        }
+        return fake.mountOnlineRoom(root, options);
+      },
+    };
+    const load = vi.fn(async (): Promise<OnlineRoomClientModule> => module);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    const { root } = startApp({
+      loadOnlineRoom: load,
+      reload: () => {
+        reloads += 1;
+      },
+    });
+
+    navigate('#/online/minesweeper?room=room_mount_retry');
+    await vi.waitFor(() => {
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+    });
+
+    expect(root.querySelector('#view h1')?.textContent).toBe('联机房间加载失败');
+    expect(consoleError).toHaveBeenCalledWith(
+      'Failed to mount the online room',
+      expect.any(Error),
+    );
 
     root.querySelector<HTMLButtonElement>('#view [data-action="retry"]')?.click();
     await vi.waitFor(() => {
       expect(mounts).toHaveLength(1);
     });
 
+    // A mount bug is not a cached chunk failure: the retry reruns the route in
+    // place (loader called again) and must not turn into a reload loop.
+    expect(reloads).toBe(0);
     expect(load).toHaveBeenCalledTimes(2);
-    expect(mounts[0]?.options).toEqual({ roomId: 'room_retry' });
-    expect(consoleError).toHaveBeenCalled();
+    expect(mounts[0]?.options).toEqual({ roomId: 'room_mount_retry' });
+    expect(root.querySelectorAll('#view [data-testid="fake-online-room"]')).toHaveLength(1);
   });
 
   it('does not let a slow old route overwrite the current room', async () => {
@@ -347,7 +468,7 @@ describe('App online route wiring', () => {
           pending.push(resolve);
         }),
     );
-    const { root } = startApp(load);
+    const { root } = startApp({ loadOnlineRoom: load });
 
     navigate('#/online/minesweeper?room=room_a');
     await vi.waitFor(() => {
