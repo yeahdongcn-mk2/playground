@@ -10,6 +10,7 @@ import {
   onlineRoomHref,
   parseReportRoute,
   parseRoute,
+  recordsHref,
   reportHref,
 } from './router';
 
@@ -26,6 +27,45 @@ describe('parseRoute', () => {
     expect(parseRoute('#games/blank')).toEqual({ kind: 'game', id: 'blank' });
     expect(parseRoute('#/games/blank?debug=1')).toEqual({ kind: 'game', id: 'blank' });
     expect(parseRoute('#/games/my-game-2/')).toEqual({ kind: 'game', id: 'my-game-2' });
+  });
+
+  it('parses the records page entry', () => {
+    for (const hash of [
+      '#/records',
+      '#records',
+      '#/records/',
+      '#records/',
+      '#//records',
+      '#/records//',
+      '#/records?from=hub',
+      '#/records/?from=hub',
+      '#records?from=hub',
+      '#/records?from=hub&utm=share',
+    ]) {
+      expect(parseRoute(hash)).toEqual({ kind: 'records' });
+    }
+  });
+
+  it('keeps records lookalikes and other casing unknown', () => {
+    const lookalikes: ReadonlyArray<readonly [hash: string, path: string]> = [
+      ['#/Records', 'Records'],
+      ['#/RECORDS', 'RECORDS'],
+      ['#/record', 'record'],
+      ['#/recordsx', 'recordsx'],
+      ['#/recordss', 'recordss'],
+      ['#/xrecords', 'xrecords'],
+      ['#/records/extra', 'records/extra'],
+      ['#/records/extra/', 'records/extra'],
+      ['#/records//extra', 'records//extra'],
+    ];
+    for (const [hash, path] of lookalikes) {
+      expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
+    }
+  });
+
+  it('exposes one canonical records href', () => {
+    expect(recordsHref()).toBe('#/records');
+    expect(parseRoute(recordsHref())).toEqual({ kind: 'records' });
   });
 
   it('rejects malformed and unknown game routes', () => {
