@@ -1,0 +1,28 @@
+# #555 双浏览器系列赛 e2e 运行输出（真实 CI 归档）
+
+本文件归档 #554 双浏览器系列赛 e2e（`tests/e2e/online-series.spec.ts`）在真实
+GitHub Actions CI 中的运行结果。正文“原样摘录”里的每个步骤日志行都从下列 run 的
+`End-to-end tests` 步骤逐字复制，保留 GitHub 日志层添加的时间戳前缀，未改写结果。
+
+## 运行信息
+
+- PR：https://github.com/yeahdongcn-mk2/playground/pull/607
+- PR run：https://github.com/yeahdongcn-mk2/playground/actions/runs/47486443040（`verify` success）
+- PR head sha：`9c65859933289210e39e1367485d8126f08299fe`
+- main run：https://github.com/yeahdongcn-mk2/playground/actions/runs/47488126732（`verify` success）
+- main head sha：`d63ea9cc2bdef10140c1c455535ab1ea69f45f6f`
+- 固定镜像：`mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
+- 命令：`npm run test:e2e`（即 `npm run build && playwright test`；工作流 `.github/workflows/ci.yml`，`CI=true`）
+- 套件结果：`249 passed`（含 `online-series.spec.ts` 的 1 个用例）
+
+## 原样摘录
+
+PR run 47486443040：
+
+2026-12-05T06:03:30.2004613Z   ✓   72 [chromium] › tests/e2e/online-series.spec.ts:312:3 › online Minesweeper best-of-three series › plays a deterministic 2:1 series across two browsers, reconnects mid-round and resets on rematch (3.9s)
+2026-12-05T06:07:43.1532475Z   249 passed (5.9m)
+
+main run 47488126732：
+
+2026-12-05T06:21:41.4720619Z   ✓   72 [chromium] › tests/e2e/online-series.spec.ts:312:3 › online Minesweeper best-of-three series › plays a deterministic 2:1 series across two browsers, reconnects mid-round and resets on rematch (2.6s)
+2026-12-05T06:24:49.4823669Z   249 passed (4.4m)

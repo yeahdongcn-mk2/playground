@@ -1,10 +1,11 @@
 # #555 证据索引：系列比分 UI 与双浏览器 e2e
 
 本目录是 Issue #555「把三局两胜写进 README 与设计文档，并跑通计数与证据」的证据索引。
-这里只登记仓库里真实存在、可复核的内容；**系列比分 UI 已随 #640 合入 main，双浏览器
-系列赛 e2e 已随 #579 t0（PR #607）补上，但它们的 Before/After 截图与 e2e 运行输出
-仍未归档**。本目录只有这份 README，不含截图或 e2e 日志；剩余缺口由 #579 的 t2 跟踪，
-补齐后再追加真实产物，不得新建或伪造。
+这里只登记仓库里真实存在、可复核的内容：系列比分 UI 已随 #640 合入 main，双浏览器
+系列赛 e2e 已随 #579 t0（PR #607）补上；同场景的 Before/After 截图归档在
+[`evidence/plan-579-series-ui/`](../plan-579-series-ui/README.md)，双浏览器 e2e 的运行
+输出归档为 [`e2e-online-series.log`](e2e-online-series.log)。本索引只链接这些真实产物，
+不重新生成，也不手写或改写截图与运行结果。
 
 ## 已有证据：契约与单测
 
@@ -33,8 +34,41 @@ round 1 由 host 先手、之后每局轮换，先到 2 胜结束，最多打满
   `series-score`、`series-round` 与 `series-status`，并调用 `series.ts` 的展示函数；
 - 设计文档同步了系列比分的展示规则。
 
-本索引仍**缺失**系列比分的 Before/After 截图：没有同视口、同主题的基线可链接，
-也不拿其他 UI 的截图冒充。
+该 UI 的 Before/After 视觉证据见下节。
+
+## Before/After：系列比分 UI 截图
+
+[`evidence/plan-579-series-ui/`](../plan-579-series-ui/README.md) 保存 16 张同场景
+Before/After PNG：Before 为任务基线 `dd80f3e7`，After 为产品提交 `beb1470e`；桌面
+1440×1000（DPR 1）与移动 390×844（DPR 2），深色主题、`reducedMotion`。对比口径、
+状态构造、采集环境与逐图 sha256 见该目录 README 与
+[`capture-report.json`](../plan-579-series-ui/capture-report.json)。
+
+Before 基线 `dd80f3e7`（8 张）：
+
+| 文件 | 场景 | 视口 / DPR |
+| --- | --- | --- |
+| [`before-playing-1-0-desktop.png`](../plan-579-series-ui/before-playing-1-0-desktop.png) | 进行中 1:0 | 1440×1000 / 1 |
+| [`before-playing-1-1-desktop.png`](../plan-579-series-ui/before-playing-1-1-desktop.png) | 进行中 1:1 | 1440×1000 / 1 |
+| [`before-finished-2-1-desktop.png`](../plan-579-series-ui/before-finished-2-1-desktop.png) | 结算 2:1 决胜 | 1440×1000 / 1 |
+| [`before-finished-1-0-pending-desktop.png`](../plan-579-series-ui/before-finished-1-0-pending-desktop.png) | 结算 1:0 + rematch 等待态 | 1440×1000 / 1 |
+| [`before-playing-1-0-mobile.png`](../plan-579-series-ui/before-playing-1-0-mobile.png) | 进行中 1:0 | 390×844 / 2 |
+| [`before-playing-1-1-mobile.png`](../plan-579-series-ui/before-playing-1-1-mobile.png) | 进行中 1:1 | 390×844 / 2 |
+| [`before-finished-2-1-mobile.png`](../plan-579-series-ui/before-finished-2-1-mobile.png) | 结算 2:1 决胜 | 390×844 / 2 |
+| [`before-finished-1-0-pending-mobile.png`](../plan-579-series-ui/before-finished-1-0-pending-mobile.png) | 结算 1:0 + rematch 等待态 | 390×844 / 2 |
+
+After 产品提交 `beb1470e`（8 张）：
+
+| 文件 | 场景 | 视口 / DPR |
+| --- | --- | --- |
+| [`after-playing-1-0-desktop.png`](../plan-579-series-ui/after-playing-1-0-desktop.png) | 进行中 1:0 | 1440×1000 / 1 |
+| [`after-playing-1-1-desktop.png`](../plan-579-series-ui/after-playing-1-1-desktop.png) | 进行中 1:1 | 1440×1000 / 1 |
+| [`after-finished-2-1-desktop.png`](../plan-579-series-ui/after-finished-2-1-desktop.png) | 结算 2:1 决胜 | 1440×1000 / 1 |
+| [`after-finished-1-0-pending-desktop.png`](../plan-579-series-ui/after-finished-1-0-pending-desktop.png) | 结算 1:0 + rematch 等待态 | 1440×1000 / 1 |
+| [`after-playing-1-0-mobile.png`](../plan-579-series-ui/after-playing-1-0-mobile.png) | 进行中 1:0 | 390×844 / 2 |
+| [`after-playing-1-1-mobile.png`](../plan-579-series-ui/after-playing-1-1-mobile.png) | 进行中 1:1 | 390×844 / 2 |
+| [`after-finished-2-1-mobile.png`](../plan-579-series-ui/after-finished-2-1-mobile.png) | 结算 2:1 决胜 | 390×844 / 2 |
+| [`after-finished-1-0-pending-mobile.png`](../plan-579-series-ui/after-finished-1-0-pending-mobile.png) | 结算 1:0 + rematch 等待态 | 390×844 / 2 |
 
 ## 已交付：双浏览器系列赛 e2e（#554）
 
@@ -47,13 +81,12 @@ round 1 由 host 先手、之后每局轮换，先到 2 胜结束，最多打满
 - 第 2 局 guest `page.reload()` 后经 `reconnectSeat` 恢复比分、局次与先手并继续；
 - 2:1 后 `rematch` 重置为 0:0，且不再出现第 4 局。
 
-本索引仍**缺失**该 spec 的 e2e 运行输出（日志或截图）：补齐前不伪造运行结果。
-
-## 缺口归属
-
-以上两项缺失（系列比分 UI 的 Before/After 截图、双浏览器 e2e 的运行输出）由 #579 的
-t2 跟踪。等 t2 补齐真实产物后，再在本索引追加图片、输出与对应提交，同时更新
-`tests/unit/evidence-plan-555.test.ts` 里对缺失状态的断言。
+真实运行输出归档为 [`e2e-online-series.log`](e2e-online-series.log)：PR #607 head
+`9c658599` 的 run
+[47486443040](https://github.com/yeahdongcn-mk2/playground/actions/runs/47486443040)
+与 main `d63ea9cc` 的 run
+[47488126732](https://github.com/yeahdongcn-mk2/playground/actions/runs/47488126732)
+均为 `verify` success；日志含固定镜像、命令以及 `online-series.spec.ts` 的通过行。
 
 ## 已交付的房间表单证据不是系列比分 UI
 
@@ -69,16 +102,19 @@ t2 跟踪。等 t2 补齐真实产物后，再在本索引追加图片、输出�
 rg -n "series-score|series-round|series-status" \
   src/games/minesweeper/online/client/room-view.ts
 test -f tests/e2e/online-series.spec.ts
+test -f evidence/plan-555/e2e-online-series.log
+npx vitest run tests/unit/evidence-plan-555.test.ts
 npx vitest run tests/unit/online-series-contracts.test.ts tests/unit/online-room-series-state.test.ts
-npx playwright test tests/e2e/online-series.spec.ts
 ```
 
-前两条用于确认系列比分 UI 与双浏览器 spec 已交付：第一条应命中三个 testid，第二条应
-通过。若其中任一条失败，说明对应交付回退了，应先修复而不是声称证据存在。后两条分别
-复核契约单测与双浏览器系列赛 e2e。
+前三条确认系列比分 UI、双浏览器 spec 与归档日志都在仓库里。第四条校验本索引的
+相对链接、16 张 PNG 的字节签名与 `capture-report.json` 的对应关系，以及 e2e 日志
+记录的真实 run URL、head sha 与 `online-series.spec.ts` 通过行。最后一条复核契约单测。
+若要重跑双浏览器系列赛 e2e，使用 `npx playwright test tests/e2e/online-series.spec.ts`
+（先构建预览站点与房间服务，见 `playwright.config.ts`）。
 
 ## 声明边界
 
-本索引只声明契约、单测与已合入的 UI 和 e2e 代码；它不声称联机扫雷或系列比分 UI
-已经发布、已经过真人试玩或公网可访问，也不声称双浏览器系列赛已有归档的 Before/After
-截图或 e2e 运行输出。
+本索引只声明契约、单测与已合入的 UI 和 e2e 代码，并登记真实归档的 Before/After
+截图与 e2e 运行输出；它不声称联机扫雷或系列比分 UI 已经发布、已经过真人试玩或
+公网可访问。
