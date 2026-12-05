@@ -69,6 +69,25 @@ function sameNumbers(left: readonly number[], right: readonly number[]): boolean
   );
 }
 
+/**
+ * True when a number array has no holes.
+ *
+ * `validateReportCard` checks supporting numbers with `Array.prototype.some`,
+ * which skips holes, and `normalizeReportCard` keeps them, so a sparse array
+ * such as `[1, , 3]` would otherwise pass validation. `JSON.stringify` would
+ * then persist `[1,null,3]`, which the next read rejects and clears — wiping
+ * every previously saved record. Rejecting the card here keeps one odd input
+ * from destroying the table.
+ */
+function hasDenseNumbers(values: readonly number[]): boolean {
+  for (let index = 0; index < values.length; index += 1) {
+    if (!Object.hasOwn(values, index)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** True when both cards describe the same round with the same summary values. */
 function sameCard(left: ReportCard, right: ReportCard): boolean {
   return (
@@ -172,6 +191,9 @@ export class ReportHistory {
     }
 
     const normalized = normalizeReportCard(card);
+    if (!hasDenseNumbers(normalized.secondaryNumbers)) {
+      return;
+    }
     const entries = this.read();
     if (entries.some((entry) => sameCard(entry.card, normalized))) {
       return;

@@ -219,6 +219,45 @@ describe('ReportHistory append and list', () => {
     expect(history.list()).toHaveLength(1);
   });
 
+  it('rejects a card with a sparse number array instead of poisoning the table', () => {
+    const { store, history } = createHistory();
+    history.append(card(), NOW);
+
+    const sparse: number[] = [];
+    sparse.length = 3;
+    sparse[0] = 1;
+    sparse[2] = 2;
+    expect(() =>
+      history.append(card({ secondaryNumbers: sparse }), NOW + 1_000),
+    ).not.toThrow();
+
+    // The odd card is ignored and the existing record still decodes; without
+    // the dense-array guard the write would persist `[1,null,2]` and the next
+    // read would clear the whole key.
+    expect(history.list()).toEqual([{ card: card(), at: NOW }]);
+    const reloaded = new ReportHistory(new StorageService(store, NAMESPACE));
+    expect(reloaded.list()).toEqual([{ card: card(), at: NOW }]);
+  });
+
+  it('returns copies so a caller cannot rewrite stored history', () => {
+    const { history } = createHistory();
+    history.append(card(), NOW);
+
+    const first = history.list();
+    const mutable = first[0] as unknown as {
+      at: number;
+      card: { primaryNumber: number };
+    };
+    mutable.at = 0;
+    mutable.card.primaryNumber = 99;
+    first.length = 0;
+
+    const second = history.list();
+    expect(second).toHaveLength(1);
+    expect(second[0]?.at).toBe(NOW);
+    expect(second[0]?.card.primaryNumber).toBe(12);
+  });
+
   it('stores one versioned key and survives a new instance', () => {
     const { store, history } = createHistory();
 
@@ -340,6 +379,21 @@ describe('ReportHistory recovery', () => {
     }
   });
 
+  it('falls back for a stored time that JSON parses to Infinity', () => {
+    const { store, history } = createHistory();
+    // JSON has no Infinity literal, but a huge exponent parses to `Infinity`,
+    // which exercises the finite-number branch that a JSON.stringify fixture
+    // would silently turn into `null`.
+    const payload = JSON.stringify({
+      version: REPORT_HISTORY_VERSION,
+      entries: [{ at: 0, card: card() }],
+    }).replace('"at":0', '"at":1e400');
+    store.setItem(KEY, payload);
+
+    expect(history.list()).toEqual([]);
+    expect(store.values.has(KEY)).toBe(false);
+  });
+
   it('clear removes only its own key', () => {
     const { store, history } = createHistory();
     store.setItem(`${NAMESPACE}:snake.lastPlayed`, '123');
@@ -366,6 +420,44 @@ describe('ReportHistory recovery', () => {
     expect(history.list()).toEqual([]);
     expect(() => history.append(card(), NOW)).not.toThrow();
     expect(() => history.clear()).not.toThrow();
+  });
+
+  it('keeps reads working when only writes throw', () => {
+    const store = new MemoryStore();
+    store.setItem(
+      KEY,
+      JSON.stringify({
+        version: REPORT_HISTORY_VERSION,
+        entries: [storedEntry(NOW)],
+      }),
+    );
+    const readOnly: KeyValueStore = {
+      getItem: (key) => store.getItem(key),
+      setItem: () => {
+        throw new Error('quota exceeded');
+      },
+      removeItem: (key) => store.removeItem(key),
+    };
+    const history = new ReportHistory(new StorageService(readOnly, NAMESPACE));
+
+    expect(history.list()).toHaveLength(1);
+    expect(() =>
+      history.append(card({ primaryNumber: 13 }), NOW + 1_000),
+    ).not.toThrow();
+    expect(history.list()).toHaveLength(1);
+  });
+
+  it('never throws when corrupt-data cleanup cannot remove the key', () => {
+    const store: KeyValueStore = {
+      getItem: () => '{not json',
+      setItem: () => {},
+      removeItem: () => {
+        throw new Error('denied');
+      },
+    };
+    const history = new ReportHistory(new StorageService(store, NAMESPACE));
+
+    expect(history.list()).toEqual([]);
   });
 });
 
