@@ -19,6 +19,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
+import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { TETROMINO_COLORS } from './palette';
 import type { TetrisAction, TetrisScene } from './scene';
@@ -292,22 +293,25 @@ export async function mountTetris(
   }
 
   /**
-   * Build this round's summary and save action exactly once. The settlement
-   * time is read here, on the first `gameover` sync, so later syncs of the same
-   * round cannot change the label or append a second button.
+   * Build this round's summary, save action and one report-history record
+   * exactly once. The settlement time is read here, on the first `gameover`
+   * sync, so later syncs of the same round cannot change the label or append a
+   * second button or record.
    */
   function ensureSaveAction(): void {
     if (saveAction !== null) {
       return;
     }
+    const settledAt = new Date();
     const summary = toReportSummary(
       'tetris',
       engine.state,
-      formatReportTimeLabel(new Date()),
+      formatReportTimeLabel(settledAt),
     );
     const action = createReportSaveAction(summary, { announcer });
     overlayActions.append(action.element);
     saveAction = action;
+    recordReportCard(summary, services.storage, settledAt.getTime());
   }
 
   function sync(result?: StepResult): void {

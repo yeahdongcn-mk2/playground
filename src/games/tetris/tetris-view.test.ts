@@ -4,6 +4,10 @@ import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { exportReportCardPng } from '../../share/report-card-renderer';
+import {
+  createReportHistory,
+  type ReportHistoryEntry,
+} from '../../share/report-history';
 import { formatReportTimeLabel } from '../report-save-action';
 import { toReportSummary } from '../report-summary';
 import { mountTetris } from './tetris-view';
@@ -82,29 +86,38 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
-function createServices(): GameServices {
-  const storage = new StorageService(new MemoryStore());
+function createServices(store: MemoryStore): GameServices {
+  const storage = new StorageService(store);
   return { storage, audio: new AudioService(storage), reduceMotion: true };
 }
 
 interface MountedView {
   readonly root: HTMLElement;
   readonly handle: GameHandle;
+  readonly store: MemoryStore;
 }
 
 let mounted: MountedView | null = null;
 
-async function mountView(hash: string): Promise<MountedView> {
+async function mountView(
+  hash: string,
+  store = new MemoryStore(),
+): Promise<MountedView> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
   const handle = await mountTetris(
     root,
-    createServices(),
+    createServices(store),
     new AbortController().signal,
   );
-  mounted = { root, handle };
+  mounted = { root, handle, store };
   return mounted;
+}
+
+/** Read the report history the view wrote, through a fresh instance. */
+function history(view: MountedView): ReportHistoryEntry[] {
+  return createReportHistory(new StorageService(view.store)).list();
 }
 
 function saveButtons(root: HTMLElement): HTMLElement[] {
@@ -322,5 +335,56 @@ describe('tetris report save action', () => {
     )!;
     expect(primary.textContent?.trim()).toBe('再来一局');
     expect(document.activeElement).toBe(primary);
+  });
+});
+
+describe('tetris automatic report history', () => {
+  it('appends exactly one gameover record at the settlement time', async () => {
+    const settledAt = new Date(2026, 11, 4, 10, 9, 0);
+    vi.setSystemTime(settledAt);
+    const view = await mountView(fullBoardHash());
+
+    const entries = history(view);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: 'tetris',
+      result: 'lost',
+      primaryNumber: 0,
+      timeLabel: '2026-12-04 10:09',
+    });
+    expect(entries[0]?.at).toBe(settledAt.getTime());
+  });
+
+  it('does not append when the same settlement syncs again', async () => {
+    const view = await mountView(fullBoardHash());
+    expect(history(view)).toHaveLength(1);
+
+    vi.setSystemTime(new Date('2026-12-04T02:29:00.000Z'));
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+
+    const entries = history(view);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.at).toBe(
+      new Date('2026-12-04T02:09:00.000Z').getTime(),
+    );
+  });
+
+  it('does not append on restart before the next finished round', async () => {
+    const view = await mountView(READY_HASH);
+    playUntilGameOver(view);
+    expect(history(view)).toHaveLength(1);
+
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+
+    const game = view.root.querySelector<HTMLElement>(
+      '[data-testid="tetris-game"]',
+    )!;
+    expect(game.dataset.status).toBe('running');
+    expect(history(view)).toHaveLength(1);
   });
 });
