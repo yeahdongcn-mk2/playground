@@ -94,6 +94,13 @@ describe('README 保存战报与只读深链文档', () => {
       `${REPORT_CARD_WIDTH}×${REPORT_CARD_HEIGHT}`,
     );
     expect(reportSection).toContain('PNG');
+
+    // #710 收紧计数守卫后，320×640 段应点名「五款共享保存游戏」，
+    // 不能再退回不指名数量的「上述共享保存游戏」。
+    expect(reportSection).toContain('五款共享保存游戏');
+    expect(reportSection).not.toContain('上述共享保存游戏');
+    // 旧页脚计数「五款游戏已上线」不能回到 README 的战报小节。
+    expect(reportSection).not.toContain('五款游戏已上线');
   });
 
   it('documents the read-only deep link and the unusable-link state', () => {
