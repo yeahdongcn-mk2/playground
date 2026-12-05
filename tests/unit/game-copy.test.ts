@@ -21,6 +21,14 @@ const shippedTitles = shippedGames.map((game) => game.meta.title);
 const shippedCount = CHINESE_DIGITS[shippedGames.length] ?? '?';
 const countLabel = `${shippedCount}款`;
 
+/**
+ * Retired copy that names an exact number of complete games. The shared save
+ * report copy legitimately counts the five games that share the save action, so
+ * the guards match the old count wording instead of the bare number.
+ */
+const STALE_FOUR_GAME_COUNT = /四款(?:完整)?游戏/;
+const STALE_FIVE_GAME_COUNT = /五款(?:完整)?游戏/;
+
 /** The English name package.json lists for a game; 2048 keeps its numeral title. */
 function packageName(game: (typeof games)[number]): string {
   return game.meta.id === '2048' ? '2048' : game.meta.englishTitle;
@@ -115,7 +123,8 @@ describe('current game copy', () => {
     expect(description).toContain('扫雷');
     expect(description).toContain('镇煞');
     // The retired four-game copy must not come back in the static document.
-    expect(INDEX).not.toMatch(/四款游戏|贪食蛇、俄罗斯方块、2048、打砖块与空白画布/);
+    expect(INDEX).not.toMatch(STALE_FOUR_GAME_COUNT);
+    expect(INDEX).not.toContain('贪食蛇、俄罗斯方块、2048、打砖块与空白画布');
   });
 
   it('keeps the app shell footer and document title on the six games', () => {
@@ -144,15 +153,32 @@ describe('current game copy', () => {
       ['src/app/app.ts', APP],
       ['src/app/hub.ts', HUB],
     ] as const) {
-      expect(source, `${name} should not carry the old five-game count`).not.toContain('五款');
+      expect(source, `${name} should not carry the old five-game count`).not.toMatch(
+        STALE_FIVE_GAME_COUNT,
+      );
       // README's engine-split line legitimately says "其余四款使用 Phaser 场景",
       // so only reject a stale four-game count that names a number of games.
       expect(source, `${name} should not carry the old four-game count`).not.toMatch(
-        /四款(?:完整)?游戏/,
+        STALE_FOUR_GAME_COUNT,
       );
       expect(source, `${name} should not carry the old hub issue eyebrow`).not.toContain(
         'ISSUE #11',
       );
     }
+  });
+});
+
+describe('stale game-count guard', () => {
+  it('rejects retired four- and five-game counts but allows shared-save copy', () => {
+    for (const stale of ['五款游戏已上线', '五款完整游戏']) {
+      expect(stale).toMatch(STALE_FIVE_GAME_COUNT);
+    }
+    for (const stale of ['四款游戏已上线', '四款完整游戏']) {
+      expect(stale).toMatch(STALE_FOUR_GAME_COUNT);
+    }
+
+    const sharedSaveCopy = '贪食蛇、俄罗斯方块、2048、打砖块、扫雷五款共享保存游戏';
+    expect(sharedSaveCopy).not.toMatch(STALE_FIVE_GAME_COUNT);
+    expect(sharedSaveCopy).not.toMatch(STALE_FOUR_GAME_COUNT);
   });
 });
