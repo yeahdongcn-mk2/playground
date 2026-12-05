@@ -107,18 +107,24 @@ After（`beb1470e`，系列比分区块与新的 rematch 文案）：
 
 ## 采集环境
 
-- 2026-12-04 用新入口
+- 2026-12-05（UTC 2026-12-04T21:41）用新入口
   `npm run screenshots:container -- evidence/plan-579-series-ui/capture-series.mjs`
-  在固定容器内重采本目录 16 张 PNG 与 `capture-report.json`。入口接受仓库相对
-  的脚本路径，按脚本的 `--print-capture-targets` 声明注入
+  在固定容器内连续重采两次本目录 16 张 PNG 与 `capture-report.json`。入口接受
+  仓库相对的脚本路径，按脚本的 `--print-capture-targets` 声明注入
   `CAPTURE_TARGET=desktop,mobile` / `CAPTURE_TARGET_DPR=1,2` 与默认
   `PREVIEW_PORT=4195`，并把产物经挂载写回本目录；不依赖临时 `screenshots:*`
-  target。本次重采的 After 树为 `c498505c`（当前 main，包含已合入的系列比分
-  产品提交），Before 仍为任务基线 `dd80f3e7`。
-- 本次重采日志：`test-results/capture-container/evidence-plan-579-series-ui-capture-series.mjs-2026-12-04T14-05-34-038Z.log`
-  （未提交）。日志含两行
+  target。两次采集时 HEAD 为 `ee509906`（当前 main，含已合入的 #696 冻结时钟
+  提交），After 树即该提交，Before 仍为任务基线 `dd80f3e7`。
+- 本次连续两次重采日志（均未提交）：
+  `test-results/capture-container/evidence-plan-579-series-ui-capture-series.mjs-2026-12-04T21-41-03-125Z.log`
+  与
+  `test-results/capture-container/evidence-plan-579-series-ui-capture-series.mjs-2026-12-04T21-41-27-131Z.log`。
+  两份日志各含两行
   `capture-env: source=container target=desktop dpr=1 ...` /
   `... target=mobile dpr=2 ...` 与 pinned 镜像 digest。
+- 两次采集的 16 张 PNG 与 `capture-report.json` 的 sha256 逐文件一致，也与已提交
+  字节 16/16 一致；`capture-report.json` 的 sha256 为
+  `5437d4cc80aaeb80a49dba7ea09688a8ba47b4cfbd92e20329dd941164a3de8b`。
 - 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`），Playwright `1.64.1`，Chromium `156.0.8078.80`，Node `26.13.0`。
 - 字体：`fonts-freefont-ttf` / `fonts-ipafont-gothic` / `fonts-liberation` /
@@ -130,17 +136,21 @@ After（`beb1470e`，系列比分区块与新的 rematch 文案）：
 
 ### 本次重采与已提交 PNG 的逐字节差异
 
-16 张 PNG 中 15 张与已提交字节一致；`after-playing-1-1-desktop.png` 不一致：
-已提交 `9414266690ef38493f14ba8c325c472f372b657bdb8272054ebdab857751f589`
-（500835 字节），本次重采
-`6d4d39363f2b374aefd9053673ed62f6ba926d597e47e8c38843aa4a33c8cf36`
-（500631 字节）。像素差仅落在进行中 HUD 的两个倒计时数值：`turn-countdown`
-的 x 529–551 与 `match-countdown` 的 x 964–1013，y 512–526，共 669 像素；
-系列比分区块、棋盘与其余画面一致。原因是证据页把 `snapshot.deadlineAt` /
-`matchDeadlineAt` 设为页面加载时的 `Date.now()` 加固定时长，倒计时按墙钟刷新，
-两次采集的秒级相位不同。历史证据不应为凑哈希重写，因此恢复已提交字节，上表
-哈希与 `capture-report.json` 保持原值；本次重采证明入口与固定环境可复现其余
-15 张。
+连续两次重采（同一 pinned 镜像、同一固定容器入口）得到的 16 张 PNG 与
+`capture-report.json` 逐字节一致，也与已提交字节 16/16 一致。这不是墙钟相位的
+偶然命中，而是证据页把时钟固定住了：
+
+- `harness.ts` 在生成 `snapshot.deadlineAt` / `matchDeadlineAt`
+  （`NOW + 30s` / `NOW + 600s`）之前，以及调用生产 `mountOnlineRoom` 之前，
+  就把全局 `Date.now` 冻结到 `1_700_000_000_000`（`const NOW = FROZEN_NOW`）。
+  进行中 HUD 的 `turn-countdown` / `match-countdown` 因此恒为 `0:30` / `10:00`。
+- `capture-series.mjs` 在写每张 playing PNG 之前断言这两个文本值，任一不满足就
+  拒绝出图；finished 场景没有倒计时，不参与该断言。
+- 因此桌面 1440×1000 DPR 1 与移动端 390×844 DPR 2 共 16 张 playing/finished
+  截图都能逐字节复现，包括移动端 4 张 playing 图
+  （`before-playing-1-0-mobile.png`、`before-playing-1-1-mobile.png`、
+  `after-playing-1-0-mobile.png`、`after-playing-1-1-mobile.png`；覆盖上一轮
+  评论指出的移动端 playing 截图）。上表两张各 8 行的 sha256 保持不变。
 
 ## 复现
 

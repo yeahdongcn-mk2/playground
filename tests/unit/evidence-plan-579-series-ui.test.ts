@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,9 +16,18 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_SCRIPT = 'evidence/plan-579-series-ui/capture-series.mjs';
-const README_PATH = join(ROOT, 'evidence', 'plan-579-series-ui', 'README.md');
+const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-579-series-ui');
+const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const README = readFileSync(README_PATH, 'utf8');
+const CAPTURE_REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPTS = readPackageScripts({ packagePath: join(ROOT, 'package.json') });
+
+/**
+ * One screenshot hash row from the README tables:
+ * `| `file.png` | state | viewport | DPR | `sha256` |`.
+ */
+const HASH_ROW_LINE = /^\|\s*`([^`]+\.png)`\s*\|.*\|\s*`([0-9a-f]{64})`\s*\|\s*$/;
+const HASH_ROWS = new RegExp(HASH_ROW_LINE.source, 'gm');
 
 // The entry resolves the declaration by spawning the real evidence script,
 // which imports Playwright and can exceed Vitest's default 5s timeout.
@@ -59,6 +69,50 @@ function mentionsPackageJsonCaptureTarget(text: string): boolean {
         (target) => target.toLowerCase() !== 'screenshots:container',
       );
     });
+}
+
+/** The screenshot file → sha256 pairs listed in the README tables. */
+function parseReadmeHashes(readme: string): Map<string, string> {
+  const hashes = new Map<string, string>();
+  for (const match of readme.matchAll(HASH_ROWS)) {
+    const file = match[1];
+    const hash = match[2];
+    if (file === undefined || hash === undefined) {
+      continue;
+    }
+    if (hashes.has(file)) {
+      throw new Error(`README repeats the screenshot hash row: ${file}`);
+    }
+    hashes.set(file, hash);
+  }
+  return hashes;
+}
+
+function sha256(filePath: string): string {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+/** The committed PNG bytes in the evidence directory, keyed by file name. */
+function committedPngHashes(): Map<string, string> {
+  const pngs = readdirSync(EVIDENCE_DIR).filter((name) => name.endsWith('.png'));
+  return new Map(pngs.map((name) => [name, sha256(join(EVIDENCE_DIR, name))]));
+}
+
+/**
+ * The README hash tables must cover exactly the committed PNGs and every listed
+ * sha256 must match the actual bytes. Parsing and comparison are separate so a
+ * tampered table copy can be pushed through the same guard.
+ */
+function assertReadmeHashesMatch(
+  readme: string,
+  actualHashes: ReadonlyMap<string, string>,
+): void {
+  const listed = parseReadmeHashes(readme);
+  expect(listed.size, 'README must list 16 screenshot hashes').toBe(16);
+  expect([...listed.keys()].sort()).toEqual([...actualHashes.keys()].sort());
+  for (const [file, hash] of listed) {
+    expect(hash, `README sha256 for ${file}`).toBe(actualHashes.get(file));
+  }
 }
 
 describe('evidence/plan-579-series-ui container capture target', () => {
@@ -131,19 +185,6 @@ describe('evidence/plan-579-series-ui README uses the container entry', () => {
     expect(environment).toContain('capture-env: source=container');
   });
 
-  it('records the one differing file and its wall-clock cause instead of rewriting history', () => {
-    const environment = section('## 采集环境');
-
-    expect(environment).toContain('after-playing-1-1-desktop.png');
-    expect(environment).toContain(
-      '9414266690ef38493f14ba8c325c472f372b657bdb8272054ebdab857751f589',
-    );
-    expect(environment).toContain(
-      '6d4d39363f2b374aefd9053673ed62f6ba926d597e47e8c38843aa4a33c8cf36',
-    );
-    expect(environment).toContain('Date.now()');
-  });
-
   it('no longer instructs adding a package.json capture target', () => {
     expect(mentionsPackageJsonCaptureTarget(README)).toBe(false);
     expect(README).not.toContain('screenshots:plan-579-series');
@@ -194,5 +235,79 @@ describe('evidence/plan-579-series-ui README uses the container entry', () => {
     ] as const) {
       expect(mentionsPackageJsonCaptureTarget(text), label).toBe(expected);
     }
+  });
+});
+
+describe('evidence/plan-579-series-ui README hash tables', () => {
+  it('lists the sha256 of all 16 committed PNGs and matches the capture report rows', () => {
+    const actualHashes = committedPngHashes();
+    expect(actualHashes.size).toBe(16);
+
+    const report = JSON.parse(readFileSync(CAPTURE_REPORT_PATH, 'utf8')) as {
+      rows: Array<{ file: string }>;
+    };
+    expect(report.rows.map((row) => row.file).sort()).toEqual(
+      [...actualHashes.keys()].sort(),
+    );
+
+    assertReadmeHashesMatch(README, actualHashes);
+    // The report is recaptured with the PNGs, so pin its bytes too.
+    expect(README).toContain(sha256(CAPTURE_REPORT_PATH));
+  });
+
+  it('fails when a README hash row is tampered with or dropped', () => {
+    const actualHashes = committedPngHashes();
+
+    const tamperedHash = README.replace(
+      /`([0-9a-f]{64})`/,
+      `\`${'0'.repeat(64)}\``,
+    );
+    expect(tamperedHash).not.toBe(README);
+    expect(() => assertReadmeHashesMatch(tamperedHash, actualHashes)).toThrow();
+
+    const lines = README.split('\n');
+    const firstRow = lines.findIndex((line) => HASH_ROW_LINE.test(line));
+    expect(firstRow).toBeGreaterThan(-1);
+    lines.splice(firstRow, 1);
+    expect(() => assertReadmeHashesMatch(lines.join('\n'), actualHashes)).toThrow();
+  });
+});
+
+describe('evidence/plan-579-series-ui README records deterministic recapture', () => {
+  it('documents the frozen clock, 0:30 / 10:00 and two identical recaptures', () => {
+    const determinism = section('### 本次重采与已提交 PNG 的逐字节差异');
+
+    expect(determinism).toContain('1_700_000_000_000');
+    expect(determinism).toContain('Date.now');
+    expect(determinism).toContain('mountOnlineRoom');
+    expect(determinism).toContain('deadlineAt');
+    expect(determinism).toContain('matchDeadlineAt');
+    expect(determinism).toContain('0:30');
+    expect(determinism).toContain('10:00');
+    expect(determinism).toContain('1440×1000');
+    expect(determinism).toContain('390×844');
+    expect(determinism).toContain('16 张');
+    expect(determinism).toContain('连续两次');
+    expect(determinism).toContain('逐字节一致');
+
+    // The retired wall-clock conclusions must not come back.
+    expect(README).not.toContain('16 张 PNG 中 15 张与已提交字节一致');
+    expect(README).not.toContain('本次重采证明入口与固定环境可复现其余 15 张');
+    expect(README).not.toContain(
+      '6d4d39363f2b374aefd9053673ed62f6ba926d597e47e8c38843aa4a33c8cf36',
+    );
+  });
+
+  it('records the recapture date, HEAD and the two container logs', () => {
+    const environment = section('## 采集环境');
+
+    expect(environment).toContain('2026-12-05');
+    expect(environment).toContain('ee509906');
+
+    const logs =
+      environment.match(
+        /test-results\/capture-container\/evidence-plan-579-series-ui-capture-series\.mjs-[^`\s]+\.log/g,
+      ) ?? [];
+    expect(new Set(logs).size, 'two distinct recapture logs').toBe(2);
   });
 });
