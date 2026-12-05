@@ -1,6 +1,9 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices } from '../../core/game';
+import { formatReportTimeLabel } from '../../share/report-time';
+import { recordReportCard } from '../report-record';
+import { toReportSummary } from '../report-summary';
 import {
   FIXED_STEP_MS,
   MAX_HITS,
@@ -388,8 +391,20 @@ export function mountZhenSha(
       overlay.hidden = false;
       if (settlement === null) {
         // One stamp per duel: the model freezes this snapshot and the whole
-        // event list, and the seal canvas is drawn exactly once.
+        // event list, the seal canvas is drawn exactly once and the same
+        // settlement time labels and timestamps this duel's one history
+        // record.
         settlement = createSettlement(state, duelEvents);
+        const settledAt = new Date();
+        recordReportCard(
+          toReportSummary(
+            'zhen-sha',
+            { settlement, status: state.status },
+            formatReportTimeLabel(settledAt),
+          ),
+          services.storage,
+          settledAt.getTime(),
+        );
         stampSeal(settlement);
         showSettlement(settlement);
       }
