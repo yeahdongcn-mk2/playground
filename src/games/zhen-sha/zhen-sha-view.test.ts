@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService, type SoundEvent } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import {
+  createReportHistory,
+  type ReportHistoryEntry,
+} from '../../share/report-history';
 import { findGame } from '../registry';
 import {
   FIRST_TELEGRAPH_TICKS,
@@ -407,9 +411,12 @@ function debugApi(): ZhenShaDebugApiWithSettlement | undefined {
 }
 
 /** Mount with the `?debug=1` hash route, which pauses the frame loop. */
-function mountDebugView(signal: AbortSignal = new AbortController().signal): MountedView {
+function mountDebugView(
+  signal: AbortSignal = new AbortController().signal,
+  services: GameServices = createServices(),
+): MountedView {
   window.location.hash = '#/games/zhen-sha?debug=1';
-  return mountView(signal);
+  return mountView(signal, services);
 }
 
 /**
@@ -2038,5 +2045,80 @@ describe('audio wiring', () => {
 
     const events = play.mock.calls.map(([event]) => event as SoundEvent);
     expect(events).toContain('blip');
+  });
+});
+
+describe('zhen-sha automatic report history', () => {
+  function reportEntries(services: TestServices): ReportHistoryEntry[] {
+    return createReportHistory(services.storage).list();
+  }
+
+  it('appends exactly one won record with the perfect count', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+      const services = createServices();
+      mountDebugView(undefined, services);
+      const api = debugApi();
+      if (api === undefined) {
+        throw new Error('the debug seam should be installed');
+      }
+
+      playWin(api);
+
+      const entries = reportEntries(services);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.card).toMatchObject({
+        gameId: 'zhen-sha',
+        result: 'won',
+        primaryNumber: 3,
+        timeLabel: '2026-12-04 08:05',
+      });
+      expect(entries[0]?.at).toBe(
+        new Date(2026, 11, 4, 8, 5, 30).getTime(),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('appends one lost record and never appends on later steps or restart', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+      const services = createServices();
+      mountDebugView(undefined, services);
+      const api = debugApi();
+      if (api === undefined) {
+        throw new Error('the debug seam should be installed');
+      }
+
+      api.step(600);
+      expect(api.getState().status).toBe('lost');
+
+      const entries = reportEntries(services);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.card).toMatchObject({
+        gameId: 'zhen-sha',
+        result: 'lost',
+        primaryNumber: 0,
+      });
+
+      // Later frames reuse the frozen settlement instead of appending again.
+      // Advancing the clock catches a recreated settlement that same-minute
+      // content dedupe would otherwise hide.
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 25, 0));
+      api.step(12);
+      expect(reportEntries(services)).toHaveLength(1);
+
+      required<HTMLButtonElement>(
+        mounted!.root,
+        '[data-testid="overlay-restart"]',
+      ).click();
+      expect(api.getState().status).toBe('playing');
+      expect(reportEntries(services)).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

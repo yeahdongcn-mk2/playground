@@ -7,6 +7,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
+import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { resolveDebugSeed } from './debug';
 import {
@@ -428,22 +429,25 @@ export async function mount2048(
   }
 
   /**
-   * Build the report summary and the shared save action for the first sync
-   * that observes this run's game-over state. The settlement time is read here
-   * and nowhere else, so repeated syncs keep the same time label.
+   * Build the report summary, shared save action and one report-history record
+   * for the first sync that observes this run's game-over state. The
+   * settlement time is read here and nowhere else, so repeated syncs keep the
+   * same time label and cannot append a second record.
    */
   function ensureReportSaveAction(state: Game2048Snapshot): void {
     if (reportSaveAction !== null) {
       return;
     }
+    const settledAt = new Date();
     const summary = toReportSummary(
       '2048',
       state,
-      formatReportTimeLabel(new Date()),
+      formatReportTimeLabel(settledAt),
     );
     const action = createReportSaveAction(summary, { announcer });
     reportSaveAction = action;
     overlayActions.append(action.element);
+    recordReportCard(summary, services.storage, settledAt.getTime());
   }
 
   /** Remove the finished run's save action when leaving the game-over state. */

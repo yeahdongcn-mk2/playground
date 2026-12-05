@@ -5,6 +5,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
+import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { resolveDebugSeed } from './debug';
 import {
@@ -907,10 +908,11 @@ export async function mountMinesweeper(
   }
 
   /**
-   * Build the report summary and shared save action for the first sync that
-   * observes this game's finished state. The settlement time is read here and
-   * nowhere else, so repeated syncs keep the same label; a different outcome
-   * replaces the previous action.
+   * Build the report summary, shared save action and one report-history record
+   * for the first sync that observes this game's finished state. The
+   * settlement time is read here and nowhere else, so repeated syncs keep the
+   * same label and cannot append a second record; a different outcome replaces
+   * the previous action.
    */
   function ensureReportSaveAction(
     state: MinesweeperSnapshot,
@@ -920,15 +922,17 @@ export async function mountMinesweeper(
       return;
     }
     clearReportSaveAction();
+    const settledAt = new Date();
     const summary = toReportSummary(
       'minesweeper',
       state,
-      formatReportTimeLabel(new Date()),
+      formatReportTimeLabel(settledAt),
     );
     const action = createReportSaveAction(summary, { announcer });
     reportSaveAction = action;
     reportSaveStatus = status;
     overlayActions.append(action.element);
+    recordReportCard(summary, services.storage, settledAt.getTime());
   }
 
   /** Remove the finished game's save action so the next game starts fresh. */

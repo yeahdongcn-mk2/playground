@@ -6,6 +6,10 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { ReportCard } from '../../share/report-card';
+import {
+  createReportHistory,
+  type ReportHistoryEntry,
+} from '../../share/report-history';
 import type { SnakeEngine, SnakeSnapshot, StepResult } from './engine';
 import type { SnakeSceneCallbacks } from './scene';
 import { formatReportTimeLabel } from '../report-save-action';
@@ -206,6 +210,11 @@ function exportedCard(index: number): ReportCard {
     throw new Error(`Expected exported card #${index}`);
   }
   return card;
+}
+
+/** Read the report history the view wrote, through a fresh instance. */
+function history(): ReportHistoryEntry[] {
+  return createReportHistory(new StorageService(store)).list();
 }
 
 beforeEach(() => {
@@ -472,6 +481,64 @@ describe('snake terminal report save action', () => {
       timeLabel: formatReportTimeLabel(new Date(NOW)),
     });
     expect(announcerText(root)).toBe('战报已保存');
+
+    // A won round is a terminal state too, so it appends exactly one record.
+    const entries = history();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: 'snake',
+      result: 'won',
+      primaryNumber: 40,
+      timeLabel: formatReportTimeLabel(new Date(NOW)),
+    });
+    expect(entries[0]?.at).toBe(NOW);
+  });
+});
+
+describe('snake automatic report history', () => {
+  it('appends exactly one loss record at the settlement time', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const entries = history();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: 'snake',
+      result: 'lost',
+      primaryNumber: 0,
+      timeLabel: formatReportTimeLabel(new Date(NOW)),
+    });
+    expect(entries[0]?.at).toBe(NOW);
+  });
+
+  it('does not append when the finished round syncs again', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    expect(history()).toHaveLength(1);
+
+    // A later terminal sync (visibility change, duplicate step callback, ...)
+    // reuses the action and the settlement time, so no second record appears.
+    vi.setSystemTime(NOW + 60_000);
+    for (let repeat = 0; repeat < 3; repeat += 1) {
+      scene.callbacks.onStep('idle');
+    }
+    expect(history()).toHaveLength(1);
+    expect(history()[0]?.at).toBe(NOW);
+  });
+
+  it('does not append on restart before the next finished round', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    expect(history()).toHaveLength(1);
+
+    // "再来一局" starts a fresh round; restarting itself is not a settlement.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(history()).toHaveLength(1);
   });
 });
 

@@ -6,6 +6,10 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { ReportCard } from '../../share/report-card';
+import {
+  createReportHistory,
+  type ReportHistoryEntry,
+} from '../../share/report-history';
 import { mount2048 } from './view';
 
 /**
@@ -167,6 +171,14 @@ function overlays(root: HTMLElement): {
     throw new Error('Expected the 2048 overlay, title, primary and actions');
   }
   return { overlay, title, primary, actions };
+}
+
+/** Read the report history the view wrote, through a fresh instance. */
+function history(): ReportHistoryEntry[] {
+  if (mounted === null) {
+    throw new Error('the 2048 view should be mounted');
+  }
+  return createReportHistory(new StorageService(mounted.store)).list();
 }
 
 /** Press the first direction key and assert the deterministic game over. */
@@ -466,5 +478,59 @@ describe('2048 overlay action CSS contract', () => {
     expect(SHARED_SAVE_CSS).toMatch(
       /\.report-save-action__button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
     );
+  });
+});
+
+describe('2048 automatic report history', () => {
+  const SETTLEMENT_AT = new Date(2026, 11, 4, 8, 5, 30).getTime();
+
+  it('appends exactly one loss record at the settlement time', async () => {
+    const root = await mount(STUCK_BOARD);
+
+    finishStuckRun(root);
+
+    const entries = history();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: '2048',
+      result: 'lost',
+      primaryNumber: 4,
+      timeLabel: '2026-12-04 08:05',
+    });
+    expect(entries[0]?.at).toBe(SETTLEMENT_AT);
+  });
+
+  it('does not append when the same settlement syncs again', async () => {
+    // This board is already game over at mount; the next direction key starts
+    // the run and syncs the same finished state a second time.
+    await mount(DEAD_BOARD);
+    expect(history()).toHaveLength(1);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    press('ArrowLeft');
+
+    const entries = history();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.at).toBe(SETTLEMENT_AT);
+  });
+
+  it('does not append on restart before the next finished run', async () => {
+    const root = await mount(STUCK_BOARD);
+    finishStuckRun(root);
+    expect(history()).toHaveLength(1);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!restart) {
+      throw new Error('Expected the restart button');
+    }
+    restart.click();
+    expect(history()).toHaveLength(1);
+
+    // A genuinely new finished run appends its own record.
+    finishStuckRun(root);
+    expect(history()).toHaveLength(2);
   });
 });
