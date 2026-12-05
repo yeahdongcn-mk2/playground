@@ -1,9 +1,10 @@
 # #555 证据索引：系列比分 UI 与双浏览器 e2e
 
 本目录是 Issue #555「把三局两胜写进 README 与设计文档，并跑通计数与证据」的证据索引。
-这里只登记仓库里真实存在、可复核的内容；**系列比分 UI 的 Before/After 截图与双浏览器
-系列赛 e2e 输出目前都不存在，没有可链接的图片或测试输出**。本目录只有这份 README，
-不含截图或 e2e 日志；缺口由 #579 跟踪，补齐后再追加真实产物，不得新建或伪造。
+这里只登记仓库里真实存在、可复核的内容；**系列比分 UI 已随 #640 合入 main，双浏览器
+系列赛 e2e 已随 #579 t0（PR #607）补上，但它们的 Before/After 截图与 e2e 运行输出
+仍未归档**。本目录只有这份 README，不含截图或 e2e 日志；剩余缺口由 #579 的 t2 跟踪，
+补齐后再追加真实产物，不得新建或伪造。
 
 ## 已有证据：契约与单测
 
@@ -18,32 +19,40 @@ round 1 由 host 先手、之后每局轮换，先到 2 胜结束，最多打满
 - [`online-room-series-state.test.ts`](../../tests/unit/online-room-series-state.test.ts)
   覆盖逐局记分（1:0、1:1、2:1）、先手轮换、平局只记 history 不加分、先到 2 胜即决胜、
   满三局平局以 `winnerId: null` 结束与重置。
-- 客户端展示文案契约在 [`series.ts`](../../src/games/minesweeper/online/client/series.ts) 固定，
-  但它是纯展示函数，尚未接进房间视图。
+- 客户端展示文案契约在 [`series.ts`](../../src/games/minesweeper/online/client/series.ts)
+  固定，并已由 [`room-view.ts`](../../src/games/minesweeper/online/client/room-view.ts)
+  接进房间页的系列比分区块。
 
-这些单测证明的是契约与状态机，不是视觉证据。
+这些单测证明的是契约、状态机与展示接线，不是视觉证据。
 
-## 缺失：房间页系列比分 UI（#556）
+## 已交付：房间页系列比分 UI（#556）
 
-#556 的房间页系列比分 UI **未合入 main**，所以没有系列比分的 Before/After 截图可链接：
+#556 的房间页系列比分 UI 已随 #640 合入 main：
 
-- [`room-view.ts`](../../src/games/minesweeper/online/client/room-view.ts) 没有
-  `series-score`、`series-round` 或 `series-status` DOM；`series.ts` 的展示函数没有被
-  房间视图调用；
-- 设计文档也明确写着房间页接入尚缺、当前不显示系列比分；
-- 因此本索引不提供系列比分 Before/After 截图，也不拿其他 UI 的截图冒充。
+- [`room-view.ts`](../../src/games/minesweeper/online/client/room-view.ts) 渲染
+  `series-score`、`series-round` 与 `series-status`，并调用 `series.ts` 的展示函数；
+- 设计文档同步了系列比分的展示规则。
 
-## 缺失：双浏览器系列赛 e2e（#554）
+本索引仍**缺失**系列比分的 Before/After 截图：没有同视口、同主题的基线可链接，
+也不拿其他 UI 的截图冒充。
 
-#554 的双浏览器系列赛 e2e **未合入 main**，所以没有 e2e 输出可链接：
+## 已交付：双浏览器系列赛 e2e（#554）
 
-- `tests/e2e/online-series.spec.ts` 不存在，系列赛没有专属的双浏览器 e2e spec；
-- 因此本索引不提供 e2e 日志或截图，也不伪造运行结果。
+#554 的双浏览器系列赛 e2e 已由
+[`online-series.spec.ts`](../../tests/e2e/online-series.spec.ts) 补上（#579 t0，PR #607）：
+
+- 两个独立 browser context 完成建房、加入、双方就绪与 host 开局；
+- 用固定 e2e seed 预计算雷盘，确定性打完 host/guest/host 先手的三局；
+- 每局断言 `end.winnerId`、`room_state.series.wins` 与页面 `series-score` 一致；
+- 第 2 局 guest `page.reload()` 后经 `reconnectSeat` 恢复比分、局次与先手并继续；
+- 2:1 后 `rematch` 重置为 0:0，且不再出现第 4 局。
+
+本索引仍**缺失**该 spec 的 e2e 运行输出（日志或截图）：补齐前不伪造运行结果。
 
 ## 缺口归属
 
-以上两项缺失由 #579「联机系列赛交付链未闭合：房间页比分 UI 与双浏览器 e2e 没有合入 main」
-跟踪。等 #579 补齐并合入后，再在本索引追加真实截图、e2e 输出与对应提交，同时更新
+以上两项缺失（系列比分 UI 的 Before/After 截图、双浏览器 e2e 的运行输出）由 #579 的
+t2 跟踪。等 t2 补齐真实产物后，再在本索引追加图片、输出与对应提交，同时更新
 `tests/unit/evidence-plan-555.test.ts` 里对缺失状态的断言。
 
 ## 已交付的房间表单证据不是系列比分 UI
@@ -61,13 +70,15 @@ rg -n "series-score|series-round|series-status" \
   src/games/minesweeper/online/client/room-view.ts
 test -f tests/e2e/online-series.spec.ts
 npx vitest run tests/unit/online-series-contracts.test.ts tests/unit/online-room-series-state.test.ts
+npx playwright test tests/e2e/online-series.spec.ts
 ```
 
-前两条用于确认缺失仍然成立：第一条当前无输出，第二条失败。若它们已经能命中/通过，
-说明 #579 已补齐，应更新本索引与 `tests/unit/evidence-plan-555.test.ts`，不要保留过时的
-「缺失」声明。
+前两条用于确认系列比分 UI 与双浏览器 spec 已交付：第一条应命中三个 testid，第二条应
+通过。若其中任一条失败，说明对应交付回退了，应先修复而不是声称证据存在。后两条分别
+复核契约单测与双浏览器系列赛 e2e。
 
 ## 声明边界
 
-本索引只声明契约与单测覆盖、以及 UI 与 e2e 证据缺失；它不声称联机扫雷或系列比分 UI
-已经发布、已经过真人试玩或公网可访问，也不声称双浏览器系列赛已有运行输出。
+本索引只声明契约、单测与已合入的 UI 和 e2e 代码；它不声称联机扫雷或系列比分 UI
+已经发布、已经过真人试玩或公网可访问，也不声称双浏览器系列赛已有归档的 Before/After
+截图或 e2e 运行输出。
