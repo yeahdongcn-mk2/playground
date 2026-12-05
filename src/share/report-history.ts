@@ -160,7 +160,7 @@ function decodeEntries(raw: string): ReportHistoryEntry[] | null {
  *
  * Every method is safe when storage is missing, full or throwing: reads fall
  * back to an empty list and writes are skipped, so a finished game never breaks
- * because the nickname ledger cannot be saved.
+ * because its local storage cannot be saved.
  */
 export class ReportHistory {
   private readonly storage: StorageService;
@@ -177,10 +177,12 @@ export class ReportHistory {
    *
    * `at` is the caller-injected save time. When it is omitted, the clock passed
    * to the constructor supplies it; without either the call is a no-op rather
-   * than consulting a global clock. The same card content appended again is
-   * ignored even when the injected time differs, so re-rendering a result or
-   * restarting a round never duplicates a record. An invalid card or time is
-   * ignored as well, so it cannot poison the table on a later read.
+   * than consulting a global clock. A record is identified by its card content:
+   * appending the same card again is ignored even when the injected time
+   * differs, so re-rendering or re-exporting a finished result never duplicates
+   * a record. A card carries no round id, so two distinct rounds that render
+   * identical summaries are also collapsed into one record. An invalid card or
+   * time is ignored as well, so it cannot poison the table on a later read.
    */
   append(card: ReportCard, at: number | undefined = this.clock?.()): void {
     if (!isUsableTime(at)) {
