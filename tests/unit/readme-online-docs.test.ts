@@ -9,6 +9,13 @@ const PACKAGE = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as 
   scripts?: Record<string, string>;
 };
 const SCRIPTS = PACKAGE.scripts ?? {};
+const APP = readFileSync(join(ROOT, 'src', 'app', 'app.ts'), 'utf8');
+const ROOM_VIEW = readFileSync(
+  join(ROOT, 'src', 'games', 'minesweeper', 'online', 'client', 'room-view.ts'),
+  'utf8',
+);
+const EVIDENCE_PLAN_555 = readFileSync(join(ROOT, 'evidence', 'plan-555', 'README.md'), 'utf8');
+const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
 
 /** The body of one level-2 section, up to the next level-2 heading. */
 function section(text: string, heading: string): string {
@@ -167,9 +174,32 @@ describe('README online Minesweeper documentation', () => {
     }
   });
 
-  it('marks the online entry as not wired yet', () => {
-    expect(online).toContain('联机房间入口尚未接入');
-    expect(online).toMatch(/入口仍在接入/);
+  it('marks the online entry and series score UI as wired in main', () => {
+    // The stale placeholder wording must not come back.
+    expect(online).not.toContain('联机房间入口尚未接入');
+    expect(online).not.toMatch(/入口仍在接入/);
+    expect(online).not.toContain('暂时还不能从站点实际创建房间');
+    expect(online).not.toContain('比分 UI 接入尚未完成');
+
+    expect(online).toContain('已合入 main');
+    expect(online).toContain("route.kind === 'online'");
+    expect(online).toContain('src/app/app.ts');
+
+    // README claims must match the code that actually wires the entry and the series UI.
+    expect(APP, 'app.ts 应通过 route.kind === \'online\' 挂载联机入口').toContain(
+      "route.kind === 'online'",
+    );
+    expect(APP).toContain('openOnlineRoute');
+    for (const testId of ['series-score', 'series-round', 'series-status']) {
+      expect(ROOM_VIEW, `room-view.ts 应渲染 ${testId}`).toContain(`data-testid="${testId}"`);
+      expect(online, `README 应说明房间页渲染 ${testId}`).toContain(testId);
+    }
+    expect(online).toContain('src/games/minesweeper/online/client/room-view.ts');
+
+    // The evidence index and the framework doc must tell the same story.
+    expect(EVIDENCE_PLAN_555).toContain('系列比分 UI 已随 #640 合入 main');
+    expect(EVIDENCE_PLAN_555).toContain('room-view.ts');
+    expect(FRAMEWORK).toContain('联机扫雷已纳入范围');
   });
 
   it('makes no unverified shipped or playtested claims', () => {
