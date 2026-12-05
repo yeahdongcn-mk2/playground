@@ -1426,14 +1426,50 @@ export interface ReconnectSeatResult {
 }
 
 /**
+ * Wait for the page to reach `phase` or to show the resumable join form.
+ *
+ * A reloaded deep link does not auto-join: the stored seat token only
+ * pre-fills the join form, so the reconnect path has to submit that form to
+ * resume the seat. Waiting on the rendered surface keeps the decision tied to
+ * real DOM states instead of assuming which branch ran.
+ */
+async function waitForResumeSurface(
+  page: Page,
+  expectedPhase: OnlineRoomPhase,
+  timeoutMs: number,
+): Promise<'phase' | 'landing'> {
+  const handle = await page.waitForFunction(
+    (target: { readonly phase: string }) => {
+      const room = document.querySelector('[data-testid="online-room"]');
+      if (room?.getAttribute('data-phase') === target.phase) {
+        return 'phase';
+      }
+      const landing = document.querySelector('[data-testid="landing"]');
+      if (landing instanceof HTMLElement && !landing.hidden) {
+        return 'landing';
+      }
+      return false;
+    },
+    { phase: expectedPhase },
+    { timeout: timeoutMs },
+  );
+  return (await handle.jsonValue()) as 'phase' | 'landing';
+}
+
+/**
  * Drop one seat's socket and wait until it resumed the same room.
  *
  * `reload` is the deterministic default: a refresh tears down the page's
- * WebSocket, and the deep link re-joins with the seat token kept in
- * `sessionStorage`. `offline` navigates to `about:blank` while the browser
+ * WebSocket, and the deep link restores the room id plus the seat token kept
+ * in `sessionStorage`. `offline` navigates to `about:blank` while the browser
  * network is offline, then restores the network and reopens the room URL;
  * Playwright's `context.setOffline` alone does not close an existing
  * WebSocket, so leaving the room is what actually drops it.
+ *
+ * Reloading does not auto-join: the room shell pre-fills the join form from
+ * the token store so the seat can be resumed, and this helper submits that
+ * prefilled form when the landing screen reappears. If a future client
+ * auto-resumes instead, the helper waits for the room phase directly.
  *
  * Recovery is proven by a `room_state` recorded *after* the drop whose seq is at
  * least the seq observed before it, plus the room returning to
@@ -1462,6 +1498,19 @@ export async function reconnectSeat(
     await page.goto('about:blank');
     await context.setOffline(false);
     await page.goto(roomUrl);
+  }
+
+  const surface = await waitForResumeSurface(page, expectedPhase, timeoutMs);
+  if (surface === 'landing') {
+    const roomId = (await page.getByTestId('join-room-id').inputValue()).trim();
+    const nickname = (await page.getByTestId('nickname').inputValue()).trim();
+    if (roomId === '' || nickname === '') {
+      throw new Error(
+        'reconnectSeat found the join landing without a prefilled room id or nickname; ' +
+          'the seat token was not stored',
+      );
+    }
+    await page.getByTestId('join-room').click();
   }
 
   const recovered = await recorder.waitForServerMessage(

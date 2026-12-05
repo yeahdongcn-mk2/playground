@@ -108,7 +108,7 @@ describe('evidence/plan-555 evidence index', () => {
     ]);
   });
 
-  it('records the wired series DOM and keeps the remaining e2e gap', () => {
+  it('records the wired series DOM and the delivered two-browser e2e spec', () => {
     const roomView = readFileSync(ROOM_VIEW, 'utf8');
     for (const domMarker of ['series-score', 'series-round', 'series-status']) {
       expect(
@@ -118,7 +118,7 @@ describe('evidence/plan-555 evidence index', () => {
     }
     expect(
       existsSync(E2E_SPEC),
-      'tests/e2e/online-series.spec.ts 已存在；请按 #579 更新本证据索引后再改断言',
-    ).toBe(false);
+      'tests/e2e/online-series.spec.ts 应在 #579 t1 合入；本索引的图片与输出收尾留给 t2',
+    ).toBe(true);
   });
 });
