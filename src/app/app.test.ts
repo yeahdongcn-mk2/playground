@@ -215,6 +215,21 @@ describe('App online route', () => {
   });
 });
 
+describe('App records route', () => {
+  it('dispatches #/records to the placeholder until the page is wired', async () => {
+    const { root } = await startAt('#/records');
+
+    // The records page is a follow-up subtask. Pin the temporary shell
+    // dispatch so adding the Route member is not an untested behavior change:
+    // without the app.ts branch the shell would run the game branch or the
+    // route would fall back to `unknown`.
+    expect(root.dataset.route).toBe('records');
+    expect(routeTitle(root)).toBe('没有找到这个页面');
+    expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+    expect(root.querySelector('#view .game-mount')).toBeNull();
+  });
+});
+
 describe('App report route', () => {
   it('dispatches a valid report deep link without mounting a game', async () => {
     // jsdom implements Storage through a Proxy, so a spy on the instance never
