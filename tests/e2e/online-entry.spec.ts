@@ -86,7 +86,6 @@ test.describe('online Minesweeper entry', () => {
     await expect(page).toHaveTitle('联机房间加载失败 · Playground Arcade');
     await expect(page.locator(ONLINE_ROOM)).toHaveCount(0);
 
-    blocked = false;
     // A window marker survives an in-place retry (the page was not reloaded)
     // but is wiped by a document reload. Asserting only that the room appears
     // is not enough: Chromium's in-place retry may happen to succeed, so the
@@ -100,6 +99,9 @@ test.describe('online Minesweeper entry', () => {
         () => (window as RetryMarkerWindow).__plan707RetryMarker ?? null,
       ),
     ).toBe(RETRY_MARKER_VALUE);
+    // Only now let the reload request the chunk; the retry click below is what
+    // triggers that reload, not an in-place rerender.
+    blocked = false;
     await Promise.all([
       page.waitForEvent('load', { timeout: 10_000 }),
       retry.click(),
