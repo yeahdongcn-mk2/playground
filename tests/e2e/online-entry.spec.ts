@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
  * Real-page contract for the online Minesweeper entry (#537 t1, replaying
  * #533): the hub links to `#/online/minesweeper`, the shell lazily mounts the
  * real room view, `?room=` is forwarded, leaving the route destroys the room,
- * and a failed lazy chunk stays retryable.
+ * and a failed lazy chunk reloads the document when retried.
  *
  * The room service started by `playwright.config.ts` is not exercised here:
  * this spec only covers the shell's entry seam, which stops at the room's
@@ -14,6 +14,10 @@ import { expect, test } from './fixtures';
 
 const ONLINE_ROOM = '[data-testid="online-room"]';
 const HUB_ENTRY = 'enter-online-minesweeper';
+/** Survives an in-place retry; a document reload starts with an empty window. */
+const RETRY_MARKER_VALUE = 'in-place-retry';
+
+type RetryMarkerWindow = Window & { __plan707RetryMarker?: string };
 
 test.describe('online Minesweeper entry', () => {
   test('links from the hub and mounts the real room after a click', async ({ page }) => {
@@ -62,7 +66,7 @@ test.describe('online Minesweeper entry', () => {
     await expect(page.getByTestId('create-form')).toBeVisible();
   });
 
-  test('shows a retryable error when the lazy chunk fails, then retries', async ({
+  test('shows a retryable error when the lazy chunk fails, then reloads and recovers', async ({
     page,
   }) => {
     let blocked = true;
@@ -83,10 +87,30 @@ test.describe('online Minesweeper entry', () => {
     await expect(page.locator(ONLINE_ROOM)).toHaveCount(0);
 
     blocked = false;
-    await retry.click();
+    // A window marker survives an in-place retry (the page was not reloaded)
+    // but is wiped by a document reload. Asserting only that the room appears
+    // is not enough: Chromium's in-place retry may happen to succeed, so the
+    // marker is what proves the shell actually reloaded.
+    await page.evaluate((value) => {
+      (window as RetryMarkerWindow).__plan707RetryMarker = value;
+    }, RETRY_MARKER_VALUE);
+    // Prove the marker exists before relying on its absence after the retry.
+    expect(
+      await page.evaluate(
+        () => (window as RetryMarkerWindow).__plan707RetryMarker ?? null,
+      ),
+    ).toBe(RETRY_MARKER_VALUE);
+    await Promise.all([
+      page.waitForEvent('load', { timeout: 10_000 }),
+      retry.click(),
+    ]);
 
     await expect(page.locator(ONLINE_ROOM)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('create-form')).toBeVisible();
     await expect(page.getByRole('heading', { name: '联机房间加载失败' })).toHaveCount(0);
+    const marker = await page.evaluate(
+      () => (window as RetryMarkerWindow).__plan707RetryMarker ?? null,
+    );
+    expect(marker).toBeNull();
   });
 });
