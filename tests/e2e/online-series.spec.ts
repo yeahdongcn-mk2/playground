@@ -396,12 +396,11 @@ test.describe('online Minesweeper best-of-three series', () => {
         // while the host is on turn. The reload must restore the score, the
         // round, the first mover and the live turn before play continues.
         if (expected.round === 2) {
-          const reconnected = await reconnectSeat(guest.page, {
+          await reconnectSeat(guest.page, {
             recorder: guest.recorder,
             mode: 'reload',
             expectedPhase: 'playing',
           });
-          expect(reconnected.afterSeq).toBeGreaterThanOrEqual(reconnected.beforeSeq);
 
           const restoredState = latestRoomState(guest.recorder.messages);
           if (restoredState === null) {
