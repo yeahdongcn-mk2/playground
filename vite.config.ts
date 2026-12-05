@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
 
 /**
@@ -7,6 +9,32 @@ import { defineConfig } from 'vite';
  * literal instead of importing test code.
  */
 export const DEFAULT_ROOM_PROXY_TARGET = 'http://127.0.0.1:4176';
+
+/**
+ * Absolute path to the Phaser build that ships Arcade Physics without
+ * Matter.js.
+ *
+ * `phaser-arcade-physics.js` is not listed in the package's `exports` map, so
+ * it cannot be imported as a package subpath. Resolve the package entry
+ * instead and swap the file name inside its `dist/` directory. The source
+ * keeps importing the bare `phaser` specifier and TypeScript keeps using the
+ * package's declarations; only the bundler resolves a different build.
+ */
+export const PHASER_ARCADE_PHYSICS_BUILD = join(
+  dirname(createRequire(import.meta.url).resolve('phaser')),
+  'phaser-arcade-physics.js',
+);
+
+/**
+ * Alias the bare `phaser` specifier to the Arcade Physics build.
+ *
+ * The `^phaser$` pattern is deliberate: deep imports such as
+ * `phaser/src/...` must keep resolving through the package itself.
+ */
+export const PHASER_ALIAS = {
+  find: /^phaser$/,
+  replacement: PHASER_ARCADE_PHYSICS_BUILD,
+} as const;
 
 /**
  * Resolve the preview `/ws` proxy target from the environment.
@@ -25,6 +53,9 @@ export function resolveRoomProxyTarget(
 }
 
 export default defineConfig({
+  resolve: {
+    alias: [PHASER_ALIAS],
+  },
   build: {
     target: 'es2022',
     // Phaser is a large engine chunk, but it is only fetched when a 2D game
