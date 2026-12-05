@@ -167,9 +167,35 @@ describe('README online Minesweeper documentation', () => {
     }
   });
 
-  it('marks the online entry as not wired yet', () => {
-    expect(online).toContain('联机房间入口尚未接入');
-    expect(online).toMatch(/入口仍在接入/);
+  it('records that the entry is wired and the series score UI is delivered', () => {
+    expect(online).toContain('当前状态：入口已接线');
+    expect(online).toMatch(/#\/online\/minesweeper.*创建或加入房间/);
+    expect(online).toContain('?room=<roomId>');
+    expect(online).toContain('深链会预填房间号');
+    expect(online).toContain('加载失败可重试');
+    expect(online).toContain('房间页已接入系列比分 UI');
+    expect(online).toContain('进行中与结算共用同一个系列比分区块');
+
+    // The documented seams must be real implementation files, not symbols the
+    // README invented for the current status paragraph.
+    for (const source of [
+      'src/app/app.ts',
+      'src/app/online-route.ts',
+      'src/games/minesweeper/online/client/room-view.ts',
+    ]) {
+      expect(online, `README 的当前状态应引用 ${source}`).toContain(source);
+      expect(existsSync(join(ROOT, source)), `README 引用的实现文件不存在：${source}`).toBe(true);
+    }
+
+    for (const stale of [
+      '联机房间入口尚未接入',
+      '入口仍在接入',
+      '入口接线尚未合入',
+      '比分 UI 接入尚未完成',
+      '接入后',
+    ]) {
+      expect(online, `README 不应再保留过时表述：${stale}`).not.toContain(stale);
+    }
   });
 
   it('makes no unverified shipped or playtested claims', () => {
