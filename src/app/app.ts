@@ -296,10 +296,11 @@ export class App {
           return;
         }
         this.destroyCurrentOnlineRoute();
-        // A failed dynamic import stays cached in the module map, so retrying
-        // in place cannot recover from a transient chunk failure: reload the
-        // document. A mount error is a different stage — retry that route in
-        // place so a deterministic bug does not reload-loop.
+        // A failed dynamic import may stay cached in the module map, so an
+        // in-place retry is not guaranteed to recover from a transient chunk
+        // failure: reload the document. A mount error is a different stage —
+        // retry that route in place so a deterministic bug does not
+        // reload-loop.
         if (error instanceof OnlineRoomLoadError) {
           console.error('Failed to load the online room client', error);
           this.renderRouteError(

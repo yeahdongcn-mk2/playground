@@ -35,9 +35,10 @@ export type OnlineRoomModuleLoader = () => Promise<OnlineRoomClientModule>;
  * Failure to fetch the lazily imported online room client.
  *
  * The shell treats this differently from a mount failure: a failed dynamic
- * `import()` may stay cached in the module map, so only a full document reload
- * can recover, while a mount error keeps the in-place retry. The original
- * loader error stays available as `cause`.
+ * `import()` may stay cached in the module map, so an in-place retry is not
+ * guaranteed to recover and the shell reloads the document instead, while a
+ * mount error keeps the in-place retry. The original loader error stays
+ * available as `cause`; an already typed error is passed through unchanged.
  */
 export class OnlineRoomLoadError extends Error {
   constructor(cause: unknown) {
