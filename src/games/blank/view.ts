@@ -1,6 +1,7 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import { abortError, waitForReady } from '../view-runtime';
 import type { BlankScene, BlankState } from './scene';
 
 const READY_TIMEOUT_MS = 12_000;
@@ -80,30 +81,6 @@ const VIEW_HTML = `
     </div>
   </section>
 `;
-
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
-
-function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(abortError());
-  }
-  return new Promise((resolve, reject) => {
-    const onAbort = (): void => reject(abortError());
-    signal.addEventListener('abort', onAbort, { once: true });
-    ready.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
-}
 
 export async function mountBlankGame(
   root: HTMLElement,

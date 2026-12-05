@@ -21,6 +21,7 @@ import {
 } from '../report-save-action';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
+import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { TETROMINO_COLORS } from './palette';
 import type { TetrisAction, TetrisScene } from './scene';
 import './tetris.css';
@@ -155,39 +156,8 @@ const VIEW_HTML = `
   </section>
 `;
 
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
-
 function isTetrisAction(value: string | undefined): value is TetrisAction {
   return value !== undefined && (TETRIS_ACTIONS as readonly string[]).includes(value);
-}
-
-function blurActiveElement(): void {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement) {
-    active.blur();
-  }
-}
-
-function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(abortError());
-  }
-  return new Promise((resolve, reject) => {
-    const onAbort = (): void => reject(abortError());
-    signal.addEventListener('abort', onAbort, { once: true });
-    ready.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
 }
 
 export async function mountTetris(

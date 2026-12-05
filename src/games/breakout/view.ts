@@ -20,6 +20,7 @@ import {
 } from '../report-save-action';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
+import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { courtXFromClientX } from './geometry';
 import type { BreakoutScene } from './scene';
 import './breakout.css';
@@ -140,37 +141,6 @@ interface BreakoutDebugWindow {
 
 function debugWindow(): BreakoutDebugWindow {
   return window as unknown as BreakoutDebugWindow;
-}
-
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
-
-function blurActiveElement(): void {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement) {
-    active.blur();
-  }
-}
-
-function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(abortError());
-  }
-  return new Promise((resolve, reject) => {
-    const onAbort = (): void => reject(abortError());
-    signal.addEventListener('abort', onAbort, { once: true });
-    ready.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
 }
 
 /** Test seam: enabled on the dev server, or with `?debug=1` in a build. */

@@ -7,6 +7,7 @@ import {
 } from '../report-save-action';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
+import { abortError } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
@@ -268,10 +269,6 @@ interface MinesweeperDebugWindow {
 
 function debugWindow(): MinesweeperDebugWindow {
   return window as unknown as MinesweeperDebugWindow;
-}
-
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
 }
 
 /** Test seam, enabled on the dev server or with `?debug=1` in a build. */
