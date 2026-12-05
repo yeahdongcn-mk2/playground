@@ -20,13 +20,15 @@ interface EvidenceCaptureCase {
 }
 
 /**
- * The three evidence directories migrated by this task.
+ * Evidence directories whose repro flow this contract test locks down.
  *
- * Each README used to describe a temporary `screenshots:plan-*` package target
- * and each capture script header repeated that claim. The container entry now
- * accepts a repository-relative `.mjs` path, so the repro flow and the script
- * comment both name the script itself. plan-579 is deliberately out of scope:
- * it has its own task and declaration assertions.
+ * Each README must name the repository-relative capture script through the
+ * container entry instead of a temporary `screenshots:plan-*` package target,
+ * and each capture script header must repeat that entry. The prerequisites are
+ * pinned per directory so the documented repro flow stays executable; plan-665
+ * additionally records the capture HEAD instead of a hard-coded product
+ * commit. plan-579 is deliberately out of scope: it has its own task and
+ * declaration assertions.
  */
 const CASES: readonly EvidenceCaptureCase[] = [
   {
@@ -51,6 +53,15 @@ const CASES: readonly EvidenceCaptureCase[] = [
     extraPrerequisites: [
       'npm run deps:worktree',
       'git rev-parse HEAD > .plan/plan-634-after-commit',
+    ],
+  },
+  {
+    directory: 'evidence/plan-665-report-states',
+    baselineRoot: '.plan/plan-665-before',
+    baselineCommit: 'f84a56ee',
+    previewPort: 4204,
+    extraPrerequisites: [
+      'git rev-parse HEAD > .plan/plan-665-after-commit',
     ],
   },
 ];
