@@ -64,21 +64,20 @@ node evidence/plan-537/capture-after.mjs http://127.0.0.1:4419 evidence/plan-537
 `after-online.png` 是 1280×906，`after-online-room.png` 是 1280×942（深链预填邀请链接），
 可直接对照。
 
-## 基线放行
+## 基线：需要人放行的已知限制
 
-`docs/score-baseline.json` 的更新引用 PR #533 上 2026-11-26T23:10:36Z 的人工放行评论
-（yeahdongcn-mk2）：
+`docs/score-baseline.json` 按 rebase 后实测更新为 `unitTests=3534`、`entryGzipBytes=14932`、
+`totalJsGzipBytes=454764`；但这笔全部 JS 的增长**没有获得人工放行**，属于需要人决定的已知限制，
+不能按「基线已放行」验收。
 
-> 基线的事按下面这条判：**增量全部来自新增文件（不是把已有代码写胖），且该 PR 的评审已通过
-> → 放行基线更新**，并在 PR 里记一行理由。
->
-> - #531 新增 `src/app/online-route.ts`（联机入口接缝）+ 688 行功能代码，动态 import 的部分
->   本来就在包里，接上入口后进产物 → **同意基线 +17438 字节**。
-> - #533 同理。
+- PR #533 上 2026-11-26T23:10:36Z 的放行评论只适用于「增量来自新增文件且评审通过」的情形；
+  PR #543 上更晚的 2026-11-27T05:10:22Z 评论已明确「基线这次不批」
+  （[issuecomment-7210409454](https://github.com/yeahdongcn-mk2/playground/pull/543#issuecomment-7210409454)）。
+- 该评论给出的放行条件：（1）全部 JS 压到 ≤427500 字节（上限 450000 的 95%）；或
+  （2）证明增量里有一半以上是不能懒加载的首屏代码。
+- 当前实测 `totalJsGzipBytes=454764`（`check:budget` 报 444.11 KB gzip），高于 427500；
+  条件 1 不满足。增量主体是新增的独立懒加载 chunk `online-room-*.js`（gzip 18016 字节），
+  入口 chunk 只增加 514 字节，不是不能懒加载的首屏代码；条件 2 也不成立。
 
-重放并 rebase 到 `bfaf31eb` 后实测：入口 +514 gzip（14418 → 14932），全部 JS +19041 gzip
-（435723 → 454764）；与 `70433e18` 基线上的测量逐字节相同，因为 main 自 `70433e18`
-起没有改动 `src/` 或 `server/`。增量主要来自新增懒加载 `online-room-*.js` chunk（gzip 18016 字节）：
-联机房间客户端 #531 之后本来就在仓库里，接上入口后进产物；入口接缝 +514 字节；单机扫雷
-view chunk 因与联机房间共用 difficulty 模块而拆出 `difficulty-*.js`（gzip 2991 字节），
-其余为既有 chunk 的拆分与尺寸变化，没有把已有源码写胖。
+因此合并此 PR 需要人先做决定：要么接受这笔基线增长（放行），要么调整在线房间代码体积 /
+全部 JS 的统计口径或预算，再重新生成基线。本文档只记录实测与来源，不代替该决定。
