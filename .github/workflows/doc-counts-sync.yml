@@ -56,25 +56,36 @@ jobs:
             exit 0
           fi
 
+          documents="$(printf '%s\n' \
+            README.md \
+            docs/framework.md \
+            docs/snake-design.md | sort)"
           expected="$(printf '%s\n' \
             README.md \
             docs/framework.md \
             docs/snake-design.md \
             docs/score-baseline.json | sort)"
           changed="$(git diff --name-only | sort)"
-          # Issue #426's contract: a non-empty diff must be exactly all four
-          # paths. A partial diff means only some committed counts were hand-
-          # edited; fail with a hint instead of committing half of the set.
-          if [ "$changed" != "$expected" ]; then
+          # Issue #426: a hand-edited subset of the count files must not be
+          # committed, so a diff that is neither shape below still fails.
+          # Issue #711: the baseline can already match the measured count while
+          # the three documents are still behind (for example a rebase lands the
+          # baseline first). Accept exactly that document-only diff; a baseline
+          # change still requires all four paths.
+          if [ "$changed" = "$expected" ]; then
+            git add -- README.md docs/framework.md docs/snake-design.md docs/score-baseline.json
+          elif [ "$changed" = "$documents" ]; then
+            git add -- README.md docs/framework.md docs/snake-design.md
+          else
             echo "error: generated counts changed unexpected paths:" >&2
             printf '%s\n' "$changed" >&2
-            echo "expected exactly:" >&2
+            echo "expected either all four count paths:" >&2
             printf '%s\n' "$expected" >&2
-            echo "hint: run 'npm run docs:counts:write' locally and commit all four paths." >&2
+            echo "or, when docs/score-baseline.json already matches the measured count, only:" >&2
+            printf '%s\n' "$documents" >&2
+            echo "hint: run 'npm run docs:counts:write' locally and commit every changed count path." >&2
             exit 1
           fi
-
-          git add -- README.md docs/framework.md docs/snake-design.md docs/score-baseline.json
 
           if git diff --cached --quiet; then
             echo "Doc test counts already up to date; nothing to commit."
