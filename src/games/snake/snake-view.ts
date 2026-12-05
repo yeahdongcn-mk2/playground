@@ -21,6 +21,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
+import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import './snake.css';
 
@@ -236,15 +237,24 @@ export async function mountSnake(
    */
   let debugTicksPaused = false;
 
-  /** Create the terminal overlay's save action for this finished round. */
+  /**
+   * Create the terminal overlay's save action and append this round's one
+   * report-history record. The settlement time is sampled here, on the first
+   * sync that observes a terminal status, and reused for both the card label
+   * and the stored `at`, so later syncs of the same round cannot append again.
+   */
   function ensureSaveAction(state: SnakeSnapshot): void {
     if (saveAction !== null) {
       return;
     }
-    saveAction = createReportSaveAction(
-      toReportSummary('snake', state, formatReportTimeLabel(new Date())),
-      { announcer },
+    const settledAt = new Date();
+    const summary = toReportSummary(
+      'snake',
+      state,
+      formatReportTimeLabel(settledAt),
     );
+    saveAction = createReportSaveAction(summary, { announcer });
+    recordReportCard(summary, services.storage, settledAt.getTime());
     overlayActions.classList.add('snake-overlay-actions--split');
     overlayActions.append(saveAction.element);
   }

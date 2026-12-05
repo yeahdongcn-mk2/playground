@@ -7,6 +7,10 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import {
+  createReportHistory,
+  type ReportHistoryEntry,
+} from '../../share/report-history';
+import {
   type BreakoutEngine,
   type BreakoutStatus,
   type BreakoutUpdate,
@@ -86,6 +90,7 @@ class MemoryStore implements KeyValueStore {
 interface Mounted {
   readonly root: HTMLElement;
   readonly handle: GameHandle;
+  readonly store: MemoryStore;
 }
 
 let mounted: Mounted | null = null;
@@ -109,24 +114,35 @@ const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
 const originalGetContext = HTMLCanvasElement.prototype.getContext;
 const originalToBlob = HTMLCanvasElement.prototype.toBlob;
 
-function createServices(): GameServices {
+function createServices(store: MemoryStore): GameServices {
   return {
-    storage: new StorageService(new MemoryStore()),
+    storage: new StorageService(store),
     audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
     reduceMotion: false,
   };
 }
 
-async function mount(hash: string): Promise<HTMLElement> {
+/** Read the report history the mounted view wrote, through a fresh instance. */
+function history(): ReportHistoryEntry[] {
+  if (mounted === null) {
+    throw new Error('Expected a mounted Breakout view');
+  }
+  return createReportHistory(new StorageService(mounted.store)).list();
+}
+
+async function mount(
+  hash: string,
+  store: MemoryStore = new MemoryStore(),
+): Promise<HTMLElement> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
   const handle = await mountBreakout(
     root,
-    createServices(),
+    createServices(store),
     new AbortController().signal,
   );
-  mounted = { root, handle };
+  mounted = { root, handle, store };
   return root;
 }
 
@@ -462,5 +478,55 @@ describe('breakout report save action export', () => {
     );
     expect(renderedTexts).toContain('2026-12-04 09:30');
     expect(createObjectURL).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('breakout automatic report history', () => {
+  it('appends exactly one loss record at the settlement time', async () => {
+    await mount(GAMEOVER_HASH);
+
+    advanceUntil('gameover');
+
+    const entries = history();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: 'breakout',
+      result: 'lost',
+      primaryNumber: requireEngine().state.score,
+      timeLabel: '2026-12-04 08:05',
+    });
+    expect(entries[0]?.at).toBe(new Date(2026, 11, 4, 8, 5, 30).getTime());
+  });
+
+  it('never writes a record for a cleared level', async () => {
+    const root = await mount(LEVELCLEAR_HASH);
+
+    advanceUntil('levelclear');
+
+    // The cleared level keeps its manual save button, but it is not terminal.
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(history()).toHaveLength(0);
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(history()).toHaveLength(0);
+  });
+
+  it('does not append on repeated terminal sync or restart', async () => {
+    const root = await mount(GAMEOVER_HASH);
+    advanceUntil('gameover');
+    expect(history()).toHaveLength(1);
+    expect(saveButtons(root)).toHaveLength(1);
+
+    // A later clock catches a recreated settlement that content dedupe would
+    // otherwise hide at the same minute.
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 25, 0));
+    advanceUntil('gameover');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(history()).toHaveLength(1);
   });
 });

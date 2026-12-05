@@ -18,6 +18,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
+import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { courtXFromClientX } from './geometry';
 import type { BreakoutScene } from './scene';
@@ -459,6 +460,8 @@ export async function mountBreakout(
    * Build the summary and shared save action for one settlement. The
    * settlement time is read here and nowhere else, so repeated syncs keep the
    * same label; a different settlement outcome replaces the previous action.
+   * Only the finished run is a terminal state: a cleared level keeps its save
+   * button but must not append a report-history record.
    */
   function ensureReportSaveAction(
     state: BreakoutSnapshot,
@@ -468,15 +471,19 @@ export async function mountBreakout(
       return;
     }
     clearReportSaveAction();
+    const settledAt = new Date();
     const summary = toReportSummary(
       'breakout',
       state,
-      formatReportTimeLabel(new Date()),
+      formatReportTimeLabel(settledAt),
     );
     const action = createReportSaveAction(summary, { announcer });
     reportSaveAction = action;
     reportSaveStatus = status;
     overlayActions.append(action.element);
+    if (status === 'gameover') {
+      recordReportCard(summary, services.storage, settledAt.getTime());
+    }
   }
 
   /** Remove the settlement action so the next settlement starts fresh. */

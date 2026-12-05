@@ -6,6 +6,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import {
+  createReportHistory,
+  type ReportHistoryEntry,
+} from '../../share/report-history';
 import type { MinesweeperConfig, MinesweeperSnapshot } from './engine';
 import { bucketForConfig, createMinesweeperScores, SCORES_STORAGE_KEY } from './scores';
 import { mountMinesweeper } from './view';
@@ -1757,6 +1761,77 @@ describe('minesweeper report save action export', () => {
     );
     expect(reportState.renderedTexts).toContain('2026-12-04 09:30');
     expect(reportState.createObjectURL).toHaveBeenCalledTimes(1);
+
+    // One record per finished game: the first win wrote one, restarting did
+    // not append, and the second win wrote its own.
+    const entries = createReportHistory(services.storage).list();
+    expect(entries).toHaveLength(2);
+    expect(entries.map((entry) => entry.card.timeLabel)).toEqual([
+      '2026-12-04 09:30',
+      '2026-12-04 08:05',
+    ]);
   });
 });
+});
+
+describe('minesweeper automatic report history', () => {
+  it('appends exactly one win record with the elapsed seconds', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'performance',
+        'Date',
+      ],
+    });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+      const { services } = createServices();
+      const root = await mount(services, PRESET_LOSS_HASH);
+
+      clickCell(root, PRESET_SAFE_CLICK.row, PRESET_SAFE_CLICK.col);
+      expect(statusOf(root)).toBe('playing');
+      vi.advanceTimersByTime(2_500);
+      winRemainingSafeCells(root);
+
+      expect(statusOf(root)).toBe('won');
+      const entries = createReportHistory(services.storage).list();
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.card).toMatchObject({
+        gameId: 'minesweeper',
+        result: 'won',
+        primaryNumber: 2.5,
+        timeLabel: '2026-12-04 08:05',
+      });
+      // The settlement instant is the frozen clock after the 2.5 s win.
+      expect(entries[0]?.at).toBe(
+        new Date(2026, 11, 4, 8, 5, 30).getTime() + 2_500,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('appends one lost record and never appends on restart', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+
+    clickCell(root, MINE_ROW, MINE_COL);
+    expect(statusOf(root)).toBe('lost');
+
+    const entries = (): ReportHistoryEntry[] =>
+      createReportHistory(services.storage).list();
+    expect(entries()).toHaveLength(1);
+    expect(entries()[0]?.card).toMatchObject({
+      gameId: 'minesweeper',
+      result: 'lost',
+      primaryNumber: 0,
+    });
+
+    clickRestart(root);
+    expect(statusOf(root)).toBe('ready');
+    expect(entries()).toHaveLength(1);
+  });
 });
