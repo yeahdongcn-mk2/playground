@@ -15,9 +15,9 @@ import { expect, test } from './fixtures';
 const ONLINE_ROOM = '[data-testid="online-room"]';
 const HUB_ENTRY = 'enter-online-minesweeper';
 /** Survives an in-place retry; a document reload starts with an empty window. */
-const RETRY_MARKER_VALUE = 'in-place-retry';
+const RETRY_MARKER_VALUE = 'retry-marker';
 
-type RetryMarkerWindow = Window & { __plan707RetryMarker?: string };
+type RetryMarkerWindow = Window & { __onlineRetryMarker?: string };
 
 test.describe('online Minesweeper entry', () => {
   test('links from the hub and mounts the real room after a click', async ({ page }) => {
@@ -89,14 +89,14 @@ test.describe('online Minesweeper entry', () => {
     // A window marker survives an in-place retry (the page was not reloaded)
     // but is wiped by a document reload. Asserting only that the room appears
     // is not enough: Chromium's in-place retry may happen to succeed, so the
-    // marker is what proves the shell actually reloaded.
+    // marker (plus the load event awaited below) pins the reload.
     await page.evaluate((value) => {
-      (window as RetryMarkerWindow).__plan707RetryMarker = value;
+      (window as RetryMarkerWindow).__onlineRetryMarker = value;
     }, RETRY_MARKER_VALUE);
     // Prove the marker exists before relying on its absence after the retry.
     expect(
       await page.evaluate(
-        () => (window as RetryMarkerWindow).__plan707RetryMarker ?? null,
+        () => (window as RetryMarkerWindow).__onlineRetryMarker ?? null,
       ),
     ).toBe(RETRY_MARKER_VALUE);
     // Only now let the reload request the chunk; the retry click below is what
@@ -111,7 +111,7 @@ test.describe('online Minesweeper entry', () => {
     await expect(page.getByTestId('create-form')).toBeVisible();
     await expect(page.getByRole('heading', { name: '联机房间加载失败' })).toHaveCount(0);
     const marker = await page.evaluate(
-      () => (window as RetryMarkerWindow).__plan707RetryMarker ?? null,
+      () => (window as RetryMarkerWindow).__onlineRetryMarker ?? null,
     );
     expect(marker).toBeNull();
   });

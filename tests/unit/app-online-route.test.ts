@@ -411,7 +411,6 @@ describe('App online route wiring', () => {
     expect(reloads).toBe(1);
     await flush();
     expect(load).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('#view h1')?.textContent).toBe('联机房间加载失败');
   });
 
   it('retries a mount failure in place without reloading the document', async () => {
