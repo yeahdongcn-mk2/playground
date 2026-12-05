@@ -6,6 +6,7 @@ import { findGame, games } from '../games/registry';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
+  OnlineRoomLoadError,
   openOnlineRoute,
   type OnlineRoomModuleLoader,
   type OnlineRouteHandle,
@@ -90,7 +91,8 @@ const SHELL_HTML = `
 /** Options for {@link App}; tests inject the page reload seam. */
 export interface AppOptions {
   /**
-   * Reload the whole document after the lazy report chunk fails.
+   * Reload the whole document after a lazy chunk fails (report page or online
+   * room).
    *
    * A failed dynamic `import()` stays cached in the module map, so re-running
    * the route cannot recover from a transient chunk failure. The default
@@ -294,8 +296,22 @@ export class App {
           return;
         }
         this.destroyCurrentOnlineRoute();
-        console.error('Failed to mount the online room', error);
-        this.renderRouteError('联机房间加载失败', '请检查网络后重试，或先返回大厅。', true);
+        // A failed dynamic import stays cached in the module map, so retrying
+        // in place cannot recover from a transient chunk failure: reload the
+        // document. A mount error is a different stage — retry that route in
+        // place so a deterministic bug does not reload-loop.
+        if (error instanceof OnlineRoomLoadError) {
+          console.error('Failed to load the online room client', error);
+          this.renderRouteError(
+            '联机房间加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        } else {
+          console.error('Failed to mount the online room', error);
+          this.renderRouteError('联机房间加载失败', '请检查网络后重试，或先返回大厅。', true);
+        }
       }
       return;
     }

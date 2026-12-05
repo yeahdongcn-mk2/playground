@@ -31,6 +31,21 @@ export interface OnlineRoomClientModule {
 /** Resolve the online client module; replaced in shell tests. */
 export type OnlineRoomModuleLoader = () => Promise<OnlineRoomClientModule>;
 
+/**
+ * Failure to fetch the lazily imported online room client.
+ *
+ * The shell treats this differently from a mount failure: a failed dynamic
+ * `import()` may stay cached in the module map, so only a full document reload
+ * can recover, while a mount error keeps the in-place retry. The original
+ * loader error stays available as `cause`.
+ */
+export class OnlineRoomLoadError extends Error {
+  constructor(cause: unknown) {
+    super('Failed to load the online room client', { cause });
+    this.name = 'OnlineRoomLoadError';
+  }
+}
+
 /** Production loader: the one dynamic import of the online client. */
 export const loadOnlineRoomClient: OnlineRoomModuleLoader = () =>
   import('../games/minesweeper/online/client/online-room');
@@ -49,9 +64,11 @@ export interface OnlineRouteOptions {
 export interface OnlineRouteHandle {
   readonly roomId: string | null;
   /**
-   * Resolves once the room is mounted. Rejects when loading or mounting fails;
-   * a route cancelled through `destroy()` resolves without mounting instead of
-   * surfacing an error for a page the user already left.
+   * Resolves once the room is mounted. Rejects with {@link OnlineRoomLoadError}
+   * (keeping the loader error as `cause`) when loading fails, and with the
+   * original error when `mountOnlineRoom` throws; a route cancelled through
+   * `destroy()` resolves without mounting instead of surfacing an error for a
+   * page the user already left.
    */
   readonly ready: Promise<void>;
   /** Ignore a pending load, destroy a mounted room and clear its mount point. */
@@ -112,7 +129,11 @@ export function openOnlineRoute(
       if (destroyed) {
         return;
       }
-      throw error;
+      // Only the load stage is wrapped: mounting below stays untouched so a
+      // deterministic mount bug keeps its own error and in-place retry.
+      throw error instanceof OnlineRoomLoadError
+        ? error
+        : new OnlineRoomLoadError(error);
     }
     if (destroyed) {
       return;
