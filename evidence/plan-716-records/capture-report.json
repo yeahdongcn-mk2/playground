@@ -1,0 +1,421 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4206,
+  "beforePort": 4207,
+  "beforeCommit": "c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5",
+  "afterCommit": "b87f25e61d65a6627910eb43d9b012ee14363184",
+  "seededHistoryKey": "playground:v1:report.history",
+  "seededRecords": [
+    {
+      "at": 1800000000000,
+      "card": {
+        "gameId": "snake",
+        "gameTitle": "贪食蛇",
+        "result": "won",
+        "primaryNumber": 42,
+        "secondaryNumbers": [
+          12.5,
+          3
+        ],
+        "timeLabel": "2026-12-05 21:30",
+        "accent": "#22d3ee"
+      }
+    },
+    {
+      "at": 1799000000000,
+      "card": {
+        "gameId": "tetris",
+        "gameTitle": "俄罗斯方块",
+        "result": "ended",
+        "primaryNumber": 1280,
+        "secondaryNumbers": [
+          8
+        ],
+        "timeLabel": "2026-12-04 19:05",
+        "accent": "#f0abfc"
+      }
+    },
+    {
+      "at": 1798000000000,
+      "card": {
+        "gameId": "minesweeper",
+        "gameTitle": "扫雷",
+        "result": "lost",
+        "primaryNumber": 45,
+        "secondaryNumbers": [
+          12,
+          8
+        ],
+        "timeLabel": "2026-12-03 18:20",
+        "accent": "#f59e0b"
+      }
+    }
+  ],
+  "phases": [
+    "before",
+    "after"
+  ],
+  "pages": [
+    "hub",
+    "records"
+  ],
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-hub-1440x1000.png",
+      "phase": "before",
+      "page": "hub",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4207/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b48eca116910821d9c62221cef54ba917373a3d89ac8a251f662cd656fc5e9b0",
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 1,
+        "routeErrorCount": 0,
+        "recordsPageCount": 0,
+        "hubRecordsEntryCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntry": null,
+        "recordsEntryBox": null,
+        "recordsEntries": [],
+        "recordsClearCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 0,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-hub-320x640.png",
+      "phase": "before",
+      "page": "hub",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4207/",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "45ba120c12821e3b998521a5df81ab9c92f721d4370cf46b8c58a3df5dd9481f",
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 1,
+        "routeErrorCount": 0,
+        "recordsPageCount": 0,
+        "hubRecordsEntryCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntry": null,
+        "recordsEntryBox": null,
+        "recordsEntries": [],
+        "recordsClearCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 0,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-records-1440x1000.png",
+      "phase": "before",
+      "page": "records",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4207/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "a42983c884d76efa76635e69bc2d44292bd4ee43de1fb077c94d453738ee19c6",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "没有找到这个页面",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ROUTE ERROR 没有找到这个页面 路由 #records 不存在。 返回大厅 可用入口：#/games/blank Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 0,
+        "routeErrorCount": 1,
+        "recordsPageCount": 0,
+        "hubRecordsEntryCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntry": null,
+        "recordsEntryBox": null,
+        "recordsEntries": [],
+        "recordsClearCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 0,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-records-320x640.png",
+      "phase": "before",
+      "page": "records",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4207/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "e167e997b30a6971cffd447ac9a0fd3688d3f950b06424696cad71874ae43bb1",
+      "state": {
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "没有找到这个页面",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ROUTE ERROR 没有找到这个页面 路由 #records 不存在。 返回大厅 可用入口：#/games/blank Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 0,
+        "routeErrorCount": 1,
+        "recordsPageCount": 0,
+        "hubRecordsEntryCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntry": null,
+        "recordsEntryBox": null,
+        "recordsEntries": [],
+        "recordsClearCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 0,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-hub-1440x1000.png",
+      "phase": "after",
+      "page": "hub",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4206/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "9014780914290917a8e8dce11c44726458314c7dbfc5d85d296de0fbea1d2114",
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 1,
+        "routeErrorCount": 0,
+        "recordsPageCount": 0,
+        "hubRecordsEntryCount": 1,
+        "recordsEntryCount": 0,
+        "recordsEntry": {
+          "tag": "A",
+          "href": "#/records",
+          "gameId": null,
+          "text": "战绩册 →"
+        },
+        "recordsEntryBox": {
+          "x": 1086.109375,
+          "y": 638.96875,
+          "width": 104.875,
+          "height": 45.546875,
+          "right": 1190.984375,
+          "bottom": 684.515625
+        },
+        "recordsEntries": [],
+        "recordsClearCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 1,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-hub-320x640.png",
+      "phase": "after",
+      "page": "hub",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4206/",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "b39c500327925a6f49ffffbd2dc0fe97922992dfddd765dcbb036d17c5997860",
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 1,
+        "routeErrorCount": 0,
+        "recordsPageCount": 0,
+        "hubRecordsEntryCount": 1,
+        "recordsEntryCount": 0,
+        "recordsEntry": {
+          "tag": "A",
+          "href": "#/records",
+          "gameId": null,
+          "text": "战绩册 →"
+        },
+        "recordsEntryBox": {
+          "x": 107.5625,
+          "y": 563.890625,
+          "width": 104.875,
+          "height": 45.546875,
+          "right": 212.4375,
+          "bottom": 609.4375
+        },
+        "recordsEntries": [],
+        "recordsClearCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 1,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-records-1440x1000.png",
+      "phase": "after",
+      "page": "records",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4206/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "6f4c1cdd53047e6dce59f94ea804474136cfd3f8983dc6cc4dc1d9a26e0437fb",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 扫雷 失败 主数字 45 附加数字 12、8 2026-12-03 18:20 查看战报 → 返回大厅 清空战绩 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 0,
+        "routeErrorCount": 0,
+        "recordsPageCount": 1,
+        "hubRecordsEntryCount": 0,
+        "recordsEntryCount": 3,
+        "recordsEntry": null,
+        "recordsEntryBox": null,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/minesweeper/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsImdhbWVUaXRsZSI6IuaJq-mbtyIsInJlc3VsdCI6Imxvc3QiLCJwcmltYXJ5TnVtYmVyIjo0NSwic2Vjb25kYXJ5TnVtYmVycyI6WzEyLDhdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTAzIDE4OjIwIiwiYWNjZW50IjoiI2Y1OWUwYiJ9",
+            "gameId": "minesweeper",
+            "text": "扫雷 失败 主数字45附加数字12、8 2026-12-03 18:20 查看战报 →"
+          }
+        ],
+        "recordsClearCount": 1,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 0,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-records-320x640.png",
+      "phase": "after",
+      "page": "records",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4206/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "87559cfd461f5fdf7071290ae5c932db29438f5fc1e57265573c6b7568933d35",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 扫雷 失败 主数字 45 附加数字 12、8 2026-12-03 18:20 查看战报 → 返回大厅 清空战绩 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "hubCount": 0,
+        "routeErrorCount": 0,
+        "recordsPageCount": 1,
+        "hubRecordsEntryCount": 0,
+        "recordsEntryCount": 3,
+        "recordsEntry": null,
+        "recordsEntryBox": null,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/minesweeper/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsImdhbWVUaXRsZSI6IuaJq-mbtyIsInJlc3VsdCI6Imxvc3QiLCJwcmltYXJ5TnVtYmVyIjo0NSwic2Vjb25kYXJ5TnVtYmVycyI6WzEyLDhdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTAzIDE4OjIwIiwiYWNjZW50IjoiI2Y1OWUwYiJ9",
+            "gameId": "minesweeper",
+            "text": "扫雷 失败 主数字45附加数字12、8 2026-12-03 18:20 查看战报 →"
+          }
+        ],
+        "recordsClearCount": 1,
+        "recordsEmptyCount": 0,
+        "recordsLinkCount": 0,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    }
+  ]
+}
