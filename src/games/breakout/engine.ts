@@ -501,7 +501,7 @@ export class BreakoutEngine {
   readonly height: number;
 
   private readonly config: BreakoutConfig;
-  private readonly rng: () => number;
+  private rng: () => number;
   private readonly initialLevel: number;
   private readonly initialBricks: readonly BrickSpec[] | null;
   private readonly initialBall: Readonly<MutableBall> | null;
@@ -594,8 +594,21 @@ export class BreakoutEngine {
     return true;
   }
 
-  /** Reset score, lives, level, bricks and ball to a fresh game. */
-  restart(): void {
+  /**
+   * Reset score, lives, level, bricks and ball to a fresh game. When `seed` is
+   * given the engine switches to a deterministic RNG created from it before
+   * resetting, so a seeded restart serves and plays exactly like a new engine
+   * built with `createSeededRng(seed)` and the same options. The configured
+   * starting state is still restored as-is: an injected `initialLevel`, `lives`,
+   * `ballSpeed`, `initialBricks` or `initialBall` overrides the defaults, and an
+   * injected `initialBall` resumes running directly instead of serving through
+   * `start()`. Without a seed the current RNG is kept, continuing its sequence
+   * across restarts as before.
+   */
+  restart(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = createSeededRng(seed);
+    }
     this.reset();
   }
 
