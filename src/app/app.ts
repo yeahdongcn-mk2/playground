@@ -2,6 +2,7 @@ import { AudioService } from '../core/audio';
 import { escapeHtml, query } from '../core/dom';
 import type { GameHandle, GameServices } from '../core/game';
 import { createBrowserStorage } from '../core/storage';
+import { parseChallengeStart } from '../games/challenge-start';
 import { findGame, games } from '../games/registry';
 import { renderHub } from './hub';
 import {
@@ -379,6 +380,12 @@ export class App {
       return;
     }
 
+    // Read the deterministic opening for this render only: the hash is the
+    // source of truth, so a later hashchange re-parses it instead of caching a
+    // challenge in app state. A missing, invalid or cross-game challenge keeps
+    // the game's normal random opening (`undefined`).
+    const start = parseChallengeStart(hash, game.meta.id) ?? undefined;
+
     this.view.className = 'view view--game';
     document.title = `${game.meta.title} · Playground Arcade`;
 
@@ -397,7 +404,7 @@ export class App {
     this.currentController = controller;
 
     try {
-      const handle = await game.mount(mountPoint, services, controller.signal);
+      const handle = await game.mount(mountPoint, services, controller.signal, start);
       if (token !== this.renderToken || controller.signal.aborted) {
         handle.destroy();
         return;
