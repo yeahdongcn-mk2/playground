@@ -216,6 +216,34 @@
 
 结构守卫：`tests/unit/evidence-plan-632.test.ts` 锁定五个目录、每个目录的 Before / After 文件清单、基线 commit 与 PNG 视口矩阵，并在 `npm run test:unit` 时重新校验 README 记录的 sha256、相对链接、真实捕获来源与「不是 mockup」声明。
 
+## 战绩册入口与 #/records Before/After 来源（Issue #716 / 子任务 1）
+
+本节只索引 [`evidence/plan-716-records/`](../../evidence/plan-716-records/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5`（#742 接线前，`c0769bf2`）；After 为 `b87f25e61d65a6627910eb43d9b012ee14363184`（本分支产品代码）。两版使用同一 URL、视口、深色主题、`reducedMotion: reduce`、`zh-CN` 与相同等待条件。
+- 视口与 DPR：1440×1000 和 320×640，两个视口均为 DPR 1，PNG 尺寸等于 CSS 视口。
+- 采集来源：8 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，不是 mockup；Before 大厅无「战绩册」入口，Before `#/records` 是未找到页；After 大厅有入口，After `#/records` 渲染预置的 3 条真实战绩。
+- 文件与 sha256（文件均在 `evidence/plan-716-records/`）：
+  - `before-hub-1440x1000.png` — `b48eca116910821d9c62221cef54ba917373a3d89ac8a251f662cd656fc5e9b0`
+  - `after-hub-1440x1000.png` — `9014780914290917a8e8dce11c44726458314c7dbfc5d85d296de0fbea1d2114`
+  - `before-hub-320x640.png` — `45ba120c12821e3b998521a5df81ab9c92f721d4370cf46b8c58a3df5dd9481f`
+  - `after-hub-320x640.png` — `b39c500327925a6f49ffffbd2dc0fe97922992dfddd765dcbb036d17c5997860`
+  - `before-records-1440x1000.png` — `a42983c884d76efa76635e69bc2d44292bd4ee43de1fb077c94d453738ee19c6`
+  - `after-records-1440x1000.png` — `6f4c1cdd53047e6dce59f94ea804474136cfd3f8983dc6cc4dc1d9a26e0437fb`
+  - `before-records-320x640.png` — `e167e997b30a6971cffd447ac9a0fd3688d3f950b06424696cad71874ae43bb1`
+  - `after-records-320x640.png` — `87559cfd461f5fdf7071290ae5c932db29438f5fc1e57265573c6b7568933d35`
+- 复现命令：
+
+```sh
+mkdir -p .plan/plan-716-before
+git archive c0769bf2 | tar -x -C .plan/plan-716-before
+npm run deps:worktree
+npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs \
+  --after-commit b87f25e61d65a6627910eb43d9b012ee14363184
+```
+
+结构守卫是 `tests/unit/evidence-plan-716.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。
