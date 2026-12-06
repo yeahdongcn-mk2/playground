@@ -2,6 +2,11 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
+import {
+  createChallengeSettlement,
+  type ChallengeSettlement,
+} from '../challenge-settlement';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -163,20 +168,17 @@ function debugRenderer(): 'canvas' | undefined {
 }
 
 /**
- * Deterministic debug options. With `?debug=1` the RNG is seeded from `seed`
- * (missing or invalid values fall back to 1); a `board` parameter additionally
- * replaces the random starting layout. Without `debug` the existing random
- * behavior is untouched.
+ * Deterministic debug options. With `?debug=1` a `board` parameter replaces
+ * the random starting layout. The seed itself is resolved once by
+ * {@link openingSeed}, so this function and the engine share one value.
  */
-function debugEngineOptions(): Pick<Game2048Options, 'initialBoard' | 'rng'> {
+function debugEngineOptions(): Pick<Game2048Options, 'initialBoard'> {
   if (!debugEnabled()) {
     return {};
   }
-  const params = debugParams();
-  const rng = createSeededRng(resolveDebugSeed(params.get('seed')));
-  const raw = params.get('board');
+  const raw = debugParams().get('board');
   const board = raw ? parseDebugBoard(raw) : undefined;
-  return board ? { rng, initialBoard: board } : { rng };
+  return board ? { initialBoard: board } : {};
 }
 
 /**
@@ -221,24 +223,41 @@ function parseDebugBoard(raw: string): Board | undefined {
 }
 
 /**
- * Build the opening engine.
+ * Seed that actually opens this round.
  *
  * A challenge `start` replaces both the default `Date.now()` / `Math.random()`
  * seed and the debug `?seed=` value with the challenge seed, so the same start
- * always opens the same board. 2048 has no difficulty tiers, so the validated
- * `start.config` is carried through the mount call without changing rules or
- * tuning.
+ * always opens the same board. Inside the debug seam a missing or invalid
+ * `seed` falls back to 1; a normal round draws a fresh random seed once at
+ * mount.
+ *
+ * The settlement link records this exact value, so a friend reopening the
+ * challenge gets the same opening board instead of a new random one. Every
+ * path is normalized to the codec's uint32 range (the engine applies the same
+ * `>>> 0`, so openings are unchanged), which keeps the link encodable even for
+ * a debug `?seed=` such as `-3` or `1.5`.
  */
-function createEngine(start: GameStart | undefined): Game2048Engine {
+function openingSeed(start: GameStart | undefined): number {
   if (start) {
-    return new Game2048Engine({
-      ...debugEngineOptions(),
-      rng: createSeededRng(start.seed),
-    });
+    return start.seed >>> 0;
   }
+  if (debugEnabled()) {
+    return resolveDebugSeed(debugParams().get('seed')) >>> 0;
+  }
+  return nextSeed() >>> 0;
+}
+
+/**
+ * Build the opening engine from the already-resolved seed.
+ *
+ * 2048 has no difficulty tiers, so the validated `start.config` is carried
+ * through the mount call without changing rules or tuning; only the resolved
+ * seed and the optional debug board affect the opening.
+ */
+function createEngine(seed: number): Game2048Engine {
   return new Game2048Engine({
-    rng: createSeededRng(nextSeed()),
     ...debugEngineOptions(),
+    rng: createSeededRng(seed),
   });
 }
 
@@ -344,13 +363,23 @@ export async function mount2048(
   const maxTileElement = query<HTMLElement>(root, '[data-testid="max-tile"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  const engine = createEngine(start);
+  const roundSeed = openingSeed(start);
+  const engine = createEngine(roundSeed);
+  /**
+   * Start configuration carried by this round's challenge link. 2048 has no
+   * difficulty tiers, so the codec-required default is the only meaningful
+   * value; it never changes the round's rules or tuning.
+   */
+  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  /** Friend's card from the link that opened this round, if any. */
+  const friendCard = start?.challenge?.card ?? null;
 
   let started = false;
   let best = services.storage.getNumber(BEST_SCORE_KEY, 0);
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
   let reportSaveAction: ReportSaveAction | null = null;
+  let challengeSettlement: ChallengeSettlement | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -393,14 +422,14 @@ export async function mount2048(
       setText(primaryButton, '再来一局');
     }
 
-    // The save action exists only while the game-over overlay is visible and
-    // is created once per settled run: a second sync in the same run (e.g. the
-    // first direction key on an already-unmovable starting board) must not
-    // create a second button or refresh the settlement time.
+    // The settlement actions exist only while the game-over overlay is visible
+    // and are created once per settled run: a second sync in the same run
+    // (e.g. the first direction key on an already-unmovable starting board)
+    // must not create a second button or refresh the settlement time.
     if (settled) {
-      ensureReportSaveAction(state);
+      ensureSettlementActions(state);
     } else {
-      clearReportSaveAction();
+      clearSettlementActions();
     }
 
     if (state.status !== lastStatus) {
@@ -419,12 +448,16 @@ export async function mount2048(
   }
 
   /**
-   * Build the report summary, shared save action and one report-history record
-   * for the first sync that observes this run's game-over state. The
-   * settlement time is read here and nowhere else, so repeated syncs keep the
-   * same time label and cannot append a second record.
+   * Build the report summary, the shared save action, the "发起挑战" action and
+   * one report-history record for the first sync that observes this run's
+   * game-over state. The settlement time is read here and nowhere else, so
+   * repeated syncs keep the same time label and cannot append a second record.
+   *
+   * The challenge link is encoded from this run's own card plus the seed and
+   * start configuration recorded at mount; a friend's card, when the round
+   * came from a challenge link, adds the comparison block.
    */
-  function ensureReportSaveAction(state: Game2048Snapshot): void {
+  function ensureSettlementActions(state: Game2048Snapshot): void {
     if (reportSaveAction !== null) {
       return;
     }
@@ -437,13 +470,26 @@ export async function mount2048(
     const action = createReportSaveAction(summary, { announcer });
     reportSaveAction = action;
     overlayActions.append(action.element);
+    // Record the history before building the optional challenge action, so a
+    // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
+    const challenge = createChallengeSettlement({
+      gameId: '2048',
+      seed: roundSeed,
+      config: roundConfig,
+      card: summary,
+      friendCard,
+    });
+    challengeSettlement = challenge;
+    overlayActions.append(challenge.element);
   }
 
-  /** Remove the finished run's save action when leaving the game-over state. */
-  function clearReportSaveAction(): void {
+  /** Remove the finished run's actions when leaving the game-over state. */
+  function clearSettlementActions(): void {
     reportSaveAction?.element.remove();
     reportSaveAction = null;
+    challengeSettlement?.element.remove();
+    challengeSettlement = null;
   }
 
   function startRun(): void {
@@ -460,7 +506,7 @@ export async function mount2048(
     // Clear before the engine reset: a debug board that is already finished
     // would otherwise make the post-restart sync keep the old action and its
     // first settlement time.
-    clearReportSaveAction();
+    clearSettlementActions();
     engine.restart();
     started = true;
     setText(announcer, '游戏重新开始');
@@ -618,6 +664,7 @@ export async function mount2048(
     // signal, so its listener is removed explicitly.
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
+    clearSettlementActions();
     const debug = debugWindow();
     const api = debug.__playground;
     if (api?.gameId === '2048' && api.destroy === destroy) {

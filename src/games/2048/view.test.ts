@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { decodeChallengeLink } from '../../share/challenge-link';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -120,17 +121,31 @@ function gameHash(board: string): string {
   return `#/games/2048?debug=1&board=${board}&seed=${DEBUG_SEED}`;
 }
 
-async function mount(
-  board: string,
+async function mountHash(
+  hash: string,
   store = new MemoryStore(),
+  start?: GameStart,
 ): Promise<HTMLElement> {
-  window.location.hash = gameHash(board);
+  window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
   const services = createServices(store);
-  const handle = await mount2048(root, services, new AbortController().signal);
+  const handle = await mount2048(
+    root,
+    services,
+    new AbortController().signal,
+    start,
+  );
   mounted = { root, handle, store };
   return root;
+}
+
+async function mount(
+  board: string,
+  store = new MemoryStore(),
+  start?: GameStart,
+): Promise<HTMLElement> {
+  return mountHash(gameHash(board), store, start);
 }
 
 function press(direction: 'ArrowLeft' | 'ArrowRight'): void {
@@ -153,6 +168,43 @@ function saveButtons(root: HTMLElement): NodeListOf<HTMLButtonElement> {
   return root.querySelectorAll<HTMLButtonElement>(
     '[data-testid="report-save-button"]',
   );
+}
+
+/** One decoded challenge carried by the settlement's read-only link field. */
+type DecodedChallenge = Extract<
+  ReturnType<typeof decodeChallengeLink>,
+  { ok: true }
+>;
+
+function challengeActions(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]'),
+  ];
+}
+
+/**
+ * The settlement owns exactly one challenge action; decode the absolute URL in
+ * its read-only field so the test checks the bytes a friend would open.
+ */
+function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
+  const actions = challengeActions(root);
+  expect(actions).toHaveLength(1);
+  const input = actions[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  );
+  expect(input).not.toBeNull();
+  const url = new URL(input?.value ?? '');
+  const query = url.hash.includes('?')
+    ? url.hash.slice(url.hash.indexOf('?') + 1)
+    : '';
+  const code = new URLSearchParams(query).get('challenge');
+  expect(code).not.toBeNull();
+  const decoded = decodeChallengeLink(code ?? '');
+  expect(decoded.ok).toBe(true);
+  if (!decoded.ok) {
+    throw new Error(decoded.message);
+  }
+  return decoded;
 }
 
 function overlays(root: HTMLElement): {
@@ -479,6 +531,12 @@ describe('2048 overlay action CSS contract', () => {
       /\.report-save-action__button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
     );
   });
+
+  it('lets the challenge action and its comparison span the finished-run row', () => {
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-overlay-actions \.challenge-settlement\s*\{[^}]*grid-column:\s*1 \/ -1/,
+    );
+  });
 });
 
 describe('2048 automatic report history', () => {
@@ -532,5 +590,144 @@ describe('2048 automatic report history', () => {
     // A genuinely new finished run appends its own record.
     finishStuckRun(root);
     expect(history()).toHaveLength(2);
+  });
+});
+
+describe('2048 challenge settlement', () => {
+  /** Weaker than this round's 4-point loss, so the player wins the comparison. */
+  const FRIEND_CARD: ReportCard = {
+    gameId: '2048',
+    gameTitle: '2048',
+    result: 'won',
+    primaryNumber: 2,
+    secondaryNumbers: [8, 4],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#fbbf24',
+  };
+
+  it('adds exactly one 发起挑战 action carrying this round’s seed, config and card', async () => {
+    const root = await mount(STUCK_BOARD);
+
+    finishStuckRun(root);
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.gameId).toBe('2048');
+    expect(decoded.seed).toBe(Number(DEBUG_SEED));
+    expect(decoded.config).toEqual({ difficulty: 'normal' });
+    expect(decoded.card).toEqual({
+      gameId: '2048',
+      gameTitle: '2048',
+      result: 'lost',
+      primaryNumber: 4,
+      secondaryNumbers: [16, 0],
+      timeLabel: '2026-12-04 08:05',
+      accent: '#fbbf24',
+    });
+    expect(
+      root.querySelector('[data-testid="challenge-button"]')?.textContent,
+    ).toBe('发起挑战');
+  });
+
+  it('normalizes an out-of-range debug seed instead of failing the link', async () => {
+    // The engine has always applied `>>> 0`, so a negative debug seed opens
+    // the same board; the settlement link must carry the normalized value
+    // instead of throwing in the encoder.
+    const root = await mountHash(
+      `#/games/2048?debug=1&board=${STUCK_BOARD}&seed=-3`,
+    );
+
+    finishStuckRun(root);
+
+    expect(decodeSettlementAction(root).seed).toBe((0 - 3) >>> 0);
+    expect(saveButtons(root)).toHaveLength(1);
+  });
+
+  it('renders no friend comparison block for an ordinary opening', async () => {
+    const root = await mount(STUCK_BOARD);
+
+    finishStuckRun(root);
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(
+      root.querySelector('[data-testid="challenge-compare"]'),
+    ).toBeNull();
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
+  });
+
+  it('renders the friend comparison block when the round came from a challenge link', async () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    };
+    const root = await mount(STUCK_BOARD, new MemoryStore(), start);
+
+    finishStuckRun(root);
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(start.seed);
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).not.toBeNull();
+    expect(textOf(root, 'challenge-compare-outcome')).toBe('胜');
+    expect(textOf(root, 'challenge-compare-yours-label')).toBe('你');
+    expect(textOf(root, 'challenge-compare-target-label')).toBe('朋友');
+  });
+
+  it('keeps one challenge action when the same settlement syncs again', async () => {
+    // This board is already game over at mount; the next direction key starts
+    // the run and syncs the same finished state a second time.
+    const root = await mount(DEAD_BOARD);
+    const action = challengeActions(root)[0];
+    const link = action?.querySelector<HTMLInputElement>(
+      '[data-testid="challenge-link-input"]',
+    )?.value;
+    expect(link).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    press('ArrowLeft');
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(challengeActions(root)[0]).toBe(action);
+    expect(
+      action?.querySelector<HTMLInputElement>(
+        '[data-testid="challenge-link-input"]',
+      )?.value,
+    ).toBe(link);
+  });
+
+  it('removes the old challenge action on restart and links the next round instead', async () => {
+    const root = await mount(STUCK_BOARD);
+    finishStuckRun(root);
+    const firstAction = challengeActions(root)[0];
+    const firstLink = firstAction?.querySelector<HTMLInputElement>(
+      '[data-testid="challenge-link-input"]',
+    )?.value;
+    expect(firstLink).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!restart) {
+      throw new Error('Expected the restart button');
+    }
+    restart.click();
+
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    finishStuckRun(root);
+
+    expect(challengeActions(root)).toHaveLength(1);
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.card.timeLabel).toBe('2026-12-04 09:30');
+    const secondLink = challengeActions(root)[0]?.querySelector<HTMLInputElement>(
+      '[data-testid="challenge-link-input"]',
+    )?.value;
+    expect(secondLink).not.toBe(firstLink);
   });
 });

@@ -140,8 +140,10 @@
 
 /*
  * The finished-run actions row holds "再来一局" and the shared "保存战报"
- * action side by side, so the second button fits the same overlay card. Both
- * children keep the global 44px touch target; the row only owns its spacing.
+ * action side by side, so the second button fits the same overlay card. The
+ * shared challenge action, with its optional comparison block, spans both
+ * columns underneath them. Every child keeps the global 44px touch target;
+ * the row only owns its spacing.
  */
 .game-2048-overlay-actions {
   display: grid;
@@ -167,6 +169,10 @@
 
 .game-2048-overlay-actions .report-save-action__button {
   width: 100%;
+}
+
+.game-2048-overlay-actions .challenge-settlement {
+  grid-column: 1 / -1;
 }
 
 .game-2048-swipe-hint {

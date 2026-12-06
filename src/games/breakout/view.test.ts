@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { decodeChallengeLink } from '../../share/challenge-link';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -133,6 +134,7 @@ function history(): ReportHistoryEntry[] {
 async function mount(
   hash: string,
   store: MemoryStore = new MemoryStore(),
+  start?: GameStart,
 ): Promise<HTMLElement> {
   window.location.hash = hash;
   const root = document.createElement('div');
@@ -141,6 +143,7 @@ async function mount(
     root,
     createServices(store),
     new AbortController().signal,
+    start,
   );
   mounted = { root, handle, store };
   return root;
@@ -167,6 +170,49 @@ function saveButtons(root: HTMLElement): HTMLButtonElement[] {
       '[data-testid="report-save-button"]',
     ),
   ];
+}
+
+/** One decoded challenge carried by the settlement's read-only link field. */
+type DecodedChallenge = Extract<
+  ReturnType<typeof decodeChallengeLink>,
+  { ok: true }
+>;
+
+function challengeActions(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]'),
+  ];
+}
+
+/**
+ * The settlement owns exactly one challenge action; decode the absolute URL in
+ * its read-only field so the test checks the bytes a friend would open.
+ */
+function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
+  const actions = challengeActions(root);
+  expect(actions).toHaveLength(1);
+  const input = actions[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  );
+  expect(input).not.toBeNull();
+  const url = new URL(input?.value ?? '');
+  const query = url.hash.includes('?')
+    ? url.hash.slice(url.hash.indexOf('?') + 1)
+    : '';
+  const code = new URLSearchParams(query).get('challenge');
+  expect(code).not.toBeNull();
+  const decoded = decodeChallengeLink(code ?? '');
+  expect(decoded.ok).toBe(true);
+  if (!decoded.ok) {
+    throw new Error(decoded.message);
+  }
+  return decoded;
+}
+
+function challengeLink(root: HTMLElement): string | undefined {
+  return challengeActions(root)[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  )?.value;
 }
 
 function primaryButton(root: HTMLElement): HTMLButtonElement {
@@ -528,5 +574,140 @@ describe('breakout automatic report history', () => {
     primaryButton(root).click();
     expect(gameRoot(root).dataset.status).toBe('running');
     expect(history()).toHaveLength(1);
+  });
+});
+
+describe('breakout challenge settlement', () => {
+  /** A pinned debug seed so the recorded challenge seed is observable. */
+  const SETTLEMENT_HASH = '#/games/breakout?debug=1&seed=99&lives=1&ball=240,740,0,50';
+  /** Higher than this round's score, so the friend comparison is a loss. */
+  const FRIEND_CARD = {
+    gameId: 'breakout',
+    gameTitle: '打砖块',
+    result: 'won',
+    primaryNumber: 100,
+    secondaryNumbers: [3, 2],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#22d3ee',
+  } as const;
+
+  it('adds exactly one 发起挑战 action carrying this round’s seed, config and card', async () => {
+    const root = await mount(SETTLEMENT_HASH);
+
+    advanceUntil('gameover');
+
+    const state = requireEngine().state;
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.gameId).toBe('breakout');
+    expect(decoded.seed).toBe(99);
+    expect(decoded.config).toEqual({ difficulty: 'normal' });
+    expect(decoded.card).toEqual({
+      gameId: 'breakout',
+      gameTitle: '打砖块',
+      result: 'lost',
+      primaryNumber: state.score,
+      secondaryNumbers: [state.level, state.lives],
+      timeLabel: '2026-12-04 08:05',
+      accent: '#22d3ee',
+    });
+    expect(
+      root.querySelector('[data-testid="challenge-button"]')?.textContent,
+    ).toBe('发起挑战');
+  });
+
+  it('renders no friend comparison block for an ordinary opening', async () => {
+    const root = await mount(SETTLEMENT_HASH);
+
+    advanceUntil('gameover');
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(
+      root.querySelector('[data-testid="challenge-compare"]'),
+    ).toBeNull();
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
+  });
+
+  it('renders the friend comparison block when the round came from a challenge link', async () => {
+    const start: GameStart = {
+      seed: 99,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    };
+    const root = await mount(SETTLEMENT_HASH, new MemoryStore(), start);
+
+    advanceUntil('gameover');
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(start.seed);
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).not.toBeNull();
+    expect(
+      root.querySelector<HTMLElement>(
+        '[data-testid="challenge-compare-outcome"]',
+      )?.textContent,
+    ).toBe('负');
+    expect(
+      root.querySelector<HTMLElement>(
+        '[data-testid="challenge-compare-yours-label"]',
+      )?.textContent,
+    ).toBe('你');
+    expect(
+      root.querySelector<HTMLElement>(
+        '[data-testid="challenge-compare-target-label"]',
+      )?.textContent,
+    ).toBe('朋友');
+  });
+
+  it('keeps one challenge action when the same settlement syncs again', async () => {
+    const root = await mount(SETTLEMENT_HASH);
+    advanceUntil('gameover');
+    const action = challengeActions(root)[0];
+    const link = challengeLink(root);
+    expect(link).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    advanceUntil('gameover');
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(challengeActions(root)[0]).toBe(action);
+    expect(challengeLink(root)).toBe(link);
+  });
+
+  it('drops the challenge action when the cleared level advances', async () => {
+    const root = await mount(LEVELCLEAR_HASH);
+
+    advanceUntil('levelclear');
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(decodeSettlementAction(root).card.result).toBe('won');
+    const action = challengeActions(root)[0];
+
+    primaryButton(root).click();
+
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(action?.isConnected).toBe(false);
+  });
+
+  it('replaces the challenge action on restart with the new settlement’s link', async () => {
+    const root = await mount(SETTLEMENT_HASH);
+    advanceUntil('gameover');
+    const firstAction = challengeActions(root)[0];
+    const firstLink = challengeLink(root);
+    expect(firstLink).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(challengeActions(root)).toHaveLength(0);
+
+    advanceUntil('gameover');
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(firstAction?.isConnected).toBe(false);
+    expect(decodeSettlementAction(root).card.timeLabel).toBe('2026-12-04 09:30');
+    expect(challengeLink(root)).not.toBe(firstLink);
   });
 });

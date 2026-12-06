@@ -2,6 +2,7 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
   BreakoutEngine,
   createSeededRng,
@@ -13,6 +14,10 @@ import {
   type BrickSpec,
   type InitialBall,
 } from './engine';
+import {
+  createChallengeSettlement,
+  type ChallengeSettlement,
+} from '../challenge-settlement';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -248,37 +253,57 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
   return { x, y, vx, vy };
 }
 
+/** Fresh random seed for one ordinary round. */
+function nextSeed(): number {
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+/**
+ * Seed that actually opens this round.
+ *
+ * A challenge `start` wins over the debug `?seed=` value, so the same start
+ * opens the same serve direction even when `?debug=1` is present. Inside the
+ * debug seam an explicit `?seed=` value is used as-is; otherwise a fresh
+ * random seed is drawn once at mount for an ordinary round.
+ *
+ * The engine always receives this seed as its RNG, so the "发起挑战" action can
+ * record a value that reopens the same serve instead of an unrelated one.
+ */
+function openingSeed(start?: GameStart): number {
+  if (start) {
+    return start.seed;
+  }
+  if (debugEnabled()) {
+    const seed = readDebugInt(debugParams().get('seed'), 0, 0xffffffff);
+    if (seed !== undefined) {
+      return seed;
+    }
+  }
+  return nextSeed();
+}
+
 /**
  * Engine options for one opening.
  *
- * A challenge `start` wins over the debug `?seed=` value: its seed is always
- * the last `rng` assignment, so the same start opens the same serve direction
- * even when `?debug=1` is present. Breakout has no difficulty tiers, so the
- * validated `start.config` is carried through the mount call without changing
- * rules or tuning. Without a start the existing debug / `Math.random` opening
- * is untouched.
+ * The RNG comes from the already-resolved seed. Breakout has no difficulty
+ * tiers, so the validated `start.config` is carried through the mount call
+ * without changing rules or tuning; only the debug seam's level, lives, speed,
+ * bricks and ball can override the opening state.
  */
-function engineOptions(start?: GameStart): BreakoutEngineOptions {
-  if (!debugEnabled()) {
-    return start ? { rng: createSeededRng(start.seed) } : {};
-  }
-  const params = debugParams();
+function engineOptions(seed: number): BreakoutEngineOptions {
   const options: {
-    rng?: () => number;
+    rng: () => number;
     initialLevel?: number;
     lives?: number;
     ballSpeed?: number;
     initialBricks?: BrickSpec[];
     initialBall?: InitialBall;
-  } = {};
+  } = { rng: createSeededRng(seed) };
+  if (!debugEnabled()) {
+    return options;
+  }
+  const params = debugParams();
 
-  const seed = readDebugInt(params.get('seed'), 0, 0xffffffff);
-  if (seed !== undefined) {
-    options.rng = createSeededRng(seed);
-  }
-  if (start) {
-    options.rng = createSeededRng(start.seed);
-  }
   const level = readDebugInt(params.get('level'), 1, 99);
   if (level !== undefined) {
     options.initialLevel = level;
@@ -302,14 +327,13 @@ function engineOptions(start?: GameStart): BreakoutEngineOptions {
   return options;
 }
 
-function createEngine(start?: GameStart): BreakoutEngine {
+function createEngine(seed: number): BreakoutEngine {
   try {
-    return new BreakoutEngine(engineOptions(start));
+    return new BreakoutEngine(engineOptions(seed));
   } catch {
-    // Invalid debug-only state must never break the normal route. Keep the
-    // challenge seed on this fallback path: a challenge opening must stay
-    // deterministic even when a debug-only override was rejected.
-    return new BreakoutEngine(start ? { rng: createSeededRng(start.seed) } : {});
+    // Invalid debug-only state must never break the normal route, and the
+    // recorded seed must still reproduce the opening.
+    return new BreakoutEngine({ rng: createSeededRng(seed) });
   }
 }
 
@@ -345,20 +369,30 @@ export async function mountBreakout(
   const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  const engine = createEngine(start);
+  const roundSeed = openingSeed(start);
+  const engine = createEngine(roundSeed);
+  /**
+   * Start configuration carried by this round's challenge link. Breakout has
+   * no difficulty tiers, so the codec-required default is the only meaningful
+   * value; it never changes the round's rules or tuning.
+   */
+  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  /** Friend's card from the link that opened this round, if any. */
+  const friendCard = start?.challenge?.card ?? null;
   const fixedStepCount = debugStepCount();
   let started = engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
   let activeScene: BreakoutScene | null = null;
   let debugStepsPaused = false;
   /**
-   * The save action for the current settlement (a cleared level or a finished
-   * run). It is kept across repeated `sync()` calls so the settlement time and
-   * the button are created exactly once, and it is replaced when the next
-   * settlement starts with a different outcome.
+   * The settlement actions for the current settlement (a cleared level or a
+   * finished run). They are kept across repeated `sync()` calls so the
+   * settlement time and the buttons are created exactly once, and they are
+   * replaced when the next settlement starts with a different outcome.
    */
   let reportSaveAction: ReportSaveAction | null = null;
   let reportSaveStatus: BreakoutStatus | null = null;
+  let challengeSettlement: ChallengeSettlement | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -434,29 +468,35 @@ export async function mountBreakout(
     }
 
     // A cleared level and a finished run are both settlements: each gets one
-    // shared save action. Ready / running overlays never keep an old button.
+    // save action and one "发起挑战" action. Ready / running overlays never
+    // keep an old button or a stale challenge link.
     if (state.status === 'levelclear' || state.status === 'gameover') {
-      ensureReportSaveAction(state, state.status);
+      ensureSettlementActions(state, state.status);
     } else {
-      clearReportSaveAction();
+      clearSettlementActions();
     }
   }
 
   /**
-   * Build the summary and shared save action for one settlement. The
-   * settlement time is read here and nowhere else, so repeated syncs keep the
-   * same label; a different settlement outcome replaces the previous action.
-   * Only the finished run is a terminal state: a cleared level keeps its save
-   * button but must not append a report-history record.
+   * Build the summary, shared save action and "发起挑战" action for one
+   * settlement. The settlement time is read here and nowhere else, so repeated
+   * syncs keep the same label; a different settlement outcome replaces the
+   * previous actions. Only the finished run is a terminal state: a cleared
+   * level keeps its buttons but must not append a report-history record.
+   *
+   * The challenge link is encoded from this settlement's own card plus the
+   * seed and start configuration recorded at mount, so a later round never
+   * keeps the previous one's link. A friend's card, when the round came from a
+   * challenge link, adds the comparison block.
    */
-  function ensureReportSaveAction(
+  function ensureSettlementActions(
     state: BreakoutSnapshot,
     status: BreakoutStatus,
   ): void {
     if (reportSaveAction !== null && reportSaveStatus === status) {
       return;
     }
-    clearReportSaveAction();
+    clearSettlementActions();
     const settledAt = new Date();
     const summary = toReportSummary(
       'breakout',
@@ -467,16 +507,29 @@ export async function mountBreakout(
     reportSaveAction = action;
     reportSaveStatus = status;
     overlayActions.append(action.element);
+    // Record the history before building the optional challenge action, so a
+    // link problem can never lose the finished run's report record.
     if (status === 'gameover') {
       recordReportCard(summary, services.storage, settledAt.getTime());
     }
+    const challenge = createChallengeSettlement({
+      gameId: 'breakout',
+      seed: roundSeed,
+      config: roundConfig,
+      card: summary,
+      friendCard,
+    });
+    challengeSettlement = challenge;
+    overlayActions.append(challenge.element);
   }
 
-  /** Remove the settlement action so the next settlement starts fresh. */
-  function clearReportSaveAction(): void {
+  /** Remove the settlement actions so the next settlement starts fresh. */
+  function clearSettlementActions(): void {
     reportSaveAction?.element.remove();
     reportSaveAction = null;
     reportSaveStatus = null;
+    challengeSettlement?.element.remove();
+    challengeSettlement = null;
   }
 
   function announce(status: BreakoutStatus): void {
@@ -518,7 +571,7 @@ export async function mountBreakout(
 
   function nextLevelRun(): void {
     blurActiveElement();
-    clearReportSaveAction();
+    clearSettlementActions();
     if (!engine.nextLevel()) {
       sync();
       return;
@@ -532,7 +585,7 @@ export async function mountBreakout(
 
   function restartRun(): void {
     blurActiveElement();
-    clearReportSaveAction();
+    clearSettlementActions();
     engine.restart();
     started = engine.currentStatus !== 'ready';
     if (!started) {
@@ -830,6 +883,7 @@ export async function mountBreakout(
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
     window.clearTimeout(readyTimer);
+    clearSettlementActions();
     const debug = debugWindow();
     const api = debug.__playground;
     if (api?.gameId === 'breakout' && api.destroy === destroy) {

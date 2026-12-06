@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
-import type { BreakoutEngine, BreakoutSnapshot } from './engine';
+import {
+  createSeededRng,
+  type BreakoutEngine,
+  type BreakoutSnapshot,
+} from './engine';
 import { breakoutGame } from './index';
 
 /**
@@ -163,9 +167,10 @@ describe('breakout challenge start', () => {
     expect(debugStartOpening.after.ball.vx).toBeLessThan(0);
   });
 
-  it('keeps the default random source when no start is given', async () => {
+  it('seeds an ordinary opening from the default random source', async () => {
     vi.stubEnv('DEV', false);
 
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
     const random = vi.spyOn(Math, 'random');
     random.mockReturnValueOnce(0.1);
     const left = await mountFresh();
@@ -173,9 +178,19 @@ describe('breakout challenge start', () => {
     random.mockReturnValueOnce(0.9);
     const right = await mountFresh();
 
+    expect(now).toHaveBeenCalled();
     expect(random).toHaveBeenCalled();
+    // An ordinary round now draws one seed from the default random source and
+    // hands it to the engine; the serve direction still comes from that seed,
+    // and the settlement records the same value.
+    const direction = (draw: number): number => {
+      const seed = (1_700_000_000_000 ^ Math.floor(draw * 0xffffffff)) >>> 0;
+      return createSeededRng(seed)() < 0.5 ? -1 : 1;
+    };
     expect(left.after.ball.vx).toBeLessThan(0);
     expect(right.after.ball.vx).toBeGreaterThan(0);
+    expect(Math.sign(left.after.ball.vx)).toBe(direction(0.1));
+    expect(Math.sign(right.after.ball.vx)).toBe(direction(0.9));
   });
 
   it('does not read the default random source for a challenge start', async () => {
