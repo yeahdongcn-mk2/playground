@@ -717,8 +717,18 @@ describe('breakout challenge settlement', () => {
 describe('breakout restart seed', () => {
   /** Mount seed pinned through the debug seam. */
   const START_SEED = 99;
-  /** Seed the mocked `Math.random()` makes the first restart draw. */
-  const RESTART_SEED = 2024;
+  /**
+   * Seed the mocked `Math.random()` makes the first restart draw.
+   *
+   * The value is part of the tests' falsifiability: a restart must serve from
+   * the new seed, so it must differ from what the buggy "keep the old RNG"
+   * restart would serve. The mount `start()` consumes seed 99's first draw
+   * (0.2605, toward -1); continuing that stream on restart uses draw 2
+   * (0.8048, toward +1), while seed 100's first draw (0.2044) serves toward
+   * -1. With equal directions the state comparison below would pass even when
+   * the engine kept the old RNG.
+   */
+  const RESTART_SEED = 100;
 
   /**
    * `Math.random()` value that makes the view's next `nextSeed()` draw return
@@ -796,6 +806,10 @@ describe('breakout restart seed', () => {
     const fresh = new BreakoutEngine({ rng: createSeededRng(RESTART_SEED) });
     expect(fresh.start()).toBe(true);
     expect(debugState()).toEqual({ ...fresh.state, seed: RESTART_SEED });
+    // Pin the direction the new seed draws: seed 100 serves toward -1, while a
+    // restart that kept the seed-99 RNG would continue with draw 2 (toward +1).
+    // Without this seed choice both implementations would agree here.
+    expect(Math.sign(debugState().ball.vx)).toBe(-1);
   });
 
   it('draws a new seed when a challenge round is naturally restarted', async () => {
