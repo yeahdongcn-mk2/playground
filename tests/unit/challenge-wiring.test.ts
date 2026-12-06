@@ -221,12 +221,13 @@ describe('challenge settlement action', () => {
   });
 
   it('builds the link from the document base URI when no baseUrl is given', () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/arcade/index.html?debug=1#/games/snake',
-    );
+    const originalUrl = location.href;
     try {
+      window.history.replaceState(
+        {},
+        '',
+        '/arcade/index.html?debug=1#/games/snake',
+      );
       // No `baseUrl`: this is the production path a real player takes.
       const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
         clipboard: null,
@@ -240,7 +241,7 @@ describe('challenge settlement action', () => {
       );
       expect(settlement.link).not.toContain('debug=1');
     } finally {
-      window.history.replaceState({}, '', '/');
+      window.history.replaceState({}, '', originalUrl);
     }
   });
 
@@ -275,13 +276,17 @@ describe('challenge settlement action', () => {
     expect(settlement.status.textContent).toBe(CHALLENGE_FALLBACK_MESSAGE);
   });
 
-  it('prefers the document clipboard when no clipboard is injected', async () => {
+  it('uses the document clipboard when no clipboard is injected', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(window.navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
+    const previousClipboard = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      'clipboard',
+    );
     try {
+      Object.defineProperty(window.navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
       // The injected option is absent, so this goes through `documentClipboard`
       // like a real browser does instead of the explicit test seam.
       const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
@@ -298,7 +303,11 @@ describe('challenge settlement action', () => {
       expect(writeText).toHaveBeenCalledWith(settlement.link);
       expect(settlement.linkInput.hidden).toBe(true);
     } finally {
-      Reflect.deleteProperty(window.navigator, 'clipboard');
+      if (previousClipboard === undefined) {
+        Reflect.deleteProperty(window.navigator, 'clipboard');
+      } else {
+        Object.defineProperty(window.navigator, 'clipboard', previousClipboard);
+      }
     }
   });
 

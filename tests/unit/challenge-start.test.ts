@@ -31,6 +31,7 @@ import {
   CHALLENGE_LINK_VERSION,
   CHALLENGE_MAX_SEED,
   challengeHref,
+  decodeChallengeLink,
   encodeChallengeLink,
   isChallengeGameId,
   type ChallengeBoardConfig,
@@ -523,6 +524,12 @@ describe('challenge route three states', () => {
       gameId: 'not-a-game',
     });
 
+    // Pin the codec error first, so the route assertion below cannot pass
+    // through the `unsupported-game` arm if the codec reclassifies this id.
+    expect(decodeChallengeLink(unknownCode)).toMatchObject({
+      ok: false,
+      code: 'unknown-game',
+    });
     expect(parseChallengeRoute(hashFor('snake', unknownCode), 'snake')).toEqual({
       status: 'invalid',
       reason: 'unsupported-game',
