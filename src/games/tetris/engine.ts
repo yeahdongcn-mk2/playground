@@ -396,7 +396,7 @@ export class TetrisEngine {
   readonly height: number;
 
   private readonly config: TetrisConfig;
-  private readonly rng: () => number;
+  private rng: () => number;
   private readonly initialBoard: Board;
   private readonly initialPiece: PieceState | null;
   private readonly initialQueue: readonly TetrominoType[];
@@ -500,11 +500,19 @@ export class TetrisEngine {
   }
 
   /**
-   * Reset the board, score, level, queue and status back to "ready". The
-   * injectable RNG keeps advancing between rounds; pass a seeded RNG and a
-   * fixed nextQueue when a replay must be fully deterministic.
+   * Reset the board, score, level, queue and status back to "ready". When
+   * `seed` is given the engine switches to a deterministic RNG created from it
+   * before resetting, so a seeded restart deals exactly what a new engine built
+   * with `createSeededRng(seed)` and the same options would deal. The
+   * configured starting state is still restored as-is: an injected
+   * `initialBoard` or `initialPiece` is restored verbatim, and an injected
+   * `nextQueue` is still consumed before the 7-bag. Without a seed the current
+   * RNG is kept, continuing its 7-bag sequence across restarts as before.
    */
-  restart(): void {
+  restart(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = createSeededRng(seed);
+    }
     this.reset();
   }
 

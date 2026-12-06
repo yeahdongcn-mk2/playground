@@ -281,6 +281,89 @@ describe('TetrisEngine lifecycle', () => {
     expect(engine.state.status).toBe('running');
   });
 
+  it('rebuilds the RNG from a seed so a seeded restart matches a new engine', () => {
+    const engine = makeEngine();
+    engine.start();
+    expect(engine.hardDrop()).not.toBeNull();
+    expect(engine.hardDrop()).not.toBeNull();
+
+    engine.restart(42);
+    const fresh = new TetrisEngine({ rng: createSeededRng(42) });
+    expect(engine.state).toEqual(fresh.state);
+    expect(engine.state.status).toBe('ready');
+
+    engine.start();
+    fresh.start();
+    expect(engine.state.active).toEqual(fresh.state.active);
+    expect(engine.state.next).toBe(fresh.state.next);
+  });
+
+  it('treats seed 0 as a valid seed instead of continuing the current RNG', () => {
+    const engine = makeEngine();
+    engine.restart(2024);
+
+    engine.restart(0);
+
+    // 0 is a valid uint32. An `if (seed)` guard would skip the reseed and keep
+    // the 2024 sequence instead of matching a fresh seed-0 engine.
+    const fresh = new TetrisEngine({ rng: createSeededRng(0) });
+    expect(engine.state).toEqual(fresh.state);
+  });
+
+  it('deals a different sequence for a different seed than continuing the old RNG', () => {
+    const collect = (engine: TetrisEngine): string[] => {
+      engine.start();
+      const sequence: string[] = [];
+      for (let i = 0; i < 7; i += 1) {
+        sequence.push(`${activePiece(engine).type}:${engine.state.next}`);
+        expect(engine.hardDrop()).not.toBeNull();
+      }
+      return sequence;
+    };
+    const restartWithSeed = (seed: number): TetrisEngine => {
+      const engine = makeEngine();
+      engine.restart(seed);
+      return engine;
+    };
+
+    const from42 = collect(restartWithSeed(42));
+    const from7 = collect(restartWithSeed(7));
+    const continued = makeEngine();
+    continued.restart();
+    const fromContinuation = collect(continued);
+
+    expect(from42).not.toEqual(from7);
+    expect(from42).not.toEqual(fromContinuation);
+    expect(from7).not.toEqual(fromContinuation);
+    expect(from42).toEqual(collect(new TetrisEngine({ rng: createSeededRng(42) })));
+  });
+
+  it('keeps advancing the current RNG stream when restarted without a seed', () => {
+    const seeded = createSeededRng(1);
+    let draws = 0;
+    const engine = new TetrisEngine({
+      rng: () => {
+        draws += 1;
+        return seeded();
+      },
+    });
+    const drawsAfterFirstRound = draws;
+    expect(drawsAfterFirstRound).toBeGreaterThan(0);
+
+    engine.restart();
+    expect(draws).toBeGreaterThan(drawsAfterFirstRound);
+
+    // A restarted round continues the stream instead of rewinding: it deals the
+    // bag a new engine would deal after the same number of draws.
+    const continuationRng = createSeededRng(1);
+    for (let i = 0; i < drawsAfterFirstRound; i += 1) {
+      continuationRng();
+    }
+    const continuation = new TetrisEngine({ rng: continuationRng });
+    expect(engine.state).toEqual(continuation.state);
+    expect(engine.state.status).toBe('ready');
+  });
+
   it('returns defensive snapshots', () => {
     const engine = makeEngine({ initialPiece: 'T' });
     const snapshot = engine.state;
@@ -716,7 +799,7 @@ describe('TetrisEngine piece sequence', () => {
     expect(engine.state.active?.type).toBe(fromBag);
   });
 
-  it('restores the injected queue on restart', () => {
+  it('restores the injected queue on restart and consumes it before the 7-bag', () => {
     const engine = new TetrisEngine({
       initialPiece: 'I',
       nextQueue: ['T', 'O', 'S'],
@@ -726,6 +809,25 @@ describe('TetrisEngine piece sequence', () => {
     engine.hardDrop();
     expect(engine.state.active?.type).toBe('T');
     expect(engine.state.next).toBe('O');
+
+    engine.restart(42);
+    const fresh = new TetrisEngine({
+      initialPiece: 'I',
+      nextQueue: ['T', 'O', 'S'],
+      rng: createSeededRng(42),
+    });
+    expect(engine.state).toEqual(fresh.state);
+    expect(engine.state.status).toBe('ready');
+    expect(engine.state.active?.type).toBe('I');
+    expect(engine.state.next).toBe('T');
+
+    engine.start();
+    engine.hardDrop();
+    expect(engine.state.active?.type).toBe('T');
+    expect(engine.state.next).toBe('O');
+    engine.hardDrop();
+    expect(engine.state.active?.type).toBe('O');
+    expect(engine.state.next).toBe('S');
 
     engine.restart();
     expect(engine.state.status).toBe('ready');
