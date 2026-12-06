@@ -408,10 +408,9 @@ function lockedCellCount(state: unknown): number {
  *
  * Two equal fallbacks would still compare equal, so the deep equality alone
  * cannot catch a dropped `start` for a game whose fallback is deterministic.
- * This pins the two games the review named to a value only the challenge start
- * can produce: the custom board for Minesweeper and the replay seed for Zhen
- * Sha. (2048 has the same deterministic debug fallback but its snapshot exposes
- * no start-derived value; that gap is tracked separately.)
+ * This pins the three games with deterministic fallbacks to a value only the
+ * challenge start can produce: the custom board for Minesweeper, the replay
+ * seed for Zhen Sha and the opening seed for 2048.
  */
 function expectChallengeStart(gameId: ChallengeGameId, state: unknown): void {
   switch (gameId) {
@@ -444,8 +443,13 @@ function expectChallengeStart(gameId: ChallengeGameId, state: unknown): void {
       // dropped `start` already makes the two snapshots differ.
       break;
     case '2048':
-      // The deterministic debug fallback hides a dropped `start` here too, but
-      // the snapshot exposes no start-derived value to pin (follow-up #773).
+      // The debug snapshot exposes the seed that opened the round, so a
+      // dropped `start` falls back to the debug default 1 instead of the
+      // challenge seed.
+      expect(
+        (state as { seed?: unknown }).seed,
+        'the opening seed must come from the challenge start, not the debug fallback',
+      ).toBe(CHALLENGES[gameId].seed);
       break;
     default: {
       // A new challenge game must decide how its start is pinned instead of
