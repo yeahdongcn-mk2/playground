@@ -1,5 +1,10 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
+import {
+  createChallengeSettlement,
+  type ChallengeSettlement,
+} from '../challenge-settlement';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -411,22 +416,91 @@ function resolveStartConfig(start: GameStart): Readonly<MinesweeperConfig> {
   }
 }
 
+/** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
+function nextSeed(): number {
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
 /**
- * Deterministic options for e2e runs, including a stable PRNG fallback.
- * A missing or invalid `seed` uses 1; only an explicit finite value (such as
- * `seed=0`) overrides it.
+ * Seed that opens one round.
+ *
+ * A challenge start wins over the debug seam, so the same shared link always
+ * reopens the same board. Inside the debug seam an explicit `?seed=` value is
+ * used as-is and a missing one keeps the documented seed 1; every other mount
+ * draws a fresh random uint32. The same value drives the engine and the
+ * settlement link, so "发起挑战" can reproduce this round instead of an
+ * unrelated one.
+ */
+function openingSeed(start: GameStart | undefined): number {
+  if (start !== undefined) {
+    return start.seed >>> 0;
+  }
+  if (debugEnabled()) {
+    return resolveDebugSeed(debugParams().get('seed')) >>> 0;
+  }
+  return nextSeed();
+}
+
+/**
+ * Engine options for one opening. The engine always receives `seed`, which is
+ * what the settlement records. Debug mounts additionally keep their fixed mine
+ * layout; a challenge start deliberately ignores that query seam.
  */
 function engineSeamOptions(
   config: Readonly<MinesweeperConfig>,
+  start: GameStart | undefined,
+  seed: number,
 ): Pick<MinesweeperOptions, 'initialMines' | 'rng'> {
-  if (!debugEnabled()) {
-    return {};
+  if (start !== undefined || !debugEnabled()) {
+    return { rng: createSeededRng(seed) };
   }
-  const params = debugParams();
   return {
-    rng: createSeededRng(resolveDebugSeed(params.get('seed'))),
-    initialMines: parseDebugMines(params.get('mines'), config),
+    rng: createSeededRng(seed),
+    initialMines: parseDebugMines(debugParams().get('mines'), config),
   };
+}
+
+/** Build the engine for one round from the already-resolved seed. */
+function createRoundEngine(
+  config: Readonly<MinesweeperConfig>,
+  start: GameStart | undefined,
+  seed: number,
+): MinesweeperEngine {
+  return new MinesweeperEngine({
+    config,
+    ...engineSeamOptions(config, start, seed),
+  });
+}
+
+/**
+ * Record the start configuration of the actual board.
+ *
+ * A board that matches a built-in preset is recorded as its shared difficulty
+ * tier, so the link stays small and keeps following that preset. Any other
+ * board is recorded as its exact validated configuration. The engine's own
+ * `validateConfig` has already rejected anything the codec would refuse.
+ */
+function challengeStartConfig(
+  config: Readonly<MinesweeperConfig>,
+): ChallengeStartConfig {
+  const difficulty = findDifficultyForConfig(config);
+  switch (difficulty) {
+    case 'beginner':
+      return { difficulty: 'easy' };
+    case 'intermediate':
+      return { difficulty: 'normal' };
+    case 'expert':
+      return { difficulty: 'hard' };
+    default:
+      return {
+        board: {
+          rows: config.rows,
+          cols: config.cols,
+          mines: config.mines,
+          firstClickSafe: config.firstClickSafe,
+        },
+      };
+  }
 }
 
 function formatTime(elapsedMs: number): string {
@@ -556,6 +630,12 @@ export async function mountMinesweeper(
   let lastTickAt = 0;
   let lastStatus: MinesweeperStatus = 'ready';
   let currentConfig: Readonly<MinesweeperConfig> = DEFAULT_MINESWEEPER_CONFIG;
+  const friendCard = start?.challenge?.card ?? null;
+  /** Seed that drove the current round; re-drawn when an ordinary round restarts. */
+  const initialSeed = openingSeed(start);
+  let roundSeed = initialSeed;
+  /** Start configuration the current board records in its challenge link. */
+  let roundConfig: ChallengeStartConfig = challengeStartConfig(initialConfig);
   let engine: MinesweeperEngine;
   let cellButtons: HTMLButtonElement[][] = [];
   /**
@@ -565,6 +645,8 @@ export async function mountMinesweeper(
    */
   let reportSaveAction: ReportSaveAction | null = null;
   let reportSaveStatus: MinesweeperStatus | null = null;
+  /** The "发起挑战" action created with the same finished game, if any. */
+  let challengeSettlement: ChallengeSettlement | null = null;
 
   interface TouchGesture {
     readonly pointerId: number;
@@ -763,7 +845,7 @@ export async function mountMinesweeper(
    * stable `boardElement` / `customForm` / `root` and the listener signal, so
    * this path never adds listeners or intervals.
    */
-  function applyConfig(rawConfig: MinesweeperConfig): void {
+  function applyConfig(rawConfig: MinesweeperConfig, seed = openingSeed(start)): void {
     let config: Readonly<MinesweeperConfig>;
     try {
       config = validateConfig(rawConfig);
@@ -773,12 +855,14 @@ export async function mountMinesweeper(
     }
     const focusWasInOverlay = overlay.contains(document.activeElement);
     currentConfig = config;
+    roundSeed = seed;
+    roundConfig = challengeStartConfig(config);
     hideDifficultyError();
 
     stopClock();
-    // A rebuilt board is a fresh game: drop the finished game's save action
-    // before the new engine so its settlement cannot leak into the next board.
-    clearReportSaveAction();
+    // A rebuilt board is a fresh game: drop the finished game's settlement
+    // actions before the new engine so they cannot leak into the next board.
+    clearSettlementActions();
     // Like restart, a rebuild must keep the suppression that cancelTouchGesture
     // adds: the finger is still down and its release click will target the
     // rebuilt board. Rows / columns may change, so the token is detached from
@@ -802,16 +886,11 @@ export async function mountMinesweeper(
 
     boardElement.innerHTML = boardHtml(config);
     cellButtons = cellButtonsFor(boardElement, config);
-    engine = new MinesweeperEngine({
-      config,
-      // A challenge start replaces the debug seam: its seed drives the mine
-      // placement, so the same start reproduces the same board instead of
-      // depending on the query string or Math.random. Mounting without a
-      // start keeps the existing debug / random source untouched.
-      ...(start === undefined
-        ? engineSeamOptions(config)
-        : { rng: createSeededRng(start.seed) }),
-    });
+    // A challenge start replaces the debug seam: its seed drives the mine
+    // placement, so the same start reproduces the same board instead of
+    // depending on the query string or Math.random. Every round now carries
+    // its own resolved seed, which is also what the settlement link records.
+    engine = createRoundEngine(config, start, roundSeed);
 
     // Reset every piece of per-game HUD and overlay state before syncing.
     setText(remainingElement, String(config.mines));
@@ -841,7 +920,7 @@ export async function mountMinesweeper(
     }
   }
 
-  applyConfig(initialConfig);
+  applyConfig(initialConfig, initialSeed);
 
   function announce(message: string): void {
     setText(announcer, message);
@@ -901,11 +980,12 @@ export async function mountMinesweeper(
     }
 
     // The finished overlay (won or lost) carries exactly one shared save
-    // action; ready / playing overlays never keep one from a previous game.
+    // action and one challenge action; ready / playing overlays never keep
+    // either from a previous game.
     if (finished) {
-      ensureReportSaveAction(state, state.status);
+      ensureSettlementActions(state, state.status);
     } else {
-      clearReportSaveAction();
+      clearSettlementActions();
     }
 
     if (state.status === 'playing') {
@@ -940,20 +1020,23 @@ export async function mountMinesweeper(
   }
 
   /**
-   * Build the report summary, shared save action and one report-history record
-   * for the first sync that observes this game's finished state. The
-   * settlement time is read here and nowhere else, so repeated syncs keep the
-   * same label and cannot append a second record; a different outcome replaces
-   * the previous action.
+   * Build the report summary, the shared save action, the "发起挑战" action
+   * and one report-history record for the first sync that observes this game's
+   * finished state. The settlement time is read here and nowhere else, so
+   * repeated syncs keep the same label and cannot append a second record or
+   * action; a different outcome replaces the previous pair.
+   *
+   * The history is recorded before the challenge link is encoded, so a link
+   * problem can never lose the finished run's report record.
    */
-  function ensureReportSaveAction(
+  function ensureSettlementActions(
     state: MinesweeperSnapshot,
     status: MinesweeperStatus,
   ): void {
     if (reportSaveAction !== null && reportSaveStatus === status) {
       return;
     }
-    clearReportSaveAction();
+    clearSettlementActions();
     const settledAt = new Date();
     const summary = toReportSummary(
       'minesweeper',
@@ -965,13 +1048,27 @@ export async function mountMinesweeper(
     reportSaveStatus = status;
     overlayActions.append(action.element);
     recordReportCard(summary, services.storage, settledAt.getTime());
+    const challenge = createChallengeSettlement({
+      gameId: 'minesweeper',
+      seed: roundSeed,
+      config: roundConfig,
+      card: summary,
+      friendCard,
+    });
+    challengeSettlement = challenge;
+    overlayActions.append(challenge.element);
   }
 
-  /** Remove the finished game's save action so the next game starts fresh. */
-  function clearReportSaveAction(): void {
+  /**
+   * Remove the finished game's settlement actions so the next game starts
+   * fresh and cannot keep a stale challenge link.
+   */
+  function clearSettlementActions(): void {
     reportSaveAction?.element.remove();
     reportSaveAction = null;
     reportSaveStatus = null;
+    challengeSettlement?.element.remove();
+    challengeSettlement = null;
   }
 
   function currentCell(target: EventTarget | null): { row: number; col: number } | null {
@@ -1029,8 +1126,12 @@ export async function mountMinesweeper(
     // press from another finger before this one lifts must not drop it.
     cancelTouchGesture(true);
     services.audio.unlock();
-    clearReportSaveAction();
-    engine.restart();
+    clearSettlementActions();
+    // Restart starts a new round. An ordinary round draws a fresh seed so the
+    // next settlement describes the restarted board; a debug or challenge
+    // opening keeps its pinned seed under the existing seam.
+    roundSeed = openingSeed(start);
+    engine = createRoundEngine(currentConfig, start, roundSeed);
     stopClock();
     lastStatus = engine.currentStatus;
     sync();
@@ -1368,6 +1469,9 @@ export async function mountMinesweeper(
     suppressedClicks.clear();
     activeTouchPointers.clear();
     stopClock();
+    // The mount may be detached without its root being removed immediately, so
+    // a finished game's settlement actions must not survive `destroy`.
+    clearSettlementActions();
     const debug = debugWindow();
     const api = debug.__playground;
     if (api?.gameId === 'minesweeper' && api.destroy === destroy) {

@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../core/audio';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { decodeChallengeLink } from '../../share/challenge-link';
+import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -117,11 +119,20 @@ afterEach(() => {
   }
 });
 
-async function mount(services: GameServices, hash = BOARD_HASH): Promise<HTMLElement> {
+async function mount(
+  services: GameServices,
+  hash = BOARD_HASH,
+  start?: GameStart,
+): Promise<HTMLElement> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
-  const handle = await mountMinesweeper(root, services, new AbortController().signal);
+  const handle = await mountMinesweeper(
+    root,
+    services,
+    new AbortController().signal,
+    start,
+  );
   mounted = { root, handle };
   return root;
 }
@@ -1502,6 +1513,58 @@ function saveButtons(root: HTMLElement): HTMLButtonElement[] {
   ];
 }
 
+/** One decoded challenge carried by the settlement's read-only link field. */
+type DecodedChallenge = Extract<
+  ReturnType<typeof decodeChallengeLink>,
+  { ok: true }
+>;
+
+function challengeActions(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]'),
+  ];
+}
+
+function challengeLink(root: HTMLElement): string | undefined {
+  return challengeActions(root)[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  )?.value;
+}
+
+/**
+ * The settlement owns exactly one challenge action; decode the absolute URL in
+ * its read-only field so the test checks the bytes a friend would open.
+ */
+function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
+  const actions = challengeActions(root);
+  expect(actions).toHaveLength(1);
+  const input = actions[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  );
+  expect(input).not.toBeNull();
+  const url = new URL(input?.value ?? '');
+  const query = url.hash.includes('?')
+    ? url.hash.slice(url.hash.indexOf('?') + 1)
+    : '';
+  const code = new URLSearchParams(query).get('challenge');
+  expect(code).not.toBeNull();
+  const decoded = decodeChallengeLink(code ?? '');
+  expect(decoded.ok).toBe(true);
+  if (!decoded.ok) {
+    throw new Error(decoded.message);
+  }
+  return decoded;
+}
+
+function textOf(root: HTMLElement, testId: string): string {
+  return (
+    root
+      .querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+      ?.textContent?.trim() ?? ''
+  );
+}
+
+
 function overlayPrimary(root: HTMLElement): HTMLButtonElement {
   const button = root.querySelector<HTMLButtonElement>(
     '[data-testid="overlay-primary"]',
@@ -1833,5 +1896,230 @@ describe('minesweeper automatic report history', () => {
     clickRestart(root);
     expect(statusOf(root)).toBe('ready');
     expect(entries()).toHaveLength(1);
+  });
+});
+
+describe('minesweeper challenge settlement', () => {
+  /** Weaker than this round's instant win, so the player wins the comparison. */
+  const FRIEND_CARD: ReportCard = {
+    gameId: 'minesweeper',
+    gameTitle: '扫雷',
+    result: 'won',
+    primaryNumber: 12.5,
+    secondaryNumbers: [1, 25, 1],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#f472b6',
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('adds exactly one 发起挑战 action carrying this round’s seed, board and card', async () => {
+    const { services } = createServices();
+    const root = await mount(services, `${BOARD_HASH}&seed=7`);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    const actions = challengeActions(root);
+    expect(actions).toHaveLength(1);
+    const challenge = actions[0];
+    if (!challenge) {
+      throw new Error('Expected the challenge action');
+    }
+    expect(
+      challenge.querySelector('[data-testid="challenge-button"]')?.textContent,
+    ).toBe('发起挑战');
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.gameId).toBe('minesweeper');
+    expect(decoded.seed).toBe(7);
+    expect(decoded.config).toEqual({
+      board: { rows: 5, cols: 5, mines: 1, firstClickSafe: false },
+    });
+    expect(decoded.card).toEqual({
+      gameId: 'minesweeper',
+      gameTitle: '扫雷',
+      result: 'won',
+      primaryNumber: 0,
+      secondaryNumbers: [1, 25, 1],
+      timeLabel: '2026-12-04 08:05',
+      accent: '#f472b6',
+    });
+
+    // The challenge action is appended after the saved-report action.
+    const saveAction = saveButtons(root)[0]?.closest('.report-save-action');
+    expect(saveAction?.nextElementSibling).toBe(challenge);
+  });
+
+  it('records a board that matches a preset as its shared difficulty tier', async () => {
+    const { services } = createServices();
+    const root = await mount(services, PRESET_WIN_HASH);
+
+    clickCell(root, 8, 8);
+
+    expect(statusOf(root)).toBe('won');
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(1);
+    expect(decoded.config).toEqual({ difficulty: 'easy' });
+  });
+
+  it('renders the friend comparison block for a challenge start', async () => {
+    const start: GameStart = {
+      seed: 0x5eed5eed,
+      config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
+      challenge: { card: FRIEND_CARD },
+    };
+    const root = await mount(createServices().services, BOARD_HASH, start);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(start.seed);
+    expect(decoded.config).toEqual(start.config);
+    expect(
+      root.querySelector('[data-testid="challenge-compare"]'),
+    ).not.toBeNull();
+    expect(
+      root
+        .querySelector('[data-testid="challenge-compare-view"]')
+        ?.getAttribute('role'),
+    ).toBe('status');
+    expect(textOf(root, 'challenge-compare-outcome')).toBe('胜');
+    expect(textOf(root, 'challenge-compare-yours-label')).toBe('你');
+    expect(textOf(root, 'challenge-compare-target-label')).toBe('朋友');
+  });
+
+  it('falls back to a read-only copyable link when the clipboard is unavailable', async () => {
+    const previousClipboard = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      'clipboard',
+    );
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      const { services } = createServices();
+      const root = await mount(services);
+      clickCell(root, 2, 2);
+
+      const action = challengeActions(root)[0];
+      const input = action?.querySelector<HTMLInputElement>(
+        '[data-testid="challenge-link-input"]',
+      );
+      const button = action?.querySelector<HTMLButtonElement>(
+        '[data-testid="challenge-button"]',
+      );
+      if (!action || !input || !button) {
+        throw new Error('Expected the challenge action controls');
+      }
+      expect(input.hidden).toBe(true);
+      const link = input.value;
+
+      button.click();
+
+      expect(input.hidden).toBe(false);
+      expect(input.readOnly).toBe(true);
+      expect(input.value).toBe(link);
+      expect(document.activeElement).toBe(input);
+      expect(input.selectionStart).toBe(0);
+      expect(input.selectionEnd).toBe(link.length);
+      expect(textOf(root, 'challenge-settlement-status')).toContain(
+        '剪贴板不可用',
+      );
+    } finally {
+      if (previousClipboard) {
+        Object.defineProperty(window.navigator, 'clipboard', previousClipboard);
+      } else {
+        Reflect.deleteProperty(window.navigator, 'clipboard');
+      }
+    }
+  });
+
+  it('keeps one challenge action when the finished board is clicked again', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const action = challengeActions(root)[0];
+    const link = challengeLink(root);
+    expect(action).toBeDefined();
+    expect(link).toBeTruthy();
+
+    // Input after a finished game is ignored, so a repeated click must neither
+    // append a second action nor re-encode the link.
+    clickCell(root, 0, 0);
+    flagCell(root, 1, 1);
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(challengeActions(root)[0]).toBe(action);
+    expect(challengeLink(root)).toBe(link);
+  });
+
+  it('removes the old challenge action on restart and links the next round', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const firstAction = challengeActions(root)[0];
+    const firstLink = challengeLink(root);
+    expect(firstAction).toBeDefined();
+    expect(firstLink).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    clickRestart(root);
+
+    expect(statusOf(root)).toBe('ready');
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    clickCell(root, 2, 2);
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(decodeSettlementAction(root).card.timeLabel).toBe(
+      '2026-12-04 09:30',
+    );
+    expect(challengeLink(root)).not.toBe(firstLink);
+  });
+
+  it('removes the challenge action when a difficulty switch rebuilds the board', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const firstAction = challengeActions(root)[0];
+    expect(firstAction).toBeDefined();
+
+    clickDifficulty(root, 'beginner');
+
+    expect(statusOf(root)).toBe('ready');
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+
+    expect(statusOf(root)).toBe('won');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
+  });
+
+  it('removes the challenge action on destroy', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const action = challengeActions(root)[0];
+    expect(action).toBeDefined();
+
+    mounted?.handle.destroy();
+
+    expect(action?.isConnected).toBe(false);
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
   });
 });
