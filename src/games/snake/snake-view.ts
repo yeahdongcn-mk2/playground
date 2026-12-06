@@ -1,5 +1,5 @@
 import { query, setText } from '../../core/dom';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
 import type {
   Cell,
@@ -135,6 +135,7 @@ export async function mountSnake(
   root: HTMLElement,
   services: GameServices,
   mountSignal: AbortSignal,
+  start?: GameStart,
 ): Promise<GameHandle> {
   if (mountSignal.aborted) {
     throw abortError();
@@ -164,11 +165,17 @@ export async function mountSnake(
 
   const engine = (() => {
     // Seed once per mount; restarts reuse the sequence but each page load varies
-    // unless the debug `seed` parameter pins it for reproducible captures.
+    // unless a challenge start or the debug `seed` parameter pins it. Snake has
+    // no difficulty tier, so `start.config` is carried by the route contract
+    // without retuning the game.
     const seed = debugSeedFromHash();
-    const rng = createSeededRng(
-      seed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0),
-    );
+    // A challenge seed wins over the debug seed; without one the existing
+    // per-mount random source stays in place.
+    const rng = start
+      ? createSeededRng(start.seed)
+      : createSeededRng(
+          seed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0),
+        );
     const initialFood = debugFoodFromHash();
     if (!initialFood) {
       return new SnakeEngine({ rng });

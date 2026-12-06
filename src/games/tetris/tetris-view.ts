@@ -1,5 +1,5 @@
 import { query, setText } from '../../core/dom';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
 import {
   createSeededRng,
@@ -164,6 +164,7 @@ export async function mountTetris(
   root: HTMLElement,
   services: GameServices,
   mountSignal: AbortSignal,
+  start?: GameStart,
 ): Promise<GameHandle> {
   if (mountSignal.aborted) {
     throw abortError();
@@ -193,7 +194,13 @@ export async function mountTetris(
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
   const engine = new TetrisEngine({
-    rng: createSeededRng((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0),
+    // A challenge start pins the opening to its seed; without one the existing
+    // per-mount random source stays in place. Debug board/piece options still
+    // apply. Tetris has no difficulty tier, so `start.config` is accepted as
+    // part of the route contract without retuning the game.
+    rng: createSeededRng(
+      start?.seed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0),
+    ),
     ...debugEngineOptions(),
   });
 
