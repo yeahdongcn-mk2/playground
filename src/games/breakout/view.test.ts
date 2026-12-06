@@ -12,7 +12,9 @@ import {
   type ReportHistoryEntry,
 } from '../../share/report-history';
 import {
-  type BreakoutEngine,
+  BreakoutEngine,
+  createSeededRng,
+  type BreakoutSnapshot,
   type BreakoutStatus,
   type BreakoutUpdate,
 } from './engine';
@@ -709,5 +711,175 @@ describe('breakout challenge settlement', () => {
     expect(firstAction?.isConnected).toBe(false);
     expect(decodeSettlementAction(root).card.timeLabel).toBe('2026-12-04 09:30');
     expect(challengeLink(root)).not.toBe(firstLink);
+  });
+});
+
+describe('breakout restart seed', () => {
+  /** Mount seed pinned through the debug seam. */
+  const START_SEED = 99;
+  /**
+   * Seed the mocked `Math.random()` makes the first restart draw.
+   *
+   * The value is part of the tests' falsifiability: a restart must serve from
+   * the new seed, so it must differ from what the buggy "keep the old RNG"
+   * restart would serve. The mount `start()` consumes seed 99's first draw
+   * (0.2605, toward -1); continuing that stream on restart uses draw 2
+   * (0.8048, toward +1), while seed 100's first draw (0.2044) serves toward
+   * -1. With equal directions the state comparison below would pass even when
+   * the engine kept the old RNG.
+   */
+  const RESTART_SEED = 100;
+
+  /**
+   * `Math.random()` value that makes the view's next `nextSeed()` draw return
+   * `seed`: the view hashes `Date.now() ^ floor(Math.random() * 0xffffffff)`
+   * under the fake clock, so solve that expression for the random draw.
+   */
+  function randomForSeed(seed: number): number {
+    return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
+  }
+
+  /** Read the live debug snapshot, including the current round's seed. */
+  function debugState(): BreakoutSnapshot & { seed: number } {
+    const api = (
+      window as unknown as {
+        __playground?: {
+          gameId?: string;
+          getState?: () => BreakoutSnapshot & { seed: number };
+        };
+      }
+    ).__playground;
+    if (api?.gameId !== 'breakout' || api.getState === undefined) {
+      throw new Error('Expected the breakout debug seam');
+    }
+    return api.getState();
+  }
+
+  function restartButton(root: HTMLElement): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    if (!button) {
+      throw new Error('Expected the restart button');
+    }
+    return button;
+  }
+
+  it('links the restarted round with its own seed after a settlement', async () => {
+    // The injected ball falls past the paddle, so the round settles quickly.
+    const root = await mount(
+      `#/games/breakout?debug=1&seed=${START_SEED}&lives=1&ball=240,700,0,600`,
+    );
+    expect(debugState().seed).toBe(START_SEED);
+
+    advanceUntil('gameover');
+    expect(decodeSettlementAction(root).seed).toBe(START_SEED);
+
+    vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(RESTART_SEED));
+    restartButton(root).click();
+
+    expect(debugState().seed).toBe(RESTART_SEED);
+    expect(debugState().seed).not.toBe(START_SEED);
+    // A restart drops the previous settlement before the new round runs.
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+
+    advanceUntil('gameover');
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(decodeSettlementAction(root).seed).toBe(RESTART_SEED);
+    expect(decodeSettlementAction(root).seed).not.toBe(START_SEED);
+  });
+
+  it('serves the restarted round from the new seed like a fresh engine', async () => {
+    const root = await mount(`#/games/breakout?debug=1&seed=${START_SEED}`);
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+
+    vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(RESTART_SEED));
+    restartButton(root).click();
+
+    expect(gameRoot(root).dataset.status).toBe('running');
+    // Without an injected debug ball the restart lets `start()` serve, so the
+    // first observable state is the serve direction drawn from the new seed.
+    // A fresh engine built from that seed must open the same serve.
+    const fresh = new BreakoutEngine({ rng: createSeededRng(RESTART_SEED) });
+    expect(fresh.start()).toBe(true);
+    expect(debugState()).toEqual({ ...fresh.state, seed: RESTART_SEED });
+    // Pin the direction the new seed draws: seed 100 serves toward -1, while a
+    // restart that kept the seed-99 RNG would continue with draw 2 (toward +1).
+    // Without this seed choice both implementations would agree here.
+    expect(Math.sign(debugState().ball.vx)).toBe(-1);
+  });
+
+  it('draws a new seed when a challenge round is naturally restarted', async () => {
+    const card = {
+      gameId: 'breakout',
+      gameTitle: '打砖块',
+      result: 'won',
+      primaryNumber: 100,
+      secondaryNumbers: [3, 2],
+      timeLabel: '2026-12-05 20:00',
+      accent: '#22d3ee',
+    } as const;
+    const start: GameStart = {
+      seed: START_SEED,
+      config: { difficulty: 'normal' },
+      challenge: { card },
+    };
+    const root = await mount(
+      '#/games/breakout?debug=1&lives=1&ball=240,700,0,600',
+      new MemoryStore(),
+      start,
+    );
+
+    advanceUntil('gameover');
+    expect(decodeSettlementAction(root).seed).toBe(start.seed);
+
+    vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(RESTART_SEED));
+    restartButton(root).click();
+
+    expect(debugState().seed).toBe(RESTART_SEED);
+    expect(debugState().seed).not.toBe(start.seed);
+
+    advanceUntil('gameover');
+    expect(decodeSettlementAction(root).seed).toBe(RESTART_SEED);
+  });
+
+  it('draws a distinct seed on every restart', async () => {
+    const root = await mount(
+      `#/games/breakout?debug=1&seed=${START_SEED}&lives=1&ball=240,700,0,600`,
+    );
+    const seeds = [debugState().seed];
+    const targets = [RESTART_SEED, 42, 777];
+    const random = vi.spyOn(Math, 'random');
+    for (const target of targets) {
+      random.mockReturnValueOnce(randomForSeed(target));
+    }
+
+    for (const target of targets) {
+      restartButton(root).click();
+      expect(debugState().seed).toBe(target);
+      expect(seeds).not.toContain(target);
+      seeds.push(target);
+    }
+    expect(new Set(seeds).size).toBe(seeds.length);
+  });
+
+  it('links a cleared level with the current round seed', async () => {
+    const root = await mount(
+      `#/games/breakout?debug=1&seed=${START_SEED}&bricks=0,0&ball=44,130,0,-600`,
+    );
+    advanceUntil('levelclear');
+    expect(decodeSettlementAction(root).seed).toBe(START_SEED);
+
+    vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(RESTART_SEED));
+    restartButton(root).click();
+
+    expect(debugState().seed).toBe(RESTART_SEED);
+    expect(challengeActions(root)).toHaveLength(0);
+
+    advanceUntil('levelclear');
+    expect(decodeSettlementAction(root).seed).toBe(RESTART_SEED);
   });
 });
