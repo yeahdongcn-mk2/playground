@@ -776,6 +776,20 @@ describe('restart', () => {
     expect(engine.state.ball).toEqual(fresh.state.ball);
   });
 
+  it('rebuilds the RNG when the seed is zero', () => {
+    const engine = makeEngine();
+    engine.restart(0);
+    const fresh = new BreakoutEngine({ rng: createSeededRng(0) });
+    expect(engine.state).toEqual(fresh.state);
+
+    expect(engine.start()).toBe(true);
+    expect(fresh.start()).toBe(true);
+    // Seed 0 serves left while the engine's previous stream (seed 1) serves
+    // right, so a truthiness check such as `if (seed)` would fail here.
+    expect(engine.state.ball).toEqual(fresh.state.ball);
+    expect(Math.sign(engine.state.ball.vx)).toBe(-1);
+  });
+
   it('serves in a different direction for a different seed', () => {
     const serveWithSeed = (seed: number): number => {
       const engine = makeEngine();
