@@ -220,6 +220,30 @@ describe('challenge settlement action', () => {
     );
   });
 
+  it('builds the link from the document base URI when no baseUrl is given', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/arcade/index.html?debug=1#/games/snake',
+    );
+    try {
+      // No `baseUrl`: this is the production path a real player takes.
+      const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
+        clipboard: null,
+      });
+
+      expect(settlement.link).toBe(
+        `${location.origin}/arcade/index.html${challengeHref(
+          PAYLOAD.gameId,
+          encodeChallengeLink(PAYLOAD),
+        )}`,
+      );
+      expect(settlement.link).not.toContain('debug=1');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('shows and selects a read-only field when the clipboard is missing', () => {
     const settlement = appendSettlement();
 
@@ -249,6 +273,33 @@ describe('challenge settlement action', () => {
     expect(settlement.linkInput.hidden).toBe(false);
     expect(document.activeElement).toBe(settlement.linkInput);
     expect(settlement.status.textContent).toBe(CHALLENGE_FALLBACK_MESSAGE);
+  });
+
+  it('prefers the document clipboard when no clipboard is injected', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    try {
+      // The injected option is absent, so this goes through `documentClipboard`
+      // like a real browser does instead of the explicit test seam.
+      const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
+        baseUrl: BASE_URL,
+      });
+      document.body.append(settlement.element);
+
+      settlement.button.click();
+
+      await vi.waitFor(() => {
+        expect(settlement.status.textContent).toBe(CHALLENGE_COPIED_MESSAGE);
+      });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText).toHaveBeenCalledWith(settlement.link);
+      expect(settlement.linkInput.hidden).toBe(true);
+    } finally {
+      Reflect.deleteProperty(window.navigator, 'clipboard');
+    }
   });
 
   it('falls back to the selected field when the clipboard rejects', async () => {
@@ -358,8 +409,11 @@ describe('challenge settlement comparison', () => {
     );
 
     // The action re-renders once after the caller appends it, so the live
-    // region can attach empty and then fill; the outcome must not duplicate.
+    // region can attach empty and then fill. Asserting a fresh node (rather
+    // than only a non-duplicated one) fails if the microtask re-render is
+    // removed, so this case proves the behaviour it documents.
     await Promise.resolve();
+    expect(required(compare, 'challenge-compare-view')).not.toBe(liveRegion);
     expect(
       compare.querySelectorAll('[data-testid="challenge-compare-view"]'),
     ).toHaveLength(1);

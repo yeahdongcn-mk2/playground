@@ -515,6 +515,20 @@ describe('challenge route three states', () => {
     });
   });
 
+  it('reports invalid when the payload names a game the codec does not know', () => {
+    // `unknown-game` is a distinct codec error from `unsupported-game`;
+    // both mean "this game cannot be challenged" to the route layer.
+    const unknownCode = codeFor({
+      version: CHALLENGE_LINK_VERSION,
+      gameId: 'not-a-game',
+    });
+
+    expect(parseChallengeRoute(hashFor('snake', unknownCode), 'snake')).toEqual({
+      status: 'invalid',
+      reason: 'unsupported-game',
+    });
+  });
+
   it('reads the first challenge parameter, matching the wrapper tests', () => {
     const fixture = fixtureFor('snake');
     const code = encodeChallengeLink(fixture);
