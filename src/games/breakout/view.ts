@@ -1,5 +1,5 @@
 import { query, setText } from '../../core/dom';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
 import {
@@ -248,9 +248,19 @@ function parseDebugBall(raw: string | null): InitialBall | undefined {
   return { x, y, vx, vy };
 }
 
-function debugEngineOptions(): BreakoutEngineOptions {
+/**
+ * Engine options for one opening.
+ *
+ * A challenge `start` wins over the debug `?seed=` value: its seed is always
+ * the last `rng` assignment, so the same start opens the same serve direction
+ * even when `?debug=1` is present. Breakout has no difficulty tiers, so the
+ * validated `start.config` is carried through the mount call without changing
+ * rules or tuning. Without a start the existing debug / `Math.random` opening
+ * is untouched.
+ */
+function engineOptions(start?: GameStart): BreakoutEngineOptions {
   if (!debugEnabled()) {
-    return {};
+    return start ? { rng: createSeededRng(start.seed) } : {};
   }
   const params = debugParams();
   const options: {
@@ -265,6 +275,9 @@ function debugEngineOptions(): BreakoutEngineOptions {
   const seed = readDebugInt(params.get('seed'), 0, 0xffffffff);
   if (seed !== undefined) {
     options.rng = createSeededRng(seed);
+  }
+  if (start) {
+    options.rng = createSeededRng(start.seed);
   }
   const level = readDebugInt(params.get('level'), 1, 99);
   if (level !== undefined) {
@@ -289,12 +302,14 @@ function debugEngineOptions(): BreakoutEngineOptions {
   return options;
 }
 
-function createEngine(): BreakoutEngine {
+function createEngine(start?: GameStart): BreakoutEngine {
   try {
-    return new BreakoutEngine(debugEngineOptions());
+    return new BreakoutEngine(engineOptions(start));
   } catch {
-    // Invalid debug-only state must never break the normal route.
-    return new BreakoutEngine();
+    // Invalid debug-only state must never break the normal route. Keep the
+    // challenge seed on this fallback path: a challenge opening must stay
+    // deterministic even when a debug-only override was rejected.
+    return new BreakoutEngine(start ? { rng: createSeededRng(start.seed) } : {});
   }
 }
 
@@ -302,6 +317,7 @@ export async function mountBreakout(
   root: HTMLElement,
   services: GameServices,
   mountSignal: AbortSignal,
+  start?: GameStart,
 ): Promise<GameHandle> {
   if (mountSignal.aborted) {
     throw abortError();
@@ -329,7 +345,7 @@ export async function mountBreakout(
   const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  const engine = createEngine();
+  const engine = createEngine(start);
   const fixedStepCount = debugStepCount();
   let started = engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;

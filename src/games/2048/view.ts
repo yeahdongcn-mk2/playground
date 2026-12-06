@@ -1,5 +1,5 @@
 import { query, setText } from '../../core/dom';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
 import {
@@ -220,6 +220,28 @@ function parseDebugBoard(raw: string): Board | undefined {
   return board;
 }
 
+/**
+ * Build the opening engine.
+ *
+ * A challenge `start` replaces both the default `Date.now()` / `Math.random()`
+ * seed and the debug `?seed=` value with the challenge seed, so the same start
+ * always opens the same board. 2048 has no difficulty tiers, so the validated
+ * `start.config` is carried through the mount call without changing rules or
+ * tuning.
+ */
+function createEngine(start: GameStart | undefined): Game2048Engine {
+  if (start) {
+    return new Game2048Engine({
+      ...debugEngineOptions(),
+      rng: createSeededRng(start.seed),
+    });
+  }
+  return new Game2048Engine({
+    rng: createSeededRng(nextSeed()),
+    ...debugEngineOptions(),
+  });
+}
+
 function maxTileOf(state: Game2048Snapshot): number {
   let max = 0;
   for (const row of state.board) {
@@ -295,6 +317,7 @@ export async function mount2048(
   root: HTMLElement,
   services: GameServices,
   mountSignal: AbortSignal,
+  start?: GameStart,
 ): Promise<GameHandle> {
   if (mountSignal.aborted) {
     throw abortError();
@@ -321,10 +344,7 @@ export async function mount2048(
   const maxTileElement = query<HTMLElement>(root, '[data-testid="max-tile"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  const engine = new Game2048Engine({
-    rng: createSeededRng(nextSeed()),
-    ...debugEngineOptions(),
-  });
+  const engine = createEngine(start);
 
   let started = false;
   let best = services.storage.getNumber(BEST_SCORE_KEY, 0);
