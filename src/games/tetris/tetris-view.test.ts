@@ -6,7 +6,7 @@ import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { exportReportCardPng } from '../../share/report-card-renderer';
 import type { ReportCard } from '../../share/report-card';
-import type { TetrisEngine } from './engine';
+import { TetrisEngine, createSeededRng } from './engine';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -448,6 +448,18 @@ describe('tetris challenge settlement', () => {
     );
 
     expect(decodeSettlementAction(view.root).seed).toBe(start.seed);
+    // The link's seed must also be the RNG that drove this round: if the view
+    // fell back to Math.random, the decoded seed would still match while the
+    // piece bag diverged from the friend's reopen. A fresh engine seeded with
+    // the recorded seed must produce the same preview.
+    const engine = sceneState.engine as TetrisEngine;
+    const reference = new TetrisEngine({ rng: createSeededRng(start.seed) });
+    expect(engine.state.next).toBe(reference.state.next);
+    expect(
+      view.root
+        .querySelector('[data-testid="next"]')
+        ?.getAttribute('data-piece'),
+    ).toBe(reference.state.next);
   });
 
   it('renders the friend comparison block for a weaker challenge card', async () => {

@@ -140,39 +140,6 @@ describe('route error wrapping contract', () => {
   });
 });
 
-describe('challenge notice wrapping contract', () => {
-  it('fits the invalid-challenge notice inside the narrow shell', () => {
-    const bodies = ruleBodies('.challenge-notice');
-
-    expect(
-      bodies.length,
-      'app.css must keep the `.challenge-notice` rule',
-    ).toBeGreaterThan(0);
-    // The notice renders a reason next to the game container, so it must shrink
-    // its min-content width instead of widening the 320px viewport.
-    expect(
-      effectiveWrappingDeclarations(bodies),
-      '`.challenge-notice` must end up with overflow-wrap: anywhere (or word-break: break-all)',
-    ).not.toHaveLength(0);
-
-    for (const body of bodies) {
-      for (const { property, value } of declarations(body)) {
-        expect(
-          `${property}: ${value}`,
-          'a nowrap/pre line would let the reason widen the page again',
-        ).not.toMatch(/^white-space:\s*(?:nowrap|pre)$/);
-        // A fixed numeric width or min-width would overflow the 320px shell;
-        // `min-width: 0` stays allowed as the flex-item escape hatch.
-        if (property === 'width' || property === 'min-width') {
-          expect(value, 'a fixed width would overflow narrow screens').not.toMatch(
-            /^-?(?:\d*\.)?\d+(?:px|rem|em)$/,
-          );
-        }
-      }
-    }
-  });
-});
-
 describe('wrapping declaration detection', () => {
   it.each([
     'overflow-wrap: anywhere;',

@@ -141,25 +141,6 @@ function nextSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
-/**
- * Seed that actually opens this round.
- *
- * A challenge `start` wins over the debug `?seed=` value; inside the debug seam
- * an explicit seed pins the round, and every other mount draws one random
- * uint32. The engine and the settlement link both use this exact value, so the
- * "发起挑战" link reopens the same fruit sequence instead of an unrelated one.
- */
-function openingSeed(start?: GameStart): number {
-  if (start) {
-    return start.seed >>> 0;
-  }
-  const debugSeed = debugSeedFromHash();
-  if (debugSeed !== undefined) {
-    return debugSeed >>> 0;
-  }
-  return nextSeed();
-}
-
 export async function mountSnake(
   root: HTMLElement,
   services: GameServices,
@@ -195,9 +176,20 @@ export async function mountSnake(
   // Seed once per mount and reuse the value for both the engine and the
   // settlement link. Restarts keep the engine's RNG sequence; each page load
   // varies unless a challenge start or the debug `seed` parameter pins it.
-  const roundSeed = openingSeed(start);
+  //
+  // A challenge `start` wins over the debug `?seed=` value; inside the debug
+  // seam an explicit seed pins the round, and every other mount draws one
+  // random uint32. The engine and the settlement link both use `roundSeed`, so
+  // the "发起挑战" link reopens the same fruit sequence instead of an unrelated
+  // one.
+  const seed = debugSeedFromHash();
+  const roundSeed = start ? start.seed >>> 0 : seed ?? nextSeed();
   const engine = (() => {
-    const rng = createSeededRng(roundSeed);
+    // The challenge seed is authoritative; an ordinary mount still honours the
+    // screenshot seam's debug seed before falling back to `roundSeed`.
+    const rng = start
+      ? createSeededRng(roundSeed)
+      : createSeededRng(seed ?? roundSeed);
     const initialFood = debugFoodFromHash();
     if (!initialFood) {
       return new SnakeEngine({ rng });
