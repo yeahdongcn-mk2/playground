@@ -15,7 +15,9 @@ import type { Game2048Snapshot } from '../../src/games/2048/engine';
 import type { BreakoutEngine } from '../../src/games/breakout/engine';
 import {
   CHALLENGE_QUERY_PARAM,
+  parseChallengeRoute,
   parseChallengeStart,
+  type ChallengeRoute,
   type ChallengeStart,
 } from '../../src/games/challenge-start';
 import type { MinesweeperSnapshot } from '../../src/games/minesweeper/engine';
@@ -29,6 +31,7 @@ import {
   CHALLENGE_LINK_VERSION,
   CHALLENGE_MAX_SEED,
   challengeHref,
+  decodeChallengeLink,
   encodeChallengeLink,
   isChallengeGameId,
   type ChallengeBoardConfig,
@@ -400,6 +403,172 @@ describe('challenge start fallbacks', () => {
   });
 });
 
+describe('challenge route three states', () => {
+  it('reports none when the hash carries no challenge parameter', () => {
+    const cases = [
+      '',
+      '#',
+      '#/',
+      '#/games/snake',
+      '#/games/snake?debug=1',
+      '#/games/blank',
+      '#/games/snake?other=value',
+    ];
+
+    for (const hash of cases) {
+      const route: ChallengeRoute = parseChallengeRoute(hash, 'snake');
+      expect(route).toEqual({ status: 'none' });
+    }
+
+    // A non-challenge route without the parameter is still `none`: the shell
+    // must not show the "challenge unavailable" notice for an ordinary route.
+    expect(parseChallengeRoute('#/games/blank', 'blank')).toEqual({
+      status: 'none',
+    });
+  });
+
+  it('reports valid with seed, config and the friend card for every game', () => {
+    for (const fixture of FIXTURES) {
+      const route = parseChallengeRoute(
+        hashFor(fixture.gameId, encodeChallengeLink(fixture)),
+        fixture.gameId,
+      );
+
+      expect(route).toEqual({
+        status: 'valid',
+        seed: fixture.seed,
+        config: fixture.config,
+        challenge: { card: fixture.card },
+      });
+      if (route.status === 'valid') {
+        expect(route.challenge.card).toEqual(fixture.card);
+        // Valid routes are hand-off ready: the extra `status` field does not
+        // stop the shell from treating the result as a `GameStart`.
+        const mountStart: GameStart = route;
+        expect(mountStart.challenge?.card).toEqual(fixture.card);
+      }
+    }
+  });
+
+  it('reports invalid for an empty challenge value', () => {
+    const cases = [
+      '#/games/snake?challenge',
+      '#/games/snake?challenge=',
+      '#/games/snake?debug=1&challenge=',
+    ];
+
+    for (const hash of cases) {
+      expect(parseChallengeRoute(hash, 'snake')).toEqual({
+        status: 'invalid',
+        reason: 'empty-code',
+      });
+    }
+  });
+
+  it('reports invalid for a corrupt code', () => {
+    const code = encodeChallengeLink(fixtureFor('snake'));
+    const cases = [
+      'not-a-code',
+      '%2F',
+      'e30',
+      'e30=',
+      'a'.repeat(CHALLENGE_LINK_MAX_CODE_LENGTH + 1),
+      code.slice(0, -1),
+    ];
+
+    for (const broken of cases) {
+      expect(parseChallengeRoute(hashFor('snake', broken), 'snake')).toEqual({
+        status: 'invalid',
+        reason: 'malformed-code',
+      });
+    }
+  });
+
+  it('reports invalid when the payload targets another game', () => {
+    const code = encodeChallengeLink(fixtureFor('snake'));
+
+    expect(parseChallengeRoute(hashFor('tetris', code), 'tetris')).toEqual({
+      status: 'invalid',
+      reason: 'game-mismatch',
+    });
+  });
+
+  it('reports invalid when the route game is outside the six challenge games', () => {
+    const code = encodeChallengeLink(fixtureFor('snake'));
+
+    for (const gameId of ['blank', 'unknown-game', '']) {
+      expect(parseChallengeRoute(hashFor(gameId, code), gameId)).toEqual({
+        status: 'invalid',
+        reason: 'unsupported-game',
+      });
+    }
+  });
+
+  it('reports invalid when the payload names a game outside the six', () => {
+    const blankCode = codeFor({
+      version: CHALLENGE_LINK_VERSION,
+      gameId: 'blank',
+    });
+
+    expect(parseChallengeRoute(hashFor('snake', blankCode), 'snake')).toEqual({
+      status: 'invalid',
+      reason: 'unsupported-game',
+    });
+  });
+
+  it('reports invalid when the payload names a game the codec does not know', () => {
+    // `unknown-game` is a distinct codec error from `unsupported-game`;
+    // both mean "this game cannot be challenged" to the route layer.
+    const unknownCode = codeFor({
+      version: CHALLENGE_LINK_VERSION,
+      gameId: 'not-a-game',
+    });
+
+    // Pin the codec error first, so the route assertion below cannot pass
+    // through the `unsupported-game` arm if the codec reclassifies this id.
+    expect(decodeChallengeLink(unknownCode)).toMatchObject({
+      ok: false,
+      code: 'unknown-game',
+    });
+    expect(parseChallengeRoute(hashFor('snake', unknownCode), 'snake')).toEqual({
+      status: 'invalid',
+      reason: 'unsupported-game',
+    });
+  });
+
+  it('reads the first challenge parameter, matching the wrapper tests', () => {
+    const fixture = fixtureFor('snake');
+    const code = encodeChallengeLink(fixture);
+
+    expect(
+      parseChallengeRoute(`#/games/snake?challenge=&challenge=${code}`, 'snake'),
+    ).toEqual({ status: 'invalid', reason: 'empty-code' });
+    expect(
+      parseChallengeRoute(`#/games/snake?challenge=${code}&challenge=`, 'snake'),
+    ).toEqual({
+      status: 'valid',
+      seed: fixture.seed,
+      config: fixture.config,
+      challenge: { card: fixture.card },
+    });
+  });
+
+  it('keeps parseChallengeStart as a valid-only wrapper that drops the card', () => {
+    const fixture = fixtureFor('snake');
+    const hash = hashFor(fixture.gameId, encodeChallengeLink(fixture));
+    const start = parseChallengeStart(hash, fixture.gameId);
+
+    // Exact equality also proves the compatibility wrapper did not start
+    // handing the new friend card to callers that assert the old shape.
+    expect(start).toEqual({ seed: fixture.seed, config: fixture.config });
+    expect(start).not.toHaveProperty('challenge');
+
+    expect(parseChallengeStart('#/games/snake', 'snake')).toBeNull();
+    expect(parseChallengeStart('#/games/snake?challenge=', 'snake')).toBeNull();
+    expect(parseChallengeStart(hashFor('tetris', encodeChallengeLink(fixture)), 'tetris')).toBeNull();
+  });
+});
+
 describe('challenge start contract', () => {
   it('composes with the mount start contract', () => {
     const start: ChallengeStart = {
@@ -448,7 +617,7 @@ describe('challenge start source purity', () => {
     }
   });
 
-  it('imports only the mount type and the shared challenge codec', () => {
+  it('imports only the mount types and the shared challenge codec', () => {
     const specifiers = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
       (match) => match[1],
     );
@@ -458,7 +627,10 @@ describe('challenge start source purity', () => {
       '../share/challenge-link',
     ]);
     expect(code).toMatch(
-      /import\s+type\s+\{\s*GameStart\s*\}\s+from\s+'\.\.\/core\/game'/,
+      /import\s+type\s+\{[^}]*\bGameStart\b[^}]*\}\s+from\s+'\.\.\/core\/game'/,
+    );
+    expect(code).toMatch(
+      /import\s+type\s+\{[^}]*\bGameStartChallenge\b[^}]*\}\s+from\s+'\.\.\/core\/game'/,
     );
     expect(code).not.toMatch(/\bimport\s*\(/);
   });

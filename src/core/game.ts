@@ -1,6 +1,7 @@
 import type { AudioService } from './audio';
 import type { StorageService } from './storage';
 import type { ChallengeStartConfig } from '../share/challenge-link';
+import type { ReportCard } from '../share/report-card';
 
 /**
  * Engines are loaded lazily by each game module. The shell and core layers never
@@ -32,19 +33,35 @@ export interface GameHandle {
 }
 
 /**
+ * Friend's finished round carried by a challenge link.
+ *
+ * The card is presentational snapshot data for the settlement comparison; it
+ * says nothing about how this round is played. It is declared with a type-only
+ * import of the report-card contract so the mount contract never pulls the
+ * challenge-link codec (or the card renderer) into a game chunk.
+ */
+export interface GameStartChallenge {
+  readonly card: ReportCard;
+}
+
+/**
  * Deterministic opening parameters for a game mounted from a challenge link.
  *
  * `seed` drives the game's own randomness and `config` selects the start
  * configuration, so the same pair always produces the same round. A game
  * mounted without these parameters keeps its existing random opening.
  *
- * The config type is imported with `import type` on purpose: the mount
- * contract stays a declaration and never pulls the challenge-link codec into
- * a game chunk.
+ * When the round was opened from a challenge link, `challenge` carries the
+ * friend's finished card so the settlement screen can compare both rounds.
+ *
+ * The config and card types are imported with `import type` on purpose: the
+ * mount contract stays a declaration and never pulls the challenge-link codec
+ * or the report-card renderer into a game chunk.
  */
 export interface GameStart {
   readonly seed: number;
   readonly config: ChallengeStartConfig;
+  readonly challenge?: GameStartChallenge;
 }
 
 export interface GameModule {
