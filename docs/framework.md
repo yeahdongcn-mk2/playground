@@ -105,13 +105,26 @@ export interface GameHandle {
   destroy(): void;
 }
 
+export interface GameStart {
+  seed: number;
+  config: ChallengeStartConfig;
+}
+
 export interface GameModule {
   meta: GameMeta;
-  mount(root: HTMLElement, services: GameServices, signal: AbortSignal): Promise<GameHandle>;
+  mount(
+    root: HTMLElement,
+    services: GameServices,
+    signal: AbortSignal,
+    start?: GameStart,
+  ): Promise<GameHandle>;
 }
 ```
 
 `mount()` 接管传入容器；外壳不假设游戏内部结构。路由在离开时 abort `signal`，游戏应在动态 import 后、真正挂载前检查它；已经晚到的 mount 必须抛出 `AbortError` 或被外壳立即 `destroy()`。
+
+`start` 是可选参数：不传 `start` 时保持原有随机开局；传入时按 `seed` + `config` 确定性开局，同一对参数总是复现同一局。`ChallengeStartConfig` 与 `src/core/game.ts` 一样用 `import type` 引入，不把挑战链接的编解码带进游戏 chunk。
+
 `meta.controls` 会显示在大厅卡片上；`meta.engine` 决定卡片上的引擎标签。
 
 ## 5. 生命周期与路由
@@ -122,7 +135,7 @@ hashchange / 首次加载
   → abort 上一个路由的 AbortController，销毁 GameHandle
   → 显示路由加载态
   → 动态 import 游戏视图（引擎随之加载）
-  → mount(root, services, signal)
+  → mount(root, services, signal, start?)
   → 用户游玩
   → 路由变化 / beforeunload → abort signal → handle.destroy()
 ```
@@ -273,7 +286,7 @@ const vector = directions.vector(); // 对角线已归一化
 1. **元数据与懒加载入口** `src/games/my-game/index.ts`：
 
    ```ts
-   import type { GameModule } from '../../core/game';
+   import type { GameModule, GameStart } from '../../core/game';
 
    export const myGame: GameModule = {
      meta: {
@@ -286,10 +299,10 @@ const vector = directions.vector(); // 对角线已归一化
        accent: '#22d3ee',
        controls: ['方向键 / WASD', '鼠标或触屏'],
      },
-     async mount(root, services, signal) {
+     async mount(root, services, signal, start?: GameStart) {
        if (signal.aborted) throw new DOMException('aborted', 'AbortError');
        const { mountMyGame } = await import('./view');
-       return mountMyGame(root, services, signal);
+       return mountMyGame(root, services, signal, start);
      },
    };
    ```
@@ -340,7 +353,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 3774 passed；`npm run test:e2e` 261 passed（桌面 134 + 手机 64 + WebKit 63）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 3782 passed；`npm run test:e2e` 261 passed（桌面 134 + 手机 64 + WebKit 63）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
