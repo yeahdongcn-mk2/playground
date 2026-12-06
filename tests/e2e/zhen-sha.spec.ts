@@ -248,6 +248,12 @@ test('keeps the settlement readable: all actions inside the 320x640 first screen
     ) as HTMLElement;
     const save = document.querySelector('[data-testid="overlay-save-seal"]') as HTMLElement;
     const lobby = document.querySelector('[data-testid="overlay-lobby"]') as HTMLElement;
+    const challenge = document.querySelector(
+      '[data-testid="challenge-action"]',
+    ) as HTMLElement;
+    const challengeButton = document.querySelector(
+      '[data-testid="challenge-button"]',
+    ) as HTMLElement;
     const stat = document.querySelector(
       '[data-testid="settlement-perfects"]',
     ) as HTMLElement;
@@ -271,6 +277,8 @@ test('keeps the settlement readable: all actions inside the 320x640 first screen
       restart: box(restart),
       save: box(save),
       lobby: box(lobby),
+      challenge: box(challenge),
+      challengeButton: box(challengeButton),
       statFontSize: Number.parseFloat(getComputedStyle(stat).fontSize),
     };
   });
@@ -282,17 +290,22 @@ test('keeps the settlement readable: all actions inside the 320x640 first screen
   expect(metrics.restart.height).toBeGreaterThanOrEqual(44);
   expect(metrics.save.height).toBeGreaterThanOrEqual(44);
   expect(metrics.lobby.height).toBeGreaterThanOrEqual(44);
+  expect(metrics.challengeButton.width).toBeGreaterThanOrEqual(44);
+  expect(metrics.challengeButton.height).toBeGreaterThanOrEqual(44);
   expect(metrics.statFontSize).toBeGreaterThanOrEqual(12);
 
   // The result must be operable on the documented minimum viewport without
   // scrolling: assert the geometry, not just non-zero visibility. With the
   // mobile overlay falling back to `position: absolute`, the card and all
-  // three actions land below 640px and these bounds fail.
+  // four actions (including the challenge row) land below 640px and these
+  // bounds fail.
   for (const [label, rect] of [
     ['settlement card', metrics.card],
     ['restart action', metrics.restart],
     ['save action', metrics.save],
     ['lobby action', metrics.lobby],
+    ['challenge action', metrics.challenge],
+    ['challenge button', metrics.challengeButton],
   ] as const) {
     expect(rect.top, `${label} starts inside the 320x640 first screen`).toBeGreaterThanOrEqual(0);
     expect(rect.bottom, `${label} ends inside the 320x640 first screen`).toBeLessThanOrEqual(
@@ -312,6 +325,8 @@ test('keeps the settlement readable: all actions inside the 320x640 first screen
     'overlay-restart',
     'overlay-save-seal',
     'overlay-lobby',
+    'challenge-action',
+    'challenge-button',
   ]) {
     await expect(page.getByTestId(testId)).toBeVisible();
   }

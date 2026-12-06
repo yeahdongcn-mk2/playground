@@ -89,6 +89,8 @@ export async function expectSettlementNotOccluded(page: Page): Promise<void> {
       'overlay-restart',
       'overlay-save-seal',
       'overlay-lobby',
+      'challenge-action',
+      'challenge-button',
     ] as const;
     const samples = ids.flatMap((testId) => {
       const element = document.querySelector(`[data-testid="${testId}"]`) as HTMLElement;

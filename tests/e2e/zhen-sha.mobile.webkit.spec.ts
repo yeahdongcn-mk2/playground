@@ -60,7 +60,7 @@ test('shows the settlement above the sticky header after a fixed win', async ({
   await expectSettlementNotOccluded(page);
 });
 
-test('keeps the settlement card and all three actions inside the 375x667 first screen', async ({
+test('keeps the settlement card and all actions inside the 375x667 first screen', async ({
   page,
 }) => {
   await openDebugGame(page);
@@ -87,6 +87,8 @@ test('keeps the settlement card and all three actions inside the 375x667 first s
       restart: box('[data-testid="overlay-restart"]'),
       save: box('[data-testid="overlay-save-seal"]'),
       lobby: box('[data-testid="overlay-lobby"]'),
+      challenge: box('[data-testid="challenge-action"]'),
+      challengeButton: box('[data-testid="challenge-button"]'),
     };
   });
 
@@ -94,12 +96,15 @@ test('keeps the settlement card and all three actions inside the 375x667 first s
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
 
   // The result must be operable without scrolling: assert the geometry of the
-  // card and all three actions, not just that they are technically visible.
+  // card and every action, including the challenge row, not just that they are
+  // technically visible.
   for (const [label, rect] of [
     ['settlement card', metrics.card],
     ['restart action', metrics.restart],
     ['save action', metrics.save],
     ['lobby action', metrics.lobby],
+    ['challenge action', metrics.challenge],
+    ['challenge button', metrics.challengeButton],
   ] as const) {
     expect(rect.top, `${label} starts inside the 375x667 first screen`).toBeGreaterThanOrEqual(0);
     expect(rect.bottom, `${label} ends inside the 375x667 first screen`).toBeLessThanOrEqual(
@@ -115,6 +120,7 @@ test('keeps the settlement card and all three actions inside the 375x667 first s
     ['restart action', metrics.restart],
     ['save action', metrics.save],
     ['lobby action', metrics.lobby],
+    ['challenge button', metrics.challengeButton],
   ] as const) {
     expect(rect.width, `${label} keeps a 44px touch target`).toBeGreaterThanOrEqual(44);
     expect(rect.height, `${label} keeps a 44px touch target`).toBeGreaterThanOrEqual(44);
@@ -128,6 +134,8 @@ test('keeps the settlement card and all three actions inside the 375x667 first s
     'overlay-restart',
     'overlay-save-seal',
     'overlay-lobby',
+    'challenge-action',
+    'challenge-button',
   ]) {
     await expect(page.getByTestId(testId)).toBeVisible();
   }

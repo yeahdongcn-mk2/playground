@@ -1616,6 +1616,25 @@ describe('zhen-sha challenge settlement', () => {
     expect(action?.isConnected).toBe(false);
     expect(challengeActions(view.root)).toHaveLength(0);
   });
+
+  it('removes the challenge action when the mount aborts', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const controller = new AbortController();
+    const view = mountView(controller.signal);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const action = challengeActions(view.root)[0];
+    expect(action).toBeDefined();
+
+    controller.abort();
+
+    expect(action?.isConnected).toBe(false);
+    expect(challengeActions(view.root)).toHaveLength(0);
+  });
 });
 
 describe('zhen-sha challenge action layout', () => {
