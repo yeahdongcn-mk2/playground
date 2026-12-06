@@ -1,0 +1,55 @@
+/*
+ * Shared "start a challenge" settlement action.
+ *
+ * The button keeps the global `.button` look; this file only adds the action
+ * layout, the 44px touch target, the read-only manual-copy field that appears
+ * when the Clipboard API is unavailable and the comparison mount. The block
+ * follows the shell's dark palette from `src/styles/app.css` and reuses its
+ * deep background for the fallback field instead of defining a new colour.
+ */
+
+.challenge-settlement {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.challenge-settlement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.challenge-settlement__button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.challenge-settlement__fallback {
+  flex: 1 1 17rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.challenge-settlement__fallback[hidden] {
+  display: none;
+}
+
+.challenge-settlement__compare {
+  min-width: 0;
+  max-width: 100%;
+}
