@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { DEFAULT_MINESWEEPER_CONFIG } from '../../src/games/minesweeper/engine';
 import {
   CHALLENGE_GAME_IDS,
   challengeHref,
@@ -14,6 +15,19 @@ import {
  * carry instead of hard-coding base64.
  */
 const TIME_LABEL = '2026-12-06 12:00';
+
+/**
+ * The minesweeper challenge carries a board that deliberately differs from the
+ * classic 9x9 / 10 beginner default. A dropped `start` would silently fall back
+ * to that default, so asserting the snapshot's `rows` / `cols` / `mineCount`
+ * against these values catches the regression that two equal fallbacks hide.
+ */
+const MINESWEEPER_BOARD = {
+  rows: 10,
+  cols: 12,
+  mines: 20,
+  firstClickSafe: true,
+} as const;
 
 const CHALLENGES: Readonly<Record<ChallengeGameId, ChallengeLinkPayload>> = {
   snake: {
@@ -76,14 +90,18 @@ const CHALLENGES: Readonly<Record<ChallengeGameId, ChallengeLinkPayload>> = {
     gameId: 'minesweeper',
     seed: 0x5eed5eed,
     config: {
-      board: { rows: 9, cols: 9, mines: 10, firstClickSafe: true },
+      board: MINESWEEPER_BOARD,
     },
     card: {
       gameId: 'minesweeper',
       gameTitle: '扫雷',
       result: 'won',
       primaryNumber: 42.5,
-      secondaryNumbers: [10, 81, 0],
+      secondaryNumbers: [
+        MINESWEEPER_BOARD.mines,
+        MINESWEEPER_BOARD.rows * MINESWEEPER_BOARD.cols,
+        0,
+      ],
       timeLabel: TIME_LABEL,
       accent: '#f472b6',
     },
@@ -324,8 +342,9 @@ async function advanceAndRead(
             )
             ?.click();
         };
-        // The challenge board is a 9x9 first-click-safe board, so the first
-        // four reveals are deterministic regardless of the mine layout.
+        // The challenge board is a first-click-safe 10x12 board, and both
+        // pages plant the same seeded mine layout, so these four reveals are
+        // deterministic.
         reveal(0, 0);
         reveal(0, 1);
         reveal(1, 0);
@@ -384,6 +403,59 @@ function lockedCellCount(state: unknown): number {
   return count;
 }
 
+/**
+ * Assert the snapshot proves the challenge's `start` argument reached the game.
+ *
+ * Two equal fallbacks would still compare equal, so the deep equality alone
+ * cannot catch a dropped `start` for a game whose fallback is deterministic.
+ * This pins the two games the review named to a value only the challenge start
+ * can produce: the custom board for Minesweeper and the replay seed for Zhen
+ * Sha. (2048 has the same deterministic debug fallback but its snapshot exposes
+ * no start-derived value; that gap is tracked separately.)
+ */
+function expectChallengeStart(gameId: ChallengeGameId, state: unknown): void {
+  switch (gameId) {
+    case 'minesweeper':
+      // A default board here would make the assertions below pass even after
+      // a dropped `start`, so keep the fixture provably non-default.
+      expect(
+        MINESWEEPER_BOARD,
+        'the fixture board must stay different from the minesweeper default',
+      ).not.toEqual(DEFAULT_MINESWEEPER_CONFIG);
+      expect(
+        state,
+        'the board must come from the challenge start, not the default board',
+      ).toMatchObject({
+        rows: MINESWEEPER_BOARD.rows,
+        cols: MINESWEEPER_BOARD.cols,
+        mineCount: MINESWEEPER_BOARD.mines,
+      });
+      break;
+    case 'zhen-sha':
+      expect(
+        (state as { seed?: unknown }).seed,
+        'the replay seed must come from the challenge start, not the debug fallback',
+      ).toBe(CHALLENGES[gameId].seed);
+      break;
+    case 'snake':
+    case 'tetris':
+    case 'breakout':
+      // Their ordinary opening falls back to a per-mount random source, so a
+      // dropped `start` already makes the two snapshots differ.
+      break;
+    case '2048':
+      // The deterministic debug fallback hides a dropped `start` here too, but
+      // the snapshot exposes no start-derived value to pin (follow-up #773).
+      break;
+    default: {
+      // A new challenge game must decide how its start is pinned instead of
+      // silently inheriting an unasserted snapshot.
+      const unhandled: never = gameId;
+      throw new Error(`no challenge-start assertion for ${String(unhandled)}`);
+    }
+  }
+}
+
 test.describe('challenge link deterministic round', () => {
   for (const gameId of CHALLENGE_GAME_IDS) {
     test(`${gameId}: two fresh pages reach the same state after fixed steps`, async ({
@@ -405,6 +477,7 @@ test.describe('challenge link deterministic round', () => {
         expect(first, 'the fixed steps must change the snapshot').not.toEqual(
           firstOpening,
         );
+        expectChallengeStart(gameId, first);
         if (gameId === 'tetris') {
           expect(
             lockedCellCount(first),
@@ -415,6 +488,7 @@ test.describe('challenge link deterministic round', () => {
         await openChallenge(secondPage, gameId, DEBUG_QUERY[gameId]);
         await waitForDebugSeam(secondPage, gameId);
         const second = await advanceAndRead(secondPage, gameId);
+        expectChallengeStart(gameId, second);
 
         expect(second, 'both pages must reach the same snapshot').toEqual(first);
         expect(secondPageErrors, 'the second page must not throw').toEqual([]);
