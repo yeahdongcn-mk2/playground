@@ -348,7 +348,7 @@ describe('challenge settlement action', () => {
     expect(settlement.status.textContent).toBe(CHALLENGE_FALLBACK_MESSAGE);
   });
 
-  it('ignores a late clipboard result from an earlier click', async () => {
+  it('ignores a stale rejection from an earlier click after a newer success', async () => {
     const resolvers: Array<() => void> = [];
     const rejecters: Array<(error: Error) => void> = [];
     const writeText = vi.fn(
@@ -367,13 +367,59 @@ describe('challenge settlement action', () => {
     settlement.button.click();
     settlement.button.click();
 
-    // The second click wins; the first rejection must not re-show the field.
-    rejecters[0]?.(new Error('stale'));
+    // The second click wins first; the first click's result then arrives
+    // late and must not overwrite the newer success announcement.
     resolvers[1]?.();
     await vi.waitFor(() => {
       expect(settlement.status.textContent).toBe(CHALLENGE_COPIED_MESSAGE);
     });
     expect(settlement.linkInput.hidden).toBe(true);
+
+    rejecters[0]?.(new Error('stale'));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(settlement.status.textContent).toBe(CHALLENGE_COPIED_MESSAGE);
+    expect(settlement.linkInput.hidden).toBe(true);
+  });
+
+  it('keeps the fallback when an earlier write resolves after a newer failure', async () => {
+    const resolvers: Array<() => void> = [];
+    const writeText = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      )
+      .mockImplementationOnce(() => {
+        throw new Error('blocked by policy');
+      });
+    const settlement = createChallengeSettlement(SETTLEMENT_INPUT, {
+      clipboard: { writeText },
+      baseUrl: BASE_URL,
+    });
+    document.body.append(settlement.element);
+
+    // The first click hangs; the second click fails synchronously and wins.
+    settlement.button.click();
+    settlement.button.click();
+
+    expect(settlement.linkInput.hidden).toBe(false);
+    expect(settlement.status.textContent).toBe(CHALLENGE_FALLBACK_MESSAGE);
+
+    // The stale first write resolving late must not announce a copy or hide
+    // the fallback field the newest click revealed.
+    resolvers[0]?.();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(settlement.linkInput.hidden).toBe(false);
+    expect(document.activeElement).toBe(settlement.linkInput);
+    expect(settlement.status.textContent).toBe(CHALLENGE_FALLBACK_MESSAGE);
   });
 
   it('copies silently when the clipboard accepts the link', async () => {

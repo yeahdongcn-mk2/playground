@@ -34,6 +34,7 @@ import {
   type ChallengeStartConfig,
 } from '../share/challenge-link';
 import type { ReportCard } from '../share/report-card';
+import { createClipboardCopyHandler } from './clipboard-copy';
 import './challenge-settlement.css';
 
 /** Visible text on the "发起挑战" button. */
@@ -249,46 +250,15 @@ export function createChallengeSettlement(
     return documentClipboard(document);
   }
 
-  /**
-   * Click generation, so a slow write from an earlier click cannot announce
-   * over a later one (for example a late rejection re-showing the fallback
-   * after a newer success).
-   */
-  let copyAttempt = 0;
-
-  function attemptCopy(): void {
-    const attempt = ++copyAttempt;
-    const clipboard = clipboardForClick();
-    if (clipboard === null) {
-      showFallback();
-      return;
-    }
-
-    let written: Promise<void>;
-    try {
-      written = Promise.resolve(clipboard.writeText(link));
-    } catch {
-      // A clipboard implementation may throw synchronously (for example a
-      // permission error instead of a rejected promise); degrade the same way.
-      showFallback();
-      return;
-    }
-
-    written.then(
-      () => {
-        if (attempt === copyAttempt) {
-          announceCopied();
-        }
-      },
-      () => {
-        if (attempt === copyAttempt) {
-          showFallback();
-        }
-      },
-    );
-  }
-
-  button.addEventListener('click', attemptCopy);
+  button.addEventListener(
+    'click',
+    createClipboardCopyHandler({
+      clipboard: clipboardForClick,
+      text: link,
+      onCopied: announceCopied,
+      onFallback: showFallback,
+    }),
+  );
 
   let compare: HTMLElement | null = null;
   const friendCard = input.friendCard;
