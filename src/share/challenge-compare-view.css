@@ -1,0 +1,118 @@
+/*
+ * Shared "challenge comparison" result block.
+ *
+ * The block follows the shell's dark palette from `src/styles/app.css` and
+ * defines no colours of its own, so it inherits the theme in every game. It is
+ * width-constrained by its mount and must never scroll horizontally: every
+ * grid child keeps `min-width: 0`, caller text wraps anywhere, and the two
+ * sides stack into one column on narrow (320px-class) screens.
+ */
+
+.challenge-compare {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(12px, 4vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.challenge-compare__outcome {
+  margin: 0;
+  color: var(--cyan-bright);
+  font-size: clamp(1.35rem, 5vw, 1.9rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.challenge-compare[data-outcome="win"] .challenge-compare__outcome {
+  color: var(--lime);
+}
+
+.challenge-compare[data-outcome="loss"] .challenge-compare__outcome {
+  color: var(--pink);
+}
+
+.challenge-compare[data-outcome="tie"] .challenge-compare__outcome {
+  color: var(--cyan-bright);
+}
+
+.challenge-compare[data-outcome="incomparable"] .challenge-compare__outcome {
+  color: var(--muted);
+}
+
+.challenge-compare__reason {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.85rem, 2.6vw, 0.95rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.challenge-compare__sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.challenge-compare__side {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--surface-2);
+}
+
+.challenge-compare__side--yours {
+  border-color: var(--border-strong);
+}
+
+.challenge-compare__side-label {
+  margin: 0;
+  color: var(--dim);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+}
+
+.challenge-compare__side-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.challenge-compare__side-primary {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(1.5rem, 7vw, 2.1rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.challenge-compare__side-time {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .challenge-compare__sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
