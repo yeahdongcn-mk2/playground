@@ -556,6 +556,133 @@ describe('tetris challenge settlement', () => {
   });
 });
 
+describe('tetris restart seed', () => {
+  /** Mount seed pinned through the debug seam. */
+  const START_SEED = 99;
+  /** Challenge start seed; it must beat the debug seed at mount. */
+  const CHALLENGE_SEED = 7_777_001;
+  /**
+   * Seed the mocked `Math.random()` makes the restart draw.
+   *
+   * Seed 1 opens with the O piece and previews J. A restart that kept the
+   * previous RNG instead of rebuilding it would continue that round's stream:
+   * after the seed-99 round it deals S with L next, and after the challenge
+   * round it deals O with L next. Both differ from this seed's opening, so the
+   * fresh-engine comparison below fails when `engine.restart(roundSeed)` is
+   * changed back to `engine.restart()`.
+   */
+  const RESTART_SEED = 1;
+
+  /**
+   * `Math.random()` value that makes the view's next `nextSeed()` draw return
+   * `seed`: the view hashes `Date.now() ^ floor(Math.random() * 0xffffffff)`
+   * under the fake clock, so solve that expression for the random draw.
+   */
+  function randomForSeed(seed: number): number {
+    return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
+  }
+
+  function restartButton(root: HTMLElement): HTMLButtonElement {
+    return root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!;
+  }
+
+  /**
+   * A fresh engine opened with `seed`. These debug URLs carry no `board` or
+   * `piece` options, so the view's engine uses the same default options as this
+   * reference.
+   */
+  function referenceRound(seed: number): TetrisEngine {
+    const engine = new TetrisEngine({ rng: createSeededRng(seed) });
+    engine.start();
+    return engine;
+  }
+
+  it('links the restarted round with its own seed and replays its first pieces', async () => {
+    const view = await mountView(`#/games/tetris?debug=1&seed=${START_SEED}`);
+    playUntilGameOver(view);
+
+    expect(decodeSettlementAction(view.root).seed).toBe(START_SEED);
+    const firstAction = challengeActions(view.root)[0];
+    expect(firstAction).toBeDefined();
+
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
+    restartButton(view.root).click();
+    // One restart draws exactly one seed; a second draw would silently replace
+    // the seed the reference below reproduces.
+    expect(random).toHaveBeenCalledTimes(1);
+
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    expect(game.dataset.status).toBe('running');
+    expect(challengeActions(view.root)).toHaveLength(0);
+    expect(saveButtons(view.root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    const engine = sceneState.engine as TetrisEngine;
+    const reference = referenceRound(RESTART_SEED);
+    // The restart rebuilt the RNG from the new seed, so its first active piece
+    // and next preview match a fresh engine opened from that same seed.
+    expect(engine.state.active).toEqual(reference.state.active);
+    expect(engine.state.next).toBe(reference.state.next);
+    expect(reference.state.active?.type).toBe('O');
+    expect(reference.state.next).toBe('J');
+
+    playUntilGameOver(view);
+    const secondAction = challengeActions(view.root)[0];
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(secondAction).not.toBe(firstAction);
+    expect(saveButtons(view.root)).toHaveLength(1);
+    const decoded = decodeSettlementAction(view.root);
+    expect(decoded.seed).toBe(RESTART_SEED);
+    expect(decoded.seed).not.toBe(START_SEED);
+
+    // Repeated syncs of the restarted round's settlement still reuse the one
+    // action built on its first gameover sync.
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)[0]).toBe(secondAction);
+  });
+
+  it('draws a new seed when a challenge round is restarted', async () => {
+    const start: GameStart = {
+      seed: CHALLENGE_SEED,
+      config: { difficulty: 'normal' },
+    };
+    const view = await mountView(
+      `#/games/tetris?debug=1&seed=${START_SEED}`,
+      new MemoryStore(),
+      start,
+    );
+    playUntilGameOver(view);
+
+    // Mount priority is unchanged: the challenge seed beats the debug seed.
+    expect(decodeSettlementAction(view.root).seed).toBe(CHALLENGE_SEED);
+    const firstAction = challengeActions(view.root)[0];
+
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
+    restartButton(view.root).click();
+    expect(random).toHaveBeenCalledTimes(1);
+
+    expect(challengeActions(view.root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    const engine = sceneState.engine as TetrisEngine;
+    const reference = referenceRound(RESTART_SEED);
+    expect(engine.state.active).toEqual(reference.state.active);
+    expect(engine.state.next).toBe(reference.state.next);
+
+    playUntilGameOver(view);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    const decoded = decodeSettlementAction(view.root);
+    expect(decoded.seed).toBe(RESTART_SEED);
+    expect(decoded.seed).not.toBe(CHALLENGE_SEED);
+  });
+});
+
 describe('tetris automatic report history', () => {
   it('appends exactly one gameover record at the settlement time', async () => {
     const settledAt = new Date(2026, 11, 4, 10, 9, 0);
