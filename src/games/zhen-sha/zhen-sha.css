@@ -683,8 +683,19 @@
 
 .zhen-sha-overlay-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
+}
+
+/* The challenge action carries an optional comparison block, so it takes its
+   own full-width row beneath 再来一局 / 保存战绩符 / 返回大厅. At 320px the
+   three fixed actions keep sharing the first row and nothing overflows
+   horizontally. */
+.zhen-sha-overlay-actions .challenge-settlement {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .zhen-sha-overlay-actions .button {

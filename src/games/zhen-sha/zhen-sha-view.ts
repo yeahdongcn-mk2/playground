@@ -1,7 +1,12 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
 import { formatReportTimeLabel } from '../../share/report-time';
+import {
+  createChallengeSettlement,
+  type ChallengeSettlement,
+} from '../challenge-settlement';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import {
@@ -279,6 +284,7 @@ export function mountZhenSha(
   const overlayTitle = query<HTMLElement>(root, '[data-testid="overlay-title"]');
   const overlayRestart = query<HTMLButtonElement>(root, '[data-testid="overlay-restart"]');
   const saveSealButton = query<HTMLButtonElement>(root, '[data-testid="overlay-save-seal"]');
+  const overlayActions = query<HTMLElement>(root, '.zhen-sha-overlay-actions');
   const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
   const backLink = query<HTMLAnchorElement>(root, '.back-link');
   const momentumElement = query<HTMLElement>(root, '[data-testid="momentum"]');
@@ -306,6 +312,23 @@ export function mountZhenSha(
   const settlementContext = settlementCanvas.getContext('2d');
 
   const debugOptions = currentDebugOptions();
+  /**
+   * Seed recorded in this round's challenge link. A validated challenge start
+   * wins over the debug `?seed=` value; every other mount records the debug
+   * default so a copied link still opens the same deterministic round. The
+   * duel itself has no randomness yet, so this value changes no rules.
+   */
+  const roundSeed = start?.seed ?? debugOptions.seed;
+  /**
+   * Start configuration recorded in this round's challenge link. Zhen Sha has
+   * no difficulty tier, so an ordinary round records the codec-required
+   * default; a challenge start carries its own config through unchanged.
+   */
+  const roundConfig: ChallengeStartConfig = start?.config ?? {
+    difficulty: 'normal',
+  };
+  /** Friend's card from the link that opened this round, if any. */
+  const friendCard = start?.challenge?.card ?? null;
   // The debug seam promises `seed + inputs` fully describes a run. Absolute
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
@@ -353,6 +376,12 @@ export function mountZhenSha(
   let duelEvents: ZhenShaEvent[] = [];
   /** Created once when the duel ends; later frames never rebuild or redraw it. */
   let settlement: ZhenShaSettlement | null = null;
+  /**
+   * The "发起挑战" action for the current finished duel. It is kept across
+   * repeated terminal syncs so the link is created exactly once per round, and
+   * removed when the round leaves its result (restart, leaving, destroy).
+   */
+  let challengeSettlement: ChallengeSettlement | null = null;
   /** Guards the async export so a double tap cannot start two downloads. */
   let savingSeal = false;
   /** Bumped on restart so an in-flight save cannot announce over the new duel. */
@@ -383,6 +412,7 @@ export function mountZhenSha(
     lastStatus = state.status;
     if (state.status === 'playing') {
       closeSettlement();
+      clearChallengeSettlement();
       overlay.hidden = true;
     } else {
       overlay.hidden = false;
@@ -390,20 +420,26 @@ export function mountZhenSha(
         // One stamp per duel: the model freezes this snapshot and the whole
         // event list, the seal canvas is drawn exactly once and the same
         // settlement time labels and timestamps this duel's one history
-        // record.
+        // record. The shared challenge action rides on the same summary, so
+        // its link always matches the recorded result card.
         settlement = createSettlement(state, duelEvents);
         const settledAt = new Date();
-        recordReportCard(
-          toReportSummary(
-            'zhen-sha',
-            { settlement, status: state.status },
-            formatReportTimeLabel(settledAt),
-          ),
-          services.storage,
-          settledAt.getTime(),
+        const summary = toReportSummary(
+          'zhen-sha',
+          { settlement, status: state.status },
+          formatReportTimeLabel(settledAt),
         );
+        recordReportCard(summary, services.storage, settledAt.getTime());
         stampSeal(settlement);
         showSettlement(settlement);
+        challengeSettlement = createChallengeSettlement({
+          gameId: 'zhen-sha',
+          seed: roundSeed,
+          config: roundConfig,
+          card: summary,
+          friendCard,
+        });
+        overlayActions.append(challengeSettlement.element);
       }
       if (state.status === 'won') {
         setText(overlayKicker, 'VICTORY');
@@ -455,6 +491,19 @@ export function mountZhenSha(
     setText(settlementElapsed, formatSettlementElapsed(model.elapsedMs));
     setText(settlementSlashes, `${model.slashes.length} 道`);
     setText(settlementBoss, `${model.boss.name} · 第 ${model.boss.phase} 阶段`);
+  }
+
+  /**
+   * Remove the finished duel's "发起挑战" action, if any, and reset the slot so
+   * the next terminal state builds a fresh link instead of appending a second
+   * button. Safe to call on every playing frame.
+   */
+  function clearChallengeSettlement(): void {
+    if (challengeSettlement === null) {
+      return;
+    }
+    challengeSettlement.element.remove();
+    challengeSettlement = null;
   }
 
   /**
@@ -671,6 +720,7 @@ export function mountZhenSha(
     flash = null;
     duelEvents = [];
     settlement = null;
+    clearChallengeSettlement();
     duelGeneration += 1;
     savingSeal = false;
     saveSealButton.removeAttribute('aria-busy');
@@ -779,6 +829,7 @@ export function mountZhenSha(
     destroyed = true;
     running = false;
     closeSettlement();
+    clearChallengeSettlement();
     resetPointer();
     stopLoop();
     detachListeners();
@@ -790,7 +841,7 @@ export function mountZhenSha(
       gameId: 'zhen-sha',
       getState: (): ZhenShaDebugStateWithSettlement => ({
         ...engine.snapshot(),
-        seed: start?.seed ?? debugOptions.seed,
+        seed: roundSeed,
         settlement,
       }),
       input: (action, atStep) => {
