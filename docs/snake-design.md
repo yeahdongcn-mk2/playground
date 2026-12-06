@@ -49,7 +49,7 @@ ready ──start()──▶ running ──pause()──▶ paused
 ```text
 src/games/snake/
   engine.ts        纯规则引擎：状态、转向队列、碰撞、食物、计分、速度、胜利
-  engine.test.ts   Vitest 单元测试（23 个）
+  engine.test.ts   Vitest 单元测试（26 个）
   scene.ts         Phaser 场景：棋盘 / 蛇 / 果实绘制、键盘输入、死亡闪动、固定 tick 截图接缝
   snake-view.ts    DOM 视图：HUD、覆盖层、按钮、D-pad、滑动、最高分、音效
   index.ts         GameModule 元数据与懒加载入口
@@ -82,7 +82,7 @@ src/games/snake/
 
 ## 测试
 
-### 单元测试（23）
+### 单元测试（26）
 
 `src/games/snake/engine.test.ts` 覆盖：
 
@@ -91,6 +91,7 @@ src/games/snake/
 - 撞墙、撞自己、跟随尾巴、反向拒绝、转向队列（含快速转向和队列上限）。
 - 食物不生成在蛇身上、注入 RNG 的确定性、填满棋盘时胜利。
 - 截图场景的确定性：固定首果 + seed 7 + 3 个 tick 后的蛇身、下一颗果实、得分与速度；不同 seed 会改变下一颗果实。
+- 重开可传入 seed 重建 RNG（seed 0 有效），无参重开仍续用旧 RNG；同 seed 重开后整份可观察状态与新建引擎一致。
 - `state` 返回防御性副本，外部修改不影响引擎。
 
 运行：`npm run test:unit`（全仓 3981 个用例）。

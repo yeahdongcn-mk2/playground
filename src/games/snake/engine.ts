@@ -200,9 +200,10 @@ export class SnakeEngine {
    *
    * With a `seed`, the RNG is rebuilt from that seed first, so the reopened
    * round is identical to a fresh engine created with
-   * `createSeededRng(seed)` and the same options (same initial food from the
-   * same roll). Without a seed, the current RNG keeps advancing, preserving the
-   * old restart behaviour.
+   * `createSeededRng(seed)` and the same injected options. A pinned
+   * `initialFood` is restored as-is and skips the opening roll; seed coercion
+   * follows `createSeededRng`. Without a seed, the current RNG keeps
+   * advancing, preserving the old restart behaviour.
    */
   restart(seed?: number): void {
     if (seed !== undefined) {
