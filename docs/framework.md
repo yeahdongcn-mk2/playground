@@ -255,6 +255,17 @@ const vector = directions.vector(); // 对角线已归一化
 
 **保存入口**：贪食蛇、俄罗斯方块、2048、打砖块、扫雷五款游戏在结算动作组使用共享 `src/games/report-save-action.ts` 的「保存战报」，下载 `report-card-<gameId>-<timestamp>.png`；镇煞故意保留 `src/games/zhen-sha/zhen-sha-view.ts` 自己的「保存战绩符」，不挂共享「保存战报」，这是六款中唯一的例外，避免结算出现两个保存入口。
 
+### 战绩册（`src/share/report-history.ts` 与 `src/app/records-page.ts`）
+
+六款完整游戏在一局结束时把共享战报卡追加到版本化本地历史（`src/games/report-record.ts` 负责调用，各视图只在终局时写一次）。历史整体只占一个键：`playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 加 `core/storage.ts` 的 `playground:v1:` 前缀），值为 `{ version: 1, entries: [{ at, card }] }`。
+
+- **上限与顺序**：最多保留 `REPORT_HISTORY_LIMIT`（30）条，按 `at` 从新到旧排序；新记录先排在等时间旧记录之前，因此 30 条截断不会先丢掉刚写入的一条。
+- **按卡片去重**：`ReportHistory.append` 用 `sameCard` 比较游戏、标题、结果、主 / 附加数字、时间文本与强调色；同一张卡再次出现时直接忽略，即使 `at` 不同，所以重渲染或重复导出不会产生第二条记录。卡片没有回合 id，两张摘要完全相同的不同回合也会合并为一条。
+- **清空**：`ReportHistory.clear` 只对 `StorageService.remove(REPORT_HISTORY_STORAGE_KEY)` 生效，不触碰最近游玩、最高分或音效开关；旧版本、损坏 JSON、非法 `at` 或非法卡片在读取时整份回退为空并删除该键，存储被禁用或写满时读写静默降级。
+- **与战报深链的关系**：`src/app/records-page.ts` 用 `encodeReportLink` / `reportHref` 为每条记录生成 `#/report/<game>/<code>`；点击记录进入现有的只读战报页，该页不读 storage、不写历史，页面的「再玩一局」按钮回到同一款游戏的 `#/games/<game>`，「返回大厅」回到 `#/`。`#/records` 与大厅「战绩册」入口都由同一个懒加载页面渲染，列表为空时只显示空态与返回大厅。
+
+三套 Playwright 项目覆盖同一组流程：桌面 `tests/e2e/records.spec.ts` / `tests/e2e/records-record.spec.ts`、Chromium 手机 `tests/e2e/records.mobile.spec.ts` / `tests/e2e/records-record.mobile.spec.ts`、WebKit 手机 `tests/e2e/records.mobile.webkit.spec.ts` / `tests/e2e/records-record.mobile.webkit.spec.ts`；三个入口共用 `tests/e2e/records-cases.ts`、`tests/e2e/records-record-cases.ts` 与 `tests/e2e/records-page.ts`（seed / 网络探针 / 深链 / 清空断言）。
+
 ## 10. 新增一个 2D 游戏
 
 以新建 `my-game` 为例：
@@ -329,7 +340,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 3656 passed；`npm run test:e2e` 253 passed（桌面 134 + 手机 60 + WebKit 59）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 3656 passed；`npm run test:e2e` 261 passed（桌面 134 + 手机 64 + WebKit 63）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
@@ -353,8 +364,8 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 
 现有 Playwright 覆盖：
 
-- `chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵，`tests/e2e/report-card.spec.ts` 在桌面运行 5 款共享「保存战报」与镇煞唯一「保存战绩符」，以及 5 条合法 / 11 条非法战报深链；`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 Chromium 8 视口矩阵，并覆盖窄屏边界用例（用计算样式钉住短窄查询的 min-width / max-width / max-height 边界），另运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例（与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`）。桌面与两个手机入口的布局、下载 helper 共用 `tests/e2e/report-card-page.ts`。
-- `mobile-webkit` 项目使用 `devices['iPhone SE (3rd gen)']`（WebKit 引擎），运行 `tests/e2e/minesweeper.webkit.spec.ts` 冒烟、`tests/e2e/minesweeper.narrow.webkit.spec.ts` 的 WebKit 4 视口矩阵（环境假设用例另记录真实 tap 的 pointerdown / pointerup / click，要求 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入形状与真实一致），以及复用共享用例模块的手机端用例：`tests/e2e/framework.mobile.webkit.spec.ts`（共享 `tests/e2e/framework-mobile-cases.ts`）、`tests/e2e/minesweeper.mobile.webkit.spec.ts`（轻点 / 长按 / 双指针 / 取消与重开焦点，并断言长按未插旗 / 已插旗格只切换一次旗标且不翻开，共享 `tests/e2e/minesweeper-mobile-touch-cases.ts`）、`tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`（触屏难度预设与自定义表单，共享 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`）、`tests/e2e/snake.mobile.webkit.spec.ts`（D-pad 触屏、触屏 / 键盘混用、暂停与死亡重开，共享 `tests/e2e/snake-mobile-cases.ts`）、`tests/e2e/tetris.mobile.webkit.spec.ts`（触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，共享 `tests/e2e/tetris-mobile-cases.ts`）、`tests/e2e/2048.mobile.webkit.spec.ts`（滑动开始 / 合并计分 / 无横向溢出，共享 `tests/e2e/2048-mobile-cases.ts`）、`tests/e2e/breakout.mobile.webkit.spec.ts`（拖动挡板 / 无横向溢出，共享 `tests/e2e/breakout-mobile-cases.ts`）、`tests/e2e/report-card.mobile.webkit.spec.ts`（5 款共享保存点击下载 1080×1440 PNG、镇煞唯一保存控件、5 条合法 / 11 条非法深链与 320×640 布局，共享 `tests/e2e/report-card-mobile-cases.ts`）和 `tests/e2e/2048-ready-determinism.webkit.spec.ts`（两次全新 WebKit 进程重跑 2048 READY，要求两跑 sha256 一致，并观察 overlay 隐藏 / 恢复接缝执行）以及 `tests/e2e/zhen-sha.mobile.webkit.spec.ts`（镇煞固定胜利结算：结算层命中结算内容而非 sticky 页眉、结算卡与三个动作在 375×667 首屏内且触控目标 ≥44px、触屏保存非空 1080×1440 PNG 并释放 object URL）。滑动与拖动统一由 `tests/e2e/touch-input.ts` 注入；该模块只保留 `Page` / `Locator` 手势适配层，常量、类型与 `dispatchTouchPointerEvent` 直接 re-export 自截图脚本共用实现 `scripts/lib/touch-input.mjs`。
+- `chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵，`tests/e2e/report-card.spec.ts` 在桌面运行 5 款共享「保存战报」与镇煞唯一「保存战绩符」，以及 5 条合法 / 11 条非法战报深链；`tests/e2e/records.spec.ts` / `tests/e2e/records-record.spec.ts` 在桌面运行战绩册记录页与固定胜利写入记录流程。`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 Chromium 8 视口矩阵，并覆盖窄屏边界用例（用计算样式钉住短窄查询的 min-width / max-width / max-height 边界），另运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例（与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`），以及 `tests/e2e/records.mobile.spec.ts` / `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例（与 WebKit 共用 `tests/e2e/records-cases.ts` / `tests/e2e/records-record-cases.ts`）。桌面与两个手机入口的布局、下载 helper 共用 `tests/e2e/report-card-page.ts`，战绩册的 seed / 网络探针 / 深链 / 清空断言共用 `tests/e2e/records-page.ts`。
+- `mobile-webkit` 项目使用 `devices['iPhone SE (3rd gen)']`（WebKit 引擎），运行 `tests/e2e/minesweeper.webkit.spec.ts` 冒烟、`tests/e2e/minesweeper.narrow.webkit.spec.ts` 的 WebKit 4 视口矩阵（环境假设用例另记录真实 tap 的 pointerdown / pointerup / click，要求 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入形状与真实一致），以及复用共享用例模块的手机端用例：`tests/e2e/framework.mobile.webkit.spec.ts`（共享 `tests/e2e/framework-mobile-cases.ts`）、`tests/e2e/minesweeper.mobile.webkit.spec.ts`（轻点 / 长按 / 双指针 / 取消与重开焦点，并断言长按未插旗 / 已插旗格只切换一次旗标且不翻开，共享 `tests/e2e/minesweeper-mobile-touch-cases.ts`）、`tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`（触屏难度预设与自定义表单，共享 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`）、`tests/e2e/snake.mobile.webkit.spec.ts`（D-pad 触屏、触屏 / 键盘混用、暂停与死亡重开，共享 `tests/e2e/snake-mobile-cases.ts`）、`tests/e2e/tetris.mobile.webkit.spec.ts`（触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，共享 `tests/e2e/tetris-mobile-cases.ts`）、`tests/e2e/2048.mobile.webkit.spec.ts`（滑动开始 / 合并计分 / 无横向溢出，共享 `tests/e2e/2048-mobile-cases.ts`）、`tests/e2e/breakout.mobile.webkit.spec.ts`（拖动挡板 / 无横向溢出，共享 `tests/e2e/breakout-mobile-cases.ts`）、`tests/e2e/report-card.mobile.webkit.spec.ts`（5 款共享保存点击下载 1080×1440 PNG、镇煞唯一保存控件、5 条合法 / 11 条非法深链与 320×640 布局，共享 `tests/e2e/report-card-mobile-cases.ts`）、`tests/e2e/records.mobile.webkit.spec.ts`（记录页 seed / 深链 / 再玩一局 / 清空只删本键，共享 `tests/e2e/records-cases.ts`）、`tests/e2e/records-record.mobile.webkit.spec.ts`（固定胜利只写一条记录且结算 / 重开零网络请求，共享 `tests/e2e/records-record-cases.ts`）和 `tests/e2e/2048-ready-determinism.webkit.spec.ts`（两次全新 WebKit 进程重跑 2048 READY，要求两跑 sha256 一致，并观察 overlay 隐藏 / 恢复接缝执行）以及 `tests/e2e/zhen-sha.mobile.webkit.spec.ts`（镇煞固定胜利结算：结算层命中结算内容而非 sticky 页眉、结算卡与三个动作在 375×667 首屏内且触控目标 ≥44px、触屏保存非空 1080×1440 PNG 并释放 object URL）。滑动与拖动统一由 `tests/e2e/touch-input.ts` 注入；该模块只保留 `Page` / `Locator` 手势适配层，常量、类型与 `dispatchTouchPointerEvent` 直接 re-export 自截图脚本共用实现 `scripts/lib/touch-input.mjs`。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [screenshots/README.md](./screenshots/README.md)，Chromium 模式无回归。
 
 首次运行需要安装两个引擎：
