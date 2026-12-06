@@ -16,6 +16,7 @@
 
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink, reportHref } from '../share/report-link';
+import { createClipboardCopyHandler } from './clipboard-copy';
 import './report-link-action.css';
 
 /** Visible text on the copy button. */
@@ -126,8 +127,10 @@ function documentClipboard(document: Document): ReportLinkClipboard | null {
  *
  * The summary is encoded immediately, so an invalid card fails fast at the
  * call site instead of producing a link that the report page would reject.
- * Clipboard failures never throw: they reveal and select the fallback field
- * and announce the reason through the polite live region.
+ * The click handler is the shared clipboard handler, so a late result from an
+ * older click never overwrites the newest click's announcement. Clipboard
+ * failures never throw: they reveal and select the fallback field and announce
+ * the reason through the polite live region.
  */
 export function createReportLinkAction(
   card: ReportCard,
@@ -190,25 +193,12 @@ export function createReportLinkAction(
     return documentClipboard(document);
   }
 
-  function attemptCopy(): void {
-    const clipboard = clipboardForClick();
-    if (clipboard === null) {
-      showFallback();
-      return;
-    }
-
-    let written: Promise<void>;
-    try {
-      written = Promise.resolve(clipboard.writeText(link));
-    } catch {
-      // A clipboard implementation may throw synchronously (for example a
-      // permission error instead of a rejected promise); degrade the same way.
-      showFallback();
-      return;
-    }
-
-    written.then(announceCopied, showFallback);
-  }
+  const attemptCopy = createClipboardCopyHandler({
+    clipboard: clipboardForClick,
+    text: link,
+    onCopied: announceCopied,
+    onFallback: showFallback,
+  });
 
   button.addEventListener('click', attemptCopy);
 

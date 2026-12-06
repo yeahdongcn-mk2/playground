@@ -80,6 +80,23 @@ function flush(): Promise<void> {
   });
 }
 
+interface DeferredWrite {
+  readonly promise: Promise<void>;
+  readonly resolve: () => void;
+  readonly reject: (error: unknown) => void;
+}
+
+/** A `writeText` result the test settles by hand, in any order. */
+function deferredWrite(): DeferredWrite {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 function expectNoNetwork(): void {
   expect(fetchSpy).not.toHaveBeenCalled();
   expect(xhrOpenSpy).not.toHaveBeenCalled();
@@ -216,6 +233,37 @@ describe('createReportLinkAction', () => {
 
     action.button.click();
     await flush();
+    expect(action.fallbackInput.hidden).toBe(true);
+    expect(action.status.textContent).toBe(REPORT_LINK_ACTION_COPIED_MESSAGE);
+    expectNoNetwork();
+  });
+
+  it('第一次写入晚到 reject 不覆盖第二次点击的已复制播报', async () => {
+    const first = deferredWrite();
+    const second = deferredWrite();
+    const writeText = vi
+      .fn<() => Promise<void>>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const action = mount({ writeText });
+
+    action.button.click();
+    action.button.click();
+
+    // The second click finishes first and announces the copy.
+    second.resolve();
+    await flush();
+    expect(action.fallbackInput.hidden).toBe(true);
+    expect(action.status.textContent).toBe(REPORT_LINK_ACTION_COPIED_MESSAGE);
+
+    // The first click's slow write then rejects; it must not re-show the
+    // fallback or overwrite the newer click's announcement.
+    first.reject(new Error('stale'));
+    await flush();
+
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(writeText).toHaveBeenNthCalledWith(1, EXPECTED_LINK);
+    expect(writeText).toHaveBeenNthCalledWith(2, EXPECTED_LINK);
     expect(action.fallbackInput.hidden).toBe(true);
     expect(action.status.textContent).toBe(REPORT_LINK_ACTION_COPIED_MESSAGE);
     expectNoNetwork();
