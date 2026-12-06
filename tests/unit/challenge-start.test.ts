@@ -31,6 +31,7 @@ import {
   challengeHref,
   encodeChallengeLink,
   isChallengeGameId,
+  type ChallengeBoardConfig,
   type ChallengeGameId,
   type ChallengeLinkPayload,
 } from '../../src/share/challenge-link';
@@ -187,8 +188,11 @@ const FIXTURES: readonly ChallengeLinkPayload[] = [
   {
     gameId: 'minesweeper',
     seed: 0x5eed5eed,
+    // Deliberately not the 9x9/10 default board: if the start were dropped,
+    // the debug fallback would open the default board and the opening
+    // assertions below would fail instead of matching by accident.
     config: {
-      board: { rows: 9, cols: 9, mines: 10, firstClickSafe: true },
+      board: { rows: 6, cols: 7, mines: 8, firstClickSafe: true },
     },
     card: {
       gameId: 'minesweeper',
@@ -488,6 +492,18 @@ interface GameHarness {
   readonly play: (root: HTMLElement) => void;
   /** Read the pure opening state after {@link play}. */
   readonly capture: (root: HTMLElement) => unknown;
+  /**
+   * Assert the captured opening came from the fixture rather than a default.
+   *
+   * Only minesweeper and zhen-sha need this: their ordinary fallback opening
+   * is deterministic, so dropping the start would leave two equal snapshots.
+   * The other four games draw from `Math.random` when the start is dropped, so
+   * their snapshot equality already falsifies that regression.
+   */
+  readonly assertStart?: (
+    snapshot: unknown,
+    fixture: ChallengeLinkPayload,
+  ) => void;
   readonly ordinaryRandom: OrdinaryRandom;
 }
 
@@ -568,6 +584,14 @@ function minesweeperPureState(state: MinesweeperSnapshot): unknown {
   };
 }
 
+/** The custom board a fixture carries when a game's default is ambiguous. */
+function fixtureBoard(fixture: ChallengeLinkPayload): ChallengeBoardConfig {
+  if (!('board' in fixture.config)) {
+    throw new Error(`${fixture.gameId} fixture must carry a custom board`);
+  }
+  return fixture.config.board;
+}
+
 const HARNESSES: readonly GameHarness[] = [
   {
     gameId: 'snake',
@@ -612,9 +636,17 @@ const HARNESSES: readonly GameHarness[] = [
     gameId: 'minesweeper',
     game: registryGame('minesweeper'),
     observe: debugSeamHash,
-    play: (root) => clickButton(root, '[data-testid="cell-8-8"]'),
+    play: (root) => clickButton(root, '[data-testid="cell-3-3"]'),
     capture: () =>
       minesweeperPureState(debugApi().getState() as MinesweeperSnapshot),
+    assertStart: (snapshot, fixture) => {
+      const board = fixtureBoard(fixture);
+      expect(snapshot).toMatchObject({
+        rows: board.rows,
+        cols: board.cols,
+        mineCount: board.mines,
+      });
+    },
     ordinaryRandom: 'random',
   },
   {
@@ -623,6 +655,11 @@ const HARNESSES: readonly GameHarness[] = [
     observe: debugSeamHash,
     play: () => {},
     capture: () => debugApi().getState(),
+    assertStart: (snapshot, fixture) => {
+      // Zhen Sha has no random rules, so its pinned debug seed is the only
+      // evidence that the challenge start reached the view.
+      expect(snapshot).toMatchObject({ seed: fixture.seed });
+    },
     ordinaryRandom: 'none',
   },
 ];
@@ -772,6 +809,9 @@ describe('aggregate challenge start across the registry', () => {
       // Two fresh pure snapshots, but the same opening.
       expect(second.snapshot).toEqual(first.snapshot);
       expect(second.snapshot).not.toBe(first.snapshot);
+      // The captured state proves the fixture reached this game, not only
+      // that two equal defaults happen to match.
+      harness.assertStart?.(first.snapshot, fixture);
       // A challenge start replaces the per-mount random source entirely.
       expect(random).not.toHaveBeenCalled();
     });
