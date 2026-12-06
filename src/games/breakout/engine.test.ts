@@ -759,6 +759,46 @@ describe('restart', () => {
     expect(engine.state.paddle.x).toBeCloseTo(WIDTH / 2, 6);
   });
 
+  it('rebuilds the RNG from a seed so a seeded restart matches a new seeded game', () => {
+    const engine = makeEngine({ rng: createSeededRng(1) });
+    expect(forceMiss(engine)).toBe(true);
+    engine.movePaddleTo(120);
+    expect(engine.state.lives).toBe(2);
+
+    engine.restart(42);
+    const fresh = new BreakoutEngine({ rng: createSeededRng(42) });
+    expect(engine.state).toEqual(fresh.state);
+    expect(engine.state.status).toBe('ready');
+    expect(engine.state.ball.attached).toBe(true);
+
+    expect(engine.start()).toBe(true);
+    expect(fresh.start()).toBe(true);
+    expect(engine.state.ball).toEqual(fresh.state.ball);
+  });
+
+  it('serves in a different direction for a different seed', () => {
+    const serveWithSeed = (seed: number): number => {
+      const engine = makeEngine();
+      engine.restart(seed);
+      expect(engine.start()).toBe(true);
+      return engine.state.ball.vx;
+    };
+
+    expect(Math.sign(serveWithSeed(42))).toBe(1);
+    expect(Math.sign(serveWithSeed(7))).toBe(-1);
+  });
+
+  it('keeps advancing the current RNG stream when restarted without a seed', () => {
+    const engine = makeEngine({ rng: createSeededRng(1) });
+    expect(engine.start()).toBe(true);
+    expect(Math.sign(engine.state.ball.vx)).toBe(1);
+
+    engine.restart();
+    expect(engine.start()).toBe(true);
+    // The second value from seed 1 is below 0.5; a reseeded RNG would serve right again.
+    expect(Math.sign(engine.state.ball.vx)).toBe(-1);
+  });
+
   it('resets score and restores configured custom starting bricks after a restart', () => {
     const brick = brickAt(createLevelBricks(1));
     const engine = makeEngine({
