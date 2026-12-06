@@ -217,6 +217,92 @@ export async function readCanvasColorCounts(page: Page): Promise<Record<string, 
   });
 }
 
+/**
+ * Histogram key a cleared 2D canvas reads as. The breakout palette never paints
+ * pure black, so a histogram made only of this key means nothing has painted.
+ */
+const TRANSPARENT_PIXEL = '0,0,0';
+
+/** Deterministic signature of an exact RGB histogram, used to compare frames. */
+export function canvasColorSignature(counts: Record<string, number>): string {
+  return Object.entries(counts)
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([color, count]) => `${color}:${count}`)
+    .join('|');
+}
+
+export interface StableCanvasColorCounts {
+  /** Pixel count per exact RGB, keyed as `r,g,b`. */
+  readonly counts: Record<string, number>;
+  /** Sampled pixels, equal to the sum of `counts`. */
+  readonly pixelCount: number;
+  /** Histogram reads needed to observe two identical painted frames. */
+  readonly samples: number;
+}
+
+export interface WaitForStableCanvasOptions {
+  /** How long two identical painted frames may take; defaults to 10 seconds. */
+  readonly timeout?: number;
+  /** Delay between histogram reads in milliseconds; defaults to 50 ms. */
+  readonly interval?: number;
+}
+
+/**
+ * Read the canvas histogram only once two consecutive samples match exactly.
+ *
+ * The canvas can still be transparent right after mount because painting
+ * happens on a later frame (issue #802 saw a flake where the sampled histogram
+ * was empty). Blank samples never satisfy the wait: a canvas that never paints
+ * fails with a timeout instead of returning an empty histogram. Every painted
+ * frame is still returned as-is, so a renderer that stops drawing the court, a
+ * brick tier, the paddle or the ball keeps failing the callers' pixel-share
+ * assertions.
+ */
+export async function readStableCanvasColorCounts(
+  page: Page,
+  { timeout = 10_000, interval = 50 }: WaitForStableCanvasOptions = {},
+): Promise<StableCanvasColorCounts> {
+  const deadline = Date.now() + timeout;
+  let previousSignature: string | null = null;
+  let samples = 0;
+  let lastPaintedCounts: Record<string, number> | undefined;
+
+  for (;;) {
+    const counts = await readCanvasColorCounts(page);
+    const pixelCount = Object.values(counts).reduce((total, count) => total + count, 0);
+    const blank = pixelCount > 0 && (counts[TRANSPARENT_PIXEL] ?? 0) === pixelCount;
+    const signature = canvasColorSignature(counts);
+    samples += 1;
+
+    if (!blank) {
+      lastPaintedCounts = counts;
+      if (signature === previousSignature) {
+        return { counts, pixelCount, samples };
+      }
+      previousSignature = signature;
+    } else {
+      // A blank frame cannot be paired with the frame before or after it.
+      previousSignature = null;
+    }
+
+    if (Date.now() >= deadline) {
+      break;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, interval));
+  }
+
+  const painted = lastPaintedCounts
+    ? `the last painted sample had ${
+        Object.keys(lastPaintedCounts).length
+      } distinct RGB values but never repeated`
+    : 'every sample was fully transparent, so the canvas never painted';
+  throw new Error(
+    `Breakout canvas did not render two identical painted samples within ${timeout} ms ` +
+      `(${samples} histogram reads; ${painted}). A blank or unstable canvas must fail ` +
+      'the rendering assertions instead of being accepted as a settled frame.',
+  );
+}
+
 /** Number of pixels in the Phaser canvas backing store. */
 export async function readCanvasPixelCount(page: Page): Promise<number> {
   return page.evaluate(() => {

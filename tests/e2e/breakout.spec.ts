@@ -17,8 +17,7 @@ import {
   expectNoHorizontalOverflow,
   forceMiss,
   openBreakout,
-  readCanvasColorCounts,
-  readCanvasPixelCount,
+  readStableCanvasColorCounts,
   readState,
   readStatus,
   restorePageVisibility,
@@ -324,8 +323,11 @@ test.describe('breakout rendering and teardown', () => {
     await expect(page.getByTestId('status')).toHaveText('待开始');
     await expect(page.getByTestId('level')).toHaveText('4');
 
-    const area = await readCanvasPixelCount(page);
-    const counts = await readCanvasColorCounts(page);
+    // The canvas can still be transparent when the first sample runs
+    // (issue #802), so wait for two identical painted histograms. A blank
+    // canvas never reaches stable, so a renderer that stops drawing fails
+    // here with a clear timeout instead of passing.
+    const { counts, pixelCount: area } = await readStableCanvasColorCounts(page);
     const share = (color: number): number => (counts[rgb(color)] ?? 0) / area;
 
     expect(share(BREAKOUT_COLORS.court), 'canvas should draw the court').toBeGreaterThan(
