@@ -11,6 +11,7 @@ import {
   createReportHistory,
   type ReportHistoryEntry,
 } from '../../share/report-history';
+import { createSeededRng, Game2048Engine } from './engine';
 import { mount2048 } from './view';
 
 /**
@@ -66,6 +67,13 @@ const STUCK_BOARD = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8';
 /** Full board without a single legal move, so mount is already game over. */
 const DEAD_BOARD = '2,4,2,4/4,2,4,2/2,4,2,4/4,2,4,2';
 const DEBUG_SEED = '135';
+/**
+ * Seeds whose opening board settles under the fixed left/down/left/right
+ * cycle below. The first opens the mount round; the second is pinned as the
+ * seed a restart draws, so a restarted run can itself reach game over.
+ */
+const CYCLE_START_SEED = 2749;
+const CYCLE_RESTART_SEED = 2024;
 const BEST_KEY = 'playground:v1:2048.best';
 
 /** Comments removed, so prose cannot satisfy a declaration assertion. */
@@ -148,7 +156,7 @@ async function mount(
   return mountHash(gameHash(board), store, start);
 }
 
-function press(direction: 'ArrowLeft' | 'ArrowRight'): void {
+function press(direction: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'): void {
   window.dispatchEvent(
     new KeyboardEvent('keydown', {
       code: direction,
@@ -157,6 +165,57 @@ function press(direction: 'ArrowLeft' | 'ArrowRight'): void {
       cancelable: true,
     }),
   );
+}
+
+/** Read the live debug snapshot, including the current round's seed. */
+function debugState(): {
+  readonly board: readonly (number | null)[][];
+  readonly seed: number;
+  readonly status: 'playing' | 'gameover';
+} {
+  const api = (
+    window as unknown as {
+      __playground?: {
+        gameId?: string;
+        getState?: () => {
+          board: readonly (number | null)[][];
+          seed: number;
+          status: 'playing' | 'gameover';
+        };
+      };
+    }
+  ).__playground;
+  if (api?.gameId !== '2048' || api.getState === undefined) {
+    throw new Error('Expected the 2048 debug seam');
+  }
+  return api.getState();
+}
+
+/**
+ * `Math.random()` value that makes the view's next `nextSeed()` draw return
+ * `seed`: the view hashes `Date.now() ^ floor(Math.random() * 0xffffffff)`
+ * under the fake clock, so solve that expression for the random draw.
+ */
+function randomForSeed(seed: number): number {
+  return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
+}
+
+/** Play a fixed four-direction cycle until the board has no legal move. */
+function playSeededRunToGameOver(root: HTMLElement): void {
+  const cycle = ['ArrowLeft', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
+  for (let move = 0; move < 400 && textOf(root, 'status') !== '已结束'; move += 1) {
+    press(cycle[move % cycle.length] ?? 'ArrowLeft');
+  }
+  expect(textOf(root, 'status')).toBe('已结束');
+  expect(textOf(root, 'overlay-title')).toBe('无路可走');
+}
+
+function restartButton(root: HTMLElement): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]');
+  if (!button) {
+    throw new Error('Expected the restart button');
+  }
+  return button;
 }
 
 function textOf(root: HTMLElement, testId: string): string {
@@ -729,5 +788,82 @@ describe('2048 challenge settlement', () => {
       '[data-testid="challenge-link-input"]',
     )?.value;
     expect(secondLink).not.toBe(firstLink);
+  });
+});
+
+describe('2048 restart seed', () => {
+  it('links the restarted run with its own seed and opens that same board', async () => {
+    const root = await mountHash(
+      `#/games/2048?debug=1&seed=${CYCLE_START_SEED}`,
+    );
+    expect(debugState().seed).toBe(CYCLE_START_SEED);
+    playSeededRunToGameOver(root);
+    const first = decodeSettlementAction(root);
+    expect(first.seed).toBe(CYCLE_START_SEED);
+
+    vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(CYCLE_RESTART_SEED));
+    restartButton(root).click();
+
+    expect(debugState().seed).toBe(CYCLE_RESTART_SEED);
+    expect(debugState().seed).not.toBe(first.seed);
+    // The restarted run has no debug board injected, so its opening board is
+    // exactly what a fresh engine built from the new seed draws. This is what
+    // a friend following the settlement link will see.
+    expect(debugState().board).toEqual(
+      new Game2048Engine({ rng: createSeededRng(CYCLE_RESTART_SEED) }).board,
+    );
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+
+    playSeededRunToGameOver(root);
+
+    expect(challengeActions(root)).toHaveLength(1);
+    const second = decodeSettlementAction(root);
+    expect(second.seed).toBe(CYCLE_RESTART_SEED);
+    expect(second.seed).not.toBe(first.seed);
+  });
+
+  it('draws a new seed when a challenge round is naturally restarted', async () => {
+    const start: GameStart = {
+      seed: CYCLE_START_SEED,
+      config: { difficulty: 'normal' },
+    };
+    const root = await mountHash(
+      '#/games/2048?debug=1',
+      new MemoryStore(),
+      start,
+    );
+    playSeededRunToGameOver(root);
+    expect(decodeSettlementAction(root).seed).toBe(start.seed);
+
+    vi.spyOn(Math, 'random').mockReturnValue(randomForSeed(CYCLE_RESTART_SEED));
+    restartButton(root).click();
+
+    expect(debugState().seed).toBe(CYCLE_RESTART_SEED);
+    expect(debugState().seed).not.toBe(start.seed);
+
+    playSeededRunToGameOver(root);
+    expect(decodeSettlementAction(root).seed).toBe(CYCLE_RESTART_SEED);
+  });
+
+  it('draws a fresh seed on every restart', async () => {
+    const root = await mountHash(
+      `#/games/2048?debug=1&seed=${CYCLE_START_SEED}`,
+    );
+    press('ArrowLeft');
+    const seeds = [debugState().seed];
+    const targets = [CYCLE_RESTART_SEED, 42, 777];
+    const random = vi.spyOn(Math, 'random');
+    for (const target of targets) {
+      random.mockReturnValueOnce(randomForSeed(target));
+    }
+
+    for (const target of targets) {
+      restartButton(root).click();
+      expect(debugState().seed).toBe(target);
+      expect(seeds).not.toContain(target);
+      seeds.push(target);
+    }
+    expect(new Set(seeds).size).toBe(seeds.length);
   });
 });

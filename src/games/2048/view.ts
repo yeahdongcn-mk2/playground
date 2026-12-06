@@ -368,7 +368,13 @@ export async function mount2048(
   const maxTileElement = query<HTMLElement>(root, '[data-testid="max-tile"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  const roundSeed = openingSeed(start);
+  /**
+   * Seed of the round currently on screen: the mount seed until the player
+   * restarts, then the fresh seed drawn for each restarted round. The
+   * settlement link and the debug snapshot both read this live value, so they
+   * always describe the board the player is looking at.
+   */
+  let roundSeed = openingSeed(start);
   const engine = createEngine(roundSeed);
   /**
    * Start configuration carried by this round's challenge link. 2048 has no
@@ -458,8 +464,8 @@ export async function mount2048(
    * game-over state. The settlement time is read here and nowhere else, so
    * repeated syncs keep the same time label and cannot append a second record.
    *
-   * The challenge link is encoded from this run's own card plus the seed and
-   * start configuration recorded at mount; a friend's card, when the round
+   * The challenge link is encoded from this run's own card plus the seed of the
+   * current round and the start configuration; a friend's card, when the round
    * came from a challenge link, adds the comparison block.
    */
   function ensureSettlementActions(state: Game2048Snapshot): void {
@@ -512,7 +518,11 @@ export async function mount2048(
     // would otherwise make the post-restart sync keep the old action and its
     // first settlement time.
     clearSettlementActions();
-    engine.restart();
+    // Every restart is a new round: draw a fresh uint32 seed and rebuild the
+    // engine RNG from it. The settlement link then reproduces the board this
+    // restart actually opened instead of continuing the previous RNG stream.
+    roundSeed = nextSeed();
+    engine.restart(roundSeed);
     started = true;
     setText(announcer, '游戏重新开始');
     services.audio.unlock();
@@ -681,8 +691,8 @@ export async function mount2048(
   if (debugEnabled()) {
     debugWindow().__playground = {
       gameId: '2048',
-      // Expose the same roundSeed createEngine and the settlement link use,
-      // so the debug snapshot cannot report a different opening seed.
+      // Expose the same live roundSeed createEngine and the settlement link
+      // use, so the debug snapshot cannot report a different current seed.
       getState: () => ({ ...engine.state, seed: roundSeed }),
       destroy,
     };
