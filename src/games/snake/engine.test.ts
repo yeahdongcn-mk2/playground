@@ -322,6 +322,47 @@ describe('SnakeEngine', () => {
     expect(engine.state.food).toEqual({ x: 0, y: 0 });
   });
 
+  it('restart(seed) reopens the round like a fresh engine with that seed', () => {
+    const seed = 2024;
+    const engine = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(seed) });
+    engine.start();
+    engine.step();
+    engine.step();
+
+    engine.restart(seed);
+
+    const fresh = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(seed) });
+    expect(engine.state.status).toBe('ready');
+    expect(engine.state.food).toEqual(fresh.state.food);
+    expect(engine.state.snake).toEqual(fresh.state.snake);
+    expect(engine.state.direction).toBe(fresh.state.direction);
+  });
+
+  it('restart(seed) switches to the new seed while restart() keeps the old RNG', () => {
+    const oldSeed = 2024;
+    const newSeed = 2025;
+    // An RNG already past its opening roll: its next food is what "continue the
+    // old sequence" produces on the following reset.
+    const rngAfterOpeningRoll = (): (() => number) => {
+      const rng = createSeededRng(oldSeed);
+      rng();
+      return rng;
+    };
+
+    const engine = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(oldSeed) });
+    const continued = new SnakeEngine({ width: 10, height: 10, rng: rngAfterOpeningRoll() });
+    expect(engine.state.food).not.toEqual(continued.state.food);
+
+    engine.restart(newSeed);
+    const reseeded = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(newSeed) });
+    expect(engine.state.food).toEqual(reseeded.state.food);
+    expect(engine.state.food).not.toEqual(continued.state.food);
+
+    const compatible = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(oldSeed) });
+    compatible.restart();
+    expect(compatible.state.food).toEqual(continued.state.food);
+  });
+
   it('returns defensive snapshots', () => {
     const engine = makeEngine({ width: 10, height: 10 });
     const snapshot = engine.state;

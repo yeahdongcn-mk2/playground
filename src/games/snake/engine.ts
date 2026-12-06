@@ -120,7 +120,7 @@ export class SnakeEngine {
   readonly height: number;
 
   private readonly config: SnakeConfig;
-  private readonly rng: () => number;
+  private rng: () => number;
   private readonly initialLayout: readonly Cell[] | null;
   private readonly initialDirection: Direction;
   private readonly initialFood: Cell | null;
@@ -195,8 +195,18 @@ export class SnakeEngine {
     }
   }
 
-  /** Reset score, speed, layout and food; leaves the engine in "ready". */
-  restart(): void {
+  /**
+   * Reset score, speed, layout and food; leaves the engine in "ready".
+   *
+   * With a `seed`, the RNG is rebuilt from that seed first, so the reopened
+   * round is identical to a fresh engine created with
+   * `createSeededRng(seed)` (same initial food from the same roll). Without a
+   * seed, the current RNG keeps advancing, preserving the old restart behaviour.
+   */
+  restart(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = createSeededRng(seed);
+    }
     this.reset();
   }
 
