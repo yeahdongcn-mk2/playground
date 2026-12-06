@@ -330,7 +330,12 @@ describe('App online route', () => {
 });
 
 describe('App challenge game route', () => {
-  it('passes the decoded challenge start to mount', async () => {
+  /** The visible notice shown beside a game opened from an unusable link. */
+  function challengeNotice(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>('#view [data-testid="challenge-notice"]');
+  }
+
+  it('passes the decoded seed, config and friend card to mount', async () => {
     const code = encodeChallengeLink({
       gameId: 'snake',
       seed: 7,
@@ -344,18 +349,24 @@ describe('App challenge game route', () => {
 
     expect(root.dataset.route).toBe('game');
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.start).toEqual({ seed: 7, config: { difficulty: 'hard' } });
+    expect(calls[0]?.start).toEqual({
+      seed: 7,
+      config: { difficulty: 'hard' },
+      challenge: { card: REPORT_CARD },
+    });
+    expect(challengeNotice(root)).toBeNull();
   });
 
-  it('keeps the default random opening for a plain game hash', async () => {
+  it('keeps the default random opening and shows no notice for a plain game hash', async () => {
     const { root, calls } = await startWithFakeGame('#/games/snake');
 
     expect(root.dataset.route).toBe('game');
     expect(calls).toHaveLength(1);
     expect(calls[0]?.start).toBeUndefined();
+    expect(challengeNotice(root)).toBeNull();
   });
 
-  it('keeps the default random opening for a challenge from another game', async () => {
+  it('shows a visible status notice for a challenge from another game', async () => {
     const code = encodeChallengeLink({
       gameId: 'tetris',
       seed: 11,
@@ -370,6 +381,16 @@ describe('App challenge game route', () => {
     expect(root.dataset.route).toBe('game');
     expect(calls).toHaveLength(1);
     expect(calls[0]?.start).toBeUndefined();
+    const notice = challengeNotice(root);
+    expect(notice).not.toBeNull();
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.textContent).toContain('挑战链接不可用');
+    expect(notice?.textContent).toContain('另一款游戏');
+    // The notice sits beside the game container, not inside it: the game
+    // replaces its own container on mount.
+    expect(root.querySelector('#view .game-mount')?.contains(notice ?? null)).toBe(
+      false,
+    );
   });
 
   it('binds the challenge parse to the game the route resolved to', async () => {
@@ -386,23 +407,50 @@ describe('App challenge game route', () => {
     );
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.start).toEqual({ seed: 11, config: { difficulty: 'hard' } });
+    expect(calls[0]?.start).toEqual({
+      seed: 11,
+      config: { difficulty: 'hard' },
+      challenge: { card: OLDER_REPORT_CARD },
+    });
   });
 
   it.each([
     ['empty', ''],
     ['undecodable', 'not-a-code'],
   ])(
-    'keeps the default random opening for an %s challenge code',
+    'keeps the default random opening and explains an %s challenge code',
     async (_label, code) => {
-      const { calls } = await startWithFakeGame(
+      const { root, calls } = await startWithFakeGame(
         `#/games/snake?challenge=${code}`,
       );
 
       expect(calls).toHaveLength(1);
       expect(calls[0]?.start).toBeUndefined();
+      const notice = challengeNotice(root);
+      expect(notice?.getAttribute('role')).toBe('status');
+      expect(notice?.textContent).toContain('挑战链接不可用');
     },
   );
+
+  it('clears the invalid notice when the route changes', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'tetris',
+      seed: 11,
+      config: { difficulty: 'hard' },
+      card: OLDER_REPORT_CARD,
+    });
+    const { root } = await startWithFakeGame(
+      `#/games/snake?challenge=${code}`,
+    );
+    expect(challengeNotice(root)).not.toBeNull();
+
+    navigate('#/');
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(challengeNotice(root)).toBeNull();
+  });
 
   it('re-parses the hash on navigation instead of caching the first start', async () => {
     const code = encodeChallengeLink({
@@ -414,7 +462,11 @@ describe('App challenge game route', () => {
     const { calls } = await startWithFakeGame(
       `#/games/snake?challenge=${code}`,
     );
-    expect(calls[0]?.start).toEqual({ seed: 7, config: { difficulty: 'hard' } });
+    expect(calls[0]?.start).toEqual({
+      seed: 7,
+      config: { difficulty: 'hard' },
+      challenge: { card: REPORT_CARD },
+    });
 
     navigate('#/games/snake');
     await vi.waitFor(() => {

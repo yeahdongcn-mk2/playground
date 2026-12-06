@@ -1,8 +1,11 @@
 import { AudioService } from '../core/audio';
 import { escapeHtml, query } from '../core/dom';
-import type { GameHandle, GameServices } from '../core/game';
+import type { GameHandle, GameServices, GameStart } from '../core/game';
 import { createBrowserStorage } from '../core/storage';
-import { parseChallengeStart } from '../games/challenge-start';
+import {
+  parseChallengeRoute,
+  type ChallengeRouteInvalidReason,
+} from '../games/challenge-start';
 import { findGame, games } from '../games/registry';
 import { renderHub } from './hub';
 import {
@@ -382,9 +385,18 @@ export class App {
 
     // Read the deterministic opening for this render only: the hash is the
     // source of truth, so a later hashchange re-parses it instead of caching a
-    // challenge in app state. A missing, invalid or cross-game challenge keeps
-    // the game's normal random opening (`undefined`).
-    const start = parseChallengeStart(hash, game.meta.id) ?? undefined;
+    // challenge in app state. A valid challenge passes its seed, config and
+    // friend card to the game; an unusable one keeps the game's normal random
+    // opening and gets a visible notice beside the game container.
+    const challengeRoute = parseChallengeRoute(hash, game.meta.id);
+    const start: GameStart | undefined =
+      challengeRoute.status === 'valid'
+        ? {
+            seed: challengeRoute.seed,
+            config: challengeRoute.config,
+            challenge: challengeRoute.challenge,
+          }
+        : undefined;
 
     this.view.className = 'view view--game';
     document.title = `${game.meta.title} · Playground Arcade`;
@@ -392,7 +404,16 @@ export class App {
     const mountPoint = document.createElement('div');
     mountPoint.className = 'game-mount';
     mountPoint.innerHTML = renderRouteLoading(game.meta.title);
-    this.view.replaceChildren(mountPoint);
+    if (challengeRoute.status === 'invalid') {
+      // Keep the notice outside the game mount: the game replaces its own
+      // container's contents, so a notice inside it would disappear on mount.
+      this.view.replaceChildren(
+        renderChallengeNotice(challengeRoute.reason),
+        mountPoint,
+      );
+    } else {
+      this.view.replaceChildren(mountPoint);
+    }
 
     const services: GameServices = {
       storage: this.storage,
@@ -490,6 +511,35 @@ export class App {
       console.error('Failed to destroy the online room', error);
     }
   }
+}
+
+/** Player-facing explanation for each unusable challenge route. */
+const CHALLENGE_INVALID_REASON: Readonly<
+  Record<ChallengeRouteInvalidReason, string>
+> = {
+  'unsupported-game': '这款游戏不支持挑战链接',
+  'empty-code': '链接里没有挑战码',
+  'malformed-code': '挑战码已损坏',
+  'game-mismatch': '链接属于另一款游戏',
+};
+
+/**
+ * Visible, polite notice shown beside a game opened from an unusable challenge
+ * link. The game still mounts with its normal random opening; the notice only
+ * explains why the requested challenge was not applied.
+ */
+function renderChallengeNotice(reason: ChallengeRouteInvalidReason): HTMLElement {
+  const notice = document.createElement('p');
+  notice.className = 'challenge-notice';
+  notice.dataset.testid = 'challenge-notice';
+  notice.setAttribute('role', 'status');
+
+  const title = document.createElement('strong');
+  title.textContent = '挑战链接不可用';
+  const detail = document.createElement('span');
+  detail.textContent = `${CHALLENGE_INVALID_REASON[reason]}，已按普通随机开局。`;
+  notice.append(title, detail);
+  return notice;
 }
 
 function renderRouteLoading(title: string): string {

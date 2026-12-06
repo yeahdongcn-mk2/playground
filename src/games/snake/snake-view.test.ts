@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { decodeChallengeLink } from '../../share/challenge-link';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -133,11 +134,19 @@ function sceneState(): CapturedScene {
   return captured;
 }
 
-async function mount(hash = '#/games/snake?debug=1'): Promise<MountedView> {
+async function mount(
+  hash = '#/games/snake?debug=1',
+  start?: GameStart,
+): Promise<MountedView> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
-  const handle = await mountSnake(root, services, new AbortController().signal);
+  const handle = await mountSnake(
+    root,
+    services,
+    new AbortController().signal,
+    start,
+  );
   const view = { root, handle, scene: sceneState() };
   mounted = view;
   return view;
@@ -163,6 +172,55 @@ function saveButtons(root: HTMLElement): HTMLButtonElement[] {
       '[data-testid="report-save-button"]',
     ),
   );
+}
+
+function textOf(root: HTMLElement, testId: string): string {
+  return (
+    root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.textContent?.trim() ??
+    ''
+  );
+}
+
+/** One decoded challenge carried by the settlement's read-only link field. */
+type DecodedChallenge = Extract<
+  ReturnType<typeof decodeChallengeLink>,
+  { ok: true }
+>;
+
+function challengeActions(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]')];
+}
+
+/**
+ * The settlement owns exactly one challenge action; decode the absolute URL in
+ * its read-only field so the test checks the bytes a friend would open.
+ */
+function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
+  const actions = challengeActions(root);
+  expect(actions).toHaveLength(1);
+  const input = actions[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  );
+  expect(input).not.toBeNull();
+  const url = new URL(input?.value ?? '');
+  const query = url.hash.includes('?')
+    ? url.hash.slice(url.hash.indexOf('?') + 1)
+    : '';
+  const code = new URLSearchParams(query).get('challenge');
+  expect(code).not.toBeNull();
+  const decoded = decodeChallengeLink(code ?? '');
+  expect(decoded.ok).toBe(true);
+  if (!decoded.ok) {
+    throw new Error(decoded.message);
+  }
+  return decoded;
+}
+
+/** The read-only link field of the current (single) settlement action. */
+function challengeLink(root: HTMLElement): string | undefined {
+  return challengeActions(root)[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  )?.value;
 }
 
 function overlayActions(root: HTMLElement): HTMLElement | null {
@@ -291,14 +349,17 @@ describe('snake terminal report save action', () => {
     expect(overlayTitle(root)).toBe('撞上了');
     expect(overlayActions(root)?.classList.contains('snake-overlay-actions--split'))
       .toBe(true);
-    // "再来一局" plus exactly one save action, in that order.
+    // "再来一局", exactly one save action and exactly one challenge action.
     const actions = overlayActions(root)?.children;
-    expect(actions).toHaveLength(2);
+    expect(actions).toHaveLength(3);
     expect(actions?.[0]).toBe(
       button(root, '[data-testid="overlay"] [data-action="primary"]'),
     );
     expect(
       actions?.[1]?.querySelector('[data-testid="report-save-button"]'),
+    ).not.toBeNull();
+    expect(
+      actions?.[2]?.querySelector('[data-testid="challenge-button"]'),
     ).not.toBeNull();
     // The terminal overlay still moves focus to the primary replay action.
     expect(document.activeElement).toBe(
@@ -542,6 +603,132 @@ describe('snake automatic report history', () => {
   });
 });
 
+describe('snake challenge settlement', () => {
+  /** Weaker than this round's 10-point win, so the player wins the comparison. */
+  const FRIEND_CARD: ReportCard = {
+    gameId: 'snake',
+    gameTitle: '贪食蛇',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [3, 150],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#a3e635',
+  };
+
+  it('adds one 发起挑战 action carrying this round’s seed, config and card', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0&seed=7');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.gameId).toBe('snake');
+    expect(decoded.seed).toBe(7);
+    expect(decoded.config).toEqual({ difficulty: 'normal' });
+    expect(decoded.card).toEqual({
+      gameId: 'snake',
+      gameTitle: '贪食蛇',
+      result: 'lost',
+      primaryNumber: 0,
+      secondaryNumbers: [3, 150],
+      timeLabel: formatReportTimeLabel(new Date(NOW)),
+      accent: '#a3e635',
+    });
+    expect(
+      root.querySelector('[data-testid="challenge-button"]')?.textContent,
+    ).toBe('发起挑战');
+    expect(saveButtons(root)).toHaveLength(1);
+  });
+
+  it('renders the friend comparison block for a weaker challenge card', async () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    };
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10',
+      start,
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(root.querySelector('[data-testid="score"]')?.textContent).toBe('10');
+    dieAgainstTopWall(scene);
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(start.seed);
+    expect(decoded.card.primaryNumber).toBeGreaterThan(
+      FRIEND_CARD.primaryNumber,
+    );
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).not.toBeNull();
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]')?.getAttribute('role'),
+    ).toBe('status');
+    expect(textOf(root, 'challenge-compare-outcome')).toBe('胜');
+    expect(textOf(root, 'challenge-compare-yours-label')).toBe('你');
+    expect(textOf(root, 'challenge-compare-target-label')).toBe('朋友');
+  });
+
+  it('keeps one challenge action when the same settlement syncs again', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0&seed=7');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const action = challengeActions(root)[0];
+    const link = challengeLink(root);
+    expect(link).toBeTruthy();
+
+    vi.setSystemTime(NOW + 60_000);
+    for (let repeat = 0; repeat < 3; repeat += 1) {
+      scene.callbacks.onStep('idle');
+    }
+
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(challengeActions(root)[0]).toBe(action);
+    expect(challengeLink(root)).toBe(link);
+  });
+
+  it('removes the settlement actions on restart and links the next round', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0&seed=7');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const firstAction = challengeActions(root)[0];
+    const firstLink = challengeLink(root);
+    expect(firstLink).toBeTruthy();
+
+    vi.setSystemTime(NOW + 120_000);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    dieAgainstTopWall(scene);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(decodeSettlementAction(root).card.timeLabel).toBe(
+      formatReportTimeLabel(new Date(NOW + 120_000)),
+    );
+    expect(challengeLink(root)).not.toBe(firstLink);
+  });
+
+  it('removes the settlement action on destroy', async () => {
+    const { root, scene, handle } = await mount(
+      '#/games/snake?debug=1&food=0,0&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const action = challengeActions(root)[0];
+    expect(action).toBeDefined();
+
+    handle.destroy();
+
+    expect(action?.isConnected).toBe(false);
+    expect(challengeActions(root)).toHaveLength(0);
+  });
+});
+
 describe('snake terminal overlay CSS contract', () => {
   it('puts the finished actions in two equal columns, not the live overlays', () => {
     // Ready / running / paused keep the single full-width primary button.
@@ -550,6 +737,12 @@ describe('snake terminal overlay CSS contract', () => {
     );
     expect(SNAKE_CSS).toMatch(
       /\.snake-overlay-actions--split\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    );
+  });
+
+  it('gives the challenge action its own full-width row', () => {
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-overlay-actions \.challenge-settlement\s*\{[^}]*grid-column:\s*1 \/ -1/,
     );
   });
 

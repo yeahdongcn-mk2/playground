@@ -240,11 +240,15 @@ describe('snake screenshot determinism guard', () => {
     expect(VIEW).toMatch(
       /function debugTicksFromHash\(\): number \| undefined \{\s*if \(!debugEnabled\(\)\) \{\s*return undefined;\s*\}\s*return resolveDebugTicks\(debugParams\(\)\.get\('ticks'\)\);/,
     );
-    expect(VIEW).toContain('const seed = debugSeedFromHash();');
+    expect(VIEW).toContain('const roundSeed = openingSeed(start);');
     expect(VIEW).toContain('const fixedTickCount = debugTicksFromHash();');
-    // The seeded RNG is still the engine's RNG; a removed seed would fall back
-    // to the per-mount random seed and break the screenshot silently.
-    expect(VIEW).toMatch(/createSeededRng\(\s*seed \?\?/);
+    // The opening seed still resolves through the debug gate, and the seeded
+    // RNG is still the engine's RNG; a removed seed would fall back to the
+    // per-mount random seed and break the screenshot silently.
+    expect(VIEW).toMatch(
+      /const debugSeed = debugSeedFromHash\(\);\s*if \(debugSeed !== undefined\) \{\s*return debugSeed >>> 0;\s*\}/,
+    );
+    expect(VIEW).toMatch(/createSeededRng\(roundSeed\)/);
   });
 
   it('requests the fixed ticks only after a run starts and marks completion', () => {

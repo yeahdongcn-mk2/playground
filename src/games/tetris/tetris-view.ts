@@ -14,6 +14,11 @@ import {
   type TetrisSnapshot,
   type TetrisStatus,
 } from './engine';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
+import {
+  createChallengeSettlement,
+  type ChallengeSettlement,
+} from '../challenge-settlement';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -160,6 +165,30 @@ function isTetrisAction(value: string | undefined): value is TetrisAction {
   return value !== undefined && (TETRIS_ACTIONS as readonly string[]).includes(value);
 }
 
+/** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
+function nextSeed(): number {
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+/**
+ * Seed that actually opens this round.
+ *
+ * A challenge `start` wins over the debug `?seed=` value; inside the debug seam
+ * an explicit seed pins the piece bag, and every other mount draws one random
+ * uint32. The engine and the settlement link both use this exact value, so the
+ * "发起挑战" link reopens the same piece sequence instead of an unrelated one.
+ */
+function openingSeed(start?: GameStart): number {
+  if (start) {
+    return start.seed >>> 0;
+  }
+  const debugSeed = debugSeedFromHash();
+  if (debugSeed !== undefined) {
+    return debugSeed >>> 0;
+  }
+  return nextSeed();
+}
+
 export async function mountTetris(
   root: HTMLElement,
   services: GameServices,
@@ -193,28 +222,36 @@ export async function mountTetris(
   const nextElement = query<HTMLElement>(root, '[data-testid="next"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
+  // Seed once per mount and reuse the value for both the engine and the
+  // settlement link. Debug board/piece options still apply. Tetris has no
+  // difficulty tier, so `start.config` is carried by the route contract
+  // without retuning the game.
+  const roundSeed = openingSeed(start);
   const engine = new TetrisEngine({
-    // A challenge start pins the opening to its seed; without one the existing
-    // per-mount random source stays in place. Debug board/piece options still
-    // apply. Tetris has no difficulty tier, so `start.config` is accepted as
-    // part of the route contract without retuning the game.
-    rng: createSeededRng(
-      start?.seed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0),
-    ),
+    rng: createSeededRng(roundSeed),
     ...debugEngineOptions(),
   });
+  /**
+   * Start configuration recorded in this round's challenge link. Tetris has no
+   * difficulty tier, so the codec-required default is the only meaningful
+   * value; it never changes the round's rules or tuning.
+   */
+  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  /** Friend's card from the link that opened this round, if any. */
+  const friendCard = start?.challenge?.card ?? null;
 
   let lastStatus: TetrisStatus = engine.currentStatus;
   let renderedNext: TetrominoType | null = null;
   let scene: TetrisScene | null = null;
   let pausedByVisibility = false;
   /**
-   * The save action created for the current finished round. It is kept across
-   * repeated `sync()` calls so the settlement time label and the button are
-   * created exactly once per round; it is removed when the round leaves
-   * `gameover`.
+   * The settlement actions created for the current finished round. They are
+   * kept across repeated `sync()` calls so the settlement time label, the save
+   * button and the challenge link are created exactly once per round; they are
+   * removed when the round leaves `gameover`.
    */
   let saveAction: ReportSaveAction | null = null;
+  let challengeSettlement: ChallengeSettlement | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -258,24 +295,30 @@ export async function mountTetris(
   }
 
   /**
-   * Remove the finished round's save action, if any, so the next settlement
-   * starts from a fresh summary.
+   * Remove the finished round's settlement actions, if any, so the next
+   * settlement starts from a fresh summary.
    */
-  function clearSaveAction(): void {
-    if (saveAction === null) {
+  function clearSettlementActions(): void {
+    if (saveAction === null && challengeSettlement === null) {
       return;
     }
-    saveAction.element.remove();
+    saveAction?.element.remove();
     saveAction = null;
+    challengeSettlement?.element.remove();
+    challengeSettlement = null;
   }
 
   /**
-   * Build this round's summary, save action and one report-history record
-   * exactly once. The settlement time is read here, on the first `gameover`
-   * sync, so later syncs of the same round cannot change the label or append a
-   * second button or record.
+   * Build this round's summary, save action, "发起挑战" action and one
+   * report-history record exactly once. The settlement time is read here, on
+   * the first `gameover` sync, so later syncs of the same round cannot change
+   * the label or append a second button, link or record.
+   *
+   * The challenge link is encoded from this round's own card plus the seed and
+   * start configuration recorded at mount; a friend's card, when the round came
+   * from a challenge link, adds the comparison block.
    */
-  function ensureSaveAction(): void {
+  function ensureSettlementActions(): void {
     if (saveAction !== null) {
       return;
     }
@@ -285,10 +328,19 @@ export async function mountTetris(
       engine.state,
       formatReportTimeLabel(settledAt),
     );
-    const action = createReportSaveAction(summary, { announcer });
-    overlayActions.append(action.element);
-    saveAction = action;
+    saveAction = createReportSaveAction(summary, { announcer });
+    overlayActions.append(saveAction.element);
+    // Record the history before building the optional challenge action, so a
+    // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
+    challengeSettlement = createChallengeSettlement({
+      gameId: 'tetris',
+      seed: roundSeed,
+      config: roundConfig,
+      card: summary,
+      friendCard,
+    });
+    overlayActions.append(challengeSettlement.element);
   }
 
   function sync(result?: StepResult): void {
@@ -338,7 +390,7 @@ export async function mountTetris(
           );
           overlayScore.hidden = false;
           setText(primaryButton, '再来一局');
-          ensureSaveAction();
+          ensureSettlementActions();
           break;
       }
     }
@@ -346,7 +398,7 @@ export async function mountTetris(
     // Only the finished overlay carries the save action; ready, paused and
     // running must not show a button from an earlier round.
     if (state.status !== 'gameover') {
-      clearSaveAction();
+      clearSettlementActions();
     }
 
     if (state.status !== lastStatus) {
@@ -392,7 +444,7 @@ export async function mountTetris(
   function restartRun(): void {
     // Clear before the restart so a round that ends immediately (a test board
     // that is already full) still gets a fresh settlement time and summary.
-    clearSaveAction();
+    clearSettlementActions();
     engine.restart();
     startRun();
   }
@@ -626,6 +678,7 @@ export async function mountTetris(
         return;
       }
       destroyed = true;
+      clearSettlementActions();
       // Remove these explicitly instead of relying on the abort signal: the
       // shared e2e listener probe tracks add/removeEventListener calls, and
       // signal-driven removal bypasses the patched removeEventListener.
@@ -676,6 +729,25 @@ function debugParams(): URLSearchParams {
   return new URLSearchParams(
     queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
   );
+}
+
+/** Upper bound for `createSeededRng`, which truncates its input to 32 bits. */
+const MAX_DEBUG_SEED = 0xffffffff;
+
+/** Test seam used by tests to pin the piece bag deterministically. */
+function debugSeedFromHash(): number | undefined {
+  if (!debugEnabled()) {
+    return undefined;
+  }
+  const token = debugParams().get('seed')?.trim() ?? '';
+  if (token === '') {
+    return undefined;
+  }
+  const value = Number(token);
+  if (!Number.isInteger(value) || value < 0 || value > MAX_DEBUG_SEED) {
+    return undefined;
+  }
+  return value;
 }
 
 function debugEngineOptions(): Pick<TetrisEngineOptions, 'initialBoard' | 'initialPiece'> {
