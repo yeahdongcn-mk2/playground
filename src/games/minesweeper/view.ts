@@ -424,12 +424,12 @@ function nextSeed(): number {
 /**
  * Seed that opens one round.
  *
- * A challenge start wins over the debug seam, so the same shared link always
- * reopens the same board. Inside the debug seam an explicit `?seed=` value is
- * used as-is and a missing one keeps the documented seed 1; every other mount
- * draws a fresh random uint32. The same value drives the engine and the
- * settlement link, so "发起挑战" can reproduce this round instead of an
- * unrelated one.
+ * A challenge start wins over the debug seam, so the same shared link reopens
+ * the same seeded opening; the first click then plants the same mines. Inside
+ * the debug seam an explicit `?seed=` value is normalized to uint32 and a
+ * missing one keeps the documented seed 1; every other mount draws a fresh
+ * random uint32. The same value drives the engine and the settlement link, so
+ * "发起挑战" can reproduce this round instead of an unrelated one.
  */
 function openingSeed(start: GameStart | undefined): number {
   if (start !== undefined) {
@@ -630,9 +630,15 @@ export async function mountMinesweeper(
   let lastTickAt = 0;
   let lastStatus: MinesweeperStatus = 'ready';
   let currentConfig: Readonly<MinesweeperConfig> = DEFAULT_MINESWEEPER_CONFIG;
-  const friendCard = start?.challenge?.card ?? null;
+  /**
+   * Friend's card while the mount still belongs to the challenge that opened
+   * it; a local board rebuild starts an unrelated round, so it drops this.
+   */
+  let friendCard = start?.challenge?.card ?? null;
+  /** Challenge start still describing this round; cleared by a board rebuild. */
+  let roundStart: GameStart | undefined = start;
   /** Seed that drove the current round; re-drawn when an ordinary round restarts. */
-  const initialSeed = openingSeed(start);
+  const initialSeed = openingSeed(roundStart);
   let roundSeed = initialSeed;
   /** Start configuration the current board records in its challenge link. */
   let roundConfig: ChallengeStartConfig = challengeStartConfig(initialConfig);
@@ -845,7 +851,11 @@ export async function mountMinesweeper(
    * stable `boardElement` / `customForm` / `root` and the listener signal, so
    * this path never adds listeners or intervals.
    */
-  function applyConfig(rawConfig: MinesweeperConfig, seed = openingSeed(start)): void {
+  function applyConfig(
+    rawConfig: MinesweeperConfig,
+    seed?: number,
+    keepChallenge = false,
+  ): void {
     let config: Readonly<MinesweeperConfig>;
     try {
       config = validateConfig(rawConfig);
@@ -854,8 +864,15 @@ export async function mountMinesweeper(
       config = DEFAULT_MINESWEEPER_CONFIG;
     }
     const focusWasInOverlay = overlay.contains(document.activeElement);
+    // A rebuild is a new local round. Only the initial mount still belongs to
+    // the challenge link (and may show the friend's card); switching a preset
+    // or board must not keep that unrelated context.
+    if (!keepChallenge) {
+      roundStart = undefined;
+      friendCard = null;
+    }
     currentConfig = config;
-    roundSeed = seed;
+    roundSeed = seed ?? openingSeed(roundStart);
     roundConfig = challengeStartConfig(config);
     hideDifficultyError();
 
@@ -887,10 +904,11 @@ export async function mountMinesweeper(
     boardElement.innerHTML = boardHtml(config);
     cellButtons = cellButtonsFor(boardElement, config);
     // A challenge start replaces the debug seam: its seed drives the mine
-    // placement, so the same start reproduces the same board instead of
-    // depending on the query string or Math.random. Every round now carries
-    // its own resolved seed, which is also what the settlement link records.
-    engine = createRoundEngine(config, start, roundSeed);
+    // placement, so the same start and first click replay the same seeded
+    // opening instead of depending on the query string or Math.random. Every
+    // round now carries its own resolved seed, which is also what the
+    // settlement link records.
+    engine = createRoundEngine(config, roundStart, roundSeed);
 
     // Reset every piece of per-game HUD and overlay state before syncing.
     setText(remainingElement, String(config.mines));
@@ -920,7 +938,7 @@ export async function mountMinesweeper(
     }
   }
 
-  applyConfig(initialConfig, initialSeed);
+  applyConfig(initialConfig, initialSeed, true);
 
   function announce(message: string): void {
     setText(announcer, message);
@@ -1129,9 +1147,10 @@ export async function mountMinesweeper(
     clearSettlementActions();
     // Restart starts a new round. An ordinary round draws a fresh seed so the
     // next settlement describes the restarted board; a debug or challenge
-    // opening keeps its pinned seed under the existing seam.
-    roundSeed = openingSeed(start);
-    engine = createRoundEngine(currentConfig, start, roundSeed);
+    // opening keeps its pinned seed under the existing seam. A local rebuild
+    // has already dropped `roundStart`, so its restart draws a fresh seed too.
+    roundSeed = openingSeed(roundStart);
+    engine = createRoundEngine(currentConfig, roundStart, roundSeed);
     stopClock();
     lastStatus = engine.currentStatus;
     sync();

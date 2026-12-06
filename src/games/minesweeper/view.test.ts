@@ -265,6 +265,14 @@ function announcerText(root: HTMLElement): string {
   return root.querySelector<HTMLElement>('[data-testid="announcer"]')?.textContent ?? '';
 }
 
+function textOf(root: HTMLElement, testId: string): string {
+  return (
+    root
+      .querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+      ?.textContent?.trim() ?? ''
+  );
+}
+
 function clickDifficulty(root: HTMLElement, id: string): void {
   const button = root.querySelector<HTMLButtonElement>(`[data-testid="difficulty-${id}"]`);
   if (!button) {
@@ -280,6 +288,21 @@ function winRemainingSafeCells(root: HTMLElement): void {
       clickCell(root, cell.row, cell.col);
     }
   }
+}
+
+/** Click every cell once; the round ends at the first mine or the last safe cell. */
+function clickEveryCell(root: HTMLElement): void {
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-cell]')) {
+    button.click();
+  }
+}
+
+/** Stable `row,col` list of the mine cells in a snapshot. */
+function mineCells(state: MinesweeperSnapshot): string[] {
+  return state.board
+    .flat()
+    .filter((cell) => cell.mine)
+    .map((cell) => `${cell.row},${cell.col}`);
 }
 
 describe('minesweeper view sound feedback', () => {
@@ -1556,15 +1579,6 @@ function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
   return decoded;
 }
 
-function textOf(root: HTMLElement, testId: string): string {
-  return (
-    root
-      .querySelector<HTMLElement>(`[data-testid="${testId}"]`)
-      ?.textContent?.trim() ?? ''
-  );
-}
-
-
 function overlayPrimary(root: HTMLElement): HTMLButtonElement {
   const button = root.querySelector<HTMLButtonElement>(
     '[data-testid="overlay-primary"]',
@@ -1943,6 +1957,10 @@ describe('minesweeper challenge settlement', () => {
     expect(decoded.config).toEqual({
       board: { rows: 5, cols: 5, mines: 1, firstClickSafe: false },
     });
+    expect(root.querySelector('[data-testid="challenge-compare"]')).toBeNull();
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
     expect(decoded.card).toEqual({
       gameId: 'minesweeper',
       gameTitle: '扫雷',
@@ -1968,6 +1986,46 @@ describe('minesweeper challenge settlement', () => {
     const decoded = decodeSettlementAction(root);
     expect(decoded.seed).toBe(1);
     expect(decoded.config).toEqual({ difficulty: 'easy' });
+  });
+
+  it('records a seed and config that reopen the same challenge board', async () => {
+    const start: GameStart = {
+      seed: 20_261_204,
+      config: { board: { rows: 5, cols: 5, mines: 3, firstClickSafe: true } },
+    };
+    const firstRoot = await mount(
+      createServices().services,
+      '#/games/minesweeper?debug=1&seed=99',
+      start,
+    );
+
+    clickCell(firstRoot, 0, 0);
+    const firstMines = mineCells(gameState());
+    expect(firstMines).toHaveLength(3);
+
+    clickEveryCell(firstRoot);
+    const decoded = decodeSettlementAction(firstRoot);
+    // The challenge start wins over the debug query seed and the actual board
+    // is recorded, so the link carries the seed that planted these mines.
+    expect(decoded.seed).toBe(start.seed);
+    expect(decoded.config).toEqual({
+      board: { rows: 5, cols: 5, mines: 3, firstClickSafe: true },
+    });
+
+    const firstMount = mounted;
+    firstMount?.handle.destroy();
+    firstMount?.root.remove();
+    mounted = null;
+
+    const replayRoot = await mount(
+      createServices().services,
+      '#/games/minesweeper',
+      { seed: decoded.seed, config: decoded.config },
+    );
+    clickCell(replayRoot, 0, 0);
+
+    // Same seed, config and first click plant exactly the same mines.
+    expect(mineCells(gameState())).toEqual(firstMines);
   });
 
   it('renders the friend comparison block for a challenge start', async () => {
@@ -2044,7 +2102,7 @@ describe('minesweeper challenge settlement', () => {
     }
   });
 
-  it('keeps one challenge action when the finished board is clicked again', async () => {
+  it('keeps one challenge action when input after the finished game is ignored', async () => {
     const { services } = createServices();
     const root = await mount(services);
     clickCell(root, 2, 2);
@@ -2071,6 +2129,8 @@ describe('minesweeper challenge settlement', () => {
     const firstLink = challengeLink(root);
     expect(firstAction).toBeDefined();
     expect(firstLink).toBeTruthy();
+    // A debug mount pins seed 1; the fresh-seed case is covered separately.
+    expect(decodeSettlementAction(root).seed).toBe(1);
 
     vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
     clickRestart(root);
@@ -2086,6 +2146,7 @@ describe('minesweeper challenge settlement', () => {
     expect(decodeSettlementAction(root).card.timeLabel).toBe(
       '2026-12-04 09:30',
     );
+    expect(decodeSettlementAction(root).seed).toBe(1);
     expect(challengeLink(root)).not.toBe(firstLink);
   });
 
@@ -2107,6 +2168,74 @@ describe('minesweeper challenge settlement', () => {
 
     expect(statusOf(root)).toBe('won');
     expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
+  });
+
+  it('drops the challenge context when a difficulty switch rebuilds the board', async () => {
+    const start: GameStart = {
+      seed: 0x5eed5eed,
+      config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
+      challenge: { card: FRIEND_CARD },
+    };
+    const root = await mount(createServices().services, BOARD_HASH, start);
+
+    clickCell(root, 2, 2);
+    expect(statusOf(root)).toBe('won');
+    expect(root.querySelector('[data-testid="challenge-compare"]')).not.toBeNull();
+
+    clickDifficulty(root, 'beginner');
+
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(root.querySelector('[data-testid="challenge-compare"]')).toBeNull();
+
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+
+    expect(statusOf(root)).toBe('won');
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.config).toEqual({ difficulty: 'easy' });
+    expect(decoded.seed).not.toBe(start.seed);
+    expect(root.querySelector('[data-testid="challenge-compare"]')).toBeNull();
+  });
+
+  it('normalizes an out-of-range debug seed before encoding the link', async () => {
+    vi.stubEnv('DEV', false);
+    try {
+      const { services } = createServices();
+      const root = await mount(services, `${BOARD_HASH}&seed=-3`);
+
+      clickCell(root, MINE_ROW, MINE_COL);
+
+      expect(statusOf(root)).toBe('lost');
+      expect(decodeSettlementAction(root).seed).toBe(-3 >>> 0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('draws a fresh seed for each ordinary round when the debug seam is off', async () => {
+    vi.stubEnv('DEV', false);
+    const random = vi.spyOn(Math, 'random');
+    random.mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+    try {
+      const { services } = createServices();
+      const root = await mount(services, '#/games/minesweeper');
+
+      clickEveryCell(root);
+      const first = decodeSettlementAction(root).seed;
+
+      clickRestart(root);
+      clickEveryCell(root);
+      const second = decodeSettlementAction(root).seed;
+
+      const expectedSeed = (draw: number): number =>
+        (Date.now() ^ Math.floor(draw * 0xffffffff)) >>> 0;
+      expect(first).toBe(expectedSeed(0.1));
+      expect(second).toBe(expectedSeed(0.9));
+      expect(second).not.toBe(first);
+    } finally {
+      random.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('removes the challenge action on destroy', async () => {
