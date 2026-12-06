@@ -627,6 +627,71 @@ describe('restart', () => {
     expect(engine.board).toEqual(initial);
     expect(engine.move('left').gameOver).toBe(true);
   });
+
+  it('rebuilds the RNG from the given seed so restart(seed) matches a new engine', () => {
+    const seed = 2024;
+    const engine = makeEngine();
+    engine.move('left');
+    engine.move('up');
+
+    engine.restart(seed);
+
+    const fresh = new Game2048Engine({ rng: createSeededRng(seed) });
+    expect(engine.state).toEqual(fresh.state);
+    expect(engine.score).toBe(0);
+    expect(tileValues(engine.board)).toHaveLength(2);
+  });
+
+  it('treats seed 0 as a valid seed instead of continuing the current RNG', () => {
+    const engine = makeEngine();
+    engine.restart(2024);
+
+    engine.restart(0);
+
+    // 0 is a valid uint32. An `if (seed)` guard would skip the reseed and keep
+    // drawing from the 2024 sequence instead of matching a fresh seed-0 engine.
+    expect(engine.state).toEqual(new Game2048Engine({ rng: createSeededRng(0) }).state);
+  });
+
+  it('opens a different board for a different seed', () => {
+    const engine = makeEngine();
+
+    engine.restart(10);
+    const first = engine.board;
+    engine.restart(11);
+    const second = engine.board;
+
+    expect(second).not.toEqual(first);
+    expect(second).toEqual(new Game2048Engine({ rng: createSeededRng(11) }).board);
+  });
+
+  it('continues the current RNG when restart is called without a seed', () => {
+    // One spawn uses two rolls; restart must consume the next two instead of
+    // rewinding, so the second tile lands at (2, 0), not back at (0, 0).
+    const rolls = [0, 0.5, 0.5, 0.5];
+    let index = 0;
+    const engine = new Game2048Engine({
+      initialTiles: 1,
+      rng: () => rolls[index++] ?? 0.5,
+    });
+
+    expect(engine.board).toEqual([
+      [2, null, null, null],
+      EMPTY_ROW,
+      EMPTY_ROW,
+      EMPTY_ROW,
+    ]);
+
+    engine.restart();
+
+    expect(engine.board).toEqual([
+      EMPTY_ROW,
+      EMPTY_ROW,
+      [2, null, null, null],
+      EMPTY_ROW,
+    ]);
+    expect(index).toBe(4);
+  });
 });
 
 describe('snapshots', () => {
