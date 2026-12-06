@@ -57,7 +57,7 @@ export const CHALLENGE_OUTCOME_LABELS = Object.freeze({
  * categories the comparison must report.
  *
  * - `target-missing`: there is no friend target at all.
- * - `unsupported-game`: the target is not one of the six reportable games.
+ * - `unsupported-game`: a side's game id is not one of the six reportable games.
  * - `game-mismatch`: the two rounds are from different games.
  * - `invalid-field`: a comparable field is missing or malformed.
  *
@@ -113,8 +113,11 @@ export const CHALLENGE_PRIMARY_DIRECTIONS_BY_GAME = Object.freeze({
  * The display fields one side of a challenge comparison needs.
  *
  * The shape is a subset of the shared report card, so a finished round's
- * `ReportSummary` can be passed straight in. `timeLabel` is the caller's
- * already-formatted text: this module never formats or reads a clock.
+ * `ReportSummary` can be passed straight in. `gameId` is the raw
+ * {@link ReportCardGameId}, not proof that the round is comparable: see
+ * {@link CompareChallenge} for the validation and narrowing the comparison
+ * implementation must perform. `timeLabel` is the caller's already-formatted
+ * text: this module never formats or reads a clock.
  */
 export interface ChallengeSide {
   readonly gameId: ReportCardGameId;
@@ -159,9 +162,13 @@ export type ChallengeComparison =
  * `compareChallenge`.
  *
  * `yours` is this round's side, `target` is the friend's target or `null` when
- * none was supplied. The function must not read a clock, storage or the
- * network; it returns {@link ChallengeComparison} and can report every
- * incomparable reason in {@link CHALLENGE_INCOMPARABLE_REASONS}.
+ * none was supplied. Both arrive as raw card snapshots: the implementation
+ * validates each game id against {@link REPORT_SUMMARY_GAME_IDS} itself,
+ * reports `unsupported-game` when either side is outside it and narrows the id
+ * to {@link ChallengeReportableGameId} before reading the direction table. The
+ * function must not read a clock, storage or the network; it returns
+ * {@link ChallengeComparison} and can report every incomparable reason in
+ * {@link CHALLENGE_INCOMPARABLE_REASONS}.
  */
 export type CompareChallenge = (
   yours: ChallengeSide,
