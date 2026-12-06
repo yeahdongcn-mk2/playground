@@ -129,9 +129,12 @@ const VIEW_HTML = `
   </section>
 `;
 
+/** Debug snapshot: the engine state plus the seed of the round on screen. */
+type BreakoutDebugState = BreakoutSnapshot & { readonly seed: number };
+
 interface BreakoutDebugApi {
   gameId: 'breakout';
-  getState: () => BreakoutSnapshot;
+  getState: () => BreakoutDebugState;
   /** Test seam: destroy the mount without waiting for a route change. */
   destroy: () => void;
 }
@@ -264,10 +267,11 @@ function nextSeed(): number {
  * A challenge `start` wins over the debug `?seed=` value, so the same start
  * opens the same serve direction even when `?debug=1` is present. Inside the
  * debug seam an explicit `?seed=` value is used as-is; otherwise a fresh
- * random seed is drawn once at mount for an ordinary round.
+ * random seed is drawn once for the mount round. A restart is a new round and
+ * draws its own seed instead of reusing this one.
  *
- * The engine always receives this seed as its RNG, so the "发起挑战" action can
- * record a value that reopens the same serve instead of an unrelated one.
+ * The engine receives this seed as its RNG, so the "发起挑战" action can record
+ * a value that reopens the same serve instead of an unrelated one.
  */
 function openingSeed(start?: GameStart): number {
   if (start) {
@@ -369,7 +373,13 @@ export async function mountBreakout(
   const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  const roundSeed = openingSeed(start);
+  /**
+   * Seed of the round currently on screen: the mount seed until the player
+   * restarts, then the fresh seed drawn for each restarted round. The
+   * settlement link and the debug snapshot both read this live value, so they
+   * always describe the round the player is looking at.
+   */
+  let roundSeed = openingSeed(start);
   const engine = createEngine(roundSeed);
   /**
    * Start configuration carried by this round's challenge link. Breakout has
@@ -485,7 +495,7 @@ export async function mountBreakout(
    * level keeps its buttons but must not append a report-history record.
    *
    * The challenge link is encoded from this settlement's own card plus the
-   * seed and start configuration recorded at mount, so a later round never
+   * current round's seed and start configuration, so a later round never
    * keeps the previous one's link. A friend's card, when the round came from a
    * challenge link, adds the comparison block.
    */
@@ -586,7 +596,11 @@ export async function mountBreakout(
   function restartRun(): void {
     blurActiveElement();
     clearSettlementActions();
-    engine.restart();
+    // Every restart is a new round: draw a fresh uint32 seed and rebuild the
+    // engine RNG from it, so the settlement link reproduces the serve this
+    // restart actually opens instead of continuing the previous RNG stream.
+    roundSeed = nextSeed();
+    engine.restart(roundSeed);
     started = engine.currentStatus !== 'ready';
     if (!started) {
       startRun();
@@ -895,7 +909,9 @@ export async function mountBreakout(
   if (debugEnabled()) {
     debugWindow().__playground = {
       gameId: 'breakout',
-      getState: () => engine.state,
+      // Expose the same live roundSeed the settlement link reads, so the debug
+      // snapshot cannot report a different current seed.
+      getState: () => ({ ...engine.state, seed: roundSeed }),
       destroy,
     };
   }
