@@ -1633,6 +1633,18 @@ describe('zhen-sha challenge action layout', () => {
       /\.zhen-sha-overlay-actions \.challenge-settlement\s*\{[^}]*flex:\s*1 1 100%[^}]*min-width:\s*0[^}]*max-width:\s*100%/,
     );
   });
+
+  it('shrinks the seal on short phone viewports so the second row still fits', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    // The challenge row pushes the 320x640 first screen over by ~14px with the
+    // full-size seal; short phones must cap the canvas instead of scrolling.
+    expect(css).toMatch(
+      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*240px/,
+    );
+  });
 });
 
 describe('zhen-sha settlement modal', () => {
