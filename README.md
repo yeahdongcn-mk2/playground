@@ -251,6 +251,17 @@ npm run demo
 
 战报保存的 Before / After 截图来源见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「#633–#636 战报保存 Before/After 来源」索引；共享战报卡的数据契约、渲染、深链编解码与错误分类见 [docs/framework.md](docs/framework.md) 的「共享战报卡约定」。相关 e2e 覆盖见本文「浏览器覆盖范围」：桌面 Chromium、Pixel 7 与 mobile-webkit 三套项目共用同一份战报用例。
 
+## 战绩册与本地记录
+
+完成一局后，六款完整游戏会把本局战报卡追加到本机「战绩册」（`#/records`）；大厅首屏的「战绩册」入口也可直接进入。整份列表只存在一个带命名空间的本地键 `playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 再加 `playground:v1:` 前缀），内容为 `{ version: 1, entries: [{ at, card }] }`，页面按保存时间从新到旧展示。
+
+- 最多保留 30 条（`REPORT_HISTORY_LIMIT`），超出后丢弃最旧的记录。
+- 按卡片内容去重：同一张卡（游戏、结果、主 / 附加数字、时间文本与强调色都相同）再次写入会被忽略，即使保存时间不同也不会新增一条。
+- 「清空战绩」只删除 `playground:v1:report.history` 这一个键，音效开关、最近游玩与各游戏最高分等其它键保持不变；刷新后清空结果仍然生效。旧版本、损坏 JSON 或非法字段会被视为空列表并移除该键，页面不会因此报错。
+- 每条记录链接到只读战报深链 `#/report/<game>/<code>`；打开后「再玩一局」回到同一款游戏的 `#/games/<game>`（例如记录页点开贪食蛇战报再点「再玩一局」会回到贪食蛇），「返回大厅」回到 `#/`。深链本身不读取本机存档，战绩册也不会因打开战报而写回记录。
+
+三套 Playwright 项目跑同一组战绩册用例：桌面 `tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts`、Chromium 手机 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts`、WebKit 手机 `tests/e2e/records.mobile.webkit.spec.ts` 与 `tests/e2e/records-record.mobile.webkit.spec.ts`。桌面与两个手机入口共用 `tests/e2e/records-cases.ts`（记录页流程）、`tests/e2e/records-record-cases.ts`（固定胜利写入一条记录）与 `tests/e2e/records-page.ts`（seed、网络探针、深链与清空断言）。
+
 ## 命令
 
 | 命令 | 作用 |
@@ -270,7 +281,7 @@ npm run demo
 | `npm run sync:zhen-sha-size` | 重新生成 `docs/zhen-sha-production-size.json`：滚动快照统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`），漂移时 `npm run test:unit` 失败并提示重跑本命令；`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不随引擎 PR 回写，两者口径不同 |
 | `npm run score` | 运行 score 时先执行 `npm run build`（`check:budget` 读取 `dist/`，因此干净检出上无需手动预构建），再汇总六条校验并与 `docs/score-baseline.json` 对比：默认打印「指标 / 当前值 / 基线值 / 差值」表格，并在末尾输出一行 `SCORE_JSON <json>`；任一指标退化时退出 1，指标变好只报差值、不自动更新基线；`npm run score -- --update` 用当前值重建基线（快照不完整时拒绝写入并退出 2） |
 | `npm run test:e2e` | 先构建，再用 `vite preview` 跑全部 Playwright 项目（Chromium 桌面 / Pixel 7 + `mobile-webkit`） |
-| `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，战报手机端（5 款共享「保存战报」下载 1080×1440 PNG / 镇煞唯一「保存战绩符」/ 5 条合法与 11 条非法深链 / 320×640 首屏与 44px CTA），镇煞结算页（结算层命中内容 / 三动作首屏 / 触屏保存 1080×1440 PNG），2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
+| `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，战报手机端（5 款共享「保存战报」下载 1080×1440 PNG / 镇煞唯一「保存战绩符」/ 5 条合法与 11 条非法深链 / 320×640 首屏与 44px CTA），战绩册手机端（记录页 seed / 深链 / 再玩一局 / 清空只删本键，以及固定胜利写入一条记录），镇煞结算页（结算层命中内容 / 三动作首屏 / 触屏保存 1080×1440 PNG），2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
 | `npm run lint` | oxlint（覆盖 `src`、`tests`、`scripts`、`server` 与 `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块依赖方向检查（失败同样返回非 0） |
 | `npm run check:budget` | 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，`dist/assets` 全部 JS chunk 合计 ≤450 KB gzip，`dist/assets/zhen-sha-view-*.js` 合计 ≤35 KB gzip。0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计判定；所有 gzip 数字由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 打印的 gzip 不是门禁输入 |
 | `npm run check:budget-docs` | 构建后运行（`npm run build`）：把 README「验证」段的 Entry JS（原始 / gzip）、All JS chunks、CSS、Zhen Sha view JS chunk 名与 gzip 体积，以及 `docs/framework.md` 第 14 节的 Entry / All JS / Zhen Sha gzip 数字，逐项与 `dist/` 实测值比对；任一项不一致时非 0 退出并指出文档路径 |
@@ -450,7 +461,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 253 passed（桌面 134 + 手机 60 + WebKit 59）
+npm run test:e2e     # 261 passed（桌面 134 + 手机 64 + WebKit 63）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -489,7 +500,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 扫雷窄屏首屏契约与 framework、扫雷触屏手势 / 触屏难度表单、贪食蛇、俄罗斯方块、2048、打砖块与战报的手机端用例现在由 Chromium 与 WebKit 两套 Playwright 模拟共同验证；这些手机端用例复用同一份共享用例模块，触摸滑动 / 拖动也不再依赖 Chromium 专用的 CDP 注入：
 
-- Chromium：`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 8 视口矩阵，覆盖 320×640、340×700、349×700、360×640、360×740、375×667、400×700、412×839，全部断言重开入口完整位于首屏；该 spec 的窄屏边界用例另用计算样式钉住短窄查询的 min-width / max-width / max-height 三个边界，以及 401×667 回落到基础间距。`mobile` 项目还运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例，与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`。`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/report-card.spec.ts` 另在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链，布局与下载 helper 由 `tests/e2e/report-card-page.ts` 提供。
+- Chromium：`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 8 视口矩阵，覆盖 320×640、340×700、349×700、360×640、360×740、375×667、400×700、412×839，全部断言重开入口完整位于首屏；该 spec 的窄屏边界用例另用计算样式钉住短窄查询的 min-width / max-width / max-height 三个边界，以及 401×667 回落到基础间距。`mobile` 项目还运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例，与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`；也运行 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例，分别与 WebKit 共用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-record-cases.ts`。`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/report-card.spec.ts` 另在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链，布局与下载 helper 由 `tests/e2e/report-card-page.ts` 提供；`tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts` 在桌面运行同一组战绩册用例。
 - WebKit：`mobile-webkit` 项目（`iPhone SE (3rd gen)`，`webkit` 引擎）运行以下 spec：
   - `tests/e2e/framework.mobile.webkit.spec.ts`：框架手机端大厅与空白画布触屏用例，复用 `tests/e2e/framework-mobile-cases.ts`。
   - `tests/e2e/minesweeper.webkit.spec.ts`：WebKit 冒烟，确认默认棋盘可启动且无横向溢出。
@@ -501,6 +512,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/2048.mobile.webkit.spec.ts`：2048 手机端从 READY 遮罩滑动开始、合并计分与无横向溢出，复用 `tests/e2e/2048-mobile-cases.ts`；触摸滑动由跨引擎指针事件 helper 注入。
   - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入。
   - `tests/e2e/report-card.mobile.webkit.spec.ts`：战报手机端 5 款共享「保存战报」结算（点击下载并校验 1080×1440 PNG）、镇煞唯一「保存战绩符」、5 条合法 / 11 条非法深链，以及 320×640 下保存按钮完整在首屏、深链页无横向滚动且两个 CTA ≥44px，复用 `tests/e2e/report-card-mobile-cases.ts`；桌面深链入口为 `tests/e2e/report-card.spec.ts`，两处共用 `tests/e2e/report-card-page.ts`。
+  - `tests/e2e/records.mobile.webkit.spec.ts`：战绩册记录页的 seed、新到旧列表、`#/report/<game>/<code>` 深链、再玩一局回同款游戏、320×640 首屏与「清空战绩」只删本键，复用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-page.ts`；桌面入口为 `tests/e2e/records.spec.ts`。
+  - `tests/e2e/records-record.mobile.webkit.spec.ts`：镇煞固定胜利在 `playground:v1:report.history` 只写入一条记录，结算与重开不走 fetch / XHR，复用 `tests/e2e/records-record-cases.ts` 与 `tests/e2e/records-page.ts`；桌面入口为 `tests/e2e/records-record.spec.ts`。
   - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [docs/screenshots/README.md](docs/screenshots/README.md)，Chromium 模式无回归。
 

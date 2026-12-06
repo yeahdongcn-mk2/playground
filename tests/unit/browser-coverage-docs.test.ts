@@ -64,6 +64,20 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineReportCardMobileCases',
   },
   {
+    name: 'records phone cases',
+    chromium: 'tests/e2e/records.mobile.spec.ts',
+    webkit: 'tests/e2e/records.mobile.webkit.spec.ts',
+    shared: 'tests/e2e/records-cases.ts',
+    define: 'defineRecordsCases',
+  },
+  {
+    name: 'record settlement phone cases',
+    chromium: 'tests/e2e/records-record.mobile.spec.ts',
+    webkit: 'tests/e2e/records-record.mobile.webkit.spec.ts',
+    shared: 'tests/e2e/records-record-cases.ts',
+    define: 'defineRecordsRecordCases',
+  },
+  {
     name: 'snake phone cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -254,6 +268,8 @@ describe('browser coverage documentation', () => {
       'minesweeper.mobile.webkit.spec.ts',
       'minesweeper.narrow.webkit.spec.ts',
       'minesweeper.webkit.spec.ts',
+      'records-record.mobile.webkit.spec.ts',
+      'records.mobile.webkit.spec.ts',
       'report-card.mobile.webkit.spec.ts',
       'snake.mobile.webkit.spec.ts',
       'tetris.mobile.webkit.spec.ts',
@@ -723,10 +739,10 @@ describe('browser coverage documentation', () => {
     // (including the real tap pointerdown / click shape and the two long-press
     // flag cases), the touch difficulty form, the snake / tetris phone cases,
     // the 2048 / breakout phone cases, the report-card settlements / deep links
-    // / 320x640 layout, the 2048 READY two-run byte guard and the zhen-sha
-    // settlement / first-screen / seal-download cases on top of the contract /
-    // smoke cases.
-    expect(webkit).toBe(59);
+    // / 320x640 layout, the records page / record-settlement cases, the 2048
+    // READY two-run byte guard and the zhen-sha settlement / first-screen /
+    // seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(63);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
