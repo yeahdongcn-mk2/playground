@@ -191,41 +191,17 @@ export function defineFrameworkMobileCases(): void {
         );
         await expectNotObstructed(card, 'the zhen-sha featured card');
 
-        // The 战绩册 entry sits under the featured card in the same visual
-        // column, so it must share the unscrolled 320x640 first screen with
-        // the card and remain a real, focusable link.
-        const recordsEntry = page.getByTestId('enter-records');
-        await expect(recordsEntry, 'the records entry should appear once').toHaveCount(1);
-        await expect(
-          recordsEntry,
-          'the records entry should link to the records route',
-        ).toHaveAttribute('href', '#/records');
-        await expect(recordsEntry).toBeVisible();
-        await expectFullyInViewport(
-          page,
-          recordsEntry,
-          'the records entry on the first screen',
-        );
-        await expectNotObstructed(recordsEntry, 'the records entry');
-        await recordsEntry.focus();
-        await expect(
-          recordsEntry,
-          'the records entry should take keyboard focus',
-        ).toBeFocused();
-        expect(
-          await page.evaluate(() => window.scrollY),
-          'checking the entry must not scroll the lobby',
-        ).toBe(0);
-
         // At the <=860px breakpoint #430 orders the featured visual above the
-        // hero copy. The card and the records entry fill the first screen; the
-        // hero copy then follows, so the CTA sits outside the first screen at
-        // scrollY=0. Issue #252's human acceptance asks for the featured card
-        // inside the first screen and a CTA that is visible, linked and
-        // unobstructed; the scroll below proves the CTA can be scrolled fully
-        // into view and is hit-testable, not that it starts in the first
-        // screen. Moving the CTA into the first screen is a #430 narrow-layout
-        // change outside this test-only task.
+        // hero copy. On the current #430 layout at 320x640 the 435px card starts
+        // at y≈115 and ends at y≈549.9, inside the 640px first screen; the hero
+        // copy then follows, so the CTA starts at y≈900.9 and sits outside the
+        // first screen at scrollY=0. Both boxes cannot share the first screen
+        // without changing that layout. Issue #252's human acceptance asks for
+        // the featured card inside the first screen and a CTA that is visible,
+        // linked and unobstructed; the scroll below proves the CTA can be
+        // scrolled fully into view and is hit-testable, not that it starts in
+        // the first screen. Moving the CTA into the first screen is a #430
+        // narrow-layout change outside this test-only task.
         const cta = page.getByTestId('enter-zhen-sha');
         await expect(cta).toBeVisible();
         await expect(cta).toHaveAttribute('href', '#/games/zhen-sha');

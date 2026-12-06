@@ -39,6 +39,8 @@ const OLDER_REPORT_CARD: ReportCard = {
 };
 const REPORT_HASH = `#/report/snake/${encodeReportLink(REPORT_CARD)}`;
 const REPORT_HISTORY_KEY = 'playground:v1:report.history';
+/** Unrelated stored state that clearing the records page must leave alone. */
+const UNRELATED_STORAGE_KEY = 'playground:v1:snake.lastPlayed';
 
 /** Seed two valid records; the page must sort the newer one first. */
 function seedReportHistory(): void {
@@ -259,6 +261,9 @@ describe('App online route', () => {
 describe('App records route', () => {
   it('lazily dispatches #/records, paints two records newest first and clears in place', async () => {
     seedReportHistory();
+    // Unrelated state seeded next to the records key proves clearing does not
+    // wipe the rest of local storage.
+    window.localStorage.setItem(UNRELATED_STORAGE_KEY, '1700000000000');
     const { root } = await startAt('#/records');
     await waitForRecordsTitle(root);
 
@@ -296,6 +301,7 @@ describe('App records route', () => {
     ).toBe('#/');
     // Clearing touches only the records key, never the rest of local storage.
     expect(window.localStorage.getItem(REPORT_HISTORY_KEY)).toBeNull();
+    expect(window.localStorage.getItem(UNRELATED_STORAGE_KEY)).toBe('1700000000000');
     expect(document.title).toBe('战绩册 · Playground Arcade');
   });
 
