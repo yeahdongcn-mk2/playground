@@ -12,10 +12,10 @@ export const snakeGame: GameModule = {
     accent: '#a3e635',
     controls: ['方向键 / WASD 转向', '空格 / P / Esc 暂停', '触屏滑动或 D-pad 转向'],
   },
-  async mount(root, services, signal) {
+  async mount(root, services, signal, start) {
     // Phaser itself is only downloaded when this game starts, keeping the hub
     // shell small even as more engine-backed games are added.
     const { mountSnake } = await import('./snake-view');
-    return mountSnake(root, services, signal);
+    return mountSnake(root, services, signal, start);
   },
 };

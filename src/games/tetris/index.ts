@@ -18,12 +18,12 @@ export const tetrisGame: GameModule = {
     accent: '#c084fc',
     controls: ['方向键 / WASD 移动旋转', '空格硬降 · P 暂停 · R 重开', '触屏方向与硬降按钮'],
   },
-  async mount(root, services, signal) {
+  async mount(root, services, signal, start) {
     throwIfAborted(signal);
     // Phaser and the scene only load when the player opens this game, so the
     // hub shell never pays the 2D engine's bundle cost.
     const { mountTetris } = await import('./tetris-view');
     throwIfAborted(signal);
-    return mountTetris(root, services, signal);
+    return mountTetris(root, services, signal, start);
   },
 };
