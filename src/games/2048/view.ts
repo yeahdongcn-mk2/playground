@@ -118,9 +118,14 @@ const VIEW_HTML = `
   </section>
 `;
 
+/** Engine snapshot plus the seed that drove this opening through the debug seam. */
+interface Game2048DebugState extends Game2048Snapshot {
+  readonly seed: number;
+}
+
 interface Game2048DebugApi {
   gameId: '2048';
-  getState: () => Game2048Snapshot;
+  getState: () => Game2048DebugState;
   /** Test seam: destroy the mount without waiting for a route change. */
   destroy: () => void;
 }
@@ -676,7 +681,9 @@ export async function mount2048(
   if (debugEnabled()) {
     debugWindow().__playground = {
       gameId: '2048',
-      getState: () => engine.state,
+      // Expose the same roundSeed createEngine and the settlement link use,
+      // so the debug snapshot cannot report a different opening seed.
+      getState: () => ({ ...engine.state, seed: roundSeed }),
       destroy,
     };
   }
