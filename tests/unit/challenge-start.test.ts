@@ -1,13 +1,28 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import type { GameStart } from '../../src/core/game';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AudioService } from '../../src/core/audio';
+import type {
+  GameHandle,
+  GameModule,
+  GameServices,
+  GameStart,
+} from '../../src/core/game';
+import { StorageService, type KeyValueStore } from '../../src/core/storage';
+import type { Game2048Snapshot } from '../../src/games/2048/engine';
+import type { BreakoutEngine } from '../../src/games/breakout/engine';
 import {
   CHALLENGE_QUERY_PARAM,
   parseChallengeStart,
   type ChallengeStart,
 } from '../../src/games/challenge-start';
+import type { MinesweeperSnapshot } from '../../src/games/minesweeper/engine';
+import { games } from '../../src/games/registry';
+import type { SnakeEngine } from '../../src/games/snake/engine';
+import type { TetrisEngine } from '../../src/games/tetris/engine';
+import { DEFAULT_DEBUG_SEED } from '../../src/games/zhen-sha/debug';
 import {
   CHALLENGE_GAME_IDS,
   CHALLENGE_LINK_MAX_CODE_LENGTH,
@@ -15,9 +30,91 @@ import {
   CHALLENGE_MAX_SEED,
   challengeHref,
   encodeChallengeLink,
+  isChallengeGameId,
   type ChallengeGameId,
   type ChallengeLinkPayload,
 } from '../../src/share/challenge-link';
+
+/**
+ * One recording stand-in per Phaser scene.
+ *
+ * The aggregate cases mount through the real game modules, so each game builds
+ * its real engine; replacing only the scene keeps the JS engine under test
+ * without a canvas or WebGL renderer, the same seam the per-game
+ * challenge-start tests use. The DOM games expose their state through the
+ * existing `?debug=1` `window.__playground` seam instead.
+ */
+const sceneHarness = vi.hoisted(() => ({
+  snake: [] as SnakeEngine[],
+  tetris: [] as TetrisEngine[],
+  breakout: [] as BreakoutEngine[],
+  game2048: null as Game2048Snapshot | null,
+}));
+
+vi.mock('../../src/games/snake/scene', () => ({
+  SnakeScene: class {
+    constructor(engine: SnakeEngine, callbacks: { onReady?: () => void }) {
+      sceneHarness.snake.push(engine);
+      callbacks.onReady?.();
+    }
+
+    resetRunState(): void {}
+
+    requestFixedTicks(): void {}
+  },
+}));
+
+vi.mock('../../src/games/tetris/scene', () => ({
+  TetrisScene: class {
+    constructor(
+      engine: TetrisEngine,
+      callbacks: { onReady?: () => void },
+    ) {
+      sceneHarness.tetris.push(engine);
+      callbacks.onReady?.();
+    }
+
+    resetRunState(): void {}
+
+    flashClear(): void {}
+  },
+}));
+
+vi.mock('../../src/games/2048/scene', () => ({
+  Game2048Scene: class {
+    private readonly onReady: (() => void) | undefined;
+
+    constructor(options: { onReady?: () => void }) {
+      this.onReady = options.onReady;
+      queueMicrotask(() => this.onReady?.());
+    }
+
+    render(state: Game2048Snapshot): void {
+      sceneHarness.game2048 = state;
+    }
+  },
+}));
+
+vi.mock('../../src/games/breakout/scene', () => ({
+  BreakoutScene: class {
+    constructor(
+      engine: BreakoutEngine,
+      callbacks: { onReady?: () => void },
+    ) {
+      sceneHarness.breakout.push(engine);
+      queueMicrotask(() => callbacks.onReady?.());
+    }
+
+    requestFixedSteps(): void {}
+  },
+}));
+
+vi.mock('../../src/engine/phaser2d', () => ({
+  createPhaser2DGame: () => ({
+    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
+    destroy: (): void => {},
+  }),
+}));
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHALLENGE_START_SOURCE = join(
@@ -361,4 +458,373 @@ describe('challenge start source purity', () => {
     );
     expect(code).not.toMatch(/\bimport\s*\(/);
   });
+});
+
+/**
+ * Aggregate challenge-start harness.
+ *
+ * The cases below mount every challenge-enabled registry game through its real
+ * `GameModule.mount` entry point. The four Phaser scenes are replaced with the
+ * recording stand-ins declared at the top of this file; the two DOM games use
+ * the existing `?debug=1` `window.__playground` seam. Each opening mounts, plays
+ * the smallest deterministic action that exposes the seeded state, snapshots
+ * that pure state and tears the round down again.
+ */
+
+/** How an ordinary (non-challenge) opening of one game draws its start. */
+type OrdinaryRandom = 'clock+random' | 'random' | 'none';
+
+interface ChallengeOpening {
+  readonly start: ChallengeStart | null;
+  readonly snapshot: unknown;
+}
+
+interface GameHarness {
+  readonly gameId: ChallengeGameId;
+  readonly game: GameModule;
+  /** Add the existing debug observation seam where the DOM game needs one. */
+  readonly observe: (hash: string) => string;
+  /** Draw the opening randomness that the ordinary entry would draw. */
+  readonly play: (root: HTMLElement) => void;
+  /** Read the pure opening state after {@link play}. */
+  readonly capture: (root: HTMLElement) => unknown;
+  readonly ordinaryRandom: OrdinaryRandom;
+}
+
+class MemoryStore implements KeyValueStore {
+  private readonly values = new Map<string, string>();
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+function createServices(): GameServices {
+  const storage = new StorageService(new MemoryStore());
+  return { storage, audio: new AudioService(storage), reduceMotion: true };
+}
+
+/** Look one challenge game up in the static registry, never a direct import. */
+function registryGame(gameId: ChallengeGameId): GameModule {
+  const game = games.find((candidate) => candidate.meta.id === gameId);
+  if (game === undefined) {
+    throw new Error(`the registry is missing challenge game ${gameId}`);
+  }
+  return game;
+}
+
+/** Append the existing state-observation seam to a hash route. */
+function debugSeamHash(hash: string): string {
+  return `${hash}${hash.includes('?') ? '&' : '?'}debug=1`;
+}
+
+function lastEngine<T>(engines: readonly T[], gameId: string): T {
+  const engine = engines.at(-1);
+  if (engine === undefined) {
+    throw new Error(`${gameId} should construct one engine`);
+  }
+  return engine;
+}
+
+function clickButton(root: HTMLElement, selector: string): void {
+  const button = root.querySelector<HTMLButtonElement>(selector);
+  if (button === null) {
+    throw new Error(`expected the control ${selector}`);
+  }
+  button.click();
+}
+
+interface DebugApi {
+  readonly getState: () => unknown;
+}
+
+function debugApi(): DebugApi {
+  const api = (window as unknown as { __playground?: DebugApi }).__playground;
+  if (api === undefined) {
+    throw new Error('expected the ?debug=1 state seam');
+  }
+  return api;
+}
+
+/** The deterministic part of a minesweeper snapshot; elapsed time is a clock. */
+function minesweeperPureState(state: MinesweeperSnapshot): unknown {
+  return {
+    rows: state.rows,
+    cols: state.cols,
+    mineCount: state.mineCount,
+    flaggedCount: state.flaggedCount,
+    remainingMines: state.remainingMines,
+    status: state.status,
+    explodedCell: state.explodedCell,
+    board: state.board,
+  };
+}
+
+const HARNESSES: readonly GameHarness[] = [
+  {
+    gameId: 'snake',
+    game: registryGame('snake'),
+    observe: (hash) => hash,
+    play: () => {},
+    capture: () => lastEngine(sceneHarness.snake, 'snake').state,
+    ordinaryRandom: 'clock+random',
+  },
+  {
+    gameId: 'tetris',
+    game: registryGame('tetris'),
+    observe: (hash) => hash,
+    play: () => {},
+    capture: () => lastEngine(sceneHarness.tetris, 'tetris').state,
+    ordinaryRandom: 'clock+random',
+  },
+  {
+    gameId: '2048',
+    game: registryGame('2048'),
+    observe: (hash) => hash,
+    play: () => {},
+    capture: () => {
+      const snapshot = sceneHarness.game2048;
+      if (snapshot === null) {
+        throw new Error('2048 should paint its opening snapshot');
+      }
+      return snapshot;
+    },
+    ordinaryRandom: 'clock+random',
+  },
+  {
+    gameId: 'breakout',
+    game: registryGame('breakout'),
+    observe: (hash) => hash,
+    play: (root) =>
+      clickButton(root, '[data-testid="overlay"] [data-action="primary"]'),
+    capture: () => lastEngine(sceneHarness.breakout, 'breakout').state,
+    ordinaryRandom: 'random',
+  },
+  {
+    gameId: 'minesweeper',
+    game: registryGame('minesweeper'),
+    observe: debugSeamHash,
+    play: (root) => clickButton(root, '[data-testid="cell-8-8"]'),
+    capture: () =>
+      minesweeperPureState(debugApi().getState() as MinesweeperSnapshot),
+    ordinaryRandom: 'random',
+  },
+  {
+    gameId: 'zhen-sha',
+    game: registryGame('zhen-sha'),
+    observe: debugSeamHash,
+    play: () => {},
+    capture: () => debugApi().getState(),
+    ordinaryRandom: 'none',
+  },
+];
+
+/** Mount a hash route exactly like the route layer: parse, then mount. */
+async function openFromHash(
+  harness: GameHarness,
+  rawHash: string,
+): Promise<ChallengeOpening> {
+  const hash = harness.observe(rawHash);
+  window.location.hash = hash;
+  const start = parseChallengeStart(hash, harness.gameId);
+  const root = document.createElement('div');
+  document.body.append(root);
+  let handle: GameHandle | undefined;
+  try {
+    handle = await harness.game.mount(
+      root,
+      createServices(),
+      new AbortController().signal,
+      start ?? undefined,
+    );
+    harness.play(root);
+    return { start, snapshot: harness.capture(root) };
+  } finally {
+    handle?.destroy();
+    root.remove();
+  }
+}
+
+/** Mount the ordinary route without any challenge start and play one action. */
+async function mountOrdinary(
+  harness: GameHarness,
+  hash: string,
+): Promise<void> {
+  window.location.hash = hash;
+  const root = document.createElement('div');
+  document.body.append(root);
+  let handle: GameHandle | undefined;
+  try {
+    handle = await harness.game.mount(
+      root,
+      createServices(),
+      new AbortController().signal,
+    );
+    harness.play(root);
+  } finally {
+    handle?.destroy();
+    root.remove();
+  }
+}
+
+const ORIGINAL_GET_CONTEXT = Object.getOwnPropertyDescriptor(
+  HTMLCanvasElement.prototype,
+  'getContext',
+);
+
+/** jsdom has no 2D canvas; zhen-sha only paints, so absorb draw calls. */
+function noopContext(): CanvasRenderingContext2D {
+  const values: Record<string, unknown> = {};
+  return new Proxy(values, {
+    get(target, property): unknown {
+      if (!(property in target)) {
+        target[property as string] = (): void => {};
+      }
+      return target[property as string];
+    },
+    set(target, property, value): boolean {
+      target[property as string] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+beforeEach(() => {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value: (): CanvasRenderingContext2D => noopContext(),
+  });
+  vi.stubGlobal('requestAnimationFrame', (): number => 1);
+  vi.stubGlobal('cancelAnimationFrame', (): void => {});
+  sceneHarness.snake.length = 0;
+  sceneHarness.tetris.length = 0;
+  sceneHarness.breakout.length = 0;
+  sceneHarness.game2048 = null;
+  window.location.hash = '';
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  window.location.hash = '';
+  delete (window as unknown as { __playground?: unknown }).__playground;
+  sceneHarness.snake.length = 0;
+  sceneHarness.tetris.length = 0;
+  sceneHarness.breakout.length = 0;
+  sceneHarness.game2048 = null;
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  if (ORIGINAL_GET_CONTEXT === undefined) {
+    Reflect.deleteProperty(HTMLCanvasElement.prototype, 'getContext');
+  } else {
+    Object.defineProperty(
+      HTMLCanvasElement.prototype,
+      'getContext',
+      ORIGINAL_GET_CONTEXT,
+    );
+  }
+});
+
+describe('aggregate challenge start across the registry', () => {
+  it('covers every challenge-enabled registry game exactly once', () => {
+    const registered = games
+      .filter((game) => isChallengeGameId(game.meta.id))
+      .map((game) => game.meta.id)
+      .sort();
+
+    expect(registered).toEqual([...CHALLENGE_GAME_IDS].sort());
+    expect(registered).toHaveLength(6);
+    expect(HARNESSES.map((harness) => harness.gameId).sort()).toEqual(
+      registered,
+    );
+    expect(new Set(HARNESSES.map((harness) => harness.gameId)).size).toBe(
+      HARNESSES.length,
+    );
+  });
+
+  for (const harness of HARNESSES) {
+    it(`opens ${harness.gameId} twice from one fixed challenge start`, async () => {
+      const fixture = fixtureFor(harness.gameId);
+      const hash = challengeHref(
+        harness.gameId,
+        encodeChallengeLink(fixture),
+      );
+      const random = vi.spyOn(Math, 'random');
+
+      const first = await openFromHash(harness, hash);
+      const second = await openFromHash(harness, hash);
+
+      // The route parser handed the mount the fixture's seed and config.
+      expect(first.start).toEqual({
+        seed: fixture.seed,
+        config: fixture.config,
+      });
+      expect(second.start).toEqual(first.start);
+      // Two fresh pure snapshots, but the same opening.
+      expect(second.snapshot).toEqual(first.snapshot);
+      expect(second.snapshot).not.toBe(first.snapshot);
+      // A challenge start replaces the per-mount random source entirely.
+      expect(random).not.toHaveBeenCalled();
+    });
+
+    it(`falls back to the ordinary ${harness.gameId} opening for a missing or invalid challenge`, async () => {
+      // Pin the ordinary opening's random sources so the three fallback
+      // mounts are comparable and the equality below is not luck.
+      vi.spyOn(Math, 'random').mockReturnValue(0.25);
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+
+      const base = `#/games/${harness.gameId}`;
+      const ordinary = await openFromHash(harness, base);
+      const invalid = await openFromHash(
+        harness,
+        `${base}?challenge=not-a-code`,
+      );
+      const empty = await openFromHash(harness, `${base}?challenge=`);
+
+      expect(ordinary.start).toBeNull();
+      expect(invalid.start).toBeNull();
+      expect(empty.start).toBeNull();
+      expect(invalid.snapshot).toEqual(ordinary.snapshot);
+      expect(empty.snapshot).toEqual(ordinary.snapshot);
+    });
+
+    it(`keeps the existing random source for an ordinary ${harness.gameId} entry`, async () => {
+      // Outside vitest the debug seam is off unless ?debug=1 is explicit, so
+      // this mounts the production ordinary path.
+      vi.stubEnv('DEV', false);
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.25);
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+
+      if (harness.ordinaryRandom === 'none') {
+        // Zhen Sha has no random source; its ordinary opening keeps the
+        // existing debug seed instead of drawing one.
+        const opening = await openFromHash(
+          harness,
+          `#/games/${harness.gameId}`,
+        );
+        expect(opening.start).toBeNull();
+        expect(opening.snapshot).toMatchObject({
+          seed: DEFAULT_DEBUG_SEED,
+        });
+        expect(random).not.toHaveBeenCalled();
+        return;
+      }
+
+      await mountOrdinary(harness, `#/games/${harness.gameId}`);
+
+      expect(random).toHaveBeenCalled();
+      if (harness.ordinaryRandom === 'clock+random') {
+        expect(now).toHaveBeenCalled();
+      }
+    });
+  }
 });
