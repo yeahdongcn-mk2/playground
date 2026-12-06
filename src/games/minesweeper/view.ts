@@ -1,5 +1,5 @@
 import { query, setText } from '../../core/dom';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -12,6 +12,7 @@ import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
   findDifficultyForConfig,
+  getDifficulty,
   parseCustomDifficulty,
 } from './difficulty';
 import {
@@ -386,6 +387,31 @@ function parseDebugMines(
 }
 
 /**
+ * Resolve the board a challenge start asks for, or `null` when the mount did
+ * not come from a challenge link.
+ *
+ * An exact board goes through the engine's own `validateConfig`, the same
+ * boundary the difficulty form and the debug query use, so the view never
+ * grows a second set of bounds or mine-count rules. A difficulty tier maps
+ * onto the existing preset instead of defining a parallel board. The challenge
+ * link codec has already validated both forms, so a rejection here is a
+ * programming error rather than a bad link.
+ */
+function resolveStartConfig(start: GameStart): Readonly<MinesweeperConfig> {
+  if ('board' in start.config) {
+    return validateConfig(start.config.board);
+  }
+  switch (start.config.difficulty) {
+    case 'easy':
+      return getDifficulty('beginner');
+    case 'normal':
+      return getDifficulty('intermediate');
+    case 'hard':
+      return getDifficulty('expert');
+  }
+}
+
+/**
  * Deterministic options for e2e runs, including a stable PRNG fallback.
  * A missing or invalid `seed` uses 1; only an explicit finite value (such as
  * `seed=0`) overrides it.
@@ -463,13 +489,16 @@ export async function mountMinesweeper(
   root: HTMLElement,
   services: GameServices,
   mountSignal: AbortSignal,
+  start?: GameStart,
 ): Promise<GameHandle> {
   if (mountSignal.aborted) {
     throw abortError();
   }
-  const initialConfig = debugEnabled()
-    ? resolveDebugConfig()
-    : DEFAULT_MINESWEEPER_CONFIG;
+  // A challenge start outranks the debug query and the default board, so a
+  // shared link always opens the round it names.
+  const startConfig = start === undefined ? null : resolveStartConfig(start);
+  const initialConfig =
+    startConfig ?? (debugEnabled() ? resolveDebugConfig() : DEFAULT_MINESWEEPER_CONFIG);
   root.innerHTML = viewHtml(initialConfig);
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="minesweeper-game"]');
@@ -775,7 +804,13 @@ export async function mountMinesweeper(
     cellButtons = cellButtonsFor(boardElement, config);
     engine = new MinesweeperEngine({
       config,
-      ...engineSeamOptions(config),
+      // A challenge start replaces the debug seam: its seed drives the mine
+      // placement, so the same start reproduces the same board instead of
+      // depending on the query string or Math.random. Mounting without a
+      // start keeps the existing debug / random source untouched.
+      ...(start === undefined
+        ? engineSeamOptions(config)
+        : { rng: createSeededRng(start.seed) }),
     });
 
     // Reset every piece of per-game HUD and overlay state before syncing.

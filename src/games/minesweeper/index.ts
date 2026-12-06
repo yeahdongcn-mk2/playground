@@ -24,11 +24,13 @@ export const minesweeperGame: GameModule = {
       '按钮重开或返回大厅',
     ],
   },
-  async mount(root, services, signal) {
+  async mount(root, services, signal, start) {
     throwIfAborted(signal);
     // This game renders with native DOM, so only its view and CSS load on entry.
     const { mountMinesweeper } = await import('./view');
     throwIfAborted(signal);
-    return mountMinesweeper(root, services, signal);
+    // A challenge start must reach the view unchanged: it owns the mapping from
+    // the shared start config to this game's board and seeded random source.
+    return mountMinesweeper(root, services, signal, start);
   },
 };
