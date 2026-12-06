@@ -3,8 +3,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService, type SoundEvent } from '../../core/audio';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { decodeChallengeLink } from '../../share/challenge-link';
+import type { ReportCard } from '../../share/report-card';
+import { formatReportTimeLabel } from '../../share/report-time';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -372,10 +375,11 @@ function required<T extends Element>(root: ParentNode, selector: string): T {
 function mountView(
   signal: AbortSignal = new AbortController().signal,
   services: GameServices = createServices(),
+  start?: GameStart,
 ): MountedView {
   const root = document.createElement('div');
   document.body.append(root);
-  return mountAt(root, signal, services);
+  return mountAt(root, signal, services, start);
 }
 
 /** Mount into a root that is already attached to the document. */
@@ -383,8 +387,9 @@ function mountAt(
   root: HTMLElement,
   signal: AbortSignal,
   services: GameServices = createServices(),
+  start?: GameStart,
 ): MountedView {
-  const handle = mountZhenSha(root, services, signal);
+  const handle = mountZhenSha(root, services, signal, start);
   const canvas = required<HTMLCanvasElement>(root, '[data-testid="zhen-sha-canvas"]');
   const view: MountedView = {
     root,
@@ -414,9 +419,16 @@ function debugApi(): ZhenShaDebugApiWithSettlement | undefined {
 function mountDebugView(
   signal: AbortSignal = new AbortController().signal,
   services: GameServices = createServices(),
+  start?: GameStart,
 ): MountedView {
   window.location.hash = '#/games/zhen-sha?debug=1';
-  return mountView(signal, services);
+  return mountView(signal, services, start);
+}
+
+/** Mount the debug seam with an explicit `?seed=` value and an optional start. */
+function mountDebugSeed(seed: number, start?: GameStart): MountedView {
+  window.location.hash = `#/games/zhen-sha?debug=1&seed=${seed}`;
+  return mountView(undefined, createServices(), start);
 }
 
 /**
@@ -1384,6 +1396,276 @@ describe('zhen-sha settlement', () => {
   });
 });
 
+describe('zhen-sha challenge settlement', () => {
+  const NOW = new Date('2026-12-04T02:09:00.000Z');
+
+  /** Weaker than this round's three perfect parries, so the player wins. */
+  const FRIEND_CARD: ReportCard = {
+    gameId: 'zhen-sha',
+    gameTitle: '镇煞',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [2.1, 1, 4],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#f6c453',
+  };
+
+  /** One decoded challenge carried by the settlement's read-only link field. */
+  type DecodedChallenge = Extract<
+    ReturnType<typeof decodeChallengeLink>,
+    { ok: true }
+  >;
+
+  function challengeActions(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]')];
+  }
+
+  /**
+   * The settlement owns exactly one challenge action; decode the absolute URL
+   * in its read-only field so the test checks the bytes a friend would open.
+   */
+  function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
+    const actions = challengeActions(root);
+    expect(actions).toHaveLength(1);
+    const input = actions[0]?.querySelector<HTMLInputElement>(
+      '[data-testid="challenge-link-input"]',
+    );
+    expect(input).not.toBeNull();
+    const url = new URL(input?.value ?? '');
+    const query = url.hash.includes('?')
+      ? url.hash.slice(url.hash.indexOf('?') + 1)
+      : '';
+    const code = new URLSearchParams(query).get('challenge');
+    expect(code).not.toBeNull();
+    const decoded = decodeChallengeLink(code ?? '');
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    return decoded;
+  }
+
+  /** The read-only link field of the current (single) settlement action. */
+  function challengeLink(root: HTMLElement): string | undefined {
+    return challengeActions(root)[0]?.querySelector<HTMLInputElement>(
+      '[data-testid="challenge-link-input"]',
+    )?.value;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('adds one 发起挑战 action carrying this round’s seed, config and card', () => {
+    const view = mountDebugSeed(7);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const decoded = decodeSettlementAction(view.root);
+    expect(decoded.gameId).toBe('zhen-sha');
+    expect(decoded.seed).toBe(7);
+    expect(decoded.config).toEqual({ difficulty: 'normal' });
+    expect(decoded.card).toEqual({
+      gameId: 'zhen-sha',
+      gameTitle: '镇煞',
+      result: 'won',
+      primaryNumber: 3,
+      secondaryNumbers: [4.5, 1, 6],
+      timeLabel: formatReportTimeLabel(NOW),
+      accent: '#f6c453',
+    });
+    expect(
+      view.root.querySelector('[data-testid="challenge-button"]')?.textContent,
+    ).toBe('发起挑战');
+    // Exactly one challenge action, and the existing save entry still stands.
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(
+      view.root.querySelectorAll('[data-testid="overlay-save-seal"]'),
+    ).toHaveLength(1);
+    // An ordinary opening has no friend card, so no comparison block.
+    expect(view.root.querySelector('[data-testid="challenge-compare"]')).toBeNull();
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
+  });
+
+  it('prefers the challenge start seed and config over the debug seed', () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    const view = mountDebugSeed(7, start);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const decoded = decodeSettlementAction(view.root);
+    expect(decoded.seed).toBe(start.seed);
+    expect(decoded.config).toEqual({ difficulty: 'hard' });
+    expect(api.getState().seed).toBe(start.seed);
+  });
+
+  it('renders 你 / 朋友 and the win-loss-tie comparison for a friend card', () => {
+    const cases = [
+      { primaryNumber: 0, outcome: '胜' },
+      { primaryNumber: 5, outcome: '负' },
+      { primaryNumber: 3, outcome: '平' },
+    ] as const;
+
+    for (const { primaryNumber, outcome } of cases) {
+      const start: GameStart = {
+        seed: 7,
+        config: { difficulty: 'normal' },
+        challenge: { card: { ...FRIEND_CARD, primaryNumber } },
+      };
+      const view = mountDebugSeed(7, start);
+      const api = debugApi();
+      if (api === undefined) {
+        throw new Error('the debug seam should be installed');
+      }
+      playWin(api);
+
+      const compare = view.root.querySelector<HTMLElement>(
+        '[data-testid="challenge-compare-view"]',
+      );
+      expect(compare).not.toBeNull();
+      expect(compare?.getAttribute('role')).toBe('status');
+      expect(text('challenge-compare-outcome')).toBe(outcome);
+      expect(text('challenge-compare-yours-label')).toBe('你');
+      expect(text('challenge-compare-target-label')).toBe('朋友');
+
+      unmountView(view);
+    }
+  });
+
+  it('keeps one challenge action when the same settlement syncs again', () => {
+    const view = mountDebugSeed(7);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const action = challengeActions(view.root)[0];
+    const link = challengeLink(view.root);
+    expect(link).toBeTruthy();
+
+    vi.setSystemTime(new Date(NOW.getTime() + 60_000));
+    api.step(12);
+    api.step(12);
+
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)[0]).toBe(action);
+    expect(challengeLink(view.root)).toBe(link);
+  });
+
+  it('removes the action on restart and links the next finished duel', () => {
+    const view = mountDebugSeed(7);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const firstAction = challengeActions(view.root)[0];
+    const firstLink = challengeLink(view.root);
+    expect(firstLink).toBeTruthy();
+
+    vi.setSystemTime(new Date(NOW.getTime() + 120_000));
+    required<HTMLButtonElement>(
+      view.root,
+      '[data-testid="overlay-restart"]',
+    ).click();
+
+    expect(api.getState().status).toBe('playing');
+    expect(overlay().hidden).toBe(true);
+    expect(challengeActions(view.root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    playWin(api);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(decodeSettlementAction(view.root).card.timeLabel).toBe(
+      formatReportTimeLabel(new Date(NOW.getTime() + 120_000)),
+    );
+    expect(challengeLink(view.root)).not.toBe(firstLink);
+  });
+
+  it('removes the challenge action on destroy', () => {
+    const view = mountDebugSeed(7);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const action = challengeActions(view.root)[0];
+    expect(action).toBeDefined();
+
+    view.handle.destroy();
+
+    expect(action?.isConnected).toBe(false);
+    expect(challengeActions(view.root)).toHaveLength(0);
+  });
+
+  it('removes the challenge action when the mount aborts', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const controller = new AbortController();
+    const view = mountView(controller.signal);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    playWin(api);
+
+    const action = challengeActions(view.root)[0];
+    expect(action).toBeDefined();
+
+    controller.abort();
+
+    expect(action?.isConnected).toBe(false);
+    expect(challengeActions(view.root)).toHaveLength(0);
+  });
+});
+
+describe('zhen-sha challenge action layout', () => {
+  it('wraps the action group and gives the challenge action its own row', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    // At 320px the three fixed actions keep the first row and the challenge
+    // action wraps onto its own full-width row instead of overflowing.
+    expect(css).toMatch(
+      /\.zhen-sha-overlay-actions\s*\{[^}]*flex-wrap:\s*wrap/,
+    );
+    expect(css).toMatch(
+      /\.zhen-sha-overlay-actions \.challenge-settlement\s*\{[^}]*flex:\s*1 1 100%[^}]*min-width:\s*0[^}]*max-width:\s*100%/,
+    );
+  });
+
+  it('shrinks the seal on short phone viewports so the second row still fits', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    // The challenge row pushes the 320x640 first screen over by ~14px with the
+    // full-size seal; short phones must cap the canvas instead of scrolling.
+    expect(css).toMatch(
+      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*240px/,
+    );
+  });
+});
+
 describe('zhen-sha settlement modal', () => {
   function winInShell(): {
     readonly shell: SettlementShell;
@@ -1441,14 +1723,18 @@ describe('zhen-sha settlement modal', () => {
       '[data-testid="overlay-save-seal"]',
     );
     const lobby = required<HTMLAnchorElement>(view.root, '[data-testid="overlay-lobby"]');
+    const challengeButton = required<HTMLButtonElement>(
+      view.root,
+      '[data-testid="challenge-button"]',
+    );
     expect(document.activeElement).toBe(overlayRestart);
 
-    for (const expected of [saveSeal, lobby, overlayRestart]) {
+    for (const expected of [saveSeal, lobby, challengeButton, overlayRestart]) {
       const event = pressTab();
       expect(event.defaultPrevented, 'Tab is trapped').toBe(true);
       expect(document.activeElement).toBe(expected);
     }
-    for (const expected of [lobby, saveSeal, overlayRestart]) {
+    for (const expected of [challengeButton, lobby, saveSeal, overlayRestart]) {
       const event = pressTab(true);
       expect(event.defaultPrevented, 'Shift+Tab is trapped').toBe(true);
       expect(document.activeElement).toBe(expected);
