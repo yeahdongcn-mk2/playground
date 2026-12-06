@@ -172,6 +172,14 @@
   width: 100%;
 }
 
+/* The challenge action carries an optional comparison block, so it takes the
+   full row beneath 再来一局 / 保存战报 instead of squeezing into one column. */
+.snake-overlay-actions .challenge-settlement {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .snake-panel {
   display: grid;
   gap: 12px;

@@ -1,6 +1,7 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type {
   Cell,
   Direction,
@@ -16,6 +17,10 @@ import {
 } from './engine';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
 import type { SnakeScene } from './scene';
+import {
+  createChallengeSettlement,
+  type ChallengeSettlement,
+} from '../challenge-settlement';
 import {
   createReportSaveAction,
   formatReportTimeLabel,
@@ -131,6 +136,11 @@ const VIEW_HTML = `
   </section>
 `;
 
+/** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
+function nextSeed(): number {
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
 export async function mountSnake(
   root: HTMLElement,
   services: GameServices,
@@ -163,19 +173,23 @@ export async function mountSnake(
   const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
+  // Seed once per mount and reuse the value for both the engine and the
+  // settlement link. Restarts keep the engine's RNG sequence; each page load
+  // varies unless a challenge start or the debug `seed` parameter pins it.
+  //
+  // A challenge `start` wins over the debug `?seed=` value; inside the debug
+  // seam an explicit seed pins the round, and every other mount draws one
+  // random uint32. The engine and the settlement link both use `roundSeed`, so
+  // the "发起挑战" link reopens the same fruit sequence instead of an unrelated
+  // one.
+  const seed = debugSeedFromHash();
+  const roundSeed = start ? start.seed >>> 0 : seed ?? nextSeed();
   const engine = (() => {
-    // Seed once per mount; restarts reuse the sequence but each page load varies
-    // unless a challenge start or the debug `seed` parameter pins it. Snake has
-    // no difficulty tier, so `start.config` is carried by the route contract
-    // without retuning the game.
-    const seed = debugSeedFromHash();
-    // A challenge seed wins over the debug seed; without one the existing
-    // per-mount random source stays in place.
+    // The challenge seed is authoritative; an ordinary mount still honours the
+    // screenshot seam's debug seed before falling back to `roundSeed`.
     const rng = start
-      ? createSeededRng(start.seed)
-      : createSeededRng(
-          seed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0),
-        );
+      ? createSeededRng(roundSeed)
+      : createSeededRng(seed ?? roundSeed);
     const initialFood = debugFoodFromHash();
     if (!initialFood) {
       return new SnakeEngine({ rng });
@@ -188,6 +202,14 @@ export async function mountSnake(
     }
   })();
   const fixedTickCount = debugTicksFromHash();
+  /**
+   * Start configuration recorded in this round's challenge link. Snake has no
+   * difficulty tier, so the codec-required default is the only meaningful
+   * value; it never changes the round's rules or tuning.
+   */
+  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  /** Friend's card from the link that opened this round, if any. */
+  const friendCard = start?.challenge?.card ?? null;
 
   let best = services.storage.getNumber(HIGH_SCORE_KEY, 0);
   let runStartBest = best;
@@ -198,15 +220,16 @@ export async function mountSnake(
   mountSignal.addEventListener('abort', () => controller.abort(), { once: true });
   let pausedByVisibility = false;
   /**
-   * The terminal overlay's save action, created once per finished round.
+   * The terminal overlay's settlement actions, created once per finished round.
    *
    * The time label is sampled on the first sync that observes a terminal status
-   * and the action is reused for every later sync of the same round, so a
+   * and the actions are reused for every later sync of the same round, so a
    * repeated step/visibility callback can neither refresh the label nor append
-   * a second button. Starting a new round removes it; the next finish builds a
-   * fresh summary.
+   * a second button or challenge link. Starting a new round removes them; the
+   * next finish builds a fresh summary.
    */
   let saveAction: ReportSaveAction | null = null;
+  let challengeSettlement: ChallengeSettlement | null = null;
   /**
    * Set once a debug fixed-tick count is requested. It keeps focus / visibility
    * events from waking the loop or pausing the engine before the deterministic
@@ -215,12 +238,17 @@ export async function mountSnake(
   let debugTicksPaused = false;
 
   /**
-   * Create the terminal overlay's save action and append this round's one
-   * report-history record. The settlement time is sampled here, on the first
-   * sync that observes a terminal status, and reused for both the card label
-   * and the stored `at`, so later syncs of the same round cannot append again.
+   * Create the terminal overlay's settlement actions and append this round's
+   * one report-history record. The settlement time is sampled here, on the
+   * first sync that observes a terminal status, and reused for the card label,
+   * the stored `at` and the challenge link, so later syncs of the same round
+   * cannot append a second record or action.
+   *
+   * The challenge link is encoded from this round's own card plus the seed and
+   * start configuration recorded at mount; a friend's card, when the round came
+   * from a challenge link, adds the comparison block.
    */
-  function ensureSaveAction(state: SnakeSnapshot): void {
+  function ensureSettlementActions(state: SnakeSnapshot): void {
     if (saveAction !== null) {
       return;
     }
@@ -231,18 +259,30 @@ export async function mountSnake(
       formatReportTimeLabel(settledAt),
     );
     saveAction = createReportSaveAction(summary, { announcer });
+    // Record the history before building the optional challenge action, so a
+    // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
     overlayActions.classList.add('snake-overlay-actions--split');
     overlayActions.append(saveAction.element);
+    challengeSettlement = createChallengeSettlement({
+      gameId: 'snake',
+      seed: roundSeed,
+      config: roundConfig,
+      card: summary,
+      friendCard,
+    });
+    overlayActions.append(challengeSettlement.element);
   }
 
-  /** Remove the finished round's save action when the round leaves the terminal state. */
-  function clearSaveAction(): void {
-    if (saveAction === null) {
+  /** Remove the finished round's actions when the round leaves the terminal state. */
+  function clearSettlementActions(): void {
+    if (saveAction === null && challengeSettlement === null) {
       return;
     }
-    saveAction.element.remove();
+    saveAction?.element.remove();
     saveAction = null;
+    challengeSettlement?.element.remove();
+    challengeSettlement = null;
     overlayActions.classList.remove('snake-overlay-actions--split');
   }
 
@@ -317,7 +357,7 @@ export async function mountSnake(
     }
 
     if (state.status === 'gameover' || state.status === 'won') {
-      ensureSaveAction(state);
+      ensureSettlementActions(state);
       // Focus the replay action only on the transition into the terminal
       // state. A later terminal sync (visibility change or a duplicate step
       // callback) must not pull focus off the save button.
@@ -325,7 +365,7 @@ export async function mountSnake(
         primaryButton.focus({ preventScroll: true });
       }
     } else {
-      clearSaveAction();
+      clearSettlementActions();
     }
 
     if (state.status !== lastStatus) {
@@ -386,6 +426,9 @@ export async function mountSnake(
   }
 
   function restartRun(): void {
+    // Clear before restarting so even a round that ends immediately gets a
+    // fresh settlement instead of keeping the previous run's link.
+    clearSettlementActions();
     engine.restart();
     beginRun();
   }
@@ -583,6 +626,7 @@ export async function mountSnake(
       }
       destroyed = true;
       controller.abort();
+      clearSettlementActions();
       window.clearTimeout(readyTimer);
       if (window.__playground?.gameId === 'snake') {
         delete window.__playground;

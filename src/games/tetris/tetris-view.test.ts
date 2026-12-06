@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../core/audio';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { decodeChallengeLink } from '../../share/challenge-link';
 import { exportReportCardPng } from '../../share/report-card-renderer';
+import type { ReportCard } from '../../share/report-card';
+import { TetrisEngine, createSeededRng } from './engine';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -23,14 +26,16 @@ const sceneState = vi.hoisted(() => ({
     onStep: (result: string) => void;
     onReady?: () => void;
   },
+  engine: null as null | unknown,
 }));
 
 vi.mock('./scene', () => ({
   TetrisScene: class {
     constructor(
-      _engine: unknown,
+      engine: unknown,
       callbacks: NonNullable<typeof sceneState.callbacks>,
     ) {
+      sceneState.engine = engine;
       sceneState.callbacks = callbacks;
       queueMicrotask(() => callbacks.onReady?.());
     }
@@ -102,6 +107,7 @@ let mounted: MountedView | null = null;
 async function mountView(
   hash: string,
   store = new MemoryStore(),
+  start?: GameStart,
 ): Promise<MountedView> {
   window.location.hash = hash;
   const root = document.createElement('div');
@@ -110,6 +116,7 @@ async function mountView(
     root,
     createServices(store),
     new AbortController().signal,
+    start,
   );
   mounted = { root, handle, store };
   return mounted;
@@ -122,6 +129,55 @@ function history(view: MountedView): ReportHistoryEntry[] {
 
 function saveButtons(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[data-testid="report-save-button"]')];
+}
+
+function textOf(root: HTMLElement, testId: string): string {
+  return (
+    root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.textContent?.trim() ??
+    ''
+  );
+}
+
+/** One decoded challenge carried by the settlement's read-only link field. */
+type DecodedChallenge = Extract<
+  ReturnType<typeof decodeChallengeLink>,
+  { ok: true }
+>;
+
+function challengeActions(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]')];
+}
+
+/**
+ * The settlement owns exactly one challenge action; decode the absolute URL in
+ * its read-only field so the test checks the bytes a friend would open.
+ */
+function decodeSettlementAction(root: HTMLElement): DecodedChallenge {
+  const actions = challengeActions(root);
+  expect(actions).toHaveLength(1);
+  const input = actions[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  );
+  expect(input).not.toBeNull();
+  const url = new URL(input?.value ?? '');
+  const query = url.hash.includes('?')
+    ? url.hash.slice(url.hash.indexOf('?') + 1)
+    : '';
+  const code = new URLSearchParams(query).get('challenge');
+  expect(code).not.toBeNull();
+  const decoded = decodeChallengeLink(code ?? '');
+  expect(decoded.ok).toBe(true);
+  if (!decoded.ok) {
+    throw new Error(decoded.message);
+  }
+  return decoded;
+}
+
+/** The read-only link field of the current (single) settlement action. */
+function challengeLink(root: HTMLElement): string | undefined {
+  return challengeActions(root)[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  )?.value;
 }
 
 function announcerOf(root: HTMLElement): HTMLElement {
@@ -177,6 +233,7 @@ afterEach(() => {
   mounted?.root.remove();
   mounted = null;
   sceneState.callbacks = null;
+  sceneState.engine = null;
   if (originalCreateObjectURL) {
     Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
   }
@@ -335,6 +392,167 @@ describe('tetris report save action', () => {
     )!;
     expect(primary.textContent?.trim()).toBe('再来一局');
     expect(document.activeElement).toBe(primary);
+  });
+});
+
+describe('tetris challenge settlement', () => {
+  /** Weaker than the forced 500-point round, so the player wins. */
+  const FRIEND_CARD: ReportCard = {
+    gameId: 'tetris',
+    gameTitle: '俄罗斯方块',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [0, 1],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#c084fc',
+  };
+
+  it('adds one 发起挑战 action carrying this round’s seed, config and card', async () => {
+    const view = await mountView(`${fullBoardHash()}&seed=7`);
+
+    const decoded = decodeSettlementAction(view.root);
+    expect(decoded.gameId).toBe('tetris');
+    expect(decoded.seed).toBe(7);
+    expect(decoded.config).toEqual({ difficulty: 'normal' });
+    expect(decoded.card).toEqual({
+      gameId: 'tetris',
+      gameTitle: '俄罗斯方块',
+      result: 'lost',
+      primaryNumber: 0,
+      secondaryNumbers: [0, 1],
+      timeLabel: formatReportTimeLabel(new Date('2026-12-04T02:09:00.000Z')),
+      accent: '#c084fc',
+    });
+    expect(
+      view.root.querySelector('[data-testid="challenge-button"]')?.textContent,
+    ).toBe('发起挑战');
+    expect(saveButtons(view.root)).toHaveLength(1);
+    // An ordinary opening has no friend card, so no comparison block.
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare"]'),
+    ).toBeNull();
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
+  });
+
+  it('prefers the challenge start seed over the debug seed', async () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+    };
+    const view = await mountView(
+      `${fullBoardHash()}&seed=7`,
+      new MemoryStore(),
+      start,
+    );
+
+    expect(decodeSettlementAction(view.root).seed).toBe(start.seed);
+    // The link's seed must also be the RNG that drove this round: if the view
+    // fell back to Math.random, the decoded seed would still match while the
+    // piece bag diverged from the friend's reopen. A fresh engine seeded with
+    // the recorded seed must produce the same preview.
+    const engine = sceneState.engine as TetrisEngine;
+    const reference = new TetrisEngine({ rng: createSeededRng(start.seed) });
+    expect(engine.state.next).toBe(reference.state.next);
+    expect(
+      view.root
+        .querySelector('[data-testid="next"]')
+        ?.getAttribute('data-piece'),
+    ).toBe(reference.state.next);
+  });
+
+  it('renders the friend comparison block for a weaker challenge card', async () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    };
+    const view = await mountView(READY_HASH, new MemoryStore(), start);
+
+    // Drive the view's own settlement path with a finished round. The real
+    // engine has no scoring seam reachable from this harness, so expose its
+    // snapshot as a gameover state, exactly like the snake "won" test does.
+    const engine = sceneState.engine as TetrisEngine;
+    const base = engine.state;
+    Object.defineProperty(engine, 'state', {
+      configurable: true,
+      get: () => ({
+        ...base,
+        status: 'gameover' as const,
+        score: 500,
+        lines: 4,
+        level: 2,
+      }),
+    });
+    sceneState.callbacks?.onStep('idle');
+
+    const decoded = decodeSettlementAction(view.root);
+    expect(decoded.seed).toBe(start.seed);
+    expect(decoded.card.primaryNumber).toBe(500);
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).not.toBeNull();
+    expect(
+      view.root
+        .querySelector('[data-testid="challenge-compare-view"]')
+        ?.getAttribute('role'),
+    ).toBe('status');
+    expect(textOf(view.root, 'challenge-compare-outcome')).toBe('胜');
+    expect(textOf(view.root, 'challenge-compare-yours-label')).toBe('你');
+    expect(textOf(view.root, 'challenge-compare-target-label')).toBe('朋友');
+  });
+
+  it('keeps one challenge action when the same settlement syncs again', async () => {
+    const view = await mountView(fullBoardHash());
+    const action = challengeActions(view.root)[0];
+    const link = challengeLink(view.root);
+    expect(link).toBeTruthy();
+
+    vi.setSystemTime(new Date('2026-12-04T02:29:00.000Z'));
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)[0]).toBe(action);
+    expect(challengeLink(view.root)).toBe(link);
+  });
+
+  it('removes the settlement actions on restart and links the next round', async () => {
+    const view = await mountView(READY_HASH);
+    playUntilGameOver(view);
+    const firstAction = challengeActions(view.root)[0];
+    const firstLink = challengeLink(view.root);
+    expect(firstLink).toBeTruthy();
+
+    vi.setSystemTime(new Date('2026-12-04T03:09:00.000Z'));
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="overlay"] [data-action="primary"]')!
+      .click();
+
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    expect(game.dataset.status).toBe('running');
+    expect(challengeActions(view.root)).toHaveLength(0);
+    expect(saveButtons(view.root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    playUntilGameOver(view);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(
+      decodeSettlementAction(view.root).card.timeLabel,
+    ).toBe(formatReportTimeLabel(new Date('2026-12-04T03:09:00.000Z')));
+    expect(challengeLink(view.root)).not.toBe(firstLink);
+  });
+
+  it('removes the settlement action on destroy', async () => {
+    const view = await mountView(fullBoardHash());
+    const action = challengeActions(view.root)[0];
+    expect(action).toBeDefined();
+
+    view.handle.destroy();
+
+    expect(action?.isConnected).toBe(false);
+    expect(challengeActions(view.root)).toHaveLength(0);
   });
 });
 
