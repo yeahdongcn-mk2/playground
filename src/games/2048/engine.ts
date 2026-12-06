@@ -229,7 +229,7 @@ function slideLine(line: readonly BoardCell[]): LineResult {
 export class Game2048Engine {
   readonly size = BOARD_SIZE;
 
-  private readonly rng: () => number;
+  private rng: () => number;
   private readonly fourChance: number;
   private readonly initialBoard: Board | null;
   private readonly initialTiles: number;
@@ -286,8 +286,18 @@ export class Game2048Engine {
     return this.gameStatus;
   }
 
-  /** Reset score and tiles. A custom initialBoard is restored as given. */
-  restart(): void {
+  /**
+   * Reset score and tiles. A custom initialBoard is restored as given.
+   *
+   * Passing `seed` first replaces the RNG with `createSeededRng(seed)`, so the
+   * opening board is exactly the one a new engine created with that seed would
+   * draw. Omitting `seed` keeps the current RNG and therefore continues its
+   * sequence, matching the original restart behaviour.
+   */
+  restart(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = createSeededRng(seed);
+    }
     this.reset();
   }
 
