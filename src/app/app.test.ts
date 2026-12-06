@@ -9,6 +9,14 @@ import { App, type AppOptions } from './app';
 // registry around it instead of changing the shared module graph.
 const reportModuleGate = vi.hoisted(() => ({
   pending: null as Promise<void> | null,
+  resolved: 0,
+}));
+
+// The records route uses the same lazy-import pattern, so its failure and
+// pending-import race tests gate the dynamic module the same way.
+const recordsModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+  resolved: 0,
 }));
 
 const TIME_LABEL = '2026-12-03 21:25';
@@ -21,7 +29,32 @@ const REPORT_CARD: ReportCard = {
   timeLabel: TIME_LABEL,
   accent: '#a3e635',
 };
+const OLDER_REPORT_CARD: ReportCard = {
+  ...REPORT_CARD,
+  gameId: 'tetris',
+  gameTitle: '俄罗斯方块',
+  primaryNumber: 2048,
+  secondaryNumbers: [8, 64],
+  timeLabel: '2026-12-02 10:00',
+};
 const REPORT_HASH = `#/report/snake/${encodeReportLink(REPORT_CARD)}`;
+const REPORT_HISTORY_KEY = 'playground:v1:report.history';
+/** Unrelated stored state that clearing the records page must leave alone. */
+const UNRELATED_STORAGE_KEY = 'playground:v1:snake.lastPlayed';
+
+/** Seed two valid records; the page must sort the newer one first. */
+function seedReportHistory(): void {
+  window.localStorage.setItem(
+    REPORT_HISTORY_KEY,
+    JSON.stringify({
+      version: 1,
+      entries: [
+        { at: 1_000, card: OLDER_REPORT_CARD },
+        { at: 2_000, card: REPORT_CARD },
+      ],
+    }),
+  );
+}
 
 const apps: App[] = [];
 
@@ -60,6 +93,16 @@ function routeTitle(root: HTMLElement): string | null {
 async function waitForReportTitle(
   root: HTMLElement,
   title: string,
+): Promise<void> {
+  await vi.waitFor(() => {
+    expect(routeTitle(root)).toBe(title);
+  });
+}
+
+/** Let the lazily imported records page finish its first render. */
+async function waitForRecordsTitle(
+  root: HTMLElement,
+  title = '战绩册',
 ): Promise<void> {
   await vi.waitFor(() => {
     expect(routeTitle(root)).toBe(title);
@@ -216,17 +259,273 @@ describe('App online route', () => {
 });
 
 describe('App records route', () => {
-  it('dispatches #/records to the placeholder until the page is wired', async () => {
+  it('lazily dispatches #/records, paints two records newest first and clears in place', async () => {
+    seedReportHistory();
+    // Unrelated state seeded next to the records key proves clearing does not
+    // wipe the rest of local storage.
+    window.localStorage.setItem(UNRELATED_STORAGE_KEY, '1700000000000');
     const { root } = await startAt('#/records');
+    await waitForRecordsTitle(root);
 
-    // The records page is a follow-up subtask. Pin the temporary shell
-    // dispatch so adding the Route member is not an untested behavior change:
-    // without the app.ts branch the shell would run the game branch or the
-    // route would fall back to `unknown`.
     expect(root.dataset.route).toBe('records');
-    expect(routeTitle(root)).toBe('没有找到这个页面');
-    expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+    expect(document.title).toBe('战绩册 · Playground Arcade');
+    expect(root.querySelector('#view')?.className).toBe('view view--records');
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+    expect(root.querySelector('#view h1')?.textContent).toBe('战绩册');
+    expect(root.querySelector('#view .route-loading')).toBeNull();
     expect(root.querySelector('#view .game-mount')).toBeNull();
+    expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+
+    const rows = [
+      ...root.querySelectorAll<HTMLAnchorElement>('#view [data-testid="records-entry"]'),
+    ];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain('贪食蛇');
+    expect(rows[1]?.textContent).toContain('俄罗斯方块');
+    expect(rows[0]?.getAttribute('href')).toBe(
+      `#/report/snake/${encodeReportLink(REPORT_CARD)}`,
+    );
+
+    const clear = root.querySelector<HTMLButtonElement>(
+      '#view [data-testid="records-clear"]',
+    );
+    expect(clear).not.toBeNull();
+    clear?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('#view [data-testid="records-empty"]')).not.toBeNull();
+    });
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+    expect(
+      root.querySelector('#view [data-testid="records-home"]')?.getAttribute('href'),
+    ).toBe('#/');
+    // Clearing touches only the records key, never the rest of local storage.
+    expect(window.localStorage.getItem(REPORT_HISTORY_KEY)).toBeNull();
+    expect(window.localStorage.getItem(UNRELATED_STORAGE_KEY)).toBe('1700000000000');
+    expect(document.title).toBe('战绩册 · Playground Arcade');
+  });
+
+  it('clears the mounted records page when switching routes', async () => {
+    seedReportHistory();
+    const { root } = await startAt('#/records');
+    await waitForRecordsTitle(root);
+    expect(root.querySelector('#view [data-testid="records-page"]')).not.toBeNull();
+
+    navigate('#/');
+
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
+    expect(document.title).toBe('Playground Arcade · 共享游戏框架与六款游戏');
+  });
+
+  it('shows a Chinese status placeholder while the records chunk loads', async () => {
+    let release!: () => void;
+    recordsModuleGate.resolved = 0;
+    recordsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./records-page', async (importOriginal) => {
+      await recordsModuleGate.pending;
+      const actual = await importOriginal();
+      recordsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/records');
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载战绩册');
+      expect(root.dataset.route).toBe('records');
+      expect(root.querySelector('#view')?.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
+
+      release();
+      await waitForRecordsTitle(root);
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+      expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+    } finally {
+      recordsModuleGate.pending = null;
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('reloads the page on a records chunk failure and recovers once the chunk is available', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./records-page', () => {
+      throw new Error('records page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/records', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForRecordsTitle(root, '战绩册加载失败');
+
+      expect(root.dataset.route).toBe('records');
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(root.querySelector('#view .game-mount')).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the records page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A failed dynamic import stays cached, so retrying in place cannot
+      // recover: the action must reload the document instead.
+      expect(reloads).toBe(1);
+      expect(routeTitle(root)).toBe('战绩册加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+
+    // Simulate the reloaded document: the same deep link now loads the chunk.
+    seedReportHistory();
+    const recovered = await startAt('#/records');
+    await waitForRecordsTitle(recovered.root);
+    expect(recovered.root.dataset.route).toBe('records');
+    expect(
+      recovered.root.querySelector('#view [data-testid="records-page"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for a records render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./records-page', () => ({
+      renderRecordsPage: () => {
+        attempts += 1;
+        throw new Error('records render failed');
+      },
+    }));
+
+    try {
+      const { root } = await startAt('#/records', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForRecordsTitle(root, '战绩册加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the records page',
+        expect.any(Error),
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A render bug is not a cached chunk failure: retry must re-render in
+      // place, so a deterministic exception cannot turn into a reload loop.
+      await vi.waitFor(() => {
+        expect(attempts).toBe(2);
+      });
+      expect(reloads).toBe(0);
+      expect(routeTitle(root)).toBe('战绩册加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not let a late records import overwrite a newer route', async () => {
+    let release!: () => void;
+    recordsModuleGate.resolved = 0;
+    recordsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./records-page', async (importOriginal) => {
+      await recordsModuleGate.pending;
+      const actual = await importOriginal();
+      recordsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/records');
+
+      window.history.replaceState({}, '', '#/');
+      window.dispatchEvent(new Event('hashchange'));
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      // Wait for the gated module to actually load instead of a fixed delay:
+      // the token guard is only exercised once the import has resolved. The
+      // zero-delay macrotask then lets the aborted first render continue.
+      await vi.waitFor(
+        () => {
+          expect(recordsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('一块画布');
+      expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      recordsModuleGate.pending = null;
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not paint a pending records page after the app stops', async () => {
+    let release!: () => void;
+    recordsModuleGate.resolved = 0;
+    recordsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./records-page', async (importOriginal) => {
+      await recordsModuleGate.pending;
+      const actual = await importOriginal();
+      recordsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root, app } = await startAt('#/records');
+      app.stop();
+      release();
+      await vi.waitFor(
+        () => {
+          expect(recordsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-loading')).not.toBeNull();
+    } finally {
+      recordsModuleGate.pending = null;
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
   });
 });
 
@@ -524,13 +823,16 @@ describe('App report route', () => {
 
   it('does not let a late report import overwrite a newer route', async () => {
     let release!: () => void;
+    reportModuleGate.resolved = 0;
     reportModuleGate.pending = new Promise<void>((resolve) => {
       release = resolve;
     });
     vi.resetModules();
     vi.doMock('./report-page', async (importOriginal) => {
       await reportModuleGate.pending;
-      return importOriginal();
+      const actual = await importOriginal();
+      reportModuleGate.resolved += 1;
+      return actual;
     });
 
     try {
@@ -543,8 +845,16 @@ describe('App report route', () => {
       });
 
       release();
-      // Flush the late import resolution and the aborted first render.
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      // Wait for the gated module to actually load instead of a fixed delay:
+      // the token guard is only exercised once the import has resolved. The
+      // zero-delay macrotask then lets the aborted first render continue.
+      await vi.waitFor(
+        () => {
+          expect(reportModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(root.dataset.route).toBe('home');
       expect(routeTitle(root)).toContain('一块画布');

@@ -1,7 +1,7 @@
 import { escapeHtml } from '../core/dom';
 import type { GameModule } from '../core/game';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
-import { gameHref, onlineRoomHref } from './router';
+import { gameHref, onlineRoomHref, recordsHref } from './router';
 
 const GITHUB_URL = 'https://github.com/yeahdongcn-mk2/playground';
 
@@ -79,11 +79,14 @@ export function renderHub(
             <div><dt>首屏</dt><dd>按需加载</dd></div>
           </dl>
         </div>
-        ${
-          featureGame === undefined
-            ? ''
-            : renderFeaturedCard(featureGame, playHistory, now)
-        }
+        <div class="hero-visual">
+          ${
+            featureGame === undefined
+              ? ''
+              : renderFeaturedCard(featureGame, playHistory, now)
+          }
+          ${renderRecordsEntry()}
+        </div>
       </section>
 
       <section class="section" id="games" aria-labelledby="games-title">
@@ -192,7 +195,6 @@ function renderFeaturedCard(
   const meta = game.meta;
   const art = cardArtFor(meta.id);
   return `
-        <div class="hero-visual">
           <a class="game-card game-card--feature" href="${gameHref(meta.id)}"
             data-testid="game-card-${escapeHtml(meta.id)}"
             style="--game-accent: ${escapeHtml(meta.accent)}">
@@ -202,8 +204,23 @@ function renderFeaturedCard(
             </div>
             ${renderCardBody(meta, playHistory, now)}
           </a>
-        </div>
   `;
+}
+
+/**
+ * Lobby entry to the local records page (`#/records`).
+ *
+ * At the `<=860px` breakpoint the hero visual is ordered above the hero copy,
+ * and the hero copy's CTA starts below a 320x640 first screen. The records
+ * entry therefore lives in the visual column directly under the featured card:
+ * at 320x640 the card ends around y=550 and this 44px ghost button still fits
+ * inside the first screen without pushing the card out. It stays a real anchor,
+ * so it is keyboard focusable and can be opened in a new tab, and it reuses the
+ * shared button vocabulary instead of adding a one-off control.
+ */
+function renderRecordsEntry(): string {
+  return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
+            data-testid="enter-records">战绩册 <span aria-hidden="true">→</span></a>`;
 }
 
 function renderCardBody(

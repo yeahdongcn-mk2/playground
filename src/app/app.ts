@@ -141,6 +141,9 @@ export class App {
 
   /** Detach the shell listeners and destroy the active route. */
   stop(): void {
+    // Invalidate a lazy route that is still in flight: without this bump its
+    // continuation would pass the token check and paint a stopped shell.
+    this.renderToken += 1;
     window.removeEventListener('hashchange', this.handleHashChange);
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
     this.destroyCurrentRoute();
@@ -272,10 +275,55 @@ export class App {
     }
 
     if (route.kind === 'records') {
-      // The records page and its lazy chunk are wired by a follow-up subtask.
-      // Until then keep the previous not-found result so the shell never
-      // falls through to the game branch for a route without a game id.
-      this.renderRouteError('没有找到这个页面', '路由 #records 不存在。', false);
+      // Mirror the report dispatch: show a Chinese status while the lazy chunk
+      // loads, reload the document when the chunk itself fails (a failed
+      // dynamic import stays cached), and keep an in-place retry for a render
+      // failure so a deterministic bug cannot reload-loop. Every continuation
+      // re-checks the render token so a late import cannot overwrite a newer
+      // route.
+      this.view.className = 'view view--records';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderRecordsLoading();
+
+      let recordsModule: typeof import('./records-page') | null = null;
+      try {
+        recordsModule = await import('./records-page');
+      } catch (error) {
+        if (token === this.renderToken) {
+          console.error('Failed to load the records page', error);
+          this.root.dataset.route = 'records';
+          this.renderRouteError(
+            '战绩册加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        }
+        return;
+      }
+
+      if (recordsModule === null || token !== this.renderToken) {
+        return;
+      }
+
+      try {
+        const page = recordsModule.renderRecordsPage();
+        this.view.className = 'view view--records';
+        this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
+        document.title = `${page.title} · Playground Arcade`;
+      } catch (error) {
+        // A render-time failure is not a cached chunk failure: retry in place.
+        if (token === this.renderToken) {
+          console.error('Failed to render the records page', error);
+          this.root.dataset.route = 'records';
+          this.renderRouteError(
+            '战绩册加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+      }
       return;
     }
 
@@ -451,7 +499,17 @@ function renderReportLoading(): string {
   return renderLoadingStatus('正在加载战报…');
 }
 
-/** One Chinese status region shared by the game and report loading states. */
+/**
+ * Loading placeholder for the lazily imported records page.
+ *
+ * The copy is static, so the status region cannot echo a hostile hash before
+ * the page reads local storage.
+ */
+function renderRecordsLoading(): string {
+  return renderLoadingStatus('正在加载战绩册…');
+}
+
+/** One Chinese status region shared by the game, report and records loading states. */
 function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">

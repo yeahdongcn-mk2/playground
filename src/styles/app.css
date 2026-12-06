@@ -462,8 +462,15 @@ ol {
 
 .hero-visual {
   display: grid;
+  gap: 14px;
   min-width: 0;
   place-items: center;
+}
+
+/* Lobby entry to #/records, placed under the featured card so it shares the
+   320x640 first screen with it instead of following the hero copy's CTA. */
+.hero-records-entry {
+  max-width: 100%;
 }
 
 /* 镇煞 hero 特色卡（Issue #252）：它从大厅网格提升到首屏视觉区，仍是完整
