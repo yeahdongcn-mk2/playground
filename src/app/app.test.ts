@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GameModule, GameStart } from '../core/game';
+import { encodeChallengeLink } from '../share/challenge-link';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { App, type AppOptions } from './app';
@@ -61,8 +63,12 @@ const apps: App[] = [];
 /**
  * The shell reads `window.location.hash` on start, so each case pins the hash
  * before constructing the App and lets the first render settle.
+ *
+ * `AppClass` is for cases that install a `vi.doMock` before importing a fresh
+ * App: the default static App is used everywhere else.
  */
-async function startAt(
+async function startWithApp(
+  AppClass: typeof App,
   hash: string,
   options: AppOptions = {},
 ): Promise<{ root: HTMLElement; app: App }> {
@@ -70,13 +76,78 @@ async function startAt(
   const root = document.createElement('div');
   root.id = 'app';
   document.body.append(root);
-  const app = new App(root, options);
+  const app = new AppClass(root, options);
   apps.push(app);
   app.start();
   await vi.waitFor(() => {
     expect(root.querySelector('#view')).not.toBeNull();
   });
   return { root, app };
+}
+
+async function startAt(
+  hash: string,
+  options: AppOptions = {},
+): Promise<{ root: HTMLElement; app: App }> {
+  return startWithApp(App, hash, options);
+}
+
+/** One recorded `GameModule.mount` call, including the optional start. */
+interface FakeMountCall {
+  readonly start: GameStart | undefined;
+}
+
+/**
+ * Mount a fake challenge-enabled game through a mocked registry.
+ *
+ * The shell reads the registry when its module loads, so the case installs the
+ * mock first and then imports a fresh App. The fake game records the fourth
+ * mount argument, which is the observation point for the challenge wiring; the
+ * mocked registry is removed before this helper returns.
+ *
+ * `gameId` is the fake game's meta id and the only id the mocked registry
+ * resolves, so a case can open a route other than snake and prove the challenge
+ * is bound to the game the route found rather than to a hard-coded id.
+ */
+async function startWithFakeGame(
+  hash: string,
+  gameId = 'snake',
+): Promise<{ root: HTMLElement; calls: FakeMountCall[] }> {
+  const calls: FakeMountCall[] = [];
+  const fakeGame: GameModule = {
+    meta: {
+      id: gameId,
+      title: '挑战接线测试假游戏',
+      englishTitle: 'Challenge Wiring Fixture',
+      description: '挑战接线测试用假游戏',
+      engine: 'dom',
+      genre: 'arcade',
+      accent: '#a3e635',
+      controls: [],
+    },
+    async mount(_root, _services, _signal, start) {
+      calls.push({ start });
+      return { destroy: () => undefined };
+    },
+  };
+
+  vi.resetModules();
+  vi.doMock('../games/registry', () => ({
+    games: [fakeGame],
+    findGame: (id: string) => (id === fakeGame.meta.id ? fakeGame : undefined),
+  }));
+
+  try {
+    const { App: MockedApp } = await import('./app');
+    const { root } = await startWithApp(MockedApp, hash);
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    return { root, calls };
+  } finally {
+    vi.doUnmock('../games/registry');
+    vi.resetModules();
+  }
 }
 
 /** Drive one hash change exactly the way the browser shell observes it. */
@@ -255,6 +326,101 @@ describe('App online route', () => {
     expect(root.dataset.route).toBe('unknown');
     expect(routeTitle(root)).toBe('没有找到这个页面');
     expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+  });
+});
+
+describe('App challenge game route', () => {
+  it('passes the decoded challenge start to mount', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'snake',
+      seed: 7,
+      config: { difficulty: 'hard' },
+      card: REPORT_CARD,
+    });
+
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?challenge=${code}`,
+    );
+
+    expect(root.dataset.route).toBe('game');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({ seed: 7, config: { difficulty: 'hard' } });
+  });
+
+  it('keeps the default random opening for a plain game hash', async () => {
+    const { root, calls } = await startWithFakeGame('#/games/snake');
+
+    expect(root.dataset.route).toBe('game');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+  });
+
+  it('keeps the default random opening for a challenge from another game', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'tetris',
+      seed: 11,
+      config: { difficulty: 'hard' },
+      card: OLDER_REPORT_CARD,
+    });
+
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?challenge=${code}`,
+    );
+
+    expect(root.dataset.route).toBe('game');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+  });
+
+  it('binds the challenge parse to the game the route resolved to', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'tetris',
+      seed: 11,
+      config: { difficulty: 'hard' },
+      card: OLDER_REPORT_CARD,
+    });
+
+    const { calls } = await startWithFakeGame(
+      `#/games/tetris?challenge=${code}`,
+      'tetris',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({ seed: 11, config: { difficulty: 'hard' } });
+  });
+
+  it.each([
+    ['empty', ''],
+    ['undecodable', 'not-a-code'],
+  ])(
+    'keeps the default random opening for an %s challenge code',
+    async (_label, code) => {
+      const { calls } = await startWithFakeGame(
+        `#/games/snake?challenge=${code}`,
+      );
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.start).toBeUndefined();
+    },
+  );
+
+  it('re-parses the hash on navigation instead of caching the first start', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'snake',
+      seed: 7,
+      config: { difficulty: 'hard' },
+      card: REPORT_CARD,
+    });
+    const { calls } = await startWithFakeGame(
+      `#/games/snake?challenge=${code}`,
+    );
+    expect(calls[0]?.start).toEqual({ seed: 7, config: { difficulty: 'hard' } });
+
+    navigate('#/games/snake');
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(2);
+    });
+    expect(calls[1]?.start).toBeUndefined();
   });
 });
 
