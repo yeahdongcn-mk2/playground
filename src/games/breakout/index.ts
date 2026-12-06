@@ -18,11 +18,11 @@ export const breakoutGame: GameModule = {
     accent: '#22d3ee',
     controls: ['← / → 或 A / D 移动挡板', '空格发球 / 继续', '触屏在球场上拖动挡板'],
   },
-  async mount(root, services, signal) {
+  async mount(root, services, signal, start) {
     throwIfAborted(signal);
     // The Phaser scene, rules engine and CSS only load when this game opens.
     const { mountBreakout } = await import('./view');
     throwIfAborted(signal);
-    return mountBreakout(root, services, signal);
+    return mountBreakout(root, services, signal, start);
   },
 };

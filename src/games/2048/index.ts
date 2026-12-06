@@ -18,11 +18,11 @@ export const game2048: GameModule = {
     accent: '#fbbf24',
     controls: ['方向键 / WASD 滑动', '触屏在棋盘上滑动', 'R 开始 / 重新开始'],
   },
-  async mount(root, services, signal) {
+  async mount(root, services, signal, start) {
     throwIfAborted(signal);
     // The Phaser scene and its CSS only load when the player opens this game.
     const { mount2048 } = await import('./view');
     throwIfAborted(signal);
-    return mount2048(root, services, signal);
+    return mount2048(root, services, signal, start);
   },
 };

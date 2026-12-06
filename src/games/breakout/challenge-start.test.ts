@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AudioService } from '../../core/audio';
+import type { GameServices, GameStart } from '../../core/game';
+import { StorageService, type KeyValueStore } from '../../core/storage';
+import type { BreakoutEngine, BreakoutSnapshot } from './engine';
+import { breakoutGame } from './index';
+
+/**
+ * Challenge-start wiring for Breakout.
+ *
+ * The test mounts through the real game module (so the optional `start`
+ * pass-through from `index.ts` to `view.ts` is exercised) and clicks the real
+ * overlay button to serve. The serve direction is the first value the engine
+ * draws from its RNG, so the post-serve snapshot proves the challenge seed is
+ * wired and that two fresh openings of one start are identical. Phaser and the
+ * scene are the immediate-ready seams the regular view test uses.
+ */
+
+const sceneState = vi.hoisted(() => ({
+  engine: null as BreakoutEngine | null,
+}));
+
+vi.mock('./scene', () => ({
+  BreakoutScene: class {
+    constructor(
+      engine: BreakoutEngine,
+      callbacks: { onReady?: () => void },
+    ) {
+      sceneState.engine = engine;
+      queueMicrotask(() => callbacks.onReady?.());
+    }
+
+    requestFixedSteps(): void {}
+  },
+}));
+
+vi.mock('../../engine/phaser2d', () => ({
+  createPhaser2DGame: () => ({
+    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
+    destroy: (): void => {},
+  }),
+}));
+
+interface Opening {
+  readonly before: BreakoutSnapshot;
+  readonly after: BreakoutSnapshot;
+}
+
+class MemoryStore implements KeyValueStore {
+  private readonly values = new Map<string, string>();
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+function createServices(store: MemoryStore): GameServices {
+  return {
+    storage: new StorageService(store),
+    audio: { play: vi.fn(), unlock: vi.fn() } as unknown as AudioService,
+    reduceMotion: false,
+  };
+}
+
+/**
+ * Mount a fresh game, capture the pre-serve state, press the real primary
+ * button and capture the running state. The handle is always torn down.
+ */
+async function mountFresh(
+  start?: GameStart,
+  hash = '#/games/breakout',
+): Promise<Opening> {
+  window.location.hash = hash;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handle = await breakoutGame.mount(
+    root,
+    createServices(new MemoryStore()),
+    new AbortController().signal,
+    start,
+  );
+  try {
+    const engine = sceneState.engine;
+    if (!engine) {
+      throw new Error('Expected the mocked scene to receive the engine');
+    }
+    const before = engine.state;
+    const primary = root.querySelector<HTMLButtonElement>(
+      '[data-testid="overlay"] [data-action="primary"]',
+    );
+    if (!primary) {
+      throw new Error('Expected the overlay primary button');
+    }
+    primary.click();
+    return { before, after: engine.state };
+  } finally {
+    handle.destroy();
+    root.remove();
+    sceneState.engine = null;
+  }
+}
+
+beforeEach(() => {
+  window.location.hash = '#/games/breakout';
+});
+
+afterEach(() => {
+  window.location.hash = '';
+  document.body.replaceChildren();
+  sceneState.engine = null;
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('breakout challenge start', () => {
+  it('opens the same pure state twice for one challenge start', async () => {
+    const start: GameStart = {
+      seed: 20_261_206,
+      config: { difficulty: 'normal' },
+    };
+
+    const first = await mountFresh(start);
+    const second = await mountFresh(start);
+
+    expect(second).toEqual(first);
+    expect(first.after.status).toBe('running');
+    expect(first.after.ball.attached).toBe(false);
+    expect(first.after.ball.vx).not.toBe(0);
+  });
+
+  it('opens a different serve when the challenge seed changes', async () => {
+    const first = await mountFresh({ seed: 1, config: { difficulty: 'normal' } });
+    const second = await mountFresh({ seed: 7, config: { difficulty: 'normal' } });
+
+    expect(first.after.ball.vx).toBeGreaterThan(0);
+    expect(second.after.ball.vx).toBeLessThan(0);
+  });
+
+  it('lets the challenge seed win over the debug seed', async () => {
+    const debugOpening = await mountFresh(
+      undefined,
+      '#/games/breakout?debug=1&seed=1',
+    );
+
+    const start: GameStart = { seed: 7, config: { difficulty: 'easy' } };
+    const debugStartOpening = await mountFresh(
+      start,
+      '#/games/breakout?debug=1&seed=1',
+    );
+    const plainStartOpening = await mountFresh(start);
+
+    expect(debugOpening.after.ball.vx).toBeGreaterThan(0);
+    expect(debugStartOpening).toEqual(plainStartOpening);
+    expect(debugStartOpening.after.ball.vx).toBeLessThan(0);
+  });
+
+  it('keeps the default random source when no start is given', async () => {
+    vi.stubEnv('DEV', false);
+
+    const random = vi.spyOn(Math, 'random');
+    random.mockReturnValueOnce(0.1);
+    const left = await mountFresh();
+
+    random.mockReturnValueOnce(0.9);
+    const right = await mountFresh();
+
+    expect(random).toHaveBeenCalled();
+    expect(left.after.ball.vx).toBeLessThan(0);
+    expect(right.after.ball.vx).toBeGreaterThan(0);
+  });
+
+  it('does not read the default random source for a challenge start', async () => {
+    vi.stubEnv('DEV', false);
+
+    const random = vi.spyOn(Math, 'random');
+
+    await mountFresh({ seed: 7, config: { difficulty: 'hard' } });
+
+    expect(random).not.toHaveBeenCalled();
+  });
+});
