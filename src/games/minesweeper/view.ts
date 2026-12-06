@@ -261,6 +261,8 @@ interface MinesweeperDebugApi {
   getState: () => MinesweeperSnapshot;
   /** Test seam: rebuild the mount with another board configuration. */
   setConfig: (config: MinesweeperConfig) => void;
+  /** Test seam: run one settlement sync without changing the board. */
+  sync: () => void;
   /** Test seam: destroy the mount without waiting for a route change. */
   destroy: () => void;
 }
@@ -1503,6 +1505,7 @@ export async function mountMinesweeper(
       gameId: 'minesweeper',
       getState: () => engine.state,
       setConfig: (config) => applyConfig(config),
+      sync,
       destroy,
     };
   }

@@ -202,6 +202,7 @@ function createServices(store = new MemoryStore()): {
 interface TestDebugApi {
   readonly setConfig: (config: MinesweeperConfig) => void;
   readonly getState: () => MinesweeperSnapshot;
+  readonly sync: () => void;
 }
 
 function debugApi(): TestDebugApi | undefined {
@@ -303,6 +304,22 @@ function mineCells(state: MinesweeperSnapshot): string[] {
     .flat()
     .filter((cell) => cell.mine)
     .map((cell) => `${cell.row},${cell.col}`);
+}
+
+/**
+ * Stable `row,col` list of the mines a lost board exposes in the DOM.
+ *
+ * An ordinary (non-debug) mount has no snapshot seam, so a lost round is the
+ * only way to read the planted layout without enabling the debug query.
+ */
+function exposedMineCells(root: HTMLElement): string[] {
+  return [...root.querySelectorAll<HTMLButtonElement>('[data-cell]')]
+    .filter((button) => {
+      const state = button.dataset.state;
+      return state === 'mine' || state === 'exploded';
+    })
+    .map((button) => `${button.dataset.row},${button.dataset.col}`)
+    .sort();
 }
 
 describe('minesweeper view sound feedback', () => {
@@ -2028,6 +2045,44 @@ describe('minesweeper challenge settlement', () => {
     expect(mineCells(gameState())).toEqual(firstMines);
   });
 
+  it('draws an ordinary round seed whose link reopens the same board', async () => {
+    vi.stubEnv('DEV', false);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.42);
+    try {
+      const root = await mount(createServices().services, '#/games/minesweeper');
+      clickCell(root, 4, 4);
+      clickEveryCell(root);
+      expect(statusOf(root)).toBe('lost');
+      // An ordinary mount has no debug API, so read the mines the lost board
+      // exposes through the DOM instead of a snapshot seam.
+      const firstMines = exposedMineCells(root);
+      expect(firstMines).toHaveLength(10);
+
+      const decoded = decodeSettlementAction(root);
+      // The default board is the built-in beginner preset.
+      expect(decoded.config).toEqual({ difficulty: 'easy' });
+
+      mounted?.handle.destroy();
+      mounted?.root.remove();
+      mounted = null;
+
+      const replayRoot = await mount(
+        createServices().services,
+        '#/games/minesweeper',
+        { seed: decoded.seed, config: decoded.config },
+      );
+      clickCell(replayRoot, 4, 4);
+      clickEveryCell(replayRoot);
+      expect(statusOf(replayRoot)).toBe('lost');
+
+      // The ordinary round's own generated seed reopens the board it planted.
+      expect(exposedMineCells(replayRoot)).toEqual(firstMines);
+    } finally {
+      random.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('renders the friend comparison block for a challenge start', async () => {
     const start: GameStart = {
       seed: 0x5eed5eed,
@@ -2053,6 +2108,116 @@ describe('minesweeper challenge settlement', () => {
     expect(textOf(root, 'challenge-compare-outcome')).toBe('胜');
     expect(textOf(root, 'challenge-compare-yours-label')).toBe('你');
     expect(textOf(root, 'challenge-compare-target-label')).toBe('朋友');
+  });
+
+  /**
+   * Win the preset board after 2.5 s of play so the settlement's headline
+   * number is a realistic clear time the comparison outcomes can measure.
+   */
+  async function mountTimedWin(
+    services: GameServices,
+    start?: GameStart,
+  ): Promise<HTMLElement> {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'performance',
+        'Date',
+      ],
+    });
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+    const root = await mount(services, PRESET_LOSS_HASH, start);
+    clickCell(root, PRESET_SAFE_CLICK.row, PRESET_SAFE_CLICK.col);
+    expect(statusOf(root)).toBe('playing');
+    vi.advanceTimersByTime(2_500);
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+    return root;
+  }
+
+  it('compares a friend card as win, loss, tie and incomparable', async () => {
+    // Our timed win clears in 2.5 s; minesweeper is lower-is-better, so a
+    // faster friend wins, a slower friend loses and equal times tie.
+    const cases: ReadonlyArray<{
+      friend: number;
+      outcome: string;
+      reason: string | null;
+      gameId?: 'snake';
+    }> = [
+      { friend: 5, outcome: '胜', reason: null },
+      { friend: 1, outcome: '负', reason: null },
+      { friend: 2.5, outcome: '平', reason: null },
+      {
+        friend: 1,
+        outcome: '无法比较',
+        reason: 'game-mismatch',
+        gameId: 'snake',
+      },
+    ];
+
+    for (const expected of cases) {
+      const start: GameStart = {
+        seed: 0x5eed5eed,
+        config: { difficulty: 'easy' },
+        challenge: {
+          card: {
+            ...FRIEND_CARD,
+            gameId: expected.gameId ?? 'minesweeper',
+            gameTitle: expected.gameId === 'snake' ? '贪食蛇' : '扫雷',
+            primaryNumber: expected.friend,
+          },
+        },
+      };
+      const root = await mountTimedWin(createServices().services, start);
+
+      expect(textOf(root, 'challenge-compare-outcome')).toBe(expected.outcome);
+      expect(textOf(root, 'challenge-compare-yours-primary')).toBe('2.5');
+      if (expected.reason === null) {
+        expect(
+          root.querySelector('[data-testid="challenge-compare-reason"]'),
+        ).toBeNull();
+      } else {
+        expect(textOf(root, 'challenge-compare-reason')).toBe(
+          '双方玩的不是同一个游戏',
+        );
+        expect(
+          root
+            .querySelector('[data-testid="challenge-compare-view"]')
+            ?.getAttribute('data-reason'),
+        ).toBe(expected.reason);
+      }
+
+      mounted?.handle.destroy();
+      mounted?.root.remove();
+      mounted = null;
+    }
+  });
+
+  it('keeps the challenge start and friend card across a restart', async () => {
+    const start: GameStart = {
+      seed: 0x5eed5eed,
+      config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
+      challenge: { card: FRIEND_CARD },
+    };
+    const root = await mount(createServices().services, BOARD_HASH, start);
+    clickCell(root, 2, 2);
+    const first = decodeSettlementAction(root);
+
+    clickRestart(root);
+    expect(challengeActions(root)).toHaveLength(0);
+
+    // A restart is another attempt at the same challenge: the pinned seed,
+    // config and friend card stay, so the next settlement still compares
+    // against that friend instead of forgetting who the challenge was against.
+    clickCell(root, 2, 2);
+    expect(textOf(root, 'challenge-compare-outcome')).toBe('胜');
+    const second = decodeSettlementAction(root);
+    expect(second.seed).toBe(first.seed);
+    expect(second.config).toEqual(first.config);
   });
 
   it('falls back to a read-only copyable link when the clipboard is unavailable', async () => {
@@ -2102,7 +2267,7 @@ describe('minesweeper challenge settlement', () => {
     }
   });
 
-  it('keeps one challenge action when input after the finished game is ignored', async () => {
+  it('keeps one challenge action when the finished settlement syncs again', async () => {
     const { services } = createServices();
     const root = await mount(services);
     clickCell(root, 2, 2);
@@ -2111,14 +2276,24 @@ describe('minesweeper challenge settlement', () => {
     expect(action).toBeDefined();
     expect(link).toBeTruthy();
 
-    // Input after a finished game is ignored, so a repeated click must neither
-    // append a second action nor re-encode the link.
+    // Input after a finished game is ignored, and a repeated finished sync
+    // (for example a queued interval tick) must neither append a second action
+    // nor re-encode the link. The debug seam runs that sync directly instead
+    // of relying on an input path that returns before sync().
     clickCell(root, 0, 0);
     flagCell(root, 1, 1);
+    const api = debugApi();
+    if (!api) {
+      throw new Error('Expected the debug API');
+    }
+    api.sync();
+    api.sync();
 
     expect(challengeActions(root)).toHaveLength(1);
     expect(challengeActions(root)[0]).toBe(action);
     expect(challengeLink(root)).toBe(link);
+    // A repeated finished sync must not append a second history record either.
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
   });
 
   it('removes the old challenge action on restart and links the next round', async () => {
