@@ -15,6 +15,7 @@ import {
   type ChallengeComparison,
   type ChallengeIncomparableReason,
   type ChallengeOutcome,
+  type ChallengeReportableGameId,
   type ChallengeSide,
   type CompareChallenge,
 } from '../../src/share/challenge-contract';
@@ -29,12 +30,33 @@ const MINESWEEPER_SIDE: ChallengeSide = {
   timeLabel: '2026-12-06 12:00',
 };
 
-const FRIEND_SIDE: ChallengeSide = {
+const MINESWEEPER_FRIEND_SIDE: ChallengeSide = {
   gameId: 'minesweeper',
   gameTitle: '扫雷',
   primaryNumber: 52,
   timeLabel: '2026-12-05 21:30',
 };
+
+const SNAKE_SIDE: ChallengeSide = {
+  gameId: 'snake',
+  gameTitle: '贪食蛇',
+  primaryNumber: 100,
+  timeLabel: '2026-12-06 12:00',
+};
+
+const SNAKE_FRIEND_SIDE: ChallengeSide = {
+  gameId: 'snake',
+  gameTitle: '贪食蛇',
+  primaryNumber: 200,
+  timeLabel: '2026-12-05 21:30',
+};
+
+/** Narrows a raw side game id the way a comparison module has to. */
+function isChallengeReportableGameId(
+  gameId: ChallengeSide['gameId'],
+): gameId is ChallengeReportableGameId {
+  return (REPORT_SUMMARY_GAME_IDS as readonly string[]).includes(gameId);
+}
 
 describe('challenge outcome copy', () => {
   it('lists exactly the four outcomes in display order', () => {
@@ -136,6 +158,9 @@ describe('challenge comparison contract consumption', () => {
   });
 
   it('lets a comparison module satisfy the CompareChallenge signature', () => {
+    // Reads the shared direction table instead of hard-coding a direction, so
+    // the test double stays correct for both rules: minesweeper (lower wins)
+    // and snake (higher wins).
     const compare: CompareChallenge = (yours, target) => {
       if (target === null) {
         return {
@@ -145,32 +170,111 @@ describe('challenge comparison contract consumption', () => {
           target: null,
         };
       }
-      if (target.primaryNumber === yours.primaryNumber) {
-        return { outcome: 'tie', reason: null, yours, target };
+
+      const yourGameId = yours.gameId;
+      const targetGameId = target.gameId;
+      if (
+        !isChallengeReportableGameId(yourGameId) ||
+        !isChallengeReportableGameId(targetGameId)
+      ) {
+        return {
+          outcome: 'incomparable',
+          reason: 'unsupported-game',
+          yours,
+          target,
+        };
       }
-      return {
-        outcome:
-          target.primaryNumber > yours.primaryNumber ? 'win' : 'loss',
-        reason: null,
-        yours,
-        target,
-      };
+      if (yourGameId !== targetGameId) {
+        return {
+          outcome: 'incomparable',
+          reason: 'game-mismatch',
+          yours,
+          target,
+        };
+      }
+      if (
+        !Number.isFinite(yours.primaryNumber) ||
+        !Number.isFinite(target.primaryNumber)
+      ) {
+        return {
+          outcome: 'incomparable',
+          reason: 'invalid-field',
+          yours,
+          target,
+        };
+      }
+
+      const direction = CHALLENGE_PRIMARY_DIRECTIONS_BY_GAME[yourGameId];
+      const targetWins =
+        direction === 'higher-is-better'
+          ? target.primaryNumber > yours.primaryNumber
+          : target.primaryNumber < yours.primaryNumber;
+      let outcome: 'win' | 'loss' | 'tie';
+      if (target.primaryNumber === yours.primaryNumber) {
+        outcome = 'tie';
+      } else {
+        // `targetWins` is true when the friend's number is the better one.
+        outcome = targetWins ? 'loss' : 'win';
+      }
+      return { outcome, reason: null, yours, target };
     };
 
-    const tied = compare(MINESWEEPER_SIDE, {
-      ...FRIEND_SIDE,
-      primaryNumber: MINESWEEPER_SIDE.primaryNumber,
-    });
-    const won = compare(MINESWEEPER_SIDE, FRIEND_SIDE);
-    const missing = compare(MINESWEEPER_SIDE, null);
+    const comparableCases: readonly {
+      readonly yours: ChallengeSide;
+      readonly target: ChallengeSide;
+      readonly outcome: 'win' | 'loss' | 'tie';
+    }[] = [
+      // Minesweeper is lower-is-better: the slower target loses.
+      {
+        yours: MINESWEEPER_SIDE,
+        target: MINESWEEPER_FRIEND_SIDE,
+        outcome: 'win',
+      },
+      {
+        yours: MINESWEEPER_SIDE,
+        target: { ...MINESWEEPER_FRIEND_SIDE, primaryNumber: 20 },
+        outcome: 'loss',
+      },
+      // Snake is higher-is-better: the larger target wins.
+      { yours: SNAKE_SIDE, target: SNAKE_FRIEND_SIDE, outcome: 'loss' },
+      {
+        yours: SNAKE_SIDE,
+        target: { ...SNAKE_FRIEND_SIDE, primaryNumber: 50 },
+        outcome: 'win',
+      },
+      {
+        yours: SNAKE_SIDE,
+        target: {
+          ...SNAKE_FRIEND_SIDE,
+          primaryNumber: SNAKE_SIDE.primaryNumber,
+        },
+        outcome: 'tie',
+      },
+    ];
+    for (const { yours, target, outcome } of comparableCases) {
+      expect(compare(yours, target).outcome).toBe(outcome);
+    }
 
-    expect(tied.outcome).toBe('tie');
-    expect(won.outcome).toBe('win');
+    const missing = compare(MINESWEEPER_SIDE, null);
     expect(missing.outcome).toBe('incomparable');
     if (missing.outcome === 'incomparable') {
       expect(missing.reason).toBe('target-missing');
       expect(missing.target).toBeNull();
     }
+
+    expect(
+      compare(reportSummaryPlaceholder(), SNAKE_FRIEND_SIDE),
+    ).toMatchObject({ outcome: 'incomparable', reason: 'unsupported-game' });
+    expect(compare(MINESWEEPER_SIDE, SNAKE_FRIEND_SIDE)).toMatchObject({
+      outcome: 'incomparable',
+      reason: 'game-mismatch',
+    });
+    expect(
+      compare(MINESWEEPER_SIDE, {
+        ...MINESWEEPER_FRIEND_SIDE,
+        primaryNumber: Number.NaN,
+      }),
+    ).toMatchObject({ outcome: 'incomparable', reason: 'invalid-field' });
   });
 
   it('lets a result block narrow the comparison and read both sides', () => {
@@ -180,14 +284,14 @@ describe('challenge comparison contract consumption', () => {
       outcome,
       reason: null,
       yours: MINESWEEPER_SIDE,
-      target: FRIEND_SIDE,
+      target: MINESWEEPER_FRIEND_SIDE,
     });
 
     const incomparable: ChallengeComparison = {
       outcome: 'incomparable',
       reason: 'game-mismatch',
       yours: MINESWEEPER_SIDE,
-      target: { ...FRIEND_SIDE, gameId: 'snake', gameTitle: '贪食蛇' },
+      target: { ...MINESWEEPER_FRIEND_SIDE, gameId: 'snake', gameTitle: '贪食蛇' },
     };
 
     expect(resultBlockText(comparisonFor('win'))).toBe(
@@ -214,6 +318,10 @@ function resultBlockText(comparison: ChallengeComparison): string {
 
 describe('challenge contract module purity', () => {
   const source = readFileSync(SOURCE_PATH, 'utf8');
+  /** Source with comments removed, so prose cannot satisfy a check either. */
+  const code = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
   it('imports only the report-summary and report-card contracts', () => {
     const specifiers = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
@@ -224,19 +332,121 @@ describe('challenge contract module purity', () => {
     for (const specifier of specifiers) {
       expect(['./report-card', './report-summary']).toContain(specifier);
     }
-    expect(source).not.toMatch(/\bimport\s*\(/);
+    expect(code).not.toMatch(/\bimport\s*\(/);
   });
 
-  it('never names the clock, randomness, storage or the network', () => {
-    expect(source).not.toMatch(/\bDate\s*\.\s*now\b/);
-    expect(source).not.toMatch(/\bMath\s*\.\s*random\b/);
-    expect(source).not.toContain('localStorage');
-    expect(source).not.toContain('document');
-    expect(source).not.toContain('window');
-    expect(source).not.toContain('fetch');
+  const forbiddenGlobals: readonly {
+    readonly name: string;
+    readonly pattern: RegExp;
+    readonly samples: readonly string[];
+  }[] = [
+    {
+      name: 'the wall clock',
+      pattern: /\bDate\b/,
+      samples: ['const now = new Date();', 'const now = Date();'],
+    },
+    {
+      name: 'the performance clock',
+      pattern: /\bperformance\b/,
+      samples: [
+        'const startedAt = performance.now();',
+        'const { now } = performance;',
+      ],
+    },
+    {
+      name: 'randomness',
+      pattern: /\bMath\s*\.\s*random\b/,
+      samples: ['const roll = Math.random();'],
+    },
+    {
+      name: 'crypto randomness',
+      pattern: /\bcrypto\b/,
+      samples: ['crypto.randomUUID();'],
+    },
+    {
+      name: 'the process clock',
+      pattern: /\bprocess\b/,
+      samples: ['process.hrtime.bigint();'],
+    },
+    {
+      name: 'locale or date formatting',
+      pattern: /\bIntl\b/,
+      samples: ['new Intl.DateTimeFormat();'],
+    },
+    {
+      name: 'local storage',
+      pattern: /\blocalStorage\b/,
+      samples: ['localStorage.getItem("challenge");'],
+    },
+    {
+      name: 'session storage',
+      pattern: /\bsessionStorage\b/,
+      samples: ['sessionStorage.getItem("challenge");'],
+    },
+    {
+      name: 'IndexedDB',
+      pattern: /\bindexedDB\b/,
+      samples: ['indexedDB.open("challenge");'],
+    },
+    {
+      name: 'the document',
+      pattern: /\bdocument\b/,
+      samples: ['document.body.textContent;'],
+    },
+    {
+      name: 'the window',
+      pattern: /\bwindow\b/,
+      samples: ['window.location.href;'],
+    },
+    {
+      name: 'the navigator',
+      pattern: /\bnavigator\b/,
+      samples: ['navigator.sendBeacon("/challenge");'],
+    },
+    {
+      name: 'XMLHttpRequest',
+      pattern: /\bXMLHttpRequest\b/,
+      samples: ['new XMLHttpRequest();'],
+    },
+    {
+      name: 'WebSocket',
+      pattern: /\bWebSocket\b/,
+      samples: ['new WebSocket("wss://example.test");'],
+    },
+    {
+      name: 'EventSource',
+      pattern: /\bEventSource\b/,
+      samples: ['new EventSource("/events");'],
+    },
+    {
+      name: 'the network',
+      pattern: /\bfetch\b/,
+      samples: ['fetch("/challenge");'],
+    },
+    {
+      name: 'CommonJS require',
+      pattern: /\brequire\s*\(/,
+      samples: ['require("node:fs");'],
+    },
+  ];
+
+  it('never names the clock, randomness, storage, the browser or the network', () => {
+    for (const { name, pattern } of forbiddenGlobals) {
+      expect(code, `challenge-contract must not touch ${name}`).not.toMatch(
+        pattern,
+      );
+    }
+  });
+
+  it('would catch a forbidden clock or storage call added later', () => {
+    for (const { name, pattern, samples } of forbiddenGlobals) {
+      for (const sample of samples) {
+        expect(pattern.test(sample), `${name}: ${sample}`).toBe(true);
+      }
+    }
   });
 
   it('uses no explicit any in the shared contract', () => {
-    expect(source).not.toMatch(/\bany\b/);
+    expect(code).not.toMatch(/\bany\b/);
   });
 });
