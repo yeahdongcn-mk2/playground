@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule, GameStart } from '../core/game';
 import { encodeChallengeLink } from '../share/challenge-link';
@@ -1154,5 +1157,112 @@ describe('App report route', () => {
     expect(root.querySelector('#view')?.textContent).toContain(
       '战报链接与页面中的游戏不一致',
     );
+  });
+});
+
+/**
+ * Static guard for the visible "challenge link unusable" notice.
+ *
+ * The notice renders a reason next to the game container, so a long unbroken
+ * reason must shrink the paragraph's min-content width instead of widening the
+ * 320px shell. Only values that shrink min-content count as a fix:
+ * `overflow-wrap: anywhere` and `word-break: break-all`. `break-word` wraps the
+ * visible text but leaves min-content intact, so it is rejected too.
+ *
+ * This guard lives in the app's own test file so the notice markup, the page
+ * shell and its stylesheet are covered together; it checks the declarations
+ * that actually win when the same property is declared twice.
+ */
+const TEST_DIR = dirname(fileURLToPath(import.meta.url));
+const APP_CSS = readFileSync(
+  join(TEST_DIR, '..', 'styles', 'app.css'),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** Values that shrink an unbroken token's min-content width. */
+const WRAPPING_DECLARATIONS: Readonly<Record<string, readonly string[]>> = {
+  'overflow-wrap': ['anywhere'],
+  'word-wrap': ['anywhere'],
+  'word-break': ['break-all'],
+};
+
+/** The declaration bodies of every rule whose selector is exactly `selector`. */
+function ruleBodies(selector: string): string[] {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 'g');
+  return [...APP_CSS.matchAll(pattern)].map((match) => match[1] ?? '');
+}
+
+/** `{ property, value, important }` pairs of a rule body, in source order. */
+function declarations(
+  body: string,
+): Array<{ property: string; value: string; important: boolean }> {
+  return body
+    .split(';')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+    .map((entry) => {
+      const colon = entry.indexOf(':');
+      if (colon === -1) {
+        return { property: entry, value: '', important: false };
+      }
+      const rawValue = entry.slice(colon + 1).trim();
+      return {
+        property: entry.slice(0, colon).trim().toLowerCase(),
+        value: rawValue
+          .replace(/!\s*important\s*$/i, '')
+          .trim()
+          .toLowerCase(),
+        important: /!\s*important\s*$/i.test(rawValue),
+      };
+    });
+}
+
+describe('App challenge notice wrapping contract', () => {
+  it('fits the invalid-challenge notice inside the narrow shell', () => {
+    const bodies = ruleBodies('.challenge-notice');
+
+    expect(
+      bodies.length,
+      'app.css must keep the `.challenge-notice` rule',
+    ).toBeGreaterThan(0);
+
+    // Resolve the value CSS would actually apply: a later `!important` wins,
+    // and a later normal declaration cannot override an earlier `!important`.
+    const finalValues = new Map<
+      string,
+      { value: string; important: boolean }
+    >();
+    for (const body of bodies) {
+      for (const { property, value, important } of declarations(body)) {
+        if (finalValues.get(property)?.important === true && !important) {
+          continue;
+        }
+        finalValues.set(property, { value, important });
+      }
+    }
+    const wrapping = [...finalValues].filter(([property, { value }]) =>
+      (WRAPPING_DECLARATIONS[property] ?? []).includes(value),
+    );
+    expect(
+      wrapping,
+      '`.challenge-notice` must end up with overflow-wrap: anywhere (or word-break: break-all)',
+    ).not.toHaveLength(0);
+
+    for (const body of bodies) {
+      for (const { property, value } of declarations(body)) {
+        expect(
+          `${property}: ${value}`,
+          'a nowrap/pre line would let the reason widen the page again',
+        ).not.toMatch(/^white-space:\s*(?:nowrap|pre)$/);
+        // A fixed numeric width or min-width would overflow the 320px shell;
+        // `min-width: 0` stays allowed as the flex-item escape hatch.
+        if (property === 'width' || property === 'min-width') {
+          expect(value, 'a fixed width would overflow narrow screens').not.toMatch(
+            /^-?(?:\d*\.)?\d+(?:px|rem|em)$/,
+          );
+        }
+      }
+    }
   });
 });
