@@ -171,12 +171,14 @@ function nextSeed(): number {
 }
 
 /**
- * Seed that actually opens this round.
+ * Seed that opens the mounted round.
  *
  * A challenge `start` wins over the debug `?seed=` value; inside the debug seam
  * an explicit seed pins the piece bag, and every other mount draws one random
- * uint32. The engine and the settlement link both use this exact value, so the
- * "发起挑战" link reopens the same piece sequence instead of an unrelated one.
+ * uint32. A restart is a new round and draws its own seed instead of reusing
+ * this one. The engine and the settlement link both use the current round's
+ * seed, so the "发起挑战" link reopens the same piece sequence instead of an
+ * unrelated one.
  */
 function openingSeed(start?: GameStart): number {
   if (start) {
@@ -222,11 +224,13 @@ export async function mountTetris(
   const nextElement = query<HTMLElement>(root, '[data-testid="next"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
 
-  // Seed once per mount and reuse the value for both the engine and the
-  // settlement link. Debug board/piece options still apply. Tetris has no
-  // difficulty tier, so `start.config` is carried by the route contract
-  // without retuning the game.
-  const roundSeed = openingSeed(start);
+  // Seed of the round currently on screen: the mount seed until the player
+  // restarts, then the fresh seed drawn for each restarted round. The engine
+  // is built (and restarted) from this value and the settlement link reads it
+  // live, so both always describe the round the player is looking at. Debug
+  // board/piece options still apply. Tetris has no difficulty tier, so
+  // `start.config` is carried by the route contract without retuning the game.
+  let roundSeed = openingSeed(start);
   const engine = new TetrisEngine({
     rng: createSeededRng(roundSeed),
     ...debugEngineOptions(),
@@ -314,9 +318,10 @@ export async function mountTetris(
    * the first `gameover` sync, so later syncs of the same round cannot change
    * the label or append a second button, link or record.
    *
-   * The challenge link is encoded from this round's own card plus the seed and
-   * start configuration recorded at mount; a friend's card, when the round came
-   * from a challenge link, adds the comparison block.
+   * The challenge link is encoded from this round's own card plus the current
+   * round's seed and start configuration, so a later round never keeps the
+   * previous one's link; a friend's card, when the round came from a challenge
+   * link, adds the comparison block.
    */
   function ensureSettlementActions(): void {
     if (saveAction !== null) {
@@ -445,7 +450,11 @@ export async function mountTetris(
     // Clear before the restart so a round that ends immediately (a test board
     // that is already full) still gets a fresh settlement time and summary.
     clearSettlementActions();
-    engine.restart();
+    // Every restart is a new round: draw a fresh uint32 seed and rebuild the
+    // engine RNG from it, so the settlement link reproduces the pieces this
+    // restart actually deals instead of continuing the previous RNG stream.
+    roundSeed = nextSeed();
+    engine.restart(roundSeed);
     startRun();
   }
 
