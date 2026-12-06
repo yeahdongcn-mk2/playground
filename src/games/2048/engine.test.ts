@@ -642,6 +642,17 @@ describe('restart', () => {
     expect(tileValues(engine.board)).toHaveLength(2);
   });
 
+  it('treats seed 0 as a valid seed instead of continuing the current RNG', () => {
+    const engine = makeEngine();
+    engine.restart(2024);
+
+    engine.restart(0);
+
+    // 0 is a valid uint32. An `if (seed)` guard would skip the reseed and keep
+    // drawing from the 2024 sequence instead of matching a fresh seed-0 engine.
+    expect(engine.state).toEqual(new Game2048Engine({ rng: createSeededRng(0) }).state);
+  });
+
   it('opens a different board for a different seed', () => {
     const engine = makeEngine();
 

@@ -287,12 +287,15 @@ export class Game2048Engine {
   }
 
   /**
-   * Reset score and tiles. A custom initialBoard is restored as given.
+   * Reset score and tiles. A custom `initialBoard` is restored as given.
    *
-   * Passing `seed` first replaces the RNG with `createSeededRng(seed)`, so the
-   * opening board is exactly the one a new engine created with that seed would
-   * draw. Omitting `seed` keeps the current RNG and therefore continues its
-   * sequence, matching the original restart behaviour.
+   * Passing `seed` first replaces the RNG with `createSeededRng(seed)`, so with
+   * the same constructor options the opening board is exactly the one a new
+   * engine created with that seed would draw. A custom `initialBoard` still
+   * wins because `reset()` restores it verbatim without drawing; differing
+   * `initialTiles` or `fourChance` also change the opening. Omitting `seed`
+   * keeps the current RNG and therefore continues its sequence, matching the
+   * original restart behaviour.
    */
   restart(seed?: number): void {
     if (seed !== undefined) {
