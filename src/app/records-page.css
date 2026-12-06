@@ -1,0 +1,237 @@
+/* ---------- records page (#/records) ---------- */
+
+/*
+ * Lazy page styles: this file is imported by `records-page.ts`, so it only
+ * reaches the browser with the records chunk. The page must never introduce a
+ * horizontal scrollbar, including at 320 x 640, so every grid child keeps
+ * `min-width: 0` and long stored text is allowed to wrap anywhere.
+ */
+
+.view--records {
+  padding-block: clamp(18px, 5vw, 52px) 8px;
+}
+
+.records-page {
+  display: grid;
+  gap: clamp(14px, 2.4vw, 22px);
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.records-page__header {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.records-page h1 {
+  margin: 0;
+  max-width: 100%;
+  font-size: clamp(1.7rem, 6vw, 2.6rem);
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.records-page__intro {
+  max-width: 100%;
+  color: var(--muted);
+  font-size: clamp(0.95rem, 2.6vw, 1.05rem);
+  overflow-wrap: anywhere;
+}
+
+.records-page__body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.records-page__list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.records-page__item {
+  min-width: 0;
+}
+
+.records-page__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(12px, 3vw, 18px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(11, 18, 32, 0.72);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+a.records-page__entry:hover {
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.07);
+  color: var(--text);
+}
+
+.records-page__entry-content {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.records-page__entry-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.records-page__title {
+  min-width: 0;
+  color: var(--text);
+  font-size: clamp(1rem, 3vw, 1.12rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.records-page__result {
+  flex: 0 0 auto;
+  padding: 1px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.records-page__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.records-page__number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.records-page__number strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.records-page__number-label {
+  color: var(--dim);
+  font-size: 0.76rem;
+}
+
+.records-page__time {
+  min-width: 0;
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.records-page__open {
+  justify-self: end;
+  color: var(--cyan-bright);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.records-page__entry--unavailable {
+  border-style: dashed;
+  background: rgba(11, 18, 32, 0.45);
+  cursor: default;
+}
+
+.records-page__unavailable {
+  min-width: 0;
+  color: var(--dim);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.records-page__home-inline {
+  color: var(--cyan-bright);
+  text-decoration: underline;
+}
+
+.records-page__empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: rgba(11, 18, 32, 0.5);
+}
+
+.records-page__empty-title {
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.records-page__empty-text {
+  max-width: 46ch;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.records-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.records-page__actions .button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 560px) {
+  .records-page__entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .records-page__open {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .records-page__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .records-page__actions .button {
+    width: 100%;
+  }
+
+  .records-page__time {
+    font-size: 0.76rem;
+  }
+}
