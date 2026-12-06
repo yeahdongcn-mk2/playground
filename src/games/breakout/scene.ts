@@ -27,7 +27,11 @@ export class BreakoutScene extends Phaser.Scene {
   private readonly reduceMotion: boolean;
 
   private layer!: Phaser.GameObjects.Graphics;
+  /** True only once the first rendered frame has delivered the ready callback. */
   private readyFired = false;
+  /** True between create() and that frame, so a restart cannot queue it twice. */
+  private readyPending = false;
+  private stopped = false;
   private fixedSteps: number | null = null;
 
   constructor(
@@ -42,6 +46,7 @@ export class BreakoutScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.stopped = false;
     this.layer = this.add.graphics();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
@@ -49,11 +54,22 @@ export class BreakoutScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, this.handleShutdown, this);
     this.draw(this.engine.state);
 
-    if (!this.readyFired) {
-      this.readyFired = true;
-      this.callbacks.onReady?.();
+    // Drawing only queues Graphics commands; wait for the renderer to finish the
+    // first frame so onReady means "the canvas has pixels", not "draw called".
+    if (!this.readyFired && !this.readyPending) {
+      this.readyPending = true;
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, this.handleReady);
     }
   }
+
+  private readonly handleReady = (): void => {
+    this.readyPending = false;
+    if (this.stopped || this.readyFired) {
+      return;
+    }
+    this.readyFired = true;
+    this.callbacks.onReady?.();
+  };
 
   /**
    * Debug/capture seam. The next update advances exactly `steps` fixed
@@ -101,6 +117,9 @@ export class BreakoutScene extends Phaser.Scene {
   };
 
   private readonly handleShutdown = (): void => {
+    this.stopped = true;
+    this.readyPending = false;
+    this.game.events.off(Phaser.Core.Events.POST_RENDER, this.handleReady);
     this.scale?.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
   };
 
