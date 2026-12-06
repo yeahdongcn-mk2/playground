@@ -18,12 +18,12 @@ export const zhenShaGame: GameModule = {
     accent: '#f6c453',
     controls: ['轻点：格挡', '长按：蓄势', '松手：棍击'],
   },
-  async mount(root, services, signal) {
+  async mount(root, services, signal, start) {
     throwIfAborted(signal);
     // Only the metadata lives in the shell bundle; the canvas view, its CSS and
-    // the rules engine load when this game is opened.
+    // the rules engine load on entry. A validated challenge start passes through.
     const { mountZhenSha } = await import('./zhen-sha-view');
     throwIfAborted(signal);
-    return mountZhenSha(root, services, signal);
+    return mountZhenSha(root, services, signal, start);
   },
 };

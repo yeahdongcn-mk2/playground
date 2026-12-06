@@ -1,6 +1,6 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
-import type { GameHandle, GameServices } from '../../core/game';
+import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { formatReportTimeLabel } from '../../share/report-time';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
@@ -255,11 +255,11 @@ export interface ZhenShaDebugApiWithSettlement extends ZhenShaDebugApi {
   readonly getState: () => ZhenShaDebugStateWithSettlement;
 }
 
-/** Mount the minimal playable Zhen Sha duel: canvas scene plus pointer gestures. */
+/** Mount the playable Zhen Sha duel; a validated challenge start carries its seed and config unchanged. */
 export function mountZhenSha(
   root: HTMLElement,
   services: GameServices,
-  mountSignal: AbortSignal,
+  mountSignal: AbortSignal, start?: GameStart,
 ): GameHandle {
   if (mountSignal.aborted) {
     throw abortError();
@@ -790,7 +790,7 @@ export function mountZhenSha(
       gameId: 'zhen-sha',
       getState: (): ZhenShaDebugStateWithSettlement => ({
         ...engine.snapshot(),
-        seed: debugOptions.seed,
+        seed: start?.seed ?? debugOptions.seed,
         settlement,
       }),
       input: (action, atStep) => {
