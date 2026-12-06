@@ -1,6 +1,7 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type {
   Cell,
   Direction,
@@ -33,7 +34,6 @@ import {
   queryAll,
   waitForReady,
 } from '../view-runtime';
-import type { ChallengeStartConfig } from '../../share/challenge-link';
 import './snake.css';
 
 const HIGH_SCORE_KEY = 'snake.highscore';

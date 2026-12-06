@@ -427,6 +427,27 @@ describe('tetris challenge settlement', () => {
       view.root.querySelector('[data-testid="challenge-button"]')?.textContent,
     ).toBe('发起挑战');
     expect(saveButtons(view.root)).toHaveLength(1);
+    // An ordinary opening has no friend card, so no comparison block.
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare"]'),
+    ).toBeNull();
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
+  });
+
+  it('prefers the challenge start seed over the debug seed', async () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+    };
+    const view = await mountView(
+      `${fullBoardHash()}&seed=7`,
+      new MemoryStore(),
+      start,
+    );
+
+    expect(decodeSettlementAction(view.root).seed).toBe(start.seed);
   });
 
   it('renders the friend comparison block for a weaker challenge card', async () => {

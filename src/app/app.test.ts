@@ -105,18 +105,20 @@ interface FakeMountCall {
  * mount argument, which is the observation point for the challenge wiring; the
  * mocked registry is removed before this helper returns.
  *
- * `gameId` is the fake game's meta id and the only id the mocked registry
- * resolves, so a case can open a route other than snake and prove the challenge
- * is bound to the game the route found rather than to a hard-coded id.
+ * `gameId` is the fake game's meta id; `extraGameIds` adds more fake games so
+ * a case can switch between two game routes. A case can open a route other than
+ * snake and prove the challenge is bound to the game the route found rather
+ * than to a hard-coded id.
  */
 async function startWithFakeGame(
   hash: string,
   gameId = 'snake',
+  extraGameIds: readonly string[] = [],
 ): Promise<{ root: HTMLElement; calls: FakeMountCall[] }> {
   const calls: FakeMountCall[] = [];
-  const fakeGame: GameModule = {
+  const fakeGames: GameModule[] = [gameId, ...extraGameIds].map((id) => ({
     meta: {
-      id: gameId,
+      id,
       title: '挑战接线测试假游戏',
       englishTitle: 'Challenge Wiring Fixture',
       description: '挑战接线测试用假游戏',
@@ -129,12 +131,13 @@ async function startWithFakeGame(
       calls.push({ start });
       return { destroy: () => undefined };
     },
-  };
+  }));
+  const registry = new Map(fakeGames.map((game) => [game.meta.id, game]));
 
   vi.resetModules();
   vi.doMock('../games/registry', () => ({
-    games: [fakeGame],
-    findGame: (id: string) => (id === fakeGame.meta.id ? fakeGame : undefined),
+    games: fakeGames,
+    findGame: (id: string) => registry.get(id),
   }));
 
   try {
@@ -393,6 +396,27 @@ describe('App challenge game route', () => {
     );
   });
 
+  it('shows the unsupported-game notice on a non-challenge game route', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'snake',
+      seed: 7,
+      config: { difficulty: 'hard' },
+      card: REPORT_CARD,
+    });
+
+    const { root, calls } = await startWithFakeGame(
+      `#/games/blank?challenge=${code}`,
+      'blank',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    const notice = challengeNotice(root);
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.textContent).toContain('挑战链接不可用');
+    expect(notice?.textContent).toContain('这款游戏不支持挑战链接');
+  });
+
   it('binds the challenge parse to the game the route resolved to', async () => {
     const code = encodeChallengeLink({
       gameId: 'tetris',
@@ -450,6 +474,29 @@ describe('App challenge game route', () => {
       expect(root.querySelector('#view #hero-title')).not.toBeNull();
     });
     expect(challengeNotice(root)).toBeNull();
+  });
+
+  it('clears the invalid notice when switching between two games', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'tetris',
+      seed: 11,
+      config: { difficulty: 'hard' },
+      card: OLDER_REPORT_CARD,
+    });
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?challenge=${code}`,
+      'snake',
+      ['tetris'],
+    );
+    expect(challengeNotice(root)).not.toBeNull();
+
+    navigate('#/games/tetris');
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(2);
+    });
+    expect(root.dataset.route).toBe('game');
+    expect(challengeNotice(root)).toBeNull();
+    expect(calls[1]?.start).toBeUndefined();
   });
 
   it('re-parses the hash on navigation instead of caching the first start', async () => {

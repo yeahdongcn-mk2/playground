@@ -638,6 +638,13 @@ describe('snake challenge settlement', () => {
       root.querySelector('[data-testid="challenge-button"]')?.textContent,
     ).toBe('发起挑战');
     expect(saveButtons(root)).toHaveLength(1);
+    // An ordinary opening has no friend card, so no comparison block.
+    expect(
+      root.querySelector('[data-testid="challenge-compare"]'),
+    ).toBeNull();
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).toBeNull();
   });
 
   it('renders the friend comparison block for a weaker challenge card', async () => {
@@ -647,7 +654,8 @@ describe('snake challenge settlement', () => {
       challenge: { card: FRIEND_CARD },
     };
     const { root, scene } = await mount(
-      '#/games/snake?debug=1&food=11,10',
+      // The challenge start must win over this debug seed.
+      '#/games/snake?debug=1&food=11,10&seed=7',
       start,
     );
 

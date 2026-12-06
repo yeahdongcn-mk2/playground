@@ -1,6 +1,7 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
   createSeededRng,
   DEFAULT_TETRIS_CONFIG,
@@ -14,7 +15,6 @@ import {
   type TetrisSnapshot,
   type TetrisStatus,
 } from './engine';
-import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
