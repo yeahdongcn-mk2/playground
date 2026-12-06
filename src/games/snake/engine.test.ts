@@ -332,10 +332,24 @@ describe('SnakeEngine', () => {
     engine.restart(seed);
 
     const fresh = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(seed) });
+    expect(engine.state).toEqual(fresh.state);
     expect(engine.state.status).toBe('ready');
-    expect(engine.state.food).toEqual(fresh.state.food);
-    expect(engine.state.snake).toEqual(fresh.state.snake);
-    expect(engine.state.direction).toBe(fresh.state.direction);
+  });
+
+  it('treats seed 0 as a valid seed instead of continuing the current RNG', () => {
+    const engine = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(2024) });
+    engine.start();
+    engine.step();
+
+    engine.restart(0);
+
+    // 0 is a valid uint32. An `if (seed)` guard would skip the reseed and keep
+    // drawing from the 2024 sequence instead of matching a fresh seed-0 engine.
+    const fresh = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(0) });
+    expect(engine.state).toEqual(fresh.state);
+    expect(engine.state.food).not.toEqual(
+      new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(2024) }).state.food,
+    );
   });
 
   it('restart(seed) switches to the new seed while restart() keeps the old RNG', () => {
