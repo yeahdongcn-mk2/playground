@@ -9,6 +9,7 @@ import {
 } from '../report-save-action';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
+import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
 import {
   createSeededRng,
@@ -129,37 +130,6 @@ interface Game2048DebugWindow {
 
 function debugWindow(): Game2048DebugWindow {
   return window as unknown as Game2048DebugWindow;
-}
-
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
-
-function blurActiveElement(): void {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement) {
-    active.blur();
-  }
-}
-
-function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(abortError());
-  }
-  return new Promise((resolve, reject) => {
-    const onAbort = (): void => reject(abortError());
-    signal.addEventListener('abort', onAbort, { once: true });
-    ready.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
 }
 
 function nextSeed(): number {

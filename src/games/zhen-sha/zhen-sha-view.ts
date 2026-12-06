@@ -43,6 +43,7 @@ import {
   formatSettlementElapsed,
   type ZhenShaSettlement,
 } from './settlement';
+import { abortError } from '../view-runtime';
 import './zhen-sha.css';
 
 /** Hold this long without lifting to turn the tap into a charged strike. */
@@ -178,10 +179,6 @@ data-testid="restart-button">重开</button>
 </aside>
 </div>
 </section>`;
-
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
 
 /**
  * Debug seam: only an explicit `?debug=1` after the hash route enables it.

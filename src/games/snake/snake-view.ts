@@ -23,19 +23,13 @@ import {
 } from '../report-save-action';
 import { recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
+import {
+  abortError,
+  blurActiveElement,
+  queryAll,
+  waitForReady,
+} from '../view-runtime';
 import './snake.css';
-
-/** Local equivalents of the small DOM helpers this view needs. */
-function queryAll<T extends Element>(root: ParentNode, selector: string): T[] {
-  return Array.from(root.querySelectorAll<T>(selector));
-}
-
-function blurActiveElement(): void {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement) {
-    active.blur();
-  }
-}
 
 const HIGH_SCORE_KEY = 'snake.highscore';
 const READY_TIMEOUT_MS = 12_000;
@@ -136,30 +130,6 @@ const VIEW_HTML = `
     </div>
   </section>
 `;
-
-function abortError(): DOMException {
-  return new DOMException('Game mount aborted', 'AbortError');
-}
-
-function waitForReady(ready: Promise<void>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(abortError());
-  }
-  return new Promise((resolve, reject) => {
-    const onAbort = (): void => reject(abortError());
-    signal.addEventListener('abort', onAbort, { once: true });
-    ready.then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
-}
 
 export async function mountSnake(
   root: HTMLElement,
