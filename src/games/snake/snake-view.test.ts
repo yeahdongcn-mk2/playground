@@ -11,7 +11,12 @@ import {
   createReportHistory,
   type ReportHistoryEntry,
 } from '../../share/report-history';
-import type { SnakeEngine, SnakeSnapshot, StepResult } from './engine';
+import {
+  createSeededRng,
+  SnakeEngine,
+  type SnakeSnapshot,
+  type StepResult,
+} from './engine';
 import type { SnakeSceneCallbacks } from './scene';
 import { formatReportTimeLabel } from '../report-save-action';
 import { mountSnake } from './snake-view';
@@ -734,6 +739,25 @@ describe('snake challenge settlement', () => {
 
     expect(action?.isConnected).toBe(false);
     expect(challengeActions(root)).toHaveLength(0);
+  });
+});
+
+describe('snake challenge start seed', () => {
+  it('drives the engine RNG from the seed in the challenge start', async () => {
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+    };
+    // No debug food: the opening fruit and every redraw come from the engine
+    // RNG, so comparing several successive draws makes an unrelated seed
+    // effectively impossible to pass by coincidence.
+    const { scene } = await mount('#/games/snake?debug=1&seed=7', start);
+    const reference = new SnakeEngine({ rng: createSeededRng(start.seed) });
+    for (let draw = 0; draw < 3; draw += 1) {
+      expect(scene.engine.state).toEqual(reference.state);
+      scene.engine.restart();
+      reference.restart();
+    }
   });
 });
 
