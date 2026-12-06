@@ -150,10 +150,17 @@ describe('breakout challenge start', () => {
       undefined,
       '#/games/breakout?debug=1&seed=1',
     );
-    const startOpening = await mountFresh({ seed: 7, config: { difficulty: 'easy' } });
+
+    const start: GameStart = { seed: 7, config: { difficulty: 'easy' } };
+    const debugStartOpening = await mountFresh(
+      start,
+      '#/games/breakout?debug=1&seed=1',
+    );
+    const plainStartOpening = await mountFresh(start);
 
     expect(debugOpening.after.ball.vx).toBeGreaterThan(0);
-    expect(startOpening.after.ball.vx).toBeLessThan(0);
+    expect(debugStartOpening).toEqual(plainStartOpening);
+    expect(debugStartOpening.after.ball.vx).toBeLessThan(0);
   });
 
   it('keeps the default random source when no start is given', async () => {
