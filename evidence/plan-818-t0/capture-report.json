@@ -4,7 +4,7 @@
   "previewPort": 4210,
   "beforePort": 4211,
   "baselineCommit": "a3817a69a299217fa4471ecad0a128c9cf9565ef",
-  "afterCommit": "cf7c221bce8f661de7ed20fa7cc65c999bc0c17d",
+  "afterCommit": "22570e3bbe8cd70f3b1423fe566b9e40526b4448",
   "gameId": "minesweeper",
   "board": {
     "rows": 9,
@@ -54,12 +54,12 @@
       "phase": "before",
       "viewport": "1440x1000",
       "deviceScaleFactor": 1,
-      "url": "http://127.0.0.1:4211/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "url": "http://127.0.0.1:4211/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNTowNiIsImFjY2VudCI6IiNmNDcyYjYifX0",
       "png": {
         "width": 1440,
         "height": 1000
       },
-      "sha256": "1637e61addd4c685e9ac68df411001fc1846a9e206300b44222723ad88cda79c",
+      "sha256": "b0b904368f15c39582ae5cb885ecefaa32b76f1ad8a3e84ce385ba3bf66755cc",
       "state": {
         "title": "扫雷 · Playground Arcade",
         "status": "胜利",
@@ -127,7 +127,7 @@
       "phase": "before",
       "viewport": "320x640",
       "deviceScaleFactor": 1,
-      "url": "http://127.0.0.1:4211/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "url": "http://127.0.0.1:4211/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNTowNiIsImFjY2VudCI6IiNmNDcyYjYifX0",
       "png": {
         "width": 320,
         "height": 640
@@ -200,12 +200,12 @@
       "phase": "after",
       "viewport": "1440x1000",
       "deviceScaleFactor": 1,
-      "url": "http://127.0.0.1:4210/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "url": "http://127.0.0.1:4210/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNTowNiIsImFjY2VudCI6IiNmNDcyYjYifX0",
       "png": {
         "width": 1440,
         "height": 1000
       },
-      "sha256": "cc08b9e50e33dff8779ba8a0ee9a96d065c32e2843e7e0cc0812ef1410dca4d8",
+      "sha256": "86dcc42b375336414da2f37b6de171f455373e338dea45be8210f0a848073545",
       "state": {
         "title": "扫雷 · Playground Arcade",
         "status": "胜利",
@@ -273,12 +273,12 @@
       "phase": "after",
       "viewport": "320x640",
       "deviceScaleFactor": 1,
-      "url": "http://127.0.0.1:4210/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "url": "http://127.0.0.1:4210/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNTowNiIsImFjY2VudCI6IiNmNDcyYjYifX0",
       "png": {
         "width": 320,
         "height": 640
       },
-      "sha256": "714cf6f8f6e31650535d2129f85dfa6c518ba05339da1a29434e5750ca677b36",
+      "sha256": "bbb0ddf73987d38dfcc29f8b4a96fd7ac857bb16db27a2375e85f507ed369bcc",
       "state": {
         "title": "扫雷 · Playground Arcade",
         "status": "胜利",

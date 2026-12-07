@@ -6,7 +6,7 @@
 
 - 游戏与局面：扫雷默认 9 × 9 / 10 雷 / `firstClickSafe`，seed `1`，首击 `(8, 8)`。debug 固定雷区让挑战者这一局立即胜利；挑战链接记录 `{ difficulty: "easy" }` 与 seed `1`，重放页按同一 seed 和首击重新布雷，再翻开全部安全格获胜。
 - Before：基线 `a3817a69`（本修复前的提交）构建的 `.plan/plan-818-t0-before`。结算 overlay 仍是舞台内 `position: absolute`。
-- After：本分支提交 `cf7c221b` 的当前树（后续只有测试辅助函数与体积记账提交，构建产物不变）。终局 overlay 为 `position: fixed`、覆盖视口、可纵向滚动，窄屏下压缩卡片内边距和动作间距。
+- After：本分支提交 `22570e3b` 的当前树（评审修复提交；终局渲染与 `cf7c221b` 相同，评审修复只给选择器加终局限定与 `:not([hidden])`，之后提交删除本目录）。终局 overlay 为 `position: fixed`、覆盖视口、可纵向滚动，窄屏下压缩卡片内边距和动作间距。
 - 两版流程完全相同：打开 debug 局面 → 胜利 → 点「发起挑战」→ 从只读链接字段读出真实挑战链接 → 在新 page/context 打开 → 重放获胜 → 截图。区别只有被测试的 CSS。
 - 截图条件：容器内真实 Chromium headless；`1440×1000` 与 `320×640` 两个视口，均 DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`；`goto` 等 `networkidle`，等 `document.fonts.ready`，结算可见后再等 300 ms；四张图都不滚动页面（`scrollY = 0`）。
 
@@ -14,10 +14,10 @@
 
 | 文件 | 版本 | 场景 | CSS 视口 / PNG 尺寸 | DPR | sha256 |
 | --- | --- | --- | --- | --- | --- |
-| `before-1440x1000.png` | Before | 9×9 挑战结算 + 比较块 | 1440×1000 / 1440×1000 | 1 | `1637e61addd4c685e9ac68df411001fc1846a9e206300b44222723ad88cda79c` |
-| `after-1440x1000.png` | After | 9×9 挑战结算 + 比较块 | 1440×1000 / 1440×1000 | 1 | `cc08b9e50e33dff8779ba8a0ee9a96d065c32e2843e7e0cc0812ef1410dca4d8` |
+| `before-1440x1000.png` | Before | 9×9 挑战结算 + 比较块 | 1440×1000 / 1440×1000 | 1 | `b0b904368f15c39582ae5cb885ecefaa32b76f1ad8a3e84ce385ba3bf66755cc` |
+| `after-1440x1000.png` | After | 9×9 挑战结算 + 比较块 | 1440×1000 / 1440×1000 | 1 | `86dcc42b375336414da2f37b6de171f455373e338dea45be8210f0a848073545` |
 | `before-320x640.png` | Before | 9×9 挑战结算 + 比较块 | 320×640 / 320×640 | 1 | `50704f868edeab6f5c13ae85867e6b3a169083a12fc0334a0313f0c32a486747` |
-| `after-320x640.png` | After | 9×9 挑战结算 + 比较块 | 320×640 / 320×640 | 1 | `714cf6f8f6e31650535d2129f85dfa6c518ba05339da1a29434e5750ca677b36` |
+| `after-320x640.png` | After | 9×9 挑战结算 + 比较块 | 320×640 / 320×640 | 1 | `bbb0ddf73987d38dfcc29f8b4a96fd7ac857bb16db27a2375e85f507ed369bcc` |
 
 ![Before 320×640：结算卡越出舞台，比较块落在首屏之外](before-320x640.png)
 
@@ -43,7 +43,7 @@ mkdir -p .plan/plan-818-t0-before
 git archive a3817a69 | tar -x -C .plan/plan-818-t0-before
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-818-t0/capture.mjs \
-  --after-commit cf7c221bce8f661de7ed20fa7cc65c999bc0c17d
+  --after-commit 22570e3bbe8cd70f3b1423fe566b9e40526b4448
 ```
 
 脚本在容器内用 Vite 分别构建 `.plan/plan-818-t0-before` 与当前树，在 4210 / 4211 端口 preview；只有四张图与全部断言都通过后，才会把 `.tmp` 文件重命名为正式 PNG，因此失败运行不会覆盖已提交证据。容器没有 git 时 `--after-commit` 必需；不在容器里运行时 `CAPTURE_IMAGE_DIGEST` 会记为 `host`，哈希不同。
