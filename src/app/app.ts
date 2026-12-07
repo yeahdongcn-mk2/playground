@@ -11,6 +11,7 @@ import {
   type DailyRouteInvalidReason,
 } from '../games/daily-start';
 import { findGame, games } from '../games/registry';
+import { formatDailyDateKey } from '../share/daily';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -99,8 +100,8 @@ const SHELL_HTML = `
 /** Options for {@link App}; tests inject the page reload seam. */
 export interface AppOptions {
   /**
-   * Reload the whole document after a lazy chunk fails (report page or online
-   * room).
+   * Reload the whole document after a lazy chunk fails (report, records,
+   * daily page or online room).
    *
    * A failed dynamic `import()` stays cached in the module map, so re-running
    * the route cannot recover from a transient chunk failure. The default
@@ -108,6 +109,13 @@ export interface AppOptions {
    * because jsdom's `location.reload` is not spyable.
    */
   readonly reload?: () => void;
+
+  /**
+   * Clock seam for date-derived routes. The daily page renders the local
+   * `YYYY-MM-DD` "today" taken from this instant, so a test can pin the
+   * rotation day without touching the global clock.
+   */
+  readonly now?: () => Date;
 }
 
 export class App {
@@ -117,6 +125,7 @@ export class App {
   private readonly playHistory: PlayHistory;
   private readonly reduceMotion: boolean;
   private readonly reload: () => void;
+  private readonly now: () => Date;
   private readonly view: HTMLElement;
   private readonly soundButton: HTMLButtonElement;
   private readonly loadOnlineRoom: OnlineRoomModuleLoader;
@@ -129,6 +138,7 @@ export class App {
   constructor(root: HTMLElement, options: AppOptions = {}) {
     this.root = root;
     this.reload = options.reload ?? (() => window.location.reload());
+    this.now = options.now ?? (() => new Date());
     this.audio = new AudioService(this.storage);
     this.playHistory = new PlayHistory(this.storage);
     this.reduceMotion = prefersReducedMotion();
@@ -271,7 +281,11 @@ export class App {
 
     if (route.kind === 'home') {
       this.view.className = 'view';
-      this.view.innerHTML = renderHub(games, this.playHistory);
+      this.view.innerHTML = renderHub(
+        games,
+        this.playHistory,
+        this.now().getTime(),
+      );
       document.title = 'Playground Arcade · 共享游戏框架与六款游戏';
       this.bindHubActions();
       return;
@@ -283,11 +297,61 @@ export class App {
     }
 
     if (route.kind === 'daily') {
-      // The daily page and its lazy chunk are wired by #835 t4. Until then
-      // keep the same not-found page so the shell never falls through to the
-      // game branch for a route without a game id; t4 replaces this temporary
-      // branch with the real lazy daily page.
-      this.renderRouteError('没有找到这个页面', '路由 #/daily 不存在。', false);
+      // Mirror the report / records dispatch: paint the lazy page's loading
+      // state before awaiting the chunk, reload the document when the chunk
+      // itself fails (a failed dynamic import stays cached), and keep an
+      // in-place retry for a render failure so a deterministic bug cannot
+      // reload-loop. Every continuation re-checks the render token so a late
+      // import cannot overwrite a newer route.
+      this.view.className = 'view view--daily';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderDailyLoading();
+
+      let dailyModule: typeof import('./daily-page') | null = null;
+      try {
+        dailyModule = await import('./daily-page');
+      } catch (error) {
+        if (token === this.renderToken) {
+          console.error('Failed to load the daily page', error);
+          this.root.dataset.route = 'daily';
+          this.renderRouteError(
+            '每日一局加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        }
+        return;
+      }
+
+      if (dailyModule === null || token !== this.renderToken) {
+        return;
+      }
+
+      try {
+        const dateKey = formatDailyDateKey(this.now());
+        const page = dailyModule.renderDailyPage({
+          // An unusable clock still renders the page's own Chinese invalid-date
+          // state instead of throwing from the shell.
+          today: typeof dateKey === 'string' ? dateKey : '',
+          storage: this.storage,
+        });
+        this.view.className = 'view view--daily';
+        this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
+        document.title = `${page.title} · Playground Arcade`;
+      } catch (error) {
+        // A render-time failure is not a cached chunk failure: retry in place.
+        if (token === this.renderToken) {
+          console.error('Failed to render the daily page', error);
+          this.root.dataset.route = 'daily';
+          this.renderRouteError(
+            '每日一局加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+      }
       return;
     }
 
@@ -657,7 +721,17 @@ function renderRecordsLoading(): string {
   return renderLoadingStatus('正在加载战绩册…');
 }
 
-/** One Chinese status region shared by the game, report and records loading states. */
+/**
+ * Loading placeholder for the lazily imported daily page.
+ *
+ * The copy is static, so no route input can reach the status region before
+ * the page resolves today's rotation from the injected clock.
+ */
+function renderDailyLoading(): string {
+  return renderLoadingStatus('正在加载每日一局…');
+}
+
+/** One Chinese status region shared by the game, report, records and daily loading states. */
 function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">

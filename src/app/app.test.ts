@@ -25,6 +25,13 @@ const recordsModuleGate = vi.hoisted(() => ({
   resolved: 0,
 }));
 
+// The daily route is the third lazy page and reuses the same gated-import
+// technique for its loading, failure and race cases.
+const dailyModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+  resolved: 0,
+}));
+
 const TIME_LABEL = '2026-12-03 21:25';
 const REPORT_CARD: ReportCard = {
   gameId: 'snake',
@@ -47,6 +54,34 @@ const REPORT_HASH = `#/report/snake/${encodeReportLink(REPORT_CARD)}`;
 const REPORT_HISTORY_KEY = 'playground:v1:report.history';
 /** Unrelated stored state that clearing the records page must leave alone. */
 const UNRELATED_STORAGE_KEY = 'playground:v1:snake.lastPlayed';
+
+/** Local noon on the pinned daily date, so no timezone can move the date key. */
+function dailyNoon(): Date {
+  return new Date(2026, 11, 8, 12, 0, 0);
+}
+/** 2026-12-08 rotates to zhen-sha in share/daily. */
+const DAILY_TODAY = '2026-12-08';
+const DAILY_RECORD_KEY = 'playground:v1:daily.history';
+const DAILY_CARD: ReportCard = {
+  gameId: 'zhen-sha',
+  gameTitle: '镇煞',
+  result: 'won',
+  primaryNumber: 36,
+  secondaryNumbers: [3, 12],
+  timeLabel: '2026-12-08 12:00',
+  accent: '#f0abfc',
+};
+
+/** Seed one valid check-in for {@link DAILY_TODAY}. */
+function seedDailyRecord(): void {
+  window.localStorage.setItem(
+    DAILY_RECORD_KEY,
+    JSON.stringify({
+      version: 1,
+      entries: [{ date: DAILY_TODAY, game: 'zhen-sha', card: DAILY_CARD }],
+    }),
+  );
+}
 
 /** Seed two valid records; the page must sort the newer one first. */
 function seedReportHistory(): void {
@@ -195,6 +230,16 @@ async function waitForReportTitle(
 async function waitForRecordsTitle(
   root: HTMLElement,
   title = '战绩册',
+): Promise<void> {
+  await vi.waitFor(() => {
+    expect(routeTitle(root)).toBe(title);
+  });
+}
+
+/** Let the lazily imported daily page finish its first render. */
+async function waitForDailyTitle(
+  root: HTMLElement,
+  title = '每日一局',
 ): Promise<void> {
   await vi.waitFor(() => {
     expect(routeTitle(root)).toBe(title);
@@ -742,15 +787,231 @@ describe('App daily game route', () => {
 });
 
 describe('App daily page route', () => {
-  it('dispatches #/daily to the placeholder until the page is wired', async () => {
-    const { root } = await startAt('#/daily');
+  it('shows the Chinese loading state while the daily chunk loads', async () => {
+    let release!: () => void;
+    dailyModuleGate.resolved = 0;
+    dailyModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./daily-page', async (importOriginal) => {
+      await dailyModuleGate.pending;
+      const actual = await importOriginal();
+      dailyModuleGate.resolved += 1;
+      return actual;
+    });
 
-    // The daily page is a follow-up subtask. Pin the temporary shell dispatch
-    // so adding the Route member is not an untested behavior change: the title
-    // below distinguishes this placeholder from the game branch's fallback.
+    try {
+      const { root } = await startAt('#/daily', { now: dailyNoon });
+      const view = root.querySelector<HTMLElement>('#view');
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载每日一局');
+      expect(root.dataset.route).toBe('daily');
+      expect(view?.className).toBe('view view--daily');
+      expect(view?.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('#view [data-testid="daily-page"]')).toBeNull();
+
+      release();
+      await waitForDailyTitle(root);
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+      expect(view?.hasAttribute('aria-busy')).toBe(false);
+      expect(root.querySelector('#view [data-testid="daily-page"]')).not.toBeNull();
+    } finally {
+      dailyModuleGate.pending = null;
+      vi.doUnmock('./daily-page');
+      vi.resetModules();
+    }
+  });
+
+  it('lazily dispatches #/daily and renders the unplayed state for the injected clock', async () => {
+    const { root } = await startAt('#/daily', { now: dailyNoon });
+    await waitForDailyTitle(root);
+
     expect(root.dataset.route).toBe('daily');
-    expect(routeTitle(root)).toBe('没有找到这个页面');
-    expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+    expect(document.title).toBe('每日一局 · Playground Arcade');
+    expect(root.querySelector('#view')?.className).toBe('view view--daily');
+    expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+    expect(root.querySelector('#view .route-loading')).toBeNull();
+    expect(root.querySelector('#view .game-mount')).toBeNull();
+
+    // The page owns exactly one h1 and resolves the game from share/daily.
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+    expect(root.querySelector('#view h1')?.textContent).toBe('每日一局');
+    const today = root.querySelector<HTMLElement>('#view [data-testid="daily-today"]');
+    expect(today?.getAttribute('data-game-id')).toBe('zhen-sha');
+    expect(today?.getAttribute('data-date')).toBe(DAILY_TODAY);
+    expect(root.querySelector('#view [data-testid="daily-unplayed"]')).not.toBeNull();
+
+    // The primary call to action lands on the canonical daily game URL.
+    const start = root.querySelector<HTMLAnchorElement>(
+      '#view [data-testid="daily-start"]',
+    );
+    expect(start?.getAttribute('href')).toBe(
+      `#/games/zhen-sha?daily=${DAILY_TODAY}`,
+    );
+    expect(
+      root.querySelector('#view [data-testid="daily-home"]')?.getAttribute('href'),
+    ).toBe('#/');
+  });
+
+  it('renders the played state with the saved result and streak', async () => {
+    seedDailyRecord();
+    const { root } = await startAt('#/daily', { now: dailyNoon });
+    await waitForDailyTitle(root);
+
+    expect(root.dataset.route).toBe('daily');
+    expect(document.title).toBe('每日一局 · Playground Arcade');
+    expect(root.querySelector('#view [data-testid="daily-played"]')).not.toBeNull();
+    expect(root.querySelector('#view [data-testid="daily-unplayed"]')).toBeNull();
+    expect(
+      root.querySelector('#view [data-testid="daily-result"]')?.textContent,
+    ).toBe('胜利');
+    expect(
+      root.querySelector('#view [data-testid="daily-streak"]')?.textContent,
+    ).toBe('连续 1 天');
+    expect(
+      root.querySelector('#view [data-testid="daily-today"]')?.getAttribute('data-game-id'),
+    ).toBe('zhen-sha');
+    // A re-challenge link is built from the same saved daily round.
+    expect(
+      root.querySelector('#view [data-testid="daily-challenge"]')?.getAttribute('href'),
+    ).toMatch(/^#\/games\/zhen-sha\?challenge=/);
+  });
+
+  it('reloads the page on a daily chunk failure and recovers once the chunk is available', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./daily-page', () => {
+      throw new Error('daily page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/daily', {
+        now: dailyNoon,
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForDailyTitle(root, '每日一局加载失败');
+
+      expect(root.dataset.route).toBe('daily');
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(root.querySelector('#view .game-mount')).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the daily page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A failed dynamic import stays cached, so retrying in place cannot
+      // recover: the action must reload the document instead.
+      expect(reloads).toBe(1);
+      expect(routeTitle(root)).toBe('每日一局加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./daily-page');
+      vi.resetModules();
+    }
+
+    // Simulate the reloaded document: the same deep link now loads the chunk.
+    const recovered = await startAt('#/daily', { now: dailyNoon });
+    await waitForDailyTitle(recovered.root);
+    expect(recovered.root.dataset.route).toBe('daily');
+    expect(
+      recovered.root.querySelector('#view [data-testid="daily-page"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for a daily render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./daily-page', () => ({
+      renderDailyPage: () => {
+        attempts += 1;
+        throw new Error('daily render failed');
+      },
+    }));
+
+    try {
+      const { root } = await startAt('#/daily', {
+        now: dailyNoon,
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForDailyTitle(root, '每日一局加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the daily page',
+        expect.any(Error),
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A render bug is not a cached chunk failure: retry must re-render in
+      // place, so a deterministic exception cannot turn into a reload loop.
+      await vi.waitFor(() => {
+        expect(attempts).toBe(2);
+      });
+      expect(reloads).toBe(0);
+      expect(routeTitle(root)).toBe('每日一局加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./daily-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not let a late daily import overwrite a newer route', async () => {
+    let release!: () => void;
+    dailyModuleGate.resolved = 0;
+    dailyModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./daily-page', async (importOriginal) => {
+      await dailyModuleGate.pending;
+      const actual = await importOriginal();
+      dailyModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/daily', { now: dailyNoon });
+
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      await vi.waitFor(
+        () => {
+          expect(dailyModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('一块画布');
+      expect(root.querySelector('#view [data-testid="daily-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      dailyModuleGate.pending = null;
+      vi.doUnmock('./daily-page');
+      vi.resetModules();
+    }
   });
 });
 
