@@ -1,7 +1,8 @@
 import { escapeHtml } from '../core/dom';
 import type { GameModule } from '../core/game';
+import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
-import { gameHref, onlineRoomHref, recordsHref } from './router';
+import { dailyHref, gameHref, onlineRoomHref, recordsHref } from './router';
 
 const GITHUB_URL = 'https://github.com/yeahdongcn-mk2/playground';
 
@@ -85,7 +86,7 @@ export function renderHub(
               ? ''
               : renderFeaturedCard(featureGame, playHistory, now)
           }
-          ${renderRecordsEntry()}
+          ${renderSecondaryEntries(games, now)}
         </div>
       </section>
 
@@ -208,15 +209,57 @@ function renderFeaturedCard(
 }
 
 /**
+ * The two secondary lobby entries under the featured card, kept in one grid
+ * row of the hero visual.
+ *
+ * `.button` is `display: inline-flex`, so one wrapper keeps the daily and
+ * records anchors side by side instead of letting them become two
+ * `.hero-visual` grid rows. At 320x640 that saves a second row (a 14px gap plus
+ * a 45.5px button): the featured card ends around y=550 and the pair ends
+ * around y=609, inside the first screen. The wrapper adds no CSS; the shared
+ * button styles still own the controls.
+ */
+function renderSecondaryEntries(games: readonly GameModule[], now: number): string {
+  return `<div>${renderDailyEntry(games, now)}
+            ${renderRecordsEntry()}</div>`;
+}
+
+/**
+ * Lobby entry to today's daily round (`#/daily`).
+ *
+ * `now` is the same injected clock `renderHub` already uses for "last played".
+ * `share/daily.ts` owns the local `YYYY-MM-DD` formatting and the six-game
+ * rotation, so the hub only resolves the title from the caller's `games`
+ * metadata and never keeps a second rotation table. An invalid instant or a
+ * daily game that is missing from the registry omits the entry instead of
+ * guessing.
+ */
+function renderDailyEntry(games: readonly GameModule[], now: number): string {
+  const dateKey = formatDailyDateKey(new Date(now));
+  if (typeof dateKey !== 'string') {
+    return '';
+  }
+  const plan = dailyPlanFor(dateKey);
+  if (!plan.ok) {
+    return '';
+  }
+  const game = games.find((candidate) => candidate.meta.id === plan.gameId);
+  if (game === undefined) {
+    return '';
+  }
+  return `<a class="button button--ghost hero-records-entry" href="${dailyHref()}"
+            data-testid="enter-daily">今日一局 <small>${escapeHtml(game.meta.title)}</small></a>`;
+}
+
+/**
  * Lobby entry to the local records page (`#/records`).
  *
- * At the `<=860px` breakpoint the hero visual is ordered above the hero copy,
- * and the hero copy's CTA starts below a 320x640 first screen. The records
- * entry therefore lives in the visual column directly under the featured card:
- * at 320x640 the card ends around y=550 and this 44px ghost button still fits
- * inside the first screen without pushing the card out. It stays a real anchor,
- * so it is keyboard focusable and can be opened in a new tab, and it reuses the
- * shared button vocabulary instead of adding a one-off control.
+ * It shares the single inline row under the featured card with the daily entry
+ * (see {@link renderSecondaryEntries}); the row is the same 45.5px band the
+ * records link occupied alone, so the featured card and both entries still fit
+ * inside a 320x640 first screen without pushing the card out. It stays a real
+ * anchor, so it is keyboard focusable and can be opened in a new tab, and it
+ * reuses the shared button vocabulary instead of adding a one-off control.
  */
 function renderRecordsEntry(): string {
   return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
