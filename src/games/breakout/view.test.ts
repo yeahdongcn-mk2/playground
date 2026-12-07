@@ -7,6 +7,11 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { dailyGameId } from '../../share/daily';
+import {
+  createDailyRecords,
+  DAILY_RECORD_STORAGE_KEY,
+} from '../../share/daily-record';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -131,6 +136,41 @@ function history(): ReportHistoryEntry[] {
     throw new Error('Expected a mounted Breakout view');
   }
   return createReportHistory(new StorageService(mounted.store)).list();
+}
+
+/** Namespaced key the shared daily record store writes to. */
+const DAILY_STORAGE_KEY = `playground:v1:${DAILY_RECORD_STORAGE_KEY}`;
+
+/** Read the daily records the mounted view wrote, through a fresh instance. */
+function dailyHistory() {
+  if (mounted === null) {
+    throw new Error('Expected a mounted Breakout view');
+  }
+  return createDailyRecords(new StorageService(mounted.store)).list();
+}
+
+/** Raw stored daily payload, so a rewrite is detectable even if it is equal. */
+function rawDailyHistory(): string | null {
+  if (mounted === null) {
+    throw new Error('Expected a mounted Breakout view');
+  }
+  return mounted.store.getItem(DAILY_STORAGE_KEY);
+}
+
+/** Read the live debug snapshot, including the current round's seed. */
+function debugState(): BreakoutSnapshot & { seed: number } {
+  const api = (
+    window as unknown as {
+      __playground?: {
+        gameId?: string;
+        getState?: () => BreakoutSnapshot & { seed: number };
+      };
+    }
+  ).__playground;
+  if (api?.gameId !== 'breakout' || api.getState === undefined) {
+    throw new Error('Expected the breakout debug seam');
+  }
+  return api.getState();
 }
 
 async function mount(
@@ -579,6 +619,138 @@ describe('breakout automatic report history', () => {
   });
 });
 
+describe('breakout daily check-in', () => {
+  /** Fixed date whose rotation picks breakout (1970-01-01 starts at snake). */
+  const DAILY_DATE = '1970-01-04';
+  const DAILY_START: GameStart = {
+    seed: 12345,
+    config: { difficulty: 'normal' },
+    daily: DAILY_DATE,
+  };
+  /** Valid card for a challenge round that carries no daily date. */
+  const FRIEND_CARD = {
+    gameId: 'breakout',
+    gameTitle: '打砖块',
+    result: 'won',
+    primaryNumber: 100,
+    secondaryNumbers: [3, 2],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#22d3ee',
+  } as const;
+
+  it('writes one daily record that matches the finished run summary', async () => {
+    expect(dailyGameId(DAILY_DATE)).toBe('breakout');
+    await mount(GAMEOVER_HASH, new MemoryStore(), DAILY_START);
+
+    advanceUntil('gameover');
+
+    const state = requireEngine().state;
+    const records = dailyHistory();
+    expect(records).toHaveLength(1);
+    expect(records[0]).toEqual({
+      date: DAILY_DATE,
+      game: 'breakout',
+      card: {
+        gameId: 'breakout',
+        gameTitle: '打砖块',
+        result: 'lost',
+        primaryNumber: state.score,
+        secondaryNumbers: [state.level, state.lives],
+        timeLabel: '2026-12-04 08:05',
+        accent: '#22d3ee',
+      },
+    });
+    const reports = history();
+    expect(reports).toHaveLength(1);
+    expect(records[0]?.card).toEqual(reports[0]?.card);
+  });
+
+  it('never writes a daily record for a cleared level', async () => {
+    const root = await mount(LEVELCLEAR_HASH, new MemoryStore(), DAILY_START);
+
+    advanceUntil('levelclear');
+
+    // A cleared level keeps its manual save button, but it is not the run's end.
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(dailyHistory()).toHaveLength(0);
+    expect(rawDailyHistory()).toBeNull();
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(dailyHistory()).toHaveLength(0);
+  });
+
+  it('keeps the first daily payload when the same settlement syncs again', async () => {
+    await mount(GAMEOVER_HASH, new MemoryStore(), DAILY_START);
+    advanceUntil('gameover');
+    const first = rawDailyHistory();
+    expect(first).not.toBeNull();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    advanceUntil('gameover');
+
+    expect(dailyHistory()).toHaveLength(1);
+    expect(rawDailyHistory()).toBe(first);
+  });
+
+  it('keeps the day record unchanged after a restart settles again', async () => {
+    const root = await mount(GAMEOVER_HASH, new MemoryStore(), DAILY_START);
+    advanceUntil('gameover');
+    const first = rawDailyHistory();
+    expect(first).not.toBeNull();
+    expect(history()).toHaveLength(1);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    advanceUntil('gameover');
+
+    expect(dailyHistory()).toHaveLength(1);
+    expect(dailyHistory()[0]?.card.timeLabel).toBe('2026-12-04 08:05');
+    expect(rawDailyHistory()).toBe(first);
+    // The ordinary report history still follows its own append rule.
+    expect(history()).toHaveLength(2);
+  });
+
+  it('writes no daily record without a daily date', async () => {
+    await mount(GAMEOVER_HASH);
+    advanceUntil('gameover');
+    expect(dailyHistory()).toHaveLength(0);
+    expect(rawDailyHistory()).toBeNull();
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+
+    await mount(GAMEOVER_HASH, new MemoryStore(), {
+      seed: 99,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    });
+    advanceUntil('gameover');
+    expect(dailyHistory()).toHaveLength(0);
+    expect(rawDailyHistory()).toBeNull();
+  });
+
+  it('opens the same court for the same daily start mounted twice', async () => {
+    await mount('#/games/breakout?debug=1', new MemoryStore(), DAILY_START);
+    const first = debugState();
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+
+    await mount('#/games/breakout?debug=1', new MemoryStore(), DAILY_START);
+    expect(debugState()).toEqual(first);
+    // The opening is exactly what a fresh engine built from the daily seed
+    // produces, matching the existing restart assertions.
+    const fresh = new BreakoutEngine({
+      rng: createSeededRng(DAILY_START.seed),
+    });
+    expect(debugState()).toEqual({ ...fresh.state, seed: DAILY_START.seed });
+  });
+});
+
 describe('breakout challenge settlement', () => {
   /** A pinned debug seed so the recorded challenge seed is observable. */
   const SETTLEMENT_HASH = '#/games/breakout?debug=1&seed=99&lives=1&ball=240,740,0,50';
@@ -737,22 +909,6 @@ describe('breakout restart seed', () => {
    */
   function randomForSeed(seed: number): number {
     return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
-  }
-
-  /** Read the live debug snapshot, including the current round's seed. */
-  function debugState(): BreakoutSnapshot & { seed: number } {
-    const api = (
-      window as unknown as {
-        __playground?: {
-          gameId?: string;
-          getState?: () => BreakoutSnapshot & { seed: number };
-        };
-      }
-    ).__playground;
-    if (api?.gameId !== 'breakout' || api.getState === undefined) {
-      throw new Error('Expected the breakout debug seam');
-    }
-    return api.getState();
   }
 
   function restartButton(root: HTMLElement): HTMLButtonElement {
