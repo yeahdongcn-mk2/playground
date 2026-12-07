@@ -417,7 +417,16 @@ export class App {
 
     if (hasDaily) {
       if (hasChallenge) {
-        notices.push(renderDailyNotice('challenge-priority'));
+        // Describe the real outcome, not only the precedence rule: an
+        // unusable challenge keeps the normal random opening and the daily
+        // parameter is ignored rather than applied as a fallback.
+        notices.push(
+          renderDailyNotice(
+            challengeRoute.status === 'valid'
+              ? 'challenge-priority'
+              : 'challenge-unusable',
+          ),
+        );
       } else if (dailyRoute.status === 'valid') {
         start = {
           seed: dailyRoute.seed,
@@ -577,14 +586,21 @@ const DAILY_INVALID_REASON: Readonly<
 };
 
 /** Why the daily parameter did not open a daily round. */
-type DailyNoticeReason = DailyRouteInvalidReason | 'challenge-priority';
+type DailyNoticeReason =
+  | DailyRouteInvalidReason
+  | 'challenge-priority'
+  | 'challenge-unusable';
 
 /**
  * Visible, polite notice shown beside a game opened from an unusable daily
- * link, or when a challenge parameter overrode a present daily parameter. The
+ * link, or when a present daily parameter lost to the challenge parameter. The
  * game still mounts normally; the notice only explains why the requested daily
  * round was not applied. It reuses the challenge notice styling so both route
  * hints stay visually consistent.
+ *
+ * The challenge-related copy must match the outcome: a valid challenge opens
+ * the challenge round, while an unusable one leaves the normal random opening
+ * and simply ignores the daily parameter.
  */
 function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
   const notice = document.createElement('p');
@@ -597,6 +613,9 @@ function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
   if (reason === 'challenge-priority') {
     title.textContent = '挑战链接优先';
     detail.textContent = '同时带有每日参数与挑战参数，已按挑战链接开局。';
+  } else if (reason === 'challenge-unusable') {
+    title.textContent = '每日参数已忽略';
+    detail.textContent = '链接同时带有挑战参数，每日日期没有生效。';
   } else {
     title.textContent = '每日一局不可用';
     detail.textContent = `${DAILY_INVALID_REASON[reason]}，已按普通随机开局。`;
