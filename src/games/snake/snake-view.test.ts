@@ -761,6 +761,132 @@ describe('snake challenge start seed', () => {
   });
 });
 
+describe('snake restart seed', () => {
+  /** Mount seed pinned through the debug seam. */
+  const START_SEED = 99;
+  /** Challenge start seed; it must beat the debug seed at mount. */
+  const CHALLENGE_SEED = 7_777_001;
+  /**
+   * Seed the mocked `Math.random()` makes the restart draw.
+   *
+   * Seed 1 opens with a fruit at (11,12). A restart that kept the previous RNG
+   * instead of rebuilding it would continue that round's stream: seed 99's next
+   * fruit is (2,16) and the challenge round's is (0,13), so the fresh-engine
+   * comparison below fails when `engine.restart(roundSeed)` is changed back to
+   * `engine.restart()`.
+   */
+  const RESTART_SEED = 1;
+
+  /**
+   * `Math.random()` value that makes the view's next `nextSeed()` draw return
+   * `seed`: the view hashes `Date.now() ^ floor(Math.random() * 0xffffffff)`
+   * under the fake clock, so solve that expression for the random draw.
+   */
+  function randomForSeed(seed: number): number {
+    return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
+  }
+
+  function restartButton(root: HTMLElement): HTMLButtonElement {
+    return button(root, '[data-action="restart"]');
+  }
+
+  /**
+   * A fresh engine opened with `seed`. These debug URLs carry no `food` or
+   * snake options, so the view's restarted engine uses the same default options
+   * as this reference; a pinned debug fruit would skip the opening RNG roll and
+   * make the comparison meaningless.
+   */
+  function referenceRound(seed: number): SnakeEngine {
+    return new SnakeEngine({ rng: createSeededRng(seed) });
+  }
+
+  it('links the restarted round with its own seed and replays its first fruit', async () => {
+    const { root, scene } = await mount(`#/games/snake?debug=1&seed=${START_SEED}`);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    expect(decodeSettlementAction(root).seed).toBe(START_SEED);
+    const firstAction = challengeActions(root)[0];
+    expect(firstAction).toBeDefined();
+
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
+    press(restartButton(root));
+    // One restart draws exactly one seed; a second draw would silently replace
+    // the seed the reference below reproduces.
+    expect(random).toHaveBeenCalledTimes(1);
+
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    const reference = referenceRound(RESTART_SEED);
+    // The restart rebuilt the RNG from the new seed, so its opening fruit,
+    // body and direction match a fresh engine opened from that same seed.
+    expect(scene.engine.state.food).toEqual(reference.state.food);
+    expect(scene.engine.state.snake).toEqual(reference.state.snake);
+    expect(scene.engine.state.direction).toBe(reference.state.direction);
+    expect(reference.state.food).toEqual({ x: 11, y: 12 });
+
+    dieAgainstTopWall(scene);
+
+    const secondAction = challengeActions(root)[0];
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(secondAction).not.toBe(firstAction);
+    expect(saveButtons(root)).toHaveLength(1);
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(RESTART_SEED);
+    expect(decoded.seed).not.toBe(START_SEED);
+
+    // Repeated syncs of the restarted round's settlement still reuse the one
+    // action built on its first gameover sync.
+    scene.callbacks.onStep('idle');
+    scene.callbacks.onStep('idle');
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(challengeActions(root)[0]).toBe(secondAction);
+  });
+
+  it('draws a new seed when a challenge round is restarted', async () => {
+    const start: GameStart = {
+      seed: CHALLENGE_SEED,
+      config: { difficulty: 'normal' },
+    };
+    const { root, scene } = await mount(
+      `#/games/snake?debug=1&seed=${START_SEED}`,
+      start,
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    // Mount priority is unchanged: the challenge seed beats the debug seed.
+    expect(decodeSettlementAction(root).seed).toBe(CHALLENGE_SEED);
+    const firstAction = challengeActions(root)[0];
+
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
+    press(restartButton(root));
+    expect(random).toHaveBeenCalledTimes(1);
+
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(firstAction?.isConnected).toBe(false);
+
+    const reference = referenceRound(RESTART_SEED);
+    expect(scene.engine.state.food).toEqual(reference.state.food);
+    expect(scene.engine.state.snake).toEqual(reference.state.snake);
+    expect(scene.engine.state.direction).toBe(reference.state.direction);
+
+    dieAgainstTopWall(scene);
+    expect(challengeActions(root)).toHaveLength(1);
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(RESTART_SEED);
+    expect(decoded.seed).not.toBe(CHALLENGE_SEED);
+  });
+});
+
 describe('snake terminal overlay CSS contract', () => {
   it('puts the finished actions in two equal columns, not the live overlays', () => {
     // Ready / running / paused keep the single full-width primary button.
