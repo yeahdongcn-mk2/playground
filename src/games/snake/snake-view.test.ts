@@ -980,13 +980,13 @@ describe('snake terminal overlay CSS contract', () => {
     expect(block).toMatch(
       /\.snake-game\[data-status="gameover"\] \.snake-stage,\s*\.snake-game\[data-status="won"\] \.snake-stage\s*\{[^}]*z-index:\s*30;/,
     );
-    expect(block).not.toMatch(/^\.snake-stage\s*\{[^}]*z-index/m);
+    expect(block).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index/m);
   });
 
   it('never makes the live overlays fixed', () => {
     // READY / playing / paused keep the in-stage, absolutely positioned
     // overlay and the existing phone look.
-    expect(SNAKE_CSS).not.toMatch(/^\.snake-overlay\s*\{[^}]*position:\s*fixed/m);
-    expect(SNAKE_CSS).not.toMatch(/^\.snake-stage\s*\{[^}]*z-index:\s*30/m);
+    expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-overlay\s*\{[^}]*position:\s*fixed/m);
+    expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index:\s*30/m);
   });
 });
