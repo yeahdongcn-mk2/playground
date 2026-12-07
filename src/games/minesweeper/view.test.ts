@@ -1819,6 +1819,11 @@ describe('minesweeper terminal overlay CSS contract', () => {
   const LOST_ACTIONS =
     '.minesweeper-game[data-status="lost"] .minesweeper-overlay-actions';
 
+  /** Collapse formatting whitespace so a wrapped selector still compares. */
+  function normalizeSelector(selector: string): string {
+    return selector.replace(/\s+/g, ' ').trim();
+  }
+
   /** Declaration blocks for one exact selector, in source order. */
   function ruleBodies(css: string, selector: string): string[] {
     const bodies: string[] = [];
@@ -1834,23 +1839,14 @@ describe('minesweeper terminal overlay CSS contract', () => {
         if (frame === undefined) {
           continue;
         }
-        const selectors = frame.prelude.split(',').map((entry) => entry.trim());
-        if (selectors.includes(selector)) {
+        const selectors = frame.prelude.split(',').map(normalizeSelector);
+        if (selectors.includes(normalizeSelector(selector))) {
           bodies.push(css.slice(frame.bodyStart, index));
         }
         preludeStart = index + 1;
       }
     }
     return bodies;
-  }
-
-  /** The first declaration block for a selector, failing when it is gone. */
-  function rule(css: string, selector: string): string {
-    const [body] = ruleBodies(css, selector);
-    if (body === undefined) {
-      throw new Error(`minesweeper.css 缺少规则：${selector}`);
-    }
-    return body;
   }
 
   /** Every value declared for `property` across all blocks of a selector. */
@@ -1894,7 +1890,16 @@ describe('minesweeper terminal overlay CSS contract', () => {
   /** The text of one `@media <query>` block, matched by its whole prelude. */
   function mediaBlock(query: string): string {
     const marker = `@media ${query}`;
-    const start = MINESWEEPER_CSS.indexOf(marker);
+    let start = -1;
+    for (let from = MINESWEEPER_CSS.indexOf(marker); from >= 0; ) {
+      // Only accept the exact query, not a longer combined query that starts
+      // with the same text (for example `(max-width: 400px) and (...)`).
+      if (/^\s*\{/.test(MINESWEEPER_CSS.slice(from + marker.length))) {
+        start = from;
+        break;
+      }
+      from = MINESWEEPER_CSS.indexOf(marker, from + marker.length);
+    }
     if (start < 0) {
       throw new Error(`minesweeper.css 缺少媒体查询：${query}`);
     }
@@ -1961,13 +1966,19 @@ describe('minesweeper terminal overlay CSS contract', () => {
     expect(MINESWEEPER_CSS).not.toMatch(
       /(?:^|\n)\s*\.minesweeper-overlay\s*\{[^}]*position:\s*fixed/,
     );
+  });
+
+  it('keeps a finished but hidden overlay hidden', () => {
     // The terminal rules only apply while the overlay is visible. Otherwise a
     // finished-but-hidden overlay would outrank `.minesweeper-overlay[hidden]`
     // and still paint.
     expect(ruleBodies(MINESWEEPER_CSS, UNGUARDED_WON_OVERLAY)).toHaveLength(0);
     expect(ruleBodies(MINESWEEPER_CSS, UNGUARDED_LOST_OVERLAY)).toHaveLength(0);
-    expect(rule(MINESWEEPER_CSS, '.minesweeper-overlay[hidden]')).toMatch(
-      /display:\s*none/,
+    expectEveryDeclaration(
+      MINESWEEPER_CSS,
+      '.minesweeper-overlay[hidden]',
+      'display',
+      /^none$/,
     );
   });
 
@@ -2011,8 +2022,24 @@ describe('minesweeper terminal overlay CSS contract', () => {
       expectEveryDeclaration(narrow, selector, 'margin-top', /^10px$/);
     }
     // The shared ready / playing card must not be restyled by this block.
-    expect(ruleBodies(narrow, '.minesweeper-overlay-body')).toHaveLength(0);
-    expect(ruleBodies(narrow, '.minesweeper-overlay-actions')).toHaveLength(0);
+    for (const selector of [
+      '.minesweeper-overlay-body',
+      '.minesweeper-overlay-actions',
+      '.minesweeper-overlay-card .panel-kicker',
+    ]) {
+      expect(ruleBodies(narrow, selector)).toHaveLength(0);
+    }
+    // The shared card and h2 rules predate this PR; they must keep their own
+    // padding / size instead of inheriting the terminal-only values.
+    expect(declaredValues(narrow, '.minesweeper-overlay-card', 'padding')).not.toContain(
+      '14px 12px',
+    );
+    expect(
+      declaredValues(narrow, '.minesweeper-overlay-card h2', 'margin'),
+    ).toHaveLength(0);
+    expect(
+      declaredValues(narrow, '.minesweeper-overlay-card h2', 'font-size'),
+    ).not.toContain('1.2rem');
     expect(ruleBodies(narrow, UNGUARDED_WON_OVERLAY)).toHaveLength(0);
     expect(ruleBodies(narrow, UNGUARDED_LOST_OVERLAY)).toHaveLength(0);
 

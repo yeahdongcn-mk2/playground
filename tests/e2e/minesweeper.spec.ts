@@ -371,13 +371,11 @@ test.describe('minesweeper gameplay', () => {
     // interacting with the sidebar.
     const overlay = page.getByTestId('overlay');
     await expect(overlay).toBeVisible();
-    expect(
-      await overlay.evaluate((element) => getComputedStyle(element).position),
-    ).toBe('fixed');
+    await expect(overlay).toHaveCSS('position', 'fixed');
     await page.getByTestId('overlay-primary').click();
     await expect(overlay).toBeHidden();
     await expect(page.getByTestId('status')).toHaveText('待开始');
-    await expect(clearButton).toBeEnabled();
+    await expect(page.getByTestId('scores-empty')).toBeHidden();
 
     await clearButton.click();
     await expect(page.getByTestId('scores-empty')).toBeVisible();

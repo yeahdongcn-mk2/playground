@@ -220,12 +220,13 @@
  * The 9x9 stage is only about 320px tall at 320x640 while the settlement card
  * with the shared challenge comparison block is more than 600px tall, so the
  * in-stage absolute overlay painted the card over the panel below and left the
- * comparison block below the first screen. Ready / playing keep the in-stage
- * overlay above. The terminal rules are guarded by `:not([hidden])`, so the
- * base `[hidden]` contract still wins if a future path hides a finished
- * overlay. The fixed layer is vertically scrollable and the card keeps
- * `margin-block: auto`, so it stays centred when there is room and scrolls
- * from the top when there is not.
+ * comparison block below the first screen. Ready / playing keep the base
+ * in-stage overlay rule; only a visible won / lost overlay is promoted. The
+ * terminal rules are guarded by `:not([hidden])`, so the base `[hidden]`
+ * contract still wins if a future path hides a finished overlay. The fixed
+ * layer is vertically scrollable and the card keeps `margin-block: auto`, so
+ * it stays centred when there is room and scrolls from the top when there is
+ * not.
  */
 .minesweeper-game[data-status="won"] .minesweeper-overlay:not([hidden]),
 .minesweeper-game[data-status="lost"] .minesweeper-overlay:not([hidden]) {
@@ -648,8 +649,8 @@
   /*
    * The finished card now includes 再来一局 + 保存战报 + 发起挑战 + the shared
    * comparison block, so the narrow first screen has to fit all of it without
-   * scrolling. Tighten only the terminal overlay: ready / playing stay hidden
-   * and keep their in-stage layout untouched.
+   * scrolling. The overrides below are terminal-only; ready / playing keep the
+   * shared card rules above and stay hidden.
    */
   .minesweeper-game[data-status="won"] .minesweeper-overlay:not([hidden]),
   .minesweeper-game[data-status="lost"] .minesweeper-overlay:not([hidden]) {
