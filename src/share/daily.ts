@@ -188,14 +188,20 @@ function seedFor(dayNumber: number, gameIndex: number): number {
  * Format one caller-supplied instant as the local `YYYY-MM-DD` date key.
  *
  * The local calendar fields are read from the supplied {@link Date}; the
- * module itself never asks for the current time. An invalid `Date` returns
- * {@link DAILY_INVALID_DATE}.
+ * module itself never asks for the current time. An invalid `Date`, or one
+ * whose local year falls outside 0000-9999, returns
+ * {@link DAILY_INVALID_DATE}, so every emitted key is a `YYYY-MM-DD` value this
+ * module's parser accepts.
  */
 export function formatDailyDateKey(date: Date): string | DailyError {
   if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
     return DAILY_INVALID_DATE;
   }
-  const year = String(date.getFullYear()).padStart(4, '0');
+  const yearNumber = date.getFullYear();
+  if (yearNumber < 0 || yearNumber > 9999) {
+    return DAILY_INVALID_DATE;
+  }
+  const year = String(yearNumber).padStart(4, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;

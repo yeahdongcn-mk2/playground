@@ -72,7 +72,37 @@ const INVALID_DATES: readonly unknown[] = [
   ' 2026-12-07',
   '2026-12-07 ',
   'not-a-date',
+  '0000-02-30',
+  '0099-02-29',
+  '0099-13-01',
 ];
+
+/**
+ * Date keys whose year is below 100. `Date.UTC` maps 0000-0099 to 1900-1999,
+ * so `parseDateKey` shifts such a year by 400 and subtracts one 146097-day
+ * Gregorian cycle from the result. These rows pin the shifted day number: the
+ * game id catches any day shift that is not a multiple of 6, the seed catches
+ * any off-by-one day, and removing either half of the correction turns every
+ * row red. The 0000-02-29 row also pins the leap-preserving property of the
+ * +400 shift: 0000 is a leap year, while 0099-02-29 is not.
+ */
+const LOW_YEARS: readonly DailyRow[] = [
+  { date: '0000-01-01', gameId: 'minesweeper', seed: 4181952216 },
+  { date: '0000-02-29', gameId: 'breakout', seed: 731942177 },
+  { date: '0050-06-15', gameId: 'snake', seed: 3896267579 },
+  { date: '0099-12-31', gameId: 'snake', seed: 3198022771 },
+];
+
+/**
+ * Known spring and fall DST transition days for each zone. The test switches
+ * the process timezone to that zone and checks the day before and after each
+ * transition, so a local-midnight implementation cannot hide behind the UTC
+ * default of the CI container.
+ */
+const DST_TRANSITIONS = [
+  { zone: 'America/New_York', dates: ['2026-03-08', '2026-11-01'] },
+  { zone: 'Europe/Berlin', dates: ['2026-03-29', '2026-10-25'] },
+] as const;
 
 function asDateKey(value: unknown): string {
   return value as string;
@@ -86,6 +116,37 @@ function addDays(dateKey: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days))
     .toISOString()
     .slice(0, 10);
+}
+
+/**
+ * Run `run` with a fixed IANA timezone, restoring the previous one afterwards.
+ * `process.env.TZ` is read by Node's Date implementation at call time, so it
+ * changes the current process without spawning a child. This is POSIX-only,
+ * which is fine for the Linux CI; elsewhere the offset guard fails loudly
+ * instead of silently passing.
+ */
+function withTimeZone<T>(zone: string, run: () => T): T {
+  const previous = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    return run();
+  } finally {
+    if (previous === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = previous;
+    }
+  }
+}
+
+/** Rotation distance from `from` to `to`, in 0..5 steps. */
+function rotationStep(from: string, to: string): number {
+  return (
+    (GAME_ORDER.indexOf(expectGameId(to)) -
+      GAME_ORDER.indexOf(expectGameId(from)) +
+      DAILY_ROTATION_DAYS) %
+    DAILY_ROTATION_DAYS
+  );
 }
 
 function expectGameId(date: string): DailyGameId {
@@ -172,6 +233,38 @@ describe('daily rotation contract', () => {
   it('keeps a defined rotation before the epoch', () => {
     expect(expectGameId('1969-12-31')).toBe('zhen-sha');
     expect(expectGameId('1969-12-30')).toBe('minesweeper');
+  });
+});
+
+describe('daily low-year date keys', () => {
+  it.each(LOW_YEARS)(
+    'parses $date with a year below 0100',
+    ({ date, gameId, seed }) => {
+      expect(expectGameId(date)).toBe(gameId);
+      expect(expectSeed(date, gameId)).toBe(seed);
+      expect(expectPlan(date).gameId).toBe(gameId);
+      expect(expectPlan(date).seed).toBe(seed);
+    },
+  );
+
+  it('round-trips a formatted year below 100 back into the parser', () => {
+    const key = expectDateKey(new Date('0099-12-31T12:00:00'));
+
+    expect(key).toBe('0099-12-31');
+    expect(expectGameId(key)).toBe('snake');
+    expect(expectSeed(key, 'snake')).toBe(3198022771);
+  });
+
+  it('adds exactly three rotation steps across one 400-year cycle', () => {
+    // 400 Gregorian years are 146097 days and 146097 % 6 === 3, so the same
+    // calendar day one cycle later lands three games ahead. The 0000/0099
+    // pairs exercise the low-year correction from their own side; 0999/1399
+    // are both >= 100 and serve as the ordinary-century control.
+    expect(rotationStep('0000-01-01', '0400-01-01')).toBe(3);
+    expect(rotationStep('0099-12-31', '0499-12-31')).toBe(3);
+    expect(rotationStep('0999-01-01', '1399-01-01')).toBe(3);
+    expect(expectGameId('0999-01-01')).toBe('minesweeper');
+    expect(expectGameId('1399-01-01')).toBe('tetris');
   });
 });
 
@@ -262,22 +355,84 @@ describe('daily date-key boundaries', () => {
     expect(formatDailyDateKey(new Date(Number.NaN))).toBe(DAILY_INVALID_DATE);
   });
 
-  it('moves exactly one rotation step across fixed DST transition days', () => {
-    for (const date of [
-      '2026-03-08',
-      '2026-03-29',
-      '2026-10-25',
-      '2026-11-01',
-    ]) {
-      const previous = addDays(date, -1);
-      const step =
-        (GAME_ORDER.indexOf(expectGameId(date)) -
-          GAME_ORDER.indexOf(expectGameId(previous)) +
-          DAILY_ROTATION_DAYS) %
-        DAILY_ROTATION_DAYS;
+  it('accepts the 0000 and 9999 local-year boundaries', () => {
+    const firstSupportedDay = new Date(0);
+    firstSupportedDay.setFullYear(0, 0, 1);
+    firstSupportedDay.setHours(12, 0, 0, 0);
+    expect(expectDateKey(firstSupportedDay)).toBe('0000-01-01');
+    expect(expectGameId(expectDateKey(firstSupportedDay))).toBe('minesweeper');
 
-      expect(step, `${previous} -> ${date}`).toBe(1);
+    const lastSupportedDay = new Date(0);
+    lastSupportedDay.setFullYear(9999, 11, 31);
+    lastSupportedDay.setHours(12, 0, 0, 0);
+    expect(expectDateKey(lastSupportedDay)).toBe('9999-12-31');
+    expect(expectGameId(expectDateKey(lastSupportedDay))).toBe('snake');
+  });
+
+  it('rejects local years outside the 0000-9999 date-key contract', () => {
+    const nextCentury = new Date(10000, 0, 1, 12, 0, 0);
+    expect(formatDailyDateKey(nextCentury)).toBe(DAILY_INVALID_DATE);
+
+    const negative = new Date(0);
+    negative.setFullYear(-1, 0, 1);
+    negative.setHours(12, 0, 0, 0);
+    expect(formatDailyDateKey(negative)).toBe(DAILY_INVALID_DATE);
+  });
+
+  it('reads the local year, not the UTC year, at the 9999 boundary', () => {
+    withTimeZone('America/New_York', () => {
+      const lastLocalDay = new Date(0);
+      lastLocalDay.setFullYear(9999, 11, 31);
+      lastLocalDay.setHours(23, 30, 0, 0);
+
+      expect(lastLocalDay.getUTCFullYear(), 'UTC year guard').toBe(10000);
+      expect(expectDateKey(lastLocalDay)).toBe('9999-12-31');
+    });
+  });
+
+  it('advances one rotation step on both sides of a DST transition', () => {
+    for (const { zone, dates } of DST_TRANSITIONS) {
+      withTimeZone(zone, () => {
+        for (const date of dates) {
+          const year = Number(date.slice(0, 4));
+          const month = Number(date.slice(5, 7));
+          const day = Number(date.slice(8, 10));
+          // Guard: if the process TZ did not switch (e.g. it fell back to
+          // UTC), these offsets would be equal and a local-midnight
+          // implementation would pass without ever being tested.
+          expect(
+            new Date(year, month - 1, day).getTimezoneOffset(),
+            `${zone} ${date} offset`,
+          ).not.toBe(
+            new Date(year, month - 1, day + 1).getTimezoneOffset(),
+          );
+
+          const previous = addDays(date, -1);
+          const next = addDays(date, 1);
+          // The transition day's midnight still uses the old offset, so
+          // `previous -> date` is a 24h control; the 23h/25h gap (and the
+          // local-midnight bug) sits on `date -> next`.
+          expect(
+            rotationStep(previous, date),
+            `${zone} ${previous} -> ${date}`,
+          ).toBe(1);
+          expect(rotationStep(date, next), `${zone} ${date} -> ${next}`).toBe(
+            1,
+          );
+        }
+      });
     }
+  });
+
+  it('restores the previous timezone when the body throws', () => {
+    const before = process.env.TZ;
+
+    expect(() =>
+      withTimeZone('America/New_York', () => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(process.env.TZ).toBe(before);
   });
 
   it('accepts real leap days and rejects normalised fake ones', () => {
