@@ -294,6 +294,28 @@ npm run screenshots:container -- evidence/plan-814/capture.mjs \
 
 结构守卫是 `tests/unit/evidence-plan-814.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 每日一局 Before/After 来源（Issue #836 / 子任务 1）
+
+本节只索引 [`evidence/plan-836/`](../../evidence/plan-836/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `0f12a78f50cdd976f816a3c137cba158f136d045`（每日页与大厅入口落地前的 `origin/main`，`0f12a78f`）；After 为 `dd48120a68d47e82fb1711cf9b65a76ddf6df588`（大厅入口与 `#/daily` 合入后的产品代码，`dd48120a`）。两版都来自固定 Playwright 容器内真实 Chromium headless，1280×800、DPR 1、深色主题、`reducedMotion: reduce`、UTC 与固定时钟 `2026-12-08T12:00:00Z`，并使用相同的加载与等待条件；不是 mockup，没有裁切或拼接。
+- 场景：Before 大厅没有「今日一局」入口（也没有 `enter-daily`）；After 大厅入口 `href="#/daily"`，`#/daily` 未打状态显示当天游戏镇煞与 CTA `#/games/zhen-sha?daily=2026-12-08`，固定胜利后显示「胜利」与「连续 1 天」。`#/daily` 是新增页面，没有基线截图，Before 只对比同一大厅场景。
+- 文件与 sha256（文件均在 `evidence/plan-836/`）：
+  - `before-hub-1280x800.png` — `028bff076c810b3c80e27fc483807e0bc2c73bb9e04e07fcf0845e70848f5044`
+  - `after-hub-1280x800.png` — `f9f403e558ce21c91253ac14a02b91c0b53eba54f34891d0956e3ddd4378f907`
+  - `after-daily-unplayed-1280x800.png` — `7affd37974e3bf8a88e984de02b40593cb8338b55d2ee8448d26b2fdec1a0a57`
+  - `after-daily-played-1280x800.png` — `3044253f26aae440ef6b2ba4541afc72f2de8ae6069ed4e19446fbf43ecb8556`
+- 复现命令：
+
+```sh
+mkdir -p .plan/plan-836-before
+git archive 0f12a78f | tar -x -C .plan/plan-836-before
+npm run screenshots:container -- evidence/plan-836/capture.mjs --phase before
+npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
+```
+
+结构守卫是 `tests/unit/evidence-plan-836.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。
