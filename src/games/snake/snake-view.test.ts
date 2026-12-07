@@ -6,6 +6,12 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { dailyGameId } from '../../share/daily';
+import {
+  DAILY_RECORD_STORAGE_KEY,
+  createDailyRecords,
+  type DailyRecordEntry,
+} from '../../share/daily-record';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -278,6 +284,25 @@ function exportedCard(index: number): ReportCard {
 /** Read the report history the view wrote, through a fresh instance. */
 function history(): ReportHistoryEntry[] {
   return createReportHistory(new StorageService(store)).list();
+}
+
+/** A fixed date whose daily rotation is snake. */
+const DAILY_DATE = '1970-01-01';
+const DAILY_KEY = `playground:v1:${DAILY_RECORD_STORAGE_KEY}`;
+
+/** A deterministic daily start for the snake rotation. */
+function dailyStart(): GameStart {
+  return { seed: 7_777_001, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+}
+
+/** Read the daily check-ins the view wrote, through a fresh instance. */
+function dailyRecords(): DailyRecordEntry[] {
+  return createDailyRecords(new StorageService(store)).list();
+}
+
+/** Raw stored daily payload, for the first-write-wins byte comparison. */
+function rawDaily(): string | null {
+  return store.values.get(DAILY_KEY) ?? null;
 }
 
 beforeEach(() => {
@@ -605,6 +630,128 @@ describe('snake automatic report history', () => {
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
     expect(scene.engine.currentStatus).toBe('running');
     expect(history()).toHaveLength(1);
+  });
+});
+
+describe('snake daily check-in', () => {
+  /** A valid friend card so a challenge start without `daily` can be mounted. */
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'snake',
+    gameTitle: '贪食蛇',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [3, 150],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#a3e635',
+  };
+
+  it('writes one daily record for the finished daily round', async () => {
+    expect(dailyGameId(DAILY_DATE)).toBe('snake');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=0,0&seed=7',
+      dailyStart(),
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const entries = dailyRecords();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.date).toBe(DAILY_DATE);
+    expect(entries[0]?.game).toBe('snake');
+    expect(entries[0]?.card).toEqual(decodeSettlementAction(root).card);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: 'snake',
+      result: 'lost',
+      primaryNumber: 0,
+      timeLabel: formatReportTimeLabel(new Date(NOW)),
+    });
+    // The daily write is an addition: the report history still records this
+    // settlement under its existing rules.
+    expect(history()).toHaveLength(1);
+    expect(history()[0]?.card).toEqual(entries[0]?.card);
+  });
+
+  it('does not rewrite the day when the same terminal state syncs again', async () => {
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=0,0',
+      dailyStart(),
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const firstRaw = rawDaily();
+    expect(firstRaw).not.toBeNull();
+
+    vi.setSystemTime(NOW + 60_000);
+    for (let repeat = 0; repeat < 3; repeat += 1) {
+      scene.callbacks.onStep('idle');
+    }
+
+    expect(dailyRecords()).toHaveLength(1);
+    expect(rawDaily()).toBe(firstRaw);
+  });
+
+  it('keeps the mount date and the first card after a restart settles again', async () => {
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=0,0',
+      dailyStart(),
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const firstRaw = rawDaily();
+    const firstCard = dailyRecords()[0]?.card;
+    expect(firstRaw).not.toBeNull();
+    expect(firstCard).toBeDefined();
+
+    vi.setSystemTime(NOW + 120_000);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    dieAgainstTopWall(scene);
+
+    // The restarted round settles again (a second history card at the new
+    // time) but still belongs to the mount date, whose first write wins.
+    expect(history()).toHaveLength(2);
+    expect(dailyRecords()).toHaveLength(1);
+    expect(dailyRecords()[0]?.date).toBe(DAILY_DATE);
+    expect(dailyRecords()[0]?.card).toEqual(firstCard);
+    expect(rawDaily()).toBe(firstRaw);
+  });
+
+  it('writes nothing for a normal or challenge start without daily', async () => {
+    const normal = await mount('#/games/snake?debug=1&food=0,0');
+    press(button(normal.root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(normal.scene);
+    expect(history()).toHaveLength(1);
+    expect(rawDaily()).toBeNull();
+    expect(dailyRecords()).toHaveLength(0);
+
+    normal.handle.destroy();
+    normal.root.remove();
+
+    const challenge = await mount('#/games/snake?debug=1&food=0,0', {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: CHALLENGE_CARD },
+    });
+    press(button(challenge.root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(challenge.scene);
+    expect(rawDaily()).toBeNull();
+    expect(dailyRecords()).toHaveLength(0);
+  });
+
+  it('opens the same initial position for the same daily start twice', async () => {
+    const start = dailyStart();
+    const first = await mount('#/games/snake?debug=1&seed=7', start);
+    const firstState = first.scene.engine.state;
+    expect(firstState).toEqual(
+      new SnakeEngine({ rng: createSeededRng(start.seed) }).state,
+    );
+
+    first.handle.destroy();
+    first.root.remove();
+
+    const second = await mount('#/games/snake?debug=1&seed=7', start);
+    expect(second.scene.engine.state).toEqual(firstState);
   });
 });
 
