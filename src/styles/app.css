@@ -938,8 +938,9 @@ ol {
 }
 
 /* Visible explanation shown beside a game opened from an unusable challenge
-   link. The flex wrap and `overflow-wrap: anywhere` keep a long reason inside
-   the 320px shell instead of creating horizontal overflow. */
+   link or with an ignored daily parameter. The flex wrap and
+   `overflow-wrap: anywhere` keep a long reason inside the 320px shell instead
+   of creating horizontal overflow. */
 .challenge-notice {
   display: flex;
   flex-wrap: wrap;

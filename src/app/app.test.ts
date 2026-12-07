@@ -167,6 +167,16 @@ function routeTitle(root: HTMLElement): string | null {
   return root.querySelector<HTMLElement>('#view h1')?.textContent ?? null;
 }
 
+/**
+ * The visible challenge notice shown beside a game opened from a bad link.
+ *
+ * Query within the app root instead of `#view …`: some cases mount two app
+ * roots, and jsdom's id map then resolves `#view` to the first root.
+ */
+function challengeNotice(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-testid="challenge-notice"]');
+}
+
 /** Let the lazily imported report page finish its first render. */
 async function waitForReportTitle(
   root: HTMLElement,
@@ -337,11 +347,6 @@ describe('App online route', () => {
 });
 
 describe('App challenge game route', () => {
-  /** The visible notice shown beside a game opened from an unusable link. */
-  function challengeNotice(root: HTMLElement): HTMLElement | null {
-    return root.querySelector<HTMLElement>('#view [data-testid="challenge-notice"]');
-  }
-
   it('passes the decoded seed, config and friend card to mount', async () => {
     const code = encodeChallengeLink({
       gameId: 'snake',
@@ -639,11 +644,14 @@ describe('App daily game route', () => {
       config: { difficulty: 'hard' },
       challenge: { card: REPORT_CARD },
     });
-    expect(root.querySelector('#view [data-testid="challenge-notice"]')).toBeNull();
+    expect(challengeNotice(root)).toBeNull();
     const notice = dailyNotice(root);
     expect(notice?.getAttribute('role')).toBe('status');
-    expect(notice?.textContent).toContain('挑战链接优先');
-    expect(notice?.textContent).toContain('已按挑战链接开局');
+    // Pin the whole sentence: the notice must state that the challenge round
+    // actually opened, since that is the point of the priority rule.
+    expect(notice?.textContent).toBe(
+      '挑战链接优先同时带有每日参数与挑战参数，已按挑战链接开局。',
+    );
   });
 
   it('keeps challenge priority even when the challenge is unusable', async () => {
@@ -651,11 +659,32 @@ describe('App daily game route', () => {
       `#/games/snake?daily=${DAILY_DATE}&challenge=not-a-code`,
     );
 
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.start).toBeUndefined();
-    expect(
-      root.querySelector('#view [data-testid="challenge-notice"]'),
-    ).not.toBeNull();
-    expect(dailyNotice(root)?.textContent).toContain('挑战链接优先');
+    // Both notices are pinned in full: the challenge notice explains the
+    // fallback, and the daily notice explains why the daily round lost.
+    expect(challengeNotice(root)?.textContent).toBe(
+      '挑战链接不可用挑战码已损坏，已按普通随机开局。',
+    );
+    const ignoredDaily = dailyNotice(root);
+    expect(ignoredDaily?.getAttribute('role')).toBe('status');
+    expect(ignoredDaily?.textContent).toBe(
+      '每日参数已忽略链接同时带有挑战参数，每日日期没有生效。',
+    );
+  });
+
+  it('suppresses the daily-specific reason when both parameters are unusable', async () => {
+    const { root, calls } = await startWithFakeGame(
+      '#/games/snake?daily=2026-02-30&challenge=not-a-code',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    // Precedence pins this combination too: an unusable challenge still wins,
+    // so the daily-specific reason is suppressed rather than explained.
+    expect(dailyNotice(root)?.textContent).toBe(
+      '每日参数已忽略链接同时带有挑战参数，每日日期没有生效。',
+    );
   });
 
   it('shows no daily notice for a challenge-only link', async () => {
