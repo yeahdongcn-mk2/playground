@@ -1778,6 +1778,131 @@ describe('minesweeper report save action visibility', () => {
   });
 });
 
+/**
+ * The finished settlement card grew past the square stage once the challenge
+ * comparison block was appended. These assertions pin the CSS that keeps the
+ * terminal overlay at the viewport layer and compresses it on a 320x640 phone;
+ * a later edit back to the in-stage `absolute` overlay must fail here instead
+ * of only in a browser screenshot.
+ */
+describe('minesweeper terminal overlay CSS contract', () => {
+  const WON_OVERLAY =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay';
+  const LOST_OVERLAY =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay';
+  const WON_CARD =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay-card';
+  const LOST_CARD =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay-card';
+  const WON_STAGE =
+    '.minesweeper-game[data-status="won"] .minesweeper-stage';
+  const LOST_STAGE =
+    '.minesweeper-game[data-status="lost"] .minesweeper-stage';
+
+  /** Declaration blocks for one exact selector, in source order. */
+  function ruleBodies(css: string, selector: string): string[] {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const matcher = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 'g');
+    return Array.from(css.matchAll(matcher), (match) => match[1] ?? '');
+  }
+
+  /** The first declaration block for a selector, failing when it is gone. */
+  function rule(css: string, selector: string): string {
+    const [body] = ruleBodies(css, selector);
+    if (body === undefined) {
+      throw new Error(`minesweeper.css 缺少规则：${selector}`);
+    }
+    return body;
+  }
+
+  /** The text of one `@media <query>` block, matched by its whole prelude. */
+  function mediaBlock(query: string): string {
+    const marker = `@media ${query}`;
+    const start = MINESWEEPER_CSS.indexOf(marker);
+    if (start < 0) {
+      throw new Error(`minesweeper.css 缺少媒体查询：${query}`);
+    }
+    let depth = 0;
+    for (
+      let index = MINESWEEPER_CSS.indexOf('{', start);
+      index < MINESWEEPER_CSS.length;
+      index += 1
+    ) {
+      const character = MINESWEEPER_CSS[index];
+      if (character === '{') {
+        depth += 1;
+      } else if (character === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          return MINESWEEPER_CSS.slice(start, index + 1);
+        }
+      }
+    }
+    throw new Error(`minesweeper.css 的媒体查询未闭合：${query}`);
+  }
+
+  it('promotes won / lost to a fixed, scrollable viewport layer', () => {
+    for (const selector of [WON_OVERLAY, LOST_OVERLAY]) {
+      const body = rule(MINESWEEPER_CSS, selector);
+      expect(body, selector).toMatch(/position:\s*fixed/);
+      expect(body, selector).toMatch(/inset:\s*0/);
+      expect(body, selector).toMatch(/z-index:\s*40/);
+      expect(body, selector).toMatch(/display:\s*flex/);
+      expect(body, selector).toMatch(/flex-direction:\s*column/);
+      expect(body, selector).toMatch(/overflow-x:\s*hidden/);
+      expect(body, selector).toMatch(/overflow-y:\s*auto/);
+      expect(body, selector).toMatch(/overscroll-behavior:\s*contain/);
+    }
+  });
+
+  it('keeps ready / playing on the in-stage absolute overlay', () => {
+    const base = rule(MINESWEEPER_CSS, '.minesweeper-overlay');
+    expect(base).toMatch(/position:\s*absolute/);
+    expect(base).toMatch(/inset:\s*0/);
+    // No ready / playing selector may join the fixed terminal rule, and the
+    // base overlay itself must never become fixed.
+    expect(MINESWEEPER_CSS).not.toMatch(
+      /\[data-status="(?:ready|playing)"\][^{]*\.minesweeper-overlay\s*\{/,
+    );
+    expect(MINESWEEPER_CSS).not.toMatch(
+      /(?:^|\n)\s*\.minesweeper-overlay\s*\{[^}]*position:\s*fixed/,
+    );
+  });
+
+  it('centres the terminal card and lifts the stage above the sticky header', () => {
+    for (const selector of [WON_CARD, LOST_CARD]) {
+      expect(rule(MINESWEEPER_CSS, selector), selector).toMatch(
+        /margin-block:\s*auto/,
+      );
+    }
+    // `isolation: isolate` makes the stage a stacking context; the sticky
+    // header is z-index 20, so the terminal stage has to outrank it.
+    for (const selector of [WON_STAGE, LOST_STAGE]) {
+      expect(rule(MINESWEEPER_CSS, selector), selector).toMatch(
+        /z-index:\s*30/,
+      );
+    }
+  });
+
+  it('compresses the terminal layer inside the 560px and 400px queries', () => {
+    const narrow = mediaBlock('(max-width: 560px)');
+    expect(rule(narrow, WON_OVERLAY)).toMatch(/padding:\s*8px/);
+    expect(rule(narrow, WON_CARD)).toMatch(/padding:\s*14px 12px/);
+    expect(rule(narrow, '.minesweeper-overlay-body')).toMatch(
+      /font-size:\s*0\.8rem/,
+    );
+    expect(rule(narrow, '.minesweeper-overlay-actions')).toMatch(/gap:\s*6px/);
+    expect(rule(narrow, '.minesweeper-overlay-actions')).toMatch(
+      /margin-top:\s*10px/,
+    );
+
+    const tiny = mediaBlock('(max-width: 400px)');
+    expect(rule(tiny, WON_OVERLAY)).toMatch(/padding:\s*6px/);
+    expect(rule(tiny, WON_CARD)).toMatch(/padding:\s*12px 10px/);
+    expect(rule(tiny, '.minesweeper-overlay-actions')).toMatch(/gap:\s*5px/);
+  });
+});
+
 describe('minesweeper report save action export', () => {
   it('exports a non-empty 1080x1440 PNG with the game id in the filename', async () => {
     const { services } = createServices();
