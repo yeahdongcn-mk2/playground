@@ -1,0 +1,264 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4208,
+  "beforePort": 4209,
+  "baselineCommit": "24f89c1d2dbf822ccd481751f7bef0488155bcc7",
+  "afterCommit": "ac96898934494a9e62acb03e1db9bff2db954fd8",
+  "gameId": "minesweeper",
+  "board": {
+    "rows": 12,
+    "cols": 5,
+    "mines": 5,
+    "firstClickSafe": true
+  },
+  "seed": 7,
+  "firstClick": {
+    "row": 0,
+    "col": 0
+  },
+  "targetWaitMs": 6000,
+  "debugHash": "#/games/minesweeper?debug=1&rows=12&cols=5&mineCount=5&safeFirst=1&seed=7",
+  "phases": [
+    "before",
+    "after"
+  ],
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4209/#/games/minesweeper?debug=1&rows=12&cols=5&mineCount=5&safeFirst=1&seed=7",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "deace26fb87696407d5ee7a551c19aaf149721b53b1cb1f7d1d84bdc6c854994",
+      "pageErrors": [],
+      "layout": {
+        "x": 401,
+        "y": 365,
+        "width": 320,
+        "height": 271,
+        "right": 721,
+        "bottom": 635
+      },
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "h1Count": 1,
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:06。",
+        "card": {
+          "x": 401,
+          "y": 365,
+          "width": 320,
+          "height": 271,
+          "right": 721,
+          "bottom": 635
+        },
+        "compare": null,
+        "compareRole": null,
+        "compareOutcome": null,
+        "outcomeLabel": null,
+        "yoursLabel": null,
+        "targetLabel": null,
+        "yoursPrimary": null,
+        "targetPrimary": null,
+        "challengeActionCount": 0,
+        "challengeButtonCount": 0,
+        "compareViewCount": 0,
+        "debugSeamPresent": true,
+        "prefersReducedMotion": true,
+        "scrollY": 292,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      }
+    },
+    {
+      "file": "before-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4209/#/games/minesweeper?debug=1&rows=12&cols=5&mineCount=5&safeFirst=1&seed=7",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "966a8929c77c99f29d7d7126d0575c055a16a4d84bc9da452ef57d778507b8c6",
+      "pageErrors": [],
+      "layout": {
+        "x": 17,
+        "y": 193,
+        "width": 286,
+        "height": 253,
+        "right": 303,
+        "bottom": 447
+      },
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "h1Count": 1,
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:06。",
+        "card": {
+          "x": 17,
+          "y": 193,
+          "width": 286,
+          "height": 253,
+          "right": 303,
+          "bottom": 447
+        },
+        "compare": null,
+        "compareRole": null,
+        "compareOutcome": null,
+        "outcomeLabel": null,
+        "yoursLabel": null,
+        "targetLabel": null,
+        "yoursPrimary": null,
+        "targetPrimary": null,
+        "challengeActionCount": 0,
+        "challengeButtonCount": 0,
+        "compareViewCount": 0,
+        "debugSeamPresent": true,
+        "prefersReducedMotion": true,
+        "scrollY": 265,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      }
+    },
+    {
+      "file": "after-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4208/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjcsImNvbmZpZyI6eyJib2FyZCI6eyJyb3dzIjoxMiwiY29scyI6NSwibWluZXMiOjUsImZpcnN0Q2xpY2tTYWZlIjp0cnVlfX0sImNhcmQiOnsiZ2FtZUlkIjoibWluZXN3ZWVwZXIiLCJnYW1lVGl0bGUiOiLmiavpm7ciLCJyZXN1bHQiOiJ3b24iLCJwcmltYXJ5TnVtYmVyIjo2LjMsInNlY29uZGFyeU51bWJlcnMiOls1LDYwLDVdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTA3IDAxOjE1IiwiYWNjZW50IjoiI2Y0NzJiNiJ9fQ",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "54120d60d09017f1d930d8e0922ecb862e1f99bb364d4949137f1dbbfd5d3b29",
+      "pageErrors": [],
+      "layout": {
+        "x": 401,
+        "y": 214,
+        "width": 320,
+        "height": 573,
+        "right": 721,
+        "bottom": 787
+      },
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "h1Count": 1,
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "card": {
+          "x": 401,
+          "y": 214,
+          "width": 320,
+          "height": 573,
+          "right": 721,
+          "bottom": 787
+        },
+        "compare": {
+          "x": 424,
+          "y": 525,
+          "width": 274,
+          "height": 235,
+          "right": 698,
+          "bottom": 760
+        },
+        "compareRole": "status",
+        "compareOutcome": "win",
+        "outcomeLabel": "胜",
+        "yoursLabel": "你",
+        "targetLabel": "朋友",
+        "yoursPrimary": "0.3",
+        "targetPrimary": "6.3",
+        "challengeActionCount": 1,
+        "challengeButtonCount": 1,
+        "compareViewCount": 1,
+        "debugSeamPresent": false,
+        "prefersReducedMotion": true,
+        "scrollY": 292,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      }
+    },
+    {
+      "file": "after-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4208/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjcsImNvbmZpZyI6eyJib2FyZCI6eyJyb3dzIjoxMiwiY29scyI6NSwibWluZXMiOjUsImZpcnN0Q2xpY2tTYWZlIjp0cnVlfX0sImNhcmQiOnsiZ2FtZUlkIjoibWluZXN3ZWVwZXIiLCJnYW1lVGl0bGUiOiLmiavpm7ciLCJyZXN1bHQiOiJ3b24iLCJwcmltYXJ5TnVtYmVyIjo2LjMsInNlY29uZGFyeU51bWJlcnMiOls1LDYwLDVdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTA3IDAxOjE1IiwiYWNjZW50IjoiI2Y0NzJiNiJ9fQ",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "57d859af1c43303f2c6df2f3d65429d5d334fe11e6d5ed7464b15dc59400522a",
+      "pageErrors": [],
+      "layout": {
+        "x": 17,
+        "y": 4,
+        "width": 286,
+        "height": 631,
+        "right": 303,
+        "bottom": 635
+      },
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "h1Count": 1,
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "card": {
+          "x": 17,
+          "y": 4,
+          "width": 286,
+          "height": 631,
+          "right": 303,
+          "bottom": 635
+        },
+        "compare": {
+          "x": 34,
+          "y": 304,
+          "width": 252,
+          "height": 310,
+          "right": 286,
+          "bottom": 614
+        },
+        "compareRole": "status",
+        "compareOutcome": "win",
+        "outcomeLabel": "胜",
+        "yoursLabel": "你",
+        "targetLabel": "朋友",
+        "yoursPrimary": "0.3",
+        "targetPrimary": "6.3",
+        "challengeActionCount": 1,
+        "challengeButtonCount": 1,
+        "compareViewCount": 1,
+        "debugSeamPresent": false,
+        "prefersReducedMotion": true,
+        "scrollY": 265,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      }
+    }
+  ]
+}
