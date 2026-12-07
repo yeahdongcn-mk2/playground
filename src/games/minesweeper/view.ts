@@ -10,7 +10,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
-import { recordReportCard } from '../report-record';
+import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
@@ -570,6 +570,10 @@ export async function mountMinesweeper(
   if (mountSignal.aborted) {
     throw abortError();
   }
+  // A daily start names the local calendar day this mount settles for. Capture
+  // it once here so a restart or a difficulty switch keeps writing the same
+  // date even though the board rebuild drops the round's other start context.
+  const dailyDate = start?.daily ?? null;
   // A challenge start outranks the debug query and the default board, so a
   // shared link always opens the round it names.
   const startConfig = start === undefined ? null : resolveStartConfig(start);
@@ -1042,12 +1046,14 @@ export async function mountMinesweeper(
   /**
    * Build the report summary, the shared save action, the "发起挑战" action
    * and one report-history record for the first sync that observes this game's
-   * finished state. The settlement time is read here and nowhere else, so
-   * repeated syncs keep the same label and cannot append a second record or
-   * action; a different outcome replaces the previous pair.
+   * finished state. A daily start additionally writes the day's first check-in;
+   * the store's first-write-wins rule keeps a replay from changing it. The
+   * settlement time is read here and nowhere else, so repeated syncs keep the
+   * same label and cannot append a second record or action; a different outcome
+   * replaces the previous pair.
    *
-   * The history is recorded before the challenge link is encoded, so a link
-   * problem can never lose the finished run's report record.
+   * The history and daily check-in are recorded before the challenge link is
+   * encoded, so a link problem can never lose the finished run's record.
    */
   function ensureSettlementActions(
     state: MinesweeperSnapshot,
@@ -1068,6 +1074,11 @@ export async function mountMinesweeper(
     reportSaveStatus = status;
     overlayActions.append(action.element);
     recordReportCard(summary, services.storage, settledAt.getTime());
+    if (dailyDate !== null) {
+      // First write for the date wins, so a replay or a later finished round on
+      // the same day leaves the stored check-in untouched.
+      recordDaily(dailyDate, 'minesweeper', summary, services.storage);
+    }
     const challenge = createChallengeSettlement({
       gameId: 'minesweeper',
       seed: roundSeed,
