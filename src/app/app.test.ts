@@ -412,28 +412,38 @@ describe('App online route', () => {
 });
 
 describe('App hub route', () => {
-  it('feeds the injected clock into the hub daily entry instead of Date.now', async () => {
-    // Pin the global clock to a different rotation day (2026-12-08 -> zhen-sha)
-    // so this case fails if the home route lets renderHub fall back to its
-    // `Date.now()` default. The injected clock picks 2026-12-10 -> tetris.
-    const decoy = new Date(2026, 11, 8, 12, 0, 0);
-    vi.spyOn(Date, 'now').mockReturnValue(decoy.getTime());
-    const injected = new Date(2026, 11, 10, 12, 0, 0);
-    expect(formatDailyDateKey(injected)).toBe(HUB_CLOCK_TODAY);
+  it('feeds the injected clock into the hub daily entry instead of the global clock', async () => {
+    // Pin the whole Date global (not only Date.now) to a different rotation day
+    // (2026-12-08 -> zhen-sha) so this case fails if the home route falls back
+    // to either `Date.now()` or `new Date()`. The injected clock picks
+    // 2026-12-10 -> tetris. Only Date is faked so `vi.waitFor` keeps real
+    // timers.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const decoy = new Date(2026, 11, 8, 12, 0, 0);
+      vi.setSystemTime(decoy);
+      const injected = new Date(2026, 11, 10, 12, 0, 0);
+      expect(formatDailyDateKey(injected)).toBe(HUB_CLOCK_TODAY);
 
-    const injectedTitle = expectedDailyEntryTitle(HUB_CLOCK_TODAY);
-    const decoyTitle = expectedDailyEntryTitle(DAILY_TODAY);
-    expect(injectedTitle).not.toBe(decoyTitle);
+      const injectedTitle = expectedDailyEntryTitle(HUB_CLOCK_TODAY);
+      const decoyTitle = expectedDailyEntryTitle(DAILY_TODAY);
+      expect(injectedTitle).not.toBe(decoyTitle);
 
-    const { root } = await startAt('#/', { now: () => injected });
+      const { root } = await startAt('#/', { now: () => injected });
 
-    expect(root.dataset.route).toBe('home');
-    const entry = root.querySelector<HTMLElement>(
-      '#view [data-testid="enter-daily"]',
-    );
-    expect(entry).not.toBeNull();
-    expect(entry?.textContent).toContain(injectedTitle);
-    expect(entry?.textContent).not.toContain(decoyTitle);
+      expect(root.dataset.route).toBe('home');
+      const entry = root.querySelector<HTMLElement>(
+        '#view [data-testid="enter-daily"]',
+      );
+      expect(entry).not.toBeNull();
+      // The decoy-title assertion pins that a fallback render from the global
+      // clock does not leak through; both titles are distinct game names.
+      const entryText = entry?.textContent ?? '';
+      expect(entryText).toContain(injectedTitle);
+      expect(entryText).not.toContain(decoyTitle);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -829,6 +839,21 @@ describe('App daily game route', () => {
 });
 
 describe('App daily page route', () => {
+  // The shell must read the injected clock on this route too. Today's real
+  // local date can coincide with the pinned daily date (both are 2026-12-08
+  // when this case was written), so pin the whole Date global to a different
+  // rotation day (2026-12-10 -> tetris) while the injected clock stays
+  // dailyNoon (2026-12-08 -> zhen-sha). Dropping `this.now()` from the route
+  // then falls back to the global Date and fails the date assertions.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 10, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the Chinese loading state while the daily chunk loads', async () => {
     let release!: () => void;
     dailyModuleGate.resolved = 0;

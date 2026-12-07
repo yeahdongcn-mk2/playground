@@ -12,7 +12,7 @@
     "timezone": "UTC",
     "clock": "2026-12-08T12:00:00Z",
     "source": "87cc4f39 (origin/main before PR #861)",
-    "waitCondition": "networkidle, visible state, fonts.ready, 400ms",
+    "waitCondition": "goto networkidle, 404 text visible, fonts.ready, 400ms",
     "observed": {
       "route": "daily",
       "heading": "没有找到这个页面",
@@ -34,7 +34,7 @@
     "timezone": "UTC",
     "clock": "2026-12-08T12:00:00Z",
     "source": "working tree (PR #861 branch)",
-    "waitCondition": "networkidle, visible state, fonts.ready, 400ms",
+    "waitCondition": "goto networkidle, enter-daily visible, fonts.ready, 400ms",
     "observed": {
       "text": "今日一局 镇煞",
       "href": "#/daily"
@@ -53,7 +53,7 @@
     "timezone": "UTC",
     "clock": "2026-12-08T12:00:00Z",
     "source": "working tree (PR #861 branch)",
-    "waitCondition": "networkidle, visible state, fonts.ready, 400ms",
+    "waitCondition": "click enter-daily, daily-page + daily-unplayed visible, fonts.ready, 400ms",
     "observed": {
       "gameId": "zhen-sha",
       "date": "2026-12-08",
@@ -74,7 +74,7 @@
     "timezone": "UTC",
     "clock": "2026-12-08T12:00:00Z",
     "source": "working tree (PR #861 branch)",
-    "waitCondition": "networkidle, visible state, fonts.ready, 400ms",
+    "waitCondition": "hash change to #/daily, daily-played visible, fonts.ready, 400ms",
     "observed": {
       "route": "daily",
       "result": "胜利",

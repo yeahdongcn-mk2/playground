@@ -114,6 +114,19 @@ function prepareBeforeRoot(root) {
     );
   }
 
+  // The archive carries no git metadata, so pin the expected pre-fix source
+  // instead of trusting the directory name: a stale or post-fix tree must not
+  // be labelled as the baseline commit.
+  const source = readFileSync(entry, 'utf8');
+  const temporary404 =
+    "this.renderRouteError('没有找到这个页面', '路由 #/daily 不存在。', false);";
+  if (!source.includes(temporary404) || source.includes("import('./daily-page')")) {
+    throw new Error(
+      `Baseline source at ${root} is not the pre-fix tree for ${BEFORE_COMMIT}: ` +
+        'expected the temporary #/daily 404 and no lazy daily-page import.',
+    );
+  }
+
   const link = join(root, 'node_modules');
   const target = join(CAPTURE_REPO_ROOT, 'node_modules');
   let current = null;
@@ -172,7 +185,7 @@ async function settle(page) {
 }
 
 /** Screenshot one file and append its observed state to the report object. */
-async function recordShot(page, browser, engine, report, key, file, meta) {
+async function recordShot(page, browser, engine, report, phase, key, file, meta) {
   await settle(page);
   await captureScreenshot(page, file, {
     engine,
@@ -195,8 +208,8 @@ async function recordShot(page, browser, engine, report, key, file, meta) {
     reducedMotion: 'reduce',
     timezone: 'UTC',
     clock: FIXED_CLOCK,
-    source: PHASES[parsePhase(ARGS)].source,
-    waitCondition: 'networkidle, visible state, fonts.ready, 400ms',
+    source: phase.source,
+    waitCondition: meta.waitCondition,
     observed: meta.observed,
   };
   console.log(`${key}: captured ${file} sha256=${pngSha256}`);
@@ -218,7 +231,8 @@ function assertBefore404(state) {
     state.route !== 'daily' ||
     state.heading !== '没有找到这个页面' ||
     !state.body.includes('路由 #/daily 不存在。') ||
-    state.dailyPage
+    state.dailyPage ||
+    (state.viewClass ?? '').includes('view--daily')
   ) {
     throw new Error(
       `before: expected the temporary #/daily 404, found ${JSON.stringify(state)}`,
@@ -226,18 +240,19 @@ function assertBefore404(state) {
   }
 }
 
-async function captureBefore(origin, page, browser, engine, report) {
+async function captureBefore(origin, page, browser, engine, report, phase) {
   await page.goto(`${origin}/#/daily`, { waitUntil: 'networkidle' });
   await page.getByText('路由 #/daily 不存在。').waitFor({ state: 'visible' });
   const state = await readDailyShell(page);
   assertBefore404(state);
-  await recordShot(page, browser, engine, report, 'beforeDaily404', 'before-daily-404-1280x800.png', {
+  await recordShot(page, browser, engine, report, phase, 'beforeDaily404', 'before-daily-404-1280x800.png', {
     url: '#/daily',
+    waitCondition: 'goto networkidle, 404 text visible, fonts.ready, 400ms',
     observed: state,
   });
 }
 
-/** Read the hub entry and daily page state used by the after assertions. */
+/** Read the hub's daily entry used by the after assertions. */
 function readHubDailyEntry(page) {
   return page.evaluate(() => {
     const entry = document.querySelector('[data-testid="enter-daily"]');
@@ -248,15 +263,16 @@ function readHubDailyEntry(page) {
   });
 }
 
-async function runAfter(origin, page, browser, engine, report) {
+async function runAfter(origin, page, browser, engine, report, phase) {
   await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
   await page.getByTestId('enter-daily').waitFor({ state: 'visible' });
   const hub = await readHubDailyEntry(page);
   if (hub.href !== '#/daily' || !hub.text?.includes(DAILY_GAME_TITLE)) {
     throw new Error(`after: unexpected hub daily entry ${JSON.stringify(hub)}`);
   }
-  await recordShot(page, browser, engine, report, 'afterHub', 'after-hub-1280x800.png', {
+  await recordShot(page, browser, engine, report, phase, 'afterHub', 'after-hub-1280x800.png', {
     url: '#/',
+    waitCondition: 'goto networkidle, enter-daily visible, fonts.ready, 400ms',
     observed: hub,
   });
 
@@ -275,12 +291,14 @@ async function runAfter(origin, page, browser, engine, report) {
   if (
     unplayed.gameId !== DAILY_GAME_ID ||
     unplayed.date !== DAILY_DATE ||
-    unplayed.startHref !== DAILY_START_HREF
+    unplayed.startHref !== DAILY_START_HREF ||
+    unplayed.heading !== '每日一局'
   ) {
     throw new Error(`after: unexpected unplayed daily page ${JSON.stringify(unplayed)}`);
   }
-  await recordShot(page, browser, engine, report, 'afterDailyUnplayed', 'after-daily-unplayed-1280x800.png', {
+  await recordShot(page, browser, engine, report, phase, 'afterDailyUnplayed', 'after-daily-unplayed-1280x800.png', {
     url: '#/daily',
+    waitCondition: 'click enter-daily, daily-page + daily-unplayed visible, fonts.ready, 400ms',
     observed: unplayed,
   });
 
@@ -334,17 +352,23 @@ async function runAfter(origin, page, browser, engine, report) {
     streak: document.querySelector('[data-testid="daily-streak"]')?.textContent ?? null,
     numbers: document.querySelector('[data-testid="daily-numbers"]')?.textContent ?? null,
   }));
-  if (played.result !== '胜利' || played.streak !== '连续 1 天') {
+  if (
+    played.route !== 'daily' ||
+    played.result !== '胜利' ||
+    played.streak !== '连续 1 天'
+  ) {
     throw new Error(`after: unexpected played daily page ${JSON.stringify(played)}`);
   }
-  await recordShot(page, browser, engine, report, 'afterDailyPlayed', 'after-daily-played-1280x800.png', {
+  await recordShot(page, browser, engine, report, phase, 'afterDailyPlayed', 'after-daily-played-1280x800.png', {
     url: '#/daily',
+    waitCondition: 'hash change to #/daily, daily-played visible, fonts.ready, 400ms',
     observed: played,
   });
 }
 
 async function capturePhase() {
   const phaseId = parsePhase(ARGS);
+  const phase = { id: phaseId, ...PHASES[phaseId] };
   const engine = parseCaptureEngine(ARGS);
   const root = resolve(CAPTURE_REPO_ROOT, PHASES[phaseId].root);
   if (phaseId === 'before') {
@@ -379,9 +403,9 @@ async function capturePhase() {
       const page = await context.newPage();
       await page.clock.setFixedTime(new Date(FIXED_CLOCK));
       if (phaseId === 'before') {
-        await captureBefore(origin, page, browser, engine, report);
+        await captureBefore(origin, page, browser, engine, report, phase);
       } else {
-        await runAfter(origin, page, browser, engine, report);
+        await runAfter(origin, page, browser, engine, report, phase);
       }
     } finally {
       await context.close();

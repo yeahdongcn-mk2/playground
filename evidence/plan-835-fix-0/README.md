@@ -15,18 +15,22 @@
 | 视口 | `1280×800`，DPR 1，深色主题，`reducedMotion: reduce`，UTC | 同左 |
 | 引擎 | 固定截图容器内的 Chromium 156.0.8078.80 headless | 同左 |
 | 时钟 | `2026-12-08T12:00:00Z`（本地正午；当天轮换到镇煞） | 同左 |
-| 等待条件 | `networkidle` → 目标状态可见 → `document.fonts.ready` → 400 ms | 同左 |
+| 等待条件 | `goto` 等 `networkidle`；点击 / hash 切换后等目标状态可见；再等 `document.fonts.ready` → 400 ms（每张图的实际条件记在 `capture-report.json`） | 同左 |
 | 截图 | 整页视口截图（未裁切、未拼接） | 同左 |
 
 Before 与 After 的差异只来自两棵树的 `src/` 产品代码。`2026-12-08` 是
 `share/daily` 把镇煞排进轮换的日期；已打状态由真实的固定胜利流程写入
 `playground:v1:daily.history`，不是直接塞 localStorage。
 
+大厅「今日一局」入口本身由 #860 合入，Before 基线里已经存在；本 PR 改变的是它
+指向的 `#/daily` 从临时 404 变成真实页面，所以 `after-hub-1280x800.png` 只作
+入口存在的上下文证据。
+
 ## 实测状态
 
 | 截图 | 版本 | 实测 |
 | --- | --- | --- |
-| `before-daily-404-1280x800.png` | Before | `#app[data-route="daily"]`，标题「没有找到这个页面」，正文含「路由 #/daily 不存在。」，无 `daily-page` |
+| `before-daily-404-1280x800.png` | Before | `#app[data-route="daily"]`，标题「没有找到这个页面」，正文含「路由 #/daily 不存在。」，无 `daily-page`，且 `#view` 不含 `view--daily` |
 | `after-hub-1280x800.png` | After | 入口文案「今日一局 镇煞」，`href="#/daily"` |
 | `after-daily-unplayed-1280x800.png` | After | `data-game-id="zhen-sha"`、`data-date="2026-12-08"`，CTA `href="#/games/zhen-sha?daily=2026-12-08"` |
 | `after-daily-played-1280x800.png` | After | 结果「胜利」、连续「连续 1 天」、时间「2026-12-08 12:00」 |
