@@ -6,6 +6,11 @@ import { AudioService, type SoundEvent } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { dailyGameId, dailySeed } from '../../share/daily';
+import {
+  createDailyRecords,
+  DAILY_RECORD_STORAGE_KEY,
+} from '../../share/daily-record';
 import type { ReportCard } from '../../share/report-card';
 import { formatReportTimeLabel } from '../../share/report-time';
 import {
@@ -2403,6 +2408,212 @@ describe('zhen-sha automatic report history', () => {
       ).click();
       expect(api.getState().status).toBe('playing');
       expect(reportEntries(services)).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('zhen-sha daily settlement', () => {
+  // 1970-01-06 is the sixth day of the rotation, so it selects Zhen Sha and
+  // keeps this suite independent of the current local date.
+  const DAILY_DATE = '1970-01-06';
+  const DAILY_STORAGE_KEY = `playground:v1:${DAILY_RECORD_STORAGE_KEY}`;
+
+  /** The fixed daily opening the daily link hands to the game. */
+  function dailyStart(): GameStart {
+    const seed = dailySeed(DAILY_DATE, 'zhen-sha');
+    if (typeof seed !== 'number') {
+      throw new Error(`Expected ${DAILY_DATE} to rotate to zhen-sha`);
+    }
+    return { seed, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+  }
+
+  /** The raw namespaced daily-history value, or null when nothing was written. */
+  function dailyRaw(services: TestServices): string | null {
+    return services.store.getItem(DAILY_STORAGE_KEY);
+  }
+
+  /** Decode the settlement's shared action to read this round's summary card. */
+  function settlementSummary(root: HTMLElement): ReportCard {
+    const input = root.querySelector<HTMLInputElement>(
+      '[data-testid="challenge-link-input"]',
+    );
+    if (input === null) {
+      throw new Error('Expected the settlement challenge link');
+    }
+    const url = new URL(input.value);
+    const query = url.hash.includes('?')
+      ? url.hash.slice(url.hash.indexOf('?') + 1)
+      : '';
+    const code = new URLSearchParams(query).get('challenge');
+    const decoded = decodeChallengeLink(code ?? '');
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    return decoded.card;
+  }
+
+  function requiredApi(): ZhenShaDebugApiWithSettlement {
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    return api;
+  }
+
+  it('records exactly one daily check-in for a won daily round', () => {
+    expect(dailyGameId(DAILY_DATE)).toBe('zhen-sha');
+    const services = createServices();
+    const view = mountDebugView(undefined, services, dailyStart());
+
+    const state = playWin(requiredApi());
+    expect(state.status).toBe('won');
+
+    const summary = settlementSummary(view.root);
+    expect(summary).toMatchObject({
+      gameId: 'zhen-sha',
+      result: 'won',
+      primaryNumber: 3,
+    });
+    expect(createDailyRecords(services.storage).list()).toEqual([
+      { date: DAILY_DATE, game: 'zhen-sha', card: summary },
+    ]);
+    // The daily check-in does not replace the existing report-history rule.
+    const report = createReportHistory(services.storage).list();
+    expect(report).toHaveLength(1);
+    expect(report[0]?.card).toEqual(summary);
+  });
+
+  it('records exactly one daily check-in for a lost daily round', () => {
+    const services = createServices();
+    const view = mountDebugView(undefined, services, dailyStart());
+    const api = requiredApi();
+
+    api.step(600);
+    expect(api.getState().status).toBe('lost');
+
+    const summary = settlementSummary(view.root);
+    expect(summary).toMatchObject({
+      gameId: 'zhen-sha',
+      result: 'lost',
+      primaryNumber: 0,
+    });
+    expect(createDailyRecords(services.storage).list()).toEqual([
+      { date: DAILY_DATE, game: 'zhen-sha', card: summary },
+    ]);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('keeps the first daily check-in when the finished settlement syncs again', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+      const services = createServices();
+      mountDebugView(undefined, services, dailyStart());
+      const api = requiredApi();
+      playWin(api);
+
+      const raw = dailyRaw(services);
+      expect(raw).not.toBeNull();
+
+      // Later frames reuse the frozen settlement instead of writing again.
+      // Advancing the clock catches a recreated settlement that same-minute
+      // content dedupe would otherwise hide.
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 25, 0));
+      api.step(12);
+      api.step(12);
+
+      expect(dailyRaw(services)).toBe(raw);
+      expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+      expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reuses the same date and keeps the first check-in after a restart settles', () => {
+    const services = createServices();
+    const view = mountDebugView(undefined, services, dailyStart());
+    const api = requiredApi();
+    playWin(api);
+    expect(api.getState().status).toBe('won');
+    const firstRaw = dailyRaw(services);
+    expect(firstRaw).not.toBeNull();
+
+    required<HTMLButtonElement>(
+      view.root,
+      '[data-testid="overlay-restart"]',
+    ).click();
+    expect(api.getState().status).toBe('playing');
+    api.step(600);
+    expect(api.getState().status).toBe('lost');
+
+    // The same date is still used, and first-write-wins leaves the stored
+    // payload byte-identical to the first round's.
+    expect(dailyRaw(services)).toBe(firstRaw);
+    const entries = createDailyRecords(services.storage).list();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card.result).toBe('won');
+    // The report history keeps following its existing rules: the lost round
+    // has a different card, so it is recorded too.
+    expect(createReportHistory(services.storage).list()).toHaveLength(2);
+  });
+
+  it('never writes daily history for an ordinary round', () => {
+    const services = createServices();
+    mountDebugView(undefined, services);
+    playWin(requiredApi());
+
+    expect(dailyRaw(services)).toBeNull();
+    expect(createDailyRecords(services.storage).list()).toEqual([]);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('never writes daily history for a challenge round without a daily date', () => {
+    const friendCard: ReportCard = {
+      gameId: 'zhen-sha',
+      gameTitle: '镇煞',
+      result: 'lost',
+      primaryNumber: 0,
+      secondaryNumbers: [2.1, 1, 4],
+      timeLabel: '2026-12-05 20:00',
+      accent: '#f6c453',
+    };
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: friendCard },
+    };
+    const services = createServices();
+    mountDebugView(undefined, services, start);
+    playWin(requiredApi());
+
+    expect(dailyRaw(services)).toBeNull();
+    expect(createDailyRecords(services.storage).list()).toEqual([]);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('opens and settles the same daily round from the same daily start twice', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+      const first = mountDebugView(undefined, createServices(), dailyStart());
+      const firstInitial = requiredApi().getState();
+      const firstState = playWin(requiredApi());
+      const firstSummary = settlementSummary(first.root);
+      unmountView(first);
+
+      const second = mountDebugView(undefined, createServices(), dailyStart());
+      const secondInitial = requiredApi().getState();
+      const secondState = playWin(requiredApi());
+      const secondSummary = settlementSummary(second.root);
+
+      // The same daily start replays the same opening and the same settlement.
+      expect(secondInitial).toEqual(firstInitial);
+      expect(secondState).toEqual(firstState);
+      expect(secondState.seed).toBe(firstState.seed);
+      expect(secondSummary).toEqual(firstSummary);
     } finally {
       vi.useRealTimers();
     }
