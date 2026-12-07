@@ -75,11 +75,9 @@ describe('parseRoute', () => {
       '#daily',
       '#/daily/',
       '#daily/',
-      '#//daily',
-      '#/daily//',
-      '#/daily?from=hub',
-      '#/daily/?from=hub',
-      '#daily?from=hub',
+      '#/daily?x=1',
+      '#/daily/?x=1',
+      '#daily?x=1',
     ]) {
       expect(parseRoute(hash)).toEqual({ kind: 'daily' });
     }

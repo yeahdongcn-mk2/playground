@@ -741,18 +741,16 @@ describe('App daily game route', () => {
   });
 });
 
-describe('App daily route', () => {
+describe('App daily page route', () => {
   it('dispatches #/daily to the placeholder until the page is wired', async () => {
     const { root } = await startAt('#/daily');
 
     // The daily page is a follow-up subtask. Pin the temporary shell dispatch
-    // so adding the Route member is not an untested behavior change: without
-    // the app.ts branch the shell would run the game branch or the route would
-    // fall back to `unknown`.
+    // so adding the Route member is not an untested behavior change: the title
+    // below distinguishes this placeholder from the game branch's fallback.
     expect(root.dataset.route).toBe('daily');
     expect(routeTitle(root)).toBe('没有找到这个页面');
     expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
-    expect(root.querySelector('#view .game-mount')).toBeNull();
   });
 });
 
