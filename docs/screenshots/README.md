@@ -268,6 +268,32 @@ npm run screenshots:container -- evidence/plan-751/capture-challenge.mjs \
 
 结构守卫是 `tests/unit/evidence-plan-751.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 贪食蛇窄屏结算层 Before/After 来源（Issue #814 / 子任务 0）
+
+本节只索引 [`evidence/plan-814/`](../../evidence/plan-814/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `6b4bbe3e91d3a8bf935922653b0a5ff729a7126c`（任务起点 main，缺陷版本，`6b4bbe3e`）；After 为 `ca38c3aae61dce26af5f6e23c83798723f81e3d9`（本分支产品代码，`ca38c3aa`）。两版都来自固定 Playwright 容器内真实 Chromium headless，320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，使用相同的加载与等待条件；不是 mockup，没有裁切或拼接。
+- 场景：同一 seed `6` 的普通结算，以及同一条由 `encodeChallengeLink` 预先构造的挑战链接重开结算（朋友卡与 `tests/e2e/challenge.spec.ts` 的 FIXTURE 一致）。种子 6 的首果在开局蛇头正前方，两版都「开始游戏后等待撞墙」进入 `gameover`。
+- Before 的终局覆盖层仍是舞台内的 `position: absolute`，320px 下正方形舞台 `overflow: hidden`：挑战比较块整体位于舞台下边界之外，块中心在视口外、`document.elementFromPoint` 为 `null`，所以「你 / 朋友 / 胜」被裁切。普通结算卡底部也溢出舞台约 12.6px。
+- After 的终局覆盖层改为 `position: fixed; inset: 0; z-index: 40; overflow-y: auto`，舞台提升到 `z-index: 30`：比较块完整可读，中心命中比较块内部元素，「再来一局 / 保存战报 / 发起挑战」三个动作都可达；两种场景在 320×640 下都没有横向滚动。READY / playing / paused 不受影响，因此既有截图与清单无需重拍。
+- 产品树 provenance：`capture.mjs` 在构建前用 `evidence/plan-814/provenance.mjs` 校验两棵树的确定性 sha256，构建输入根见该模块的 `PRODUCT_TREE_ROOTS`，并计入工作区里存在的 `.env*`（Vite 会读取它），测试源与 `.DS_Store` 不计入：Before 为 `5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`，After 为 `db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`（`ca38c3aa` 的产品源码）。因此 `--after-commit` 不只是标签：它必须等于固定的产品提交 `ca38c3aa`，当前 checkout 不等于该产品树、或 Before 归档不是 `6b4bbe3e`，都会在构建前失败；容器内 linked worktree 的 `.git` 不可用，所以用源码字节而不是 `git rev-parse HEAD`。复核命令：`node evidence/plan-814/provenance.mjs <root>`。
+- 文件与 sha256（文件均在 `evidence/plan-814/`）：
+  - `before-320x640-settlement.png` — `025e970dc42c4b6d8bea15ea303b927d0f204c7d699d30168c29fbc5d0b762da`
+  - `before-320x640-challenge.png` — `d196da06752b74a439567b91c02a1771ad784ba2ae8616cb62ebb4984d078882`
+  - `after-320x640-settlement.png` — `d55e4a86103581f0170688d36645f7a4c66f6ab3699b2e8fce40f8a5b6910d8c`
+  - `after-320x640-challenge.png` — `0f1ce52592676d3ff6a14884f48f6ee92663f799d37f972fa766f1aedf5b74f8`
+- 复现命令：
+
+```sh
+mkdir -p .plan/plan-814-before
+git archive 6b4bbe3e | tar -x -C .plan/plan-814-before
+npm run deps:worktree
+npm run screenshots:container -- evidence/plan-814/capture.mjs \
+  --after-commit ca38c3aae61dce26af5f6e23c83798723f81e3d9
+```
+
+结构守卫是 `tests/unit/evidence-plan-814.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。

@@ -1,0 +1,746 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4210,
+  "beforePort": 4211,
+  "baselineCommit": "6b4bbe3e91d3a8bf935922653b0a5ff729a7126c",
+  "afterCommit": "ca38c3aae61dce26af5f6e23c83798723f81e3d9",
+  "provenance": {
+    "before": {
+      "commit": "6b4bbe3e91d3a8bf935922653b0a5ff729a7126c",
+      "productTreeSha256": "5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079"
+    },
+    "after": {
+      "commit": "ca38c3aae61dce26af5f6e23c83798723f81e3d9",
+      "productTreeSha256": "db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa"
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "gameId": "snake",
+  "seed": 6,
+  "replayScore": 10,
+  "friendScore": 0,
+  "ordinaryHash": "#/games/snake?debug=1&seed=6",
+  "challengeHash": "#/games/snake?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsInNlZWQiOjYsImNvbmZpZyI6eyJkaWZmaWN1bHR5Ijoibm9ybWFsIn0sImNhcmQiOnsiZ2FtZUlkIjoic25ha2UiLCJnYW1lVGl0bGUiOiLotKrpo5_om4ciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzMsMTUwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAxMjowMCIsImFjY2VudCI6IiNhM2U2MzUifX0",
+  "challengeCode": "eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsInNlZWQiOjYsImNvbmZpZyI6eyJkaWZmaWN1bHR5Ijoibm9ybWFsIn0sImNhcmQiOnsiZ2FtZUlkIjoic25ha2UiLCJnYW1lVGl0bGUiOiLotKrpo5_om4ciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzMsMTUwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAxMjowMCIsImFjY2VudCI6IiNhM2U2MzUifX0",
+  "phases": [
+    "before",
+    "after"
+  ],
+  "scenarios": [
+    "settlement",
+    "challenge"
+  ],
+  "viewports": [
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-320x640-settlement.png",
+      "phase": "before",
+      "scenario": "settlement",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4211/#/games/snake?debug=1&seed=6",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "025e970dc42c4b6d8bea15ea303b927d0f204c7d699d30168c29fbc5d0b762da",
+      "pageErrors": [],
+      "styles": {
+        "overlayPosition": "absolute",
+        "overlayDisplay": "grid",
+        "overlayOverflowX": "visible",
+        "overlayOverflowY": "visible",
+        "overlayZIndex": "3",
+        "stageZIndex": "auto"
+      },
+      "scroll": {
+        "windowX": 0,
+        "windowY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 308,
+        "overlayClientHeight": 294,
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "innerWidth": 320,
+        "innerHeight": 640
+      },
+      "boxes": {
+        "stage": {
+          "x": 12,
+          "y": 235.41,
+          "width": 296,
+          "height": 296,
+          "right": 308,
+          "bottom": 531.41
+        },
+        "overlay": {
+          "x": 13,
+          "y": 236.41,
+          "width": 294,
+          "height": 294,
+          "right": 307,
+          "bottom": 530.41
+        },
+        "card": {
+          "x": 33,
+          "y": 256.41,
+          "width": 254,
+          "height": 287.56,
+          "right": 287,
+          "bottom": 543.97
+        },
+        "compare": null,
+        "replay": {
+          "x": 50,
+          "y": 426.94,
+          "width": 106,
+          "height": 44.02,
+          "right": 156,
+          "bottom": 470.95
+        },
+        "save": {
+          "x": 164,
+          "y": 426.94,
+          "width": 106,
+          "height": 44.02,
+          "right": 270,
+          "bottom": 470.95
+        },
+        "challenge": {
+          "x": 50,
+          "y": 478.95,
+          "width": 220,
+          "height": 44.02,
+          "right": 270,
+          "bottom": 522.97
+        }
+      },
+      "compare": {
+        "count": 0,
+        "role": null,
+        "outcome": null,
+        "outcomeLabel": null,
+        "yoursLabel": null,
+        "targetLabel": null,
+        "yoursPrimary": null,
+        "targetPrimary": null,
+        "hit": null
+      },
+      "actions": {
+        "replay": "再来一局",
+        "save": "保存战报",
+        "challenge": "发起挑战"
+      },
+      "hits": {
+        "replay": {
+          "found": true,
+          "x": 103,
+          "y": 448.95,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "button button--primary"
+          },
+          "inside": true
+        },
+        "save": {
+          "found": true,
+          "x": 217,
+          "y": 448.95,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "report-save-button",
+            "className": "button button--ghost report-save-action__button"
+          },
+          "inside": true
+        },
+        "challenge": {
+          "found": true,
+          "x": 160,
+          "y": 500.96,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "challenge-button",
+            "className": "button button--ghost challenge-settlement__button"
+          },
+          "inside": true
+        }
+      },
+      "reachability": {},
+      "state": {
+        "status": "gameover",
+        "overlayKicker": "GAME OVER",
+        "overlayTitle": "新纪录！",
+        "overlayScore": "本局 10 分 · 最高 10 分",
+        "debugSeamPresent": true,
+        "prefersReducedMotion": true
+      }
+    },
+    {
+      "file": "before-320x640-challenge.png",
+      "phase": "before",
+      "scenario": "challenge",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4211/#/games/snake?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsInNlZWQiOjYsImNvbmZpZyI6eyJkaWZmaWN1bHR5Ijoibm9ybWFsIn0sImNhcmQiOnsiZ2FtZUlkIjoic25ha2UiLCJnYW1lVGl0bGUiOiLotKrpo5_om4ciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzMsMTUwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAxMjowMCIsImFjY2VudCI6IiNhM2U2MzUifX0",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "d196da06752b74a439567b91c02a1771ad784ba2ae8616cb62ebb4984d078882",
+      "pageErrors": [],
+      "styles": {
+        "overlayPosition": "absolute",
+        "overlayDisplay": "grid",
+        "overlayOverflowX": "visible",
+        "overlayOverflowY": "visible",
+        "overlayZIndex": "3",
+        "stageZIndex": "auto"
+      },
+      "scroll": {
+        "windowX": 0,
+        "windowY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 630,
+        "overlayClientHeight": 294,
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "innerWidth": 320,
+        "innerHeight": 640
+      },
+      "boxes": {
+        "stage": {
+          "x": 12,
+          "y": 235.41,
+          "width": 296,
+          "height": 296,
+          "right": 308,
+          "bottom": 531.41
+        },
+        "overlay": {
+          "x": 13,
+          "y": 236.41,
+          "width": 294,
+          "height": 294,
+          "right": 307,
+          "bottom": 530.41
+        },
+        "card": {
+          "x": 33,
+          "y": 256.41,
+          "width": 254,
+          "height": 609.64,
+          "right": 287,
+          "bottom": 866.05
+        },
+        "compare": {
+          "x": 50,
+          "y": 534.97,
+          "width": 220,
+          "height": 310.08,
+          "right": 270,
+          "bottom": 845.05
+        },
+        "replay": {
+          "x": 50,
+          "y": 426.94,
+          "width": 106,
+          "height": 44.02,
+          "right": 156,
+          "bottom": 470.95
+        },
+        "save": {
+          "x": 164,
+          "y": 426.94,
+          "width": 106,
+          "height": 44.02,
+          "right": 270,
+          "bottom": 470.95
+        },
+        "challenge": {
+          "x": 50,
+          "y": 478.95,
+          "width": 220,
+          "height": 44.02,
+          "right": 270,
+          "bottom": 522.97
+        }
+      },
+      "compare": {
+        "count": 1,
+        "role": "status",
+        "outcome": "win",
+        "outcomeLabel": "胜",
+        "yoursLabel": "你",
+        "targetLabel": "朋友",
+        "yoursPrimary": "10",
+        "targetPrimary": "0",
+        "hit": {
+          "found": true,
+          "x": 160,
+          "y": 690.01,
+          "inViewport": false,
+          "hit": null,
+          "inside": false
+        }
+      },
+      "actions": {
+        "replay": "再来一局",
+        "save": "保存战报",
+        "challenge": "发起挑战"
+      },
+      "hits": {
+        "replay": {
+          "found": true,
+          "x": 103,
+          "y": 448.95,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "button button--primary"
+          },
+          "inside": true
+        },
+        "save": {
+          "found": true,
+          "x": 217,
+          "y": 448.95,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "report-save-button",
+            "className": "button button--ghost report-save-action__button"
+          },
+          "inside": true
+        },
+        "challenge": {
+          "found": true,
+          "x": 160,
+          "y": 500.96,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "challenge-button",
+            "className": "button button--ghost challenge-settlement__button"
+          },
+          "inside": true
+        }
+      },
+      "reachability": {},
+      "state": {
+        "status": "gameover",
+        "overlayKicker": "GAME OVER",
+        "overlayTitle": "新纪录！",
+        "overlayScore": "本局 10 分 · 最高 10 分",
+        "debugSeamPresent": false,
+        "prefersReducedMotion": true
+      }
+    },
+    {
+      "file": "after-320x640-settlement.png",
+      "phase": "after",
+      "scenario": "settlement",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4210/#/games/snake?debug=1&seed=6",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "d55e4a86103581f0170688d36645f7a4c66f6ab3699b2e8fce40f8a5b6910d8c",
+      "pageErrors": [],
+      "styles": {
+        "overlayPosition": "fixed",
+        "overlayDisplay": "flex",
+        "overlayOverflowX": "hidden",
+        "overlayOverflowY": "auto",
+        "overlayZIndex": "40",
+        "stageZIndex": "30"
+      },
+      "scroll": {
+        "windowX": 0,
+        "windowY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 640,
+        "overlayClientHeight": 640,
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "innerWidth": 320,
+        "innerHeight": 640
+      },
+      "boxes": {
+        "stage": {
+          "x": 12,
+          "y": 235.41,
+          "width": 296,
+          "height": 296,
+          "right": 308,
+          "bottom": 531.41
+        },
+        "overlay": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640
+        },
+        "card": {
+          "x": 12,
+          "y": 176.22,
+          "width": 296,
+          "height": 287.56,
+          "right": 308,
+          "bottom": 463.78
+        },
+        "compare": null,
+        "replay": {
+          "x": 29,
+          "y": 346.75,
+          "width": 127,
+          "height": 44.02,
+          "right": 156,
+          "bottom": 390.77
+        },
+        "save": {
+          "x": 164,
+          "y": 346.75,
+          "width": 127,
+          "height": 44.02,
+          "right": 291,
+          "bottom": 390.77
+        },
+        "challenge": {
+          "x": 29,
+          "y": 398.77,
+          "width": 262,
+          "height": 44.02,
+          "right": 291,
+          "bottom": 442.78
+        }
+      },
+      "compare": {
+        "count": 0,
+        "role": null,
+        "outcome": null,
+        "outcomeLabel": null,
+        "yoursLabel": null,
+        "targetLabel": null,
+        "yoursPrimary": null,
+        "targetPrimary": null,
+        "hit": null
+      },
+      "actions": {
+        "replay": "再来一局",
+        "save": "保存战报",
+        "challenge": "发起挑战"
+      },
+      "hits": {
+        "replay": {
+          "found": true,
+          "x": 92.5,
+          "y": 368.76,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "button button--primary"
+          },
+          "inside": true
+        },
+        "save": {
+          "found": true,
+          "x": 227.5,
+          "y": 368.76,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "report-save-button",
+            "className": "button button--ghost report-save-action__button"
+          },
+          "inside": true
+        },
+        "challenge": {
+          "found": true,
+          "x": 160,
+          "y": 420.77,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "challenge-button",
+            "className": "button button--ghost challenge-settlement__button"
+          },
+          "inside": true
+        }
+      },
+      "reachability": {
+        "replay": {
+          "found": true,
+          "x": 92.5,
+          "y": 368.76,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "button button--primary"
+          },
+          "inside": true
+        },
+        "save": {
+          "found": true,
+          "x": 227.5,
+          "y": 368.76,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "report-save-button",
+            "className": "button button--ghost report-save-action__button"
+          },
+          "inside": true
+        },
+        "challenge": {
+          "found": true,
+          "x": 160,
+          "y": 420.77,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "challenge-button",
+            "className": "button button--ghost challenge-settlement__button"
+          },
+          "inside": true
+        }
+      },
+      "state": {
+        "status": "gameover",
+        "overlayKicker": "GAME OVER",
+        "overlayTitle": "新纪录！",
+        "overlayScore": "本局 10 分 · 最高 10 分",
+        "debugSeamPresent": true,
+        "prefersReducedMotion": true
+      }
+    },
+    {
+      "file": "after-320x640-challenge.png",
+      "phase": "after",
+      "scenario": "challenge",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4210/#/games/snake?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsInNlZWQiOjYsImNvbmZpZyI6eyJkaWZmaWN1bHR5Ijoibm9ybWFsIn0sImNhcmQiOnsiZ2FtZUlkIjoic25ha2UiLCJnYW1lVGl0bGUiOiLotKrpo5_om4ciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzMsMTUwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAxMjowMCIsImFjY2VudCI6IiNhM2U2MzUifX0",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "0f1ce52592676d3ff6a14884f48f6ee92663f799d37f972fa766f1aedf5b74f8",
+      "pageErrors": [],
+      "styles": {
+        "overlayPosition": "fixed",
+        "overlayDisplay": "flex",
+        "overlayOverflowX": "hidden",
+        "overlayOverflowY": "auto",
+        "overlayZIndex": "40",
+        "stageZIndex": "30"
+      },
+      "scroll": {
+        "windowX": 0,
+        "windowY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 640,
+        "overlayClientHeight": 640,
+        "documentScrollWidth": 320,
+        "documentClientWidth": 320,
+        "innerWidth": 320,
+        "innerHeight": 640
+      },
+      "boxes": {
+        "stage": {
+          "x": 12,
+          "y": 235.41,
+          "width": 296,
+          "height": 296,
+          "right": 308,
+          "bottom": 531.41
+        },
+        "overlay": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640
+        },
+        "card": {
+          "x": 12,
+          "y": 15.19,
+          "width": 296,
+          "height": 609.64,
+          "right": 308,
+          "bottom": 624.83
+        },
+        "compare": {
+          "x": 29,
+          "y": 293.75,
+          "width": 262,
+          "height": 310.08,
+          "right": 291,
+          "bottom": 603.83
+        },
+        "replay": {
+          "x": 29,
+          "y": 185.72,
+          "width": 127,
+          "height": 44.02,
+          "right": 156,
+          "bottom": 229.73
+        },
+        "save": {
+          "x": 164,
+          "y": 185.72,
+          "width": 127,
+          "height": 44.02,
+          "right": 291,
+          "bottom": 229.73
+        },
+        "challenge": {
+          "x": 29,
+          "y": 237.73,
+          "width": 262,
+          "height": 44.02,
+          "right": 291,
+          "bottom": 281.75
+        }
+      },
+      "compare": {
+        "count": 1,
+        "role": "status",
+        "outcome": "win",
+        "outcomeLabel": "胜",
+        "yoursLabel": "你",
+        "targetLabel": "朋友",
+        "yoursPrimary": "10",
+        "targetPrimary": "0",
+        "hit": {
+          "found": true,
+          "x": 160,
+          "y": 448.79,
+          "inViewport": true,
+          "hit": {
+            "tag": "P",
+            "testId": "challenge-compare-yours-time",
+            "className": "challenge-compare__side-time"
+          },
+          "inside": true
+        }
+      },
+      "actions": {
+        "replay": "再来一局",
+        "save": "保存战报",
+        "challenge": "发起挑战"
+      },
+      "hits": {
+        "replay": {
+          "found": true,
+          "x": 92.5,
+          "y": 207.73,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "button button--primary"
+          },
+          "inside": true
+        },
+        "save": {
+          "found": true,
+          "x": 227.5,
+          "y": 207.73,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "report-save-button",
+            "className": "button button--ghost report-save-action__button"
+          },
+          "inside": true
+        },
+        "challenge": {
+          "found": true,
+          "x": 160,
+          "y": 259.74,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "challenge-button",
+            "className": "button button--ghost challenge-settlement__button"
+          },
+          "inside": true
+        }
+      },
+      "reachability": {
+        "replay": {
+          "found": true,
+          "x": 92.5,
+          "y": 207.73,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "button button--primary"
+          },
+          "inside": true
+        },
+        "save": {
+          "found": true,
+          "x": 227.5,
+          "y": 207.73,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "report-save-button",
+            "className": "button button--ghost report-save-action__button"
+          },
+          "inside": true
+        },
+        "challenge": {
+          "found": true,
+          "x": 160,
+          "y": 259.74,
+          "inViewport": true,
+          "hit": {
+            "tag": "BUTTON",
+            "testId": "challenge-button",
+            "className": "button button--ghost challenge-settlement__button"
+          },
+          "inside": true
+        }
+      },
+      "state": {
+        "status": "gameover",
+        "overlayKicker": "GAME OVER",
+        "overlayTitle": "新纪录！",
+        "overlayScore": "本局 10 分 · 最高 10 分",
+        "debugSeamPresent": false,
+        "prefersReducedMotion": true
+      }
+    }
+  ]
+}

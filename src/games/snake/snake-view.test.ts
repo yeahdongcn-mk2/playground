@@ -887,6 +887,40 @@ describe('snake restart seed', () => {
   });
 });
 
+/** Body of the `@media (max-width: 560px)` block that contains `needle`. */
+function narrowMediaBlock(needle: string): string {
+  let cursor = 0;
+  while (cursor < SNAKE_CSS.length) {
+    const start = SNAKE_CSS.indexOf('@media (max-width: 560px)', cursor);
+    if (start < 0) {
+      throw new Error(`snake.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+    }
+    const open = SNAKE_CSS.indexOf('{', start);
+    let depth = 0;
+    let end = -1;
+    for (let index = open; index < SNAKE_CSS.length; index += 1) {
+      if (SNAKE_CSS[index] === '{') {
+        depth += 1;
+      } else if (SNAKE_CSS[index] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = index;
+          break;
+        }
+      }
+    }
+    if (end < 0) {
+      throw new Error('snake.css 的 max-width: 560px 媒体块没有闭合');
+    }
+    const body = SNAKE_CSS.slice(open + 1, end);
+    if (body.includes(needle)) {
+      return body;
+    }
+    cursor = end + 1;
+  }
+  throw new Error(`snake.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+}
+
 describe('snake terminal overlay CSS contract', () => {
   it('puts the finished actions in two equal columns, not the live overlays', () => {
     // Ready / running / paused keep the single full-width primary button.
@@ -914,5 +948,45 @@ describe('snake terminal overlay CSS contract', () => {
     expect(SHARED_SAVE_CSS).toMatch(
       /\.report-save-action__button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
     );
+  });
+
+  it('pulls the terminal overlay out of the clipped square stage on narrow screens', () => {
+    const block = narrowMediaBlock(
+      '.snake-game[data-status="gameover"] .snake-overlay',
+    );
+    // Only the terminal statuses get the fixed, scrollable full-viewport
+    // overlay; the same rule must also cover a filled-board win.
+    expect(block).toMatch(
+      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*overflow-y:\s*auto;/,
+    );
+    expect(block).toMatch(
+      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;/,
+    );
+    expect(block).toMatch(
+      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*overscroll-behavior:\s*contain;/,
+    );
+    expect(block).toMatch(
+      /\.snake-game\[data-status="gameover"\] \.snake-overlay-card,\s*\.snake-game\[data-status="won"\] \.snake-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
+    );
+  });
+
+  it('raises the terminal stage above the sticky header in the same narrow block', () => {
+    const block = narrowMediaBlock(
+      '.snake-game[data-status="gameover"] .snake-overlay',
+    );
+    // `isolation: isolate` already forms a stacking context, so the stage
+    // itself must outrank the sticky header (z-index 20) for the fixed overlay
+    // to paint above it.
+    expect(block).toMatch(
+      /\.snake-game\[data-status="gameover"\] \.snake-stage,\s*\.snake-game\[data-status="won"\] \.snake-stage\s*\{[^}]*z-index:\s*30;/,
+    );
+    expect(block).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index/m);
+  });
+
+  it('never makes the live overlays fixed', () => {
+    // READY / playing / paused keep the in-stage, absolutely positioned
+    // overlay and the existing phone look.
+    expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-overlay\s*\{[^}]*position:\s*fixed/m);
+    expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index:\s*30/m);
   });
 });
