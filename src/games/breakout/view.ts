@@ -23,7 +23,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
-import { recordReportCard } from '../report-record';
+import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { courtXFromClientX } from './geometry';
@@ -389,6 +389,12 @@ export async function mountBreakout(
   const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
+  /**
+   * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
+   * It is fixed for the whole mount, so a restart or a repeated settlement of
+   * the same day keeps writing to the same daily record.
+   */
+  const dailyDate = start?.daily ?? null;
   const fixedStepCount = debugStepCount();
   let started = engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
@@ -521,6 +527,13 @@ export async function mountBreakout(
     // link problem can never lose the finished run's report record.
     if (status === 'gameover') {
       recordReportCard(summary, services.storage, settledAt.getTime());
+      // Only the finished run of a daily round writes the daily check-in; a
+      // cleared level is not the run's end. The daily record store keeps the
+      // first write for a date, so restarting and settling again on the same
+      // day never changes that day's record.
+      if (dailyDate !== null) {
+        recordDaily(dailyDate, 'breakout', summary, services.storage);
+      }
     }
     const challenge = createChallengeSettlement({
       gameId: 'breakout',

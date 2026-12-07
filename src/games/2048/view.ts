@@ -12,7 +12,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
-import { recordReportCard } from '../report-record';
+import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
@@ -384,6 +384,12 @@ export async function mount2048(
   const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
+  /**
+   * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
+   * It is fixed for the whole mount, so a restart or a repeated settlement of
+   * the same day keeps writing to the same daily record.
+   */
+  const dailyDate = start?.daily ?? null;
 
   let started = false;
   let best = services.storage.getNumber(BEST_SCORE_KEY, 0);
@@ -484,6 +490,12 @@ export async function mount2048(
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
+    // Only a round opened from a daily link writes the daily check-in. The
+    // daily record store keeps the first write for a date, so a restart or a
+    // repeated settlement can never change that day's record.
+    if (dailyDate !== null) {
+      recordDaily(dailyDate, '2048', summary, services.storage);
+    }
     const challenge = createChallengeSettlement({
       gameId: '2048',
       seed: roundSeed,
