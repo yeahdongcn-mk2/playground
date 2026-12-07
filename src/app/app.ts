@@ -412,21 +412,18 @@ export class App {
         challenge: challengeRoute.challenge,
       };
     } else if (challengeRoute.status === 'invalid') {
-      notices.push(renderChallengeNotice(challengeRoute.reason));
+      // An unusable challenge wins over a present daily parameter, so the one
+      // challenge notice also states that the daily parameter was ignored.
+      // Rendering a second live region would repeat the same random-opening
+      // outcome and make screen readers announce it twice.
+      notices.push(renderChallengeNotice(challengeRoute.reason, hasDaily));
     }
 
-    if (hasDaily) {
+    if (hasDaily && challengeRoute.status !== 'invalid') {
       if (hasChallenge) {
-        // Describe the real outcome, not only the precedence rule: an
-        // unusable challenge keeps the normal random opening and the daily
-        // parameter is ignored rather than applied as a fallback.
-        notices.push(
-          renderDailyNotice(
-            challengeRoute.status === 'valid'
-              ? 'challenge-priority'
-              : 'challenge-unusable',
-          ),
-        );
+        // A valid challenge actually opened, so this notice only explains why
+        // the daily round lost.
+        notices.push(renderDailyNotice('challenge-priority'));
       } else if (dailyRoute.status === 'valid') {
         start = {
           seed: dailyRoute.seed,
@@ -560,8 +557,16 @@ const CHALLENGE_INVALID_REASON: Readonly<
  * Visible, polite notice shown beside a game opened from an unusable challenge
  * link. The game still mounts with its normal random opening; the notice only
  * explains why the requested challenge was not applied.
+ *
+ * When a daily parameter is also present it is ignored because the challenge
+ * parameter wins, so the same notice states that outcome too. Keeping the
+ * consequences in one live region avoids announcing the same random opening
+ * twice.
  */
-function renderChallengeNotice(reason: ChallengeRouteInvalidReason): HTMLElement {
+function renderChallengeNotice(
+  reason: ChallengeRouteInvalidReason,
+  dailyIgnored = false,
+): HTMLElement {
   const notice = document.createElement('p');
   notice.className = 'challenge-notice';
   notice.dataset.testid = 'challenge-notice';
@@ -570,7 +575,8 @@ function renderChallengeNotice(reason: ChallengeRouteInvalidReason): HTMLElement
   const title = document.createElement('strong');
   title.textContent = '挑战链接不可用';
   const detail = document.createElement('span');
-  detail.textContent = `${CHALLENGE_INVALID_REASON[reason]}，已按普通随机开局。`;
+  const daily = dailyIgnored ? '每日参数已忽略，' : '';
+  detail.textContent = `${CHALLENGE_INVALID_REASON[reason]}，${daily}已按普通随机开局。`;
   notice.append(title, detail);
   return notice;
 }
@@ -586,21 +592,18 @@ const DAILY_INVALID_REASON: Readonly<
 };
 
 /** Why the daily parameter did not open a daily round. */
-type DailyNoticeReason =
-  | DailyRouteInvalidReason
-  | 'challenge-priority'
-  | 'challenge-unusable';
+type DailyNoticeReason = DailyRouteInvalidReason | 'challenge-priority';
 
 /**
  * Visible, polite notice shown beside a game opened from an unusable daily
- * link, or when a present daily parameter lost to the challenge parameter. The
- * game still mounts normally; the notice only explains why the requested daily
- * round was not applied. It reuses the challenge notice styling so both route
- * hints stay visually consistent.
+ * link, or when a present daily parameter lost to a valid challenge parameter.
+ * The game still mounts normally; the notice only explains why the requested
+ * daily round was not applied. It reuses the challenge notice styling so both
+ * route hints stay visually consistent.
  *
- * The challenge-related copy must match the outcome: a valid challenge opens
- * the challenge round, while an unusable one leaves the normal random opening
- * and simply ignores the daily parameter.
+ * An unusable challenge does not use this notice: its own notice already
+ * states that the daily parameter was ignored, so the shell keeps one live
+ * region for that combination.
  */
 function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
   const notice = document.createElement('p');
@@ -613,9 +616,6 @@ function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
   if (reason === 'challenge-priority') {
     title.textContent = '挑战链接优先';
     detail.textContent = '同时带有每日参数与挑战参数，已按挑战链接开局。';
-  } else if (reason === 'challenge-unusable') {
-    title.textContent = '每日参数已忽略';
-    detail.textContent = '链接同时带有挑战参数，每日日期没有生效。';
   } else {
     title.textContent = '每日一局不可用';
     detail.textContent = `${DAILY_INVALID_REASON[reason]}，已按普通随机开局。`;
