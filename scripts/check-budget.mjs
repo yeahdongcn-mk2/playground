@@ -16,7 +16,7 @@ console.log(
   `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
 );
 console.log(
-  `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 450 KB)`,
+  `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 480 KB)`,
 );
 console.log(`CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`);
 

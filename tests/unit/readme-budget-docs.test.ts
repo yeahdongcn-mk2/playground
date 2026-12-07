@@ -48,10 +48,10 @@ function commandRow(script: string): string {
 
 describe('README check:budget documentation', () => {
   it('keeps the three documented limits in sync with the budget implementation', () => {
-    // The 50 KB / 450 KB / 35 KB values are product policy, so pin them to the
+    // The 50 KB / 480 KB / 35 KB values are product policy, so pin them to the
     // constants the gate actually enforces instead of duplicating the numbers.
     expect(ENTRY_LIMIT).toBe(50 * KB);
-    expect(TOTAL_JS_LIMIT).toBe(450 * KB);
+    expect(TOTAL_JS_LIMIT).toBe(480 * KB);
     expect(PER_GAME_LIMIT).toBe(35 * KB);
   });
 

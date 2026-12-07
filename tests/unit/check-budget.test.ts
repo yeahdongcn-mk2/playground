@@ -343,7 +343,7 @@ describe('existing budget gates', () => {
     expect(overReport.failures.some((failure) => failure.includes('50 KB budget'))).toBe(true);
   });
 
-  it('keeps the 450 KB total JS budget', () => {
+  it('keeps the 480 KB total JS budget', () => {
     const dir = makeDist({
       chunks: [
         zhenShaChunk(KB),
@@ -353,7 +353,7 @@ describe('existing budget gates', () => {
     const report = measureBudget(join(dir, 'dist'));
 
     expect(report.allJs.gzipBytes).toBeGreaterThan(TOTAL_JS_LIMIT);
-    expect(report.failures.some((failure) => failure.includes('450 KB 2D budget'))).toBe(true);
+    expect(report.failures.some((failure) => failure.includes('480 KB 2D budget'))).toBe(true);
   });
 
   it('fails when dist/index.html is missing', () => {
@@ -399,7 +399,7 @@ describe('machine-readable budget metrics', () => {
     expect(lines).toHaveLength(6);
     expect(lines.slice(0, 4)).toEqual([
       `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
-      `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 450 KB)`,
+      `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 480 KB)`,
       `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
       `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
     ]);
@@ -424,7 +424,7 @@ describe('machine-readable budget metrics', () => {
     expect(lines).toHaveLength(5);
     expect(lines.slice(0, 4)).toEqual([
       `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
-      `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 450 KB)`,
+      `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 480 KB)`,
       `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
       `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
     ]);

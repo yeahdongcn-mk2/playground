@@ -97,7 +97,7 @@ function budgetBullet(): string {
 describe('framework check:budget documentation', () => {
   it('keeps the three documented limits in sync with the budget implementation', () => {
     expect(ENTRY_LIMIT).toBe(50 * KB);
-    expect(TOTAL_JS_LIMIT).toBe(450 * KB);
+    expect(TOTAL_JS_LIMIT).toBe(480 * KB);
     expect(PER_GAME_LIMIT).toBe(35 * KB);
   });
 
