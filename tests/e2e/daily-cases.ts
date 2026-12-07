@@ -1,24 +1,35 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { dailyPlanFor } from '../../src/share/daily';
-import { playFixedLoss, playFixedWin } from './zhen-sha-helpers';
+import { readState as readSnakeState } from './snake-helpers';
+import {
+  playFixedLoss,
+  playFixedWin,
+  readState as readZhenShaState,
+} from './zhen-sha-helpers';
 
 /**
  * Browser-level closed loop for the daily page (`#/daily`) and the hub's
  * "今日一局" entry, shared by every Playwright project that wires it in.
  *
  * The fixed clock is local noon on a date the shared rotation assigns to Zhen
- * Sha (2026-12-08), so the date key cannot drift across midnight. The round
- * itself is driven only by the existing `zhen-sha-helpers.ts` debug seam; this
- * module never re-implements a game driver.
+ * Sha (2026-12-08), so the date key cannot drift across midnight. Both rounds
+ * are driven only through the games' existing debug seams (`zhen-sha-helpers.ts`
+ * for the fixed duel and Snake's `?debug=1&ticks=` path); this module never
+ * re-implements game rules.
  *
  * The flow proves: the hub entry names today's game, `#/daily` resolves the
- * same game and date, the unplayed CTA lands on the canonical daily game URL,
- * a fixed win is frozen as one check-in, the played page shows that result and
- * a one-day streak, and replaying the same day cannot overwrite the first
- * result. A second case pins the 320x640 layout, the 44px primary action, the
- * absence of page-level network calls and `window.__playground`, and the
- * corrupt-storage empty state that still opens the round.
+ * same game and date, the date's deterministic seed reaches the Zhen Sha debug
+ * seam through `?daily=`, the unplayed CTA lands on the canonical daily game
+ * URL, a fixed win is frozen as one check-in, the played page shows that result
+ * and a one-day streak, and replaying the same day cannot overwrite the first
+ * result. The clock then advances to the next day: `#/daily` rotates to Snake,
+ * its CTA points at the next day, a fixed-tick Snake settlement makes it two
+ * consecutive days and two records, and replaying that day cannot overwrite
+ * the next day's first write. A second case pins the 320x640 layout, the 44px
+ * primary action, the absence of page-level network calls and
+ * `window.__playground`, and the corrupt-storage empty state that still opens
+ * the round.
  *
  * `daily.spec.ts` only wires this function in today; the Chromium phone and
  * WebKit entries are #836's follow-up.
@@ -33,6 +44,25 @@ const DAILY_GAME_TITLE = '镇煞';
 const DAILY_START_HREF = `#/games/${DAILY_GAME_ID}?daily=${DAILY_DATE}`;
 const DAILY_RECORD_KEY = 'playground:v1:daily.history';
 const MIN_TOUCH_TARGET = 44;
+
+/** The next rotation day: 2026-12-09 rotates back to snake. */
+const NEXT_DAILY_DATE = '2026-12-09';
+/** Local noon on the next day; the UTC timezone pin keeps its date key stable. */
+const NEXT_FIXED_TIME = new Date(`${NEXT_DAILY_DATE}T12:00:00Z`);
+/** Five minutes later on the same day, so a replay's card time label differs. */
+const NEXT_REPLAY_TIME = new Date(`${NEXT_DAILY_DATE}T12:05:00Z`);
+const NEXT_DAILY_GAME_ID = 'snake';
+const NEXT_DAILY_GAME_TITLE = '贪食蛇';
+const NEXT_START_HREF = `#/games/${NEXT_DAILY_GAME_ID}?daily=${NEXT_DAILY_DATE}`;
+/**
+ * Snake opens at (10, 10) heading right on a 20x20 board. Ten fixed ticks
+ * reach the right wall whatever fruit lies on the way, so twelve requested
+ * ticks always settle the round; the fixed-tick loop stops at that death tick,
+ * while `data-debug-ticks` still reports the requested count.
+ */
+const SNAKE_DAILY_TICKS = 12;
+/** A fruit one cell in front of the opening head, so the replay eats it. */
+const SNAKE_REPLAY_QUERY = 'food=11,10';
 
 interface StoredDailyCard {
   readonly gameId: string;
@@ -222,6 +252,39 @@ function readDailyRecord(page: Page): Promise<StoredDailyRecord | null> {
   );
 }
 
+/** One day's expected unplayed state. */
+interface ExpectedDailyDay {
+  readonly date: string;
+  readonly gameId: string;
+  readonly gameTitle: string;
+  readonly startHref: string;
+}
+
+/**
+ * Assert the unplayed daily page for one expected date and game, including the
+ * canonical CTA target. Both days share this contract, so rotation drift is
+ * guarded in one place instead of two near-copies.
+ */
+async function expectUnplayedDaily(
+  page: Page,
+  expected: ExpectedDailyDay,
+): Promise<void> {
+  await expect(page.getByTestId('daily-today')).toHaveAttribute(
+    'data-game-id',
+    expected.gameId,
+  );
+  await expect(page.getByTestId('daily-today')).toHaveAttribute(
+    'data-date',
+    expected.date,
+  );
+  await expect(page.getByTestId('daily-game')).toHaveText(expected.gameTitle);
+  await expect(page.getByTestId('daily-unplayed')).toBeVisible();
+  expect(
+    await page.getByTestId('daily-start').getAttribute('href'),
+    'the unplayed CTA must point at the expected daily game URL',
+  ).toBe(expected.startHref);
+}
+
 /**
  * Open the canonical daily game URL with the debug seam appended.
  *
@@ -242,15 +305,66 @@ async function openDailyDebugGame(page: Page): Promise<void> {
     .toBe(DAILY_GAME_ID);
 }
 
+/**
+ * Play the next day's Snake round through its existing `?debug=1&ticks=` seam.
+ *
+ * The round starts through the real overlay button, then the fixed tick count
+ * drives the snake into the right wall. The first settlement must grow the
+ * daily record list to `expectedEntries`; a replayed settlement must leave it
+ * unchanged, so the helper always waits for that exact count.
+ */
+async function settleSnakeDailyRound(
+  page: Page,
+  expectedEntries: number,
+  extraQuery = '',
+): Promise<void> {
+  await page.goto(
+    `/${NEXT_START_HREF}&debug=1&ticks=${SNAKE_DAILY_TICKS}${extraQuery}`,
+  );
+  const game = page.getByTestId('snake-game');
+  await expect(game).toBeVisible();
+  // Wait for the new mount's own seam: the ready attribute is static markup,
+  // while the seam is installed only after the runtime has wired the controls.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __playground?: DebugSeam }).__playground
+              ?.gameId ?? null,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe(NEXT_DAILY_GAME_ID);
+  await expect(game).toHaveAttribute('data-status', 'ready', {
+    timeout: 20_000,
+  });
+  await page
+    .getByTestId('overlay')
+    .getByRole('button', { name: '开始游戏' })
+    .click();
+  await expect(game).toHaveAttribute('data-status', 'gameover', {
+    timeout: 15_000,
+  });
+  await expect(game).toHaveAttribute(
+    'data-debug-ticks',
+    String(SNAKE_DAILY_TICKS),
+  );
+  await expect(page.getByTestId('overlay')).toBeVisible();
+  await expect
+    .poll(async () => (await readDailyRecord(page))?.entries.length ?? 0)
+    .toBe(expectedEntries);
+}
+
 export function defineDailyCases(): void {
   // The fixed instant is local noon in UTC; pinning the browser zone keeps the
   // date key identical on every CI host.
   test.use({ timezoneId: 'UTC' });
 
-  test('hub entry → #/daily → fixed win → played state, and a replay cannot overwrite it', async ({
+  test('hub entry → #/daily → seed → fixed win → next-day rotation and streak, and replays cannot overwrite it', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
 
     // Guard the fixture against rotation drift before driving the browser.
     const plan = dailyPlanFor(DAILY_DATE);
@@ -273,22 +387,12 @@ export function defineDailyCases(): void {
     await hubEntry.click();
     await expectDailyPage(page);
     await expectNoDebugSeam(page, 'opening #/daily');
-    await expect(page.getByTestId('daily-today')).toHaveAttribute(
-      'data-game-id',
-      DAILY_GAME_ID,
-    );
-    await expect(page.getByTestId('daily-today')).toHaveAttribute(
-      'data-date',
-      DAILY_DATE,
-    );
-    await expect(page.getByTestId('daily-unplayed')).toBeVisible();
-    const startHref = await page
-      .getByTestId('daily-start')
-      .getAttribute('href');
-    expect(
-      startHref,
-      'the unplayed CTA must point at the canonical daily game URL',
-    ).toBe(DAILY_START_HREF);
+    await expectUnplayedDaily(page, {
+      date: DAILY_DATE,
+      gameId: DAILY_GAME_ID,
+      gameTitle: DAILY_GAME_TITLE,
+      startHref: DAILY_START_HREF,
+    });
     await expectNoNetworkCalls(page, 'loading #/daily from the hub');
 
     // The production CTA opens the daily round without the debug seam.
@@ -301,6 +405,12 @@ export function defineDailyCases(): void {
 
     // Re-open the same daily link with the debug seam and play the fixed win.
     await openDailyDebugGame(page);
+    // The date's deterministic seed must reach the game through `?daily=`, not
+    // through a debug `?seed=` value.
+    expect(
+      (await readZhenShaState(page)).seed,
+      'the daily seed must reach the Zhen Sha debug seam through ?daily=',
+    ).toBe(plan.seed);
     await verifyNetworkProbe(page);
     const win = await playFixedWin(page);
     expect(win.status).toBe('won');
@@ -342,8 +452,91 @@ export function defineDailyCases(): void {
     );
     expect(await readDailyRecord(page)).toEqual(firstRecord);
 
-    await expectNoNetworkCalls(page, 'the whole daily flow');
-    await expectNoDebugSeam(page, 'the final #/daily view');
+    // The day-1 leg ends before the reload, so these cover the debug round's
+    // traffic and teardown on the document where they actually happened.
+    await expectNoNetworkCalls(page, 'the first day daily flow');
+    await expectNoDebugSeam(page, 'the first day #/daily view');
+
+    // ---- The next calendar day rotates to Snake ----
+    // Moving the frozen clock forward keeps local noon, so the date key is
+    // stable and #/daily must derive the next game from the new date.
+    await page.clock.setFixedTime(NEXT_FIXED_TIME);
+    await page.reload();
+    await expectDailyPage(page);
+    // The fresh document mounts no game; this pins that #/daily itself never
+    // installs a seam. The day-1 debug round's teardown ran before the reload.
+    await expectNoDebugSeam(page, 'reloading #/daily on the next day');
+    await expectUnplayedDaily(page, {
+      date: NEXT_DAILY_DATE,
+      gameId: NEXT_DAILY_GAME_ID,
+      gameTitle: NEXT_DAILY_GAME_TITLE,
+      startHref: NEXT_START_HREF,
+    });
+    await expectNoNetworkCalls(page, 'reloading #/daily on the next day');
+
+    // The real CTA still lands on the canonical next-day round.
+    await page.getByTestId('daily-start').click();
+    await expect
+      .poll(() => page.evaluate(() => window.location.hash))
+      .toBe(NEXT_START_HREF);
+    await expect(page.getByTestId('snake-game')).toBeVisible();
+    await expect(page.locator('#app')).toHaveAttribute('data-route', 'game');
+
+    // Settle the next day with Snake's existing fixed-tick seam. Two records
+    // now exist, newest first, and the first day's record is untouched.
+    await settleSnakeDailyRound(page, 2);
+    const secondDayRecord = await readDailyRecord(page);
+    expect(secondDayRecord?.entries).toHaveLength(2);
+    expect(secondDayRecord?.entries[0]?.date).toBe(NEXT_DAILY_DATE);
+    expect(secondDayRecord?.entries[0]?.game).toBe(NEXT_DAILY_GAME_ID);
+    expect(secondDayRecord?.entries[0]?.card.result).toBe('lost');
+    expect(secondDayRecord?.entries[1]).toEqual(firstRecord?.entries[0]);
+    const secondDayFirstWrite = secondDayRecord?.entries[0];
+
+    // Back on #/daily the two consecutive days show a two-day streak.
+    await page.evaluate(() => {
+      window.location.hash = '#/daily';
+    });
+    await expectDailyPage(page);
+    await expect(page.getByTestId('daily-played')).toBeVisible();
+    await expect(page.getByTestId('daily-result')).toHaveText('失败');
+    await expect(page.getByTestId('daily-streak')).toHaveText('连续 2 天');
+    const secondDayNumbers = await page.getByTestId('daily-numbers').innerText();
+
+    // The saved card scored nothing from the daily seed's opening fruit, which
+    // sits off the snake's opening row, and it was written at local noon.
+    expect(secondDayFirstWrite?.card.primaryNumber).toBe(0);
+    expect(secondDayFirstWrite?.card.timeLabel).toBe(
+      `${NEXT_DAILY_DATE} 12:00`,
+    );
+    // Replay five minutes later with a forced fruit: the replay settles a
+    // later, non-zero card, so keeping the first record unchanged proves the
+    // day's first write won.
+    await page.clock.setFixedTime(NEXT_REPLAY_TIME);
+    await settleSnakeDailyRound(page, 2, `&${SNAKE_REPLAY_QUERY}`);
+    const replayScore = (await readSnakeState(page)).score;
+    expect(
+      replayScore,
+      'the replayed round must settle a card with a score',
+    ).toBeGreaterThan(0);
+    expect(
+      replayScore,
+      'the replayed round must settle a different card than the saved one',
+    ).not.toBe(secondDayFirstWrite?.card.primaryNumber);
+    await page.evaluate(() => {
+      window.location.hash = '#/daily';
+    });
+    await expectDailyPage(page);
+    await expect(page.getByTestId('daily-streak')).toHaveText('连续 2 天');
+    expect(await page.getByTestId('daily-numbers').innerText()).toBe(
+      secondDayNumbers,
+    );
+    const replayedNextDayRecord = await readDailyRecord(page);
+    expect(replayedNextDayRecord?.entries).toHaveLength(2);
+    expect(replayedNextDayRecord?.entries[0]).toEqual(secondDayFirstWrite);
+
+    await expectNoNetworkCalls(page, 'the replayed next-day leg');
+    await expectNoDebugSeam(page, 'the final next-day #/daily view');
   });
 
   test('fits 320x640, keeps a 44px CTA, and stays playable with corrupt storage', async ({
