@@ -7,7 +7,7 @@ import {
   createChallengeSettlement,
   type ChallengeSettlement,
 } from '../challenge-settlement';
-import { recordReportCard } from '../report-record';
+import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import {
   FIXED_STEP_MS,
@@ -329,6 +329,12 @@ export function mountZhenSha(
   };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
+  /**
+   * Local date key of the daily round this mount settles for. Captured once so
+   * a restart keeps writing the same date, and null for ordinary and challenge
+   * rounds, which never touch the daily check-in list.
+   */
+  const dailyDate = start?.daily ?? null;
   // The debug seam promises `seed + inputs` fully describes a run. Absolute
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
@@ -420,8 +426,10 @@ export function mountZhenSha(
         // One stamp per duel: the model freezes this snapshot and the whole
         // event list, the seal canvas is drawn exactly once and the same
         // settlement time labels and timestamps this duel's one history
-        // record. The shared challenge action rides on the same summary, so
-        // its link always matches the recorded result card.
+        // record. A daily start additionally writes the day's first check-in;
+        // the store's first-write-wins rule keeps a replay from changing it.
+        // The shared challenge action rides on the same summary, so its link
+        // always matches the recorded result card.
         settlement = createSettlement(state, duelEvents);
         const settledAt = new Date();
         const summary = toReportSummary(
@@ -430,6 +438,9 @@ export function mountZhenSha(
           formatReportTimeLabel(settledAt),
         );
         recordReportCard(summary, services.storage, settledAt.getTime());
+        if (dailyDate !== null) {
+          recordDaily(dailyDate, 'zhen-sha', summary, services.storage);
+        }
         stampSeal(settlement);
         showSettlement(settlement);
         challengeSettlement = createChallengeSettlement({
