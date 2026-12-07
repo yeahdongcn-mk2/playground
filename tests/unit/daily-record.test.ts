@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import { DAILY_GAME_IDS, type DailyGameId } from '../../src/share/daily';
-import type { ReportCard } from '../../src/share/report-card';
+import {
+  REPORT_CARD_KNOWN_GAME_IDS,
+  REPORT_CARD_UNKNOWN_GAME_ID,
+  type ReportCard,
+} from '../../src/share/report-card';
 import {
   DAILY_RECORD_LIMIT,
   DAILY_RECORD_STORAGE_KEY,
@@ -70,17 +74,63 @@ function createRecords(
   };
 }
 
-/** Shift one `YYYY-MM-DD` key by whole UTC calendar days. */
+/**
+ * Shift one `YYYY-MM-DD` key by whole UTC calendar days.
+ *
+ * `Date.UTC` maps years 0000-0099 to 1900-1999, so a low year is shifted by 400
+ * years first and the same 400-year cycle is taken off the result again; this
+ * keeps the helper usable for the low-year cases instead of silently producing a
+ * 20th-century key.
+ */
 function dateKeyPlusDays(date: string, offsetDays: number): string {
   const parts = date.split('-').map(Number);
+  const yearNumber = parts[0] ?? 0;
+  const utcYear = yearNumber < 100 ? yearNumber + 400 : yearNumber;
   const ms =
-    Date.UTC(parts[0] ?? 0, (parts[1] ?? 1) - 1, parts[2] ?? 1) +
+    Date.UTC(utcYear, (parts[1] ?? 1) - 1, parts[2] ?? 1) +
     offsetDays * 86_400_000;
   const shifted = new Date(ms);
-  const year = String(shifted.getUTCFullYear()).padStart(4, '0');
+  const year = String(
+    shifted.getUTCFullYear() - (yearNumber < 100 ? 400 : 0),
+  ).padStart(4, '0');
   const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
   const day = String(shifted.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Known spring and autumn DST transition days per zone. The streak cases run
+ * under each zone so a local-midnight implementation cannot hide behind the UTC
+ * default of the CI container. Besides negative and positive offsets, London
+ * flips between UTC+0 and UTC+1: its adjacent local midnights can land on the
+ * same or on non-adjacent UTC days, so a self-consistent local parse counts the
+ * wrong streak even when its own probe accepts every date.
+ */
+const DST_TRANSITIONS = [
+  { zone: 'America/New_York', dates: ['2026-03-08', '2026-11-01'] },
+  { zone: 'Europe/Berlin', dates: ['2026-03-29', '2026-10-25'] },
+  { zone: 'Europe/London', dates: ['2026-03-29', '2026-10-25'] },
+] as const;
+
+/**
+ * Run `run` with a fixed IANA timezone, restoring the previous one afterwards.
+ * `process.env.TZ` is read by Node's Date implementation at call time, so this
+ * changes the current process without spawning a child. This is POSIX-only,
+ * which is fine for the Linux CI; elsewhere the offset guard fails loudly
+ * instead of silently passing.
+ */
+function withTimeZone<T>(zone: string, run: () => T): T {
+  const previous = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    return run();
+  } finally {
+    if (previous === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = previous;
+    }
+  }
 }
 
 function saveDays(records: DailyRecords, dates: readonly string[]): void {
@@ -136,16 +186,19 @@ describe('daily record storage contract', () => {
         card({ primaryNumber: 1, timeLabel: 'first' }),
       ),
     ).toBe(true);
+    // A different game on the same date must still be ignored: the record is
+    // unique per date, not per (date, game).
     expect(
       records.add(
         '2026-12-07',
-        'minesweeper',
-        card({ primaryNumber: 2, timeLabel: 'second' }),
+        'tetris',
+        card({ gameId: 'tetris', primaryNumber: 2, timeLabel: 'second' }),
       ),
     ).toBe(false);
 
     const entries = records.list();
     expect(entries).toHaveLength(1);
+    expect(entries[0]?.game).toBe('minesweeper');
     expect(entries[0]?.card.primaryNumber).toBe(1);
     expect(entries[0]?.card.timeLabel).toBe('first');
     expect(records.find('2026-12-07')?.card.primaryNumber).toBe(1);
@@ -195,6 +248,42 @@ describe('daily record storage contract', () => {
     expect(records.list().map((entry) => entry.game).sort()).toEqual(
       [...DAILY_GAME_IDS].sort(),
     );
+  });
+
+  it('accepts every game id a report card can carry', () => {
+    const { records } = createRecords();
+    // Every real id must be accepted. The reverse direction (the module's copy
+    // may not carry an id the contract dropped) is pinned by the source-guard
+    // check below.
+    const cardGameIds: readonly ReportCard['gameId'][] = [
+      ...REPORT_CARD_KNOWN_GAME_IDS,
+      REPORT_CARD_UNKNOWN_GAME_ID,
+    ];
+
+    cardGameIds.forEach((gameId, index) => {
+      expect(
+        records.add(
+          dateKeyPlusDays('2026-01-01', index),
+          'snake',
+          card({ gameId }),
+        ),
+        gameId,
+      ).toBe(true);
+    });
+
+    expect(records.list()).toHaveLength(cardGameIds.length);
+    expect(records.list().map((entry) => entry.card.gameId).sort()).toEqual(
+      [...cardGameIds].sort(),
+    );
+  });
+
+  it('rejects a card whose game id is not in the report-card contract', () => {
+    const { store, records } = createRecords();
+    const forged = { ...card(), gameId: 'poker' } as unknown as ReportCard;
+
+    expect(records.add('2026-12-07', 'snake', forged)).toBe(false);
+    expect(records.list()).toEqual([]);
+    expect(store.getItem(KEY)).toBeNull();
   });
 
   it('ignores an invalid date, an unknown game or an unusable card', () => {
@@ -272,6 +361,49 @@ describe('daily record storage contract', () => {
   });
 });
 
+describe('daily record low-year date keys', () => {
+  it('accepts the real 0000-02-29 leap day', () => {
+    const { store, records } = createRecords();
+
+    expect(
+      records.add('0000-02-29', 'snake', card({ timeLabel: '0000-02-29' })),
+    ).toBe(true);
+    expect(records.find('0000-02-29')?.date).toBe('0000-02-29');
+    expect(storedPayload(store)).toMatchObject({
+      entries: [{ date: '0000-02-29' }],
+    });
+  });
+
+  it('rejects low-year dates that do not exist', () => {
+    const { records } = createRecords();
+
+    // 0000 is a leap year, 0099 is not, and 0000-02-30 never exists.
+    expect(records.add('0000-02-30', 'snake', card())).toBe(false);
+    expect(records.add('0099-02-29', 'snake', card())).toBe(false);
+    expect(records.list()).toEqual([]);
+    expect(records.streak('0099-02-29')).toBe(0);
+  });
+
+  it('counts a streak across the 0099 -> 0100 boundary', () => {
+    const { records } = createRecords();
+    const next = dateKeyPlusDays('0099-12-31', 1);
+
+    expect(next).toBe('0100-01-01');
+    expect(
+      records.add('0099-12-31', 'snake', card({ timeLabel: '0099-12-31' })),
+    ).toBe(true);
+    expect(records.add(next, 'snake', card({ timeLabel: next }))).toBe(true);
+
+    // The two dates are adjacent days: the 0000-0099 +400 correction and the
+    // -146097 day shift must both be present for this to be 2.
+    expect(records.streak(next)).toBe(2);
+    expect(records.list().map((entry) => entry.date)).toEqual([
+      '0100-01-01',
+      '0099-12-31',
+    ]);
+  });
+});
+
 describe('daily record fallbacks', () => {
   it('returns an empty list and a zero streak for a missing key', () => {
     const { records } = createRecords();
@@ -329,6 +461,16 @@ describe('daily record fallbacks', () => {
       [{ date: '2026-12-07', game: 'poker', card: card() }],
     ],
     ['a missing card', [{ date: '2026-12-07', game: 'snake' }]],
+    [
+      'a card with an unknown game id',
+      [
+        {
+          date: '2026-12-07',
+          game: 'snake',
+          card: { ...card(), gameId: 'poker' },
+        },
+      ],
+    ],
     [
       'a malformed card',
       [{ date: '2026-12-07', game: 'snake', card: {} }],
@@ -438,18 +580,43 @@ describe('daily record streak', () => {
     expect(records.streak('2026-02-01')).toBe(3);
   });
 
-  it('counts across the spring daylight-saving change', () => {
-    const { records } = createRecords();
-    saveDays(records, ['2026-03-07', '2026-03-08', '2026-03-09']);
+  it('counts the streak across both daylight-saving changes in every zone', () => {
+    for (const { zone, dates } of DST_TRANSITIONS) {
+      withTimeZone(zone, () => {
+        for (const date of dates) {
+          const year = Number(date.slice(0, 4));
+          const month = Number(date.slice(5, 7));
+          const day = Number(date.slice(8, 10));
+          // Guard: if the process TZ did not switch (e.g. it fell back to
+          // UTC), these offsets would be equal and a local-midnight
+          // implementation could pass without ever being tested.
+          expect(
+            new Date(year, month - 1, day).getTimezoneOffset(),
+            `${zone} ${date} offset`,
+          ).not.toBe(
+            new Date(year, month - 1, day + 1).getTimezoneOffset(),
+          );
 
-    expect(records.streak('2026-03-09')).toBe(3);
+          const { records } = createRecords();
+          const previous = dateKeyPlusDays(date, -1);
+          const next = dateKeyPlusDays(date, 1);
+          saveDays(records, [previous, date, next]);
+
+          expect(records.streak(next), `${zone} ${date} streak`).toBe(3);
+        }
+      });
+    }
   });
 
-  it('counts across the autumn daylight-saving change', () => {
-    const { records } = createRecords();
-    saveDays(records, ['2026-10-31', '2026-11-01', '2026-11-02']);
+  it('restores the previous timezone when the body throws', () => {
+    const before = process.env.TZ;
 
-    expect(records.streak('2026-11-02')).toBe(3);
+    expect(() =>
+      withTimeZone('America/New_York', () => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(process.env.TZ).toBe(before);
   });
 
   it('returns zero for an invalid today value', () => {
@@ -524,7 +691,26 @@ describe('daily-record source guard', () => {
   });
 
   it('keeps core/storage as its only runtime import', () => {
+    // The #833 source guard is a runtime-import guard: core/storage is the only
+    // runtime dependency, while share/daily.ts and share/report-card.ts are
+    // imported with `import type` and erased from the build.
     expect(valueImports).toEqual(['../core/storage']);
     expect(typeImports).toEqual(['./daily', './report-card']);
+  });
+
+  it('pins the report-card game id copy to the real contract', () => {
+    // The acceptance test catches an id missing from the module's copy; this
+    // catches an extra id the report-card contract no longer carries.
+    const match = /const REPORT_CARD_GAME_IDS[^=]*=\s*\[([\s\S]*?)\]/.exec(
+      code,
+    );
+    expect(match, 'REPORT_CARD_GAME_IDS declaration').not.toBeNull();
+    const copiedIds = [...(match?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
+      (entry) => entry[1] ?? '',
+    );
+
+    expect(new Set(copiedIds)).toEqual(
+      new Set([...REPORT_CARD_KNOWN_GAME_IDS, REPORT_CARD_UNKNOWN_GAME_ID]),
+    );
   });
 });
