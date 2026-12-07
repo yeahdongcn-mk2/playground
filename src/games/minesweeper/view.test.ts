@@ -1801,9 +1801,27 @@ describe('minesweeper terminal overlay CSS contract', () => {
 
   /** Declaration blocks for one exact selector, in source order. */
   function ruleBodies(css: string, selector: string): string[] {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const matcher = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 'g');
-    return Array.from(css.matchAll(matcher), (match) => match[1] ?? '');
+    const bodies: string[] = [];
+    const frames: Array<{ prelude: string; bodyStart: number }> = [];
+    let preludeStart = 0;
+    for (let index = 0; index < css.length; index += 1) {
+      const character = css[index];
+      if (character === '{') {
+        frames.push({ prelude: css.slice(preludeStart, index), bodyStart: index + 1 });
+        preludeStart = index + 1;
+      } else if (character === '}') {
+        const frame = frames.pop();
+        if (frame === undefined) {
+          continue;
+        }
+        const selectors = frame.prelude.split(',').map((entry) => entry.trim());
+        if (selectors.includes(selector)) {
+          bodies.push(css.slice(frame.bodyStart, index));
+        }
+        preludeStart = index + 1;
+      }
+    }
+    return bodies;
   }
 
   /** The first declaration block for a selector, failing when it is gone. */
