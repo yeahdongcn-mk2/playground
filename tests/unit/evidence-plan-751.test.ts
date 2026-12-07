@@ -212,6 +212,28 @@ function parseReadmeRows(text: string): Map<string, ReadmeRow> {
   return rows;
 }
 
+/**
+ * Parse the docs index's「`file` — `sha256`」lines into `file -> sha256`, so a
+ * swapped or duplicated hash cannot pass as long as both strings appear.
+ */
+function parseDocsShaRows(text: string): Map<string, string> {
+  const rows = new Map<string, string>();
+  for (const match of text.matchAll(
+    /^\s*- `([^`]+\.png)` — `([0-9a-f]{64})`\s*$/gm,
+  )) {
+    const file = match[1];
+    const sha = match[2];
+    if (file === undefined || sha === undefined) {
+      continue;
+    }
+    if (rows.has(file)) {
+      throw new Error(`docs 章节重复登记了 ${file}`);
+    }
+    rows.set(file, sha);
+  }
+  return rows;
+}
+
 /** The text of one level-2 docs section, up to the next level-2 heading. */
 function docsSection(text: string, heading: string): string {
   const start = text.indexOf(heading);
@@ -266,6 +288,7 @@ const report = JSON.parse(readText(REPORT_PATH)) as CaptureReport;
 const docsReadme = readText(DOCS_README_PATH);
 const readmeRows = parseReadmeRows(readme);
 const docs = docsSection(docsReadme, DOCS_HEADING);
+const docsShaRows = parseDocsShaRows(docs);
 
 describe('evidence/plan-751', () => {
   it('commits the capture script, README, report and exactly four PNGs', () => {
@@ -307,6 +330,14 @@ describe('evidence/plan-751', () => {
         marker,
       );
     }
+    // Temp files are registered before the screenshot is written, so a failed
+    // assertion (which throws before `rows.push`) still removes its `.tmp`.
+    expect(script, 'capture-challenge.mjs 必须在写截图前登记临时文件').toContain(
+      'tempFiles.add(tempPath)',
+    );
+    expect(script, 'capture-challenge.mjs 必须清理未发布的临时文件').toContain(
+      'for (const tempPath of tempFiles)',
+    );
   });
 
   it('records the two builds, the pinned board and the shared context', () => {
@@ -549,13 +580,17 @@ describe('evidence/plan-751', () => {
     ]) {
       expect(docs, `docs 章节缺少「${marker}」`).toContain(marker);
     }
+    expect(
+      [...docsShaRows.keys()].sort(),
+      'docs 章节的「文件名 — sha256」配对清单',
+    ).toEqual(expectedFiles());
     for (const phase of PHASES) {
       for (const viewport of VIEWPORTS) {
         const row = rowFor(report, phase, viewport.label);
-        expect(docs, `docs 章节缺少 PNG ${row.file}`).toContain(row.file);
-        expect(docs, `docs 章节缺少 ${row.file} 的 sha256`).toContain(
-          row.sha256,
-        );
+        expect(
+          docsShaRows.get(row.file),
+          `docs 章节 ${row.file} 的 sha256 必须与该文件名在同一行配对`,
+        ).toBe(row.sha256);
       }
     }
     expect(

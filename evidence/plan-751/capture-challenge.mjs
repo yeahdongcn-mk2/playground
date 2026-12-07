@@ -477,6 +477,10 @@ async function readChallengeLink(page, expectedOrigin) {
 async function captureScreenshot(page, name, viewport) {
   const path = join(REPO_ROOT, EVIDENCE_DIR, name);
   const tempPath = `${path}.tmp`;
+  // Register the temporary file before writing it so the top-level `finally`
+  // can remove it even when the screenshot or a later assertion throws before
+  // the record is pushed to `rows`.
+  tempFiles.add(tempPath);
   const layout = await scrollCardIntoView(page);
   await page.waitForTimeout(SETTLE_MS);
   await page.screenshot({
@@ -659,6 +663,8 @@ let beforeServer = null;
 let afterServer = null;
 let browser = null;
 const rows = [];
+/** Every `<name>.png.tmp` this run attempted to write, published or not. */
+const tempFiles = new Set();
 let published = false;
 try {
   if (ENGINE !== 'chromium') {
@@ -825,9 +831,9 @@ try {
   console.log(`Captured ${rows.length} files into ${EVIDENCE_DIR}`);
 } finally {
   if (!published) {
-    for (const record of rows) {
-      if (existsSync(record.tempPath)) {
-        unlinkSync(record.tempPath);
+    for (const tempPath of tempFiles) {
+      if (existsSync(tempPath)) {
+        unlinkSync(tempPath);
       }
     }
   }
