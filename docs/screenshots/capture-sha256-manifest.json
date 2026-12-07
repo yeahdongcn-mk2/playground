@@ -147,20 +147,20 @@
     },
     {
       "file": "after-minesweeper-lost-webkit.png",
-      "sha256": "6b888d338c7cea61d82578e3ce7e75e5b29620f3fdfc7f25a848a84fea12f3b4",
+      "sha256": "a17e0dc97a7e618c414e9c1974ce312dcc894e0cc0fd8b090ac68dd612df6c4b",
       "command": "npm run screenshots:container -- screenshots:minesweeper:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "5115db16d93a75636de679102a65f83e50c4cf6b"
+        "captureCommit": "9c3a7c520d016db3f781a567ec5b3e3ac7aa3f58"
       }
     },
     {
       "file": "after-minesweeper-won-webkit.png",
-      "sha256": "77e7b244607dbdec71ff31df1a991a6744d813fa800c254eb1ebbaf8567f12a2",
+      "sha256": "6f39d5d1d4118d87e310f6497f524682400c3433392840fe27dfee7c1eb59eeb",
       "command": "npm run screenshots:container -- screenshots:minesweeper:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "5115db16d93a75636de679102a65f83e50c4cf6b"
+        "captureCommit": "9c3a7c520d016db3f781a567ec5b3e3ac7aa3f58"
       }
     },
     {
