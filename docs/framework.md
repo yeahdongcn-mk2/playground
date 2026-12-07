@@ -273,6 +273,16 @@ const vector = directions.vector(); // 对角线已归一化
 
 **保存入口**：贪食蛇、俄罗斯方块、2048、打砖块、扫雷五款游戏在结算动作组使用共享 `src/games/report-save-action.ts` 的「保存战报」，下载 `report-card-<gameId>-<timestamp>.png`；镇煞故意保留 `src/games/zhen-sha/zhen-sha-view.ts` 自己的「保存战绩符」，不挂共享「保存战报」，这是六款中唯一的例外，避免结算出现两个保存入口。
 
+### 挑战链接
+
+**wire 契约**：`src/share/challenge-link.ts` 用版本化 JSON → 无填充 base64url → UTF-8 承载 `{ version, gameId, seed, config, card }`，字段按固定顺序写出，因此同一挑战只产生一个规范 code。`CHALLENGE_LINK_VERSION` 为 1，单条 code 硬上限 `CHALLENGE_LINK_MAX_CODE_LENGTH`（1024）字符，卡内 `gameTitle` / `timeLabel` 另限 `CHALLENGE_LINK_MAX_TEXT_LENGTH`（64）个 UTF-16 单元。`encodeChallengeLink` 对非法输入抛 `TypeError`；`decodeChallengeLink` 从不抛异常，返回 `ok: true` 或带稳定 `ChallengeLinkErrorCode` 的判别结果（`not-a-string`、`empty`、`too-long`、`invalid-base64url`、`invalid-utf8`、`invalid-json`、`invalid-payload`、`unsupported-version`、`unknown-game`、`unsupported-game`、`game-mismatch`、`invalid-field`）。`challengeHref(gameId, code)` 生成唯一规范形式 `#/games/<id>?challenge=<code>`。
+
+**Start 配置**：`ChallengeStartConfig` 要么是 `difficulty`（`easy` / `normal` / `hard`），要么是扫雷的 `board`，两者互斥。`board` 的行 / 列都必须在 5–30 之间，雷数为正整数且小于格数，`firstClickSafe` 必须是布尔值；开启首击安全时雷数还必须容得下 `min(rows,3) × min(cols,3)` 格安全区。这些约束与扫雷引擎一致，链接接受后不会等到游戏里才失败。
+
+**路由三态**：`src/games/challenge-start.ts` 的 `parseChallengeRoute(hash, gameId)` 返回三种状态：`none`（hash 没有 `challenge` 参数，保持普通开局）、`valid`（code 解码成功且目标游戏一致，携带 seed、config 与朋友的战报卡）、`invalid`（参数存在但不可用）。`invalid.reason` 是 `unsupported-game`、`empty-code`、`malformed-code`、`game-mismatch` 四者之一。`none` 与 `invalid` 都回退普通随机开局，`src/app/app.ts` 只在 `invalid` 时渲染 `challenge-notice` 说明原因；兼容包装 `parseChallengeStart` 只返回 `{ seed, config }` 或 `null`。
+
+**比较方向**：比较方向来自 `src/share/challenge-contract.ts` 的 `CHALLENGE_PRIMARY_DIRECTIONS_BY_GAME`。扫雷是唯一 `lower-is-better` 的游戏（`primaryNumber` 为用时秒数，越小越好），其余五款为 `higher-is-better`。用户视角的格式、长度上限、回退与真人试玩入口见 [README.md](../README.md) 的「挑战链接」小节。
+
 ### 战绩册（`src/share/report-history.ts` 与 `src/app/records-page.ts`）
 
 六款完整游戏在一局结束时把共享战报卡追加到版本化本地历史（`src/games/report-record.ts` 负责调用，各视图只在终局时写一次）。历史整体只占一个键：`playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 加 `core/storage.ts` 的 `playground:v1:` 前缀），值为 `{ version: 1, entries: [{ at, card }] }`。
@@ -358,7 +368,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 4016 passed；`npm run test:e2e` 279 passed（桌面 148 + 手机 66 + WebKit 65）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 4026 passed；`npm run test:e2e` 279 passed（桌面 148 + 手机 66 + WebKit 65）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
