@@ -282,6 +282,14 @@ export class App {
       return;
     }
 
+    if (route.kind === 'daily') {
+      // The daily page and its lazy chunk are wired by a follow-up subtask.
+      // Until then keep the previous not-found result so the shell never
+      // falls through to the game branch for a route without a game id.
+      this.renderRouteError('没有找到这个页面', '路由 #/daily 不存在。', false);
+      return;
+    }
+
     if (route.kind === 'records') {
       // Mirror the report dispatch: show a Chinese status while the lazy chunk
       // loads, reload the document when the chunk itself fails (a failed

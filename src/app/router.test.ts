@@ -6,6 +6,7 @@ import {
 } from '../games/minesweeper/online/client/contracts';
 import { encodeReportLink } from '../share/report-link';
 import {
+  dailyHref,
   gameHref,
   onlineRoomHref,
   parseReportRoute,
@@ -66,6 +67,43 @@ describe('parseRoute', () => {
   it('exposes one canonical records href', () => {
     expect(recordsHref()).toBe('#/records');
     expect(parseRoute(recordsHref())).toEqual({ kind: 'records' });
+  });
+
+  it('parses the daily page entry', () => {
+    for (const hash of [
+      '#/daily',
+      '#daily',
+      '#/daily/',
+      '#daily/',
+      '#//daily',
+      '#/daily//',
+      '#/daily?from=hub',
+      '#/daily/?from=hub',
+      '#daily?from=hub',
+    ]) {
+      expect(parseRoute(hash)).toEqual({ kind: 'daily' });
+    }
+  });
+
+  it('keeps daily lookalikes and other casing unknown', () => {
+    const lookalikes: ReadonlyArray<readonly [hash: string, path: string]> = [
+      ['#/Daily', 'Daily'],
+      ['#/DAILY', 'DAILY'],
+      ['#/dailies', 'dailies'],
+      ['#/dailyx', 'dailyx'],
+      ['#/xdaily', 'xdaily'],
+      ['#/daily/extra', 'daily/extra'],
+      ['#/daily/extra/', 'daily/extra'],
+      ['#/daily//extra', 'daily//extra'],
+    ];
+    for (const [hash, path] of lookalikes) {
+      expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
+    }
+  });
+
+  it('exposes one canonical daily href', () => {
+    expect(dailyHref()).toBe('#/daily');
+    expect(parseRoute(dailyHref())).toEqual({ kind: 'daily' });
   });
 
   it('rejects malformed and unknown game routes', () => {
