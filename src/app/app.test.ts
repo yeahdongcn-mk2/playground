@@ -131,8 +131,12 @@ async function startWithFakeGame(
       accent: '#a3e635',
       controls: [],
     },
-    async mount(_root, _services, _signal, start) {
+    async mount(root, _services, _signal, start) {
       calls.push({ start });
+      // Real games replace their container on mount. Clear the loading status
+      // here too, so `role="status"` counts describe the mounted page instead
+      // of the transient loading placeholder.
+      root.replaceChildren();
       return { destroy: () => undefined };
     },
   }));
@@ -448,11 +452,11 @@ describe('App challenge game route', () => {
   });
 
   it.each([
-    ['empty', ''],
-    ['undecodable', 'not-a-code'],
+    ['empty', '', '链接里没有挑战码'],
+    ['undecodable', 'not-a-code', '挑战码已损坏'],
   ])(
     'keeps the default random opening and explains an %s challenge code',
-    async (_label, code) => {
+    async (_label, code, reason) => {
       const { root, calls } = await startWithFakeGame(
         `#/games/snake?challenge=${code}`,
       );
@@ -461,7 +465,13 @@ describe('App challenge game route', () => {
       expect(calls[0]?.start).toBeUndefined();
       const notice = challengeNotice(root);
       expect(notice?.getAttribute('role')).toBe('status');
-      expect(notice?.textContent).toContain('挑战链接不可用');
+      // A challenge-only link keeps the original single notice: the merged
+      // daily sentence must only appear when a daily parameter is present.
+      expect(notice?.textContent).toBe(
+        `挑战链接不可用${reason}，已按普通随机开局。`,
+      );
+      expect(notice?.textContent).not.toContain('每日参数已忽略');
+      expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
     },
   );
 
@@ -661,15 +671,14 @@ describe('App daily game route', () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.start).toBeUndefined();
-    // Both notices are pinned in full: the challenge notice explains the
-    // fallback, and the daily notice explains why the daily round lost.
+    // The daily parameter is ignored because the challenge parameter wins, so
+    // one live region states both consequences instead of two adjacent ones.
+    expect(dailyNotice(root)).toBeNull();
+    const statuses = [...root.querySelectorAll('[role="status"]')];
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toBe(challengeNotice(root));
     expect(challengeNotice(root)?.textContent).toBe(
-      '挑战链接不可用挑战码已损坏，已按普通随机开局。',
-    );
-    const ignoredDaily = dailyNotice(root);
-    expect(ignoredDaily?.getAttribute('role')).toBe('status');
-    expect(ignoredDaily?.textContent).toBe(
-      '每日参数已忽略链接同时带有挑战参数，每日日期没有生效。',
+      '挑战链接不可用挑战码已损坏，每日参数已忽略，已按普通随机开局。',
     );
   });
 
@@ -681,9 +690,15 @@ describe('App daily game route', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.start).toBeUndefined();
     // Precedence pins this combination too: an unusable challenge still wins,
-    // so the daily-specific reason is suppressed rather than explained.
-    expect(dailyNotice(root)?.textContent).toBe(
-      '每日参数已忽略链接同时带有挑战参数，每日日期没有生效。',
+    // so the daily-specific reason is suppressed rather than explained. The
+    // daily parameter is still named once, in the single challenge notice.
+    expect(dailyNotice(root)).toBeNull();
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(challengeNotice(root)?.textContent).toBe(
+      '挑战链接不可用挑战码已损坏，每日参数已忽略，已按普通随机开局。',
+    );
+    expect(challengeNotice(root)?.textContent).not.toContain(
+      '日期不是合法的 YYYY-MM-DD 自然日',
     );
   });
 
