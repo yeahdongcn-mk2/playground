@@ -43,6 +43,13 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineChallengeCases',
   },
   {
+    name: 'daily page closed loop',
+    chromium: 'tests/e2e/daily.mobile.spec.ts',
+    webkit: 'tests/e2e/daily.mobile.webkit.spec.ts',
+    shared: 'tests/e2e/daily-cases.ts',
+    define: 'defineDailyCases',
+  },
+  {
     name: 'framework',
     chromium: 'tests/e2e/framework.mobile.spec.ts',
     webkit: 'tests/e2e/framework.mobile.webkit.spec.ts',
@@ -271,6 +278,7 @@ describe('browser coverage documentation', () => {
       '2048.mobile.webkit.spec.ts',
       'breakout.mobile.webkit.spec.ts',
       'challenge.mobile.webkit.spec.ts',
+      'daily.mobile.webkit.spec.ts',
       'framework.mobile.webkit.spec.ts',
       'minesweeper.difficulty.mobile.webkit.spec.ts',
       'minesweeper.mobile.webkit.spec.ts',
@@ -747,11 +755,12 @@ describe('browser coverage documentation', () => {
     // (including the real tap pointerdown / click shape and the two long-press
     // flag cases), the touch difficulty form, the snake / tetris phone cases,
     // the 2048 / breakout phone cases, the challenge closed-loop phone cases,
-    // the report-card settlements / deep links / 320x640 layout, the records
-    // page / record-settlement cases, the 2048 READY two-run byte guard and the
+    // the daily round / next-day rotation phone cases, the report-card
+    // settlements / deep links / 320x640 layout, the records page /
+    // record-settlement cases, the 2048 READY two-run byte guard and the
     // zhen-sha settlement / first-screen / seal-download cases on top of the
     // contract / smoke cases.
-    expect(webkit).toBe(65);
+    expect(webkit).toBe(67);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

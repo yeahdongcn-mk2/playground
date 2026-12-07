@@ -31,8 +31,9 @@ import {
  * `window.__playground`, and the corrupt-storage empty state that still opens
  * the round.
  *
- * `daily.spec.ts` only wires this function in today; the Chromium phone and
- * WebKit entries are #836's follow-up.
+ * `daily.spec.ts` (desktop Chromium), `daily.mobile.spec.ts` (Chromium phone)
+ * and `daily.mobile.webkit.spec.ts` (WebKit phone) all only wire this function
+ * in, so the three projects cannot drift into separately maintained copies.
  */
 
 /** The fixed rotation day: 2026-12-08 rotates to zhen-sha. */
