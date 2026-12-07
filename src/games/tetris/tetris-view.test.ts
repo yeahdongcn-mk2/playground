@@ -4,6 +4,12 @@ import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { dailyGameId } from '../../share/daily';
+import {
+  DAILY_RECORD_STORAGE_KEY,
+  createDailyRecords,
+  type DailyRecordEntry,
+} from '../../share/daily-record';
 import { exportReportCardPng } from '../../share/report-card-renderer';
 import type { ReportCard } from '../../share/report-card';
 import { TetrisEngine, createSeededRng } from './engine';
@@ -125,6 +131,25 @@ async function mountView(
 /** Read the report history the view wrote, through a fresh instance. */
 function history(view: MountedView): ReportHistoryEntry[] {
   return createReportHistory(new StorageService(view.store)).list();
+}
+
+/** A fixed date whose daily rotation is tetris. */
+const DAILY_DATE = '1970-01-02';
+const DAILY_KEY = `playground:v1:${DAILY_RECORD_STORAGE_KEY}`;
+
+/** A deterministic daily start for the tetris rotation. */
+function dailyStart(): GameStart {
+  return { seed: 7_777_001, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+}
+
+/** Read the daily check-ins the view wrote, through a fresh instance. */
+function dailyRecords(view: MountedView): DailyRecordEntry[] {
+  return createDailyRecords(new StorageService(view.store)).list();
+}
+
+/** Raw stored daily payload, for the first-write-wins byte comparison. */
+function rawDaily(view: MountedView): string | null {
+  return view.store.getItem(DAILY_KEY);
 }
 
 function saveButtons(root: HTMLElement): HTMLElement[] {
@@ -731,5 +756,114 @@ describe('tetris automatic report history', () => {
     )!;
     expect(game.dataset.status).toBe('running');
     expect(history(view)).toHaveLength(1);
+  });
+});
+
+describe('tetris daily check-in', () => {
+  /** A valid friend card so a challenge start without `daily` can be mounted. */
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'tetris',
+    gameTitle: '俄罗斯方块',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [0, 1],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#c084fc',
+  };
+
+  it('writes one daily record for the finished daily round', async () => {
+    expect(dailyGameId(DAILY_DATE)).toBe('tetris');
+    const view = await mountView(fullBoardHash(), new MemoryStore(), dailyStart());
+
+    const entries = dailyRecords(view);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.date).toBe(DAILY_DATE);
+    expect(entries[0]?.game).toBe('tetris');
+    expect(entries[0]?.card).toEqual(decodeSettlementAction(view.root).card);
+    expect(entries[0]?.card).toMatchObject({
+      gameId: 'tetris',
+      result: 'lost',
+      primaryNumber: 0,
+      timeLabel: formatReportTimeLabel(new Date('2026-12-04T02:09:00.000Z')),
+    });
+    // The daily write is an addition: the report history still records this
+    // settlement under its existing rules.
+    expect(history(view)).toHaveLength(1);
+    expect(history(view)[0]?.card).toEqual(entries[0]?.card);
+  });
+
+  it('does not rewrite the day when the same terminal state syncs again', async () => {
+    const view = await mountView(fullBoardHash(), new MemoryStore(), dailyStart());
+    const firstRaw = rawDaily(view);
+    expect(firstRaw).not.toBeNull();
+
+    vi.setSystemTime(new Date('2026-12-04T02:29:00.000Z'));
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+
+    expect(dailyRecords(view)).toHaveLength(1);
+    expect(rawDaily(view)).toBe(firstRaw);
+  });
+
+  it('keeps the mount date and the first card after a restart settles again', async () => {
+    const view = await mountView(fullBoardHash(), new MemoryStore(), dailyStart());
+    const firstRaw = rawDaily(view);
+    const firstCard = dailyRecords(view)[0]?.card;
+    expect(firstRaw).not.toBeNull();
+    expect(firstCard).toBeDefined();
+
+    vi.setSystemTime(new Date('2026-12-04T02:39:00.000Z'));
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+
+    // The full debug board tops out again immediately, so this restart settles
+    // a second time on the same mount date.
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    expect(game.dataset.status).toBe('gameover');
+    expect(history(view)).toHaveLength(2);
+    expect(dailyRecords(view)).toHaveLength(1);
+    expect(dailyRecords(view)[0]?.date).toBe(DAILY_DATE);
+    expect(dailyRecords(view)[0]?.card).toEqual(firstCard);
+    expect(rawDaily(view)).toBe(firstRaw);
+  });
+
+  it('writes nothing for a normal or challenge start without daily', async () => {
+    const normal = await mountView(fullBoardHash());
+    expect(history(normal)).toHaveLength(1);
+    expect(rawDaily(normal)).toBeNull();
+    expect(dailyRecords(normal)).toHaveLength(0);
+
+    normal.handle.destroy();
+    normal.root.remove();
+
+    const challenge = await mountView(fullBoardHash(), new MemoryStore(), {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: CHALLENGE_CARD },
+    });
+    expect(rawDaily(challenge)).toBeNull();
+    expect(dailyRecords(challenge)).toHaveLength(0);
+  });
+
+  it('opens the same initial position for the same daily start twice', async () => {
+    const start = dailyStart();
+    const first = await mountView(READY_HASH, new MemoryStore(), start);
+    const firstEngine = sceneState.engine as TetrisEngine;
+    const reference = new TetrisEngine({ rng: createSeededRng(start.seed) });
+    expect(firstEngine.state.active).toEqual(reference.state.active);
+    expect(firstEngine.state.next).toBe(reference.state.next);
+
+    const firstActive = firstEngine.state.active;
+    const firstNext = firstEngine.state.next;
+    first.handle.destroy();
+    first.root.remove();
+
+    await mountView(READY_HASH, new MemoryStore(), start);
+    const secondEngine = sceneState.engine as TetrisEngine;
+    expect(secondEngine.state.active).toEqual(firstActive);
+    expect(secondEngine.state.next).toBe(firstNext);
   });
 });

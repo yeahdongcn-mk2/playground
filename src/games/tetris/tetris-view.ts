@@ -24,7 +24,7 @@ import {
   formatReportTimeLabel,
   type ReportSaveAction,
 } from '../report-save-action';
-import { recordReportCard } from '../report-record';
+import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { TETROMINO_COLORS } from './palette';
@@ -243,6 +243,13 @@ export async function mountTetris(
   const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
+  /**
+   * Daily date key of the round opened from a daily link, if any. It is read
+   * once at mount and reused by every settlement of this mounted game, so a
+   * restart still belongs to the same day and the daily store's
+   * first-write-wins rule keeps that day's first result.
+   */
+  const dailyDate = start?.daily;
 
   let lastStatus: TetrisStatus = engine.currentStatus;
   let renderedNext: TetrominoType | null = null;
@@ -338,6 +345,12 @@ export async function mountTetris(
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
+    // A daily round also freezes this settlement as the day's check-in. The
+    // first write for a date wins, so a restart or a repeated terminal sync
+    // can never replace it; an ordinary or challenge round writes nothing here.
+    if (dailyDate !== undefined) {
+      recordDaily(dailyDate, 'tetris', summary, services.storage);
+    }
     challengeSettlement = createChallengeSettlement({
       gameId: 'tetris',
       seed: roundSeed,
