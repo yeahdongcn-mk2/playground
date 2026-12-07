@@ -6,6 +6,11 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { dailyGameId } from '../../share/daily';
+import {
+  createDailyRecords,
+  DAILY_RECORD_STORAGE_KEY,
+} from '../../share/daily-record';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -290,6 +295,25 @@ function history(): ReportHistoryEntry[] {
     throw new Error('the 2048 view should be mounted');
   }
   return createReportHistory(new StorageService(mounted.store)).list();
+}
+
+/** Namespaced key the shared daily record store writes to. */
+const DAILY_STORAGE_KEY = `playground:v1:${DAILY_RECORD_STORAGE_KEY}`;
+
+/** Read the daily records the view wrote, through a fresh instance. */
+function dailyHistory() {
+  if (mounted === null) {
+    throw new Error('the 2048 view should be mounted');
+  }
+  return createDailyRecords(new StorageService(mounted.store)).list();
+}
+
+/** Raw stored daily payload, so a rewrite is detectable even if it is equal. */
+function rawDailyHistory(): string | null {
+  if (mounted === null) {
+    throw new Error('the 2048 view should be mounted');
+  }
+  return mounted.store.getItem(DAILY_STORAGE_KEY);
 }
 
 /** Press the first direction key and assert the deterministic game over. */
@@ -649,6 +673,120 @@ describe('2048 automatic report history', () => {
     // A genuinely new finished run appends its own record.
     finishStuckRun(root);
     expect(history()).toHaveLength(2);
+  });
+});
+
+describe('2048 daily check-in', () => {
+  /** Fixed date whose rotation picks 2048 (1970-01-01 starts at snake). */
+  const DAILY_DATE = '1970-01-03';
+  const DAILY_START: GameStart = {
+    seed: 12345,
+    config: { difficulty: 'normal' },
+    daily: DAILY_DATE,
+  };
+  /** Valid card for a challenge round that carries no daily date. */
+  const FRIEND_CARD: ReportCard = {
+    gameId: '2048',
+    gameTitle: '2048',
+    result: 'won',
+    primaryNumber: 2,
+    secondaryNumbers: [8, 4],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#fbbf24',
+  };
+
+  it('writes one daily record that matches the finished run summary', async () => {
+    expect(dailyGameId(DAILY_DATE)).toBe('2048');
+    const root = await mount(STUCK_BOARD, new MemoryStore(), DAILY_START);
+
+    finishStuckRun(root);
+
+    const records = dailyHistory();
+    expect(records).toHaveLength(1);
+    expect(records[0]).toEqual({
+      date: DAILY_DATE,
+      game: '2048',
+      card: {
+        gameId: '2048',
+        gameTitle: '2048',
+        result: 'lost',
+        primaryNumber: 4,
+        secondaryNumbers: [16, 0],
+        timeLabel: '2026-12-04 08:05',
+        accent: '#fbbf24',
+      },
+    });
+    const reports = history();
+    expect(reports).toHaveLength(1);
+    expect(records[0]?.card).toEqual(reports[0]?.card);
+  });
+
+  it('keeps the first daily payload when the same settlement syncs again', async () => {
+    // This board is already game over at mount; the next direction key starts
+    // the run and syncs the same finished state a second time.
+    await mount(DEAD_BOARD, new MemoryStore(), DAILY_START);
+    expect(dailyHistory()).toHaveLength(1);
+    const first = rawDailyHistory();
+    expect(first).not.toBeNull();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    press('ArrowLeft');
+
+    expect(dailyHistory()).toHaveLength(1);
+    expect(rawDailyHistory()).toBe(first);
+  });
+
+  it('keeps the day record unchanged after a restart settles again', async () => {
+    const root = await mount(STUCK_BOARD, new MemoryStore(), DAILY_START);
+    finishStuckRun(root);
+    const first = rawDailyHistory();
+    expect(first).not.toBeNull();
+    expect(history()).toHaveLength(1);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    restartButton(root).click();
+    finishStuckRun(root);
+
+    expect(dailyHistory()).toHaveLength(1);
+    expect(dailyHistory()[0]?.card.timeLabel).toBe('2026-12-04 08:05');
+    expect(rawDailyHistory()).toBe(first);
+    // The ordinary report history still follows its own append rule.
+    expect(history()).toHaveLength(2);
+  });
+
+  it('writes no daily record without a daily date', async () => {
+    const root = await mount(STUCK_BOARD);
+    finishStuckRun(root);
+    expect(dailyHistory()).toHaveLength(0);
+    expect(rawDailyHistory()).toBeNull();
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+
+    const challenge = await mount(STUCK_BOARD, new MemoryStore(), {
+      seed: 135,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    });
+    finishStuckRun(challenge);
+    expect(dailyHistory()).toHaveLength(0);
+    expect(rawDailyHistory()).toBeNull();
+  });
+
+  it('opens the same board for the same daily start mounted twice', async () => {
+    await mountHash('#/games/2048?debug=1', new MemoryStore(), DAILY_START);
+    const first = debugState().board;
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+
+    await mountHash('#/games/2048?debug=1', new MemoryStore(), DAILY_START);
+    expect(debugState().board).toEqual(first);
+    expect(debugState().board).toEqual(
+      new Game2048Engine({ rng: createSeededRng(DAILY_START.seed) }).board,
+    );
   });
 });
 
