@@ -8,7 +8,7 @@
 - Before：基线 `a3817a69`（本修复前的提交）构建的 `.plan/plan-818-t0-before`。结算 overlay 仍是舞台内 `position: absolute`。
 - After：本分支提交 `cf7c221b` 的当前树（后续只有测试辅助函数与体积记账提交，构建产物不变）。终局 overlay 为 `position: fixed`、覆盖视口、可纵向滚动，窄屏下压缩卡片内边距和动作间距。
 - 两版流程完全相同：打开 debug 局面 → 胜利 → 点「发起挑战」→ 从只读链接字段读出真实挑战链接 → 在新 page/context 打开 → 重放获胜 → 截图。区别只有被测试的 CSS。
-- 截图条件：容器内真实 Chromium headless；`1440×1000` 与 `320×640` 两个视口，均 DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`；`goto` 等 `networkidle`，等 `document.fonts.ready`，结算可见后再等 300 ms；两张图都不滚动页面（`scrollY = 0`）。
+- 截图条件：容器内真实 Chromium headless；`1440×1000` 与 `320×640` 两个视口，均 DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`；`goto` 等 `networkidle`，等 `document.fonts.ready`，结算可见后再等 300 ms；四张图都不滚动页面（`scrollY = 0`）。
 
 ## 文件与 sha256
 
