@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule, GameStart } from '../core/game';
 import { encodeChallengeLink } from '../share/challenge-link';
+import { dailyPlanFor, type DailyGameId } from '../share/daily';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { App, type AppOptions } from './app';
@@ -523,6 +524,176 @@ describe('App challenge game route', () => {
       expect(calls).toHaveLength(2);
     });
     expect(calls[1]?.start).toBeUndefined();
+  });
+});
+
+describe('App daily game route', () => {
+  /** A pinned date whose daily rotation is snake. */
+  const DAILY_DATE = '2026-12-09';
+
+  /** The visible daily notice shown beside a game opened from a daily link. */
+  function dailyNotice(root: HTMLElement): HTMLElement | null {
+    // Query within the app root instead of `#view …`: this suite can keep two
+    // app roots mounted in one case, and jsdom's id map then resolves `#view`
+    // to the first root.
+    return root.querySelector<HTMLElement>('[data-testid="daily-notice"]');
+  }
+
+  /** The daily seed `share/daily` resolves for one pinned date and game. */
+  function dailySeedFor(date: string, gameId: DailyGameId): number {
+    const plan = dailyPlanFor(date, gameId);
+    if (!plan.ok) {
+      throw new Error(`expected a valid daily plan for ${date} ${gameId}`);
+    }
+    return plan.seed;
+  }
+
+  it('passes the daily seed, config and date to mount', async () => {
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?daily=${DAILY_DATE}`,
+    );
+
+    expect(root.dataset.route).toBe('game');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({
+      seed: dailySeedFor(DAILY_DATE, 'snake'),
+      config: { difficulty: 'normal' },
+      daily: DAILY_DATE,
+    });
+    expect(dailyNotice(root)).toBeNull();
+  });
+
+  it('keeps the default random opening and shows no daily notice for a plain game hash', async () => {
+    const { root, calls } = await startWithFakeGame('#/games/snake');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    expect(dailyNotice(root)).toBeNull();
+  });
+
+  it('keeps the default random opening and explains an empty daily date', async () => {
+    const { root, calls } = await startWithFakeGame('#/games/snake?daily=');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    const notice = dailyNotice(root);
+    expect(notice).not.toBeNull();
+    expect(notice?.getAttribute('role')).toBe('status');
+    // It reuses the challenge notice styling but only its own test id.
+    expect(notice?.className).toContain('challenge-notice');
+    expect(notice?.textContent).toContain('每日一局不可用');
+    expect(notice?.textContent).toContain('链接里没有日期');
+    expect(notice?.textContent).toContain('已按普通随机开局');
+    // The notice sits beside the game container, not inside it: the game
+    // replaces its own container on mount.
+    expect(root.querySelector('#view .game-mount')?.contains(notice ?? null)).toBe(
+      false,
+    );
+  });
+
+  it('explains an invalid daily date and an unsupported game', async () => {
+    const invalid = await startWithFakeGame(
+      '#/games/snake?daily=2026-02-30',
+    );
+    expect(invalid.calls[0]?.start).toBeUndefined();
+    expect(dailyNotice(invalid.root)?.textContent).toContain(
+      '日期不是合法的 YYYY-MM-DD 自然日',
+    );
+
+    const unsupported = await startWithFakeGame(
+      `#/games/blank?daily=${DAILY_DATE}`,
+      'blank',
+    );
+    expect(unsupported.calls[0]?.start).toBeUndefined();
+    expect(dailyNotice(unsupported.root)?.textContent).toContain(
+      '这款游戏没有每日一局',
+    );
+  });
+
+  it('explains a date that belongs to another game', async () => {
+    // 2026-12-10 rotates to tetris, so the snake route cannot open it.
+    const { root, calls } = await startWithFakeGame(
+      '#/games/snake?daily=2026-12-10',
+    );
+
+    expect(calls[0]?.start).toBeUndefined();
+    expect(dailyNotice(root)?.textContent).toContain(
+      '这个日期属于另一款游戏',
+    );
+  });
+
+  it('gives the challenge parameter priority over a present daily date', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'snake',
+      seed: 7,
+      config: { difficulty: 'hard' },
+      card: REPORT_CARD,
+    });
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?daily=${DAILY_DATE}&challenge=${code}`,
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({
+      seed: 7,
+      config: { difficulty: 'hard' },
+      challenge: { card: REPORT_CARD },
+    });
+    expect(root.querySelector('#view [data-testid="challenge-notice"]')).toBeNull();
+    const notice = dailyNotice(root);
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.textContent).toContain('挑战链接优先');
+    expect(notice?.textContent).toContain('已按挑战链接开局');
+  });
+
+  it('keeps challenge priority even when the challenge is unusable', async () => {
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?daily=${DAILY_DATE}&challenge=not-a-code`,
+    );
+
+    expect(calls[0]?.start).toBeUndefined();
+    expect(
+      root.querySelector('#view [data-testid="challenge-notice"]'),
+    ).not.toBeNull();
+    expect(dailyNotice(root)?.textContent).toContain('挑战链接优先');
+  });
+
+  it('shows no daily notice for a challenge-only link', async () => {
+    const code = encodeChallengeLink({
+      gameId: 'snake',
+      seed: 7,
+      config: { difficulty: 'hard' },
+      card: REPORT_CARD,
+    });
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?challenge=${code}`,
+    );
+
+    expect(calls[0]?.start).toEqual({
+      seed: 7,
+      config: { difficulty: 'hard' },
+      challenge: { card: REPORT_CARD },
+    });
+    expect(dailyNotice(root)).toBeNull();
+  });
+
+  it('clears the daily notice on navigation and re-parses the next hash', async () => {
+    const { root, calls } = await startWithFakeGame('#/games/snake?daily=');
+    expect(dailyNotice(root)).not.toBeNull();
+
+    navigate('#/games/snake');
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(2);
+    });
+    expect(root.dataset.route).toBe('game');
+    expect(dailyNotice(root)).toBeNull();
+    expect(calls[1]?.start).toBeUndefined();
+
+    navigate('#/games/snake?daily=');
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(3);
+    });
+    expect(dailyNotice(root)).not.toBeNull();
   });
 });
 

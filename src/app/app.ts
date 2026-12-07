@@ -6,6 +6,10 @@ import {
   parseChallengeRoute,
   type ChallengeRouteInvalidReason,
 } from '../games/challenge-start';
+import {
+  parseDailyRoute,
+  type DailyRouteInvalidReason,
+} from '../games/daily-start';
 import { findGame, games } from '../games/registry';
 import { renderHub } from './hub';
 import {
@@ -385,18 +389,45 @@ export class App {
 
     // Read the deterministic opening for this render only: the hash is the
     // source of truth, so a later hashchange re-parses it instead of caching a
-    // challenge in app state. A valid challenge passes its seed, config and
-    // friend card to the game; an unusable one keeps the game's normal random
-    // opening and gets a visible notice beside the game container.
+    // challenge or daily round in app state. A valid challenge passes its
+    // seed, config and friend card to the game; an unusable one keeps the
+    // game's normal random opening and gets a visible notice beside the game
+    // container. A valid daily round passes its seed, config and date key.
+    //
+    // Precedence when both parameters are present: the challenge parameter
+    // wins even when it cannot open, so the daily parameter is ignored as a
+    // whole and the shell says so. This keeps the two deterministic routes
+    // from silently fighting over the opening.
     const challengeRoute = parseChallengeRoute(hash, game.meta.id);
-    const start: GameStart | undefined =
-      challengeRoute.status === 'valid'
-        ? {
-            seed: challengeRoute.seed,
-            config: challengeRoute.config,
-            challenge: challengeRoute.challenge,
-          }
-        : undefined;
+    const dailyRoute = parseDailyRoute(hash, game.meta.id);
+    const hasChallenge = challengeRoute.status !== 'none';
+    const hasDaily = dailyRoute.status !== 'none';
+
+    const notices: HTMLElement[] = [];
+    let start: GameStart | undefined;
+    if (challengeRoute.status === 'valid') {
+      start = {
+        seed: challengeRoute.seed,
+        config: challengeRoute.config,
+        challenge: challengeRoute.challenge,
+      };
+    } else if (challengeRoute.status === 'invalid') {
+      notices.push(renderChallengeNotice(challengeRoute.reason));
+    }
+
+    if (hasDaily) {
+      if (hasChallenge) {
+        notices.push(renderDailyNotice('challenge-priority'));
+      } else if (dailyRoute.status === 'valid') {
+        start = {
+          seed: dailyRoute.seed,
+          config: dailyRoute.config,
+          daily: dailyRoute.daily,
+        };
+      } else {
+        notices.push(renderDailyNotice(dailyRoute.reason));
+      }
+    }
 
     this.view.className = 'view view--game';
     document.title = `${game.meta.title} · Playground Arcade`;
@@ -404,16 +435,9 @@ export class App {
     const mountPoint = document.createElement('div');
     mountPoint.className = 'game-mount';
     mountPoint.innerHTML = renderRouteLoading(game.meta.title);
-    if (challengeRoute.status === 'invalid') {
-      // Keep the notice outside the game mount: the game replaces its own
-      // container's contents, so a notice inside it would disappear on mount.
-      this.view.replaceChildren(
-        renderChallengeNotice(challengeRoute.reason),
-        mountPoint,
-      );
-    } else {
-      this.view.replaceChildren(mountPoint);
-    }
+    // Keep notices outside the game mount: the game replaces its own
+    // container's contents, so a notice inside it would disappear on mount.
+    this.view.replaceChildren(...notices, mountPoint);
 
     const services: GameServices = {
       storage: this.storage,
@@ -538,6 +562,45 @@ function renderChallengeNotice(reason: ChallengeRouteInvalidReason): HTMLElement
   title.textContent = '挑战链接不可用';
   const detail = document.createElement('span');
   detail.textContent = `${CHALLENGE_INVALID_REASON[reason]}，已按普通随机开局。`;
+  notice.append(title, detail);
+  return notice;
+}
+
+/** Player-facing explanation for each unusable daily route. */
+const DAILY_INVALID_REASON: Readonly<
+  Record<DailyRouteInvalidReason, string>
+> = {
+  'unsupported-game': '这款游戏没有每日一局',
+  'empty-date': '链接里没有日期',
+  'invalid-date': '日期不是合法的 YYYY-MM-DD 自然日',
+  'game-mismatch': '这个日期属于另一款游戏',
+};
+
+/** Why the daily parameter did not open a daily round. */
+type DailyNoticeReason = DailyRouteInvalidReason | 'challenge-priority';
+
+/**
+ * Visible, polite notice shown beside a game opened from an unusable daily
+ * link, or when a challenge parameter overrode a present daily parameter. The
+ * game still mounts normally; the notice only explains why the requested daily
+ * round was not applied. It reuses the challenge notice styling so both route
+ * hints stay visually consistent.
+ */
+function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
+  const notice = document.createElement('p');
+  notice.className = 'challenge-notice';
+  notice.dataset.testid = 'daily-notice';
+  notice.setAttribute('role', 'status');
+
+  const title = document.createElement('strong');
+  const detail = document.createElement('span');
+  if (reason === 'challenge-priority') {
+    title.textContent = '挑战链接优先';
+    detail.textContent = '同时带有每日参数与挑战参数，已按挑战链接开局。';
+  } else {
+    title.textContent = '每日一局不可用';
+    detail.textContent = `${DAILY_INVALID_REASON[reason]}，已按普通随机开局。`;
+  }
   notice.append(title, detail);
   return notice;
 }
