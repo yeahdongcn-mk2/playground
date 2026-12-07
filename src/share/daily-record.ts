@@ -18,9 +18,11 @@
  * throwing.
  *
  * The only runtime import is `core/storage`; `DailyGameId` and `ReportCard` are
- * type-only imports. The six game ids are repeated in {@link DAILY_GAME_IDS}
- * because importing the value from `share/daily.ts` would add a runtime
- * dependency the guard forbids; the unit test pins the copy to the real list.
+ * type-only imports. The six daily game ids are repeated in
+ * {@link DAILY_GAME_IDS} and the report-card game ids in
+ * {@link REPORT_CARD_GAME_IDS} because importing those values would add a
+ * runtime dependency the guard forbids; the unit tests pin both copies to the
+ * real lists.
  */
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
@@ -55,6 +57,25 @@ const DAILY_GAME_IDS: readonly DailyGameId[] = [
   'breakout',
   'minesweeper',
   'zhen-sha',
+];
+
+/**
+ * Every game id a normalised report card can carry, including the placeholder.
+ *
+ * `share/report-card.ts` owns the real list, but importing it as a value would
+ * add a second runtime dependency; the unit tests pin this copy in both
+ * directions, so a new card game id cannot silently become unreadable here and
+ * a dropped one cannot stay accepted.
+ */
+const REPORT_CARD_GAME_IDS: readonly ReportCard['gameId'][] = [
+  '2048',
+  'blank',
+  'breakout',
+  'minesweeper',
+  'snake',
+  'tetris',
+  'zhen-sha',
+  'unknown',
 ];
 
 /** Maximum supporting numbers one report card may carry. */
@@ -141,12 +162,22 @@ function isDailyGameIdValue(value: unknown): value is DailyGameId {
   );
 }
 
+/** True when `value` is a game id the report-card contract accepts. */
+function isReportCardGameIdValue(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    REPORT_CARD_GAME_IDS.some((gameId) => gameId === value)
+  );
+}
+
 /**
  * Check that a stored card still satisfies the shared report-card shape.
  *
  * This is a structural check only: the module keeps its runtime imports to
- * `core/storage`, so it cannot call the report-card validators. A card that
- * fails here is treated as corrupt record data rather than partially trusted.
+ * `core/storage`, so it cannot call the report-card validators. The game id is
+ * checked against the pinned {@link REPORT_CARD_GAME_IDS} list rather than only
+ * for being a non-empty string, so a hand-edited payload with an unknown id is
+ * treated as corrupt record data, which discards the whole stored list.
  */
 function isReportCardValue(value: unknown): value is ReportCard {
   if (!isPlainObject(value)) {
@@ -164,8 +195,7 @@ function isReportCardValue(value: unknown): value is ReportCard {
   }
 
   return (
-    typeof value.gameId === 'string' &&
-    value.gameId.trim().length > 0 &&
+    isReportCardGameIdValue(value.gameId) &&
     typeof value.gameTitle === 'string' &&
     value.gameTitle.trim().length > 0 &&
     (value.result === 'won' ||
