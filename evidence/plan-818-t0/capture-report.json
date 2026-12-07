@@ -1,0 +1,345 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4210,
+  "beforePort": 4211,
+  "baselineCommit": "a3817a69a299217fa4471ecad0a128c9cf9565ef",
+  "afterCommit": "cf7c221bce8f661de7ed20fa7cc65c999bc0c17d",
+  "gameId": "minesweeper",
+  "board": {
+    "rows": 9,
+    "cols": 9,
+    "mines": 10,
+    "firstClickSafe": true
+  },
+  "debugMines": [
+    "0,0",
+    "0,1",
+    "0,2",
+    "1,0",
+    "1,1",
+    "1,2",
+    "2,0",
+    "2,1",
+    "2,2",
+    "0,3"
+  ],
+  "seed": 1,
+  "firstClick": {
+    "row": 8,
+    "col": 8
+  },
+  "debugHash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&seed=1&mines=0,0;0,1;0,2;1,0;1,1;1,2;2,0;2,1;2,2;0,3",
+  "phases": [
+    "before",
+    "after"
+  ],
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4211/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "1637e61addd4c685e9ac68df411001fc1846a9e206300b44222723ad88cda79c",
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "card": {
+          "x": 401,
+          "y": 209,
+          "width": 320,
+          "height": 573,
+          "right": 721,
+          "bottom": 782
+        },
+        "compare": {
+          "x": 424,
+          "y": 520,
+          "width": 274,
+          "height": 235,
+          "right": 698,
+          "bottom": 755
+        },
+        "stage": {
+          "x": 311,
+          "y": 192,
+          "width": 500,
+          "height": 500,
+          "right": 811,
+          "bottom": 692
+        },
+        "panel": {
+          "x": 859,
+          "y": 192,
+          "width": 300,
+          "height": 1212,
+          "right": 1159,
+          "bottom": 1404
+        },
+        "header": {
+          "x": 24,
+          "y": 0,
+          "width": 1392,
+          "height": 76,
+          "right": 1416,
+          "bottom": 76
+        },
+        "overlayPosition": "absolute",
+        "overlayZIndex": "3",
+        "overlayOverflowY": "visible",
+        "stageZIndex": "auto",
+        "cardPointInsideOverlay": true,
+        "cardPointTag": "DIV",
+        "compareViewCount": 1,
+        "compareRole": "status",
+        "challengeActionCount": 1,
+        "pageScrollY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 589,
+        "overlayClientHeight": 498,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "prefersReducedMotion": true
+      }
+    },
+    {
+      "file": "before-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4211/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "50704f868edeab6f5c13ae85867e6b3a169083a12fc0334a0313f0c32a486747",
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "card": {
+          "x": 17,
+          "y": 218,
+          "width": 286,
+          "height": 631,
+          "right": 303,
+          "bottom": 849
+        },
+        "compare": {
+          "x": 34,
+          "y": 518,
+          "width": 252,
+          "height": 310,
+          "right": 286,
+          "bottom": 828
+        },
+        "stage": {
+          "x": 0,
+          "y": 201,
+          "width": 320,
+          "height": 320,
+          "right": 320,
+          "bottom": 521
+        },
+        "panel": {
+          "x": 0,
+          "y": 592,
+          "width": 320,
+          "height": 1196,
+          "right": 320,
+          "bottom": 1788
+        },
+        "header": {
+          "x": 12,
+          "y": 0,
+          "width": 296,
+          "height": 67,
+          "right": 308,
+          "bottom": 67
+        },
+        "overlayPosition": "absolute",
+        "overlayZIndex": "3",
+        "overlayOverflowY": "visible",
+        "stageZIndex": "auto",
+        "cardPointInsideOverlay": true,
+        "cardPointTag": "DIV",
+        "compareViewCount": 1,
+        "compareRole": "status",
+        "challengeActionCount": 1,
+        "pageScrollY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 647,
+        "overlayClientHeight": 318,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "prefersReducedMotion": true
+      }
+    },
+    {
+      "file": "after-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4210/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "cc08b9e50e33dff8779ba8a0ee9a96d065c32e2843e7e0cc0812ef1410dca4d8",
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "card": {
+          "x": 560,
+          "y": 214,
+          "width": 320,
+          "height": 573,
+          "right": 880,
+          "bottom": 786
+        },
+        "compare": {
+          "x": 583,
+          "y": 525,
+          "width": 274,
+          "height": 235,
+          "right": 857,
+          "bottom": 759
+        },
+        "stage": {
+          "x": 311,
+          "y": 192,
+          "width": 500,
+          "height": 500,
+          "right": 811,
+          "bottom": 692
+        },
+        "panel": {
+          "x": 859,
+          "y": 192,
+          "width": 300,
+          "height": 1212,
+          "right": 1159,
+          "bottom": 1404
+        },
+        "header": {
+          "x": 24,
+          "y": 0,
+          "width": 1392,
+          "height": 76,
+          "right": 1416,
+          "bottom": 76
+        },
+        "overlayPosition": "fixed",
+        "overlayZIndex": "40",
+        "overlayOverflowY": "auto",
+        "stageZIndex": "30",
+        "cardPointInsideOverlay": true,
+        "cardPointTag": "DIV",
+        "compareViewCount": 1,
+        "compareRole": "status",
+        "challengeActionCount": 1,
+        "pageScrollY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 1000,
+        "overlayClientHeight": 1000,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "prefersReducedMotion": true
+      }
+    },
+    {
+      "file": "after-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4210/#/games/minesweeper?challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJtaW5lc3dlZXBlciIsInNlZWQiOjEsImNvbmZpZyI6eyJkaWZmaWN1bHR5IjoiZWFzeSJ9LCJjYXJkIjp7ImdhbWVJZCI6Im1pbmVzd2VlcGVyIiwiZ2FtZVRpdGxlIjoi5omr6Zu3IiwicmVzdWx0Ijoid29uIiwicHJpbWFyeU51bWJlciI6MCwic2Vjb25kYXJ5TnVtYmVycyI6WzEwLDgxLDEwXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNyAwNDoyNCIsImFjY2VudCI6IiNmNDcyYjYifX0",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "714cf6f8f6e31650535d2129f85dfa6c518ba05339da1a29434e5750ca677b36",
+      "state": {
+        "title": "扫雷 · Playground Arcade",
+        "status": "胜利",
+        "overlayTitle": "扫雷成功",
+        "card": {
+          "x": 6,
+          "y": 31,
+          "width": 308,
+          "height": 579,
+          "right": 314,
+          "bottom": 609
+        },
+        "compare": {
+          "x": 17,
+          "y": 286,
+          "width": 286,
+          "height": 310,
+          "right": 303,
+          "bottom": 596
+        },
+        "stage": {
+          "x": 0,
+          "y": 201,
+          "width": 320,
+          "height": 320,
+          "right": 320,
+          "bottom": 521
+        },
+        "panel": {
+          "x": 0,
+          "y": 592,
+          "width": 320,
+          "height": 1196,
+          "right": 320,
+          "bottom": 1788
+        },
+        "header": {
+          "x": 12,
+          "y": 0,
+          "width": 296,
+          "height": 67,
+          "right": 308,
+          "bottom": 67
+        },
+        "overlayPosition": "fixed",
+        "overlayZIndex": "40",
+        "overlayOverflowY": "auto",
+        "stageZIndex": "30",
+        "cardPointInsideOverlay": true,
+        "cardPointTag": "H2",
+        "compareViewCount": 1,
+        "compareRole": "status",
+        "challengeActionCount": 1,
+        "pageScrollY": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 640,
+        "overlayClientHeight": 640,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "prefersReducedMotion": true
+      }
+    }
+  ]
+}
