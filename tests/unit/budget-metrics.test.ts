@@ -20,7 +20,7 @@ describe('budget metrics contract', () => {
       { entryGzipBytes: 0, totalJsGzipBytes: 0 },
       { entryGzipBytes: 1, totalJsGzipBytes: 2 },
       METRICS,
-      { entryGzipBytes: 50 * 1024, totalJsGzipBytes: 450 * 1024 },
+      { entryGzipBytes: 50 * 1024, totalJsGzipBytes: 480 * 1024 },
     ]) {
       expect(parseBudgetMetrics(`${formatBudgetMetricsLine(metrics)}\n`)).toEqual(metrics);
     }
@@ -29,7 +29,7 @@ describe('budget metrics contract', () => {
   it('finds the contract line among the existing KB output', () => {
     const output = [
       'Entry JS: 38.15 KB (12.26 KB gzip)',
-      'All JS chunks: 432.01 KB gzip (2D game budget 450 KB)',
+      'All JS chunks: 432.01 KB gzip (2D game budget 480 KB)',
       'CSS: 14.00 KB gzip',
       'Zhen Sha view JS: zhen-sha-view-a.js 5.22 KB gzip (per-game budget 35 KB)',
       formatBudgetMetricsLine(METRICS),

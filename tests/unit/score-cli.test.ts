@@ -56,7 +56,7 @@ function successRuns(overrides: Record<string, FakeRun> = {}): Record<string, Fa
         // differs from both, so a snapshot that matches the baseline proves
         // the CLI never reconstructs bytes from the rounded KB numbers.
         'Entry JS: 24.58 KB (11.15 KB gzip)',
-        'All JS chunks: 410.57 KB gzip (2D game budget 450 KB)',
+        'All JS chunks: 410.57 KB gzip (2D game budget 480 KB)',
         `BUDGET_METRICS {"entryGzipBytes":${CURRENT_ENTRY_GZIP_BYTES},"totalJsGzipBytes":${CURRENT_TOTAL_JS_GZIP_BYTES}}`,
         'Budget check OK: shell is engine-free and within the 2D download budget.',
         '',

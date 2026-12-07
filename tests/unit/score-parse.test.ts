@@ -24,7 +24,7 @@ const BUDGET_TOTAL_JS_BYTES = 422229;
 // KB numbers.
 const BUDGET_OK = [
   'Entry JS: 24.58 KB (8.12 KB gzip)',
-  'All JS chunks: 412.33 KB gzip (2D game budget 450 KB)',
+  'All JS chunks: 412.33 KB gzip (2D game budget 480 KB)',
   'CSS: 9.10 KB gzip',
   `BUDGET_METRICS {"entryGzipBytes":${BUDGET_ENTRY_BYTES},"totalJsGzipBytes":${BUDGET_TOTAL_JS_BYTES}}`,
   'Budget check OK: shell is engine-free and within the 2D download budget.',
@@ -33,7 +33,7 @@ const BUDGET_OK = [
 
 const BUDGET_OVER_LIMIT = [
   'Entry JS: 60.00 KB (52.00 KB gzip)',
-  'All JS chunks: 500.00 KB gzip (2D game budget 450 KB)',
+  'All JS chunks: 500.00 KB gzip (2D game budget 480 KB)',
   'BUDGET_METRICS {"entryGzipBytes":53251,"totalJsGzipBytes":512003}',
   'Budget check failed:',
   '  - entry JS is 52.00 KB gzip, over the 50 KB budget',

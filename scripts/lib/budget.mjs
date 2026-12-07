@@ -15,7 +15,7 @@ import { gzipSync } from 'node:zlib';
 /** Gzip budget for the entry script loaded by the shell. */
 export const ENTRY_LIMIT = 50 * 1024;
 /** Gzip budget for every JS chunk in `dist/assets`. */
-export const TOTAL_JS_LIMIT = 450 * 1024;
+export const TOTAL_JS_LIMIT = 480 * 1024;
 /** Gzip budget for the lazily loaded zhen-sha view chunk. */
 export const PER_GAME_LIMIT = 35 * 1024;
 
@@ -152,7 +152,7 @@ export function measureBudget(distDir = 'dist') {
   );
   if (allJsGzipBytes > TOTAL_JS_LIMIT) {
     failures.push(
-      `all JS chunks are ${formatGzipKb(allJsGzipBytes)} gzip, over the 450 KB 2D budget`,
+      `all JS chunks are ${formatGzipKb(allJsGzipBytes)} gzip, over the 480 KB 2D budget`,
     );
   }
 

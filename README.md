@@ -295,7 +295,7 @@ npm run demo
 | `npm run test:e2e` | 先构建，再用 `vite preview` 跑全部 Playwright 项目（Chromium 桌面 / Pixel 7 + `mobile-webkit`） |
 | `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，战报手机端（5 款共享「保存战报」下载 1080×1440 PNG / 镇煞唯一「保存战绩符」/ 5 条合法与 11 条非法深链 / 320×640 首屏与 44px CTA），战绩册手机端（记录页 seed / 深链 / 再玩一局 / 清空只删本键，以及固定胜利写入一条记录），镇煞结算页（结算层命中内容 / 三动作首屏 / 触屏保存 1080×1440 PNG），2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
 | `npm run lint` | oxlint（覆盖 `src`、`tests`、`scripts`、`server` 与 `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块依赖方向检查（失败同样返回非 0） |
-| `npm run check:budget` | 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，`dist/assets` 全部 JS chunk 合计 ≤450 KB gzip，`dist/assets/zhen-sha-view-*.js` 合计 ≤35 KB gzip。0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计判定；所有 gzip 数字由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 打印的 gzip 不是门禁输入 |
+| `npm run check:budget` | 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，`dist/assets` 全部 JS chunk 合计 ≤480 KB gzip，`dist/assets/zhen-sha-view-*.js` 合计 ≤35 KB gzip。0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计判定；所有 gzip 数字由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 打印的 gzip 不是门禁输入 |
 | `npm run check:budget-docs` | 构建后运行（`npm run build`）：把 README「验证」段的 Entry JS（原始 / gzip）、All JS chunks、CSS、Zhen Sha view JS chunk 名与 gzip 体积，以及 `docs/framework.md` 第 14 节的 Entry / All JS / Zhen Sha gzip 数字，逐项与 `dist/` 实测值比对；任一项不一致时非 0 退出并指出文档路径 |
 | `npm run check:score-baseline` | 构建后运行（`npm run build`）：把 `dist/` 的入口与全部 JS chunk 精确 gzip 字节数（`entryGzipBytes` / `totalJsGzipBytes`）与 `docs/score-baseline.json` 比较，两个字段必须完全相等；`npm run score` 的 KB 四舍五入会隐藏几字节的基线漂移。任一字段不一致时退出 1，并打印字段 / 实测 / 基线 / 差值，提示用 `npm run score -- --update` 重建基线；`dist/` 缺失、基线缺失或损坏时退出 2 |
 | `npm run screenshots` | 构建后生成 `docs/screenshots/` 中的界面截图；其中 `after-blank-desktop.png` / `after-blank-mobile.png` 已分别被 desktop / mobile 固定环境 sha256 清单收录，宿主命令会在写第一张空白图前被写前护栏拒绝并提示 `npm run screenshots:container -- screenshots`。Chromium 的 hub 图未被清单收录且先于空白图写盘，所以失败的宿主运行也会改写 `after-hub-desktop.png`；容器命令还会写出 `after-hub-desktop.png` / `after-hub-mobile.png`，提交前都用 `git checkout -- docs/screenshots/after-hub-*.png` 还原 |
@@ -466,7 +466,7 @@ npm run test:unit    # 4116 passed（覆盖六个游戏规则 / 视图 / 调试�
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 53.56 KB (16.54 KB gzip)
-# All JS chunks: 421.00 KB gzip (2D game budget 450 KB)
+# All JS chunks: 421.00 KB gzip (2D game budget 480 KB)
 # CSS: 20.94 KB gzip
 # Zhen Sha view JS: zhen-sha-view-DwUf8AMu.js 10.40 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
