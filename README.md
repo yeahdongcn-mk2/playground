@@ -251,6 +251,18 @@ npm run demo
 
 战报保存的 Before / After 截图来源见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「#633–#636 战报保存 Before/After 来源」索引；共享战报卡的数据契约、渲染、深链编解码与错误分类见 [docs/framework.md](docs/framework.md) 的「共享战报卡约定」。相关 e2e 覆盖见本文「浏览器覆盖范围」：桌面 Chromium、Pixel 7 与 mobile-webkit 三套项目共用同一份战报用例。
 
+## 挑战链接
+
+结算后可以把本局变成挑战链接，邀请朋友在同一局上比一比。链接格式是 `#/games/<id>?challenge=<code>`：`<id>` 是游戏 id，`<code>` 是整条挑战的分享码，携带游戏、seed、开局配置与挑战者已完成的战报卡。只有六款完整游戏可以被挑战：贪食蛇（`snake`）、俄罗斯方块（`tetris`）、2048（`2048`）、打砖块（`breakout`）、扫雷（`minesweeper`）与镇煞（`zhen-sha`）；空白画布、战报占位与未知游戏都不提供挑战链接。
+
+分享码是版本化 JSON 经无填充 base64url 与 UTF-8 编码，`CHALLENGE_LINK_VERSION = 1`，编码后 code 上限为 `CHALLENGE_LINK_MAX_CODE_LENGTH = 1024` 个字符；卡内标题与时间文本字段另限 64 个 UTF-16 单元（`CHALLENGE_LINK_MAX_TEXT_LENGTH`）。
+
+打开挑战链接后会按同一个 seed 与开局配置复现同一局，并把朋友的战报卡带到结算页比较。扫雷是唯一 lower-is-better 的游戏：`primaryNumber` 是完成用时秒数，越小越好；其余五款比分数，越大越好。
+
+空 code、损坏 code、非挑战游戏与跨游戏 code 都不会阻止进入游戏，而是回退普通随机开局，并在页面上用 `challenge-notice` 说明原因（例如「挑战码已损坏」「链接属于另一款游戏」）。
+
+真人试玩入口与记录模板见 [docs/challenge-link-test.md](docs/challenge-link-test.md)（3 条真人记录由 #749 填写，模板本身不预填结论）；挑战结果的 Before / After 截图来源见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「挑战结果 Before/After 来源」索引，证据文件在 [evidence/plan-751/](evidence/plan-751/README.md)。编解码、开局配置、路由三态与比较方向的实现契约见 [docs/framework.md](docs/framework.md) 的「挑战链接」小节。
+
 ## 战绩册与本地记录
 
 完成一局后，六款完整游戏会把本局战报卡追加到本机「战绩册」（`#/records`）；大厅首屏的「战绩册」入口也可直接进入。整份列表只存在一个带命名空间的本地键 `playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 再加 `playground:v1:` 前缀），内容为 `{ version: 1, entries: [{ at, card }] }`，页面按保存时间从新到旧展示。
@@ -450,7 +462,7 @@ games/<game>/scene → 对应引擎（动态 import）
 ```bash
 npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 4016 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run test:unit    # 4027 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 53.56 KB (16.54 KB gzip)
