@@ -1,0 +1,85 @@
+{
+  "beforeDaily404": {
+    "file": "before-daily-404-1280x800.png",
+    "pngSha256": "1c96e2eab1d6a11ae883b4fe0716c0ff581444a9cd552b64c361ec65a9390af5",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "url": "#/daily",
+    "viewport": "1280x800",
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "timezone": "UTC",
+    "clock": "2026-12-08T12:00:00Z",
+    "source": "87cc4f39 (origin/main before PR #861)",
+    "waitCondition": "goto networkidle, 404 text visible, fonts.ready, 400ms",
+    "observed": {
+      "route": "daily",
+      "heading": "没有找到这个页面",
+      "body": "\n      ROUTE ERROR\n      没有找到这个页面\n      路由 #/daily 不存在。\n      \n        返回大厅\n        \n      \n      可用入口：#/games/blank\n    ",
+      "dailyPage": false,
+      "viewClass": "view view--game"
+    }
+  },
+  "afterHub": {
+    "file": "after-hub-1280x800.png",
+    "pngSha256": "f9f403e558ce21c91253ac14a02b91c0b53eba54f34891d0956e3ddd4378f907",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "url": "#/",
+    "viewport": "1280x800",
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "timezone": "UTC",
+    "clock": "2026-12-08T12:00:00Z",
+    "source": "working tree (PR #861 branch)",
+    "waitCondition": "goto networkidle, enter-daily visible, fonts.ready, 400ms",
+    "observed": {
+      "text": "今日一局 镇煞",
+      "href": "#/daily"
+    }
+  },
+  "afterDailyUnplayed": {
+    "file": "after-daily-unplayed-1280x800.png",
+    "pngSha256": "7affd37974e3bf8a88e984de02b40593cb8338b55d2ee8448d26b2fdec1a0a57",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "url": "#/daily",
+    "viewport": "1280x800",
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "timezone": "UTC",
+    "clock": "2026-12-08T12:00:00Z",
+    "source": "working tree (PR #861 branch)",
+    "waitCondition": "click enter-daily, daily-page + daily-unplayed visible, fonts.ready, 400ms",
+    "observed": {
+      "gameId": "zhen-sha",
+      "date": "2026-12-08",
+      "startHref": "#/games/zhen-sha?daily=2026-12-08",
+      "heading": "每日一局"
+    }
+  },
+  "afterDailyPlayed": {
+    "file": "after-daily-played-1280x800.png",
+    "pngSha256": "3044253f26aae440ef6b2ba4541afc72f2de8ae6069ed4e19446fbf43ecb8556",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "url": "#/daily",
+    "viewport": "1280x800",
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "timezone": "UTC",
+    "clock": "2026-12-08T12:00:00Z",
+    "source": "working tree (PR #861 branch)",
+    "waitCondition": "hash change to #/daily, daily-played visible, fonts.ready, 400ms",
+    "observed": {
+      "route": "daily",
+      "result": "胜利",
+      "streak": "连续 1 天",
+      "numbers": "\n      \n        主数字\n        3\n      \n      \n          附加数字\n          4.5、1、6\n        \n      \n        时间\n        2026-12-08 12:00\n      \n    "
+    }
+  }
+}
