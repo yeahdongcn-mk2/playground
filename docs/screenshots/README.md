@@ -244,6 +244,30 @@ npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs \
 
 结构守卫是 `tests/unit/evidence-plan-716.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 挑战结果 Before/After 来源（Issue #751 / 子任务 0）
+
+本节只索引 [`evidence/plan-751/`](../../evidence/plan-751/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `24f89c1d2dbf822ccd481751f7bef0488155bcc7`（挑战功能接线前的普通结算基线，`24f89c1d`）；After 为 `ac96898934494a9e62acb03e1db9bff2db954fd8`（本分支产品代码，`ac968989`）。两版都来自固定 Playwright 容器内的真实 Chromium headless，DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，并使用相同的加载与等待条件。
+- 视口：1440×1000 和 320×640；四张都是真实视口截图，不是 mockup，没有裁切或拼接。结算卡在截图前被滚动到完整可见位置（1440 `scrollY=292`，320 `scrollY=265`）。
+- 游戏与预置：扫雷自定义 5 × 12（5 雷）、seed `7`、首击 `(0,0)`。After 从同一局结算的「发起挑战」生成链接，在全新页面重放并显示 `role="status"` 的比较块（你 0.3 / 朋友 6.3 / 胜）。默认 9 × 9 的方形舞台在 320×640 下只有 320px 高，631px 的挑战结算卡会超出舞台并压住下方面板；`overflow: hidden` 的舞台则会像 #814 那样裁切。默认 9×9 的超出问题已登记 follow-up #818。本次使用产品自带的自定义棋盘让舞台足够高，没有用裁图规避，也没有产生新的裁切。
+- 文件与 sha256（文件均在 `evidence/plan-751/`）：
+  - `before-1440x1000.png` — `deace26fb87696407d5ee7a551c19aaf149721b53b1cb1f7d1d84bdc6c854994`
+  - `after-1440x1000.png` — `54120d60d09017f1d930d8e0922ecb862e1f99bb364d4949137f1dbbfd5d3b29`
+  - `before-320x640.png` — `966a8929c77c99f29d7d7126d0575c055a16a4d84bc9da452ef57d778507b8c6`
+  - `after-320x640.png` — `57d859af1c43303f2c6df2f3d65429d5d334fe11e6d5ed7464b15dc59400522a`
+- 复现命令：
+
+```sh
+mkdir -p .plan/plan-751-before
+git archive 24f89c1d | tar -x -C .plan/plan-751-before
+npm run deps:worktree
+npm run screenshots:container -- evidence/plan-751/capture-challenge.mjs \
+  --after-commit ac96898934494a9e62acb03e1db9bff2db954fd8
+```
+
+结构守卫是 `tests/unit/evidence-plan-751.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。
