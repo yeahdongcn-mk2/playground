@@ -4,8 +4,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule, GameStart } from '../core/game';
+import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
-import { dailyPlanFor, type DailyGameId } from '../share/daily';
+import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { App, type AppOptions } from './app';
@@ -61,6 +62,8 @@ function dailyNoon(): Date {
 }
 /** 2026-12-08 rotates to zhen-sha in share/daily. */
 const DAILY_TODAY = '2026-12-08';
+/** 2026-12-10 rotates to tetris, a different game from {@link DAILY_TODAY}. */
+const HUB_CLOCK_TODAY = '2026-12-10';
 const DAILY_RECORD_KEY = 'playground:v1:daily.history';
 const DAILY_CARD: ReportCard = {
   gameId: 'zhen-sha',
@@ -71,6 +74,19 @@ const DAILY_CARD: ReportCard = {
   timeLabel: '2026-12-08 12:00',
   accent: '#f0abfc',
 };
+
+/** The title the hub's daily entry shows for one fixed local date key. */
+function expectedDailyEntryTitle(dateKey: string): string {
+  const plan = dailyPlanFor(dateKey);
+  if (!plan.ok) {
+    throw new Error(`expected a valid daily plan for ${dateKey}`);
+  }
+  const game = findGame(plan.gameId);
+  if (game === undefined) {
+    throw new Error(`the registry is missing the daily game ${plan.gameId}`);
+  }
+  return game.meta.title;
+}
 
 /** Seed one valid check-in for {@link DAILY_TODAY}. */
 function seedDailyRecord(): void {
@@ -392,6 +408,32 @@ describe('App online route', () => {
     expect(root.dataset.route).toBe('unknown');
     expect(routeTitle(root)).toBe('没有找到这个页面');
     expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+  });
+});
+
+describe('App hub route', () => {
+  it('feeds the injected clock into the hub daily entry instead of Date.now', async () => {
+    // Pin the global clock to a different rotation day (2026-12-08 -> zhen-sha)
+    // so this case fails if the home route lets renderHub fall back to its
+    // `Date.now()` default. The injected clock picks 2026-12-10 -> tetris.
+    const decoy = new Date(2026, 11, 8, 12, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(decoy.getTime());
+    const injected = new Date(2026, 11, 10, 12, 0, 0);
+    expect(formatDailyDateKey(injected)).toBe(HUB_CLOCK_TODAY);
+
+    const injectedTitle = expectedDailyEntryTitle(HUB_CLOCK_TODAY);
+    const decoyTitle = expectedDailyEntryTitle(DAILY_TODAY);
+    expect(injectedTitle).not.toBe(decoyTitle);
+
+    const { root } = await startAt('#/', { now: () => injected });
+
+    expect(root.dataset.route).toBe('home');
+    const entry = root.querySelector<HTMLElement>(
+      '#view [data-testid="enter-daily"]',
+    );
+    expect(entry).not.toBeNull();
+    expect(entry?.textContent).toContain(injectedTitle);
+    expect(entry?.textContent).not.toContain(decoyTitle);
   });
 });
 
