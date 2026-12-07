@@ -452,11 +452,11 @@ describe('App challenge game route', () => {
   });
 
   it.each([
-    ['empty', ''],
-    ['undecodable', 'not-a-code'],
+    ['empty', '', '链接里没有挑战码'],
+    ['undecodable', 'not-a-code', '挑战码已损坏'],
   ])(
     'keeps the default random opening and explains an %s challenge code',
-    async (_label, code) => {
+    async (_label, code, reason) => {
       const { root, calls } = await startWithFakeGame(
         `#/games/snake?challenge=${code}`,
       );
@@ -465,7 +465,13 @@ describe('App challenge game route', () => {
       expect(calls[0]?.start).toBeUndefined();
       const notice = challengeNotice(root);
       expect(notice?.getAttribute('role')).toBe('status');
-      expect(notice?.textContent).toContain('挑战链接不可用');
+      // A challenge-only link keeps the original single notice: the merged
+      // daily sentence must only appear when a daily parameter is present.
+      expect(notice?.textContent).toBe(
+        `挑战链接不可用${reason}，已按普通随机开局。`,
+      );
+      expect(notice?.textContent).not.toContain('每日参数已忽略');
+      expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
     },
   );
 
