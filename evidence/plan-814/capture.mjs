@@ -6,8 +6,16 @@
  *
  * Both phases build their own tree inside the fixed Playwright container:
  *
- * - Before: `6b4bbe3e`, the defect version (main at the task start).
- * - After: this branch, which changes only the narrow-screen terminal CSS.
+ * - Before: `6b4bbe3e`, the defect version (main at the task start), extracted
+ *   by the caller into `.plan/plan-814-before`.
+ * - After: the current checkout, whose product sources must equal the recorded
+ *   product commit `ca38c3aa` (evidence-only commits on top are fine).
+ *
+ * Provenance is verified by pinned product-tree digests in `provenance.mjs`
+ * rather than `git rev-parse HEAD`: a linked worktree's `.git` file points at a
+ * common gitdir outside the container mount, so git is not available while the
+ * screenshots are taken. A different checkout or a dirty product file changes
+ * the digest and aborts before anything is built.
  *
  * Every screenshot is one real 320×640 viewport capture of the real game:
  * DPR 1, dark colour scheme, `reducedMotion: reduce`, `zh-CN`, seed 6. The
@@ -28,6 +36,10 @@
  *
  *   npm run screenshots:container -- evidence/plan-814/capture.mjs \
  *     --after-commit <40-char product commit>
+ *
+ * `--after-commit` names the product commit the After lane records. It is not
+ * trusted blindly: the checkout's product tree must match the pinned After
+ * digest, and the extracted Before tree must match the pinned baseline digest.
  *
  * A failing assertion removes every temporary file and never renames anything
  * over committed evidence; the PNGs are published only after all four captures
@@ -69,6 +81,12 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  AFTER_PRODUCT_TREE_SHA256,
+  BASELINE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertProductTree,
+} from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-814/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-814';
@@ -101,7 +119,7 @@ const ORDINARY_HASH = `#/games/snake?debug=1&seed=${SEED}`;
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Optional explicit After product commit for container runs without a usable gitdir. */
+/** Explicit After product commit; verified against the pinned product tree. */
 function flagValue(name) {
   const index = ARGS.indexOf(name);
   return index === -1 ? null : (ARGS[index + 1] ?? null);
@@ -207,6 +225,7 @@ function prepareBeforeRoot(beforeRoot) {
         `  git archive ${BASELINE_SHORT} | tar -x -C ${DEFAULT_BEFORE_ROOT}`,
     );
   }
+  assertProductTree(beforeRoot, BASELINE_PRODUCT_TREE_SHA256, `Before (${BASELINE_SHORT})`);
   linkSharedDependencies(beforeRoot);
 }
 
@@ -621,11 +640,17 @@ function assertRecord(record) {
     if (scene.compare.count !== 0) {
       throw new Error(`${file}: an ordinary settlement must not show a comparison block`);
     }
-    if (scene.actions.replay !== '再来一局' || scene.actions.save !== '保存战报') {
+    if (
+      scene.actions.replay !== '再来一局' ||
+      scene.actions.save !== '保存战报' ||
+      scene.actions.challenge !== '发起挑战'
+    ) {
       throw new Error(`${file}: unexpected settlement action labels ${JSON.stringify(scene.actions)}`);
     }
+    assertBoxInsideViewport(scene.boxes.challenge, scene, `${file}: settlement challenge button`);
     assertActionReachable(reachability.replay, '再来一局', file);
     assertActionReachable(reachability.save, '保存战报', file);
+    assertActionReachable(reachability.challenge, '发起挑战', file);
     return;
   }
 
@@ -686,6 +711,7 @@ async function captureScenario(session, phase, scenario) {
       ? {
           replay: '[data-testid="overlay"] [data-action="primary"]',
           save: '[data-testid="report-save-button"]',
+          challenge: '[data-testid="challenge-button"]',
         }
       : {
           replay: '[data-testid="overlay"] [data-action="primary"]',
@@ -808,6 +834,17 @@ function publish(records, afterCommitValue) {
     beforePort: BEFORE_PORT,
     baselineCommit: BASELINE_COMMIT,
     afterCommit: afterCommitValue,
+    provenance: {
+      before: {
+        commit: BASELINE_COMMIT,
+        productTreeSha256: BASELINE_PRODUCT_TREE_SHA256,
+      },
+      after: {
+        commit: afterCommitValue,
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      },
+      productTreeRoots: [...PRODUCT_TREE_ROOTS],
+    },
     gameId: 'snake',
     seed: SEED,
     replayScore: REPLAY_SCORE,
@@ -858,26 +895,26 @@ function publish(records, afterCommitValue) {
   );
 }
 
+/**
+ * Resolve the recorded After product commit.
+ *
+ * The flag is mandatory: the content digest, not git, decides whether the
+ * built checkout matches it, and silently falling back to `git HEAD` would
+ * label evidence-only commits as the product version.
+ */
 function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null) {
-    if (!/^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
-      throw new Error(
-        `--after-commit must be a full 40-character lowercase sha, got ${JSON.stringify(AFTER_COMMIT_ARG)}`,
-      );
-    }
-    return AFTER_COMMIT_ARG;
-  }
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
+  if (AFTER_COMMIT_ARG === null) {
     throw new Error(
-      'Cannot resolve the After commit here; pass --after-commit <40-char sha>.',
+      'Pass --after-commit <40-char product commit>; the pinned product-tree ' +
+        'digest checks that this checkout matches it.',
     );
   }
+  if (!/^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
+    throw new Error(
+      `--after-commit must be a full 40-character lowercase sha, got ${JSON.stringify(AFTER_COMMIT_ARG)}`,
+    );
+  }
+  return AFTER_COMMIT_ARG;
 }
 
 const AFTER_COMMIT_VALUE = afterCommit();
@@ -890,6 +927,11 @@ let published = false;
 
 mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 prepareBeforeRoot(BEFORE_ROOT);
+assertProductTree(
+  REPO_ROOT,
+  AFTER_PRODUCT_TREE_SHA256,
+  `After (${AFTER_COMMIT_VALUE.slice(0, 8)})`,
+);
 buildTree(BEFORE_ROOT, `before (${BASELINE_SHORT})`);
 buildTree(REPO_ROOT, `after (${AFTER_COMMIT_VALUE.slice(0, 8)})`);
 

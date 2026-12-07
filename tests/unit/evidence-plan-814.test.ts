@@ -1,8 +1,24 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  AFTER_PRODUCT_TREE_SHA256,
+  BASELINE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertProductTree,
+  computeProductTreeDigest,
+} from '../../evidence/plan-814/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 import { decodeChallengeLink } from '../../src/share/challenge-link';
@@ -162,6 +178,17 @@ interface CaptureReport {
   readonly beforePort: number;
   readonly baselineCommit: string;
   readonly afterCommit: string;
+  readonly provenance: {
+    readonly before: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+    };
+    readonly after: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+    };
+    readonly productTreeRoots: readonly string[];
+  };
   readonly gameId: string;
   readonly seed: number;
   readonly replayScore: number;
@@ -197,6 +224,31 @@ function readText(path: string): string {
 
 function sha256(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+/** Minimal synthetic product tree for the digest tests. */
+function writeProductFixture(
+  root: string,
+  styles: string,
+  testSource: string,
+): void {
+  for (const dir of ['public', 'src/app', 'src/styles']) {
+    mkdirSync(join(root, dir), { recursive: true });
+  }
+  for (const file of [
+    'index.html',
+    'package.json',
+    'package-lock.json',
+    'tsconfig.json',
+    'vite.config.ts',
+  ]) {
+    writeFileSync(join(root, file), `${file}\n`);
+  }
+  writeFileSync(join(root, 'public', 'favicon.svg'), '<svg/>');
+  writeFileSync(join(root, 'src', 'main.ts'), 'main');
+  writeFileSync(join(root, 'src', 'app', 'view.ts'), 'view');
+  writeFileSync(join(root, 'src', 'app', 'view.test.ts'), testSource);
+  writeFileSync(join(root, 'src', 'styles', 'game.css'), styles);
 }
 
 function expectedFiles(): string[] {
@@ -412,6 +464,9 @@ describe('evidence/plan-814', () => {
       "reducedMotion: 'reduce'",
       'encodeChallengeLink',
       '--after-commit',
+      'assertProductTree',
+      'AFTER_PRODUCT_TREE_SHA256',
+      'BASELINE_PRODUCT_TREE_SHA256',
       'elementFromPoint',
       'BASELINE_COMMIT',
       'renameSync',
@@ -422,6 +477,76 @@ describe('evidence/plan-814', () => {
     }
     expect(script).toContain(BEFORE_COMMIT);
     expect(script).toContain("width: 320,\n  height: 640");
+  });
+
+  it('pins the product tree of both lanes in the report and the script', () => {
+    expect(report.provenance.before).toEqual({
+      commit: BEFORE_COMMIT,
+      productTreeSha256: BASELINE_PRODUCT_TREE_SHA256,
+    });
+    expect(report.provenance.after).toEqual({
+      commit: AFTER_COMMIT,
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+    });
+    expect(report.provenance.productTreeRoots).toEqual([...PRODUCT_TREE_ROOTS]);
+
+    // The checkout this guard runs in must still be the recorded After product
+    // tree: an unrelated product edit changes the digest and forces a re-capture.
+    const current = computeProductTreeDigest(ROOT);
+    expect(
+      current.sha256,
+      '当前 checkout 的产品树必须等于记录的 After 产品树',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(current.sha256).toBe(report.provenance.after.productTreeSha256);
+    expect(script).toContain('assertProductTree(\n  REPO_ROOT,');
+    expect(script).toContain('assertProductTree(beforeRoot,');
+    expect(readme, '证据 README 缺少 After 产品树指纹').toContain(
+      AFTER_PRODUCT_TREE_SHA256,
+    );
+    expect(readme, '证据 README 缺少 Before 产品树指纹').toContain(
+      BASELINE_PRODUCT_TREE_SHA256,
+    );
+    expect(readme, '证据 README 缺少 provenance 复核命令').toContain(
+      'node evidence/plan-814/provenance.mjs',
+    );
+  });
+
+  it('computes a deterministic product-tree digest that ignores test sources', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-814-provenance-'));
+    try {
+      writeProductFixture(root, '.a{}', 'first test source');
+      const first = computeProductTreeDigest(root);
+      expect(first.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(first.files).toContain('src/styles/game.css');
+      expect(first.files).not.toContain('src/app/view.test.ts');
+      expect(computeProductTreeDigest(root).sha256).toBe(first.sha256);
+
+      // A changed test source never reaches the built site.
+      writeFileSync(join(root, 'src', 'app', 'view.test.ts'), 'changed test');
+      expect(computeProductTreeDigest(root).sha256).toBe(first.sha256);
+
+      // A changed product source does change the digest.
+      writeFileSync(join(root, 'src', 'styles', 'game.css'), '.b{}');
+      expect(computeProductTreeDigest(root).sha256).not.toBe(first.sha256);
+
+      // `assertProductTree` rejects a tree that does not match the pin.
+      expect(() =>
+        assertProductTree(root, '0'.repeat(64), 'After'),
+      ).toThrow(/does not match the pinned evidence tree/);
+      const digest = computeProductTreeDigest(root).sha256;
+      expect(assertProductTree(root, digest, 'After')).toBe(digest);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+
+    const missing = mkdtempSync(join(tmpdir(), 'plan-814-provenance-'));
+    try {
+      writeProductFixture(missing, '.a{}', 'test source');
+      rmSync(join(missing, 'src'), { recursive: true });
+      expect(() => computeProductTreeDigest(missing)).toThrow(/missing "src"/);
+    } finally {
+      rmSync(missing, { recursive: true, force: true });
+    }
   });
 
   it('uses the shared challenge fixture and encodes it with the product codec', () => {
@@ -503,10 +628,17 @@ describe('evidence/plan-814', () => {
     expect(afterSettlement.actions).toMatchObject({
       replay: '再来一局',
       save: '保存战报',
+      challenge: '发起挑战',
     });
     assertBoxInsideViewport(afterSettlement.boxes.card, afterSettlement, 'After 普通结算卡');
+    assertBoxInsideViewport(
+      afterSettlement.boxes.challenge,
+      afterSettlement,
+      'After 普通结算「发起挑战」',
+    );
     assertReachable(afterSettlement, 'replay', '再来一局');
     assertReachable(afterSettlement, 'save', '保存战报');
+    assertReachable(afterSettlement, 'challenge', '发起挑战');
 
     const afterChallenge = rowFor(report, 'after', 'challenge');
     expect(afterChallenge.styles.overlayPosition).toBe('fixed');
@@ -629,6 +761,15 @@ describe('evidence/plan-814', () => {
     expect(docs, 'docs 章节缺少复现命令').toContain(REPRODUCTION_COMMAND);
     expect(docs, 'docs 章节缺少 --after-commit').toContain(
       `--after-commit ${AFTER_COMMIT}`,
+    );
+    expect(docs, 'docs 章节缺少 Before 产品树指纹').toContain(
+      BASELINE_PRODUCT_TREE_SHA256,
+    );
+    expect(docs, 'docs 章节缺少 After 产品树指纹').toContain(
+      AFTER_PRODUCT_TREE_SHA256,
+    );
+    expect(docs, 'docs 章节缺少 provenance 复核命令').toContain(
+      'node evidence/plan-814/provenance.mjs',
     );
     expect(docs, 'docs 章节缺少证据 README 链接').toContain(
       '../../evidence/plan-814/README.md',

@@ -276,11 +276,12 @@ npm run screenshots:container -- evidence/plan-751/capture-challenge.mjs \
 - 场景：同一 seed `6` 的普通结算，以及同一条由 `encodeChallengeLink` 预先构造的挑战链接重开结算（朋友卡与 `tests/e2e/challenge.spec.ts` 的 FIXTURE 一致）。种子 6 的首果在开局蛇头正前方，两版都「开始游戏后等待撞墙」进入 `gameover`。
 - Before 的终局覆盖层仍是舞台内的 `position: absolute`，320px 下正方形舞台 `overflow: hidden`：挑战比较块整体位于舞台下边界之外，块中心在视口外、`document.elementFromPoint` 为 `null`，所以「你 / 朋友 / 胜」被裁切。普通结算卡底部也溢出舞台约 12.6px。
 - After 的终局覆盖层改为 `position: fixed; inset: 0; z-index: 40; overflow-y: auto`，舞台提升到 `z-index: 30`：比较块完整可读，中心命中比较块内部元素，「再来一局 / 保存战报 / 发起挑战」三个动作都可达；两种场景在 320×640 下都没有横向滚动。READY / playing / paused 不受影响，因此既有截图与清单无需重拍。
+- 产品树 provenance：`capture.mjs` 在构建前用 `evidence/plan-814/provenance.mjs` 校验两棵树的确定性 sha256（构建输入 `index.html` / `package.json` / `package-lock.json` / `tsconfig.json` / `vite.config.ts` / `public/` / `src/`，排除测试源）：Before 为 `5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`，After 为 `db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`（`ca38c3aa` 的产品源码）。因此 `--after-commit` 不只是标签：当前 checkout 不等于该产品树、或 Before 归档不是 `6b4bbe3e`，都会在构建前失败；容器内 linked worktree 的 `.git` 不可用，所以用源码字节而不是 `git rev-parse HEAD`。复核命令：`node evidence/plan-814/provenance.mjs <root>`。
 - 文件与 sha256（文件均在 `evidence/plan-814/`）：
   - `before-320x640-settlement.png` — `025e970dc42c4b6d8bea15ea303b927d0f204c7d699d30168c29fbc5d0b762da`
   - `before-320x640-challenge.png` — `d196da06752b74a439567b91c02a1771ad784ba2ae8616cb62ebb4984d078882`
   - `after-320x640-settlement.png` — `d55e4a86103581f0170688d36645f7a4c66f6ab3699b2e8fce40f8a5b6910d8c`
-  - `after-320x640-challenge.png` — `7e63a90b359e60e15bcf9c3880d21de7950d53ab1bd188191d6b870d5dd70645`
+  - `after-320x640-challenge.png` — `18237137df5e1b013251a25af9cc103e9f1a5878a43c524a549f69824c2ed414`
 - 复现命令：
 
 ```sh
