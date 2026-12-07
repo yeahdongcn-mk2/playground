@@ -7,6 +7,11 @@ import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { dailyGameId, dailySeed } from '../../share/daily';
+import {
+  createDailyRecords,
+  DAILY_RECORD_STORAGE_KEY,
+} from '../../share/daily-record';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -2209,6 +2214,199 @@ describe('minesweeper automatic report history', () => {
     clickRestart(root);
     expect(statusOf(root)).toBe('ready');
     expect(entries()).toHaveLength(1);
+  });
+});
+
+describe('minesweeper daily settlement', () => {
+  // 1970-01-05 is the fifth day of the rotation, so it selects minesweeper and
+  // keeps this suite independent of the current local date.
+  const DAILY_DATE = '1970-01-05';
+  const DAILY_ABSENT = '\u0000test-absent';
+
+  /** The fixed daily opening the daily link hands to the game. */
+  function dailyStart(): GameStart {
+    const seed = dailySeed(DAILY_DATE, 'minesweeper');
+    if (typeof seed !== 'number') {
+      throw new Error(`Expected ${DAILY_DATE} to rotate to minesweeper`);
+    }
+    return { seed, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+  }
+
+  function dailyRaw(services: GameServices): string {
+    return services.storage.getString(DAILY_RECORD_STORAGE_KEY, DAILY_ABSENT);
+  }
+
+  /** Stable `row,col` list of the cells a reveal has opened. */
+  function revealedCells(): string[] {
+    return gameState()
+      .board.flat()
+      .filter((cell) => cell.revealed)
+      .map((cell) => `${cell.row},${cell.col}`);
+  }
+
+  /** Reveal a safe cell, then click a planted mine so the round is lost. */
+  function loseRound(root: HTMLElement): void {
+    clickCell(root, 8, 8);
+    const mine = gameState().board.flat().find((cell) => cell.mine);
+    if (!mine) {
+      throw new Error('Expected a mine in the snapshot');
+    }
+    clickCell(root, mine.row, mine.col);
+  }
+
+  it('records exactly one daily check-in for a won daily round', async () => {
+    expect(dailyGameId(DAILY_DATE)).toBe('minesweeper');
+    const { services } = createServices();
+    const root = await mount(
+      services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+
+    clickCell(root, 8, 8);
+    expect(statusOf(root)).toBe('playing');
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+
+    const summary = decodeSettlementAction(root).card;
+    expect(createDailyRecords(services.storage).list()).toEqual([
+      { date: DAILY_DATE, game: 'minesweeper', card: summary },
+    ]);
+    // The daily check-in does not replace the existing report-history rule.
+    const report = createReportHistory(services.storage).list();
+    expect(report).toHaveLength(1);
+    expect(report[0]?.card).toEqual(summary);
+  });
+
+  it('records exactly one daily check-in for a lost daily round', async () => {
+    const { services } = createServices();
+    const root = await mount(
+      services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+
+    loseRound(root);
+    expect(statusOf(root)).toBe('lost');
+
+    const summary = decodeSettlementAction(root).card;
+    expect(summary.result).toBe('lost');
+    expect(createDailyRecords(services.storage).list()).toEqual([
+      { date: DAILY_DATE, game: 'minesweeper', card: summary },
+    ]);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('keeps the first daily check-in when the finished settlement syncs again', async () => {
+    const { services } = createServices();
+    const root = await mount(
+      services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+    const raw = dailyRaw(services);
+
+    const api = debugApi();
+    if (!api) {
+      throw new Error('Expected the debug API');
+    }
+    api.sync();
+    api.sync();
+
+    expect(dailyRaw(services)).toBe(raw);
+    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('keeps the first daily check-in across a restart and a second outcome', async () => {
+    const { services } = createServices();
+    const root = await mount(
+      services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+    const firstRaw = dailyRaw(services);
+    expect(firstRaw).not.toBe(DAILY_ABSENT);
+
+    clickRestart(root);
+    expect(statusOf(root)).toBe('ready');
+    loseRound(root);
+    expect(statusOf(root)).toBe('lost');
+
+    // The same date is still used, and first-write-wins leaves the stored
+    // payload byte-identical to the first round's.
+    expect(dailyRaw(services)).toBe(firstRaw);
+    const entries = createDailyRecords(services.storage).list();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.card.result).toBe('won');
+  });
+
+  it('keeps the same daily date when a difficulty switch settles a new board', async () => {
+    const { services } = createServices();
+    const root = await mount(
+      services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+    const firstRaw = dailyRaw(services);
+
+    clickDifficulty(root, 'beginner');
+    expect(statusOf(root)).toBe('ready');
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+
+    expect(dailyRaw(services)).toBe(firstRaw);
+    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+  });
+
+  it('never writes daily history for a round without a daily start', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+    expect(statusOf(root)).toBe('won');
+
+    expect(dailyRaw(services)).toBe(DAILY_ABSENT);
+    expect(createDailyRecords(services.storage).list()).toEqual([]);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('reopens the same board and first reveal from the same daily start', async () => {
+    const firstRoot = await mount(
+      createServices().services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+    clickCell(firstRoot, 4, 4);
+    const firstMines = mineCells(gameState());
+    const firstRevealed = revealedCells();
+    expect(firstMines).toHaveLength(40);
+    expect(firstRevealed.length).toBeGreaterThan(0);
+
+    const firstMount = mounted;
+    firstMount?.handle.destroy();
+    firstMount?.root.remove();
+    mounted = null;
+
+    const secondRoot = await mount(
+      createServices().services,
+      '#/games/minesweeper?debug=1',
+      dailyStart(),
+    );
+    clickCell(secondRoot, 4, 4);
+
+    expect(mineCells(gameState())).toEqual(firstMines);
+    expect(revealedCells()).toEqual(firstRevealed);
   });
 });
 
