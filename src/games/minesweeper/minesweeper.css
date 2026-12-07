@@ -221,12 +221,14 @@
  * with the shared challenge comparison block is more than 600px tall, so the
  * in-stage absolute overlay painted the card over the panel below and left the
  * comparison block below the first screen. Ready / playing keep the in-stage
- * overlay above. The fixed layer is vertically scrollable and the card keeps
+ * overlay above. The terminal rules are guarded by `:not([hidden])`, so the
+ * base `[hidden]` contract still wins if a future path hides a finished
+ * overlay. The fixed layer is vertically scrollable and the card keeps
  * `margin-block: auto`, so it stays centred when there is room and scrolls
  * from the top when there is not.
  */
-.minesweeper-game[data-status="won"] .minesweeper-overlay,
-.minesweeper-game[data-status="lost"] .minesweeper-overlay {
+.minesweeper-game[data-status="won"] .minesweeper-overlay:not([hidden]),
+.minesweeper-game[data-status="lost"] .minesweeper-overlay:not([hidden]) {
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -649,8 +651,8 @@
    * scrolling. Tighten only the terminal overlay: ready / playing stay hidden
    * and keep their in-stage layout untouched.
    */
-  .minesweeper-game[data-status="won"] .minesweeper-overlay,
-  .minesweeper-game[data-status="lost"] .minesweeper-overlay {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay:not([hidden]),
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay:not([hidden]) {
     padding: 8px;
   }
 
@@ -659,21 +661,25 @@
     padding: 14px 12px;
   }
 
-  .minesweeper-overlay-card .panel-kicker {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay-card .panel-kicker,
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay-card .panel-kicker {
     font-size: 0.66rem;
   }
 
-  .minesweeper-overlay-card h2 {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay-card h2,
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay-card h2 {
     margin: 6px 0 4px;
     font-size: 1.2rem;
   }
 
-  .minesweeper-overlay-body {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay-body,
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay-body {
     font-size: 0.8rem;
     line-height: 1.45;
   }
 
-  .minesweeper-overlay-actions {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay-actions,
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay-actions {
     gap: 6px;
     margin-top: 10px;
   }
@@ -705,8 +711,8 @@
   }
 
   /* The 320px-class first screen has the least room for the finished card. */
-  .minesweeper-game[data-status="won"] .minesweeper-overlay,
-  .minesweeper-game[data-status="lost"] .minesweeper-overlay {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay:not([hidden]),
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay:not([hidden]) {
     padding: 6px;
   }
 
@@ -715,7 +721,8 @@
     padding: 12px 10px;
   }
 
-  .minesweeper-overlay-actions {
+  .minesweeper-game[data-status="won"] .minesweeper-overlay-actions,
+  .minesweeper-game[data-status="lost"] .minesweeper-overlay-actions {
     gap: 5px;
     margin-top: 8px;
   }

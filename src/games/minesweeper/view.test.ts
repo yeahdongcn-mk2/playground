@@ -1787,8 +1787,12 @@ describe('minesweeper report save action visibility', () => {
  */
 describe('minesweeper terminal overlay CSS contract', () => {
   const WON_OVERLAY =
-    '.minesweeper-game[data-status="won"] .minesweeper-overlay';
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay:not([hidden])';
   const LOST_OVERLAY =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay:not([hidden])';
+  const UNGUARDED_WON_OVERLAY =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay';
+  const UNGUARDED_LOST_OVERLAY =
     '.minesweeper-game[data-status="lost"] .minesweeper-overlay';
   const WON_CARD =
     '.minesweeper-game[data-status="won"] .minesweeper-overlay-card';
@@ -1798,6 +1802,22 @@ describe('minesweeper terminal overlay CSS contract', () => {
     '.minesweeper-game[data-status="won"] .minesweeper-stage';
   const LOST_STAGE =
     '.minesweeper-game[data-status="lost"] .minesweeper-stage';
+  const WON_KICKER =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay-card .panel-kicker';
+  const LOST_KICKER =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay-card .panel-kicker';
+  const WON_TITLE =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay-card h2';
+  const LOST_TITLE =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay-card h2';
+  const WON_BODY =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay-body';
+  const LOST_BODY =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay-body';
+  const WON_ACTIONS =
+    '.minesweeper-game[data-status="won"] .minesweeper-overlay-actions';
+  const LOST_ACTIONS =
+    '.minesweeper-game[data-status="lost"] .minesweeper-overlay-actions';
 
   /** Declaration blocks for one exact selector, in source order. */
   function ruleBodies(css: string, selector: string): string[] {
@@ -1833,6 +1853,44 @@ describe('minesweeper terminal overlay CSS contract', () => {
     return body;
   }
 
+  /** Every value declared for `property` across all blocks of a selector. */
+  function declaredValues(
+    css: string,
+    selector: string,
+    property: string,
+  ): string[] {
+    const values: string[] = [];
+    const pattern = new RegExp(
+      `(?:^|[;{])\\s*${property}\\s*:\\s*([^;]+)`,
+      'g',
+    );
+    for (const body of ruleBodies(css, selector)) {
+      const declarations = body.replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const match of declarations.matchAll(pattern)) {
+        values.push((match[1] ?? '').trim());
+      }
+    }
+    return values;
+  }
+
+  /**
+   * Assert that every declaration of `property` for `selector` matches, and
+   * that at least one exists. Checking all blocks, not just the first one,
+   * means a later (or media-query) override back to `absolute` fails the test.
+   */
+  function expectEveryDeclaration(
+    css: string,
+    selector: string,
+    property: string,
+    expected: RegExp,
+  ): void {
+    const values = declaredValues(css, selector, property);
+    expect(values, `${selector} 缺少 ${property} 声明`).not.toHaveLength(0);
+    for (const value of values) {
+      expect(value, `${selector} 的 ${property} 声明`).toMatch(expected);
+    }
+  }
+
   /** The text of one `@media <query>` block, matched by its whole prelude. */
   function mediaBlock(query: string): string {
     const marker = `@media ${query}`;
@@ -1861,22 +1919,40 @@ describe('minesweeper terminal overlay CSS contract', () => {
 
   it('promotes won / lost to a fixed, scrollable viewport layer', () => {
     for (const selector of [WON_OVERLAY, LOST_OVERLAY]) {
-      const body = rule(MINESWEEPER_CSS, selector);
-      expect(body, selector).toMatch(/position:\s*fixed/);
-      expect(body, selector).toMatch(/inset:\s*0/);
-      expect(body, selector).toMatch(/z-index:\s*40/);
-      expect(body, selector).toMatch(/display:\s*flex/);
-      expect(body, selector).toMatch(/flex-direction:\s*column/);
-      expect(body, selector).toMatch(/overflow-x:\s*hidden/);
-      expect(body, selector).toMatch(/overflow-y:\s*auto/);
-      expect(body, selector).toMatch(/overscroll-behavior:\s*contain/);
+      expectEveryDeclaration(MINESWEEPER_CSS, selector, 'position', /^fixed$/);
+      expectEveryDeclaration(MINESWEEPER_CSS, selector, 'inset', /^0$/);
+      expectEveryDeclaration(MINESWEEPER_CSS, selector, 'z-index', /^40$/);
+      expectEveryDeclaration(MINESWEEPER_CSS, selector, 'display', /^flex$/);
+      expectEveryDeclaration(
+        MINESWEEPER_CSS,
+        selector,
+        'flex-direction',
+        /^column$/,
+      );
+      expectEveryDeclaration(
+        MINESWEEPER_CSS,
+        selector,
+        'overflow-x',
+        /^hidden$/,
+      );
+      expectEveryDeclaration(MINESWEEPER_CSS, selector, 'overflow-y', /^auto$/);
+      expectEveryDeclaration(
+        MINESWEEPER_CSS,
+        selector,
+        'overscroll-behavior',
+        /^contain$/,
+      );
     }
   });
 
   it('keeps ready / playing on the in-stage absolute overlay', () => {
-    const base = rule(MINESWEEPER_CSS, '.minesweeper-overlay');
-    expect(base).toMatch(/position:\s*absolute/);
-    expect(base).toMatch(/inset:\s*0/);
+    expectEveryDeclaration(
+      MINESWEEPER_CSS,
+      '.minesweeper-overlay',
+      'position',
+      /^absolute$/,
+    );
+    expectEveryDeclaration(MINESWEEPER_CSS, '.minesweeper-overlay', 'inset', /^0$/);
     // No ready / playing selector may join the fixed terminal rule, and the
     // base overlay itself must never become fixed.
     expect(MINESWEEPER_CSS).not.toMatch(
@@ -1885,39 +1961,75 @@ describe('minesweeper terminal overlay CSS contract', () => {
     expect(MINESWEEPER_CSS).not.toMatch(
       /(?:^|\n)\s*\.minesweeper-overlay\s*\{[^}]*position:\s*fixed/,
     );
+    // The terminal rules only apply while the overlay is visible. Otherwise a
+    // finished-but-hidden overlay would outrank `.minesweeper-overlay[hidden]`
+    // and still paint.
+    expect(ruleBodies(MINESWEEPER_CSS, UNGUARDED_WON_OVERLAY)).toHaveLength(0);
+    expect(ruleBodies(MINESWEEPER_CSS, UNGUARDED_LOST_OVERLAY)).toHaveLength(0);
+    expect(rule(MINESWEEPER_CSS, '.minesweeper-overlay[hidden]')).toMatch(
+      /display:\s*none/,
+    );
   });
 
   it('centres the terminal card and lifts the stage above the sticky header', () => {
     for (const selector of [WON_CARD, LOST_CARD]) {
-      expect(rule(MINESWEEPER_CSS, selector), selector).toMatch(
-        /margin-block:\s*auto/,
+      expectEveryDeclaration(
+        MINESWEEPER_CSS,
+        selector,
+        'margin-block',
+        /^auto$/,
       );
     }
     // `isolation: isolate` makes the stage a stacking context; the sticky
     // header is z-index 20, so the terminal stage has to outrank it.
     for (const selector of [WON_STAGE, LOST_STAGE]) {
-      expect(rule(MINESWEEPER_CSS, selector), selector).toMatch(
-        /z-index:\s*30/,
-      );
+      expectEveryDeclaration(MINESWEEPER_CSS, selector, 'z-index', /^30$/);
     }
   });
 
-  it('compresses the terminal layer inside the 560px and 400px queries', () => {
+  it('compresses only the terminal layer inside the 560px and 400px queries', () => {
     const narrow = mediaBlock('(max-width: 560px)');
-    expect(rule(narrow, WON_OVERLAY)).toMatch(/padding:\s*8px/);
-    expect(rule(narrow, WON_CARD)).toMatch(/padding:\s*14px 12px/);
-    expect(rule(narrow, '.minesweeper-overlay-body')).toMatch(
-      /font-size:\s*0\.8rem/,
-    );
-    expect(rule(narrow, '.minesweeper-overlay-actions')).toMatch(/gap:\s*6px/);
-    expect(rule(narrow, '.minesweeper-overlay-actions')).toMatch(
-      /margin-top:\s*10px/,
-    );
+    for (const selector of [WON_OVERLAY, LOST_OVERLAY]) {
+      expectEveryDeclaration(narrow, selector, 'padding', /^8px$/);
+    }
+    for (const selector of [WON_CARD, LOST_CARD]) {
+      expectEveryDeclaration(narrow, selector, 'padding', /^14px 12px$/);
+    }
+    for (const selector of [WON_KICKER, LOST_KICKER]) {
+      expectEveryDeclaration(narrow, selector, 'font-size', /^0\.66rem$/);
+    }
+    for (const selector of [WON_TITLE, LOST_TITLE]) {
+      expectEveryDeclaration(narrow, selector, 'margin', /^6px 0 4px$/);
+      expectEveryDeclaration(narrow, selector, 'font-size', /^1\.2rem$/);
+    }
+    for (const selector of [WON_BODY, LOST_BODY]) {
+      expectEveryDeclaration(narrow, selector, 'font-size', /^0\.8rem$/);
+      expectEveryDeclaration(narrow, selector, 'line-height', /^1\.45$/);
+    }
+    for (const selector of [WON_ACTIONS, LOST_ACTIONS]) {
+      expectEveryDeclaration(narrow, selector, 'gap', /^6px$/);
+      expectEveryDeclaration(narrow, selector, 'margin-top', /^10px$/);
+    }
+    // The shared ready / playing card must not be restyled by this block.
+    expect(ruleBodies(narrow, '.minesweeper-overlay-body')).toHaveLength(0);
+    expect(ruleBodies(narrow, '.minesweeper-overlay-actions')).toHaveLength(0);
+    expect(ruleBodies(narrow, UNGUARDED_WON_OVERLAY)).toHaveLength(0);
+    expect(ruleBodies(narrow, UNGUARDED_LOST_OVERLAY)).toHaveLength(0);
 
     const tiny = mediaBlock('(max-width: 400px)');
-    expect(rule(tiny, WON_OVERLAY)).toMatch(/padding:\s*6px/);
-    expect(rule(tiny, WON_CARD)).toMatch(/padding:\s*12px 10px/);
-    expect(rule(tiny, '.minesweeper-overlay-actions')).toMatch(/gap:\s*5px/);
+    for (const selector of [WON_OVERLAY, LOST_OVERLAY]) {
+      expectEveryDeclaration(tiny, selector, 'padding', /^6px$/);
+    }
+    for (const selector of [WON_CARD, LOST_CARD]) {
+      expectEveryDeclaration(tiny, selector, 'padding', /^12px 10px$/);
+    }
+    for (const selector of [WON_ACTIONS, LOST_ACTIONS]) {
+      expectEveryDeclaration(tiny, selector, 'gap', /^5px$/);
+      expectEveryDeclaration(tiny, selector, 'margin-top', /^8px$/);
+    }
+    expect(ruleBodies(tiny, '.minesweeper-overlay-actions')).toHaveLength(0);
+    expect(ruleBodies(tiny, UNGUARDED_WON_OVERLAY)).toHaveLength(0);
+    expect(ruleBodies(tiny, UNGUARDED_LOST_OVERLAY)).toHaveLength(0);
   });
 });
 
