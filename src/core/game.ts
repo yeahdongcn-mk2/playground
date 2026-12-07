@@ -45,7 +45,7 @@ export interface GameStartChallenge {
 }
 
 /**
- * Deterministic opening parameters for a game mounted from a challenge link.
+ * Deterministic opening parameters for a game mounted from a link.
  *
  * `seed` drives the game's own randomness and `config` selects the start
  * configuration, so the same pair always produces the same round. A game
@@ -53,6 +53,9 @@ export interface GameStartChallenge {
  *
  * When the round was opened from a challenge link, `challenge` carries the
  * friend's finished card so the settlement screen can compare both rounds.
+ * When it was opened from a daily link, `daily` carries that round's local
+ * `YYYY-MM-DD` date key so the settlement screen knows which day it belongs
+ * to; the field never changes the deterministic seed or config.
  *
  * The config and card types are imported with `import type` on purpose: the
  * mount contract stays a declaration and never pulls the challenge-link codec
@@ -62,6 +65,7 @@ export interface GameStart {
   readonly seed: number;
   readonly config: ChallengeStartConfig;
   readonly challenge?: GameStartChallenge;
+  readonly daily?: string;
 }
 
 export interface GameModule {

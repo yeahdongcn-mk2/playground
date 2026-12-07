@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
-import { recordReportCard } from '../../src/games/report-record';
+import { recordDaily, recordReportCard } from '../../src/games/report-record';
+import type { DailyGameId } from '../../src/share/daily';
+import {
+  DAILY_RECORD_STORAGE_KEY,
+  createDailyRecords,
+} from '../../src/share/daily-record';
 import type { ReportCard } from '../../src/share/report-card';
 import {
   createReportHistory,
@@ -10,6 +15,8 @@ import {
 
 const NAMESPACE = 'test:v1';
 const NOW = Date.UTC(2026, 0, 1, 12, 0, 0);
+const DAILY_DATE = '2026-12-07';
+const DAILY_KEY = `${NAMESPACE}:${DAILY_RECORD_STORAGE_KEY}`;
 
 class MemoryStore implements KeyValueStore {
   readonly values = new Map<string, string>();
@@ -61,6 +68,11 @@ function createStorage(store: MemoryStore = new MemoryStore()): StorageService {
 /** Read the history through a fresh instance, as the `#/records` page will. */
 function read(store: MemoryStore) {
   return createReportHistory(createStorage(store)).list();
+}
+
+/** Read the daily records through a fresh instance, as `#/daily` will. */
+function readDaily(store: MemoryStore) {
+  return createDailyRecords(createStorage(store)).list();
 }
 
 afterEach(() => {
@@ -135,6 +147,82 @@ describe('recordReportCard', () => {
   });
 });
 
+describe('recordDaily', () => {
+  it('saves the first card for a date and exposes it to a fresh reader', () => {
+    const store = new MemoryStore();
+
+    recordDaily(DAILY_DATE, 'snake', card(), createStorage(store));
+
+    expect(store.values.has(DAILY_KEY)).toBe(true);
+    expect(readDaily(store)).toEqual([
+      { date: DAILY_DATE, game: 'snake', card: card() },
+    ]);
+  });
+
+  it('leaves the stored payload byte-identical on a second same-day write', () => {
+    const store = new MemoryStore();
+    const storage = createStorage(store);
+
+    recordDaily(DAILY_DATE, 'snake', card(), storage);
+    const firstPayload = store.values.get(DAILY_KEY);
+    expect(firstPayload).toBeTypeOf('string');
+
+    recordDaily(DAILY_DATE, 'snake', card({ primaryNumber: 99 }), storage);
+
+    expect(store.values.get(DAILY_KEY)).toBe(firstPayload);
+    expect(readDaily(store)).toEqual([
+      { date: DAILY_DATE, game: 'snake', card: card() },
+    ]);
+  });
+
+  it('stays silent when storage is missing', () => {
+    expect(() => recordDaily(DAILY_DATE, 'snake', card(), null)).not.toThrow();
+    expect(() =>
+      recordDaily(DAILY_DATE, 'snake', card(), undefined),
+    ).not.toThrow();
+  });
+
+  it('does not throw when the storage reads and writes fail', () => {
+    const storage = new StorageService(new ThrowingStore(), NAMESPACE);
+
+    expect(() => recordDaily(DAILY_DATE, 'snake', card(), storage)).not.toThrow();
+  });
+
+  it('silently ignores an invalid card, date or game', () => {
+    const store = new MemoryStore();
+    const storage = createStorage(store);
+
+    recordDaily(
+      DAILY_DATE,
+      'snake',
+      { ...card(), primaryNumber: Number.NaN } as ReportCard,
+      storage,
+    );
+    recordDaily('2026-02-30', 'snake', card(), storage);
+    recordDaily(
+      DAILY_DATE,
+      'blank' as unknown as DailyGameId,
+      card(),
+      storage,
+    );
+
+    expect(store.values.has(DAILY_KEY)).toBe(false);
+  });
+
+  it('keeps the daily and report histories in separate keys', () => {
+    const store = new MemoryStore();
+    const storage = createStorage(store);
+
+    recordDaily(DAILY_DATE, 'snake', card(), storage);
+    recordReportCard(card(), storage, NOW);
+
+    expect(readDaily(store)).toEqual([
+      { date: DAILY_DATE, game: 'snake', card: card() },
+    ]);
+    expect(read(store)).toEqual([{ card: card(), at: NOW }]);
+  });
+});
+
 describe('report-record module source', () => {
   const SOURCE = readFileSync(
     new URL('../../src/games/report-record.ts', import.meta.url),
@@ -148,7 +236,7 @@ describe('report-record module source', () => {
       .replace(/(^|\s)\/\/[^\n]*/g, '$1');
   }
 
-  it('imports only the shared report modules and core/storage', () => {
+  it('imports only the shared report and daily modules and core/storage', () => {
     const code = stripComments(SOURCE);
     const specifiers = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)]
       .map((match) => match[1] ?? '')
@@ -156,9 +244,25 @@ describe('report-record module source', () => {
 
     expect(specifiers).toEqual([
       '../core/storage',
+      '../share/daily',
+      '../share/daily-record',
       '../share/report-card',
       '../share/report-history',
     ]);
+  });
+
+  it('keeps share/daily type-only and share/daily-record the only new runtime import', () => {
+    const code = stripComments(SOURCE);
+
+    expect(code).toMatch(
+      /import\s+type\s+\{[^}]*\bDailyGameId\b[^}]*\}\s+from\s+'\.\.\/share\/daily'/,
+    );
+    expect(code).toMatch(
+      /import\s+\{[^}]*\bcreateDailyRecords\b[^}]*\}\s+from\s+'\.\.\/share\/daily-record'/,
+    );
+    expect(code).not.toMatch(
+      /import\s+\{[^}]*\}\s+from\s+'\.\.\/share\/daily'/,
+    );
   });
 
   it('never imports a game view or scene', () => {
@@ -173,11 +277,13 @@ describe('report-record module source', () => {
     }
   });
 
-  it('is a thin append wrapper without DOM, network or canvas access', () => {
+  it('is a thin write wrapper without DOM, network or canvas access', () => {
     const code = stripComments(SOURCE);
 
     expect(code).toContain('createReportHistory(storage)');
     expect(code).toContain('.append(card, at)');
+    expect(code).toContain('createDailyRecords(storage)');
+    expect(code).toContain('.add(date, gameId, card)');
     expect(code).not.toMatch(/\bdocument\b/);
     expect(code).not.toMatch(/\bwindow\b/);
     expect(code).not.toMatch(/\bfetch\b/);
