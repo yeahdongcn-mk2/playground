@@ -12,14 +12,17 @@
 - After：`ca38c3aae61dce26af5f6e23c83798723f81e3d9`（本分支产品代码，短号 `ca38c3aa`）。在它之上
   的证据提交只新增证据与结构守卫，不改变被构建的产品源码。
 - 产品树 provenance：`--after-commit` 不是只写进报告的标签。`capture.mjs` 在构建前用
-  [`provenance.mjs`](provenance.mjs) 对两棵树做确定性 sha256 校验（`index.html`、`package.json`、
-  `package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public/`、`src/`，排除
-  `*.test.ts` / `*.spec.ts`）：Before 必须等于
-  `5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`，After 必须等于
-  `db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`（即 `ca38c3aa` 的
-  产品源码）。不同 checkout 或有未提交的产品改动会直接失败，不会产出声称属于 `ca38c3aa` 的
-  截图。容器里 linked worktree 的 `.git` 指向未挂载的 gitdir，所以这里校验源码字节而不是
-  `git rev-parse HEAD`；证据提交只改不参与构建的测试 / 文档文件，指纹不变。
+  [`provenance.mjs`](provenance.mjs) 对两棵树做确定性 sha256 校验：构建输入根见该模块的
+  `PRODUCT_TREE_ROOTS`，另外计入工作区里存在的 `.env*`（Vite 会读取它）；`*.test.ts` /
+  `*.spec.ts` 与 `.DS_Store` 不参与构建，也不计入指纹。
+  - Before 产品树 sha256：`5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`
+    （`6b4bbe3e` 的构建输入）。
+  - After 产品树 sha256：`db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`
+    （`ca38c3aa` 的产品源码）。
+  `--after-commit` 还必须等于固定的产品提交 `ca38c3aa`，否则在构建前失败；不同 checkout、未提交
+  的产品改动或错误的 label 都不会产出声称属于该提交的截图。容器里 linked worktree 的 `.git`
+  指向未挂载的 gitdir，所以这里校验源码字节而不是 `git rev-parse HEAD`；证据提交只改不参与构建的
+  测试、文档与证据脚本，指纹不变。
 - 游戏与预置：贪食蛇，seed `6`。种子 6 的首个果实就在开局蛇头正前方，所以「点开始游戏后不转向」
   会先吃到该果实（10 分）再撞右墙进入 `gameover`；两版使用完全相同的开始与撞墙序列。
 - 普通结算：两版都打开 `#/games/snake?debug=1&seed=6`，点「开始游戏」并等待撞墙。
@@ -49,7 +52,7 @@
 | `before-320x640-settlement.png` | Before | 普通结算 | 320×640 / 320×640 | 1 | `025e970dc42c4b6d8bea15ea303b927d0f204c7d699d30168c29fbc5d0b762da` |
 | `before-320x640-challenge.png` | Before | 挑战重开结算 | 320×640 / 320×640 | 1 | `d196da06752b74a439567b91c02a1771ad784ba2ae8616cb62ebb4984d078882` |
 | `after-320x640-settlement.png` | After | 普通结算 | 320×640 / 320×640 | 1 | `d55e4a86103581f0170688d36645f7a4c66f6ab3699b2e8fce40f8a5b6910d8c` |
-| `after-320x640-challenge.png` | After | 挑战重开结算 | 320×640 / 320×640 | 1 | `18237137df5e1b013251a25af9cc103e9f1a5878a43c524a549f69824c2ed414` |
+| `after-320x640-challenge.png` | After | 挑战重开结算 | 320×640 / 320×640 | 1 | `0f1ce52592676d3ff6a14884f48f6ee92663f799d37f972fa766f1aedf5b74f8` |
 
 ### Before：普通结算与挑战结算
 
@@ -84,9 +87,9 @@ npm run screenshots:container -- evidence/plan-814/capture.mjs \
 `普通结算 → 挑战重开结算` 的顺序各截一张，并再次执行 Before 裁切 / After 可读的断言。
 证据的哈希会随结算时间标签变化而变化；上表是本次提交的实际字节。
 
-上面的 After 树就是当前 checkout；`--after-commit` 必须写成产品提交 `ca38c3aa`，脚本会用上节
-固定的产品树指纹确认当前源码确实等于该提交（证据提交叠加在它之上不影响指纹）。Before / After
-任一指纹不符都会在构建前报错。需要单独核对某棵树时：
+上面的 After 树就是当前 checkout；`--after-commit` 必须写成固定的产品提交 `ca38c3aa`（其他 sha
+会被拒绝），脚本再用上节固定的产品树指纹确认当前源码确实等于该提交（证据提交叠加在它之上不影响
+指纹）。Before / After 任一指纹不符都会在构建前报错。需要单独核对某棵树时：
 
 ```sh
 node evidence/plan-814/provenance.mjs .plan/plan-814-before   # Before 产品树指纹

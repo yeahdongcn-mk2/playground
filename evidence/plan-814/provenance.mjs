@@ -10,10 +10,12 @@
  * commit.
  *
  * This module pins one sha256 over the files that decide the built site (see
- * `PRODUCT_TREE_ROOTS`). `capture.mjs` refuses to build a tree whose digest
- * differs from the pinned value, so the recorded commit can only produce the
- * committed PNGs. Test files are excluded because Vite never bundles them and
- * the evidence commit itself edits `src/games/snake/snake-view.test.ts`.
+ * `PRODUCT_TREE_ROOTS` plus any `.env*` file Vite would read). `capture.mjs`
+ * refuses to build a tree whose digest differs from the pinned value, and it
+ * also requires `--after-commit` to be the pinned product commit, so the
+ * recorded commit label cannot drift from the built product sources. Test
+ * files are excluded because Vite never bundles them and the evidence commits
+ * themselves edit `src/games/snake/snake-view.test.ts`.
  *
  * Usage:
  *
@@ -40,22 +42,35 @@ export const PRODUCT_TREE_ROOTS = Object.freeze([
 /** Unit / e2e test sources are not bundled by `vite build`. */
 const EXCLUDED_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
+/** OS / editor droppings that never enter the Vite build. */
+const IGNORED_FILE_NAMES = new Set(['.DS_Store', 'Thumbs.db']);
+
+/** Vite reads `.env`, `.env.local`, `.env.<mode>` … from the project root. */
+const ENV_FILE = /^\.env(?:\.|$)/;
+
+/** Task-start main `6b4bbe3e`, the defect version used by the Before lane. */
+export const BASELINE_PRODUCT_COMMIT =
+  '6b4bbe3e91d3a8bf935922653b0a5ff729a7126c';
+
 /**
- * Task-start main `6b4bbe3e`, the defect version used by the Before lane.
+ * Product commit `ca38c3aa`, whose narrow-screen terminal CSS the After lane
+ * captures. Evidence-only commits on top of it keep this commit and the digest
+ * below unchanged.
+ */
+export const AFTER_PRODUCT_COMMIT =
+  'ca38c3aae61dce26af5f6e23c83798723f81e3d9';
+
+/**
+ * Product-tree digests for the two lanes.
  *
- * Computed from `git archive 6b4bbe3e | tar -x -C .plan/plan-814-before` with
- * `node evidence/plan-814/provenance.mjs .plan/plan-814-before`.
+ * Computed with `node evidence/plan-814/provenance.mjs <root>` from
+ * `git archive 6b4bbe3e` and `git archive ca38c3aa` respectively. Re-capturing
+ * against another product tree means updating the commit label and its digest
+ * together.
  */
 export const BASELINE_PRODUCT_TREE_SHA256 =
   '5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079';
 
-/**
- * Product commit `ca38c3aa`, whose narrow-screen terminal CSS the After lane
- * captures. Evidence-only commits on top of it keep this digest unchanged.
- *
- * Computed from the After checkout with
- * `node evidence/plan-814/provenance.mjs .`.
- */
 export const AFTER_PRODUCT_TREE_SHA256 =
   'db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa';
 
@@ -70,8 +85,17 @@ function collect(root, relativePath, files) {
         'commit before capturing.',
     );
   }
+  if (stats.isSymbolicLink()) {
+    throw new Error(
+      `Product tree ${root} contains a symlink at "${relativePath}"; refusing ` +
+        'to fingerprint it because one checkout could resolve elsewhere.',
+    );
+  }
   if (stats.isDirectory()) {
     for (const name of readdirSync(absolute).sort()) {
+      if (IGNORED_FILE_NAMES.has(name)) {
+        continue;
+      }
       collect(root, `${relativePath}/${name}`, files);
     }
     return;
@@ -81,6 +105,17 @@ function collect(root, relativePath, files) {
     return;
   }
   files.push(posix);
+}
+
+/** Root-level `.env*` files Vite loads into the build, if any exist. */
+function rootEnvFiles(root) {
+  return readdirSync(root)
+    .filter((name) => ENV_FILE.test(name))
+    .sort()
+    .filter((name) => {
+      const stats = lstatSync(join(root, name));
+      return stats.isFile() && !stats.isSymbolicLink();
+    });
 }
 
 /**
@@ -94,6 +129,9 @@ export function computeProductTreeDigest(root) {
   const files = [];
   for (const top of PRODUCT_TREE_ROOTS) {
     collect(root, top, files);
+  }
+  for (const envFile of rootEnvFiles(root)) {
+    files.push(envFile);
   }
   files.sort();
   const digest = createHash('sha256');
@@ -118,6 +156,35 @@ export function assertProductTree(root, expected, label) {
     );
   }
   return sha256;
+}
+
+/**
+ * Validate the `--after-commit` flag against the pinned product commit.
+ *
+ * The tree digest proves which sources were built; this equality check proves
+ * the label written into the report names that same product commit, so a valid
+ * looking 40-hex sha cannot be recorded against a different tree.
+ */
+export function assertRecordedAfterCommit(value) {
+  if (value === null) {
+    throw new Error(
+      'Pass --after-commit <40-char product commit>; the pinned product-tree ' +
+        'digest checks that this checkout matches it.',
+    );
+  }
+  if (!/^[0-9a-f]{40}$/.test(value)) {
+    throw new Error(
+      `--after-commit must be a full 40-character lowercase sha, got ${JSON.stringify(value)}`,
+    );
+  }
+  if (value !== AFTER_PRODUCT_COMMIT) {
+    throw new Error(
+      `--after-commit ${value} does not match the recorded product commit ` +
+        `${AFTER_PRODUCT_COMMIT}; update the pinned commit and digest together ` +
+        'before re-capturing.',
+    );
+  }
+  return value;
 }
 
 const invokedDirectly =

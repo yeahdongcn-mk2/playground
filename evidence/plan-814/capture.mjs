@@ -14,8 +14,9 @@
  * Provenance is verified by pinned product-tree digests in `provenance.mjs`
  * rather than `git rev-parse HEAD`: a linked worktree's `.git` file points at a
  * common gitdir outside the container mount, so git is not available while the
- * screenshots are taken. A different checkout or a dirty product file changes
- * the digest and aborts before anything is built.
+ * screenshots are taken. A different checkout or a dirty product file (including
+ * a root `.env*` Vite would read) changes the digest and aborts before anything
+ * is built.
  *
  * Every screenshot is one real 320×640 viewport capture of the real game:
  * DPR 1, dark colour scheme, `reducedMotion: reduce`, `zh-CN`, seed 6. The
@@ -35,11 +36,12 @@
  * Usage (see README.md for the baseline extraction step):
  *
  *   npm run screenshots:container -- evidence/plan-814/capture.mjs \
- *     --after-commit <40-char product commit>
+ *     --after-commit <product commit>
  *
- * `--after-commit` names the product commit the After lane records. It is not
- * trusted blindly: the checkout's product tree must match the pinned After
- * digest, and the extracted Before tree must match the pinned baseline digest.
+ * `--after-commit` must equal the pinned After product commit `ca38c3aa`; any
+ * other value is rejected before the build. The checkout's product tree must
+ * also match the pinned After digest, and the extracted Before tree must match
+ * the pinned baseline digest.
  *
  * A failing assertion removes every temporary file and never renames anything
  * over committed evidence; the PNGs are published only after all four captures
@@ -83,9 +85,11 @@ import {
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
   AFTER_PRODUCT_TREE_SHA256,
+  BASELINE_PRODUCT_COMMIT,
   BASELINE_PRODUCT_TREE_SHA256,
   PRODUCT_TREE_ROOTS,
   assertProductTree,
+  assertRecordedAfterCommit,
 } from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-814/capture.mjs';
@@ -94,8 +98,7 @@ const DEFAULT_PREVIEW_PORT = 4210;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-814-before';
 
 /** Task-start main. This is the defect version, not a mockup. */
-const BASELINE_COMMIT = '6b4bbe3e91d3a8bf935922653b0a5ff729a7126c';
-const BASELINE_SHORT = '6b4bbe3e';
+const BASELINE_SHORT = BASELINE_PRODUCT_COMMIT.slice(0, 8);
 
 /** The shared `tests/e2e/challenge.spec.ts` fixture seed. */
 const SEED = 6;
@@ -706,18 +709,11 @@ async function captureScenario(session, phase, scenario) {
     }
   }
 
-  const actionSelectors =
-    scenario === 'settlement'
-      ? {
-          replay: '[data-testid="overlay"] [data-action="primary"]',
-          save: '[data-testid="report-save-button"]',
-          challenge: '[data-testid="challenge-button"]',
-        }
-      : {
-          replay: '[data-testid="overlay"] [data-action="primary"]',
-          save: '[data-testid="report-save-button"]',
-          challenge: '[data-testid="challenge-button"]',
-        };
+  const actionSelectors = {
+    replay: '[data-testid="overlay"] [data-action="primary"]',
+    save: '[data-testid="report-save-button"]',
+    challenge: '[data-testid="challenge-button"]',
+  };
 
   const reachability = {};
   if (phase === 'after') {
@@ -832,11 +828,11 @@ function publish(records, afterCommitValue) {
     imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
     previewPort: AFTER_PORT,
     beforePort: BEFORE_PORT,
-    baselineCommit: BASELINE_COMMIT,
+    baselineCommit: BASELINE_PRODUCT_COMMIT,
     afterCommit: afterCommitValue,
     provenance: {
       before: {
-        commit: BASELINE_COMMIT,
+        commit: BASELINE_PRODUCT_COMMIT,
         productTreeSha256: BASELINE_PRODUCT_TREE_SHA256,
       },
       after: {
@@ -896,28 +892,14 @@ function publish(records, afterCommitValue) {
 }
 
 /**
- * Resolve the recorded After product commit.
+ * Mandatory After product commit.
  *
- * The flag is mandatory: the content digest, not git, decides whether the
- * built checkout matches it, and silently falling back to `git HEAD` would
- * label evidence-only commits as the product version.
+ * The flag must name the pinned product commit: the tree digest proves which
+ * sources were built, and this equality proves the recorded label names that
+ * same commit. Silently falling back to `git HEAD` would label evidence-only
+ * commits as the product version.
  */
-function afterCommit() {
-  if (AFTER_COMMIT_ARG === null) {
-    throw new Error(
-      'Pass --after-commit <40-char product commit>; the pinned product-tree ' +
-        'digest checks that this checkout matches it.',
-    );
-  }
-  if (!/^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
-    throw new Error(
-      `--after-commit must be a full 40-character lowercase sha, got ${JSON.stringify(AFTER_COMMIT_ARG)}`,
-    );
-  }
-  return AFTER_COMMIT_ARG;
-}
-
-const AFTER_COMMIT_VALUE = afterCommit();
+const AFTER_COMMIT_VALUE = assertRecordedAfterCommit(AFTER_COMMIT_ARG);
 const BEFORE_ROOT = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT);
 const codec = await loadProductCodec();
 const CHALLENGE_HASH = challengeHash(codec);

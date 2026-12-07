@@ -6,6 +6,8 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,10 +15,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE_SHA256,
+  BASELINE_PRODUCT_COMMIT,
   BASELINE_PRODUCT_TREE_SHA256,
   PRODUCT_TREE_ROOTS,
   assertProductTree,
+  assertRecordedAfterCommit,
   computeProductTreeDigest,
 } from '../../evidence/plan-814/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
@@ -465,21 +470,24 @@ describe('evidence/plan-814', () => {
       'encodeChallengeLink',
       '--after-commit',
       'assertProductTree',
+      'assertRecordedAfterCommit',
       'AFTER_PRODUCT_TREE_SHA256',
       'BASELINE_PRODUCT_TREE_SHA256',
       'elementFromPoint',
-      'BASELINE_COMMIT',
+      'BASELINE_PRODUCT_COMMIT',
       'renameSync',
       'tempFiles.add',
       'document.fonts.ready',
     ]) {
       expect(script, `capture.mjs 缺少「${marker}」`).toContain(marker);
     }
-    expect(script).toContain(BEFORE_COMMIT);
+    // Provenance is content-digest based; a git HEAD fallback would re-introduce
+    // the label drift the pin exists to prevent.
+    expect(script).not.toMatch(/execFileSync\(\s*['"]git['"]/);
     expect(script).toContain("width: 320,\n  height: 640");
   });
 
-  it('pins the product tree of both lanes in the report and the script', () => {
+  it('pins both lanes and binds the commit label to the digest pin', () => {
     expect(report.provenance.before).toEqual({
       commit: BEFORE_COMMIT,
       productTreeSha256: BASELINE_PRODUCT_TREE_SHA256,
@@ -490,21 +498,42 @@ describe('evidence/plan-814', () => {
     });
     expect(report.provenance.productTreeRoots).toEqual([...PRODUCT_TREE_ROOTS]);
 
-    // The checkout this guard runs in must still be the recorded After product
-    // tree: an unrelated product edit changes the digest and forces a re-capture.
-    const current = computeProductTreeDigest(ROOT);
-    expect(
-      current.sha256,
-      '当前 checkout 的产品树必须等于记录的 After 产品树',
-    ).toBe(AFTER_PRODUCT_TREE_SHA256);
-    expect(current.sha256).toBe(report.provenance.after.productTreeSha256);
-    expect(script).toContain('assertProductTree(\n  REPO_ROOT,');
-    expect(script).toContain('assertProductTree(beforeRoot,');
-    expect(readme, '证据 README 缺少 After 产品树指纹').toContain(
-      AFTER_PRODUCT_TREE_SHA256,
+    // The pinned constants themselves are the recorded commits, and the
+    // flag validator accepts exactly the After product commit.
+    expect(BASELINE_PRODUCT_COMMIT).toBe(BEFORE_COMMIT);
+    expect(AFTER_PRODUCT_COMMIT).toBe(AFTER_COMMIT);
+    expect(assertRecordedAfterCommit(AFTER_COMMIT)).toBe(AFTER_COMMIT);
+    expect(() => assertRecordedAfterCommit(null)).toThrow(
+      /Pass --after-commit/,
     );
-    expect(readme, '证据 README 缺少 Before 产品树指纹').toContain(
-      BASELINE_PRODUCT_TREE_SHA256,
+    expect(() => assertRecordedAfterCommit(AFTER_COMMIT.slice(0, 39))).toThrow(
+      /40-character/,
+    );
+    expect(() => assertRecordedAfterCommit('f'.repeat(40))).toThrow(
+      /does not match the recorded product commit/,
+    );
+
+    // The capture script keeps both provenance gates and the challenge
+    // reachability assertions wired to the pinned values/report.
+    expect(script).toMatch(
+      /assertProductTree\(\s*REPO_ROOT,\s*AFTER_PRODUCT_TREE_SHA256/,
+    );
+    expect(script).toMatch(
+      /assertProductTree\(\s*beforeRoot,\s*BASELINE_PRODUCT_TREE_SHA256/,
+    );
+    expect(script).toContain('assertRecordedAfterCommit(AFTER_COMMIT_ARG)');
+    expect(script).toContain('assertActionReachable(reachability.challenge');
+    expect(script).toContain('assertBoxInsideViewport(scene.boxes.challenge');
+
+    // The evidence README pairs each digest with its own lane.
+    expect(readme, '证据 README 缺少 Before 产品树指纹配对').toContain(
+      `Before 产品树 sha256：\`${BASELINE_PRODUCT_TREE_SHA256}\``,
+    );
+    expect(readme, '证据 README 缺少 After 产品树指纹配对').toContain(
+      `After 产品树 sha256：\`${AFTER_PRODUCT_TREE_SHA256}\``,
+    );
+    expect(readme, '证据 README 缺少构建输入根引用').toContain(
+      'PRODUCT_TREE_ROOTS',
     );
     expect(readme, '证据 README 缺少 provenance 复核命令').toContain(
       'node evidence/plan-814/provenance.mjs',
@@ -525,6 +554,16 @@ describe('evidence/plan-814', () => {
       writeFileSync(join(root, 'src', 'app', 'view.test.ts'), 'changed test');
       expect(computeProductTreeDigest(root).sha256).toBe(first.sha256);
 
+      // OS / editor droppings inside src never enter the Vite build.
+      writeFileSync(join(root, 'src', 'app', '.DS_Store'), 'junk');
+      expect(computeProductTreeDigest(root).sha256).toBe(first.sha256);
+
+      // Vite reads root `.env*` files into the build, so they are product input.
+      writeFileSync(join(root, '.env.local'), 'VITE_CHALLENGE=1\n');
+      expect(computeProductTreeDigest(root).sha256).not.toBe(first.sha256);
+      unlinkSync(join(root, '.env.local'));
+      expect(computeProductTreeDigest(root).sha256).toBe(first.sha256);
+
       // A changed product source does change the digest.
       writeFileSync(join(root, 'src', 'styles', 'game.css'), '.b{}');
       expect(computeProductTreeDigest(root).sha256).not.toBe(first.sha256);
@@ -535,6 +574,11 @@ describe('evidence/plan-814', () => {
       ).toThrow(/does not match the pinned evidence tree/);
       const digest = computeProductTreeDigest(root).sha256;
       expect(assertProductTree(root, digest, 'After')).toBe(digest);
+
+      // A symlinked directory would be read as a file and produce a confusing
+      // EISDIR; the walker rejects it with a provenance error instead.
+      symlinkSync('view.ts', join(root, 'src', 'app', 'view-link.ts'));
+      expect(() => computeProductTreeDigest(root)).toThrow(/contains a symlink/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -762,11 +806,14 @@ describe('evidence/plan-814', () => {
     expect(docs, 'docs 章节缺少 --after-commit').toContain(
       `--after-commit ${AFTER_COMMIT}`,
     );
-    expect(docs, 'docs 章节缺少 Before 产品树指纹').toContain(
-      BASELINE_PRODUCT_TREE_SHA256,
+    expect(docs, 'docs 章节缺少 Before 产品树指纹配对').toContain(
+      `Before 为 \`${BASELINE_PRODUCT_TREE_SHA256}\``,
     );
-    expect(docs, 'docs 章节缺少 After 产品树指纹').toContain(
-      AFTER_PRODUCT_TREE_SHA256,
+    expect(docs, 'docs 章节缺少 After 产品树指纹配对').toContain(
+      `After 为 \`${AFTER_PRODUCT_TREE_SHA256}\``,
+    );
+    expect(docs, 'docs 章节缺少构建输入根引用').toContain(
+      'PRODUCT_TREE_ROOTS',
     );
     expect(docs, 'docs 章节缺少 provenance 复核命令').toContain(
       'node evidence/plan-814/provenance.mjs',
