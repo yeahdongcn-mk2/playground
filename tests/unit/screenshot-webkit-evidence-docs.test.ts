@@ -97,14 +97,34 @@ const MINESWEEPER_COLLECTED_SHA256 = new Map([
   ],
   [
     'after-minesweeper-lost-webkit.png',
-    '6b888d338c7cea61d82578e3ce7e75e5b29620f3fdfc7f25a848a84fea12f3b4',
+    'a17e0dc97a7e618c414e9c1974ce312dcc894e0cc0fd8b090ac68dd612df6c4b',
   ],
   [
     'after-minesweeper-won-webkit.png',
-    '77e7b244607dbdec71ff31df1a991a6744d813fa800c254eb1ebbaf8567f12a2',
+    '6f39d5d1d4118d87e310f6497f524682400c3433392840fe27dfee7c1eb59eeb',
   ],
 ]);
-const MINESWEEPER_CAPTURE_COMMIT = '5115db16d93a75636de679102a65f83e50c4cf6b';
+/**
+ * Capture commits per state (Issue #825): ready / playing kept their #318 t1
+ * bytes, while the fixed terminal layer (#826) changed lost / won, so those
+ * two were recaptured from the new baseline build.
+ */
+const MINESWEEPER_READY_PLAYING_CAPTURE_COMMIT =
+  '5115db16d93a75636de679102a65f83e50c4cf6b';
+const MINESWEEPER_TERMINAL_CAPTURE_COMMIT =
+  '9c3a7c520d016db3f781a567ec5b3e3ac7aa3f58';
+const MINESWEEPER_CAPTURE_COMMITS = new Map([
+  [
+    'after-minesweeper-ready-webkit.png',
+    MINESWEEPER_READY_PLAYING_CAPTURE_COMMIT,
+  ],
+  [
+    'after-minesweeper-playing-webkit.png',
+    MINESWEEPER_READY_PLAYING_CAPTURE_COMMIT,
+  ],
+  ['after-minesweeper-lost-webkit.png', MINESWEEPER_TERMINAL_CAPTURE_COMMIT],
+  ['after-minesweeper-won-webkit.png', MINESWEEPER_TERMINAL_CAPTURE_COMMIT],
+]);
 const NARROW_DRIFT = [
   'after-minesweeper-webkit-narrow-320x640.png',
   'after-minesweeper-webkit-narrow-360x640.png',
@@ -556,9 +576,79 @@ describe('WebKit historical evidence docs (Issue #137)', () => {
         'npm run screenshots:container -- screenshots:minesweeper:webkit',
       );
       expect(capture?.provenance.captureCommit).toBe(
-        MINESWEEPER_CAPTURE_COMMIT,
+        MINESWEEPER_CAPTURE_COMMITS.get(file),
       );
     }
+  });
+
+  it('records the #825 recapture of the fixed terminal layer without changing ready / playing bytes', () => {
+    expect(WEBKIT_HISTORICAL).toContain('#825');
+    expect(WEBKIT_HISTORICAL).toContain('--allow-new-bytes');
+    expect(WEBKIT_HISTORICAL).toContain('position: fixed');
+    expect(WEBKIT_HISTORICAL).toContain('inset: 0');
+    expect(WEBKIT_HISTORICAL).toContain('750×1334');
+    expect(WEBKIT_HISTORICAL).toContain('verify:screenshots:repro');
+    expect(WEBKIT_HISTORICAL).toContain('--runs 2');
+    // The #318 review keeps its old numbers but is labelled as the pre-#825
+    // baseline, so the README cannot read as if current lost / won still
+    // matched the old hashes.
+    expect(WEBKIT_HISTORICAL).toContain('#825 重采前的当时口径');
+    expect(WEBKIT_HISTORICAL).toContain(
+      '6b888d338c7cea61d82578e3ce7e75e5b29620f3fdfc7f25a848a84fea12f3b4',
+    );
+    expect(WEBKIT_HISTORICAL).toContain(
+      '77e7b244607dbdec71ff31df1a991a6744d813fa800c254eb1ebbaf8567f12a2',
+    );
+
+    const manifest = JSON.parse(
+      readFileSync(
+        join(ROOT, 'docs', 'screenshots', 'capture-sha256-manifest.json'),
+        'utf8',
+      ),
+    ) as {
+      captures: Array<{
+        file: string;
+        sha256: string;
+        provenance: { captureCommit: string };
+      }>;
+    };
+
+    for (const file of MINESWEEPER_COLLECTED) {
+      const committedSha256 = createHash('sha256')
+        .update(readFileSync(join(ROOT, 'docs', 'screenshots', file)))
+        .digest('hex');
+      // ready / playing still carry their #318 t1 bytes; the terminal states
+      // now match the manifest the #825 capture wrote.
+      expect(committedSha256, `${file} committed bytes`).toBe(
+        MINESWEEPER_COLLECTED_SHA256.get(file),
+      );
+      const capture = manifest.captures.find((entry) => entry.file === file);
+      expect(capture, `missing manifest entry for ${file}`).toBeDefined();
+      expect(capture?.sha256, `${file} manifest bytes`).toBe(committedSha256);
+      expect(capture?.provenance.captureCommit, `${file} capture commit`).toBe(
+        MINESWEEPER_CAPTURE_COMMITS.get(file),
+      );
+
+      const row = SCREENSHOTS_README.split('\n').find(
+        (line) => line.startsWith('|') && line.includes(`\`${file}\``),
+      );
+      expect(row, `missing README manifest row for ${file}`).toBeDefined();
+      expect(row).toContain(`\`${committedSha256}\``);
+      expect(row).toContain(`\`${capture?.provenance.captureCommit}\``);
+    }
+
+    // Pin the unchanged half explicitly instead of relying only on the map
+    // lookup above, so a future shared edit cannot silently rotate them.
+    expect(
+      MINESWEEPER_COLLECTED_SHA256.get('after-minesweeper-ready-webkit.png'),
+    ).toBe(
+      '56c3f68d51c643d9e23a3e5a17d99b44b9da47c52d0cca451080ec3dc878fe0a',
+    );
+    expect(
+      MINESWEEPER_COLLECTED_SHA256.get('after-minesweeper-playing-webkit.png'),
+    ).toBe(
+      'b64d959f12a3b8a08a0757d8cf1ae4875a21a3d96a6df8a28c4a81ca9290d9fb',
+    );
   });
 
   it('makes the CI manifest, not sha256, the authoritative webkit-narrow check', () => {
