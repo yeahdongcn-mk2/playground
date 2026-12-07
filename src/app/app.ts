@@ -286,6 +286,7 @@ export class App {
       // The daily page and its lazy chunk are wired by a follow-up subtask.
       // Until then keep the previous not-found result so the shell never
       // falls through to the game branch for a route without a game id.
+      // t4 replaces this temporary branch with the real lazy daily page.
       this.renderRouteError('没有找到这个页面', '路由 #/daily 不存在。', false);
       return;
     }
