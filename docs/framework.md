@@ -295,6 +295,18 @@ const vector = directions.vector(); // 对角线已归一化
 
 三套 Playwright 项目覆盖同一组流程：桌面 `tests/e2e/records.spec.ts` / `tests/e2e/records-record.spec.ts`、Chromium 手机 `tests/e2e/records.mobile.spec.ts` / `tests/e2e/records-record.mobile.spec.ts`、WebKit 手机 `tests/e2e/records.mobile.webkit.spec.ts` / `tests/e2e/records-record.mobile.webkit.spec.ts`；三个入口共用 `tests/e2e/records-cases.ts`、`tests/e2e/records-record-cases.ts` 与 `tests/e2e/records-page.ts`（seed / 网络探针 / 深链 / 清空断言）。
 
+### 每日一局
+
+**轮换与 seed**：`src/share/daily.ts` 定义 `DAILY_GAME_IDS`（六款完整游戏，顺序与 `REPORT_SUMMARY_GAME_IDS` 一致：`snake`、`tetris`、`2048`、`breakout`、`minesweeper`、`zhen-sha`）与 `DAILY_ROTATION_DAYS`（6）。轮换以 `1970-01-01` 为第 0 天（`snake`）按本机日历日推进，`dailyPlanFor(date)` 返回 `{ date, gameId, seed, config }`；`dailySeed(date, gameId)` 对 `(日期, 游戏)` 的序数做 uint32 双射混合，因此同一对永远得到同一 seed，不同日期或游戏得到不同 seed。开局配置固定为 `DAILY_START_CONFIG`（`{ difficulty: 'normal' }`）。`formatDailyDateKey(date)` 只读调用方传入的 `Date` 的本机年 / 月 / 日并补零成 `YYYY-MM-DD`，模块本身不读时钟；`dailyPlanFor` 与 `dailySeed` 解析日期键时会拒绝 `2026-02-30`、`2026-13-01` 这类会被 `Date` 归一化的输入并返回 `invalid-date`。
+
+**路由三态**：`src/games/daily-start.ts` 的 `parseDailyRoute(hash, gameId)` 是纯函数，返回 `none`（hash 没有 `daily` 参数，保持普通开局）、`valid`（日期是真实自然日、轮换到的游戏与路由一致，携带 seed、config 与 `daily` 日期键）或 `invalid`。`invalid.reason` 为 `unsupported-game`、`empty-date`、`invalid-date`、`game-mismatch` 之一；`none` 与 `invalid` 都不打开每日开局：`none` 保持普通开局且不显示提示，`invalid` 由 `src/app/app.ts` 渲染 `daily-notice` 说明原因。`GameStart.daily` 是挂在 `GameStart` 上的本机 `YYYY-MM-DD` 日期键，只用于结算时决定写哪一天，不参与 seed / config；挑战参数与 daily 同现时挑战优先：有效挑战下 daily 让位并显示 `daily-notice`（reason 为 `challenge-priority`）；无效挑战只显示一条 `challenge-notice`，并在其中说明每日参数已忽略。
+
+**入口与页面**：`src/app/router.ts` 的 `dailyHref()` 返回唯一规范入口 `#/daily`，大厅「今日一局」入口与 shell 的 daily 路由共用这一拼写；`src/app/daily-page.ts` 的 `dailyStartHref(gameId, date)` 生成 `#/games/<id>?daily=<YYYY-MM-DD>`。页面按注入的 `today` 分为未打、已打、非法日期三态：未打显示当天游戏与主 CTA，已打显示当天首条战报卡、成绩与「连续 N 天」，非法日期显示日期不可用；页面不读时钟、不写 `window.__playground`，只在已打状态用真实存储的卡绘制共享战报卡。
+
+**打卡记录**：`src/share/daily-record.ts` 把整份列表存在唯一键 `playground:v1:daily.history`（`DAILY_RECORD_STORAGE_KEY = 'daily.history'` 加 `core/storage.ts` 的前缀），值为 `{ version: 1, entries: [{ date, game, card }] }`。每天一条，重放与刷新不覆盖当天首条：`add(date, game, card)` 在当天已有记录时直接返回 `false`，最多保留 `DAILY_RECORD_LIMIT`（180）天。`streak(today)` 统计以今天（今天未打则从昨天）结尾的连续天数，缺失一天即中断，记录晚于 `today` 也不计入；损坏 JSON、非法版本或非法字段会被视为空列表并删除该键；存储不可用或读取抛错时回退为空列表，写入失败静默跳过。
+
+用户视角的入口、三态、连续天数与零网络 / 320×640 / 44px 约定见 [README.md](../README.md) 的「每日一局」小节。
+
 ## 10. 新增一个 2D 游戏
 
 以新建 `my-game` 为例：
