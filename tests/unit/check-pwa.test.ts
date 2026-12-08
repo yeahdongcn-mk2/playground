@@ -50,6 +50,20 @@ const SHELL_ICON_BYTES: Record<string, Buffer> = {
   ),
 };
 
+/** First eight bytes of every PNG file. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/**
+ * Copy a real shell icon and rewrite the IHDR width / height only. The CRC is
+ * left stale on purpose: the checker reads the header fields, not chunk CRCs.
+ */
+function pngWithIhdrSize(source: Buffer, width: number, height: number): Buffer {
+  const png = Buffer.from(source);
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  return png;
+}
+
 const DEFAULT_SHELL_MANIFEST = {
   name: 'Playground Arcade',
   short_name: 'Playground',
@@ -178,6 +192,22 @@ function writeWebManifest(dist: string, manifest: unknown): void {
     join(dist, 'manifest.webmanifest'),
     `${JSON.stringify(manifest, null, 2)}\n`,
   );
+}
+
+/** One icon entry of a fixture manifest, failing loudly when the fixture drifts. */
+function findManifestIcon(
+  manifest: Record<string, unknown>,
+  src: string,
+): Record<string, unknown> {
+  const icons = manifest.icons;
+  if (!Array.isArray(icons)) {
+    throw new Error('fixture manifest icons must be an array');
+  }
+  const icon = (icons as Array<Record<string, unknown>>).find((entry) => entry.src === src);
+  if (icon === undefined) {
+    throw new Error(`fixture manifest has no ${src} icon`);
+  }
+  return icon;
 }
 
 function writeServiceWorker(dist: string, source: string): void {
@@ -452,6 +482,24 @@ describe('check-pwa corrupt manifest shape', () => {
   });
 });
 
+/** One manifest install field and the failure its mutation must produce. */
+interface ShellManifestFieldCase {
+  field: string;
+  value: unknown;
+  expected: string;
+}
+
+/** Each install field must reject a manifest that drifts from the shell. */
+const SHELL_MANIFEST_FIELD_CASES: readonly ShellManifestFieldCase[] = [
+  { field: 'name', value: '', expected: 'name must be a non-empty string' },
+  { field: 'description', value: '', expected: 'description must be a non-empty string' },
+  { field: 'lang', value: 'en-US', expected: 'lang must be "zh-CN"' },
+  { field: 'start_url', value: '/index.html', expected: 'start_url must be "/"' },
+  { field: 'scope', value: '/app/', expected: 'scope must be "/"' },
+  { field: 'background_color', value: '#000000', expected: 'background_color must be "#070b14"' },
+  { field: 'theme_color', value: '#ffffff', expected: 'theme_color must be "#070b14"' },
+];
+
 describe('check-pwa installable manifest', () => {
   it('rejects a dist without manifest.webmanifest', () => {
     const fixture = createFixture();
@@ -474,7 +522,7 @@ describe('check-pwa installable manifest', () => {
     expect(result.stderr).toContain('manifest.webmanifest: invalid JSON');
   });
 
-  it('rejects a manifest with a missing required name', () => {
+  it('rejects a manifest with a missing required short_name', () => {
     const fixture = createFixture();
     const manifest = readWebManifest(fixture.dist);
     manifest.short_name = '';
@@ -510,6 +558,81 @@ describe('check-pwa installable manifest', () => {
     expectCliFailure(result);
     expect(result.stderr).toContain('missing the 512x512 "maskable" icon');
   });
+
+  it.each(SHELL_MANIFEST_FIELD_CASES)(
+    'rejects a manifest whose $field does not match the shell contract',
+    ({ field, value, expected }) => {
+      const fixture = createFixture();
+      const manifest = readWebManifest(fixture.dist);
+      manifest[field] = value;
+      writeWebManifest(fixture.dist, manifest);
+
+      const result = runDistCheck(fixture);
+
+      expectCliFailure(result);
+      expect(result.stderr).toContain(`manifest.webmanifest: ${expected}`);
+    },
+  );
+
+  it('rejects an icon whose manifest sizes do not match the shell contract', () => {
+    const fixture = createFixture();
+    const manifest = readWebManifest(fixture.dist);
+    findManifestIcon(manifest, '/icons/icon-192.png').sizes = '512x512';
+    writeWebManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('missing the 192x192 "any" icon');
+  });
+
+  it('rejects an icon whose manifest type is not image/png', () => {
+    const fixture = createFixture();
+    const manifest = readWebManifest(fixture.dist);
+    findManifestIcon(manifest, '/icons/icon-192.png').type = 'image/svg+xml';
+    writeWebManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('missing the 192x192 "any" icon');
+  });
+
+  it('rejects a maskable icon whose manifest purpose omits maskable', () => {
+    const fixture = createFixture();
+    const manifest = readWebManifest(fixture.dist);
+    findManifestIcon(manifest, '/icons/icon-512-maskable.png').purpose = 'any';
+    writeWebManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('missing the 512x512 "maskable" icon');
+  });
+});
+
+describe('check-pwa corrupt web manifest shape', () => {
+  it('rejects a manifest payload that is not a JSON object', () => {
+    const fixture = createFixture();
+    writeWebManifest(fixture.dist, ['not', 'an', 'object']);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('manifest.webmanifest: expected a JSON object');
+  });
+
+  it('rejects a manifest whose icons field is not an array', () => {
+    const fixture = createFixture();
+    const manifest = readWebManifest(fixture.dist);
+    manifest.icons = 'not-an-array';
+    writeWebManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('manifest.webmanifest: icons must be an array');
+  });
 });
 
 describe('check-pwa shell icons', () => {
@@ -538,6 +661,20 @@ describe('check-pwa shell icons', () => {
     expect(result.stderr).toContain('IHDR is 512x512, expected 192x192');
   });
 
+  it('rejects an icon whose IHDR height alone does not match its name', () => {
+    const fixture = createFixture();
+    writeFileSync(
+      join(fixture.dist, 'icons', 'icon-192.png'),
+      pngWithIhdrSize(readFileSync(join(ROOT, 'public', 'icons', 'icon-192.png')), 192, 512),
+    );
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('icons/icon-192.png');
+    expect(result.stderr).toContain('IHDR is 192x512, expected 192x192');
+  });
+
   it('rejects an icon without a PNG signature', () => {
     const fixture = createFixture();
     writeFileSync(join(fixture.dist, 'icons', 'icon-512.png'), Buffer.alloc(64));
@@ -547,6 +684,31 @@ describe('check-pwa shell icons', () => {
     expectCliFailure(result);
     expect(result.stderr).toContain('icons/icon-512.png');
     expect(result.stderr).toContain('invalid PNG signature');
+  });
+
+  it('rejects an icon file shorter than a PNG header', () => {
+    const fixture = createFixture();
+    writeFileSync(join(fixture.dist, 'icons', 'icon-512.png'), Buffer.alloc(16));
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('icons/icon-512.png');
+    expect(result.stderr).toContain('is not a PNG (16 bytes)');
+  });
+
+  it('rejects a PNG without an IHDR chunk', () => {
+    const fixture = createFixture();
+    writeFileSync(
+      join(fixture.dist, 'icons', 'icon-512.png'),
+      Buffer.concat([PNG_SIGNATURE, Buffer.alloc(16)]),
+    );
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('icons/icon-512.png');
+    expect(result.stderr).toContain('missing IHDR chunk');
   });
 });
 
@@ -585,6 +747,25 @@ describe('check-pwa shell index wiring', () => {
     expect(result.stderr).toContain('index.html: missing <link rel="apple-touch-icon">');
   });
 
+  it('rejects index.html without the capable meta tag', () => {
+    const fixture = createFixture();
+    writeFixtureFile(
+      fixture.dist,
+      'index.html',
+      SHELL_INDEX_HTML.replace(
+        '    <meta name="apple-mobile-web-app-capable" content="yes" />\n',
+        '',
+      ),
+    );
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain(
+      'index.html: missing <meta name="apple-mobile-web-app-capable">',
+    );
+  });
+
   it('rejects index.html without the status-bar meta tag', () => {
     const fixture = createFixture();
     writeFixtureFile(
@@ -603,6 +784,30 @@ describe('check-pwa shell index wiring', () => {
       'index.html: missing <meta name="apple-mobile-web-app-status-bar-style">',
     );
   });
+
+  it('rejects a dist without index.html', () => {
+    const fixture = createFixture();
+    rmSync(join(fixture.dist, 'index.html'));
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('index.html is missing');
+  });
+
+  it('reports a missing index.html together with other shell failures', () => {
+    const fixture = createFixture();
+    rmSync(join(fixture.dist, 'index.html'));
+    const manifest = readManifest(fixture.dist);
+    manifest.cacheName = 'playground-arcade-000000000000';
+    writeManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('index.html is missing');
+    expect(result.stderr).toContain('cacheName');
+  });
 });
 
 describe('check-pwa registration source', () => {
@@ -620,6 +825,22 @@ describe('check-pwa registration source', () => {
     expect(result.stderr).toContain('src/app/pwa.ts');
     expect(result.stderr).toContain('/sw-v2.js');
     expect(result.stderr).toContain('expected "/sw.js"');
+  });
+
+  it('rejects a registration path that is not a string literal', () => {
+    const fixture = createFixture();
+    writeFixtureFile(
+      fixture.root,
+      'src/app/pwa.ts',
+      'const swPath = "/sw.js";\nnavigator.serviceWorker.register(swPath);\n',
+    );
+
+    const result = runCheck([], fixture.root);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain(
+      'src/app/pwa.ts: service worker registration must pass a string literal path',
+    );
   });
 
   it('rejects a registration source without a register call', () => {
