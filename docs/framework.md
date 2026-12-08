@@ -15,7 +15,7 @@
 
 联机扫雷已纳入范围，由独立房间服务承载（`server/room/`、`npm run server:room`、`npm run demo` / compose，详见 [联机扫雷设计](./minesweeper-online-design.md)）；单机游戏与大厅不依赖该服务，默认发布物仍是静态 `dist/`。
 
-当前**不包含**：后端账号、排行榜、关卡编辑器、SSR、PWA 离线缓存、公网发布。
+当前**不包含**：后端账号、排行榜、关卡编辑器、SSR、公网发布。PWA 离线缓存已包含：首次在线访问后才建立缓存、六款游戏与 `#/daily` 断网冷启动可玩、联机扫雷断网只降级、关闭全部旧页面后新版本才激活，以及 `/ws` / 非 GET / 跨域不缓存；完整语义见 12.1 节的「PWA 离线语义」。
 
 ## 2. 技术栈
 
@@ -408,6 +408,16 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 - `chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵，`tests/e2e/report-card.spec.ts` 在桌面运行 5 款共享「保存战报」与镇煞唯一「保存战绩符」，以及 5 条合法 / 11 条非法战报深链；`tests/e2e/records.spec.ts` / `tests/e2e/records-record.spec.ts` 在桌面运行战绩册记录页与固定胜利写入记录流程，`tests/e2e/daily.spec.ts` 运行每日一局闭环。`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 Chromium 8 视口矩阵，并覆盖窄屏边界用例（用计算样式钉住短窄查询的 min-width / max-width / max-height 边界），另运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例（与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`），以及 `tests/e2e/records.mobile.spec.ts` / `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例（与 WebKit 共用 `tests/e2e/records-cases.ts` / `tests/e2e/records-record-cases.ts`）、`tests/e2e/daily.mobile.spec.ts` 的每日一局手机端用例（与桌面 `tests/e2e/daily.spec.ts` 及 WebKit 共用 `tests/e2e/daily-cases.ts`），`tests/e2e/pwa-offline.mobile.spec.ts` 的 PWA 离线入口用例（与桌面 `tests/e2e/pwa-offline.spec.ts` 及 WebKit 入口共用 `tests/e2e/pwa-offline-cases.ts`）。桌面与两个手机入口的布局、下载 helper 共用 `tests/e2e/report-card-page.ts`，战绩册的 seed / 网络探针 / 深链 / 清空断言共用 `tests/e2e/records-page.ts`。`tests/e2e/challenge.spec.ts` 在桌面运行挑战闭环的 2 条用例，`mobile` 项目的 `tests/e2e/challenge.mobile.spec.ts` 与 WebKit 手机入口 `tests/e2e/challenge.mobile.webkit.spec.ts` 都只调用共享模块 `tests/e2e/challenge-cases.ts` 的 `defineChallengeCases()`，三套入口不复制断言。
 - `mobile-webkit` 项目使用 `devices['iPhone SE (3rd gen)']`（WebKit 引擎），运行 `tests/e2e/minesweeper.webkit.spec.ts` 冒烟、`tests/e2e/minesweeper.narrow.webkit.spec.ts` 的 WebKit 4 视口矩阵（环境假设用例另记录真实 tap 的 pointerdown / pointerup / click，要求 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入形状与真实一致），以及复用共享用例模块的手机端用例：`tests/e2e/framework.mobile.webkit.spec.ts`（共享 `tests/e2e/framework-mobile-cases.ts`）、`tests/e2e/minesweeper.mobile.webkit.spec.ts`（轻点 / 长按 / 双指针 / 取消与重开焦点，并断言长按未插旗 / 已插旗格只切换一次旗标且不翻开，共享 `tests/e2e/minesweeper-mobile-touch-cases.ts`）、`tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`（触屏难度预设与自定义表单，共享 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`）、`tests/e2e/snake.mobile.webkit.spec.ts`（D-pad 触屏、触屏 / 键盘混用、暂停与死亡重开，共享 `tests/e2e/snake-mobile-cases.ts`）、`tests/e2e/tetris.mobile.webkit.spec.ts`（触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，共享 `tests/e2e/tetris-mobile-cases.ts`）、`tests/e2e/2048.mobile.webkit.spec.ts`（滑动开始 / 合并计分 / 无横向溢出，共享 `tests/e2e/2048-mobile-cases.ts`）、`tests/e2e/breakout.mobile.webkit.spec.ts`（拖动挡板 / 无横向溢出，共享 `tests/e2e/breakout-mobile-cases.ts`）、`tests/e2e/challenge.mobile.webkit.spec.ts`（挑战闭环：结算发起挑战 / 复制链接 / 全新页面同 seed 重放并比较胜负 / 再挑战；非法与跨游戏 code 回退、主 CTA ≥44px、320×640 无横向滚动、零网络请求且不安装 `window.__playground`，共享 `tests/e2e/challenge-cases.ts`）、`tests/e2e/daily.mobile.webkit.spec.ts`（每日一局：固定 2026-12-08 时钟的大厅「今日一局」→ `#/daily` → seed 经 `?daily=` 透传 → 固定胜利只写一次打卡，次日轮换到贪食蛇并形成连续 2 天，重放不覆盖首次写入；320×640 首屏、44px CTA、零网络请求与损坏存储回退，共享 `tests/e2e/daily-cases.ts`）、`tests/e2e/report-card.mobile.webkit.spec.ts`（5 款共享保存点击下载 1080×1440 PNG、镇煞唯一保存控件、5 条合法 / 11 条非法深链与 320×640 布局，共享 `tests/e2e/report-card-mobile-cases.ts`）、`tests/e2e/records.mobile.webkit.spec.ts`（记录页 seed / 深链 / 再玩一局 / 清空只删本键，共享 `tests/e2e/records-cases.ts`）、`tests/e2e/records-record.mobile.webkit.spec.ts`（固定胜利只写一条记录且结算 / 重开零网络请求，共享 `tests/e2e/records-record-cases.ts`）、`tests/e2e/pwa-offline.mobile.webkit.spec.ts`（PWA 离线入口：在线预热并等待 Service Worker 控制，断网冷启动大厅、每日一局、六款游戏与联机离线提示，断言构建缓存与预缓存清单完整且不缓存 `/ws`，共享 `tests/e2e/pwa-offline-cases.ts`）和 `tests/e2e/2048-ready-determinism.webkit.spec.ts`（两次全新 WebKit 进程重跑 2048 READY，要求两跑 sha256 一致，并观察 overlay 隐藏 / 恢复接缝执行）以及 `tests/e2e/zhen-sha.mobile.webkit.spec.ts`（镇煞固定胜利结算：结算层命中结算内容而非 sticky 页眉、结算卡与三个动作在 375×667 首屏内且触控目标 ≥44px、触屏保存非空 1080×1440 PNG 并释放 object URL）。滑动与拖动统一由 `tests/e2e/touch-input.ts` 注入；该模块只保留 `Page` / `Locator` 手势适配层，常量、类型与 `dispatchTouchPointerEvent` 直接 re-export 自截图脚本共用实现 `scripts/lib/touch-input.mjs`。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [screenshots/README.md](./screenshots/README.md)，Chromium 模式无回归。
+
+**PWA 离线语义**（#873）：
+
+1. **首次在线访问才建立缓存**：首次必须在线访问，并等到 Service Worker 安装完成、控制页面后，缓存才可用于断网冷启动；首次就断网冷启动不可用，必须先在线打开一次。
+2. **离线可玩范围**：六款游戏（贪吃蛇 / 俄罗斯方块 / 2048 / 打砖块 / 扫雷 / 镇煞）与 `#/daily` 在断网后冷启动可玩，路由所需 chunk 随安装预缓存，不要求先逐条路由在线访问。
+3. **联机扫雷只降级**：`#/online/minesweeper` 断网只显示降级提示，不自动恢复重连；恢复不在本单范围。
+4. **更新语义**：新版本要关闭所有旧页面后由新 worker 激活，`cacheName` 变化即版本信号；页面不调用 `skipWaiting`，也不自动刷新。
+5. **不缓存范围**：`/ws`、非 GET 请求与跨域请求都不缓存。
+
+三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。
 
 首次运行需要安装两个引擎：
 
