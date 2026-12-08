@@ -176,6 +176,7 @@ npm run test:unit                   # Vitest 单测（规则/状态机/存储）
 npm run docs:counts:write           # 生成单测计数（默认跑 test:unit；--report 复用 JSON 报告）
 npm run verify:doc-counts           # 校验三份文档计数（基线 unitTests 由 score 复核）
 npm run build                       # typecheck + vite build → dist/
+npm run check:pwa                   # 构建后校验 dist/sw.js 与 dist/pwa-build.json 同当前 dist/ 扫描一致、sw.js 无未替换的 `__PWA_` 占位符
 npm run check:budget                # 入口 chunk 无引擎 + gzip 预算
 npm run check:budget-docs           # 构建后比对 README「验证」段与 framework 第 14 节，非 0 退出
 npm run check:score-baseline        # 构建后校验 docs/score-baseline.json 的精确字节与 dist 实测一致
