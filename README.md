@@ -274,6 +274,20 @@ npm run demo
 
 三套 Playwright 项目跑同一组战绩册用例：桌面 `tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts`、Chromium 手机 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts`、WebKit 手机 `tests/e2e/records.mobile.webkit.spec.ts` 与 `tests/e2e/records-record.mobile.webkit.spec.ts`。桌面与两个手机入口共用 `tests/e2e/records-cases.ts`（记录页流程）、`tests/e2e/records-record-cases.ts`（固定胜利写入一条记录）与 `tests/e2e/records-page.ts`（seed、网络探针、深链与清空断言）。
 
+## 每日一局
+
+大厅「今日一局」入口与 `#/daily` 都进入同一个「每日一局」页面：入口直接显示当天轮到的游戏名，点进去可以查看今天是否已打、已打时的成绩与连续天数。
+
+当天游戏、seed 与固定开局配置均由本机 `YYYY-MM-DD` 日期键经 `dailyPlanFor(date)` 决定：六款游戏按 `DAILY_GAME_IDS` 顺序逐日轮换，同一天永远得到同一款游戏、同一个 seed 与同一份固定开局配置。页面与共享模块都不读时钟、不掷随机数，也不发起网络请求。
+
+`#/daily` 的主 CTA 把当天日期以 `?daily=<YYYY-MM-DD>` 透传到 `#/games/<id>`，例如 `#/games/zhen-sha?daily=2026-12-08`。`?daily=` 只作当天身份，不改变 seed 与开局配置：它让结算知道这局属于哪一天，从而只写那一天的打卡；参数损坏或不属于当天轮换时回退普通随机开局，并在页面上提示原因。
+
+`#/daily` 有三种状态：未打时显示当天游戏与「开打今天这一局」；已打时显示当天保存的战报卡、成绩与「连续 N 天」；非法日期（注入的当天日期不是真实自然日时，防御分支）显示日期不可用与返回大厅。大厅入口只显示当天游戏名，不代替页面判断状态。
+
+打卡记录保存在本机，每天只记首条：重放不覆盖，同一天刷新或再次结算也保留第一次写入的成绩；跨到次日再打一局，连续天数就会连起来，漏掉一天则从下一天重新计数。320×640 下未打状态的首屏内能看到当天游戏、状态与主 CTA；所有 CTA 的触控高度都不小于 44px，全程零网络请求。
+
+实现契约与三态解析见 [docs/framework.md](docs/framework.md) 的「每日一局」小节。
+
 ## 命令
 
 | 命令 | 作用 |
@@ -293,7 +307,7 @@ npm run demo
 | `npm run sync:zhen-sha-size` | 重新生成 `docs/zhen-sha-production-size.json`：滚动快照统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`），漂移时 `npm run test:unit` 失败并提示重跑本命令；`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不随引擎 PR 回写，两者口径不同 |
 | `npm run score` | 运行 score 时先执行 `npm run build`（`check:budget` 读取 `dist/`，因此干净检出上无需手动预构建），再汇总六条校验并与 `docs/score-baseline.json` 对比：默认打印「指标 / 当前值 / 基线值 / 差值」表格，并在末尾输出一行 `SCORE_JSON <json>`；任一指标退化时退出 1，指标变好只报差值、不自动更新基线；`npm run score -- --update` 用当前值重建基线（快照不完整时拒绝写入并退出 2） |
 | `npm run test:e2e` | 先构建，再用 `vite preview` 跑全部 Playwright 项目（Chromium 桌面 / Pixel 7 + `mobile-webkit`） |
-| `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，战报手机端（5 款共享「保存战报」下载 1080×1440 PNG / 镇煞唯一「保存战绩符」/ 5 条合法与 11 条非法深链 / 320×640 首屏与 44px CTA），战绩册手机端（记录页 seed / 深链 / 再玩一局 / 清空只删本键，以及固定胜利写入一条记录），镇煞结算页（结算层命中内容 / 三动作首屏 / 触屏保存 1080×1440 PNG），2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
+| `npm run test:e2e:webkit` | 先构建，再只跑 `mobile-webkit` 项目（iPhone SE (3rd gen)）：framework 手机端、扫雷 WebKit 冒烟、触屏手势 / 触屏难度表单、贪食蛇 / 俄罗斯方块 / 2048 / 打砖块的手机端用例，每日一局手机端（大厅「今日一局」入口 / `#/daily` 未打与已打两态 / `?daily=` 透传 / 连续天数 / 320×640 与 44px CTA / 零网络），战报手机端（5 款共享「保存战报」下载 1080×1440 PNG / 镇煞唯一「保存战绩符」/ 5 条合法与 11 条非法深链 / 320×640 首屏与 44px CTA），战绩册手机端（记录页 seed / 深链 / 再玩一局 / 清空只删本键，以及固定胜利写入一条记录），镇煞结算页（结算层命中内容 / 三动作首屏 / 触屏保存 1080×1440 PNG），2048 READY 两跑字节守卫，以及 320×640 / 360×640 / 375×667 / 412×839 窄屏契约 |
 | `npm run lint` | oxlint（覆盖 `src`、`tests`、`scripts`、`server` 与 `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块依赖方向检查（失败同样返回非 0） |
 | `npm run check:budget` | 检查体积门禁：入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，`dist/assets` 全部 JS chunk 合计 ≤480 KB gzip，`dist/assets/zhen-sha-view-*.js` 合计 ≤35 KB gzip。0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计判定；所有 gzip 数字由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 打印的 gzip 不是门禁输入 |
 | `npm run check:budget-docs` | 构建后运行（`npm run build`）：把 README「验证」段的 Entry JS（原始 / gzip）、All JS chunks、CSS、Zhen Sha view JS chunk 名与 gzip 体积，以及 `docs/framework.md` 第 14 节的 Entry / All JS / Zhen Sha gzip 数字，逐项与 `dist/` 实测值比对；任一项不一致时非 0 退出并指出文档路径 |
