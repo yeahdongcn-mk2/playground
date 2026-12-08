@@ -55,6 +55,18 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineDailyCases',
   },
   {
+    name: 'pwa offline shell',
+    chromium: 'tests/e2e/pwa-offline.mobile.spec.ts',
+    webkit: 'tests/e2e/pwa-offline.mobile.webkit.spec.ts',
+    // The desktop project runs the same offline cases, so every PWA entry is a
+    // pure wiring point around `definePwaOfflineCases()`. The Chromium flag
+    // brings the Pixel 7 entry under the same no-copy guard as the other two.
+    desktop: 'tests/e2e/pwa-offline.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/pwa-offline-cases.ts',
+    define: 'definePwaOfflineCases',
+  },
+  {
     name: 'framework',
     chromium: 'tests/e2e/framework.mobile.spec.ts',
     webkit: 'tests/e2e/framework.mobile.webkit.spec.ts',
@@ -291,6 +303,7 @@ describe('browser coverage documentation', () => {
       'minesweeper.mobile.webkit.spec.ts',
       'minesweeper.narrow.webkit.spec.ts',
       'minesweeper.webkit.spec.ts',
+      'pwa-offline.mobile.webkit.spec.ts',
       'records-record.mobile.webkit.spec.ts',
       'records.mobile.webkit.spec.ts',
       'report-card.mobile.webkit.spec.ts',
@@ -336,15 +349,16 @@ describe('browser coverage documentation', () => {
       expect(shared, `${entry.shared} should export ${entry.define}`).toContain(
         `export function ${entry.define}(`,
       );
-      // Entries that must stay pure wiring points: the WebKit one and, when an
-      // entry names it, the desktop one. A copy of the assertions there would
-      // let the projects drift apart again. The Chromium entry stays the home
-      // of its engine-specific layout matrices.
+      // Entries that must stay pure wiring points: the WebKit one, the desktop
+      // one when named, and the Chromium one for entries that opt in with
+      // `chromiumWiring`. Other Chromium entries stay the home of their
+      // engine-specific layout matrices, so they are not included by default.
       const wiringEntries = [
+        ...('chromiumWiring' in entry ? [entry.chromium] : []),
         entry.webkit,
         ...('desktop' in entry ? [entry.desktop] : []),
       ];
-      for (const specPath of [entry.chromium, ...wiringEntries]) {
+      for (const specPath of new Set([entry.chromium, ...wiringEntries])) {
         const entrySource = read(specPath);
         expect(entrySource, `${specPath} should import the shared module`).toContain(
           `from './${baseName(entry.shared).replace(/\.ts$/, '')}'`,
@@ -771,10 +785,10 @@ describe('browser coverage documentation', () => {
     // the 2048 / breakout phone cases, the challenge closed-loop phone cases,
     // the daily round / next-day rotation phone cases, the report-card
     // settlements / deep links / 320x640 layout, the records page /
-    // record-settlement cases, the 2048 READY two-run byte guard and the
-    // zhen-sha settlement / first-screen / seal-download cases on top of the
-    // contract / smoke cases.
-    expect(webkit).toBe(67);
+    // record-settlement cases, the PWA offline shell cases, the 2048 READY
+    // two-run byte guard and the zhen-sha settlement / first-screen /
+    // seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(73);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

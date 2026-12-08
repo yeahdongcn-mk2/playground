@@ -23,9 +23,10 @@ import { expect, test } from './fixtures';
  * a `/ws` cache entry nor `caches.match('/ws')` exists. The offline online
  * room case only proves the degradation notice; recovery is out of scope.
  *
- * `pwa-offline.spec.ts` (desktop Chromium) is the only entry for now; the
- * Pixel 7 and WebKit entries are a follow-up task and will wire this same
- * module in.
+ * Three entries wire this module in: `pwa-offline.spec.ts` (desktop
+ * Chromium), `pwa-offline.mobile.spec.ts` (Pixel 7 / `mobile`) and
+ * `pwa-offline.mobile.webkit.spec.ts` (`mobile-webkit`). None of them may copy
+ * a test or assertion, so the three projects cannot drift apart.
  */
 
 /** Rotation day whose `dailyPlanFor` result must be Zhen Sha. */
