@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/generate-pwa.mjs",
     "preview": "vite preview",
     "demo": "node scripts/run-demo.mjs",
     "server:room": "tsx server/room/main.ts",
@@ -59,6 +59,7 @@
     "lint": "oxlint --deny-warnings src tests scripts server evidence && node scripts/check-boundaries.mjs",
     "check:budget": "node scripts/check-budget.mjs",
     "check:budget-docs": "node scripts/check-budget-docs.mjs",
+    "check:pwa": "node scripts/check-pwa.mjs",
     "check:score-baseline": "node scripts/check-score-baseline.mjs",
     "verify:screenshots:webkit": "node scripts/verify-screenshot-artifacts.mjs",
     "verify:screenshots:sha256": "node scripts/verify-screenshot-sha256.mjs",
