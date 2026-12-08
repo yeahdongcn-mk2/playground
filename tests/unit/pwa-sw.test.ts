@@ -162,15 +162,20 @@ function loadWorker(): WorkerHarness {
   return { scope, addAll, put, open, keys, deleteCache, match, fetchMock, claim, errorResponse };
 }
 
-interface InstallEventHarness {
+interface ExtendableEventHarness {
   event: ExtendableEventLike;
+  waitUntil: Mock<(promise: Promise<unknown>) => void>;
   settle: () => Promise<void>;
 }
 
-function createInstallEvent(): InstallEventHarness {
+function createExtendableEvent(): ExtendableEventHarness {
   const promises: Promise<unknown>[] = [];
+  const waitUntil = vi.fn<(promise: Promise<unknown>) => void>((promise) => {
+    promises.push(promise);
+  });
   return {
-    event: { waitUntil: (promise) => promises.push(promise) },
+    event: { waitUntil },
+    waitUntil,
     settle: () => Promise.all(promises).then(() => undefined),
   };
 }
@@ -242,10 +247,11 @@ describe('service worker template', () => {
 
   it('installs the complete precache manifest with one addAll call', async () => {
     const harness = loadWorker();
-    const install = createInstallEvent();
+    const install = createExtendableEvent();
     harness.scope.oninstall?.(install.event);
     await install.settle();
 
+    expect(install.waitUntil).toHaveBeenCalledTimes(1);
     expect(harness.open).toHaveBeenCalledTimes(1);
     expect(harness.open).toHaveBeenCalledWith(CACHE_NAME);
     expect(harness.addAll).toHaveBeenCalledTimes(1);
@@ -260,10 +266,11 @@ describe('service worker template', () => {
     const harness = loadWorker();
     harness.addAll.mockRejectedValueOnce(new Error('missing /games/snake/scene.js'));
 
-    const install = createInstallEvent();
+    const install = createExtendableEvent();
     harness.scope.oninstall?.(install.event);
 
     await expect(install.settle()).rejects.toThrow('missing /games/snake/scene.js');
+    expect(install.waitUntil).toHaveBeenCalledTimes(1);
     expect(harness.open).toHaveBeenCalledWith(CACHE_NAME);
     expect(harness.addAll).toHaveBeenCalledWith(PRECACHE);
     // The worker only delegates to addAll; it does not write entries itself.
@@ -279,10 +286,11 @@ describe('service worker template', () => {
       'playground-arcade-ffffffffffff',
     ]);
 
-    const activate = createInstallEvent();
+    const activate = createExtendableEvent();
     harness.scope.onactivate?.(activate.event);
     await activate.settle();
 
+    expect(activate.waitUntil).toHaveBeenCalledTimes(1);
     expect(harness.deleteCache.mock.calls.map(([name]) => name)).toEqual([
       'playground-arcade-000000000000',
       'playground-arcade-ffffffffffff',
@@ -310,6 +318,37 @@ describe('service worker template', () => {
     expect(key).toBe('/index.html');
     expect(stored).not.toBe(network);
     expect(stored).toEqual(network);
+  });
+
+  it('does not overwrite the cached shell with a failed navigation response', async () => {
+    const harness = loadWorker();
+    const failure = makeResponse({ ok: false, status: 503, url: `${ORIGIN}/hub` });
+    harness.fetchMock.mockResolvedValue(failure);
+
+    const fetchEvent = createFetchEvent(
+      makeRequest({ url: `${ORIGIN}/hub`, mode: 'navigate' }),
+    );
+    harness.scope.onfetch?.(fetchEvent.event);
+    await fetchEvent.settle();
+
+    await expect(fetchEvent.response()).resolves.toBe(failure);
+    expect(harness.put).not.toHaveBeenCalled();
+  });
+
+  it('treats a navigation to a precached path as network first', async () => {
+    const harness = loadWorker();
+    const network = makeResponse({ url: `${ORIGIN}/index.html` });
+    harness.fetchMock.mockResolvedValue(network);
+
+    const fetchEvent = createFetchEvent(
+      makeRequest({ url: `${ORIGIN}/index.html`, mode: 'navigate' }),
+    );
+    harness.scope.onfetch?.(fetchEvent.event);
+    await fetchEvent.settle();
+
+    await expect(fetchEvent.response()).resolves.toBe(network);
+    expect(harness.match).not.toHaveBeenCalled();
+    expect(harness.put).toHaveBeenCalledWith('/index.html', expect.anything());
   });
 
   it('falls back to the cached shell for an offline navigation', async () => {
@@ -430,6 +469,20 @@ describe('service worker template', () => {
     await expect(fetchEvent.response()).resolves.toBe(network);
     expect(harness.match).not.toHaveBeenCalled();
     expect(harness.put).toHaveBeenCalledWith(request, expect.anything());
+  });
+
+  it('does not cache an uncacheable non-precached static response', async () => {
+    const harness = loadWorker();
+    harness.fetchMock.mockResolvedValue(
+      makeResponse({ ok: false, status: 500, url: `${ORIGIN}/robots.txt` }),
+    );
+
+    const fetchEvent = createFetchEvent(makeRequest({ url: `${ORIGIN}/robots.txt` }));
+    harness.scope.onfetch?.(fetchEvent.event);
+    await fetchEvent.settle();
+
+    await expect(fetchEvent.response()).resolves.toBeDefined();
+    expect(harness.put).not.toHaveBeenCalled();
   });
 
   it('falls back to the cache for a non-precached static when offline', async () => {
