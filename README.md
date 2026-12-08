@@ -528,6 +528,16 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 扫雷窄屏首屏契约与 framework、扫雷触屏手势 / 触屏难度表单、贪食蛇、俄罗斯方块、2048、打砖块、每日一局、战报与挑战闭环的手机端用例，以及 PWA 离线入口现在由 Chromium 与 WebKit 两套 Playwright 模拟共同验证；这些用例复用同一份共享用例模块，触摸滑动 / 拖动也不再依赖 Chromium 专用的 CDP 注入：
 
+**PWA 离线语义**（#873）：
+
+1. **首次在线访问才建立缓存**：首次必须在线访问，并等到 Service Worker 安装完成、控制页面后，缓存才可用于断网冷启动；首次就断网冷启动不可用，必须先在线打开一次。
+2. **离线可玩范围**：六款游戏（贪吃蛇 / 俄罗斯方块 / 2048 / 打砖块 / 扫雷 / 镇煞）与 `#/daily` 在断网后冷启动可玩，路由所需 chunk 随安装预缓存，不要求先逐条路由在线访问。
+3. **联机扫雷只降级**：`#/online/minesweeper` 断网只显示降级提示，不自动恢复重连；恢复不在本单范围。
+4. **更新语义**：新版本要关闭所有旧页面后由新 worker 激活，`cacheName` 变化即版本信号；页面不调用 `skipWaiting`，也不自动刷新。
+5. **不缓存范围**：`/ws`、非 GET 请求与跨域请求都不缓存。
+
+三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。
+
 - Chromium：`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 8 视口矩阵，覆盖 320×640、340×700、349×700、360×640、360×740、375×667、400×700、412×839，全部断言重开入口完整位于首屏；该 spec 的窄屏边界用例另用计算样式钉住短窄查询的 min-width / max-width / max-height 三个边界，以及 401×667 回落到基础间距。`mobile` 项目还运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例，与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`；也运行 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例，分别与 WebKit 共用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-record-cases.ts`；还运行 `tests/e2e/daily.mobile.spec.ts` 的每日一局手机端用例，与桌面入口 `tests/e2e/daily.spec.ts` 及 WebKit 入口共用 `tests/e2e/daily-cases.ts`；也运行 `tests/e2e/pwa-offline.mobile.spec.ts` 的 PWA 离线入口用例，与桌面入口 `tests/e2e/pwa-offline.spec.ts` 及 WebKit 入口共用 `tests/e2e/pwa-offline-cases.ts` 的 `definePwaOfflineCases()`。`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/report-card.spec.ts` 另在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链，布局与下载 helper 由 `tests/e2e/report-card-page.ts` 提供；`tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts` 在桌面运行同一组战绩册用例，`tests/e2e/daily.spec.ts` 在桌面运行每日一局闭环。`tests/e2e/challenge.spec.ts` 在桌面运行挑战闭环的 2 条用例，`mobile` 项目的 `tests/e2e/challenge.mobile.spec.ts` 与 WebKit 手机入口 `tests/e2e/challenge.mobile.webkit.spec.ts` 都只调用共享模块 `tests/e2e/challenge-cases.ts` 的 `defineChallengeCases()`，三套入口不复制断言。
 - WebKit：`mobile-webkit` 项目（`iPhone SE (3rd gen)`，`webkit` 引擎）运行以下 spec：
   - `tests/e2e/framework.mobile.webkit.spec.ts`：框架手机端大厅与空白画布触屏用例，复用 `tests/e2e/framework-mobile-cases.ts`。
