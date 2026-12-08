@@ -2295,6 +2295,85 @@ describe('online room diagnostics', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Offline landing
+// ---------------------------------------------------------------------------
+
+describe('online room offline landing', () => {
+  it('shows the offline notice on the landing without opening a seat', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+    const harness = mountHarness({ roomId: 'offline-check' });
+
+    expect(byTestId<HTMLElement>(harness.root, 'landing').hidden).toBe(false);
+    expect(byTestId<HTMLInputElement>(harness.root, 'join-room-id').value).toBe(
+      'offline-check',
+    );
+    const banner = byTestId<HTMLElement>(harness.root, 'reconnect-banner');
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toContain('离线');
+    expect(banner.textContent).toContain('无法连接联机房间');
+
+    // The notice is derived from the browser, not from a faked seat: no
+    // transport/store exists and the committed state stays idle.
+    const state = harness.handle.getState();
+    expect(state.phase).toBe('idle');
+    expect(state.connection).toBe('idle');
+    expect(byTestId<HTMLElement>(harness.root, 'online-room').dataset.connection).toBe(
+      'idle',
+    );
+    expect(harness.transports).toHaveLength(0);
+    expect(harness.stores).toHaveLength(0);
+
+    harness.handle.destroy();
+  });
+
+  it('follows the browser online/offline events while the landing stays mounted', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const harness = mountHarness({ roomId: 'offline-check' });
+    const banner = byTestId<HTMLElement>(harness.root, 'reconnect-banner');
+    expect(banner.hidden).toBe(false);
+
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    expect(banner.hidden).toBe(true);
+    expect(banner.textContent).toBe('');
+    expect(byTestId<HTMLElement>(harness.root, 'landing').hidden).toBe(false);
+    expect(harness.transports).toHaveLength(0);
+
+    online.mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toContain('离线');
+
+    harness.handle.destroy();
+  });
+
+  it('detaches the connectivity listeners on destroy', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const harness = mountHarness({ roomId: 'offline-check' });
+    const removeListener = vi.spyOn(window, 'removeEventListener');
+    const childCount = harness.root.childElementCount;
+
+    harness.handle.destroy();
+
+    expect(removeListener).toHaveBeenCalledWith('online', expect.any(Function));
+    expect(removeListener).toHaveBeenCalledWith('offline', expect.any(Function));
+    expect(harness.root.childElementCount).toBe(0);
+    expect(harness.root.childElementCount).toBeLessThan(childCount);
+
+    expect(() => {
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+      online.mockReturnValue(false);
+      window.dispatchEvent(new Event('offline'));
+    }).not.toThrow();
+
+    expect(harness.root.childElementCount).toBe(0);
+    expect(harness.transports).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Stylesheet guard
 // ---------------------------------------------------------------------------
 
