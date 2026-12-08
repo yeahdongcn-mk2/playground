@@ -201,6 +201,28 @@ describe('saveFileName', () => {
     expect(saveFileName(instant.getTime())).toBe(expected);
   });
 
+  it('formats a fixed instant in an explicitly pinned timezone', () => {
+    const originalTz = process.env.TZ;
+    // Date.UTC(2026, 0, 2, 3, 4, 5) is 11:04:05 in Asia/Shanghai but 03:04:05
+    // in UTC, so a UTC-getter implementation fails here even when CI itself
+    // runs in UTC. Setting process.env.TZ at runtime works on Node/POSIX; the
+    // getHours sanity check turns a platform that ignores the switch into a
+    // loud failure instead of a silently tautological assertion.
+    process.env.TZ = 'Asia/Shanghai';
+    try {
+      expect(new Date(Date.UTC(2026, 0, 2, 3, 4, 5)).getHours()).toBe(11);
+      expect(saveFileName(Date.UTC(2026, 0, 2, 3, 4, 5))).toBe(
+        'playground-arcade-save-20260102-110405.json',
+      );
+    } finally {
+      if (originalTz === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTz;
+      }
+    }
+  });
+
   it('rejects a timestamp that cannot name a local instant', () => {
     expect(() => saveFileName(Number.NaN)).toThrow(TypeError);
     expect(() => saveFileName(Number.POSITIVE_INFINITY)).toThrow(TypeError);
@@ -221,6 +243,11 @@ describe('exportCurrentSave', () => {
       exportCurrentSave(storage, exportOptions(harness)),
     );
 
+    // The release must not happen inline: Firefox and WebKit may start reading
+    // the blob only after the synthetic click returns, so revoking here would
+    // cancel the download or leave an empty file.
+    expect(harness.revokeObjectURL).not.toHaveBeenCalled();
+
     expect(result.filename).toBe(saveFileName(EXPORTED_AT));
     expect(result.keyCount).toBe(2);
 
@@ -234,7 +261,10 @@ describe('exportCurrentSave', () => {
     expect(document.body.contains(anchor)).toBe(false);
 
     expect(harness.createObjectURL).toHaveBeenCalledTimes(1);
-    expect(downloadedBlob(harness).type).toBe(SAVE_EXPORT_MIME);
+    // Independent oracle for the MIME requirement: asserting the exported
+    // constant against itself would keep passing if it drifted to text/plain.
+    expect(SAVE_EXPORT_MIME).toBe('application/json');
+    expect(downloadedBlob(harness).type).toBe('application/json');
 
     const payload = await downloadedPayload(harness);
     expect(payload).toMatchObject({
@@ -248,7 +278,9 @@ describe('exportCurrentSave', () => {
       },
     });
 
-    expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
     expect(harness.revokeObjectURL).toHaveBeenCalledWith('blob:save-export');
   });
 
@@ -308,7 +340,9 @@ describe('exportCurrentSave', () => {
     expect(result.keyCount).toBe(0);
     const payload = await downloadedPayload(harness);
     expect(payload.keys).toEqual({});
-    expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('leaves every storage key byte-for-byte unchanged', () => {
@@ -402,7 +436,7 @@ describe('exportCurrentSave', () => {
     expect(harness.createObjectURL).not.toHaveBeenCalled();
   });
 
-  it('returns a failure instead of throwing when the click throws', () => {
+  it('returns a failure instead of throwing when the click throws', async () => {
     const storage = new MemoryStorage();
     const harness = installDownloadHarness();
     harness.clickSpy.mockImplementation(() => {
@@ -415,12 +449,14 @@ describe('exportCurrentSave', () => {
 
     expect(failed.code).toBe('download-unavailable');
     expect(failed.reason.length).toBeGreaterThan(0);
-    expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
     expect(harness.revokeObjectURL).toHaveBeenCalledWith('blob:save-export');
     expect(document.querySelectorAll('a')).toHaveLength(0);
   });
 
-  it('defaults to the browser URL object when the seams are omitted', () => {
+  it('defaults to the browser URL object when the seams are omitted', async () => {
     const storage = new MemoryStorage();
     const harness = installDownloadHarness();
     const originalCreate = Object.getOwnPropertyDescriptor(
@@ -455,7 +491,11 @@ describe('exportCurrentSave', () => {
       );
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
-      expect(revokeObjectURL).toHaveBeenCalledWith('blob:global-url');
+      // Wait before restoring the URL descriptor: the module reads the global
+      // `URL.revokeObjectURL` from the scheduled task, not at call time.
+      await vi.waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:global-url');
+      });
     } finally {
       if (originalCreate === undefined) {
         Reflect.deleteProperty(URL, 'createObjectURL');

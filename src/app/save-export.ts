@@ -5,8 +5,9 @@
  * into a browser download. It does not duplicate any validation or
  * serialization: {@link exportSaveFile} produces the exact JSON text, and this
  * module only names the file, wraps the text in a JSON `Blob` and clicks a
- * synthetic `<a download>`. The temporary object URL is revoked once the click
- * has been dispatched, so nothing is left behind.
+ * synthetic `<a download>`. The temporary object URL is released on the next
+ * task after the click, so a browser that only starts reading the blob once
+ * the click returns still gets the bytes; nothing is left behind.
  *
  * Everything external is injected: the storage object, the clock (or the
  * exported timestamp), the document and the two `URL` methods. That keeps the
@@ -167,6 +168,29 @@ function resolveRevokeObjectURL(
 }
 
 /**
+ * Release a download object URL on the next task.
+ *
+ * A synthetic click only starts the download: Firefox and WebKit may begin
+ * reading the blob after it returns, so revoking inline can cancel the
+ * download or produce an empty file. This mirrors the deferred release in
+ * `src/games/zhen-sha/settlement.ts` and `src/games/report-save-action.ts`.
+ * The timer callback swallows a failed release, because the export has already
+ * been reported as started and the URL is never reused.
+ */
+function scheduleObjectUrlRelease(
+  revokeObjectURL: (url: string) => void,
+  objectUrl: string,
+): void {
+  setTimeout(() => {
+    try {
+      revokeObjectURL(objectUrl);
+    } catch {
+      // A failed release must not surface after a successful export.
+    }
+  }, 0);
+}
+
+/**
  * Resolve the storage to probe.
  *
  * An explicit argument wins, including `null`. Without one, the ambient
@@ -234,7 +258,10 @@ export function probeSaveStorage(
  * `options.now()` (default `Date.now`). {@link exportSaveFile} then validates
  * and serializes storage into one `application/json` blob; the blob's object
  * URL is written to a hidden `<a download>` and clicked. The anchor is removed
- * and the object URL revoked after the click, including when the click throws.
+ * immediately, while the object URL is released on the next task (never
+ * inline), so a browser that begins reading the blob only after the synthetic
+ * click returns is not cut off. Both happen in `finally`, including when the
+ * click throws, and the URL is released exactly once.
  *
  * Never throws for a recoverable problem: unavailable or unreadable storage,
  * an invalid timestamp, a missing DOM/`URL` seam or a download that cannot be
@@ -305,17 +332,17 @@ export function exportCurrentSave(
   } catch {
     return failure('download-unavailable', '无法开始下载存档文件，导出失败。');
   } finally {
+    if (objectUrl !== null) {
+      // Schedule the release before dropping the anchor, so even a pathological
+      // `remove()` failure cannot leak the object URL. Deferring it to the next
+      // task matches the repository's other download wiring: Firefox and
+      // WebKit may start reading the blob only after the click returns.
+      scheduleObjectUrlRelease(revokeObjectURL, objectUrl);
+    }
     try {
       anchor?.remove();
     } catch {
       // Best effort: a detached anchor does not change the export outcome.
-    }
-    if (objectUrl !== null) {
-      try {
-        revokeObjectURL(objectUrl);
-      } catch {
-        // A failed release must not hide an otherwise started download.
-      }
     }
   }
 
