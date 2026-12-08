@@ -9,6 +9,7 @@ import {
   type RecordsHistory,
   type RenderedRecordsPage,
 } from '../../src/app/records-page';
+import { downloadSaveFile } from '../../src/app/save-export';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { ReportCard } from '../../src/share/report-card';
 import {
@@ -16,7 +17,10 @@ import {
   type ReportHistoryEntry,
 } from '../../src/share/report-history';
 import { encodeReportLink, reportHref } from '../../src/share/report-link';
-import type { SaveFileStorage } from '../../src/share/save-file';
+import {
+  SAVE_FILE_MAX_KEYS,
+  type SaveFileStorage,
+} from '../../src/share/save-file';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, '..', '..');
@@ -572,6 +576,83 @@ describe('renderRecordsPage save export', () => {
     expect(rows(page)).toHaveLength(1);
   });
 
+  it('shows the real save-file failure reason without rewriting it', () => {
+    // One key over the save contract's ceiling trips the real
+    // downloadSaveFile (the page's default exporter), so the alert gets the
+    // contract's own reason unchanged and the click never throws.
+    const store = new SaveStore();
+    for (let index = 0; index < SAVE_FILE_MAX_KEYS + 1; index += 1) {
+      store.setItem(`playground:v1:fixture-${index}`, '0');
+    }
+    const expected = downloadSaveFile(store);
+    expect(expected.ok).toBe(false);
+    if (expected.ok) {
+      throw new Error('expected a real export failure');
+    }
+    expect(expected.code).toBe('too-many-keys');
+    expect(expected.reason).toContain(String(SAVE_FILE_MAX_KEYS));
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(false);
+    expect(() => button?.click()).not.toThrow();
+    expect(
+      page.querySelector<HTMLElement>('[data-testid="save-export-alert"]')
+        ?.textContent,
+    ).toBe(expected.reason);
+  });
+
+  it('clears the old alert when a later export succeeds', () => {
+    let attempts = 0;
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+        exportSave: () => {
+          attempts += 1;
+          return attempts === 1
+            ? {
+                ok: false,
+                code: 'storage-unavailable',
+                reason: '第一次导出失败。',
+              }
+            : {
+                ok: true,
+                filename: 'playground-save.json',
+                keyCount: 2,
+                exportedAt: NOW,
+              };
+        },
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    const status = page.querySelector<HTMLElement>(
+      '[data-testid="save-export-status"]',
+    );
+    const alert = page.querySelector<HTMLElement>(
+      '[data-testid="save-export-alert"]',
+    );
+
+    expect(() => button?.click()).not.toThrow();
+    expect(alert?.textContent).toBe('第一次导出失败。');
+    expect(status?.textContent).toBe('');
+
+    expect(() => button?.click()).not.toThrow();
+    expect(status?.textContent).toBe('已导出 2 个键');
+    expect(alert?.textContent).toBe('');
+  });
+
   it('contains a throwing export seam and still shows the alert', () => {
     const page = mount(
       renderRecordsPage({
@@ -607,9 +688,15 @@ describe('records page lazy styles', () => {
     expect(css).toContain('.records-page__export-status');
     expect(css).toContain('.records-page__export-alert');
     expect(css).toContain('min-height: 44px');
-    expect(css).toContain('flex-wrap: wrap');
+    expect(css).toContain('.records-page__actions .button:disabled');
+    const actionsRule =
+      /\.records-page__actions \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(actionsRule).toContain('align-items: center');
+    expect(actionsRule).toContain('width: 100%');
+    expect(css).toMatch(
+      /\.records-page__export-status:empty,\s*\.records-page__export-alert:empty \{\s*display: none;/,
+    );
     expect(css).toMatch(/@media \(max-width: 560px\)/);
     expect(css).toContain('grid-template-columns: minmax(0, 1fr)');
-    expect(css).toContain('overflow-wrap: anywhere');
   });
 });

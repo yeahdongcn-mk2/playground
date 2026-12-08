@@ -13,7 +13,7 @@ Playwright 上下文、同一视口、主题、预置战绩与等待条件，只
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（#909 合入导出模块后的提交；战绩册操作区没有导出按钮） | `5e1221fca82763fb351b15874ffbf3294bd04a79`（本分支产品代码；之后只增加证据与文档，`dist/` 不变） |
+| 产品代码 | `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（#909 合入导出模块后的提交；战绩册操作区没有导出按钮） | `5e1221fca82763fb351b15874ffbf3294bd04a79`（视觉 After；之后的证据、文档与评审修补提交不改变页面外观） |
 | 页面场景 | `/#/records` | 同左 |
 | 预置数据 | `localStorage` 键 `playground:v1:report.history` 中 2 条真实战绩（snake / tetris） | 同左 |
 | 视口 | 1440×1000、320×640（DPR 1） | 同左 |
