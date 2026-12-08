@@ -20,11 +20,17 @@
  *   -> npm run lint
  *   -> npm run test:unit
  *   -> npm run build
+ *   -> npm run check:pwa
+ *   -> npm run check:budget
+ *   -> npm run check:budget-docs
+ *   -> npm run check:score-baseline
  *
- * `--e2e` appends `npm run test:e2e`. `--steps` runs only the listed steps,
- * `--dry-run` prints the `docker run` argv without touching Docker. Docker
- * being unavailable, a locally cached image built for another platform, or an
- * unknown step name is reported as a readable error with a non-zero exit code.
+ * The extra gates mirror the remote CI order; they all read the fresh `dist/`
+ * written by the build. `--e2e` appends `npm run test:e2e`. `--steps` runs
+ * only the listed steps, `--dry-run` prints the `docker run` argv without
+ * touching Docker. Docker being unavailable, a locally cached image built for
+ * another platform, or an unknown step name is reported as a readable error
+ * with a non-zero exit code.
  *
  * The module exports its resolution and spawn seams so
  * `tests/unit/run-ci-container.test.ts` can assert the argv and exit-code
@@ -55,6 +61,10 @@ export const CI_STEPS = Object.freeze({
   lint: 'lint',
   'test:unit': 'test:unit',
   build: 'build',
+  'check:pwa': 'check:pwa',
+  'check:budget': 'check:budget',
+  'check:budget-docs': 'check:budget-docs',
+  'check:score-baseline': 'check:score-baseline',
   'test:e2e': 'test:e2e',
 });
 
@@ -68,6 +78,10 @@ export const CI_DEFAULT_STEP_NAMES = Object.freeze([
   'lint',
   'test:unit',
   'build',
+  'check:pwa',
+  'check:budget',
+  'check:budget-docs',
+  'check:score-baseline',
 ]);
 
 /** The step `--e2e` appends to the default sequence. */
