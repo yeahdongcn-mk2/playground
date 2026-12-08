@@ -85,6 +85,12 @@ const HUB_HREF = '#/';
 const CUSTOM_DIFFICULTY_ID = 'custom';
 /** Rematch label shown while this seat's vote is waiting for the opponent. */
 const REMATCH_PENDING_TEXT = '已申请下一局，等待对手';
+/**
+ * Landing notice shown when the browser itself reports no network. It is the
+ * only banner available before a seat exists, so it deliberately describes the
+ * entry state instead of the seat connection state.
+ */
+const OFFLINE_LANDING_TEXT = '当前网络已离线，无法连接联机房间；联网后请重新加入。';
 
 const PRESENCE_LABELS: Readonly<Record<PlayerPresence, string>> = Object.freeze({
   online: '在线',
@@ -519,7 +525,11 @@ export function mountOnlineRoomView(
 
   function renderBanners(state: RoomClientState): void {
     let reconnectText = '';
-    if (seat !== null) {
+    if (seat === null && isBrowserOffline()) {
+      // The landing screen has no seat, so `state.connection` stays `idle`;
+      // read the browser's own signal rather than inventing a connection state.
+      reconnectText = OFFLINE_LANDING_TEXT;
+    } else if (seat !== null) {
       if (state.connection === 'reconnecting') {
         reconnectText = '与房间的连接已断开，正在尝试重连；棋盘与计时的最终裁决仍以服务端为准。';
       } else if (state.connection === 'offline') {
@@ -542,6 +552,18 @@ export function mountOnlineRoomView(
     }
     presenceWarning.hidden = presenceText === '';
     setText(presenceWarning, presenceText);
+  }
+
+  /**
+   * Repaint when the browser's own online/offline signal changes. On the
+   * landing screen there is no transport yet, so this signal is the only
+   * source for the offline notice; it never mutates room state.
+   */
+  function handleConnectivityChange(): void {
+    if (destroyed) {
+      return;
+    }
+    render(currentState);
   }
 
   function renderError(state: RoomClientState): void {
@@ -947,10 +969,18 @@ export function mountOnlineRoomView(
       return;
     }
     destroyed = true;
+    window.removeEventListener('online', handleConnectivityChange);
+    window.removeEventListener('offline', handleConnectivityChange);
     closeSeat({ clearToken: false });
     stopTicker();
     root.replaceChildren();
   }
+
+  window.addEventListener('online', handleConnectivityChange);
+  window.addEventListener('offline', handleConnectivityChange);
+  // Paint the resting state once so an offline landing shows its notice before
+  // any store or connectivity event arrives.
+  render(currentState);
 
   return {
     get roomId() {
@@ -969,6 +999,11 @@ function resolveInitialRoomId(options: OnlineRoomViewOptions): string | null {
   const hash = typeof window === 'undefined' ? '' : window.location.hash;
   const route = parseOnlineRoomHref(hash);
   return route?.roomId ?? null;
+}
+
+/** Whether the browser reports no network; a missing `navigator` means unknown. */
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
 /**
