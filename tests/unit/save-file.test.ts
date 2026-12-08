@@ -186,7 +186,7 @@ describe('exportSaveFile', () => {
     expect(payload.keys).toEqual({ [`${PREFIX}snake.highscore`]: '12' });
   });
 
-  it('orders keys lexicographically regardless of storage order', () => {
+  it('writes keys lexicographically into the raw export text', () => {
     const storage = new MemoryStorage();
     seed(storage, [
       [`${PREFIX}zeta`, '3'],
@@ -194,23 +194,35 @@ describe('exportSaveFile', () => {
       [`${PREFIX}beta`, '2'],
     ]);
 
-    expect([...parsedKeys(exportText(storage)).keys()]).toEqual([
+    const text = exportText(storage);
+    const payload = JSON.parse(text) as {
+      keys: Record<string, unknown>;
+    };
+
+    // Assert the serialized text itself, not `parseSaveFile`'s re-sorted
+    // `Map`; parsing would hide a missing sort in `serializeSave`.
+    expect(Object.keys(payload.keys)).toEqual([
       `${PREFIX}alpha`,
       `${PREFIX}beta`,
       `${PREFIX}zeta`,
     ]);
+    expect(text).toContain(
+      `"keys":{"${PREFIX}alpha":"1","${PREFIX}beta":"2","${PREFIX}zeta":"3"}`,
+    );
   });
 
-  it('exports byte-identical text for the same data and timestamp', () => {
+  it('exports byte-identical text regardless of storage insertion order', () => {
     const first = new MemoryStorage();
     seed(first, [
       [`${PREFIX}z`, 'last'],
       [`${PREFIX}a`, 'first'],
     ]);
     const second = new MemoryStorage();
+    // Same data, opposite insertion order: identical bytes mean the
+    // serialization is independent of how storage enumerated the keys.
     seed(second, [
-      [`${PREFIX}z`, 'last'],
       [`${PREFIX}a`, 'first'],
+      [`${PREFIX}z`, 'last'],
     ]);
 
     expect(exportText(first)).toBe(exportText(second));
