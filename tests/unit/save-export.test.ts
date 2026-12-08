@@ -1,0 +1,597 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import {
+  SAVE_EXPORT_MIME,
+  downloadSaveFile,
+  exportCurrentSave,
+  probeSaveStorage,
+  saveFileName,
+  type SaveExportFailure,
+  type SaveExportResult,
+  type SaveExportSuccess,
+} from '../../src/app/save-export';
+import {
+  SAVE_FILE_APP,
+  SAVE_FILE_FORMAT,
+  SAVE_FILE_KEY_PREFIX,
+  SAVE_FILE_VERSION,
+  type SaveFileStorage,
+} from '../../src/share/save-file';
+
+const PREFIX = SAVE_FILE_KEY_PREFIX;
+/** Local 2026-01-02 03:04:05; every field is single-digit except day 02. */
+const EXPORTED_AT = new Date(2026, 0, 2, 3, 4, 5).getTime();
+
+class MemoryStorage implements SaveFileStorage {
+  readonly values = new Map<string, string>();
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  key(index: number): string | null {
+    return Array.from(this.values.keys())[index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+class ThrowingStorage implements SaveFileStorage {
+  get length(): number {
+    throw new Error('storage unavailable');
+  }
+
+  key(): string | null {
+    throw new Error('storage unavailable');
+  }
+
+  getItem(): string | null {
+    throw new Error('storage unavailable');
+  }
+
+  setItem(): void {
+    throw new Error('storage unavailable');
+  }
+
+  removeItem(): void {
+    throw new Error('storage unavailable');
+  }
+}
+
+/** Records every mutation so "export writes nothing" is asserted directly. */
+class RecordingStorage extends MemoryStorage {
+  readonly writes: string[] = [];
+
+  override setItem(key: string, value: string): void {
+    this.writes.push(`set:${key}`);
+    super.setItem(key, value);
+  }
+
+  override removeItem(key: string): void {
+    this.writes.push(`remove:${key}`);
+    super.removeItem(key);
+  }
+}
+
+interface DownloadHarness {
+  readonly document: Document;
+  readonly createObjectURL: Mock<(blob: Blob) => string>;
+  readonly revokeObjectURL: Mock<(url: string) => void>;
+  readonly clicked: HTMLAnchorElement[];
+  readonly clickSpy: ReturnType<typeof vi.spyOn>;
+}
+
+/**
+ * Seam harness: a real jsdom document, inert `URL` seams and a click spy.
+ *
+ * The spy replaces the real click, so jsdom never tries to navigate to the
+ * synthetic `blob:` URL, and it still records the anchor the module clicked.
+ */
+function installDownloadHarness(
+  objectUrl = 'blob:save-export',
+): DownloadHarness {
+  const clicked: HTMLAnchorElement[] = [];
+  const createObjectURL = vi.fn<(blob: Blob) => string>(() => objectUrl);
+  const revokeObjectURL = vi.fn<(url: string) => void>();
+  const clickSpy = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+  return {
+    document,
+    createObjectURL,
+    revokeObjectURL,
+    clicked,
+    clickSpy,
+  };
+}
+
+function seed(
+  storage: MemoryStorage,
+  entries: ReadonlyArray<readonly [string, string]>,
+): void {
+  for (const [key, value] of entries) {
+    storage.values.set(key, value);
+  }
+}
+
+function expectFailure<T extends { readonly ok: boolean }>(
+  result: T,
+): Extract<T, { readonly ok: false }> {
+  expect(result.ok).toBe(false);
+  if (result.ok) {
+    throw new Error('expected a failure result');
+  }
+  return result as Extract<T, { readonly ok: false }>;
+}
+
+function expectSuccess(result: SaveExportResult): SaveExportSuccess {
+  expect(result.ok).toBe(true);
+  if (!result.ok) {
+    throw new Error(result.reason);
+  }
+  return result;
+}
+
+function exportOptions(harness: DownloadHarness) {
+  return {
+    exportedAt: EXPORTED_AT,
+    document: harness.document,
+    createObjectURL: harness.createObjectURL,
+    revokeObjectURL: harness.revokeObjectURL,
+  } as const;
+}
+
+function downloadedBlob(harness: DownloadHarness): Blob {
+  const blob = harness.createObjectURL.mock.calls[0]?.[0] as Blob | undefined;
+  if (blob === undefined) {
+    throw new Error('the export did not create an object URL');
+  }
+  return blob;
+}
+
+async function downloadedPayload(
+  harness: DownloadHarness,
+): Promise<Record<string, unknown>> {
+  return JSON.parse(await downloadedBlob(harness).text()) as Record<
+    string,
+    unknown
+  >;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('saveFileName', () => {
+  it('formats a local timestamp with zero-padded fields', () => {
+    expect(saveFileName(EXPORTED_AT)).toBe(
+      'playground-arcade-save-20260102-030405.json',
+    );
+  });
+
+  it('keeps two-digit fields and pads the remaining single digits', () => {
+    const instant = new Date(2026, 10, 9, 8, 7, 6).getTime();
+    expect(saveFileName(instant)).toBe(
+      'playground-arcade-save-20261109-080706.json',
+    );
+  });
+
+  it('derives every field from the local clock', () => {
+    const instant = new Date(2027, 11, 31, 23, 59, 58);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const expected =
+      `playground-arcade-save-${instant.getFullYear()}` +
+      `${pad(instant.getMonth() + 1)}${pad(instant.getDate())}` +
+      `-${pad(instant.getHours())}${pad(instant.getMinutes())}` +
+      `${pad(instant.getSeconds())}.json`;
+
+    expect(saveFileName(instant.getTime())).toBe(expected);
+  });
+
+  it('formats a fixed instant in an explicitly pinned timezone', () => {
+    const originalTz = process.env.TZ;
+    // Date.UTC(2026, 0, 2, 3, 4, 5) is 11:04:05 in Asia/Shanghai but 03:04:05
+    // in UTC, so a UTC-getter implementation fails here even when CI itself
+    // runs in UTC. Setting process.env.TZ at runtime works on Node/POSIX; the
+    // getHours sanity check turns a platform that ignores the switch into a
+    // loud failure instead of a silently tautological assertion.
+    process.env.TZ = 'Asia/Shanghai';
+    try {
+      expect(new Date(Date.UTC(2026, 0, 2, 3, 4, 5)).getHours()).toBe(11);
+      expect(saveFileName(Date.UTC(2026, 0, 2, 3, 4, 5))).toBe(
+        'playground-arcade-save-20260102-110405.json',
+      );
+    } finally {
+      if (originalTz === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTz;
+      }
+    }
+  });
+
+  it('rejects a timestamp that cannot name a local instant', () => {
+    expect(() => saveFileName(Number.NaN)).toThrow(TypeError);
+    expect(() => saveFileName(Number.POSITIVE_INFINITY)).toThrow(TypeError);
+    expect(() => saveFileName(Number.MAX_SAFE_INTEGER)).toThrow(RangeError);
+  });
+});
+
+describe('exportCurrentSave', () => {
+  it('downloads one JSON blob, clicks the anchor and revokes the URL', async () => {
+    const storage = new MemoryStorage();
+    seed(storage, [
+      [`${PREFIX}snake.highscore`, '12'],
+      [`${PREFIX}report.history`, '{"version":1,"entries":[]}'],
+    ]);
+    const harness = installDownloadHarness();
+
+    const result = expectSuccess(
+      exportCurrentSave(storage, exportOptions(harness)),
+    );
+
+    // The release must not happen inline: Firefox and WebKit may start reading
+    // the blob only after the synthetic click returns, so revoking here would
+    // cancel the download or leave an empty file.
+    expect(harness.revokeObjectURL).not.toHaveBeenCalled();
+
+    expect(result.filename).toBe(saveFileName(EXPORTED_AT));
+    expect(result.keyCount).toBe(2);
+
+    expect(harness.clicked).toHaveLength(1);
+    const anchor = harness.clicked[0];
+    if (anchor === undefined) {
+      throw new Error('the export did not click an anchor');
+    }
+    expect(anchor.download).toBe(result.filename);
+    expect(anchor.getAttribute('href')).toBe('blob:save-export');
+    expect(document.body.contains(anchor)).toBe(false);
+
+    expect(harness.createObjectURL).toHaveBeenCalledTimes(1);
+    // Independent oracle for the MIME requirement: asserting the exported
+    // constant against itself would keep passing if it drifted to text/plain.
+    expect(SAVE_EXPORT_MIME).toBe('application/json');
+    expect(downloadedBlob(harness).type).toBe('application/json');
+
+    const payload = await downloadedPayload(harness);
+    expect(payload).toMatchObject({
+      format: SAVE_FILE_FORMAT,
+      version: SAVE_FILE_VERSION,
+      app: SAVE_FILE_APP,
+      exportedAt: EXPORTED_AT,
+      keys: {
+        [`${PREFIX}report.history`]: '{"version":1,"entries":[]}',
+        [`${PREFIX}snake.highscore`]: '12',
+      },
+    });
+
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
+    expect(harness.revokeObjectURL).toHaveBeenCalledWith('blob:save-export');
+  });
+
+  it('serializes the injected exportedAt value', async () => {
+    const storage = new MemoryStorage();
+    const harness = installDownloadHarness();
+    const injected = Date.UTC(2030, 5, 6, 7, 8, 9);
+
+    expectSuccess(
+      exportCurrentSave(storage, { ...exportOptions(harness), exportedAt: injected }),
+    );
+
+    expect((await downloadedPayload(harness)).exportedAt).toBe(injected);
+  });
+
+  it('falls back to the injected clock when exportedAt is omitted', async () => {
+    const storage = new MemoryStorage();
+    const harness = installDownloadHarness();
+    const now = vi.fn<() => number>(() => EXPORTED_AT);
+
+    const result = expectSuccess(
+      exportCurrentSave(storage, {
+        document: harness.document,
+        createObjectURL: harness.createObjectURL,
+        revokeObjectURL: harness.revokeObjectURL,
+        now,
+      }),
+    );
+
+    expect(now).toHaveBeenCalledTimes(1);
+    expect(result.exportedAt).toBe(EXPORTED_AT);
+    expect((await downloadedPayload(harness)).exportedAt).toBe(EXPORTED_AT);
+  });
+
+  it('prefers exportedAt over the injected clock', () => {
+    const storage = new MemoryStorage();
+    const harness = installDownloadHarness();
+    const now = vi.fn(() => {
+      throw new Error('the injected clock must not be read');
+    });
+
+    const result = expectSuccess(
+      exportCurrentSave(storage, { ...exportOptions(harness), now }),
+    );
+
+    expect(now).not.toHaveBeenCalled();
+    expect(result.exportedAt).toBe(EXPORTED_AT);
+  });
+
+  it('exports an empty store as a legal empty save', async () => {
+    const harness = installDownloadHarness();
+
+    const result = expectSuccess(
+      exportCurrentSave(new MemoryStorage(), exportOptions(harness)),
+    );
+
+    expect(result.keyCount).toBe(0);
+    const payload = await downloadedPayload(harness);
+    expect(payload.keys).toEqual({});
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('leaves every storage key byte-for-byte unchanged', () => {
+    const storage = new RecordingStorage();
+    seed(storage, [
+      [`${PREFIX}snake.highscore`, '12'],
+      [`${PREFIX}daily.history`, '{"version":1,"entries":[]}'],
+      ['other:key', 'keep me'],
+      ['playground:v2:future', 'not mine'],
+    ]);
+    const before = new Map(storage.values);
+    const harness = installDownloadHarness();
+
+    expectSuccess(exportCurrentSave(storage, exportOptions(harness)));
+
+    expect(storage.writes).toEqual([]);
+    expect(new Map(storage.values)).toEqual(before);
+  });
+
+  it('reports unreadable storage without starting a download', () => {
+    const harness = installDownloadHarness();
+
+    const failed: SaveExportFailure = expectFailure(
+      exportCurrentSave(new ThrowingStorage(), exportOptions(harness)),
+    );
+
+    expect(failed.code).toBe('storage-unavailable');
+    expect(failed.reason.length).toBeGreaterThan(0);
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+    expect(harness.clicked).toEqual([]);
+  });
+
+  it('reports null storage without starting a download', () => {
+    const harness = installDownloadHarness();
+
+    const failed = expectFailure(
+      exportCurrentSave(null, exportOptions(harness)),
+    );
+
+    expect(failed.code).toBe('storage-unavailable');
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+    expect(harness.clicked).toEqual([]);
+  });
+
+  it('reports an invalid exportedAt without starting a download', () => {
+    const harness = installDownloadHarness();
+
+    const failed = expectFailure(
+      exportCurrentSave(new MemoryStorage(), {
+        ...exportOptions(harness),
+        exportedAt: 1.5,
+      }),
+    );
+
+    expect(failed.code).toBe('invalid-exported-at');
+    expect(failed.reason.length).toBeGreaterThan(0);
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+    expect(harness.clicked).toEqual([]);
+  });
+
+  it('reports an unreadable clock without starting a download', () => {
+    const harness = installDownloadHarness();
+
+    const failed = expectFailure(
+      exportCurrentSave(new MemoryStorage(), {
+        document: harness.document,
+        createObjectURL: harness.createObjectURL,
+        revokeObjectURL: harness.revokeObjectURL,
+        now: () => {
+          throw new Error('clock unavailable');
+        },
+      }),
+    );
+
+    expect(failed.code).toBe('invalid-input');
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+    expect(harness.clicked).toEqual([]);
+  });
+
+  it('reports a missing document without starting a download', () => {
+    const harness = installDownloadHarness();
+
+    const failed = expectFailure(
+      exportCurrentSave(new MemoryStorage(), {
+        ...exportOptions(harness),
+        document: null,
+      }),
+    );
+
+    expect(failed.code).toBe('download-unavailable');
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('returns a failure instead of throwing when the click throws', async () => {
+    const storage = new MemoryStorage();
+    const harness = installDownloadHarness();
+    harness.clickSpy.mockImplementation(() => {
+      throw new Error('click blocked');
+    });
+
+    const failed = expectFailure(
+      exportCurrentSave(storage, exportOptions(harness)),
+    );
+
+    expect(failed.code).toBe('download-unavailable');
+    expect(failed.reason.length).toBeGreaterThan(0);
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
+    expect(harness.revokeObjectURL).toHaveBeenCalledWith('blob:save-export');
+    expect(document.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('defaults to the browser URL object when the seams are omitted', async () => {
+    const storage = new MemoryStorage();
+    const harness = installDownloadHarness();
+    const originalCreate = Object.getOwnPropertyDescriptor(
+      URL,
+      'createObjectURL',
+    );
+    const originalRevoke = Object.getOwnPropertyDescriptor(
+      URL,
+      'revokeObjectURL',
+    );
+    const createObjectURL = vi.fn<(blob: Blob) => string>(
+      () => 'blob:global-url',
+    );
+    const revokeObjectURL = vi.fn<(url: string) => void>();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
+    });
+
+    try {
+      expectSuccess(
+        exportCurrentSave(storage, {
+          exportedAt: EXPORTED_AT,
+          document: harness.document,
+        }),
+      );
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      // Wait before restoring the URL descriptor: the module reads the global
+      // `URL.revokeObjectURL` from the scheduled task, not at call time.
+      await vi.waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:global-url');
+      });
+    } finally {
+      if (originalCreate === undefined) {
+        Reflect.deleteProperty(URL, 'createObjectURL');
+      } else {
+        Object.defineProperty(URL, 'createObjectURL', originalCreate);
+      }
+      if (originalRevoke === undefined) {
+        Reflect.deleteProperty(URL, 'revokeObjectURL');
+      } else {
+        Object.defineProperty(URL, 'revokeObjectURL', originalRevoke);
+      }
+    }
+  });
+
+  it('never calls fetch, XHR or WebSocket', () => {
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch')
+        : null;
+    const xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const webSocketSendSpy = vi.spyOn(WebSocket.prototype, 'send');
+    const harness = installDownloadHarness();
+
+    expectSuccess(
+      exportCurrentSave(new MemoryStorage(), exportOptions(harness)),
+    );
+
+    if (fetchSpy !== null) {
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }
+    expect(xhrOpenSpy).not.toHaveBeenCalled();
+    expect(xhrSendSpy).not.toHaveBeenCalled();
+    expect(webSocketSendSpy).not.toHaveBeenCalled();
+  });
+
+  it('exposes downloadSaveFile as the same action', () => {
+    expect(downloadSaveFile).toBe(exportCurrentSave);
+  });
+});
+
+describe('probeSaveStorage', () => {
+  it('returns the storage when a read succeeds', () => {
+    const storage = new MemoryStorage();
+    seed(storage, [[`${PREFIX}snake.highscore`, '12']]);
+
+    const probe = probeSaveStorage(storage);
+
+    expect(probe.available).toBe(true);
+    if (probe.available) {
+      expect(probe.storage).toBe(storage);
+    }
+  });
+
+  it('reports null storage as unavailable with a reason', () => {
+    const probe = probeSaveStorage(null);
+
+    expect(probe.available).toBe(false);
+    if (!probe.available) {
+      expect(probe.storage).toBeNull();
+      expect(probe.reason.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('reports unreadable storage as unavailable with a reason', () => {
+    const probe = probeSaveStorage(new ThrowingStorage());
+
+    expect(probe.available).toBe(false);
+    if (!probe.available) {
+      expect(probe.storage).toBeNull();
+      expect(probe.reason.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('probes the ambient localStorage by default', () => {
+    const ambient = new MemoryStorage();
+    seed(ambient, [[`${PREFIX}snake.highscore`, '12']]);
+    vi.stubGlobal('localStorage', ambient);
+
+    const probe = probeSaveStorage();
+
+    expect(probe.available).toBe(true);
+    if (probe.available) {
+      expect(probe.storage).toBe(ambient);
+    }
+  });
+
+  it('reports a missing ambient localStorage as unavailable', () => {
+    vi.stubGlobal('localStorage', undefined);
+
+    const probe = probeSaveStorage();
+
+    expect(probe.available).toBe(false);
+    if (!probe.available) {
+      expect(probe.storage).toBeNull();
+      expect(probe.reason.length).toBeGreaterThan(0);
+    }
+  });
+});
