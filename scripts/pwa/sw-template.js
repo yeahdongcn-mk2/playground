@@ -18,6 +18,17 @@
  *   with a cached `/index.html` fallback, manifest entries are cache first, and
  *   other same-origin statics are network first with a cache fallback. `/ws`,
  *   range requests and cross-origin traffic pass through untouched.
+ * - only manifest lookups ignore `Vary`. The install step stores every
+ *   manifest URL with `cache.addAll`, whose requests carry no `Origin`, while a
+ *   module-script fetch does. Hosts commonly answer those files with
+ *   `Vary: Origin`, and a strict match would hide the installed copy from the
+ *   very code it was installed for. The manifest is keyed by content-hashed
+ *   URL and versioned by cache name, so its entries are origin-independent.
+ *   The non-precache static fallback keeps strict matching so a stored entry
+ *   still has to honour the response's `Vary` contract. The `/index.html`
+ *   navigation fallback also stays strict: it looks up the URL string, whose
+ *   request has no `Origin`, exactly like the install entry it is compared
+ *   against.
  *
  * The cache name and precache list come exclusively from the build; nothing
  * here reads the clock, random numbers or local storage.
@@ -51,25 +62,17 @@ function storeResponse(event, key, response) {
 }
 
 /**
- * Match a cache entry by URL, ignoring the stored response's `Vary` headers.
+ * Manifest entries: serve the cached copy first, fetch and store on a miss.
  *
- * The install step stores every manifest URL with `cache.addAll`, whose
- * requests carry no `Origin` header. Static hosts commonly answer those files
- * with `Vary: Origin`, and a later module-script fetch does carry `Origin`, so
- * a strict `caches.match` would reject the precached copy and go to the
- * network. Offline that turns an installed chunk into a load failure, even
- * though the manifest lists it. The manifest is keyed by content-hashed URL,
- * so ignoring `Vary` is correct here; `/ws`, range requests and cross-origin
- * traffic are already bypassed above.
+ * This is the only lookup that ignores `Vary`: install stored each manifest
+ * URL with a request carrying no `Origin`, while a module-script fetch carries
+ * `Origin`, so a `Vary: Origin` response would otherwise miss its own
+ * precached copy offline. The manifest is keyed by content-hashed URL and
+ * versioned by cache name, so entries do not depend on the requesting origin.
  */
-function matchCached(key) {
-  return caches.match(key, { ignoreVary: true });
-}
-
-/** Manifest entries: serve the cached copy first, fetch and store on a miss. */
 function cacheFirst(event) {
   const request = event.request;
-  return matchCached(request).then(function (cached) {
+  return caches.match(request, { ignoreVary: true }).then(function (cached) {
     if (cached !== undefined) {
       return cached;
     }
@@ -82,7 +85,15 @@ function cacheFirst(event) {
   });
 }
 
-/** Network first, falling back to the cache (and finally a network error). */
+/**
+ * Network first, falling back to the cache (and finally a network error).
+ *
+ * Both fallbacks use strict `caches.match` (no `ignoreVary`). A non-precache
+ * static entry was stored from a normal request and must keep the response's
+ * `Vary` contract with the fallback request. The `/index.html` shell fallback
+ * passes a URL string, whose headers match the install entry (also without
+ * `Origin`), so strict matching is correct there as well.
+ */
 function networkFirst(event, key, fallbackKey) {
   const request = event.request;
   return fetch(request)
@@ -93,7 +104,7 @@ function networkFirst(event, key, fallbackKey) {
       return response;
     })
     .catch(function () {
-      return matchCached(fallbackKey).then(function (cached) {
+      return caches.match(fallbackKey).then(function (cached) {
         return cached !== undefined ? cached : Response.error();
       });
     });

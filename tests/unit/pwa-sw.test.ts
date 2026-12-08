@@ -22,6 +22,7 @@ interface FakeResponse {
   status: number;
   type: string;
   url: string;
+  headers: { get: (name: string) => string | null };
   clone: () => FakeResponse;
 }
 
@@ -56,13 +57,37 @@ interface FakeCache {
   put: (key: string | FakeRequest, response: FakeResponse) => Promise<void>;
 }
 
+interface MatchOptions {
+  ignoreVary?: boolean;
+}
+
+interface FakeCacheEntry {
+  request: FakeRequest;
+  response: FakeResponse;
+}
+
+/**
+ * A cache that models the observable part of the Cache API: entries are keyed
+ * by request URL, and a strict match also requires every `Vary` header field to
+ * be equal between the stored request and the lookup request.
+ */
+interface FakeCacheStore {
+  entries: FakeCacheEntry[];
+  addAll: (urls: string[]) => Promise<void>;
+  put: (key: string | FakeRequest, response: FakeResponse) => Promise<void>;
+  match: (
+    key: string | FakeRequest,
+    options?: MatchOptions,
+  ) => Promise<FakeResponse | undefined>;
+}
+
 type AddAllMock = Mock<(urls: string[]) => Promise<void>>;
 type PutMock = Mock<(key: string | FakeRequest, response: FakeResponse) => Promise<void>>;
 type OpenMock = Mock<(name: string) => Promise<FakeCache>>;
 type KeysMock = Mock<() => Promise<string[]>>;
 type DeleteMock = Mock<(name: string) => Promise<boolean>>;
 type MatchMock = Mock<
-  (key: string | FakeRequest, options?: { ignoreVary: boolean }) => Promise<FakeResponse | undefined>
+  (key: string | FakeRequest, options?: MatchOptions) => Promise<FakeResponse | undefined>
 >;
 type FetchMock = Mock<(request: FakeRequest) => Promise<FakeResponse>>;
 type ClaimMock = Mock<() => Promise<void>>;
@@ -78,16 +103,23 @@ interface WorkerHarness {
   fetchMock: FetchMock;
   claim: ClaimMock;
   errorResponse: FakeResponse;
+  store: FakeCacheStore;
 }
 
 function makeResponse(
-  options: Partial<Pick<FakeResponse, 'ok' | 'status' | 'type' | 'url'>> = {},
+  options: Partial<Pick<FakeResponse, 'ok' | 'status' | 'type' | 'url'>> & {
+    vary?: string;
+  } = {},
 ): FakeResponse {
+  const vary = options.vary ?? null;
   const response: FakeResponse = {
     ok: options.ok ?? true,
     status: options.status ?? 200,
     type: options.type ?? 'basic',
     url: options.url ?? `${ORIGIN}/`,
+    headers: {
+      get: (name) => (name.toLowerCase() === 'vary' ? vary : null),
+    },
     // The runtime clones before storing, so a clone must be a distinct object.
     clone: () => ({ ...response }),
   };
@@ -110,6 +142,81 @@ function makeRequest(
   };
 }
 
+/** Resolve a cache key, which may be a URL string or a request, to its URL. */
+function cacheKeyUrl(key: string | FakeRequest): string {
+  return typeof key === 'string' ? new URL(key, `${ORIGIN}/`).href : key.url;
+}
+
+/** Represent a string key as a request with no headers, like `caches.match`. */
+function cacheKeyRequest(key: string | FakeRequest): FakeRequest {
+  return typeof key === 'string' ? makeRequest({ url: cacheKeyUrl(key) }) : key;
+}
+
+/** Every listed `Vary` field must match; an absent `Vary` matches anything. */
+function requestMatchesVary(
+  stored: FakeRequest,
+  candidate: FakeRequest,
+  response: FakeResponse,
+): boolean {
+  const vary = response.headers.get('vary');
+  if (vary === null) {
+    return true;
+  }
+  return vary
+    .split(',')
+    .map((field) => field.trim().toLowerCase())
+    .filter((field) => field !== '')
+    .every(
+      (field) =>
+        field !== '*' && stored.headers.get(field) === candidate.headers.get(field),
+    );
+}
+
+/** The fake cache starts empty; install and store flows fill it. */
+function createFakeCacheStore(): FakeCacheStore {
+  const entries: FakeCacheEntry[] = [];
+  return {
+    entries,
+    async addAll(urls) {
+      for (const url of urls) {
+        // `cache.addAll` fetches the manifest URLs without an `Origin` header,
+        // while hosts such as vite preview answer them with Vary: Origin.
+        entries.push({
+          request: makeRequest({ url: cacheKeyUrl(url) }),
+          response: makeResponse({ url: cacheKeyUrl(url), vary: 'Origin' }),
+        });
+      }
+    },
+    async put(key, response) {
+      const request = cacheKeyRequest(key);
+      const existing = entries.findIndex((entry) => entry.request.url === request.url);
+      if (existing === -1) {
+        entries.push({ request, response });
+      } else {
+        entries[existing] = { request, response };
+      }
+    },
+    async match(key, options) {
+      const candidate = cacheKeyRequest(key);
+      const url = cacheKeyUrl(key);
+      // Search newest first, like a single cache with one entry per URL.
+      for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const entry = entries[index];
+        if (entry === undefined || entry.request.url !== url) {
+          continue;
+        }
+        if (
+          options?.ignoreVary === true ||
+          requestMatchesVary(entry.request, candidate, entry.response)
+        ) {
+          return entry.response;
+        }
+      }
+      return undefined;
+    },
+  };
+}
+
 /** Render the shipped template with this test's fixed build-time values. */
 function renderTemplate(): string {
   return TEMPLATE.replaceAll('__PWA_CACHE_NAME__', JSON.stringify(CACHE_NAME)).replaceAll(
@@ -124,27 +231,20 @@ function renderTemplate(): string {
  */
 function loadWorker(): WorkerHarness {
   const errorResponse = makeResponse({ ok: false, status: 0, type: 'error' });
-  const addAll: AddAllMock = vi
-    .fn<(urls: string[]) => Promise<void>>()
-    .mockResolvedValue(undefined);
-  const put: PutMock = vi
-    .fn<(key: string | FakeRequest, response: FakeResponse) => Promise<void>>()
-    .mockResolvedValue(undefined);
+  const store = createFakeCacheStore();
+  const addAll: AddAllMock = vi.fn(async (urls: string[]) => store.addAll(urls));
+  const put: PutMock = vi.fn(async (key: string | FakeRequest, response: FakeResponse) =>
+    store.put(key, response),
+  );
   const cache: FakeCache = { addAll, put };
-  const open: OpenMock = vi
-    .fn<(name: string) => Promise<FakeCache>>()
-    .mockResolvedValue(cache);
-  const keys: KeysMock = vi.fn<() => Promise<string[]>>().mockResolvedValue([]);
-  const deleteCache: DeleteMock = vi
-    .fn<(name: string) => Promise<boolean>>()
-    .mockResolvedValue(true);
-  const match: MatchMock = vi
-    .fn<(key: string | FakeRequest) => Promise<FakeResponse | undefined>>()
-    .mockResolvedValue(undefined);
-  const fetchMock: FetchMock = vi
-    .fn<(request: FakeRequest) => Promise<FakeResponse>>()
-    .mockResolvedValue(makeResponse());
-  const claim: ClaimMock = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const open: OpenMock = vi.fn(async () => cache);
+  const keys: KeysMock = vi.fn(async () => [] as string[]);
+  const deleteCache: DeleteMock = vi.fn(async () => true);
+  const match: MatchMock = vi.fn(
+    async (key: string | FakeRequest, options?: MatchOptions) => store.match(key, options),
+  );
+  const fetchMock: FetchMock = vi.fn(async () => makeResponse());
+  const claim: ClaimMock = vi.fn(async () => undefined);
 
   const scope: WorkerScope = {
     // The template replaces this placeholder during evaluation.
@@ -161,7 +261,19 @@ function loadWorker(): WorkerHarness {
     Response: { error: () => errorResponse },
   });
 
-  return { scope, addAll, put, open, keys, deleteCache, match, fetchMock, claim, errorResponse };
+  return {
+    scope,
+    addAll,
+    put,
+    open,
+    keys,
+    deleteCache,
+    match,
+    fetchMock,
+    claim,
+    errorResponse,
+    store,
+  };
 }
 
 interface ExtendableEventHarness {
@@ -180,6 +292,13 @@ function createExtendableEvent(): ExtendableEventHarness {
     waitUntil,
     settle: () => Promise.all(promises).then(() => undefined),
   };
+}
+
+/** Run the install handler so the fake cache holds the real precache entries. */
+async function installPrecache(harness: WorkerHarness): Promise<void> {
+  const install = createExtendableEvent();
+  harness.scope.oninstall?.(install.event);
+  await install.settle();
 }
 
 interface FetchEventHarness {
@@ -353,11 +472,12 @@ describe('service worker template', () => {
     expect(harness.put).toHaveBeenCalledWith('/index.html', expect.anything());
   });
 
-  it('falls back to the cached shell for an offline navigation', async () => {
+  it('falls back to the cached shell with a strict /index.html lookup', async () => {
     const harness = loadWorker();
-    const cachedShell = makeResponse({ url: `${ORIGIN}/index.html` });
+    // Install stored /index.html through cache.addAll, whose request has no
+    // Origin and whose response advertises Vary: Origin.
+    await installPrecache(harness);
     harness.fetchMock.mockRejectedValue(new Error('offline'));
-    harness.match.mockResolvedValue(cachedShell);
 
     const fetchEvent = createFetchEvent(
       makeRequest({ url: `${ORIGIN}/hub`, mode: 'navigate' }),
@@ -365,8 +485,16 @@ describe('service worker template', () => {
     harness.scope.onfetch?.(fetchEvent.event);
     await fetchEvent.settle();
 
-    await expect(fetchEvent.response()).resolves.toBe(cachedShell);
-    expect(harness.match).toHaveBeenCalledWith('/index.html', { ignoreVary: true });
+    const response = await fetchEvent.response();
+    expect(response.url).toBe(`${ORIGIN}/index.html`);
+    expect(response.headers.get('vary')).toBe('Origin');
+    expect(harness.match).toHaveBeenCalledTimes(1);
+
+    // The URL-string fallback has no Origin, so it compares Vary strictly
+    // instead of ignoring it.
+    const [key, options] = harness.match.mock.calls[0] ?? [];
+    expect(key).toBe('/index.html');
+    expect(options).toBeUndefined();
     expect(harness.put).not.toHaveBeenCalled();
   });
 
@@ -381,26 +509,42 @@ describe('service worker template', () => {
     await fetchEvent.settle();
 
     await expect(fetchEvent.response()).resolves.toBe(harness.errorResponse);
+    expect(harness.match).toHaveBeenCalledWith('/index.html');
     expect(harness.put).not.toHaveBeenCalled();
   });
 
-  it('serves a precached asset from the cache without fetching', async () => {
+  it('serves a manifest chunk installed without an Origin to a module fetch with Origin', async () => {
     const harness = loadWorker();
-    const cachedAsset = makeResponse({ url: `${ORIGIN}/assets/app-abc123.js` });
-    harness.match.mockResolvedValue(cachedAsset);
+    await installPrecache(harness);
+    harness.fetchMock.mockRejectedValue(new Error('offline'));
 
-    const request = makeRequest();
+    // A module-script fetch carries `Origin`, while `cache.addAll` stored the
+    // manifest entry without it. The response also says Vary: Origin, so only
+    // the precache-first lookup ignoring Vary can serve the installed copy.
+    const request = makeRequest({ headers: { Origin: ORIGIN } });
     const fetchEvent = createFetchEvent(request);
     harness.scope.onfetch?.(fetchEvent.event);
     await fetchEvent.settle();
 
-    await expect(fetchEvent.response()).resolves.toBe(cachedAsset);
-    // A module-script fetch carries `Origin`, while `cache.addAll` stored the
-    // manifest entry without it; the lookup must ignore the stored `Vary`
-    // header or an installed chunk would miss its own precached copy offline.
+    const response = await fetchEvent.response();
+    expect(response.url).toBe(`${ORIGIN}/assets/app-abc123.js`);
+    expect(response.headers.get('vary')).toBe('Origin');
     expect(harness.match).toHaveBeenCalledWith(request, { ignoreVary: true });
     expect(harness.fetchMock).not.toHaveBeenCalled();
     expect(harness.put).not.toHaveBeenCalled();
+  });
+
+  it('models Vary: Origin in the fake cache instead of only recording options', async () => {
+    const harness = loadWorker();
+    await installPrecache(harness);
+
+    // Guard the test double itself: strict matching must miss where ignoreVary
+    // succeeds, otherwise the behavioral cases above could pass vacuously.
+    const moduleRequest = makeRequest({ headers: { Origin: ORIGIN } });
+    await expect(harness.store.match(moduleRequest)).resolves.toBeUndefined();
+    await expect(
+      harness.store.match(moduleRequest, { ignoreVary: true }),
+    ).resolves.toBeDefined();
   });
 
   it('fetches and stores a precache miss', async () => {
@@ -408,7 +552,7 @@ describe('service worker template', () => {
     const network = makeResponse({ url: `${ORIGIN}/assets/app-abc123.js` });
     harness.fetchMock.mockResolvedValue(network);
 
-    const request = makeRequest();
+    const request = makeRequest({ headers: { Origin: ORIGIN } });
     const fetchEvent = createFetchEvent(request);
     harness.scope.onfetch?.(fetchEvent.event);
     await fetchEvent.settle();
@@ -437,28 +581,23 @@ describe('service worker template', () => {
 
   it('does not fetch or rewrite a precached URL twice', async () => {
     const harness = loadWorker();
-    const network = makeResponse({ url: `${ORIGIN}/assets/app-abc123.js` });
-    const stored = new Map<string, FakeResponse>();
+    const network = makeResponse({ url: `${ORIGIN}/assets/app-abc123.js`, vary: 'Origin' });
     harness.fetchMock.mockResolvedValue(network);
-    harness.match.mockImplementation(async (key) =>
-      stored.get(typeof key === 'string' ? key : key.url),
-    );
-    harness.put.mockImplementation(async (key, value) => {
-      stored.set(typeof key === 'string' ? key : key.url, value);
-    });
 
-    const first = createFetchEvent(makeRequest());
+    const request = makeRequest({ headers: { Origin: ORIGIN } });
+    const first = createFetchEvent(request);
     harness.scope.onfetch?.(first.event);
     await first.settle();
     expect(harness.put).toHaveBeenCalledTimes(1);
+    const stored = harness.store.entries[0]?.response;
 
-    const second = createFetchEvent(makeRequest());
+    const second = createFetchEvent(request);
     harness.scope.onfetch?.(second.event);
     await second.settle();
 
     expect(harness.fetchMock).toHaveBeenCalledTimes(1);
     expect(harness.put).toHaveBeenCalledTimes(1);
-    await expect(second.response()).resolves.toBe(stored.get(`${ORIGIN}/assets/app-abc123.js`));
+    await expect(second.response()).resolves.toBe(stored);
   });
 
   it('serves a non-precached static from the network first and caches it', async () => {
@@ -490,19 +629,45 @@ describe('service worker template', () => {
     expect(harness.put).not.toHaveBeenCalled();
   });
 
-  it('falls back to the cache for a non-precached static when offline', async () => {
+  it('falls back to a non-precached static when the Origin header matches strictly', async () => {
     const harness = loadWorker();
-    const cached = makeResponse({ url: `${ORIGIN}/robots.txt` });
+    const request = makeRequest({
+      url: `${ORIGIN}/robots.txt`,
+      headers: { Origin: ORIGIN },
+    });
+    const cached = makeResponse({ url: request.url, vary: 'Origin' });
+    await harness.put(request, cached);
     harness.fetchMock.mockRejectedValue(new Error('offline'));
-    harness.match.mockResolvedValue(cached);
 
-    const request = makeRequest({ url: `${ORIGIN}/robots.txt` });
     const fetchEvent = createFetchEvent(request);
     harness.scope.onfetch?.(fetchEvent.event);
     await fetchEvent.settle();
 
     await expect(fetchEvent.response()).resolves.toBe(cached);
-    expect(harness.match).toHaveBeenCalledWith(request, { ignoreVary: true });
+    expect(harness.match).toHaveBeenCalledWith(request);
+  });
+
+  it('returns a network error when a non-precached fallback misses the strict Vary match', async () => {
+    const harness = loadWorker();
+    const storedRequest = makeRequest({ url: `${ORIGIN}/robots.txt` });
+    await harness.put(
+      storedRequest,
+      makeResponse({ url: storedRequest.url, vary: 'Origin' }),
+    );
+    harness.fetchMock.mockRejectedValue(new Error('offline'));
+
+    // The cache entry was stored without Origin; this request carries one, so
+    // strict matching must reject it rather than silently serving it.
+    const request = makeRequest({
+      url: `${ORIGIN}/robots.txt`,
+      headers: { Origin: ORIGIN },
+    });
+    const fetchEvent = createFetchEvent(request);
+    harness.scope.onfetch?.(fetchEvent.event);
+    await fetchEvent.settle();
+
+    await expect(fetchEvent.response()).resolves.toBe(harness.errorResponse);
+    expect(harness.match).toHaveBeenCalledWith(request);
   });
 
   it.each(BYPASSED_REQUESTS)('leaves %s untouched', async (label, request) => {
