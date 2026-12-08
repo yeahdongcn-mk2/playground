@@ -1,0 +1,279 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4208,
+  "beforePort": 4209,
+  "beforeCommit": "da8ceedb74fde6efcf0b6468401b1b383ce2553b",
+  "afterCommit": "5e1221fca82763fb351b15874ffbf3294bd04a79",
+  "seededHistoryKey": "playground:v1:report.history",
+  "seededRecords": [
+    {
+      "at": 1800000000000,
+      "card": {
+        "gameId": "snake",
+        "gameTitle": "贪食蛇",
+        "result": "won",
+        "primaryNumber": 42,
+        "secondaryNumbers": [
+          12.5,
+          3
+        ],
+        "timeLabel": "2026-12-05 21:30",
+        "accent": "#22d3ee"
+      }
+    },
+    {
+      "at": 1799000000000,
+      "card": {
+        "gameId": "tetris",
+        "gameTitle": "俄罗斯方块",
+        "result": "ended",
+        "primaryNumber": 1280,
+        "secondaryNumbers": [
+          8
+        ],
+        "timeLabel": "2026-12-04 19:05",
+        "accent": "#f0abfc"
+      }
+    }
+  ],
+  "phases": [
+    "before",
+    "after"
+  ],
+  "page": "#/records",
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-records-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4209/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "e24c3535c7665896101f55764ee3c5e6379977ebd26dae21cc7b24ce47de8497",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 返回大厅 清空战绩 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsClearCount": 1,
+        "recordsEmptyCount": 0,
+        "exportButtonCount": 0,
+        "exportButton": null,
+        "exportStatusCount": 0,
+        "exportAlertCount": 0,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-records-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4209/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "8c234ef7d8067974cd2dc4573578e1ec659ad797c9dd70bcf3b533c32f05a248",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 返回大厅 清空战绩 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsClearCount": 1,
+        "recordsEmptyCount": 0,
+        "exportButtonCount": 0,
+        "exportButton": null,
+        "exportStatusCount": 0,
+        "exportAlertCount": 0,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-records-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4208/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b31c001f5aca7adb9ebd588337e8d0d3f5a98be6896df5bf7c0294c4082c1ccf",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 导出存档 清空战绩 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsClearCount": 1,
+        "recordsEmptyCount": 0,
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 340,
+            "y": 523.234375,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 436.875,
+            "bottom": 568.78125
+          }
+        },
+        "exportStatusCount": 1,
+        "exportAlertCount": 1,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-records-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4208/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "df29c1d47943169158521a25a4ba934de76e4a4bccc6238f002ef48696138725",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 导出存档 清空战绩 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsClearCount": 1,
+        "recordsEmptyCount": 0,
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 508.59375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 554.140625
+          }
+        },
+        "exportStatusCount": 1,
+        "exportAlertCount": 1,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    }
+  ]
+}
