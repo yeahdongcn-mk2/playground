@@ -43,6 +43,7 @@ const VERIFY_CHECK_ORDER = [
   'Screenshot doc dimensions',
   'Screenshot evidence sha256 manifest',
   'Production build',
+  'PWA artifacts',
   'Bundle budget',
   'Budget docs',
   'Score baseline bytes',
@@ -179,6 +180,9 @@ const isUnitTests = (step: WorkflowStep): boolean =>
 const isDocCountsGenerate = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === DOC_COUNTS_GENERATE_COMMAND;
 const isBuild = (step: WorkflowStep): boolean => (step.run ?? '').trim() === 'npm run build';
+/** The generated `dist/` PWA artifacts this step must validate on a fresh build. */
+const PWA_COMMAND = 'npm run check:pwa';
+const isPwaArtifacts = (step: WorkflowStep): boolean => (step.run ?? '').trim() === PWA_COMMAND;
 const BUDGET_COMMAND = 'npm run check:budget';
 const isBudget = (step: WorkflowStep): boolean => (step.run ?? '').trim() === BUDGET_COMMAND;
 const BUDGET_DOCS_COMMAND = 'npm run check:budget-docs';
@@ -221,6 +225,7 @@ describe('CI workflow', () => {
       'npm run verify:screenshots:doc-dims',
       SCREENSHOT_SHA256_COMMAND,
       'npm run build',
+      'npm run check:pwa',
       'npm run check:budget',
       'npm run check:budget-docs',
       'npm run check:score-baseline',
@@ -368,6 +373,26 @@ describe('CI workflow', () => {
     expect(buildIndex).toBeGreaterThanOrEqual(0);
     expect(stepIndex(isScreenshotSha256)).toBeGreaterThan(docDimsIndex);
     expect(stepIndex(isScreenshotSha256)).toBeLessThan(buildIndex);
+    expect(verify?.['timeout-minutes']).toBe(20);
+  });
+
+  it('runs the PWA artifacts check between the production build and the bundle budget', () => {
+    const step = requireStep(isPwaArtifacts, 'a PWA artifacts step');
+    expect(step.name).toBe('PWA artifacts');
+    expect((step.run ?? '').trim()).toBe(PWA_COMMAND);
+    // The build writes dist/sw.js and dist/pwa-build.json, so the checker must
+    // read that fresh output and fail the job instead of warning.
+    expect(step['continue-on-error']).toBeUndefined();
+
+    const buildIndex = stepIndex(isBuild);
+    const pwaIndex = stepIndex(isPwaArtifacts);
+    const budgetIndex = stepIndex(isBudget);
+    expect(buildIndex, 'verify job should still run "npm run build"').toBeGreaterThanOrEqual(0);
+    expect(budgetIndex, 'verify job should still run "npm run check:budget"').toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(pwaIndex).toBeGreaterThan(buildIndex);
+    expect(pwaIndex).toBeLessThan(budgetIndex);
     expect(verify?.['timeout-minutes']).toBe(20);
   });
 
