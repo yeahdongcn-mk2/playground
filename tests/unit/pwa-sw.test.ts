@@ -61,7 +61,9 @@ type PutMock = Mock<(key: string | FakeRequest, response: FakeResponse) => Promi
 type OpenMock = Mock<(name: string) => Promise<FakeCache>>;
 type KeysMock = Mock<() => Promise<string[]>>;
 type DeleteMock = Mock<(name: string) => Promise<boolean>>;
-type MatchMock = Mock<(key: string | FakeRequest) => Promise<FakeResponse | undefined>>;
+type MatchMock = Mock<
+  (key: string | FakeRequest, options?: { ignoreVary: boolean }) => Promise<FakeResponse | undefined>
+>;
 type FetchMock = Mock<(request: FakeRequest) => Promise<FakeResponse>>;
 type ClaimMock = Mock<() => Promise<void>>;
 
@@ -364,7 +366,7 @@ describe('service worker template', () => {
     await fetchEvent.settle();
 
     await expect(fetchEvent.response()).resolves.toBe(cachedShell);
-    expect(harness.match).toHaveBeenCalledWith('/index.html');
+    expect(harness.match).toHaveBeenCalledWith('/index.html', { ignoreVary: true });
     expect(harness.put).not.toHaveBeenCalled();
   });
 
@@ -393,7 +395,10 @@ describe('service worker template', () => {
     await fetchEvent.settle();
 
     await expect(fetchEvent.response()).resolves.toBe(cachedAsset);
-    expect(harness.match).toHaveBeenCalledWith(request);
+    // A module-script fetch carries `Origin`, while `cache.addAll` stored the
+    // manifest entry without it; the lookup must ignore the stored `Vary`
+    // header or an installed chunk would miss its own precached copy offline.
+    expect(harness.match).toHaveBeenCalledWith(request, { ignoreVary: true });
     expect(harness.fetchMock).not.toHaveBeenCalled();
     expect(harness.put).not.toHaveBeenCalled();
   });
@@ -497,7 +502,7 @@ describe('service worker template', () => {
     await fetchEvent.settle();
 
     await expect(fetchEvent.response()).resolves.toBe(cached);
-    expect(harness.match).toHaveBeenCalledWith(request);
+    expect(harness.match).toHaveBeenCalledWith(request, { ignoreVary: true });
   });
 
   it.each(BYPASSED_REQUESTS)('leaves %s untouched', async (label, request) => {

@@ -50,10 +50,26 @@ function storeResponse(event, key, response) {
   );
 }
 
+/**
+ * Match a cache entry by URL, ignoring the stored response's `Vary` headers.
+ *
+ * The install step stores every manifest URL with `cache.addAll`, whose
+ * requests carry no `Origin` header. Static hosts commonly answer those files
+ * with `Vary: Origin`, and a later module-script fetch does carry `Origin`, so
+ * a strict `caches.match` would reject the precached copy and go to the
+ * network. Offline that turns an installed chunk into a load failure, even
+ * though the manifest lists it. The manifest is keyed by content-hashed URL,
+ * so ignoring `Vary` is correct here; `/ws`, range requests and cross-origin
+ * traffic are already bypassed above.
+ */
+function matchCached(key) {
+  return caches.match(key, { ignoreVary: true });
+}
+
 /** Manifest entries: serve the cached copy first, fetch and store on a miss. */
 function cacheFirst(event) {
   const request = event.request;
-  return caches.match(request).then(function (cached) {
+  return matchCached(request).then(function (cached) {
     if (cached !== undefined) {
       return cached;
     }
@@ -77,7 +93,7 @@ function networkFirst(event, key, fallbackKey) {
       return response;
     })
     .catch(function () {
-      return caches.match(fallbackKey).then(function (cached) {
+      return matchCached(fallbackKey).then(function (cached) {
         return cached !== undefined ? cached : Response.error();
       });
     });
