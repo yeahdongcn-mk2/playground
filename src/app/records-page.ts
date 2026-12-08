@@ -409,7 +409,6 @@ function bindExportAction(
   }
 
   button.addEventListener('click', () => {
-    paintExportFeedback(body, null, '');
     let result: SaveExportResult;
     try {
       result = context.exportSave(probe.storage, {
