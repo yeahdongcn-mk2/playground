@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   RECORDS_PAGE_TITLE,
   renderRecordsPage,
@@ -16,6 +16,7 @@ import {
   type ReportHistoryEntry,
 } from '../../src/share/report-history';
 import { encodeReportLink, reportHref } from '../../src/share/report-link';
+import type { SaveFileStorage } from '../../src/share/save-file';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, '..', '..');
@@ -35,6 +36,40 @@ class MemoryStore implements KeyValueStore {
 
   removeItem(key: string): void {
     this.values.delete(key);
+  }
+}
+
+/** Raw `SaveFileStorage` seam that also records every mutation. */
+class SaveStore implements SaveFileStorage {
+  readonly values = new Map<string, string>();
+  readonly writes: string[] = [];
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.values.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.writes.push(`set:${key}`);
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.writes.push(`remove:${key}`);
+    this.values.delete(key);
+  }
+
+  snapshot(): ReadonlyArray<readonly [string, string]> {
+    return [...this.values.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, value]) => [key, value] as const);
   }
 }
 
@@ -91,6 +126,7 @@ function mount(page: RenderedRecordsPage): HTMLElement {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
 
@@ -345,6 +381,220 @@ describe('renderRecordsPage clear interaction', () => {
   });
 });
 
+describe('renderRecordsPage save export', () => {
+  it('renders an enabled export button in the empty state and in the list state', () => {
+    const store = new SaveStore();
+    const empty = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    const emptyButton = empty.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(emptyButton).not.toBeNull();
+    expect(emptyButton?.tagName).toBe('BUTTON');
+    expect(emptyButton?.textContent).toBe('导出存档');
+    expect(emptyButton?.disabled).toBe(false);
+    expect(emptyButton?.getAttribute('aria-describedby')).toBeNull();
+    expect(empty.querySelector('[data-testid="records-home"]')).not.toBeNull();
+
+    document.body.innerHTML = '';
+
+    const list = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: store,
+      }),
+    );
+    const listButton = list.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(listButton).not.toBeNull();
+    expect(listButton?.disabled).toBe(false);
+    // Same action area as clear and home.
+    const actions = list.querySelector('.records-page__actions');
+    expect(actions?.contains(listButton ?? null)).toBe(true);
+    expect(actions?.querySelector('[data-testid="records-clear"]')).not.toBeNull();
+    expect(actions?.querySelector('[data-testid="records-home"]')).not.toBeNull();
+  });
+
+  it('disables export and explains why when storage is unavailable', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: null,
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(true);
+    expect(button?.getAttribute('aria-describedby')).toBe('records-export-reason');
+
+    const reason = page.querySelector<HTMLElement>('#records-export-reason');
+    expect(reason?.textContent).toBe('浏览器本地存储不可用，无法导出存档。');
+    expect(page.querySelector('[data-testid="save-export-reason"]')).toBe(reason);
+  });
+
+  it('disables export and explains why when reading storage throws', () => {
+    const throwing: SaveFileStorage = {
+      get length(): number {
+        throw new Error('storage is blocked');
+      },
+      key(): string | null {
+        throw new Error('storage is blocked');
+      },
+      getItem(): string | null {
+        throw new Error('storage is blocked');
+      },
+      setItem(): void {
+        throw new Error('storage is blocked');
+      },
+      removeItem(): void {
+        throw new Error('storage is blocked');
+      },
+    };
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: throwing,
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(true);
+
+    const reason = page.querySelector<HTMLElement>('#records-export-reason');
+    expect(reason?.textContent).toBe('无法读取浏览器本地存储，无法导出存档。');
+  });
+
+  it('exports through the injected seams, announces the key count and writes nothing', () => {
+    const store = new SaveStore();
+    const history = new ReportHistory(new StorageService(store), () => NOW);
+    history.append(card({ gameTitle: '第一局', primaryNumber: 1 }), NOW);
+    history.append(
+      card({ gameTitle: '第二局', primaryNumber: 2 }),
+      NOW + 1_000,
+    );
+    // Two `playground:v1:` keys (history + an unrelated game key) are exported;
+    // the non-namespaced key stays out of the file.
+    store.setItem('playground:v1:minesweeper.bestTime', '42');
+    store.setItem('settings:theme', 'dark');
+    const before = store.snapshot();
+    const hashBefore = window.location.hash;
+    store.writes.length = 0;
+
+    const createObjectURL = vi.fn<(blob: Blob) => string>(
+      () => 'blob:records-export',
+    );
+    const revokeObjectURL = vi.fn<(url: string) => void>();
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history,
+        saveStorage: store,
+        exportDocument: document,
+        createObjectURL,
+        revokeObjectURL,
+      }),
+    );
+    expect(rows(page)).toHaveLength(2);
+    // Rendering only probes storage: it must not add, rewrite or remove keys.
+    expect(store.writes).toEqual([]);
+    expect(store.snapshot()).toEqual(before);
+
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(false);
+    expect(() => button?.click()).not.toThrow();
+
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0]?.[0];
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob?.type).toBe('application/json');
+    expect(
+      page.querySelector('[role="status"][data-testid="save-export-status"]')
+        ?.textContent,
+    ).toBe('已导出 2 个键');
+    expect(
+      page.querySelector('[data-testid="save-export-alert"]')?.textContent,
+    ).toBe('');
+
+    // The export is read-only and leaves the list, route and clear action alone.
+    expect(store.writes).toEqual([]);
+    expect(store.snapshot()).toEqual(before);
+    expect(rows(page)).toHaveLength(2);
+    expect(page.querySelector('[data-testid="records-list"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="records-clear"]')).not.toBeNull();
+    expect(window.location.hash).toBe(hashBefore);
+  });
+
+  it('shows a failure reason in the alert region without throwing', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+        exportSave: () => ({
+          ok: false,
+          code: 'storage-unavailable',
+          reason: '无法读取浏览器本地存储，导出失败。',
+        }),
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(false);
+    expect(() => button?.click()).not.toThrow();
+
+    const alert = page.querySelector<HTMLElement>(
+      '[role="alert"][data-testid="save-export-alert"]',
+    );
+    expect(alert?.textContent).toBe('无法读取浏览器本地存储，导出失败。');
+    expect(
+      page.querySelector('[data-testid="save-export-status"]')?.textContent,
+    ).toBe('');
+    expect(rows(page)).toHaveLength(1);
+  });
+
+  it('contains a throwing export seam and still shows the alert', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+        exportSave: () => {
+          throw new Error('unexpected export failure');
+        },
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(() => button?.click()).not.toThrow();
+
+    const alert = page.querySelector<HTMLElement>(
+      '[data-testid="save-export-alert"]',
+    );
+    expect(alert?.textContent).toBe('导出存档时发生意外错误，请重试。');
+  });
+});
+
 describe('records page lazy styles', () => {
   it('imports its own stylesheet with list, empty, action and narrow rules', () => {
     const source = repositoryFile('src/app/records-page.ts');
@@ -354,6 +604,10 @@ describe('records page lazy styles', () => {
     expect(css).toContain('.records-page__list');
     expect(css).toContain('.records-page__empty');
     expect(css).toContain('.records-page__actions');
+    expect(css).toContain('.records-page__export-status');
+    expect(css).toContain('.records-page__export-alert');
+    expect(css).toContain('min-height: 44px');
+    expect(css).toContain('flex-wrap: wrap');
     expect(css).toMatch(/@media \(max-width: 560px\)/);
     expect(css).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(css).toContain('overflow-wrap: anywhere');
