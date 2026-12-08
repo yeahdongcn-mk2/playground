@@ -16,9 +16,10 @@ const NARROW_WEBKIT_SPEC = read('tests/e2e/minesweeper.narrow.webkit.spec.ts');
 const WEBKIT_DEVICE = 'iPhone SE (3rd gen)';
 
 /**
- * Mobile cases that Chromium and WebKit must run from one shared module.
- * Each pair of entries only wires the shared function into a Playwright file,
- * so the two engine projects cannot drift into separately maintained copies.
+ * Cases that the Chromium and WebKit projects, and where listed the desktop
+ * project, must run from one shared module. Each entry only wires the shared
+ * function into a Playwright file, so the projects cannot drift into
+ * separately maintained copies.
  */
 const SHARED_MOBILE_ENTRIES = [
   {
@@ -46,6 +47,9 @@ const SHARED_MOBILE_ENTRIES = [
     name: 'daily page closed loop',
     chromium: 'tests/e2e/daily.mobile.spec.ts',
     webkit: 'tests/e2e/daily.mobile.webkit.spec.ts',
+    // The desktop project runs the same shared cases, so its entry is a third
+    // wiring point that must not grow a copy of the assertions.
+    desktop: 'tests/e2e/daily.spec.ts',
     shared: 'tests/e2e/daily-cases.ts',
     define: 'defineDailyCases',
   },
@@ -323,13 +327,21 @@ describe('browser coverage documentation', () => {
     ).toBe(true);
   });
 
-  it('reuses one shared mobile case module for the Chromium and WebKit entries', () => {
+  it('reuses one shared case module across the Chromium, WebKit and desktop entries', () => {
     for (const entry of SHARED_MOBILE_ENTRIES) {
       const shared = read(entry.shared);
       expect(shared, `${entry.shared} should export ${entry.define}`).toContain(
         `export function ${entry.define}(`,
       );
-      for (const specPath of [entry.chromium, entry.webkit]) {
+      // Entries that must stay pure wiring points: the WebKit one and, when an
+      // entry names it, the desktop one. A copy of the assertions there would
+      // let the projects drift apart again. The Chromium entry stays the home
+      // of its engine-specific layout matrices.
+      const wiringEntries = [
+        entry.webkit,
+        ...('desktop' in entry ? [entry.desktop] : []),
+      ];
+      for (const specPath of [entry.chromium, ...wiringEntries]) {
         const entrySource = read(specPath);
         expect(entrySource, `${specPath} should import the shared module`).toContain(
           `from './${baseName(entry.shared).replace(/\.ts$/, '')}'`,
@@ -338,13 +350,12 @@ describe('browser coverage documentation', () => {
           `${entry.define}();`,
         );
       }
-      // The WebKit entry only wires the shared cases in; a copy of the
-      // assertions there would let the engines drift apart again. The Chromium
-      // entry stays the home of its engine-specific layout matrices.
-      expect(
-        read(entry.webkit),
-        `${entry.webkit} should not duplicate shared test cases`,
-      ).not.toContain('test(');
+      for (const specPath of wiringEntries) {
+        expect(
+          read(specPath),
+          `${specPath} should not duplicate shared test cases`,
+        ).not.toContain('test(');
+      }
     }
   });
 
