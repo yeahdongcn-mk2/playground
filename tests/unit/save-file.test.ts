@@ -9,6 +9,7 @@ import {
   applySaveFile,
   exportSaveFile,
   parseSaveFile,
+  type SaveFileApplyOptions,
   type SaveFileApplyResult,
   type SaveFileExportResult,
   type SaveFileExportSuccess,
@@ -65,16 +66,22 @@ class ThrowingStorage implements SaveFileStorage {
   }
 }
 
-/** Fails one setItem call, then recovers so a rollback can be observed. */
-class FailingOnceStorage extends MemoryStorage {
-  failNextSet = false;
+/**
+ * Writes each `setItem` for real, then fails the `failAtWrite`-th call and
+ * recovers, so a rollback can be observed after some new keys already landed.
+ */
+class FailingWriteStorage extends MemoryStorage {
+  failAtWrite = Number.POSITIVE_INFINITY;
+  readonly written: string[] = [];
+  private writes = 0;
 
   override setItem(key: string, value: string): void {
-    if (this.failNextSet) {
-      this.failNextSet = false;
+    this.writes += 1;
+    if (this.writes === this.failAtWrite) {
       throw new Error('quota exceeded');
     }
     super.setItem(key, value);
+    this.written.push(key);
   }
 }
 
@@ -272,6 +279,12 @@ describe('exportSaveFile', () => {
     expect(failed.reason.length).toBeGreaterThan(0);
   });
 
+  it('reports unavailable storage for a null storage', () => {
+    const failed = expectFailure(exportSaveFile(null, { exportedAt: NOW }));
+    expect(failed.code).toBe('storage-unavailable');
+    expect(failed.reason.length).toBeGreaterThan(0);
+  });
+
   it('rejects a non-integer exportedAt', () => {
     const storage = new MemoryStorage();
     const failed = expectFailure(
@@ -283,6 +296,12 @@ describe('exportSaveFile', () => {
 });
 
 describe('parseSaveFile', () => {
+  it('rejects a non-string save text', () => {
+    const failed = expectFailure(parseSaveFile(42 as unknown as string));
+    expect(failed.code).toBe('invalid-input');
+    expect(failed.reason.length).toBeGreaterThan(0);
+  });
+
   it('accepts an empty save', () => {
     const result = parseSaveFile(saveText());
 
@@ -571,23 +590,30 @@ describe('applySaveFile replace', () => {
   });
 
   it('restores the previous keys when a write fails halfway', () => {
-    const storage = new FailingOnceStorage();
+    const storage = new FailingWriteStorage();
     seed(storage, [
       [`${PREFIX}a`, '1'],
       ['other:key', 'keep me'],
     ]);
     const before = snapshot(storage);
-    storage.failNextSet = true;
+    // Keys are written in dictionary order, so `d` lands before `e`. Failing
+    // the second write leaves one new key in storage for the rollback to undo.
+    storage.failAtWrite = 2;
 
     const result: SaveFileApplyResult = applySaveFile(
       storage,
-      saveText({ [`${PREFIX}x`]: 'x', [`${PREFIX}y`]: 'y' }),
+      saveText({ [`${PREFIX}d`]: '4', [`${PREFIX}e`]: '5' }),
       { mode: 'replace' },
     );
     const failed: SaveFileFailure = expectFailure(result);
 
     expect(failed.code).toBe('storage-unavailable');
     expect(failed.reason.length).toBeGreaterThan(0);
+    // The first write really happened, so the rollback had to remove it.
+    expect(storage.written).toContain(`${PREFIX}d`);
+    expect(storage.written).not.toContain(`${PREFIX}e`);
+    expect(storage.values.has(`${PREFIX}d`)).toBe(false);
+    expect(storage.values.has(`${PREFIX}e`)).toBe(false);
     expect(snapshot(storage)).toEqual(before);
   });
 
@@ -617,5 +643,29 @@ describe('applySaveFile replace', () => {
     );
     expect(failed.code).toBe('storage-unavailable');
     expect(failed.reason.length).toBeGreaterThan(0);
+  });
+
+  it('reports unavailable storage for a null storage', () => {
+    const failed = expectFailure(
+      applySaveFile(null, saveText(), { mode: 'replace' }),
+    );
+    expect(failed.code).toBe('storage-unavailable');
+    expect(failed.reason.length).toBeGreaterThan(0);
+  });
+
+  it('rejects an unsupported mode without touching storage', () => {
+    const storage = new MemoryStorage();
+    seed(storage, [[`${PREFIX}a`, '1']]);
+    const before = snapshot(storage);
+
+    const failed = expectFailure(
+      applySaveFile(storage, saveText({ [`${PREFIX}b`]: '2' }), {
+        mode: 'merge',
+      } as unknown as SaveFileApplyOptions),
+    );
+
+    expect(failed.code).toBe('unsupported-mode');
+    expect(failed.reason.length).toBeGreaterThan(0);
+    expect(snapshot(storage)).toEqual(before);
   });
 });
