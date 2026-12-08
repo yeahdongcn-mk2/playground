@@ -111,6 +111,12 @@ jobs:
       - name: Production build
         run: npm run build
 
+      # The build writes dist/sw.js and dist/pwa-build.json, so check them on
+      # the fresh output before the budget and baseline gates take their
+      # measurements. Never downgrade a mismatch to a warning.
+      - name: PWA artifacts
+        run: npm run check:pwa
+
       - name: Bundle budget
         run: npm run check:budget
 
