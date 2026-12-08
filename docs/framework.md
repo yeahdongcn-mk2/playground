@@ -437,7 +437,7 @@ npm run preview
 npm run docs:counts:write   # 生成单测计数：默认跑 test:unit，或用 --report 复用已有 Vitest JSON 报告
 npm run verify:doc-counts   # 校验三份文档记录的单测计数（基线 unitTests 由 npm run score 复核）
 npm run check:score-baseline # 构建后校验 docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist/ 实测完全相等
-npm run ci:container        # 固定 Playwright 镜像内按调用者 uid/gid 跑：缺依赖时先 npm ci，再 typecheck → lint → test:unit → build；--e2e 追加 test:e2e，--steps 只跑列出步骤，--dry-run 只打印 docker 命令
+npm run ci:container        # 固定 Playwright 镜像内按调用者 uid/gid 跑：缺依赖时先 npm ci，再 typecheck → lint → test:unit → build → check:pwa → check:budget → check:budget-docs → check:score-baseline（构建后门禁都读取 dist/）；--e2e 追加 test:e2e，--steps 只跑列出步骤，--dry-run 只打印 docker 命令
 npm run deps:worktree       # 为生成的工作树建立/复用共享 node_modules 缓存（<workRoot>/.node_modules-cache/<lockHash>/node_modules），并硬链接进当前工作树；--status / --dry-run 只读，--prune 清理无引用缓存
 npm run reclaim:root-owned  # 回收工作树根下 root 拥有的产物（常见为 dist/、test-results/、node_modules/.vite/ 等全部命中路径）：先在宿主统计，再在固定容器内把命中路径 chown 给调用者；--root 指定根目录（默认 $HOME/dsh-3090/work），--dry-run 只统计
 ```

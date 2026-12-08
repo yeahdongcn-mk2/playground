@@ -340,7 +340,7 @@ describe('parseCiArgs', () => {
 });
 
 describe('resolveCiSteps', () => {
-  it('runs install, typecheck, lint, unit tests and build by default', () => {
+  it('runs install, typecheck, lint, unit tests, build and the dist gates by default', () => {
     expect(resolveCiSteps()).toEqual([...CI_DEFAULT_STEP_NAMES]);
     expect(resolveCiSteps()).toEqual([
       'install',
@@ -348,6 +348,10 @@ describe('resolveCiSteps', () => {
       'lint',
       'test:unit',
       'build',
+      'check:pwa',
+      'check:budget',
+      'check:budget-docs',
+      'check:score-baseline',
     ]);
   });
 
@@ -385,7 +389,7 @@ describe('resolveCiSteps', () => {
 
   it('rejects an unknown step name with the valid list', () => {
     expect(() => resolveCiSteps({ steps: ['deploy'] })).toThrow(
-      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, build, test:e2e/,
+      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, build, check:pwa, check:budget, check:budget-docs, check:score-baseline, test:e2e/,
     );
   });
 });
@@ -482,6 +486,10 @@ describe('buildCiDockerArgs', () => {
       'npm run lint',
       'npm run test:unit',
       'npm run build',
+      'npm run check:pwa',
+      'npm run check:budget',
+      'npm run check:budget-docs',
+      'npm run check:score-baseline',
     ];
     let previous = -1;
     for (const command of order) {
@@ -489,6 +497,26 @@ describe('buildCiDockerArgs', () => {
       expect(at).toBeGreaterThan(previous);
       previous = at;
     }
+  });
+
+  it('runs check:pwa after build for an explicit build,check:pwa selection', () => {
+    const steps = resolveCiSteps({ steps: ['build', 'check:pwa'] });
+    expect(steps).toEqual(['build', 'check:pwa']);
+
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps,
+        uid: UID,
+        gid: GID,
+      }),
+    );
+
+    const buildAt = script.indexOf('npm run build');
+    const pwaAt = script.indexOf('npm run check:pwa');
+    expect(buildAt).toBeGreaterThan(-1);
+    expect(pwaAt).toBeGreaterThan(buildAt);
+    expect(script.slice(buildAt, pwaAt)).not.toContain('npm run check:');
   });
 
   it('includes the e2e command only when the e2e step runs', () => {
