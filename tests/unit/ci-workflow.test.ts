@@ -116,6 +116,19 @@ function techStackDecisionSectionSeven(): string {
   return adr.slice(start, end === -1 ? undefined : end);
 }
 
+/**
+ * Match whole command lines instead of substrings: `npm run check:budget` is a
+ * prefix of `npm run check:budget-docs`, and `npm run check:pwa` is a prefix of
+ * a future `npm run check:pwa-*`, so a substring search would mistake one
+ * command for another.
+ */
+function techStackCommandLineIndex(section: string, command: string): number {
+  return section.split('\n').findIndex((line) => {
+    const trimmed = line.trim();
+    return trimmed === command || trimmed.startsWith(`${command} `);
+  });
+}
+
 function stepIndex(predicate: (step: WorkflowStep) => boolean): number {
   return steps.findIndex(predicate);
 }
@@ -179,7 +192,8 @@ const isUnitTests = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === UNIT_TEST_COMMAND;
 const isDocCountsGenerate = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === DOC_COUNTS_GENERATE_COMMAND;
-const isBuild = (step: WorkflowStep): boolean => (step.run ?? '').trim() === 'npm run build';
+const BUILD_COMMAND = 'npm run build';
+const isBuild = (step: WorkflowStep): boolean => (step.run ?? '').trim() === BUILD_COMMAND;
 /** The generated `dist/` PWA artifacts this step must validate on a fresh build. */
 const PWA_COMMAND = 'npm run check:pwa';
 const isPwaArtifacts = (step: WorkflowStep): boolean => (step.run ?? '').trim() === PWA_COMMAND;
@@ -774,18 +788,9 @@ describe('CI workflow', () => {
 
   it('lists the budget docs gate in the tech stack ADR local command block', () => {
     const section = techStackDecisionSectionSeven();
-    // Match whole command lines instead of substrings: `npm run check:budget`
-    // is a prefix of `npm run check:budget-docs`, so a substring search would
-    // mistake one command for the other.
-    const commandLineIndex = (command: string): number =>
-      section.split('\n').findIndex((line) => {
-        const trimmed = line.trim();
-        return trimmed === command || trimmed.startsWith(`${command} `);
-      });
-
-    const budgetIndex = commandLineIndex(BUDGET_COMMAND);
-    const budgetDocsIndex = commandLineIndex(BUDGET_DOCS_COMMAND);
-    const scoreBaselineIndex = commandLineIndex(SCORE_BASELINE_BYTES_COMMAND);
+    const budgetIndex = techStackCommandLineIndex(section, BUDGET_COMMAND);
+    const budgetDocsIndex = techStackCommandLineIndex(section, BUDGET_DOCS_COMMAND);
+    const scoreBaselineIndex = techStackCommandLineIndex(section, SCORE_BASELINE_BYTES_COMMAND);
 
     expect(budgetIndex, `tech stack ADR §7 must list "${BUDGET_COMMAND}"`).toBeGreaterThanOrEqual(0);
     expect(
@@ -801,6 +806,18 @@ describe('CI workflow', () => {
     // finish before the exact-byte baseline check freezes the build.
     expect(budgetDocsIndex).toBeGreaterThan(budgetIndex);
     expect(scoreBaselineIndex).toBeGreaterThan(budgetDocsIndex);
+  });
+
+  it('lists the PWA artifact gate in the tech stack ADR local command block', () => {
+    const section = techStackDecisionSectionSeven();
+    const buildIndex = techStackCommandLineIndex(section, BUILD_COMMAND);
+    const pwaIndex = techStackCommandLineIndex(section, PWA_COMMAND);
+
+    expect(buildIndex, `tech stack ADR §7 must list "${BUILD_COMMAND}"`).toBeGreaterThanOrEqual(0);
+    expect(pwaIndex, `tech stack ADR §7 must list "${PWA_COMMAND}"`).toBeGreaterThanOrEqual(0);
+
+    // check:pwa validates the artifacts build just wrote, so it must follow it.
+    expect(pwaIndex).toBeGreaterThan(buildIndex);
   });
 
   it('drops the stale CI order and dist archive claim from the tech stack ADR', () => {
