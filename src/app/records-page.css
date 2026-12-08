@@ -203,13 +203,59 @@ a.records-page__entry:hover {
 .records-page__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+  width: 100%;
   min-width: 0;
+}
+
+.records-page__empty .records-page__actions {
+  width: 100%;
 }
 
 .records-page__actions .button {
   min-width: 0;
   max-width: 100%;
+  /* Touch target: the global .button already sets 44px; keep it explicit here
+     so the export / clear / home row cannot regress below it. */
+  min-height: 44px;
+}
+
+.records-page__actions .button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.records-page__export-reason,
+.records-page__export-status,
+.records-page__export-alert {
+  flex-basis: 100%;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.records-page__export-reason {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.records-page__export-status {
+  color: var(--cyan-bright);
+  font-size: 0.86rem;
+}
+
+.records-page__export-alert {
+  color: var(--danger, #f87171);
+  font-size: 0.86rem;
+}
+
+/* An empty live region must not add a blank row; it becomes visible as soon as
+   the click writes the outcome text. */
+.records-page__export-status:empty,
+.records-page__export-alert:empty {
+  display: none;
 }
 
 @media (max-width: 560px) {

@@ -9,6 +9,14 @@
  * hub; clearing the history removes only the report-history key and repaints
  * the same page in place.
  *
+ * The same action area also owns「导出存档」: it calls the existing
+ * {@link downloadSaveFile} wiring in `src/app/save-export.ts`, never duplicates
+ * the save-file validation and only reads storage. The button is disabled with
+ * a visible, described reason whenever {@link probeSaveStorage} cannot read the
+ * injected raw `localStorage`-shaped seam, and the outcome is announced through
+ * a `role="status"` region (success) or `role="alert"` region (failure). An
+ * export never writes storage, changes the route or touches the records list.
+ *
  * The page is deliberately lazy: `src/app/app.ts` imports it only for the
  * `#/records` route, so the history list and its CSS stay out of the eagerly
  * loaded shell chunk. It reads the injected history (a `ReportHistory` by
@@ -31,6 +39,14 @@ import {
 } from '../share/report-history';
 import { encodeReportLink, reportHref } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
+import type { SaveFileStorage } from '../share/save-file';
+import {
+  downloadSaveFile,
+  probeSaveStorage,
+  type SaveExportOptions,
+  type SaveExportResult,
+  type SaveStorageProbe,
+} from './save-export';
 import './records-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link RenderedRecordsPage.title}. */
@@ -54,6 +70,12 @@ const REPORTABLE_GAMES: ReadonlySet<string> = new Set(REPORT_SUMMARY_GAME_IDS);
  */
 export type RecordsHistory = Pick<ReportHistory, 'list' | 'clear'>;
 
+/** Export seam; the real one is {@link downloadSaveFile}. */
+export type RecordsSaveExporter = (
+  storage: SaveFileStorage | null,
+  options?: SaveExportOptions,
+) => SaveExportResult;
+
 /** Options for {@link renderRecordsPage}; every dependency can be injected. */
 export interface RecordsPageOptions {
   /** Document that owns the created elements. Defaults to the global one. */
@@ -64,6 +86,28 @@ export interface RecordsPageOptions {
   readonly storage?: StorageService;
   /** Clock seam used only when the default history is constructed. */
   readonly now?: ReportHistoryClock;
+  /**
+   * Raw `localStorage`-shaped seam for「导出存档」.
+   *
+   * This is the `SaveFileStorage` surface {@link probeSaveStorage} and
+   * {@link downloadSaveFile} need, not the namespaced {@link StorageService}.
+   * Omitted, the ambient `localStorage` is probed safely; `null` marks storage
+   * unavailable explicitly.
+   */
+  readonly saveStorage?: SaveFileStorage | null;
+  /** Export seam; defaults to {@link downloadSaveFile}. */
+  readonly exportSave?: RecordsSaveExporter;
+  /**
+   * Document that receives the synthetic download anchor.
+   *
+   * Defaults to the page's own document; `null` simulates a DOM without
+   * download support.
+   */
+  readonly exportDocument?: Document | null;
+  /** Object-URL factory for the export; defaults to the browser global. */
+  readonly createObjectURL?: ((blob: Blob) => string) | null;
+  /** Object-URL release for the export; defaults to the browser global. */
+  readonly revokeObjectURL?: ((url: string) => void) | null;
 }
 
 /** The created page and the document title it asks the shell to display. */
@@ -247,61 +291,192 @@ function entryMarkup(entry: ReportHistoryEntry): string {
   </li>`;
 }
 
-function emptyMarkup(): string {
+/** Ids shared by the export button, its disabled reason and its live regions. */
+const EXPORT_REASON_ID = 'records-export-reason';
+const EXPORT_STATUS_ID = 'records-export-status';
+const EXPORT_ALERT_ID = 'records-export-alert';
+
+/**
+ * The export button, shared by the empty and the non-empty action areas.
+ *
+ * A disabled button still renders a visible reason and points at it with
+ * `aria-describedby`, so the state is never conveyed by colour or a bare
+ * `disabled` flag.
+ */
+function exportButtonMarkup(probe: SaveStorageProbe): string {
+  const disabled = probe.available ? '' : ' disabled';
+  const describedBy = probe.available
+    ? ''
+    : ` aria-describedby="${EXPORT_REASON_ID}"`;
+  return `<button class="button button--ghost records-page__export" type="button" data-testid="save-export"${disabled}${describedBy}>导出存档</button>`;
+}
+
+/**
+ * The disabled reason plus the two live regions, rendered after the buttons.
+ *
+ * The regions stay mounted and empty (hidden by CSS while empty) so a click can
+ * populate them without re-creating the region.
+ */
+function exportFeedbackMarkup(probe: SaveStorageProbe): string {
+  const reason = probe.available
+    ? ''
+    : `<p class="records-page__export-reason" id="${EXPORT_REASON_ID}" data-testid="save-export-reason">${escapeHtml(
+        probe.reason,
+      )}</p>`;
+  return `${reason}
+    <p class="records-page__export-status" id="${EXPORT_STATUS_ID}" data-testid="save-export-status" role="status"></p>
+    <p class="records-page__export-alert" id="${EXPORT_ALERT_ID}" data-testid="save-export-alert" role="alert"></p>`;
+}
+
+function emptyMarkup(probe: SaveStorageProbe): string {
   return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
     <p class="records-page__empty-title">还没有战绩</p>
     <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
-    <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
+    <div class="records-page__actions">
+      ${exportButtonMarkup(probe)}
+      <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
+      ${exportFeedbackMarkup(probe)}
+    </div>
   </div>`;
 }
 
-function listMarkup(entries: readonly ReportHistoryEntry[]): string {
+function listMarkup(
+  entries: readonly ReportHistoryEntry[],
+  probe: SaveStorageProbe,
+): string {
   return `<ul class="records-page__list" data-testid="records-list">
     ${entries.map(entryMarkup).join('')}
   </ul>
   <div class="records-page__actions">
-    <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
+    ${exportButtonMarkup(probe)}
     <button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>
+    <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
+    ${exportFeedbackMarkup(probe)}
   </div>`;
 }
 
+/** Everything one painted body needs to bind its actions. */
+interface PaintContext {
+  readonly history: RecordsHistory;
+  readonly saveStorage: SaveFileStorage | null | undefined;
+  readonly exportSave: RecordsSaveExporter;
+  readonly exportDocument: Document | null;
+  readonly createObjectURL: ((blob: Blob) => string) | null | undefined;
+  readonly revokeObjectURL: ((url: string) => void) | null | undefined;
+}
+
+/** Replace both live-region texts so a new outcome never leaves stale copy. */
+function paintExportFeedback(
+  body: HTMLElement,
+  kind: 'status' | 'alert' | null,
+  text: string,
+): void {
+  const status = body.querySelector<HTMLElement>(
+    '[data-testid="save-export-status"]',
+  );
+  const alert = body.querySelector<HTMLElement>(
+    '[data-testid="save-export-alert"]',
+  );
+  if (status !== null) {
+    status.textContent = kind === 'status' ? text : '';
+  }
+  if (alert !== null) {
+    alert.textContent = kind === 'alert' ? text : '';
+  }
+}
+
 /**
- * Paint the current history into the page body and, when it is non-empty,
- * bind the clear button.
+ * Bind the export button to the injected seams.
+ *
+ * The probe result is computed when the body is painted; a storage that turns
+ * unreadable afterwards is still handled by {@link downloadSaveFile}, whose
+ * failure lands in the alert region. Every exception the injected exporter can
+ * throw is contained here, so a click never escapes as an uncaught error.
+ */
+function bindExportAction(
+  body: HTMLElement,
+  context: PaintContext,
+  probe: SaveStorageProbe,
+): void {
+  if (!probe.available) {
+    return;
+  }
+  const button = body.querySelector<HTMLButtonElement>(
+    '[data-testid="save-export"]',
+  );
+  if (button === null || button.disabled) {
+    return;
+  }
+
+  button.addEventListener('click', () => {
+    paintExportFeedback(body, null, '');
+    let result: SaveExportResult;
+    try {
+      result = context.exportSave(probe.storage, {
+        document: context.exportDocument,
+        createObjectURL: context.createObjectURL,
+        revokeObjectURL: context.revokeObjectURL,
+      });
+    } catch {
+      result = {
+        ok: false,
+        code: 'download-unavailable',
+        reason: '导出存档时发生意外错误，请重试。',
+      };
+    }
+
+    if (result.ok) {
+      paintExportFeedback(body, 'status', `已导出 ${result.keyCount} 个键`);
+      return;
+    }
+    paintExportFeedback(
+      body,
+      'alert',
+      result.reason === '' ? '导出存档失败，请重试。' : result.reason,
+    );
+  });
+}
+
+/**
+ * Paint the current history into the page body and bind the clear and export
+ * actions.
  *
  * Clearing calls only `history.clear()` (never a raw storage reset), then
  * repaints the same body: the page stays mounted and every unrelated stored
  * key, such as a best time or the last-played entry, is left alone. Focus moves
- * to the empty state so a keyboard user is not left on a removed button.
+ * to the empty state so a keyboard user is not left on a removed button. The
+ * export action only reads storage.
  */
 function paintBody(
   body: HTMLElement,
-  history: RecordsHistory,
+  context: PaintContext,
   focusEmpty: boolean,
 ): void {
-  const entries = sortedEntries(history);
+  const entries = sortedEntries(context.history);
+  const probe = probeSaveStorage(context.saveStorage);
   if (entries.length === 0) {
-    body.innerHTML = emptyMarkup();
-    if (focusEmpty) {
-      body
-        .querySelector<HTMLElement>('[data-testid="records-empty"]')
-        ?.focus({ preventScroll: true });
-    }
-    return;
+    body.innerHTML = emptyMarkup(probe);
+  } else {
+    body.innerHTML = listMarkup(entries, probe);
+    body
+      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+      ?.addEventListener('click', () => {
+        try {
+          context.history.clear();
+        } catch {
+          // A throwing history seam must not break the page; repaint below sees
+          // whatever the history still returns.
+        }
+        paintBody(body, context, true);
+      });
   }
+  bindExportAction(body, context, probe);
 
-  body.innerHTML = listMarkup(entries);
-  body
-    .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
-    ?.addEventListener('click', () => {
-      try {
-        history.clear();
-      } catch {
-        // A throwing history seam must not break the page; repaint below sees
-        // whatever the history still returns.
-      }
-      paintBody(body, history, true);
-    });
+  if (entries.length === 0 && focusEmpty) {
+    body
+      .querySelector<HTMLElement>('[data-testid="records-empty"]')
+      ?.focus({ preventScroll: true });
+  }
 }
 
 /**
@@ -321,6 +496,15 @@ export function renderRecordsPage(
       options.storage ?? createBrowserStorage(),
       options.now ?? null,
     );
+  const context: PaintContext = {
+    history,
+    saveStorage: options.saveStorage,
+    exportSave: options.exportSave ?? downloadSaveFile,
+    exportDocument:
+      options.exportDocument === undefined ? doc : options.exportDocument,
+    createObjectURL: options.createObjectURL,
+    revokeObjectURL: options.revokeObjectURL,
+  };
 
   const section = doc.createElement('section');
   section.className = 'records-page';
@@ -339,7 +523,7 @@ export function renderRecordsPage(
   if (body === null) {
     throw new Error('战绩册页面缺少内容容器');
   }
-  paintBody(body, history, false);
+  paintBody(body, context, false);
 
   return { element: section, title: RECORDS_PAGE_TITLE };
 }
