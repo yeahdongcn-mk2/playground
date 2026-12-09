@@ -40,7 +40,7 @@
     },
     {
       "file": "settlement.ts",
-      "lines": 518
+      "lines": 504
     },
     {
       "file": "tutorial.ts",
@@ -55,5 +55,5 @@
       "lines": 891
     }
   ],
-  "total": 4286
+  "total": 4272
 }

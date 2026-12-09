@@ -505,13 +505,30 @@ describe('zhen-sha settlement PNG download', () => {
     vi.restoreAllMocks();
   });
 
-  it('clicks an <a download> named from the caller timestamp and releases the object URL afterwards', async () => {
+  it('clicks a mounted hidden <a download> named from the caller timestamp and releases the object URL afterwards', async () => {
     const fixture = createFakeExportCanvas();
     const clickedAnchors: HTMLAnchorElement[] = [];
+    /** The anchor state the browser sees at the moment `click()` runs. */
+    const atClick: Array<{
+      readonly isConnected: boolean;
+      readonly display: string;
+      readonly download: string;
+      readonly href: string | null;
+      readonly parent: Element | null;
+      readonly objectUrlCalls: number;
+    }> = [];
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(function (this: HTMLAnchorElement) {
         clickedAnchors.push(this);
+        atClick.push({
+          isConnected: this.isConnected,
+          display: this.style.display,
+          download: this.download,
+          href: this.getAttribute('href'),
+          parent: this.parentElement,
+          objectUrlCalls: vi.mocked(URL.createObjectURL).mock.calls.length,
+        });
       });
 
     await downloadSettlementPng(EXPECTED, {
@@ -520,38 +537,52 @@ describe('zhen-sha settlement PNG download', () => {
     });
 
     const [anchor] = clickedAnchors;
+    const [snapshotAtClick] = atClick;
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    if (anchor === undefined) {
+    if (anchor === undefined || snapshotAtClick === undefined) {
       throw new Error('下载没有点击合成的 <a>');
     }
+    // The shared helper mounts the anchor before clicking it; a synthetic
+    // click on a detached anchor is not a download in every browser.
+    expect(snapshotAtClick.isConnected).toBe(true);
+    expect(snapshotAtClick.parent).toBe(document.body);
+    expect(snapshotAtClick.display).toBe('none');
     // Literal expectation: the caller timestamp must reach the file name
     // verbatim, so a `settlementPngFilename` regression cannot self-confirm.
-    expect(anchor.download).toBe('zhen-sha-seal-1700000000000.png');
-    expect(anchor.getAttribute('href')).toBe('blob:zhen-sha-seal');
-    expect(anchor.isConnected).toBe(false);
-    expect(fixture.toBlobTypes).toEqual(['image/png']);
-    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
-    // The release is deferred past the current task so Firefox/WebKit can read
-    // the blob after the synthetic click; it must not happen before the promise
-    // resolves.
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    expect(snapshotAtClick.download).toBe('zhen-sha-seal-1700000000000.png');
+    expect(snapshotAtClick.href).toBe('blob:zhen-sha-seal');
+    // Exactly one object URL exists when the click runs, and it wraps the very
+    // blob the export produced; an empty placeholder blob would still carry
+    // the image/png MIME type.
+    expect(snapshotAtClick.objectUrlCalls).toBe(1);
+    const downloaded = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0];
     const exported = fixture.toBlobResult;
     if (exported === null) {
       throw new Error('假 canvas 没有导出 blob');
     }
-    const downloaded = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0];
-    // The object URL must wrap the very blob the export produced; an empty
-    // placeholder blob would still carry the image/png MIME type.
     expect(downloaded).toBe(exported);
-
+    // The helper removes the anchor in `finally`, so nothing stays in the DOM.
+    expect(anchor.isConnected).toBe(false);
+    expect(fixture.toBlobTypes).toEqual(['image/png']);
+    // The release is deferred past the current task so Firefox/WebKit can read
+    // the blob after the synthetic click; it must not happen before the promise
+    // resolves.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     vi.runAllTimers();
-
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:zhen-sha-seal');
+    // One deferred release only: a second timer flush must not revoke again.
+    vi.runAllTimers();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+    // Lock the total, not just the count seen inside `click()`: a second
+    // object URL created after the click would otherwise go unnoticed.
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
 
-    // Failure path: a throwing click must still remove the anchor and keep the
-    // deferred release scheduled exactly once. Clearing the success-path calls
-    // makes the counters below describe the throwing run alone.
+    // Failure path: a throwing click must still remove the anchor, keep the
+    // deferred release scheduled exactly once and rethrow the click error.
+    // Clearing the success-path calls makes the counters below describe the
+    // throwing run alone.
+    vi.mocked(URL.createObjectURL).mockClear();
     vi.mocked(URL.revokeObjectURL).mockClear();
     const failedAnchors: HTMLAnchorElement[] = [];
     clickSpy.mockImplementation(function (this: HTMLAnchorElement) {
@@ -572,8 +603,7 @@ describe('zhen-sha settlement PNG download', () => {
     }
     expect(clickSpy).toHaveBeenCalledTimes(2);
     expect(failedAnchor.isConnected).toBe(false);
-    // The release is scheduled in `finally`, so it must not run before the
-    // rejected promise settles; after the macrotask it must run exactly once.
+    expect(failedAnchor.getAttribute('href')).toBe('blob:zhen-sha-seal');
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     vi.runAllTimers();
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
