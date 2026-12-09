@@ -12,9 +12,10 @@
  * The hashing, diffing, manifest validation and commit-label checks live in
  * `scripts/lib/product-tree-provenance.mjs` (Issue #972); this module only
  * pins #905's product commit and the aggregate digest of
- * `after-product-tree.json`. `capture.mjs` calls `assertProductTree` to refuse
- * to build a tree whose digest differs from the pinned value, and
- * `assertRecordedAfterCommit` to require `--after-commit` to equal the pinned
+ * `after-product-tree.json`. The capture path hashes the prepared tree once and
+ * calls `assertProductTreeSnapshot` to refuse to build a tree whose digest
+ * differs from the pinned value; `assertProductTree` is the hashing wrapper.
+ * `assertRecordedAfterCommit` requires `--after-commit` to equal the pinned
  * product commit, so the recorded commit label cannot drift from the built
  * product sources. Test files are excluded because Vite never bundles them and
  * evidence commits themselves edit `src/**` test sources.
@@ -114,16 +115,47 @@ function pinnedTreeOptions(root) {
 }
 
 /**
- * Fail before building unless `root` is exactly the pinned product tree.
+ * Fail unless an already computed product-tree snapshot is the pinned tree.
  *
- * `expected` defaults to `AFTER_PRODUCT_TREE`; tests may pass a small fixture
- * manifest, but the capture path always relies on the default pin. The error
- * lists every added / removed / modified path and how to restore the recorded
- * tree, so callers can fix the checkout instead of re-labelling a drifted
- * build.
+ * Callers that also report the tree (the capture script writes its sha256 and
+ * file count) hash it once and pass that same snapshot here, so the report and
+ * the guard cannot describe two reads taken at different times. The snapshot is
+ * re-digested from its own file map first, so a corrupted snapshot is reported
+ * as such instead of blaming the pinned manifest; the comparison and drift
+ * error are owned by the shared module.
+ */
+export function assertProductTreeSnapshot(
+  root,
+  actual,
+  expected = AFTER_PRODUCT_TREE,
+) {
+  const actualDigest = digestProductTreeFiles(actual.files);
+  if (actual.sha256 !== actualDigest) {
+    throw new Error(
+      `Product tree ${root} snapshot is inconsistent: recorded sha256 ` +
+        `${actual.sha256} does not hash its file map (${actualDigest}); hash ` +
+        'the tree once and pass that snapshot.',
+    );
+  }
+  return assertSharedProductTree(root, expected, {
+    ...pinnedTreeOptions(root),
+    actual,
+  });
+}
+
+/**
+ * Fail unless `root` is exactly the pinned product tree.
+ *
+ * Hashes the tree once and delegates to `assertProductTreeSnapshot`, which owns
+ * the comparison and error. `expected` defaults to `AFTER_PRODUCT_TREE`; tests
+ * may pass a small fixture manifest.
  */
 export function assertProductTree(root, expected = AFTER_PRODUCT_TREE) {
-  return assertSharedProductTree(root, expected, pinnedTreeOptions(root));
+  return assertProductTreeSnapshot(
+    root,
+    computeProductTreeDigest(root),
+    expected,
+  );
 }
 
 /**

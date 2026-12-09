@@ -30,6 +30,11 @@ export function diffProductTree(
   actual: Readonly<Record<string, string>>,
 ): ProductTreeDiff;
 export function assertProductTree(root: string, expected?: ProductTree): string;
+export function assertProductTreeSnapshot(
+  root: string,
+  actual: ProductTreeDigest,
+  expected?: ProductTree,
+): string;
 export function assertRecordedAfterCommit(
   value: string | null | undefined,
 ): string;

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -23,6 +24,7 @@ import {
   AFTER_PRODUCT_TREE_SHA256,
   PRODUCT_TREE_ROOTS,
   assertProductTree,
+  assertProductTreeSnapshot,
   assertRecordedAfterCommit,
   computeProductTreeDigest,
   diffProductTree,
@@ -783,7 +785,9 @@ describe('evidence/plan-905', () => {
  *
  * These run the real `capture.mjs` as a child process, but every case aborts
  * before a Vite build or a browser launch: a non-pinned After commit, a drifted
- * After product tree, and a missing After tree. No Docker and no screenshots.
+ * After product tree, a missing After tree, and a missing tree that the host
+ * `git archive` expansion step prepares before the guard rejects it. No Docker
+ * and no screenshots.
  */
 describe('evidence/plan-905/capture provenance', () => {
   it('rejects a non-pinned or malformed After commit before any build', () => {
@@ -851,22 +855,112 @@ describe('evidence/plan-905/capture provenance', () => {
     }
   });
 
+  it('expands a missing After tree from a git archive before guarding it', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-905-after-expand-'));
+    try {
+      const binDir = join(sandbox, 'bin');
+      const archiveDir = join(sandbox, 'archive');
+      const archivePath = join(sandbox, 'after.tar');
+      const afterRoot = join(sandbox, 'after');
+      mkdirSync(binDir);
+      mkdirSync(archiveDir);
+      // The archive deliberately omits index.html: prepareAfterRoot accepts the
+      // expanded tree (package.json is enough), so the product-tree guard must
+      // then name the missing index.html. Both archived files must land in
+      // afterRoot for this message to prove the `git archive` success branch
+      // ran through the real tar extraction.
+      writeFileSync(join(archiveDir, 'package.json'), '{"name":"expanded"}\n');
+      mkdirSync(join(archiveDir, 'src'));
+      writeFileSync(join(archiveDir, 'src', 'keep.txt'), 'expanded once\n');
+      const tarred = spawnSync(
+        'tar',
+        ['-cf', archivePath, '-C', archiveDir, '.'],
+        { encoding: 'utf8' },
+      );
+      expect(
+        tarred.status,
+        `无法生成 git archive fixture：${tarred.stderr}`,
+      ).toBe(0);
+      // The host and the CI container may both carry a real git; a same-named
+      // script pins the archive bytes this case expands instead of the checkout.
+      writeFileSync(
+        join(binDir, 'git'),
+        `#!/bin/sh\nexec cat '${archivePath}'\n`,
+      );
+      chmodSync(join(binDir, 'git'), 0o755);
+
+      const result = runCaptureScript(
+        ['--after-commit', AFTER_PRODUCT_COMMIT],
+        { AFTER_ROOT: afterRoot, PATH: `${binDir}:${process.env.PATH ?? ''}` },
+      );
+      expect(result.status, '展开成功仍须因产品树不完整失败').toBe(1);
+      expect(result.stdout, '展开必须在构建前完成').not.toContain('building');
+      expect(
+        result.stderr,
+        '展开后的树必须交给产品树守卫（缺少 index.html）',
+      ).toContain('missing "index.html"');
+      expect(
+        result.stderr,
+        '展开后不能仍报缺少整棵 After 树',
+      ).not.toContain('After product tree');
+      for (const file of ['package.json', 'src/keep.txt']) {
+        expect(
+          existsSync(join(afterRoot, file)),
+          `缺少的 After 树必须由 git archive 展开：${file}`,
+        ).toBe(true);
+      }
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+
   it('keeps both guards ahead of the builds and records the built tree', () => {
     const source = script();
     const commitGuard = source.indexOf(
       'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
     );
-    const treeGuard = source.indexOf('assertProductTree(afterRoot)');
+    const snapshot = source.indexOf('computeProductTreeDigest(afterRoot)');
+    const treeGuard = source.indexOf(
+      'assertProductTreeSnapshot(afterRoot, afterTree)',
+    );
     const beforeBuild = source.indexOf('buildTree(beforeRoot');
     const afterBuild = source.indexOf('buildTree(afterRoot');
+    const beforePreview = source.indexOf('startPreview(beforeRoot, BEFORE_PORT)');
+    const afterPreview = source.indexOf('startPreview(afterRoot, AFTER_PORT)');
 
     expect(commitGuard, '缺少 --after-commit 守卫调用').toBeGreaterThanOrEqual(0);
+    expect(snapshot, '缺少 After 产品树快照').toBeGreaterThanOrEqual(0);
     expect(treeGuard, '缺少 After 产品树守卫调用').toBeGreaterThanOrEqual(0);
     expect(beforeBuild, '缺少 Before 构建调用').toBeGreaterThanOrEqual(0);
     expect(afterBuild, '缺少 After 构建调用').toBeGreaterThanOrEqual(0);
+    expect(beforePreview, '缺少 Before 预览调用').toBeGreaterThanOrEqual(0);
+    expect(afterPreview, '缺少 After 预览调用').toBeGreaterThanOrEqual(0);
     expect(commitGuard, 'After 提交必须先于产品树校验').toBeLessThan(treeGuard);
+    expect(snapshot, '产品树快照必须先于守卫').toBeLessThan(treeGuard);
+    expect(
+      source.indexOf('computeProductTreeDigest(afterRoot)', snapshot + 1),
+      'After 产品树只能读取一次，报告与守卫共用同一份快照',
+    ).toBe(-1);
     expect(treeGuard, '产品树校验必须早于任何构建').toBeLessThan(beforeBuild);
     expect(treeGuard, '产品树校验必须早于 After 构建').toBeLessThan(afterBuild);
+    expect(beforePreview, 'Before 预览必须在 Before 构建之后').toBeGreaterThan(
+      beforeBuild,
+    );
+    expect(afterPreview, 'After 预览必须在 After 构建之后').toBeGreaterThan(
+      afterBuild,
+    );
+
+    // 验收要求 After 预览服务固定产品树；服务当前 checkout 会让宿主旧 dist
+    // 被采到而报告仍写 1607a6b7。
+    expect(source, 'After 预览必须使用固定产品树与 After 端口').toContain(
+      'startPreview(afterRoot, AFTER_PORT)',
+    );
+    expect(source, 'Before 预览必须使用 Before 产品树与 Before 端口').toContain(
+      'startPreview(beforeRoot, BEFORE_PORT)',
+    );
+    expect(source, 'After 预览不能使用当前 checkout').not.toContain(
+      'startPreview(REPO_ROOT',
+    );
 
     // 旧的 git HEAD 标签回退已删除；marker 也必须经同一个固定提交校验。
     expect(source, '不能再用 git HEAD 作为 After 标签').not.toMatch(
@@ -890,9 +984,10 @@ describe('evidence/plan-905/capture provenance', () => {
  * `git archive 1607a6b7` product tree so the #905 After screenshots cannot be
  * labelled with one commit while building another tree.
  *
- * The tests never shell out to git. The pinned manifest is fixture data; the
- * four drift scenarios (identical / modified / added / removed) run against a
- * temporary product fixture.
+ * The provenance suite never runs a real `git`: the pinned manifest is fixture
+ * data, the four drift scenarios (identical / modified / added / removed) run
+ * against a temporary product fixture, and the capture archive-expansion case
+ * substitutes a same-named script for git.
  */
 
 /** The provenance pin and the After evidence capture use the same product commit. */
@@ -1118,14 +1213,41 @@ describe('evidence/plan-905/provenance', () => {
 
   it('pins the default AFTER_PRODUCT_TREE when no expected manifest is passed', () => {
     withFixture((root) => {
-      // 生产 / 采集路径只调用单参数 `assertProductTree(root)`；fixture 必然
-      // 与固定清单不同，因此报错必须来自固定默认值，而不是调用方传入的清单。
+      // 默认固定清单：fixture 必然与 1607a6b7 不同，因此报错必须来自固定
+      // 默认值，而不是调用方传入的清单。
       expect(() => assertProductTree(root), '默认固定清单').toThrow(
         AFTER_PRODUCT_TREE_SHA256,
       );
       expect(() => assertProductTree(root)).toThrow(
         new RegExp(`${PINNED_FILE_COUNT} product files`),
       );
+      // 采集脚本直接调用两参数 `assertProductTreeSnapshot(afterRoot, afterTree)`，
+      // 同样依赖默认固定清单；单独固定它，避免默认值丢失后只在运行时崩。
+      expect(
+        driftMessage(() =>
+          assertProductTreeSnapshot(root, computeProductTreeDigest(root)),
+        ),
+        '快照守卫的默认固定清单',
+      ).toContain(AFTER_PRODUCT_TREE_SHA256);
+    });
+  });
+
+  it('validates a pre-computed snapshot without reading the tree again', () => {
+    withFixture((root, expected) => {
+      const snapshot = computeProductTreeDigest(root);
+      // 报告与守卫共用一次快照：校验时不能再读树，否则两次读取之间的变化
+      // 仍会让 fileCount 与 sha256 描述不同的树。删除整棵树即可证明这一点。
+      rmSync(root, { recursive: true, force: true });
+      expect(assertProductTreeSnapshot(root, snapshot, expected)).toBe(
+        expected.sha256,
+      );
+      expect(() =>
+        assertProductTreeSnapshot(
+          root,
+          { ...snapshot, sha256: '0'.repeat(64) },
+          expected,
+        ),
+      ).toThrow(/snapshot is inconsistent: recorded sha256/);
     });
   });
 
