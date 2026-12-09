@@ -1021,9 +1021,10 @@ describe('renderRecordsPage save import', () => {
     ).toBe('无法读取浏览器本地存储，无法导入存档。');
   });
 
-  it('passes the file, probed storage, document and clock to the import seam', async () => {
+  it('passes the file, probed storage, document, clock and signal to the import seam', async () => {
     const store = new SaveStore();
     const importNow = () => 4_242;
+    const controller = new AbortController();
     const importSave = vi.fn<RecordsSaveImporter>(async () => ({
       ok: true,
       keyCount: 2,
@@ -1037,6 +1038,7 @@ describe('renderRecordsPage save import', () => {
         saveStorage: store,
         importSave,
         importNow,
+        signal: controller.signal,
       }),
     );
     const file = testFile('{"format":"playground-arcade-save"}');
@@ -1050,6 +1052,7 @@ describe('renderRecordsPage save import', () => {
     expect(call?.[1].storage).toBe(store);
     expect(call?.[1].document).toBe(document);
     expect(call?.[1].now).toBe(importNow);
+    expect(call?.[1].signal).toBe(controller.signal);
     // The injected seam replaces the browser half, so no layer is created.
     expect(overlay()).toBeNull();
     expect(
@@ -1131,6 +1134,175 @@ describe('renderRecordsPage save import', () => {
     // The input is reset so the same file can be selected again.
     expect(input.value).toBe('');
     expect(valueSetter).toHaveBeenCalledWith('');
+  });
+
+  it('keeps the success live region mounted and focuses the repainted import button', async () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const status = page.querySelector<HTMLElement>(
+      '[data-testid="save-import-status"]',
+    );
+    if (status === null) {
+      throw new Error('missing save-import-status');
+    }
+    const previousButton = page.querySelector<HTMLElement>(
+      '[data-testid="save-import"]',
+    );
+    expect(status.isConnected).toBe(true);
+    // The success announcement must be written into a region outside the
+    // container the confirmed import repaints.
+    expect(
+      page.querySelector('[data-testid="records-content"]')?.contains(status),
+    ).toBe(false);
+
+    const mutations: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => {
+      mutations.push(...records);
+    });
+    observer.observe(page, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const layer = await waitForOverlay();
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 1 个键');
+    });
+    observer.disconnect();
+
+    const latestStatus = page.querySelector<HTMLElement>(
+      '[data-testid="save-import-status"]',
+    );
+    expect(latestStatus).toBe(status);
+    expect(latestStatus?.isConnected).toBe(true);
+    // The repaint never replaced the mounted live region.
+    expect(
+      mutations.some((record) => [...record.removedNodes].includes(status)),
+    ).toBe(false);
+    // The text arrived as a mutation of the already-mounted region, not as part
+    // of a freshly re-created region.
+    expect(
+      mutations.some(
+        (record) =>
+          record.type === 'childList' &&
+          record.target === status &&
+          [...record.addedNodes].some(
+            (node) => node.textContent === '已导入 1 个键',
+          ),
+      ),
+    ).toBe(true);
+
+    const importButton = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-import"]',
+    );
+    expect(importButton).not.toBeNull();
+    // Focus belongs to the button created by the success repaint, not the one
+    // that opened the picker.
+    expect(importButton).not.toBe(previousButton);
+    expect(document.activeElement).toBe(importButton);
+    expect(document.activeElement).not.toBe(document.body);
+
+    // A later history repaint keeps the same live region and clears its stale
+    // success text.
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+      ?.click();
+    expect(page.querySelector('[data-testid="save-import-status"]')).toBe(
+      status,
+    );
+    expect(status.textContent).toBe('');
+  });
+
+  it('cancels the open confirmation when the signal aborts', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    const before = store.snapshot();
+    store.writes.length = 0;
+    const controller = new AbortController();
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+        signal: controller.signal,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    await waitForOverlay();
+
+    controller.abort();
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
+    });
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+    expect(
+      page.querySelector('[data-testid="save-import-alert"]')?.textContent,
+    ).toBe('');
+  });
+
+  it('opens exactly one fresh confirmation after a successful import repaint', async () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const first = await waitForOverlay();
+    first
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 1 个键');
+    });
+
+    // The repaint replaced the input and button; the page-scoped guard must be
+    // released and the fresh input rebound, so a new selection opens exactly
+    // one layer.
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '7' })),
+    );
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+    });
+    await Promise.resolve();
+    expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+    });
   });
 
   it('keeps one confirmation layer when a repaint happens while pending', async () => {

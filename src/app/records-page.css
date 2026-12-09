@@ -48,6 +48,16 @@
   min-width: 0;
 }
 
+/*
+ * The bulk of the body is the only part a success import repaints. Keeping it
+ * as `display: contents` leaves the list / empty state and the action area as
+ * direct grid items of `.records-page__body`, while the import live regions
+ * beside it stay mounted across the repaint.
+ */
+.records-page__content {
+  display: contents;
+}
+
 .records-page__list {
   display: grid;
   gap: 10px;
@@ -263,13 +273,20 @@ a.records-page__entry:hover {
   display: none;
 }
 
-/* The import regions are siblings of the export regions, never replacements:
-   each action owns its own live region so one outcome cannot overwrite the
-   other. They share the export rule's full-width row contract. */
+/*
+ * The import reason is a full-width row in the action area, like the export
+ * feedback. The import status and alert are mounted directly in
+ * `.records-page__body`, outside the repainted `.records-page__content`, so a
+ * success announcement survives the repaint; as grid children they only add a
+ * row when they carry text.
+ */
+.records-page__import-reason {
+  flex: 0 0 auto;
+}
+
 .records-page__import-reason,
 .records-page__import-status,
 .records-page__import-alert {
-  flex: 0 0 auto;
   width: 100%;
   margin: 0;
   min-width: 0;
