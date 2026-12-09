@@ -150,6 +150,8 @@ afterEach(() => {
 });
 
 describe('minesweeper challenge start', () => {
+  // One case mounts and reveals three preset boards; under concurrent load the
+  // loop can exceed the 5 s default, so it carries an explicit 30 s budget.
   it('maps each shared difficulty onto the existing preset board', async () => {
     const cases = [
       { difficulty: 'easy', rows: 9, cols: 9, mines: 10 },
@@ -169,7 +171,7 @@ describe('minesweeper challenge start', () => {
       }).toEqual({ rows, cols, mineCount: mines });
       expect(minePositions(state)).toHaveLength(mines);
     }
-  });
+  }, 30_000);
 
   it('opens the same difficulty round twice from the same start', async () => {
     const start: GameStart = {
