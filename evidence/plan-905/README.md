@@ -6,7 +6,7 @@
 Before 是 `430469a064c8e35e8da8d4774897531cb3bbeee8`，即 #903 导出入口提交
 `301de869` 的父提交，也早于 #904 导入入口；该构建的战绩册只有「清空战绩」
 「返回大厅」，没有 `[data-testid="save-export"]`，也没有
-`[data-testid="save-import"]`。After 是执行时的产品 HEAD
+`[data-testid="save-import"]`。After 是被采集的产品提交
 `1607a6b7359be575ca92d3f74ac52138bd096bbe`，同一操作区同时渲染「导出存档」
 「导入存档」与导入按钮的隐藏 file input。
 
@@ -20,13 +20,18 @@ commit、容器镜像 digest、浏览器版本、预置数据与每张图的尺�
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `430469a064c8e35e8da8d4774897531cb3bbeee8`（#903 导出入口 `301de869` 的父提交，早于 #904 导入入口） | `1607a6b7359be575ca92d3f74ac52138bd096bbe`（执行时产品 HEAD；之后的证据提交不改变页面外观） |
+| 产品代码 | `430469a064c8e35e8da8d4774897531cb3bbeee8`（#903 导出入口 `301de869` 的父提交，早于 #904 导入入口） | `1607a6b7359be575ca92d3f74ac52138bd096bbe`（被采集的产品提交；之后的证据提交不改变页面外观） |
 | 页面场景 | `/#/records` 列表态 | 同左 |
 | 预置数据 | `localStorage` 键 `playground:v1:report.history` 中同 2 条真实战绩（贪食蛇 42 / 俄罗斯方块 1280） | 同左，同一份预置 |
 | 视口 | 1440×1000、320×640（DPR 1） | 同左 |
 | 主题 / 动效 / 语言 | `colorScheme: dark`、`reducedMotion: reduce`、`locale: zh-CN` | 同左 |
 | 浏览器 / 渲染 | 固定 Playwright 容器内 headless Chromium，生产 `dist` 预览；镜像 digest `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` | 同左 |
-| 采集入口 | `npm run screenshots:container -- evidence/plan-905/capture.mjs` | 同左 |
+| 采集入口 | `npm run screenshots:container -- evidence/plan-905/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe` | 同左 |
+
+`capture-report.json` 的 `captureCommand` 记录容器的基础入口
+`npm run screenshots:container -- evidence/plan-905/capture.mjs`；复现时必须在同一行
+追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`（见「复现」），否则
+`afterCommit` 会漂移成当时的证据提交而不是产品提交。
 
 采集时间：2026-12-10 01:37:51（+08:00；`capture-report.json` 的 `capturedAt`
 为 `2026-12-09T17:37:51.389Z`）。Chromium 版本 156.0.8078.80，Playwright
@@ -104,31 +109,52 @@ Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依�
 mkdir -p .plan/plan-905-before
 git archive 430469a0 | tar -x -C .plan/plan-905-before
 npm run deps:worktree
-git rev-parse HEAD > .plan/plan-905-after-commit
-npm run screenshots:container -- evidence/plan-905/capture.mjs
+npm run screenshots:container -- evidence/plan-905/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
 ```
+
+After 的产品提交必须显式传
+`--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`：旧流程在宿主机把
+`git rev-parse HEAD` 写进 `.plan/plan-905-after-commit`；当 `git rev-parse HEAD`
+不可用（例如容器的 linked worktree `.git` 指向挂载外）时，脚本会回退读取该
+marker，于是 `capture-report.json` 的 `afterCommit` 会写成当时的证据提交而不是
+产品提交，`tests/unit/evidence-plan-905.test.ts` 随即失败。显式传参，或在 git
+不可用时把同一个产品提交 sha 写入 marker，都能让复现保持一致。宿主机上 git 可用
+时脚本总是优先用 `git rev-parse HEAD`，不会读取 marker。
+
+`afterCommit` 是证据所对应的产品提交；采集脚本构建的仍是当前 checkout。本目录
+已提交的 4 张 PNG 来自 `1607a6b7` 的构建；合并后的 main 含 `2d69e43f`，它不改
+入口外观。如果将来的产品提交改变了入口外观，必须重新采集并同步更新本目录与守卫
+常量，而不是只改报告里的 commit。
 
 采集脚本在容器内分别构建 Before 与 After 的 `dist/`，用 `vite preview` 先后托管
 4331（Before）与 4330（After），再抓取 2 个视口。`PREVIEW_PORT` 可覆盖 After
-端口（Before 自动用 +1）；没有 git 的容器环境会回退读取
-`.plan/plan-905-after-commit`，也可以显式传 `--after-commit <40 位 sha>`。宿主
-直接运行且基线目录缺失时，脚本会尝试自己执行 `git archive 430469a0` 展开；
-容器内 `.git` 指向挂载外，因此容器运行前仍需先完成上面的 `git archive` 步骤。
+端口（Before 自动用 +1）。宿主直接运行且基线目录缺失时，脚本会尝试自己执行
+`git archive 430469a0` 展开；容器内 `.git` 指向挂载外，因此容器运行前仍需先完成
+上面的 `git archive` 步骤。
 
 ## 实测验收记录（2026-12-10）
 
-本目录的 4 张 PNG 来自 `3541312b` 在 After 产品提交 `1607a6b7` 上的固定容器
-采集（命令见「采集入口」）。落地到当前 main 前先复核了产品构建输入：`src/`、
-`index.html`、`vite.config.ts`、`public/`、`package-lock.json` 与 `1607a6b7`
-相比没有任何差异，因此复用这份采集，没有重采。
+本目录的 4 张 PNG 来自固定容器在 After 产品提交 `1607a6b7` 上的采集（证据经
+#963 以 `1f07ec41` 合入 main）。采集与复用前（当时 main 仍为 `670c5af7`）复核了
+产品构建输入：`src/`、`index.html`、`vite.config.ts`、`public/`、
+`package-lock.json` 与 `1607a6b7` 完全一致，因此复用这份采集，没有重采。main
+随后合入的 `2d69e43f` 的构建输入只改 `src/app/records-page.ts` 的导入失败分支
+（`keyCount` 校验），不改导出 / 导入入口与列表外观；在合并后的 main 上按「复现」
+重采时，After 构建会包含这个提交，报告仍通过 `--after-commit` 固定为 `1607a6b7`。
 
-以下命令都在本工作树执行，退出码为实际结果。
+本次修正复跑（新增复现守卫后）：
 
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
-| `git diff 1607a6b7..HEAD -- src index.html vite.config.ts public package-lock.json` | 0 | 输出为空：构建输入未变化，After 仍为 `1607a6b7` |
-| `npx vitest run tests/unit/evidence-plan-905.test.ts` | 0 | 7 条守卫全部通过：文件清单、README 口径、报告元数据、PNG IHDR 尺寸与 sha256 |
-| `npm run ci:container -- --steps typecheck,lint,test:unit,build` | 0 | typecheck / lint / build 通过；243 个测试文件，4758 条测试（4756 passed + 2 skipped） |
+| `git diff 1607a6b7 670c5af7 -- src index.html vite.config.ts public package-lock.json` | 0 | 输出为空：证据基线提交与 After 产品提交的构建输入一致 |
+| `npm run ci:container -- --steps typecheck,lint,test:unit,build` | 0 | typecheck / lint / build 通过；243 个测试文件，4760 条测试（4758 passed + 2 skipped），其中 `evidence-plan-905` 的 8 条守卫全部通过 |
+
+以下是证据在 `670c5af7` 基线上落地时的完整验收记录；本次修正只新增一条守卫，
+产品代码未变，e2e / 预算 / 截图校验的结论不受影响。表中 4758 是该次运行的实测
+值，当前 main 的计数基线为 4759，本分支加新守卫后为 4760：
+
+| 命令 | 退出码 | 关键输出 |
+| --- | --- | --- |
 | `npm run ci:container -- --e2e` | 0 | 331 passed：桌面 173 + Pixel 7 83 + WebKit 75；三套 `save-transfer*` 入口各 2 条共享用例，无 skip |
 | `npx playwright test --list` | 0 | `Total: 331 tests in 39 files`（桌面 173 + Pixel 7 83 + WebKit 75） |
 | `npx vitest run tests/unit/save-transfer-test-doc.test.ts tests/unit/browser-coverage-docs.test.ts` | 0 | 2 个文件 / 20 条测试全部通过 |
