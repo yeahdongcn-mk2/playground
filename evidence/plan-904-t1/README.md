@@ -3,7 +3,8 @@
 本目录是 Issue #904 第 1 条子任务「战绩册接入导入存档：入口、确认、整份替换与重绘」
 的视觉证据。Before 是 `origin/main` 上 t1 改动前的构建
 （`e11c90f2f68028064e33ef0dea24e10ed5d7ea11`），After 是 t1 产品提交
-（`5d5a118698c8b760349f31977bd3e39e4029815e`）。两版使用同一条 URL、同一组
+（`b6440eff1e0629d20401cd5fb7a8a842473e3cbe`）。两版使用同一条路由
+`/#/records`（Before / After 各自预览端口，`4313` / `4312`）、同一组
 Playwright 上下文、同一视口、主题、预置数据与等待条件，只是产品构建不同。
 
 12 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，不是
@@ -15,7 +16,7 @@ mockup，也不是手工拼接、替换或编辑过的替代图。PNG、采集�
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `e11c90f2f68028064e33ef0dea24e10ed5d7ea11`（origin/main，t1 改动前，含 #902/#937 的导入模块） | `5d5a118698c8b760349f31977bd3e39e4029815e`（t1 产品提交；之后的证据提交不改变页面外观） |
+| 产品代码 | `e11c90f2f68028064e33ef0dea24e10ed5d7ea11`（origin/main，t1 改动前，含 #902/#937 的导入模块） | `b6440eff1e0629d20401cd5fb7a8a842473e3cbe`（t1 产品提交；之后的证据提交不改变页面外观） |
 | 页面场景 | `/#/records` 空态与列表态 | 同左，另加确认层与导入后两态（After-only） |
 | 预置数据（空态） | 不写任何 `playground:v1:` 键 | 同左 |
 | 预置数据（列表态） | `report.history` 1 条真实战绩（贪食蛇 / 胜利 / 42），另有 `daily.history` 与 `snake.highscore`，导出键数 3 | 同左 |
