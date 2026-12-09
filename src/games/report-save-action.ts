@@ -3,10 +3,10 @@
  *
  * One {@link ReportCard} summary becomes a downloadable 1080 x 1440 PNG. The
  * action reuses the shared renderer (`exportReportCardPng`) and the shared
- * file-name rule (`reportCardPngFilename`), then hands the blob to the browser
- * through a temporary object URL and a synthetic `<a download>`. The URL is
- * released on the next macrotask, after WebKit/Firefox have had a chance to
- * start reading the blob, and exactly once.
+ * file-name rule (`reportCardPngFilename`), then hands the blob to the shared
+ * `downloadBlob` helper: a hidden `<a download>`, a click, and an object-URL
+ * release deferred to the next macrotask, after WebKit/Firefox have had a
+ * chance to start reading the blob, and exactly once.
  *
  * The action never reaches the network: it creates no fetch, XHR or WebSocket,
  * and it has no animation or `prefers-reduced-motion` dependency. Success and
@@ -20,6 +20,7 @@
  * round with {@link formatReportTimeLabel}, so all five games share one format.
  */
 
+import { downloadBlob } from '../share/download-blob';
 import {
   REPORT_CARD_HEIGHT,
   REPORT_CARD_WIDTH,
@@ -101,14 +102,6 @@ function documentCanvasFactory(
   };
 }
 
-function defaultCreateObjectURL(blob: Blob): string {
-  return URL.createObjectURL(blob);
-}
-
-function defaultRevokeObjectURL(url: string): void {
-  URL.revokeObjectURL(url);
-}
-
 /** Create the hidden polite live region used when the caller has none. */
 function createStatusRegion(document: Document): HTMLElement {
   const status = document.createElement('p');
@@ -152,10 +145,6 @@ export function createReportSaveAction(
   const now = dependencies.now ?? Date.now;
   const createCanvas =
     dependencies.createCanvas ?? documentCanvasFactory(document);
-  const createObjectURL =
-    dependencies.createObjectURL ?? defaultCreateObjectURL;
-  const revokeObjectURL =
-    dependencies.revokeObjectURL ?? defaultRevokeObjectURL;
 
   const { announcer, ownStatus } = resolveAnnouncer(
     document,
@@ -207,34 +196,14 @@ export function createReportSaveAction(
       const blob = await exportReportCardPng(card, { createCanvas });
       const filename = reportCardPngFilename(card, now());
 
-      const anchor = document.createElement('a');
-      anchor.download = filename;
-      anchor.style.display = 'none';
-
-      let url: string | null = null;
-      try {
-        url = createObjectURL(blob);
-        anchor.href = url;
-        (document.body ?? document.documentElement).append(anchor);
-        anchor.click();
-      } finally {
-        if (url !== null) {
-          // Defer until the current task ends: the browser may begin reading
-          // the blob only after the synthetic click returns. Schedule the
-          // release before removing the anchor so even a pathological
-          // `remove()` failure cannot leak the object URL.
-          const created = url;
-          setTimeout(() => {
-            try {
-              revokeObjectURL(created);
-            } catch {
-              // Releasing is best effort and must not throw from a timer;
-              // the URL is never reused after this point.
-            }
-          }, 0);
-        }
-        anchor.remove();
-      }
+      // The shared helper owns the anchor lifecycle and defers the object-URL
+      // release to the next macrotask. Injected seams win; omitted ones fall
+      // back to the browser globals inside the helper.
+      downloadBlob(blob, filename, {
+        document,
+        createObjectURL: dependencies.createObjectURL,
+        revokeObjectURL: dependencies.revokeObjectURL,
+      });
 
       announce(SAVE_SUCCESS_MESSAGE);
     } catch {
