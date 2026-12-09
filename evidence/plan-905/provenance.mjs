@@ -367,18 +367,20 @@ if (invokedDirectly) {
     const rootArg = args.find((arg) => arg !== '--manifest');
     const root = resolve(rootArg ?? process.cwd());
     const { sha256, files } = computeProductTreeDigest(root);
-    if (sha256 !== AFTER_PRODUCT_TREE_SHA256) {
-      assertProductTree(root);
-    }
     const payload = {
       commit: AFTER_PRODUCT_COMMIT,
       productTreeSha256: sha256,
       fileCount: Object.keys(files).length,
       files,
     };
+    // Print the manifest even when the tree drifts, so `--manifest` can diff a
+    // drifted checkout; the non-zero exit below still makes the drift fail.
     console.log(
       JSON.stringify(manifest ? payload : { root, ...payload }, null, 2),
     );
+    if (sha256 !== AFTER_PRODUCT_TREE_SHA256) {
+      assertProductTree(root);
+    }
   } catch (error) {
     console.error(
       `evidence/plan-905/provenance.mjs: ${
