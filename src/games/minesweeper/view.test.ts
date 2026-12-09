@@ -2347,6 +2347,9 @@ describe('minesweeper daily settlement', () => {
     expect(entries[0]?.card.result).toBe('won');
   });
 
+  // Settles two daily wins plus a difficulty switch in one case; Issue #916
+  // measured it above the 5s default while the host was busy, so it gets an
+  // explicit budget instead of relying on the default.
   it('keeps the same daily date when a difficulty switch settles a new board', async () => {
     const { services } = createServices();
     const root = await mount(
@@ -2367,7 +2370,7 @@ describe('minesweeper daily settlement', () => {
 
     expect(dailyRaw(services)).toBe(firstRaw);
     expect(createDailyRecords(services.storage).list()).toHaveLength(1);
-  });
+  }, 30_000);
 
   it('never writes daily history for a round without a daily start', async () => {
     const { services } = createServices();
