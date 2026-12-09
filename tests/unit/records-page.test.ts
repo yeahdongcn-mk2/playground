@@ -693,6 +693,21 @@ describe('records page lazy styles', () => {
       /\.records-page__actions \{[^}]*\}/.exec(css)?.[0] ?? '';
     expect(actionsRule).toContain('align-items: center');
     expect(actionsRule).toContain('width: 100%');
+    // The three feedback nodes share one rule: a full-width item in the desktop
+    // row + wrap layout and a stretched column item in the narrow column
+    // layout. `flex-basis: 100%` would size the cross axis (height) on the
+    // narrow layout and push the feedback into a second flex column (#915).
+    const exportFeedbackRule =
+      /\.records-page__export-reason,\s*\.records-page__export-status,\s*\.records-page__export-alert \{[^}]*\}/.exec(
+        css,
+      )?.[0] ?? '';
+    expect(exportFeedbackRule).toContain('flex: 0 0 auto');
+    expect(exportFeedbackRule).toContain('width: 100%');
+    expect(exportFeedbackRule).toContain('margin: 0');
+    expect(exportFeedbackRule).toContain('min-width: 0');
+    expect(exportFeedbackRule).toContain('overflow-wrap: anywhere');
+    expect(exportFeedbackRule).not.toContain('flex-basis: 100%');
+    expect(css).not.toContain('flex-basis: 100%');
     expect(css).toMatch(
       /\.records-page__export-status:empty,\s*\.records-page__export-alert:empty \{\s*display: none;/,
     );
