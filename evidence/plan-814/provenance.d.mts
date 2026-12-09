@@ -1,6 +1,6 @@
 export interface ProductTreeDigest {
-  sha256: string;
-  files: string[];
+  readonly sha256: string;
+  readonly files: Readonly<Record<string, string>>;
 }
 
 export const PRODUCT_TREE_ROOTS: readonly string[];
@@ -15,4 +15,6 @@ export function assertProductTree(
   expected: string,
   label: string,
 ): string;
-export function assertRecordedAfterCommit(value: string | null): string;
+export function assertRecordedAfterCommit(
+  value: string | null | undefined,
+): string;
