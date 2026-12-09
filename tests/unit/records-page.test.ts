@@ -7,10 +7,15 @@ import {
   RECORDS_PAGE_TITLE,
   renderRecordsPage,
   type RecordsHistory,
+  type RecordsSaveImporter,
   type RenderedRecordsPage,
 } from '../../src/app/records-page';
 import { downloadSaveFile } from '../../src/app/save-export';
 import { saveExportFailureMessage } from '../../src/app/save-export-messages';
+import type {
+  SaveImportFile,
+  SaveImportResult,
+} from '../../src/app/save-import';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { ReportCard } from '../../src/share/report-card';
 import {
@@ -19,14 +24,18 @@ import {
 } from '../../src/share/report-history';
 import { encodeReportLink, reportHref } from '../../src/share/report-link';
 import {
+  SAVE_FILE_APP,
+  SAVE_FILE_FORMAT,
   SAVE_FILE_MAX_BYTES,
   SAVE_FILE_MAX_KEYS,
+  SAVE_FILE_VERSION,
   type SaveFileStorage,
 } from '../../src/share/save-file';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, '..', '..');
 const NAMESPACE = 'test:v1';
+const PLAYGROUND = 'playground:v1:';
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
 
 class MemoryStore implements KeyValueStore {
@@ -169,6 +178,7 @@ function mount(page: RenderedRecordsPage): HTMLElement {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
 
@@ -802,6 +812,702 @@ describe('renderRecordsPage save export', () => {
   });
 });
 
+describe('renderRecordsPage save import', () => {
+  /** One real save document, using the #902/#937 contract field names. */
+  function saveText(keys: Readonly<Record<string, unknown>>): string {
+    return JSON.stringify({
+      format: SAVE_FILE_FORMAT,
+      version: SAVE_FILE_VERSION,
+      app: SAVE_FILE_APP,
+      exportedAt: NOW,
+      keys,
+    });
+  }
+
+  /** A `File`-shaped seam for jsdom; `size` matches the UTF-8 byte length. */
+  function testFile(text: string): SaveImportFile {
+    return {
+      size: new TextEncoder().encode(text).length,
+      text: () => Promise.resolve(text),
+    };
+  }
+
+  /** Deliver one file through the hidden input and its `change` event. */
+  function selectFile(input: HTMLInputElement, file: SaveImportFile): void {
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [file],
+    });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function importInput(page: HTMLElement): HTMLInputElement {
+    const input = page.querySelector<HTMLInputElement>(
+      '[data-testid="save-import-input"]',
+    );
+    if (input === null) {
+      throw new Error('missing save-import-input');
+    }
+    return input;
+  }
+
+  function overlay(): HTMLElement | null {
+    return document.querySelector<HTMLElement>(
+      '[data-testid="save-import-overlay"]',
+    );
+  }
+
+  async function waitForOverlay(): Promise<HTMLElement> {
+    await vi.waitFor(() => {
+      expect(overlay()).not.toBeNull();
+    });
+    const element = overlay();
+    if (element === null) {
+      throw new Error('the confirmation layer never appeared');
+    }
+    return element;
+  }
+
+  async function waitForImportAlert(text: string): Promise<string> {
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector('[data-testid="save-import-alert"]')?.textContent,
+      ).toBe(text);
+    });
+    return text;
+  }
+
+  it('renders the import button and hidden file input in both states', () => {
+    const store = new SaveStore();
+    const empty = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    const emptyButton = empty.querySelector<HTMLButtonElement>(
+      '[data-testid="save-import"]',
+    );
+    const emptyInput = importInput(empty);
+    expect(emptyButton).not.toBeNull();
+    expect(emptyButton?.tagName).toBe('BUTTON');
+    expect(emptyButton?.textContent).toBe('导入存档');
+    expect(emptyButton?.disabled).toBe(false);
+    expect(emptyButton?.getAttribute('aria-describedby')).toBeNull();
+    expect(emptyInput.type).toBe('file');
+    expect(emptyInput.getAttribute('accept')).toBe('.json,application/json');
+    expect(emptyInput.hasAttribute('hidden')).toBe(true);
+    const emptyActions = empty.querySelector('.records-page__actions');
+    expect(emptyActions?.contains(emptyButton ?? null)).toBe(true);
+    expect(emptyActions?.contains(emptyInput)).toBe(true);
+    expect(emptyActions?.querySelector('[data-testid="save-export"]')).not.toBeNull();
+
+    document.body.innerHTML = '';
+    const list = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: store,
+      }),
+    );
+    const listButton = list.querySelector<HTMLButtonElement>(
+      '[data-testid="save-import"]',
+    );
+    const listInput = importInput(list);
+    expect(listButton).not.toBeNull();
+    expect(listButton?.tagName).toBe('BUTTON');
+    expect(listButton?.textContent).toBe('导入存档');
+    expect(listButton?.disabled).toBe(false);
+    expect(listInput.getAttribute('accept')).toBe('.json,application/json');
+    expect(listInput.hasAttribute('hidden')).toBe(true);
+    // Same action area as export, clear and home.
+    const listActions = list.querySelector('.records-page__actions');
+    expect(listActions?.contains(listButton ?? null)).toBe(true);
+    expect(listActions?.contains(listInput)).toBe(true);
+    expect(listActions?.querySelector('[data-testid="save-export"]')).not.toBeNull();
+    expect(listActions?.querySelector('[data-testid="records-clear"]')).not.toBeNull();
+    expect(listActions?.querySelector('[data-testid="records-home"]')).not.toBeNull();
+  });
+
+  it('opens the file picker from the import button click', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const input = importInput(page);
+    const click = vi.spyOn(input, 'click');
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="save-import"]')
+      ?.click();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open the picker when storage disables the import button', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: null,
+      }),
+    );
+    const input = importInput(page);
+    const click = vi.spyOn(input, 'click');
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="save-import"]')
+      ?.click();
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it('disables import and explains why when storage is unavailable', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: null,
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-import"]',
+    );
+    expect(button?.disabled).toBe(true);
+    expect(button?.getAttribute('aria-describedby')).toBe(
+      'records-import-reason',
+    );
+    const reason = page.querySelector<HTMLElement>('#records-import-reason');
+    expect(reason?.textContent).toBe('浏览器本地存储不可用，无法导入存档。');
+    expect(page.querySelector('[data-testid="save-import-reason"]')).toBe(reason);
+    // The export button keeps its own probe reason; import did not overwrite it.
+    expect(
+      page.querySelector<HTMLElement>('#records-export-reason')?.textContent,
+    ).toBe('浏览器本地存储不可用，无法导出存档。');
+  });
+
+  it('disables import and explains an unreadable storage', () => {
+    const throwing: SaveFileStorage = {
+      get length(): number {
+        throw new Error('storage is blocked');
+      },
+      key(): string | null {
+        throw new Error('storage is blocked');
+      },
+      getItem(): string | null {
+        throw new Error('storage is blocked');
+      },
+      setItem(): void {
+        throw new Error('storage is blocked');
+      },
+      removeItem(): void {
+        throw new Error('storage is blocked');
+      },
+    };
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: throwing,
+      }),
+    );
+    expect(
+      page.querySelector<HTMLButtonElement>('[data-testid="save-import"]')
+        ?.disabled,
+    ).toBe(true);
+    expect(
+      page.querySelector<HTMLElement>('#records-import-reason')?.textContent,
+    ).toBe('无法读取浏览器本地存储，无法导入存档。');
+  });
+
+  it('passes the file, probed storage, document and clock to the import seam', async () => {
+    const store = new SaveStore();
+    const importNow = () => 4_242;
+    const importSave = vi.fn<RecordsSaveImporter>(async () => ({
+      ok: true,
+      keyCount: 2,
+      removed: 0,
+      importedAt: 4_242,
+    }));
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+        importSave,
+        importNow,
+      }),
+    );
+    const file = testFile('{"format":"playground-arcade-save"}');
+    selectFile(importInput(page), file);
+
+    await vi.waitFor(() => {
+      expect(importSave).toHaveBeenCalledTimes(1);
+    });
+    const call = importSave.mock.calls[0];
+    expect(call?.[0]).toBe(file);
+    expect(call?.[1].storage).toBe(store);
+    expect(call?.[1].document).toBe(document);
+    expect(call?.[1].now).toBe(importNow);
+    // The injected seam replaces the browser half, so no layer is created.
+    expect(overlay()).toBeNull();
+    expect(
+      page.querySelector('[data-testid="save-import-status"]')?.textContent,
+    ).toBe('已导入 2 个键');
+  });
+
+  it('replaces the whole save and shows the imported records after confirm', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '1');
+    store.setItem('settings:theme', 'dark');
+    const history = new ReportHistory(new StorageService(store), () => NOW);
+    const page = mount(
+      renderRecordsPage({ document, history, saveStorage: store }),
+    );
+    expect(rows(page)).toHaveLength(0);
+    const before = store.snapshot();
+
+    const importedHistory = JSON.stringify({
+      version: 1,
+      entries: [entry(NOW + 1_000, { gameTitle: '导入的战绩' })],
+    });
+    const importedDaily = JSON.stringify({ version: 1, entries: [] });
+    const text = saveText({
+      [`${PLAYGROUND}report.history`]: importedHistory,
+      [`${PLAYGROUND}daily.history`]: importedDaily,
+      [`${PLAYGROUND}snake.highscore`]: '42',
+    });
+    const input = importInput(page);
+    const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+    selectFile(input, testFile(text));
+    const layer = await waitForOverlay();
+
+    const dialog = layer.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain(
+      '将用存档里的 3 个键整份覆盖本机数据。',
+    );
+    expect(document.activeElement).toBe(
+      layer.querySelector('[data-testid="save-import-cancel"]'),
+    );
+
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 3 个键');
+    });
+
+    // The imported report history rendered through the same history seam.
+    const visible = rows(page);
+    expect(visible).toHaveLength(1);
+    expect(visible[0]?.textContent).toContain('导入的战绩');
+    expect(visible[0]?.getAttribute('href')).toMatch(
+      /^#\/report\/snake\/[A-Za-z0-9_-]+$/,
+    );
+
+    // A whole replacement: the old high score was removed and only the three
+    // imported `playground:v1:` keys remain; a non-namespaced key is untouched.
+    expect(store.getItem(`${PLAYGROUND}snake.highscore`)).toBe('42');
+    expect(store.getItem(`${PLAYGROUND}daily.history`)).toBe(importedDaily);
+    expect(store.getItem(`${PLAYGROUND}report.history`)).toBe(importedHistory);
+    expect(store.getItem('settings:theme')).toBe('dark');
+    const prefixed = [...store.values.keys()]
+      .filter((key) => key.startsWith(PLAYGROUND))
+      .sort();
+    expect(prefixed).toEqual(
+      [
+        `${PLAYGROUND}daily.history`,
+        `${PLAYGROUND}report.history`,
+        `${PLAYGROUND}snake.highscore`,
+      ].sort(),
+    );
+    expect(store.values.size).toBe(4);
+    expect(before).not.toEqual(store.snapshot());
+    // The input is reset so the same file can be selected again.
+    expect(input.value).toBe('');
+    expect(valueSetter).toHaveBeenCalledWith('');
+  });
+
+  it('keeps one confirmation layer when a repaint happens while pending', async () => {
+    const store = new SaveStore();
+    const history = new FakeHistory([entry(NOW, { gameTitle: '原有战绩' })]);
+    const page = mount(
+      renderRecordsPage({ document, history, saveStorage: store }),
+    );
+    expect(rows(page)).toHaveLength(1);
+
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '7' })),
+    );
+    const layer = await waitForOverlay();
+    expect(layer.textContent).toContain(
+      '将用存档里的 1 个键整份覆盖本机数据。',
+    );
+
+    // Repaint the body behind the open confirmation: the in-flight guard is
+    // page-scoped, so it must survive the rebind instead of opening a second
+    // confirmation layer over the first.
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+      ?.click();
+    expect(rows(page)).toHaveLength(0);
+
+    selectFile(
+      importInput(page),
+      testFile(
+        saveText({
+          [`${PLAYGROUND}snake.highscore`]: '7',
+          [`${PLAYGROUND}daily.history`]: JSON.stringify({
+            version: 1,
+            entries: [],
+          }),
+        }),
+      ),
+    );
+    await Promise.resolve();
+
+    const dialogs = document.querySelectorAll('[role="alertdialog"]');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]?.textContent).toContain(
+      '将用存档里的 1 个键整份覆盖本机数据。',
+    );
+
+    // Settle the still-open first flow so its document listener is removed.
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+    });
+  });
+
+  it('defaults the confirmation focus to cancel', async () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '7' })),
+    );
+    const layer = await waitForOverlay();
+
+    const cancel = layer.querySelector('[data-testid="save-import-cancel"]');
+    const confirm = layer.querySelector('[data-testid="save-import-confirm"]');
+    expect(cancel?.tagName).toBe('BUTTON');
+    expect(confirm?.tagName).toBe('BUTTON');
+    expect(cancel?.textContent).toBe('取消');
+    expect(confirm?.textContent).toBe('确认导入');
+    expect(document.activeElement).toBe(cancel);
+  });
+
+  it('leaves storage byte-identical when the confirmation is cancelled', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    store.setItem('settings:theme', 'dark');
+    const history = new ReportHistory(new StorageService(store), () => NOW);
+    history.append(card({ gameTitle: '原有战绩' }), NOW);
+    const before = store.snapshot();
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({ document, history, saveStorage: store }),
+    );
+    const input = importInput(page);
+    const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+    selectFile(
+      input,
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const layer = await waitForOverlay();
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-cancel"]')
+      ?.click();
+
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
+    });
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+    expect(rows(page)).toHaveLength(1);
+    expect(rows(page)[0]?.textContent).toContain('原有战绩');
+    expect(
+      page.querySelector('[data-testid="save-import-alert"]')?.textContent,
+    ).toBe('');
+    expect(input.value).toBe('');
+    expect(valueSetter).toHaveBeenCalledWith('');
+  });
+
+  it('leaves storage byte-identical when Escape cancels the confirmation', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}report.history`, 'not-json');
+    const before = store.snapshot();
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    await waitForOverlay();
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
+    });
+    expect(
+      page.querySelector('[data-testid="save-import-alert"]')?.textContent,
+    ).toBe('');
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('shows the specific reason for invalid JSON and changes no key', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    const before = store.snapshot();
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    selectFile(importInput(page), testFile('{'));
+
+    await waitForImportAlert('存档文件不是有效的 JSON，无法解析，请重新选择。');
+    expect(overlay()).toBeNull();
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+    expect(
+      page.querySelector('[data-testid="save-import-status"]')?.textContent,
+    ).toBe('');
+  });
+
+  it('rejects a key outside the save namespace with its specific reason', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    const before = store.snapshot();
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ 'other:key': 'x' })),
+    );
+
+    await waitForImportAlert(
+      '存档文件包含本应用之外的键（必须以 "playground:v1:" 开头），无法导入。',
+    );
+    expect(overlay()).toBeNull();
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('rejects a non-string value with its specific reason', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    const before = store.snapshot();
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: 42 })),
+    );
+
+    await waitForImportAlert(
+      '存档文件的每个键值都必须是字符串，文件中有值类型不正确。',
+    );
+    expect(overlay()).toBeNull();
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('rejects a file over 512 KiB without reading it', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.highscore`, '9');
+    const before = store.snapshot();
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    const text = vi.fn(() => Promise.resolve('{}'));
+    selectFile(importInput(page), { size: SAVE_FILE_MAX_BYTES + 1, text });
+
+    await waitForImportAlert(
+      '存档文件超过 524288 字节（512 KiB），无法导入。',
+    );
+    // The size guard runs before any read, so a huge file is never text()'d.
+    expect(text).not.toHaveBeenCalled();
+    expect(overlay()).toBeNull();
+    expect(store.snapshot()).toEqual(before);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('does not overwrite the export feedback on an import failure', async () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+        exportSave: () => ({
+          ok: true,
+          filename: 'playground-arcade-save-20261205-120000.json',
+          keyCount: 2,
+          exportedAt: NOW,
+        }),
+      }),
+    );
+    page.querySelector<HTMLButtonElement>('[data-testid="save-export"]')?.click();
+    expect(
+      page.querySelector('[data-testid="save-export-status"]')?.textContent,
+    ).toBe('已导出 2 个键');
+
+    selectFile(importInput(page), testFile('{'));
+    await waitForImportAlert('存档文件不是有效的 JSON，无法解析，请重新选择。');
+
+    // Import owns its own alert; the export status is not cleared or overwritten.
+    expect(
+      page.querySelector('[data-testid="save-export-status"]')?.textContent,
+    ).toBe('已导出 2 个键');
+    expect(
+      page.querySelector('[data-testid="save-export-alert"]')?.textContent,
+    ).toBe('');
+  });
+
+  it('contains a throwing import seam and shows the import alert', async () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+        importSave: async () => {
+          throw new Error('unexpected import failure');
+        },
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+
+    await waitForImportAlert('导入存档时发生意外错误，请重试。');
+    expect(
+      page.querySelector('[data-testid="save-import-status"]')?.textContent,
+    ).toBe('');
+  });
+
+  it('contains a malformed import seam result and shows the import alert', async () => {
+    const store = new SaveStore();
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+        // A seam is injectable; at runtime it may hand back an outcome that
+        // breaks the discriminated union. The page must not paint `undefined`.
+        importSave: async () => ({}) as unknown as SaveImportResult,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+
+    await waitForImportAlert('导入存档失败，请重试。');
+    expect(
+      page.querySelector('[data-testid="save-import-status"]')?.textContent,
+    ).toBe('');
+    expect(store.writes).toEqual([]);
+  });
+
+  it('never calls fetch, XHR or WebSocket while importing', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        calls.push('fetch');
+        return Promise.reject(new Error('network blocked'));
+      }),
+    );
+    vi.spyOn(XMLHttpRequest.prototype, 'open').mockImplementation(() => {
+      calls.push('xhr');
+    });
+    vi.stubGlobal(
+      'WebSocket',
+      class LockedWebSocket {
+        constructor() {
+          calls.push('websocket');
+        }
+      },
+    );
+
+    const store = new SaveStore();
+    const history = new ReportHistory(new StorageService(store), () => NOW);
+    const page = mount(
+      renderRecordsPage({ document, history, saveStorage: store }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+    const layer = await waitForOverlay();
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 1 个键');
+    });
+
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('records page lazy styles', () => {
   it('imports its own stylesheet with list, empty, action and narrow rules', () => {
     const source = repositoryFile('src/app/records-page.ts');
@@ -813,6 +1519,10 @@ describe('records page lazy styles', () => {
     expect(css).toContain('.records-page__actions');
     expect(css).toContain('.records-page__export-status');
     expect(css).toContain('.records-page__export-alert');
+    expect(css).toContain('.records-page__import-status');
+    expect(css).toContain('.records-page__import-alert');
+    expect(css).toContain('.records-page__import-reason');
+    expect(css).toContain('.records-page__import-input');
     expect(css).toContain('min-height: 44px');
     expect(css).toContain('.records-page__actions .button:disabled');
     const actionsRule =
@@ -839,5 +1549,31 @@ describe('records page lazy styles', () => {
     );
     expect(css).toMatch(/@media \(max-width: 560px\)/);
     expect(css).toContain('grid-template-columns: minmax(0, 1fr)');
+
+    // The import confirmation layer is created in `document.body`, outside
+    // `.records-page`, so its global classes are styled here. The overlay must
+    // cover the viewport above the sticky header, and both confirmation
+    // actions keep the 44px touch target with an internal scroll fallback.
+    expect(css).toContain('.save-import-overlay');
+    expect(css).toContain('.save-import-dialog');
+    expect(css).toContain('.save-import-actions');
+    expect(css).toContain('.save-import-cancel');
+    expect(css).toContain('.save-import-confirm');
+    const overlayRule =
+      /\.save-import-overlay \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(overlayRule).toContain('position: fixed');
+    expect(overlayRule).toContain('inset: 0');
+    expect(overlayRule).toContain('z-index: 200');
+    expect(overlayRule).toContain('place-items: center');
+    const dialogRule = /\.save-import-dialog \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(dialogRule).toContain('max-height: calc(100vh - 24px)');
+    expect(dialogRule).toContain('overflow-y: auto');
+    expect(dialogRule).toContain('width: min(100%, 460px)');
+    const confirmActionsRule =
+      /\.save-import-actions \.button,\s*\.save-import-cancel,\s*\.save-import-confirm \{[^}]*\}/.exec(
+        css,
+      )?.[0] ?? '';
+    expect(confirmActionsRule).toContain('min-height: 44px');
+    expect(confirmActionsRule).toContain('flex: 1 1 128px');
   });
 });

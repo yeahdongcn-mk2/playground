@@ -263,6 +263,45 @@ a.records-page__entry:hover {
   display: none;
 }
 
+/* The import regions are siblings of the export regions, never replacements:
+   each action owns its own live region so one outcome cannot overwrite the
+   other. They share the export rule's full-width row contract. */
+.records-page__import-reason,
+.records-page__import-status,
+.records-page__import-alert {
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.records-page__import-reason {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.records-page__import-status {
+  color: var(--cyan-bright);
+  font-size: 0.86rem;
+}
+
+.records-page__import-alert {
+  color: var(--danger, #f87171);
+  font-size: 0.86rem;
+}
+
+.records-page__import-status:empty,
+.records-page__import-alert:empty {
+  display: none;
+}
+
+/* The hidden file input only exists to open the browser picker; it must never
+   occupy a row in the action area. */
+.records-page__import-input {
+  display: none;
+}
+
 @media (max-width: 560px) {
   .records-page__entry {
     grid-template-columns: minmax(0, 1fr);
@@ -284,5 +323,95 @@ a.records-page__entry:hover {
 
   .records-page__time {
     font-size: 0.76rem;
+  }
+}
+
+/* ---------- save import confirmation layer ---------- */
+
+/*
+ * The layer is created by `src/app/save-import.ts` and appended to
+ * `document.body`, so these classes are global rather than nested under
+ * `.records-page`. The overlay sits above the sticky header (z-index 20) and
+ * the skip link (100); the dialog scrolls internally so both confirmation
+ * actions stay fully visible on 320x640 without a horizontal scrollbar.
+ */
+.save-import-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: clamp(12px, 3vw, 24px);
+  background: rgba(4, 7, 14, 0.78);
+  backdrop-filter: blur(6px);
+}
+
+.save-import-dialog {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 460px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+}
+
+.save-import-dialog h2,
+.save-import-dialog p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.save-import-dialog h2 {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+.save-import-message {
+  color: var(--text);
+}
+
+.save-import-warning {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.save-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.save-import-actions .button,
+.save-import-cancel,
+.save-import-confirm {
+  flex: 1 1 128px;
+  min-width: 0;
+  max-width: 100%;
+  /* Touch target: both confirmation actions must stay >=44px tall. */
+  min-height: 44px;
+}
+
+@media (max-width: 560px) {
+  .save-import-overlay {
+    align-items: start;
+  }
+
+  .save-import-dialog {
+    width: 100%;
+  }
+
+  .save-import-actions .button {
+    flex: 1 1 100%;
   }
 }
