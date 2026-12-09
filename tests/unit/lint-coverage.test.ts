@@ -12,6 +12,16 @@ const BOUNDARY_CHECK = 'node scripts/check-boundaries.mjs';
 const EVIDENCE_DIR = join(ROOT, 'evidence');
 /** Prefix of the throwaway `.mjs` files the two evidence tests create. */
 const EVIDENCE_FIXTURE_PREFIX = 'lint-coverage-';
+/**
+ * Timeouts for the tests that run a real oxlint scan of every configured target.
+ *
+ * A full scan reads src, tests, scripts, server and evidence; Issue #910
+ * measured one of them above the 5s default while the host was busy. The spawn
+ * timeout stays below the per-test budget, so a genuinely hung oxlint process
+ * names the failing command instead of surfacing as an opaque "Test timed out".
+ */
+const OXLINT_SPAWN_TIMEOUT_MS = 60_000;
+const OXLINT_CASE_TIMEOUT_MS = 90_000;
 
 interface PackageJson {
   scripts?: Record<string, string>;
@@ -42,6 +52,7 @@ function runOxlintOnRealTargets(): { status: number | null; output: string } {
   const result = spawnSync(process.execPath, [OXLINT_BIN, ...oxlintArgs()], {
     cwd: ROOT,
     encoding: 'utf8',
+    timeout: OXLINT_SPAWN_TIMEOUT_MS,
   });
   const output = `${result.stdout}${result.stderr}`;
 
@@ -117,7 +128,7 @@ describe('lint coverage contract', () => {
     } finally {
       rmSync(fixture, { force: true });
     }
-  });
+  }, OXLINT_CASE_TIMEOUT_MS);
 
   it('fails and names an evidence capture script that does not parse', () => {
     const fixture = join(EVIDENCE_DIR, `lint-coverage-syntax-${process.pid}.mjs`);
@@ -130,12 +141,13 @@ describe('lint coverage contract', () => {
     } finally {
       rmSync(fixture, { force: true });
     }
-  });
+  }, OXLINT_CASE_TIMEOUT_MS);
 
   it('reports no warnings or errors for src, tests, scripts, server and evidence', () => {
     const result = spawnSync(process.execPath, [OXLINT_BIN, '--format=json', ...oxlintArgs()], {
       cwd: ROOT,
       encoding: 'utf8',
+      timeout: OXLINT_SPAWN_TIMEOUT_MS,
     });
     const output = `${result.stdout}${result.stderr}`;
 
@@ -143,5 +155,5 @@ describe('lint coverage contract', () => {
     expect(result.status, output).toBe(0);
     const report = JSON.parse(result.stdout) as { diagnostics?: unknown[] };
     expect(report.diagnostics, output).toEqual([]);
-  });
+  }, OXLINT_CASE_TIMEOUT_MS);
 });
