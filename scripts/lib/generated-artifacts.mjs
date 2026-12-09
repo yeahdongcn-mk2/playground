@@ -217,11 +217,16 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       id: 'e2e-test-counts',
       kind: 'e2e-counts',
       commit: 'with-change',
-      paths: ['README.md', 'docs/framework.md', 'tests/unit/e2e-doc-counts.test.ts'],
+      paths: [
+        'README.md',
+        'docs/framework.md',
+        'tests/unit/e2e-doc-counts.test.ts',
+        'tests/unit/browser-coverage-docs.test.ts',
+      ],
       triggers: ['tests/e2e/', 'playwright.config.ts'],
       updateCommands: ['npx playwright test --list'],
       verifyScripts: ['test:unit'],
-      note: '改 e2e 用例或 Playwright 项目后，必须同一次改动内同步 README 与 docs/framework.md 的 e2e 计数行以及 EXPECTED_E2E_COUNTS。',
+      note: '改 e2e 用例或 Playwright 项目后，必须同一次改动内同步 README.md、docs/framework.md 的 e2e 计数行、EXPECTED_E2E_COUNTS，以及 tests/unit/browser-coverage-docs.test.ts 的 WebKit spec 清单与计数。',
     },
     {
       id: 'budget-docs',

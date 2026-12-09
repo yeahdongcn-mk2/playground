@@ -24,7 +24,7 @@
 
 - 生成产物清单以 `scripts/lib/generated-artifacts.mjs` 为唯一来源：哪些文件是生成产物、哪类改动会波及它、用哪条命令同步与校验，都只查这个模块，不要在文档或脚本里另抄一份清单。
 - 拆解与开工前运行 `npm run plan:check-scope .plan/tasks.json` 自检；计划文件缺失或校验失败时先补齐计划与 `scope`，不要带着不合格的拆解开工。
-- 命中 `commit=with-change` 产物触发前缀的任务，必须在自己或 `depends_on` 传递闭包内的收尾任务（即依赖该任务的任务）的 `scope` 里覆盖该产物的全部 `paths`：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
+- 命中 `commit=with-change` 产物触发前缀的任务，必须在自己或 `depends_on` 传递闭包内的收尾任务（即依赖该任务的任务）的 `scope` 里覆盖该产物的全部 `paths`：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
 - `commit=never` 的单测计数（`README.md` / `docs/framework.md` / `docs/snake-design.md` / `docs/score-baseline.json` 的计数片段）属于「CI 生成、PR 不提交」：由 CI 的 Generate doc test counts 生成，合并后由 doc-counts-sync 提交；因此 `docs/snake-design.md` 的计数行属于明确豁免。
 
 ## 根因
