@@ -14,6 +14,7 @@
  * PNG to the browser's download path without reading any view state either.
  */
 
+import { downloadBlob } from '../../share/download-blob';
 import type { ZhenShaEvent, ZhenShaEventType, ZhenShaSnapshot } from './engine';
 
 /** Design width of the exported battle seal (3:4 portrait). */
@@ -334,33 +335,18 @@ export async function exportSettlementPng(
 }
 
 /**
- * Export the settlement and trigger a browser download through a synthetic
- * `<a download>`. The temporary object URL is released on the next macrotask,
- * after Firefox/WebKit have had a chance to read the blob; scheduling that
- * release in `finally` still means a failed click leaves nothing behind and
- * the URL is released exactly once.
+ * Export the settlement and trigger a browser download through the shared
+ * {@link downloadBlob} helper. The helper owns the hidden `<a download>`, the
+ * best-effort removal and the next-macrotask object-URL release that
+ * Firefox/WebKit need after the synthetic click returns. A throwing click is
+ * rethrown unchanged so the view can keep its own failure wording.
  */
 export async function downloadSettlementPng(
   settlement: ZhenShaSettlement,
   options: SettlementDownloadOptions,
 ): Promise<void> {
   const blob = await exportSettlementPng(settlement, options);
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  try {
-    anchor.href = url;
-    anchor.download = settlementPngFilename(options.timestamp);
-    anchor.style.display = 'none';
-    document.body.append(anchor);
-    anchor.click();
-  } finally {
-    anchor.remove();
-    // Defer until the current task ends: Firefox and WebKit may begin reading
-    // the blob only after the synthetic click returns, so revoking inline can
-    // cancel the download or leave an empty file. `finally` keeps the release
-    // scheduled when `click()` throws, so the URL is never leaked.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
+  downloadBlob(blob, settlementPngFilename(options.timestamp));
 }
 
 function drawPaper(context: CanvasRenderingContext2D): void {
