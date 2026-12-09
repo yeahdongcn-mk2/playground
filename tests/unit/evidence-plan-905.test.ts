@@ -25,11 +25,17 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 /** Product commit before the #903 export and #904 import entries landed. */
 const BASELINE_COMMIT = '430469a064c8e35e8da8d4774897531cb3bbeee8';
 const BASELINE_SHORT = '430469a0';
-/** Product HEAD the After screenshots serve. */
+/** Product commit the After screenshots serve. */
 const AFTER_COMMIT = '1607a6b7359be575ca92d3f74ac52138bd096bbe';
 const AFTER_SHORT = '1607a6b7';
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-905/capture.mjs';
+const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
+const REPRO_COMMAND = `${CAPTURE_COMMAND} ${AFTER_COMMIT_FLAG}`;
+const AFTER_COMMIT_MARKER = '.plan/plan-905-after-commit';
+/** A command that would write the current HEAD into the After commit marker. */
+const HEAD_MARKER_COMMAND =
+  /git\s+rev-parse\s+HEAD\s*>\s*\S*plan-905-after-commit/;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
 const PHASES = ['before', 'after'] as const;
@@ -331,6 +337,17 @@ function localLinks(text: string): string[] {
   return targets;
 }
 
+/** Extract the fenced shell block that contains the reproduction command. */
+function reproductionBlock(text: string): string {
+  for (const match of text.matchAll(/```sh\n([\s\S]*?)```/g)) {
+    const block = match[1] ?? '';
+    if (block.includes('capture.mjs')) {
+      return block;
+    }
+  }
+  return '';
+}
+
 let cachedReadme: string | null = null;
 let cachedScript: string | null = null;
 let cachedReport: CaptureReport | null = null;
@@ -409,6 +426,47 @@ describe('evidence/plan-905', () => {
     // Two phase captures, each served from its own build/preview port.
     expect(script(), 'capture.mjs 缺少 before 预览源').toContain('BEFORE_ORIGIN');
     expect(script(), 'capture.mjs 缺少 after 预览源').toContain('AFTER_ORIGIN');
+  });
+
+  it('documents a reproducible capture with the pinned After commit', () => {
+    const block = reproductionBlock(readme());
+    expect(block, 'README 缺少带采集命令的 sh 代码块').not.toBe('');
+    expect(block, 'README 复现命令必须显式带上 --after-commit').toContain(
+      REPRO_COMMAND,
+    );
+    const archiveIndex = block.indexOf('git archive 430469a0');
+    expect(
+      archiveIndex,
+      'README 复现块缺少 baseline 展开步骤',
+    ).toBeGreaterThanOrEqual(0);
+    expect(archiveIndex, 'baseline 展开必须早于采集命令').toBeLessThan(
+      block.indexOf(CAPTURE_COMMAND),
+    );
+    expect(block).toContain('npm run deps:worktree');
+    expect(
+      block,
+      '复现块不能把 git HEAD 写进 After 产品提交文件',
+    ).not.toMatch(HEAD_MARKER_COMMAND);
+    expect(readme(), 'README 必须说明 captureCommand 只是基础入口').toContain(
+      'captureCommand',
+    );
+    expect(readme(), 'README 必须说明复现时要追加 --after-commit').toContain(
+      '追加 `--after-commit',
+    );
+    expect(readme(), 'README 必须说明 marker 的固定提交回退方式').toContain(
+      AFTER_COMMIT_MARKER,
+    );
+    expect(
+      script(),
+      'capture.mjs 使用说明必须显式固定 After 产品提交',
+    ).toContain(AFTER_COMMIT_FLAG);
+    expect(
+      script(),
+      'capture.mjs 不能把 git HEAD 写进 After 产品提交文件',
+    ).not.toMatch(HEAD_MARKER_COMMAND);
+    expect(script(), 'capture.mjs 缺少非法 --after-commit 的专用错误').toContain(
+      '--after-commit must be a 40-character lowercase git sha',
+    );
   });
 
   it('records the pinned build, viewport, theme and seed in the report', () => {

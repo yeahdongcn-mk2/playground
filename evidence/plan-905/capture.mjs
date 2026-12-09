@@ -8,8 +8,8 @@
  * (`301de869`) and therefore also older than the #904 import-entry commit: the
  * records page renders its seeded list, clear and home actions, but has no
  * `[data-testid="save-export"]` and no `[data-testid="save-import"]`.
- * After is this worktree's product HEAD, where the same action area renders
- * both entries plus the import button's hidden file input.
+ * After is the pinned product commit `1607a6b7`, where the same action area
+ * renders both entries plus the import button's hidden file input.
  *
  * Both trees are production builds served by `vite preview` and captured in
  * real headless Chromium inside the fixed Playwright container with the same
@@ -28,8 +28,13 @@
  *   mkdir -p .plan/plan-905-before
  *   git archive 430469a0 | tar -x -C .plan/plan-905-before
  *   npm run deps:worktree
- *   git rev-parse HEAD > .plan/plan-905-after-commit
- *   npm run screenshots:container -- evidence/plan-905/capture.mjs
+ *   npm run screenshots:container -- evidence/plan-905/capture.mjs \
+ *     --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
+ *
+ * `--after-commit` pins the After product commit. Without it the script falls
+ * back to `git rev-parse HEAD` on the host or to `.plan/plan-905-after-commit`
+ * in the container, which drifts to the evidence commit when the evidence is
+ * captured from a later checkout.
  *
  * The script also expands the baseline with `git archive` itself when the
  * baseline root is missing and git can see this checkout (host runs); inside
@@ -84,6 +89,7 @@ const DEFAULT_BEFORE_ROOT = '.plan/plan-905-before';
 const AFTER_COMMIT_FILE = '.plan/plan-905-after-commit';
 const BASELINE_COMMIT = '430469a064c8e35e8da8d4774897531cb3bbeee8';
 const BASELINE_SHORT = '430469a0';
+const SHA_40 = /^[0-9a-f]{40}$/;
 const SETTLE_MS = 300;
 const H1_TIMEOUT_MS = 20_000;
 const MIN_TOUCH_PX = 44;
@@ -731,33 +737,38 @@ function assertRecord(record) {
  * the builds and captures start instead of publishing a report without one.
  */
 function afterCommit() {
-  let commit;
   if (AFTER_COMMIT_ARG !== null) {
-    commit = AFTER_COMMIT_ARG;
-  } else {
-    try {
-      commit = execFileSync('git', ['rev-parse', 'HEAD'], {
-        cwd: REPO_ROOT,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-    } catch {
-      // Fall through to the prepared marker (container runs without git).
+    if (!SHA_40.test(AFTER_COMMIT_ARG)) {
+      throw new Error(
+        `--after-commit must be a 40-character lowercase git sha, got ` +
+          `${JSON.stringify(AFTER_COMMIT_ARG)}.`,
+      );
     }
-    if (!/^[0-9a-f]{40}$/.test(commit ?? '')) {
-      try {
-        commit = readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
-      } catch {
-        commit = '';
-      }
-    }
+    return AFTER_COMMIT_ARG;
   }
-  if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit)) {
-    throw new Error(
-      `Cannot resolve a 40-hex After commit for the evidence report. ` +
-        `Run from the product checkout or pass --after-commit <sha>; ` +
-        `the container fallback is ${AFTER_COMMIT_FILE}.`,
-    );
+  let commit = '';
+  try {
+    commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    // Fall through to the prepared marker (container runs without git).
+  }
+  if (!SHA_40.test(commit)) {
+    try {
+      commit = readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
+    } catch {
+      commit = '';
+    }
+    if (!SHA_40.test(commit)) {
+      throw new Error(
+        `Cannot resolve a 40-hex After commit for the evidence report from ` +
+          `${AFTER_COMMIT_FILE}. Run from the product checkout or pass ` +
+          `--after-commit <sha>.`,
+      );
+    }
   }
   return commit;
 }
