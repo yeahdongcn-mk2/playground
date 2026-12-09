@@ -1,0 +1,548 @@
+#!/usr/bin/env node
+/**
+ * Validate a decomposition plan against the generated-artifact registry (#856).
+ *
+ * A `.plan/tasks.json` plan names one issue and 1..6 subtasks. Each subtask
+ * declares the repository paths it touches (`scope`), so this CLI can prove,
+ * before any worker starts, that every `commit: 'with-change'` generated
+ * artifact is either covered by the subtask that invalidates it or by a
+ * finishing sync task that depends on it (transitive `depends_on` closure).
+ *
+ * The registry (`scripts/lib/generated-artifacts.mjs`) stays the single source
+ * of truth: scope entries are normalized with `artifactsAffectedByScope()` and
+ * paths are matched with `scopeCoversPath()`, exactly like the contract tests.
+ * `commit: 'never'` artifacts (the CI-generated unit-test counts, including
+ * `docs/snake-design.md`) only print an informational hint; a pull request
+ * never commits those counts.
+ *
+ * Exit codes: 0 plan passes, 1 a rule is violated, 2 the plan file is missing,
+ * its JSON cannot be parsed or the command line is invalid.
+ */
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import {
+  GeneratedArtifactsError,
+  artifactsAffectedByScope,
+  scopeCoversPath,
+} from './lib/generated-artifacts.mjs';
+
+/** Plan path used when no positional argument is given. */
+export const DEFAULT_PLAN_PATH = '.plan/tasks.json';
+
+/** A decomposition plan has at least this many subtasks. */
+export const MIN_TASKS = 1;
+
+/** A decomposition plan has at most this many subtasks. */
+export const MAX_TASKS = 6;
+
+/** `owner/repo#123`: the source issue a plan was decomposed from. */
+const ISSUE_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
+
+/** Fields every task must fill with a non-empty string. */
+const REQUIRED_TEXT_FIELDS = Object.freeze(['title', 'detail', 'acceptance']);
+
+export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
+
+按 scripts/lib/generated-artifacts.mjs 的生成产物清单校验拆解计划
+（默认 ${DEFAULT_PLAN_PATH}）：
+
+- issue 必须匹配 owner/repo#编号；
+- tasks 为 ${MIN_TASKS}..${MAX_TASKS} 条，id 唯一非空，title/detail/acceptance 非空，
+  depends_on 只引用存在的 id 且无自环、无环；
+- scope 非空，每项是仓库相对文件或目录前缀；
+- 命中 commit=with-change 生成产物的任务，scope 必须覆盖该产物的全部 paths，
+  或由依赖它的收尾同步任务（depends_on 传递闭包）覆盖；
+- commit=never 的单测计数只提示「CI 生成、PR 不提交」。
+
+Options:
+  plan-path     计划文件路径，默认 ${DEFAULT_PLAN_PATH}
+  -h, --help    显示本帮助
+
+Exit codes: 0 通过；1 规则不满足；2 文件缺失、JSON 解析失败或用法错误。`;
+
+/** Base class for the CLI's expected failures. */
+export class PlanScopeError extends Error {
+  /** @param {string} message */
+  constructor(message) {
+    super(message);
+    this.name = 'PlanScopeError';
+  }
+}
+
+/** Invalid command line: unknown option or too many positional arguments. */
+export class PlanScopeUsageError extends PlanScopeError {
+  /** @param {string} message */
+  constructor(message) {
+    super(message);
+    this.name = 'PlanScopeUsageError';
+  }
+}
+
+/** The plan file cannot be read or does not contain valid JSON. */
+export class PlanScopeIoError extends PlanScopeError {
+  /** @param {string} message */
+  constructor(message) {
+    super(message);
+    this.name = 'PlanScopeIoError';
+  }
+}
+
+/**
+ * Describe an arbitrary value inside a diagnostic without throwing on cycles
+ * or symbols.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+function describeValue(value) {
+  if (value === undefined) return 'undefined';
+  if (typeof value === 'symbol') return value.toString();
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+/**
+ * @param {unknown} error
+ * @returns {string}
+ */
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Parse the command line.
+ *
+ * `-h` / `--help` wins even when a plan path is also present. Every other
+ * argument that starts with `-` is an unknown option; at most one positional
+ * plan path is accepted.
+ *
+ * @param {readonly string[]} argv
+ * @returns {{ help: boolean, path: string }}
+ */
+export function parseArgs(argv) {
+  const positionals = [];
+  for (const argument of argv) {
+    if (argument === '-h' || argument === '--help') {
+      return { help: true, path: DEFAULT_PLAN_PATH };
+    }
+    if (argument.startsWith('-')) {
+      throw new PlanScopeUsageError(`未知参数：${argument}`);
+    }
+    positionals.push(argument);
+  }
+  if (positionals.length > 1) {
+    throw new PlanScopeUsageError(
+      `只能指定一个计划文件路径（多余参数：${positionals[1]}）`,
+    );
+  }
+  return { help: false, path: positionals[0] ?? DEFAULT_PLAN_PATH };
+}
+
+/**
+ * Read and parse one plan file.
+ *
+ * A missing/unreadable file and malformed JSON are both exit-code-2 I/O
+ * errors, distinct from a parsed plan that violates a rule.
+ *
+ * @param {string} planPath
+ * @returns {unknown}
+ */
+export function readPlan(planPath) {
+  let text;
+  try {
+    text = readFileSync(planPath, 'utf8');
+  } catch (error) {
+    throw new PlanScopeIoError(`无法读取计划文件 ${planPath}：${errorMessage(error)}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new PlanScopeIoError(`无法解析 JSON（${planPath}）：${errorMessage(error)}`);
+  }
+}
+
+/**
+ * One parsed task the dependency and coverage checks work on. `id` and `scope`
+ * stay `null` when the raw task did not provide a usable value.
+ *
+ * @typedef {object} ValidatedTask
+ * @property {string | null} id
+ * @property {string[]} dependsOn
+ * @property {string[] | null} scope
+ */
+
+/**
+ * Find every dependency cycle in the declared `depends_on` graph, each as a
+ * closed walk (`t1 → t2 → t1`). Cycles are deduplicated by rotating each walk
+ * to its lexicographically smallest id.
+ *
+ * @param {ValidatedTask[]} tasks
+ * @returns {string[][]}
+ */
+function findDependencyCycles(tasks) {
+  const byId = new Map();
+  for (const task of tasks) {
+    if (task.id !== null && !byId.has(task.id)) byId.set(task.id, task);
+  }
+
+  const state = new Map(); // 0 = unvisited, 1 = on the DFS stack, 2 = done
+  const stack = [];
+  const seen = new Set();
+  const cycles = [];
+
+  /** @param {string} id */
+  function visit(id) {
+    const current = byId.get(id);
+    if (current === undefined) return;
+    state.set(id, 1);
+    stack.push(id);
+
+    for (const dependency of current.dependsOn) {
+      if (dependency === id || !byId.has(dependency)) continue;
+      const dependencyState = state.get(dependency) ?? 0;
+      if (dependencyState === 1) {
+        const start = stack.indexOf(dependency);
+        const walk = [...stack.slice(start), dependency];
+        const key = cycleKey(walk);
+        if (!seen.has(key)) {
+          seen.add(key);
+          cycles.push(walk);
+        }
+      } else if (dependencyState === 0) {
+        visit(dependency);
+      }
+    }
+
+    stack.pop();
+    state.set(id, 2);
+  }
+
+  for (const id of byId.keys()) {
+    if ((state.get(id) ?? 0) === 0) visit(id);
+  }
+  return cycles;
+}
+
+/**
+ * Rotate a closed walk to its lexicographically smallest id so one cycle
+ * reported from different DFS entry points compares equal.
+ *
+ * @param {string[]} walk
+ * @returns {string}
+ */
+function cycleKey(walk) {
+  const nodes = walk.slice(0, -1);
+  if (nodes.length === 0) return '';
+  let start = 0;
+  for (let index = 1; index < nodes.length; index += 1) {
+    if (String(nodes[index]) < String(nodes[start])) start = index;
+  }
+  return [...nodes.slice(start), ...nodes.slice(0, start)].join('>');
+}
+
+/**
+ * Format one missing-coverage failure: the task, the artifact, the paths that
+ * are still uncovered, and the commands that would sync/verify the artifact.
+ *
+ * @param {string} taskId
+ * @param {import('./lib/generated-artifacts.mjs').GeneratedArtifact} artifact
+ * @param {string[]} missing
+ * @returns {string}
+ */
+function formatCoverageProblem(taskId, artifact, missing) {
+  return [
+    `任务 ${taskId} 命中生成产物 ${artifact.id}（${artifact.kind}），scope 未覆盖以下路径：`,
+    ...missing.map((path) => `  - ${path}`),
+    `  同步命令：${artifact.updateCommands.join(' && ')}`,
+    `  校验脚本：${artifact.verifyScripts.map((script) => `npm run ${script}`).join(' / ')}`,
+    '  处理：把这些路径加入该任务的 scope，或由依赖该任务的收尾同步任务（depends_on 传递闭包）覆盖。',
+  ].join('\n');
+}
+
+/**
+ * Validate one parsed plan.
+ *
+ * Structural rules (issue, task count, ids, required text, dependencies) are
+ * checked first. Only a structurally valid plan reaches the artifact-coverage
+ * checks, so one typo does not bury the output under derived failures.
+ *
+ * @param {unknown} plan
+ * @returns {{ problems: string[], hints: string[] }}
+ */
+export function validatePlan(plan) {
+  /** @type {string[]} */
+  const problems = [];
+  /** @type {string[]} */
+  const hints = [];
+
+  if (!isPlainObject(plan)) {
+    return { problems: ['计划根节点必须是 JSON 对象'], hints };
+  }
+
+  if (!isNonEmptyString(plan.issue) || !ISSUE_PATTERN.test(plan.issue.trim())) {
+    problems.push(
+      `issue 必须匹配 owner/repo#编号（实际：${describeValue(plan.issue)}）`,
+    );
+  }
+
+  if (!Array.isArray(plan.tasks)) {
+    problems.push('tasks 必须是数组');
+    return { problems, hints };
+  }
+
+  if (plan.tasks.length < MIN_TASKS || plan.tasks.length > MAX_TASKS) {
+    problems.push(
+      `tasks 必须为 ${MIN_TASKS}..${MAX_TASKS} 条（实际：${plan.tasks.length} 条）`,
+    );
+  }
+
+  /** @type {ValidatedTask[]} */
+  const tasks = [];
+  plan.tasks.forEach((rawTask, index) => {
+    const label = `tasks[${index}]`;
+    if (!isPlainObject(rawTask)) {
+      problems.push(`${label} 必须是对象`);
+      return;
+    }
+
+    /** @type {string | null} */
+    let id = null;
+    if (!isNonEmptyString(rawTask.id)) {
+      problems.push(`${label}.id 必须是非空字符串`);
+    } else {
+      id = rawTask.id.trim();
+    }
+
+    for (const field of REQUIRED_TEXT_FIELDS) {
+      if (!isNonEmptyString(rawTask[field])) {
+        problems.push(`${label}.${field} 必须是非空字符串`);
+      }
+    }
+
+    /** @type {string[]} */
+    const dependsOn = [];
+    if (rawTask.depends_on !== undefined) {
+      if (!Array.isArray(rawTask.depends_on)) {
+        problems.push(`${label}.depends_on 必须是 id 数组`);
+      } else {
+        rawTask.depends_on.forEach((dependency, dependencyIndex) => {
+          if (!isNonEmptyString(dependency)) {
+            problems.push(
+              `${label}.depends_on[${dependencyIndex}] 必须是非空字符串`,
+            );
+          } else {
+            dependsOn.push(dependency.trim());
+          }
+        });
+      }
+    }
+
+    /** @type {string[] | null} */
+    let scope = null;
+    if (!Array.isArray(rawTask.scope)) {
+      problems.push(`${label}.scope 必须是字符串数组`);
+    } else if (rawTask.scope.length === 0) {
+      problems.push(`${label}.scope 不能为空`);
+    } else {
+      /** @type {string[]} */
+      const validScope = [];
+      rawTask.scope.forEach((entry, scopeIndex) => {
+        try {
+          // The registry owns the normalization rules: absolute paths, drive
+          // letters, URLs, `..`, wildcards and empty strings all throw here.
+          artifactsAffectedByScope([entry]);
+          validScope.push(/** @type {string} */ (entry));
+        } catch (error) {
+          if (!(error instanceof GeneratedArtifactsError)) throw error;
+          // The registry labels its one-element input `scopeEntries[0]`; drop
+          // that inner index so the message points at this plan's entry only.
+          const detail = errorMessage(error).replace(
+            /^scopeEntries\[\d+\]\s*/,
+            '',
+          );
+          problems.push(`${label}.scope[${scopeIndex}] 非法：${detail}`);
+        }
+      });
+      scope = validScope;
+    }
+
+    tasks.push({ id, dependsOn, scope });
+  });
+
+  const knownIds = new Set();
+  const duplicateIds = new Set();
+  for (const task of tasks) {
+    if (task.id === null) continue;
+    if (knownIds.has(task.id)) duplicateIds.add(task.id);
+    knownIds.add(task.id);
+  }
+  for (const id of duplicateIds) {
+    problems.push(`tasks 里的 id 重复：${id}`);
+  }
+
+  for (const task of tasks) {
+    if (task.id === null) continue;
+    for (const dependency of task.dependsOn) {
+      if (dependency === task.id) {
+        problems.push(`任务 ${task.id} 的 depends_on 不能引用自身（自环）`);
+      } else if (!knownIds.has(dependency)) {
+        problems.push(
+          `任务 ${task.id} 的 depends_on 引用了不存在的 id：${dependency}`,
+        );
+      }
+    }
+  }
+
+  for (const cycle of findDependencyCycles(tasks)) {
+    problems.push(`depends_on 存在依赖环：${cycle.join(' → ')}`);
+  }
+
+  if (problems.length > 0) return { problems, hints };
+
+  /**
+   * @type {ValidatedTask[]}
+   */
+  const validTasks = tasks.filter(
+    (task) => task.id !== null && task.scope !== null,
+  );
+
+  /** @type {Map<string, ValidatedTask[]>} */
+  const dependents = new Map();
+  for (const task of validTasks) {
+    if (task.id === null) continue;
+    for (const dependency of task.dependsOn) {
+      const list = dependents.get(dependency) ?? [];
+      list.push(task);
+      dependents.set(dependency, list);
+    }
+  }
+
+  /**
+   * Every task reachable by following `depends_on` edges in reverse: the tasks
+   * that transitively depend on `taskId`, i.e. the finishing sync tasks that
+   * may own the artifact paths instead.
+   *
+   * @param {string} taskId
+   * @returns {ValidatedTask[]}
+   */
+  function downstreamTasks(taskId) {
+    /** @type {ValidatedTask[]} */
+    const result = [];
+    const visited = new Set([taskId]);
+    const queue = [...(dependents.get(taskId) ?? [])];
+    while (queue.length > 0) {
+      const next = queue.shift();
+      if (next === undefined || next.id === null || visited.has(next.id)) continue;
+      visited.add(next.id);
+      result.push(next);
+      queue.push(...(dependents.get(next.id) ?? []));
+    }
+    return result;
+  }
+
+  for (const task of validTasks) {
+    if (task.id === null || task.scope === null) continue;
+    const affected = artifactsAffectedByScope(task.scope);
+    for (const artifact of affected) {
+      if (artifact.commit === 'never') {
+        hints.push(
+          `提示: 任务 ${task.id} 命中生成产物 ${artifact.id}（${artifact.kind}）：` +
+            '由 CI 生成、PR 不提交，无需 scope 覆盖；docs/snake-design.md 的计数即由此豁免。',
+        );
+        continue;
+      }
+
+      const missing = artifact.paths.filter(
+        (path) => !scopeCoversPath(task.scope, path),
+      );
+      if (missing.length === 0) continue;
+
+      const finishingScopes = downstreamTasks(task.id).map((dependent) =>
+        dependent.scope === null ? [] : dependent.scope,
+      );
+      const uncovered = missing.filter(
+        (path) => !finishingScopes.some((scope) => scopeCoversPath(scope, path)),
+      );
+      if (uncovered.length === 0) continue;
+
+      problems.push(formatCoverageProblem(task.id, artifact, uncovered));
+    }
+  }
+
+  return { problems, hints };
+}
+
+/**
+ * Run the CLI and return its exit code.
+ *
+ * @param {readonly string[]} [argv]
+ * @returns {number}
+ */
+export function main(argv = process.argv.slice(2)) {
+  let options;
+  try {
+    options = parseArgs(argv);
+  } catch (error) {
+    console.error(`error: ${errorMessage(error)}\n\n${USAGE}`);
+    return 2;
+  }
+
+  if (options.help) {
+    console.log(USAGE);
+    return 0;
+  }
+
+  let plan;
+  try {
+    plan = readPlan(options.path);
+  } catch (error) {
+    if (error instanceof PlanScopeIoError) {
+      console.error(`error: ${error.message}`);
+      return 2;
+    }
+    throw error;
+  }
+
+  const { problems, hints } = validatePlan(plan);
+  for (const hint of hints) console.log(hint);
+
+  if (problems.length > 0) {
+    console.error(`FAIL: 发现 ${problems.length} 处拆解范围问题：`);
+    for (const problem of problems) {
+      console.error(`  - ${problem.replaceAll('\n', '\n    ')}`);
+    }
+    return 1;
+  }
+
+  console.log(`OK: ${options.path} 通过拆解范围校验。`);
+  return 0;
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+
+if (invokedDirectly) {
+  process.exitCode = main(process.argv.slice(2));
+}
