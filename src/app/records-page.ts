@@ -20,6 +20,17 @@
  * developer-facing detail and is never painted. An export never writes storage,
  * changes the route or touches the records list.
  *
+ * The action area also owns「导入存档」: a hidden file input with
+ * `accept=".json,application/json"` feeds the first selected file to
+ * `src/app/save-import.ts`, which validates it with the shared save contract,
+ * asks for confirmation and replaces the whole `playground:v1:` namespace. The
+ * page never re-implements a rule and never writes storage itself: a rejected
+ * file lands in an import-specific `role="alert"` with the module's own reason,
+ * a cancel or Escape leaves storage untouched, and a confirmed import repaints
+ * the body through the same history seam before announcing the written key
+ * count in an import-specific `role="status"`. The import seam and clock are
+ * injectable so jsdom unit tests can drive both without a real file picker.
+ *
  * The page is deliberately lazy: `src/app/app.ts` imports it only for the
  * `#/records` route, so the history list and its CSS stay out of the eagerly
  * loaded shell chunk. It reads the injected history (a `ReportHistory` by
@@ -51,6 +62,12 @@ import {
   type SaveExportResult,
   type SaveStorageProbe,
 } from './save-export';
+import {
+  importSaveFile,
+  type SaveImportFile,
+  type SaveImportOptions,
+  type SaveImportResult,
+} from './save-import';
 import './records-page.css';
 
 /** Page heading; the shell appends its own suffix to {@link RenderedRecordsPage.title}. */
@@ -79,6 +96,12 @@ export type RecordsSaveExporter = (
   storage: SaveFileStorage | null,
   options?: SaveExportOptions,
 ) => SaveExportResult;
+
+/** Import seam; the real one is {@link importSaveFile}. */
+export type RecordsSaveImporter = (
+  file: SaveImportFile | null,
+  options: SaveImportOptions,
+) => Promise<SaveImportResult>;
 
 /** Options for {@link renderRecordsPage}; every dependency can be injected. */
 export interface RecordsPageOptions {
@@ -112,6 +135,16 @@ export interface RecordsPageOptions {
   readonly createObjectURL?: ((blob: Blob) => string) | null;
   /** Object-URL release for the export; defaults to the browser global. */
   readonly revokeObjectURL?: ((url: string) => void) | null;
+  /**
+   * Import seam for「导入存档」; defaults to {@link importSaveFile}.
+   *
+   * The page passes the selected file, the probed raw storage, its document and
+   * {@link importNow}, so a unit test can replace the whole browser half
+   * without a real file picker.
+   */
+  readonly importSave?: RecordsSaveImporter;
+  /** Import clock; defaults to `Date.now`. */
+  readonly importNow?: () => number;
 }
 
 /** The created page and the document title it asks the shell to display. */
@@ -332,14 +365,70 @@ function exportFeedbackMarkup(probe: SaveStorageProbe): string {
     <p class="records-page__export-alert" id="${EXPORT_ALERT_ID}" data-testid="save-export-alert" role="alert"></p>`;
 }
 
+/** Ids shared by the import button, its disabled reason and its live regions. */
+const IMPORT_REASON_ID = 'records-import-reason';
+const IMPORT_STATUS_ID = 'records-import-status';
+const IMPORT_ALERT_ID = 'records-import-alert';
+
+/**
+ * Import-unavailable copy derived from the shared storage probe.
+ *
+ * The probe's own `reason` is worded for the export button, so the page keeps
+ * the probe's distinction between a missing and an unreadable storage but
+ * names the import action instead of reusing the export sentence verbatim.
+ */
+function importDisabledReason(probe: SaveStorageProbe): string {
+  if (probe.available) {
+    return '';
+  }
+  return probe.reason.startsWith('无法读取')
+    ? '无法读取浏览器本地存储，无法导入存档。'
+    : '浏览器本地存储不可用，无法导入存档。';
+}
+
+/**
+ * The import button and its hidden file input, shared by both action areas.
+ *
+ * The button is disabled with the same probe as the export button, and the
+ * input stays out of the layout (`hidden`); a click forwards to it so the
+ * browser opens the file picker from the user's gesture.
+ */
+function importControlsMarkup(probe: SaveStorageProbe): string {
+  const disabled = probe.available ? '' : ' disabled';
+  const describedBy = probe.available
+    ? ''
+    : ` aria-describedby="${IMPORT_REASON_ID}"`;
+  return `<button class="button button--ghost records-page__import" type="button" data-testid="save-import"${disabled}${describedBy}>导入存档</button>
+    <input class="records-page__import-input" type="file" accept=".json,application/json" data-testid="save-import-input" hidden>`;
+}
+
+/**
+ * The import disabled reason plus its two live regions.
+ *
+ * These are siblings of the export regions, not replacements: an import
+ * failure must never clear the separate export feedback (and vice versa).
+ */
+function importFeedbackMarkup(probe: SaveStorageProbe): string {
+  const reason = probe.available
+    ? ''
+    : `<p class="records-page__import-reason" id="${IMPORT_REASON_ID}" data-testid="save-import-reason">${escapeHtml(
+        importDisabledReason(probe),
+      )}</p>`;
+  return `${reason}
+    <p class="records-page__import-status" id="${IMPORT_STATUS_ID}" data-testid="save-import-status" role="status"></p>
+    <p class="records-page__import-alert" id="${IMPORT_ALERT_ID}" data-testid="save-import-alert" role="alert"></p>`;
+}
+
 function emptyMarkup(probe: SaveStorageProbe): string {
   return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
     <p class="records-page__empty-title">还没有战绩</p>
     <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
     <div class="records-page__actions">
       ${exportButtonMarkup(probe)}
+      ${importControlsMarkup(probe)}
       <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
       ${exportFeedbackMarkup(probe)}
+      ${importFeedbackMarkup(probe)}
     </div>
   </div>`;
 }
@@ -353,9 +442,11 @@ function listMarkup(
   </ul>
   <div class="records-page__actions">
     ${exportButtonMarkup(probe)}
+    ${importControlsMarkup(probe)}
     <button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>
     <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
     ${exportFeedbackMarkup(probe)}
+    ${importFeedbackMarkup(probe)}
   </div>`;
 }
 
@@ -367,6 +458,8 @@ interface PaintContext {
   readonly exportDocument: Document | null;
   readonly createObjectURL: ((blob: Blob) => string) | null | undefined;
   readonly revokeObjectURL: ((url: string) => void) | null | undefined;
+  readonly importSave: RecordsSaveImporter;
+  readonly importNow: () => number;
 }
 
 /** Replace both live-region texts so a new outcome never leaves stale copy. */
@@ -387,6 +480,127 @@ function paintExportFeedback(
   if (alert !== null) {
     alert.textContent = kind === 'alert' ? text : '';
   }
+}
+
+/** Replace both import live-region texts, leaving the export regions alone. */
+function paintImportFeedback(
+  body: HTMLElement,
+  kind: 'status' | 'alert' | null,
+  text: string,
+): void {
+  const status = body.querySelector<HTMLElement>(
+    '[data-testid="save-import-status"]',
+  );
+  const alert = body.querySelector<HTMLElement>(
+    '[data-testid="save-import-alert"]',
+  );
+  if (status !== null) {
+    status.textContent = kind === 'status' ? text : '';
+  }
+  if (alert !== null) {
+    alert.textContent = kind === 'alert' ? text : '';
+  }
+}
+
+/**
+ * Run one selected file through the injected import seam and paint the result.
+ *
+ * A confirmed import writes through `save-import.ts`; the page then repaints
+ * the same body through the existing history seam, so an imported
+ * `report.history` is visible immediately, before the success key count lands
+ * in the import `role="status"`. A rejection keeps every stored key untouched
+ * and puts the module's own Chinese reason in the import `role="alert"`. A
+ * user-initiated cancel is announced politely in the status region instead of
+ * an assertive alert, because no failure occurred.
+ */
+async function runImport(
+  body: HTMLElement,
+  context: PaintContext,
+  storage: SaveFileStorage,
+  file: SaveImportFile,
+): Promise<void> {
+  let result: SaveImportResult;
+  try {
+    result = await context.importSave(file, {
+      storage,
+      document: body.ownerDocument,
+      now: context.importNow,
+    });
+  } catch {
+    result = {
+      ok: false,
+      code: 'invalid-input',
+      reason: '导入存档时发生意外错误，请重试。',
+    };
+  }
+
+  if (!result.ok) {
+    if (result.code === 'cancelled') {
+      paintImportFeedback(body, 'status', result.reason);
+      return;
+    }
+    paintImportFeedback(
+      body,
+      'alert',
+      result.reason === '' ? '导入存档失败，请重试。' : result.reason,
+    );
+    return;
+  }
+
+  // Repaint first so the imported history is the list the player sees, then
+  // announce the key count on the freshly painted body.
+  paintBody(body, context, false);
+  paintImportFeedback(body, 'status', `已导入 ${result.keyCount} 个键`);
+}
+
+/**
+ * Bind「导入存档」to the hidden file input and the injected import seam.
+ *
+ * The probe result is reused from the paint: when it is unavailable the button
+ * is disabled and explained, and no picker can open. The first selected file is
+ * read once; the input is reset after the flow so choosing the same file again
+ * still fires `change`. A second selection while one import is still awaiting
+ * confirmation is ignored, so two confirmation layers can never overlap.
+ */
+function bindImportAction(
+  body: HTMLElement,
+  context: PaintContext,
+  probe: SaveStorageProbe,
+): void {
+  if (!probe.available) {
+    return;
+  }
+  const button = body.querySelector<HTMLButtonElement>(
+    '[data-testid="save-import"]',
+  );
+  const input = body.querySelector<HTMLInputElement>(
+    '[data-testid="save-import-input"]',
+  );
+  if (button === null || input === null || button.disabled) {
+    return;
+  }
+
+  button.addEventListener('click', () => {
+    input.click();
+  });
+
+  let importing = false;
+  input.addEventListener('change', () => {
+    if (importing) {
+      return;
+    }
+    const file: SaveImportFile | null = input.files?.[0] ?? null;
+    if (file === null) {
+      return;
+    }
+    importing = true;
+    void runImport(body, context, probe.storage, file).finally(() => {
+      importing = false;
+      // Reset after every outcome so selecting the same file fires `change`
+      // again instead of being ignored by an unchanged input value.
+      input.value = '';
+    });
+  });
 }
 
 /**
@@ -472,6 +686,7 @@ function paintBody(
       });
   }
   bindExportAction(body, context, probe);
+  bindImportAction(body, context, probe);
 
   if (entries.length === 0 && focusEmpty) {
     body
@@ -505,6 +720,8 @@ export function renderRecordsPage(
       options.exportDocument === undefined ? doc : options.exportDocument,
     createObjectURL: options.createObjectURL,
     revokeObjectURL: options.revokeObjectURL,
+    importSave: options.importSave ?? importSaveFile,
+    importNow: options.importNow ?? Date.now,
   };
 
   const section = doc.createElement('section');
