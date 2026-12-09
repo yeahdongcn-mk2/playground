@@ -1,0 +1,411 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4212,
+  "beforePort": 4213,
+  "beforeCommit": "a6fb51bc9de8a12258032fb37202f5ee3468e7c8",
+  "afterCommit": "f9369bcdb8ee5458ecd9078084af2d4b9f9f8f3f",
+  "page": "#/records",
+  "viewport": {
+    "label": "320x640",
+    "width": 320,
+    "height": 640,
+    "deviceScaleFactor": 1
+  },
+  "scenarios": [
+    "success",
+    "failure"
+  ],
+  "seededStorageKeys": [
+    "playground:v1:report.history",
+    "playground:v1:daily.history",
+    "playground:v1:snake.highscore"
+  ],
+  "seededRecords": [
+    {
+      "at": 1800000000000,
+      "card": {
+        "gameId": "snake",
+        "gameTitle": "贪食蛇",
+        "result": "won",
+        "primaryNumber": 42,
+        "secondaryNumbers": [
+          12.5,
+          3
+        ],
+        "timeLabel": "2026-12-05 21:30",
+        "accent": "#22d3ee"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-export-success-320x640.png",
+      "phase": "before",
+      "scenario": "success",
+      "url": "http://127.0.0.1:4213/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "d3a46d7e0d8e035bffec310c146899045fd54ffc2013c0049e25d0d0317a8b01",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 导出存档 清空战绩 返回大厅 已导出 3 个键 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          }
+        ],
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 361.546875,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 407.09375,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "status": {
+          "count": 1,
+          "text": "已导出 3 个键",
+          "box": {
+            "x": 318,
+            "y": 362.546875,
+            "width": 85.25,
+            "height": 188.65625,
+            "right": 403.25,
+            "bottom": 551.203125,
+            "display": "block",
+            "visibility": "visible"
+          }
+        },
+        "alert": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "actionsBox": {
+          "x": 12,
+          "y": 362.546875,
+          "width": 296,
+          "height": 188.65625,
+          "right": 308,
+          "bottom": 551.203125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 403,
+        "clientWidth": 320,
+        "bodyScrollWidth": 403
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-export-failure-320x640.png",
+      "phase": "before",
+      "scenario": "failure",
+      "url": "http://127.0.0.1:4213/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "90972cb7568444e31751dbf5e91c5d25679e06434f5ed969f8823dcbbf4ebc6f",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 导出存档 清空战绩 返回大厅 无法开始下载存档文件，导出失败。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          }
+        ],
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 361.546875,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 407.09375,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "status": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "alert": {
+          "count": 1,
+          "text": "无法开始下载存档文件，导出失败。",
+          "box": {
+            "x": 318,
+            "y": 362.546875,
+            "width": 220,
+            "height": 188.65625,
+            "right": 538,
+            "bottom": 551.203125,
+            "display": "block",
+            "visibility": "visible"
+          }
+        },
+        "actionsBox": {
+          "x": 12,
+          "y": 362.546875,
+          "width": 296,
+          "height": 188.65625,
+          "right": 308,
+          "bottom": 551.203125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 538,
+        "clientWidth": 320,
+        "bodyScrollWidth": 538
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-export-success-320x640.png",
+      "phase": "after",
+      "scenario": "success",
+      "url": "http://127.0.0.1:4212/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "eb9ae2c1b2d008877377d8b9c8d38f6ee1b7215c14343ad321506837b8543491",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 导出存档 清空战绩 返回大厅 已导出 3 个键 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          }
+        ],
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 361.546875,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 407.09375,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "status": {
+          "count": 1,
+          "text": "已导出 3 个键",
+          "box": {
+            "x": 12,
+            "y": 529.1875,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 551.203125,
+            "display": "block",
+            "visibility": "visible"
+          }
+        },
+        "alert": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "actionsBox": {
+          "x": 12,
+          "y": 362.546875,
+          "width": 296,
+          "height": 188.65625,
+          "right": 308,
+          "bottom": 551.203125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "bodyScrollWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-export-failure-320x640.png",
+      "phase": "after",
+      "scenario": "failure",
+      "url": "http://127.0.0.1:4212/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "04139746879a817783a7b0fb7f2bc27f9e942521e04486b34da622f4e2ab782d",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 导出存档 清空战绩 返回大厅 无法开始下载存档文件，导出失败。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          }
+        ],
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 361.546875,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 407.09375,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "status": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "alert": {
+          "count": 1,
+          "text": "无法开始下载存档文件，导出失败。",
+          "box": {
+            "x": 12,
+            "y": 529.1875,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 551.203125,
+            "display": "block",
+            "visibility": "visible"
+          }
+        },
+        "actionsBox": {
+          "x": 12,
+          "y": 362.546875,
+          "width": 296,
+          "height": 188.65625,
+          "right": 308,
+          "bottom": 551.203125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "bodyScrollWidth": 320
+      },
+      "pageErrors": []
+    }
+  ]
+}

@@ -230,7 +230,12 @@ a.records-page__entry:hover {
 .records-page__export-reason,
 .records-page__export-status,
 .records-page__export-alert {
-  flex-basis: 100%;
+  /* Occupies its own full row in the desktop row + wrap layout and fills the
+     column width when the narrow layout switches to flex-direction: column.
+     `flex-basis` would size the cross axis there and push the feedback into a
+     second flex column, so the width lives in `width` instead. */
+  flex: 0 0 auto;
+  width: 100%;
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
