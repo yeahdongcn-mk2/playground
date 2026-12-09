@@ -14,8 +14,11 @@
  * the save-file validation and only reads storage. The button is disabled with
  * a visible, described reason whenever {@link probeSaveStorage} cannot read the
  * injected raw `localStorage`-shaped seam, and the outcome is announced through
- * a `role="status"` region (success) or `role="alert"` region (failure). An
- * export never writes storage, changes the route or touches the records list.
+ * a `role="status"` region (success) or `role="alert"` region (failure). A
+ * failure alert is the user-facing Chinese copy from
+ * {@link saveExportFailureMessage}; the `reason` on a failed export stays the
+ * developer-facing detail and is never painted. An export never writes storage,
+ * changes the route or touches the records list.
  *
  * The page is deliberately lazy: `src/app/app.ts` imports it only for the
  * `#/records` route, so the history list and its CSS stay out of the eagerly
@@ -40,6 +43,7 @@ import {
 import { encodeReportLink, reportHref } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
 import type { SaveFileStorage } from '../share/save-file';
+import { saveExportFailureMessage } from './save-export-messages';
 import {
   downloadSaveFile,
   probeSaveStorage,
@@ -390,8 +394,10 @@ function paintExportFeedback(
  *
  * The probe result is computed when the body is painted; a storage that turns
  * unreadable afterwards is still handled by {@link downloadSaveFile}, whose
- * failure lands in the alert region. Every exception the injected exporter can
- * throw is contained here, so a click never escapes as an uncaught error.
+ * failure lands in the alert region as the mapped Chinese copy. Every exception
+ * the injected exporter can throw is contained here: a throw has no trustworthy
+ * error code, so it paints one explicit Chinese sentence instead of being
+ * mapped to a misleading save-contract code.
  */
 function bindExportAction(
   body: HTMLElement,
@@ -417,22 +423,18 @@ function bindExportAction(
         revokeObjectURL: context.revokeObjectURL,
       });
     } catch {
-      result = {
-        ok: false,
-        code: 'download-unavailable',
-        reason: '导出存档时发生意外错误，请重试。',
-      };
+      // The exporter threw, so there is no `SaveExportErrorCode` to map. Keep
+      // the explicit Chinese fallback rather than mislabelling the failure as a
+      // browser that cannot download.
+      paintExportFeedback(body, 'alert', '导出存档时发生意外错误，请重试。');
+      return;
     }
 
     if (result.ok) {
       paintExportFeedback(body, 'status', `已导出 ${result.keyCount} 个键`);
       return;
     }
-    paintExportFeedback(
-      body,
-      'alert',
-      result.reason === '' ? '导出存档失败，请重试。' : result.reason,
-    );
+    paintExportFeedback(body, 'alert', saveExportFailureMessage(result.code));
   });
 }
 
