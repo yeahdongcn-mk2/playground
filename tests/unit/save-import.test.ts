@@ -164,6 +164,19 @@ function control(which: 'cancel' | 'confirm'): HTMLButtonElement {
   return button;
 }
 
+/** Dispatch one keydown from the focused element, as a browser would. */
+function pressKey(key: string, init: KeyboardEventInit = {}): void {
+  const target: EventTarget = document.activeElement ?? document;
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    }),
+  );
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   document.body.innerHTML = '';
@@ -303,6 +316,182 @@ describe('importSaveFile confirmation', () => {
     control('cancel').click();
     await pending;
     expect(now).not.toHaveBeenCalled();
+  });
+
+  it('cycles Tab and Shift+Tab only between the dialog controls', async () => {
+    const storage = new MemoryStorage();
+    const opener = document.createElement('button');
+    opener.textContent = '背景按钮';
+    document.body.append(opener);
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage),
+    );
+    await openDialog();
+
+    const cancel = control('cancel');
+    const confirm = control('confirm');
+    expect(document.activeElement).toBe(cancel);
+    expect(opener.hasAttribute('inert')).toBe(true);
+
+    pressKey('Tab');
+    expect(document.activeElement).toBe(confirm);
+    pressKey('Tab');
+    expect(document.activeElement).toBe(cancel);
+    pressKey('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(confirm);
+    pressKey('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(cancel);
+
+    // Even if focus starts outside the dialog, the next Tab pulls it back in
+    // rather than letting the page behind the overlay keep it.
+    opener.focus();
+    pressKey('Tab');
+    expect(document.activeElement).toBe(cancel);
+    opener.focus();
+    pressKey('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(confirm);
+
+    cancel.click();
+    await pending;
+  });
+
+  it('inerts every background body node while open and restores exact values', async () => {
+    const storage = new MemoryStorage();
+    const app = document.createElement('div');
+    app.id = 'app';
+    const alreadyInert = document.createElement('div');
+    alreadyInert.id = 'already-inert';
+    alreadyInert.setAttribute('inert', 'true');
+    document.body.append(app, alreadyInert);
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage),
+    );
+    await openDialog();
+
+    const overlay = document.querySelector<HTMLElement>(
+      '[data-testid="save-import-overlay"]',
+    );
+    expect(overlay).not.toBeNull();
+    expect(app.getAttribute('inert')).toBe('');
+    expect(alreadyInert.getAttribute('inert')).toBe('');
+    expect(overlay?.hasAttribute('inert')).toBe(false);
+
+    control('cancel').click();
+    await pending;
+
+    expect(app.hasAttribute('inert')).toBe(false);
+    expect(alreadyInert.getAttribute('inert')).toBe('true');
+    expect(
+      document.querySelector('[data-testid="save-import-overlay"]'),
+    ).toBeNull();
+  });
+
+  it('aborting while open closes the layer, removes its listeners and never writes', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(`${PREFIX}keep`, 'same');
+    const before = storage.snapshot();
+    storage.mutations.length = 0;
+
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+
+    const controller = new AbortController();
+    const removeKeydown = vi.spyOn(document, 'removeEventListener');
+    const removeAbort = vi.spyOn(controller.signal, 'removeEventListener');
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage, { signal: controller.signal }),
+    );
+    await openDialog();
+    expect(opener.hasAttribute('inert')).toBe(true);
+    expect(storage.mutations).toEqual([]);
+
+    controller.abort();
+    const result = await pending;
+
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' });
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(
+      document.querySelector('[data-testid="save-import-overlay"]'),
+    ).toBeNull();
+    expect(opener.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    expect(storage.snapshot()).toEqual(before);
+    expect(storage.mutations).toEqual([]);
+    expect(removeKeydown).toHaveBeenCalledWith(
+      'keydown',
+      expect.any(Function),
+    );
+    expect(removeAbort).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
+
+  it('leaves the DOM untouched when the signal is already aborted', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(`${PREFIX}keep`, 'same');
+    const before = storage.snapshot();
+    storage.mutations.length = 0;
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = await importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage, { signal: controller.signal }),
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' });
+    expect(
+      document.querySelector('[data-testid="save-import-overlay"]'),
+    ).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(opener.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    expect(storage.snapshot()).toEqual(before);
+    expect(storage.mutations).toEqual([]);
+  });
+
+  it('settles exactly once when cancel, confirm and Escape are repeated', async () => {
+    const storage = new MemoryStorage();
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const focus = vi.spyOn(opener, 'focus');
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys: KEY_VALUES })),
+      importOptions(storage),
+    );
+    await openDialog();
+
+    const cancel = control('cancel');
+    const confirm = control('confirm');
+    let settled = 0;
+    void pending.then(() => {
+      settled += 1;
+    });
+
+    cancel.click();
+    cancel.click();
+    confirm.click();
+    pressKey('Escape');
+
+    const result = await pending;
+
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' });
+    expect(settled).toBe(1);
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[data-testid="save-import-overlay"]'),
+    ).toBeNull();
+    expect(storage.mutations).toEqual([]);
   });
 });
 

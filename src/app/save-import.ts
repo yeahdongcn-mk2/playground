@@ -26,7 +26,12 @@
  * The confirmation layer is created in the injected document and appended to
  * its body: an overlay whose dialog has `role="alertdialog"`, the exact copy
  * `将用存档里的 N 个键整份覆盖本机数据。`, a 「取消」 button focused by default
- * and a 「确认导入」 button. Escape cancels. Focus returns to where it was when
+ * and a 「确认导入」 button. Escape cancels. While the layer is open every other
+ * top-level body node is `inert` and Tab / Shift+Tab cycle between the dialog's
+ * controls instead of reaching the page behind it; closing restores the
+ * recorded `inert` values. An optional {@link SaveImportOptions.signal}
+ * cancels the layer, whether it aborts before opening (the DOM is then left
+ * untouched) or while the layer is open. Focus returns to where it was when
  * the layer closes. Page CSS can style the classes `save-import-overlay`,
  * `save-import-dialog`, `save-import-actions`, `save-import-cancel` and
  * `save-import-confirm`; tests can address `data-testid="save-import-overlay"`,
@@ -103,6 +108,14 @@ export interface SaveImportOptions {
   readonly document: Document;
   /** Injected clock used only for the success `importedAt` value. */
   readonly now: () => number;
+  /**
+   * Cancels the confirmation layer without writing.
+   *
+   * An already-aborted signal returns `cancelled` before the layer mounts (the
+   * DOM is left untouched); an abort while the layer is open closes it,
+   * restores the page and settles the import as `cancelled`.
+   */
+  readonly signal?: AbortSignal;
 }
 
 /** Chinese copy for outcomes the save-file contract does not produce. */
@@ -184,13 +197,69 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
+ * One background node's original `inert` state, restored when the layer closes.
+ *
+ * `value` is `null` when the node had no `inert` attribute, so closing can tell
+ * "never inert" apart from `inert=""` and restore either exactly.
+ */
+interface InertSnapshot {
+  readonly node: Element;
+  readonly value: string | null;
+}
+
+/** Controls that can take keyboard focus, in DOM order. */
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Every focusable control inside the open dialog, in DOM order. */
+function focusableControls(dialog: HTMLElement): HTMLElement[] {
+  return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+}
+
+/**
+ * Make every top-level body node except the overlay inert.
+ *
+ * The screen behind a modal must not stay keyboard- or screen-reader-reachable,
+ * so the app root (`#app` in production) is removed from the accessibility tree
+ * while the confirmation is open. Each node's previous `inert` value is kept so
+ * {@link restoreBackground} can put it back byte-for-byte.
+ */
+function inertBackground(
+  host: HTMLElement,
+  overlay: HTMLElement,
+): InertSnapshot[] {
+  const snapshots: InertSnapshot[] = [];
+  for (const node of Array.from(host.children)) {
+    if (node === overlay) {
+      continue;
+    }
+    snapshots.push({ node, value: node.getAttribute('inert') });
+    node.setAttribute('inert', '');
+  }
+  return snapshots;
+}
+
+/** Restore each recorded background node's exact previous `inert` state. */
+function restoreBackground(snapshots: readonly InertSnapshot[]): void {
+  for (const { node, value } of snapshots) {
+    if (value === null) {
+      node.removeAttribute('inert');
+    } else {
+      node.setAttribute('inert', value);
+    }
+  }
+}
+
+/**
  * Build, mount and wait on the `role="alertdialog"` confirmation layer.
  *
  * The layer is mounted into the injected document's body before focus moves, so
  * 「取消」 can be focused immediately and Tab reaches 「确认导入」 next. Escape
- * anywhere in the document cancels. Exactly one click or key press settles the
- * promise: later clicks are ignored, the layer is removed and focus returns to
- * the element that had it before the layer opened.
+ * anywhere in the document cancels. Tab and Shift+Tab cycle inside the dialog
+ * (whose background is inert), so focus never reaches the page behind it.
+ * Exactly one click, key press or abort settles the promise: later actions are
+ * ignored, the layer is removed, the background is restored and focus returns
+ * to the element that had it before the layer opened.
  *
  * The copy states how many keys the file carries and that the replacement is a
  * whole-file overwrite, so confirming is an informed decision rather than a
@@ -199,7 +268,13 @@ function element<K extends keyof HTMLElementTagNameMap>(
 function openConfirmation(
   doc: Document,
   keyCount: number,
+  signal?: AbortSignal,
 ): Promise<ImportChoice> {
+  if (signal?.aborted === true) {
+    // A pre-aborted caller must not see a layer flash on screen.
+    return Promise.resolve('cancel');
+  }
+
   confirmationSequence += 1;
   const sequence = confirmationSequence;
   const titleId = `save-import-title-${sequence}`;
@@ -257,8 +332,11 @@ function openConfirmation(
   dialog.append(title, message, warning, actions);
   overlay.append(dialog);
 
+  const host = doc.body ?? doc.documentElement;
+
   return new Promise<ImportChoice>((resolve) => {
     let settled = false;
+    let inerted: InertSnapshot[] = [];
 
     const finish = (choice: ImportChoice): void => {
       if (settled) {
@@ -266,7 +344,10 @@ function openConfirmation(
       }
       settled = true;
       doc.removeEventListener('keydown', onKeyDown);
+      signal?.removeEventListener('abort', onAbort);
       overlay.remove();
+      restoreBackground(inerted);
+      inerted = [];
       if (previousFocus !== null && previousFocus.isConnected) {
         try {
           previousFocus.focus({ preventScroll: true });
@@ -277,18 +358,47 @@ function openConfirmation(
       resolve(choice);
     };
 
+    const onAbort = (): void => {
+      finish('cancel');
+    };
+
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
         finish('cancel');
+        return;
       }
+      if (event.key !== 'Tab') {
+        return;
+      }
+      // The page behind the overlay is inert, but keep the keyboard cycle
+      // explicit so Tab never escapes even if a browser ignores `inert`.
+      const controls = focusableControls(dialog);
+      if (controls.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const active = doc.activeElement;
+      const current =
+        active instanceof HTMLElement ? controls.indexOf(active) : -1;
+      const next =
+        current === -1
+          ? event.shiftKey
+            ? controls.length - 1
+            : 0
+          : (current + (event.shiftKey ? -1 : 1) + controls.length) %
+            controls.length;
+      event.preventDefault();
+      controls[next]?.focus();
     };
 
     cancel.addEventListener('click', () => finish('cancel'));
     confirm.addEventListener('click', () => finish('confirm'));
     doc.addEventListener('keydown', onKeyDown);
+    signal?.addEventListener('abort', onAbort, { once: true });
 
-    (doc.body ?? doc.documentElement).append(overlay);
+    inerted = inertBackground(host, overlay);
+    host.append(overlay);
     // 「取消」 is the default action: a destructive overwrite must be confirmed
     // deliberately, never by pressing Enter on the layer's first button.
     cancel.focus();
@@ -304,9 +414,13 @@ function openConfirmation(
  *    without calling `text()`.
  * 2. Read the text, then run {@link parseSaveFile}. A rejected file returns the
  *    contract's code with a specific Chinese reason and touches no storage.
- * 3. Show the confirmation layer, whose copy states the file's key count.
- * 4. Only a confirm click reaches {@link applySaveFile} with the replace mode;
- *    cancel or Escape returns `cancelled` with every stored key unchanged.
+ * 3. Check {@link SaveImportOptions.signal}: an abort before the layer opens
+ *    returns `cancelled` without touching the DOM, and an abort while it is
+ *    open closes it and settles `cancelled`.
+ * 4. Show the confirmation layer, whose copy states the file's key count.
+ * 5. Only a confirm click reaches {@link applySaveFile} with the replace mode;
+ *    cancel, Escape or abort returns `cancelled` with every stored key
+ *    unchanged.
  *
  * Never throws for a recoverable problem: a failing `text()`, clock, document
  * or storage is reported as a {@link SaveImportFailure} with a non-empty
@@ -343,9 +457,17 @@ export async function importSaveFile(
     return failure(parsed.code, saveImportFailureMessage(parsed.code));
   }
 
+  if (options.signal?.aborted === true) {
+    return failure('cancelled', CANCELLED_REASON);
+  }
+
   let choice: ImportChoice;
   try {
-    choice = await openConfirmation(options.document, parsed.save.keys.size);
+    choice = await openConfirmation(
+      options.document,
+      parsed.save.keys.size,
+      options.signal,
+    );
   } catch {
     return failure('invalid-input', '无法显示导入确认，导入未执行，本机数据未改变。');
   }
