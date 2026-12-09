@@ -4,16 +4,18 @@
  * This module turns the pure save-file contract in `src/share/save-file.ts`
  * into a browser download. It does not duplicate any validation or
  * serialization: {@link exportSaveFile} produces the exact JSON text, and this
- * module only names the file, wraps the text in a JSON `Blob` and clicks a
- * synthetic `<a download>`. The temporary object URL is released on the next
- * task after the click, so a browser that only starts reading the blob once
- * the click returns still gets the bytes; nothing is left behind.
+ * module only names the file and wraps the text in a JSON `Blob` before handing
+ * it to the shared `downloadBlob` helper. That helper owns the synthetic
+ * `<a download>`, the deferred object-URL release and the cleanup, so Firefox
+ * and WebKit still get the bytes after the click returns and nothing is left
+ * behind.
  *
  * Everything external is injected: the storage object, the clock (or the
  * exported timestamp), the document and the two `URL` methods. That keeps the
  * module unit-testable without a real browser and lets the page pass
- * `localStorage` and the browser globals explicitly. Defaults still fall back
- * to the browser globals so a plain call works in a real page.
+ * `localStorage` and the browser seams explicitly. Omitting a seam falls back
+ * to the browser global inside `downloadBlob`, so a plain call works in a real
+ * page.
  *
  * The module never writes a storage key, never reads `localStorage` on its own
  * for an export, and never touches the network (`fetch`, XHR or WebSocket).
@@ -22,6 +24,7 @@
  * the export button can be enabled.
  */
 
+import { downloadBlob } from '../share/download-blob';
 import {
   SAVE_FILE_FORMAT,
   exportSaveFile,
@@ -129,67 +132,6 @@ export function saveFileName(exportedAt: number): string {
   return `${SAVE_FILE_FORMAT}-${stamp}.json`;
 }
 
-/** The document to receive the anchor, or `null` when there is no DOM. */
-function resolveDocument(options: SaveExportOptions): Document | null {
-  if (options.document !== undefined) {
-    return options.document;
-  }
-  return typeof globalThis.document === 'undefined'
-    ? null
-    : globalThis.document;
-}
-
-/** The object-URL factory to use, or `null` when the browser lacks one. */
-function resolveCreateObjectURL(
-  options: SaveExportOptions,
-): ((blob: Blob) => string) | null {
-  if (options.createObjectURL !== undefined) {
-    return options.createObjectURL;
-  }
-  const url = globalThis.URL;
-  if (typeof url?.createObjectURL !== 'function') {
-    return null;
-  }
-  return (blob) => url.createObjectURL(blob);
-}
-
-/** The object-URL release to use, or `null` when the browser lacks one. */
-function resolveRevokeObjectURL(
-  options: SaveExportOptions,
-): ((url: string) => void) | null {
-  if (options.revokeObjectURL !== undefined) {
-    return options.revokeObjectURL;
-  }
-  const url = globalThis.URL;
-  if (typeof url?.revokeObjectURL !== 'function') {
-    return null;
-  }
-  return (objectUrl) => url.revokeObjectURL(objectUrl);
-}
-
-/**
- * Release a download object URL on the next task.
- *
- * A synthetic click only starts the download: Firefox and WebKit may begin
- * reading the blob after it returns, so revoking inline can cancel the
- * download or produce an empty file. This mirrors the deferred release in
- * `src/games/zhen-sha/settlement.ts` and `src/games/report-save-action.ts`.
- * The timer callback swallows a failed release, because the export has already
- * been reported as started and the URL is never reused.
- */
-function scheduleObjectUrlRelease(
-  revokeObjectURL: (url: string) => void,
-  objectUrl: string,
-): void {
-  setTimeout(() => {
-    try {
-      revokeObjectURL(objectUrl);
-    } catch {
-      // A failed release must not surface after a successful export.
-    }
-  }, 0);
-}
-
 /**
  * Resolve the storage to probe.
  *
@@ -256,12 +198,11 @@ export function probeSaveStorage(
  *
  * The timestamp comes from `options.exportedAt` when given, otherwise from
  * `options.now()` (default `Date.now`). {@link exportSaveFile} then validates
- * and serializes storage into one `application/json` blob; the blob's object
- * URL is written to a hidden `<a download>` and clicked. The anchor is removed
- * immediately, while the object URL is released on the next task (never
- * inline), so a browser that begins reading the blob only after the synthetic
- * click returns is not cut off. Both happen in `finally`, including when the
- * click throws, and the URL is released exactly once.
+ * and serializes storage into one `application/json` blob, which
+ * {@link downloadBlob} downloads through a synthetic `<a download>`; that
+ * helper also removes the anchor and defers the object-URL release to the next
+ * task, so a browser that begins reading the blob only after the click returns
+ * is not cut off.
  *
  * Never throws for a recoverable problem: unavailable or unreadable storage,
  * an invalid timestamp, a missing DOM/`URL` seam or a download that cannot be
@@ -294,56 +235,20 @@ export function exportCurrentSave(
     return failure('invalid-input', '导出时间不是有效的本地时间，导出失败。');
   }
 
-  let documentSeam: Document | null;
-  let createObjectURL: ((blob: Blob) => string) | null;
-  let revokeObjectURL: ((url: string) => void) | null;
   try {
-    documentSeam = resolveDocument(options);
-    createObjectURL = resolveCreateObjectURL(options);
-    revokeObjectURL = resolveRevokeObjectURL(options);
-  } catch {
-    return failure(
-      'download-unavailable',
-      '当前浏览器无法下载文件，导出失败。',
+    downloadBlob(
+      new Blob([save.text], { type: SAVE_EXPORT_MIME }),
+      filename,
+      {
+        document: options.document,
+        createObjectURL: options.createObjectURL,
+        revokeObjectURL: options.revokeObjectURL,
+      },
     );
-  }
-  if (
-    documentSeam === null ||
-    createObjectURL === null ||
-    revokeObjectURL === null
-  ) {
-    return failure(
-      'download-unavailable',
-      '当前浏览器无法下载文件，导出失败。',
-    );
-  }
-
-  let objectUrl: string | null = null;
-  let anchor: HTMLAnchorElement | null = null;
-  try {
-    const blob = new Blob([save.text], { type: SAVE_EXPORT_MIME });
-    objectUrl = createObjectURL(blob);
-    anchor = documentSeam.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = filename;
-    anchor.style.display = 'none';
-    documentSeam.body.append(anchor);
-    anchor.click();
   } catch {
+    // `downloadBlob` rejects a missing DOM/URL seam and rethrows a failed
+    // click after cleaning up; both are reported the same way here.
     return failure('download-unavailable', '无法开始下载存档文件，导出失败。');
-  } finally {
-    if (objectUrl !== null) {
-      // Schedule the release before dropping the anchor, so even a pathological
-      // `remove()` failure cannot leak the object URL. Deferring it to the next
-      // task matches the repository's other download wiring: Firefox and
-      // WebKit may start reading the blob only after the click returns.
-      scheduleObjectUrlRelease(revokeObjectURL, objectUrl);
-    }
-    try {
-      anchor?.remove();
-    } catch {
-      // Best effort: a detached anchor does not change the export outcome.
-    }
   }
 
   return {

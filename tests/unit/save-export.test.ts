@@ -83,11 +83,19 @@ class RecordingStorage extends MemoryStorage {
   }
 }
 
+interface ClickedState {
+  readonly anchor: HTMLAnchorElement;
+  readonly connected: boolean;
+  readonly parent: Element | null;
+  readonly display: string;
+}
+
 interface DownloadHarness {
   readonly document: Document;
   readonly createObjectURL: Mock<(blob: Blob) => string>;
   readonly revokeObjectURL: Mock<(url: string) => void>;
   readonly clicked: HTMLAnchorElement[];
+  readonly clickStates: ClickedState[];
   readonly clickSpy: ReturnType<typeof vi.spyOn>;
 }
 
@@ -96,23 +104,35 @@ interface DownloadHarness {
  *
  * The spy replaces the real click, so jsdom never tries to navigate to the
  * synthetic `blob:` URL, and it still records the anchor the module clicked.
+ * `clickStates` captures the anchor exactly as it looked at click time, which
+ * lets a test assert that it was mounted and hidden before the click ran.
  */
 function installDownloadHarness(
   objectUrl = 'blob:save-export',
+  onClick?: (anchor: HTMLAnchorElement) => void,
 ): DownloadHarness {
   const clicked: HTMLAnchorElement[] = [];
+  const clickStates: ClickedState[] = [];
   const createObjectURL = vi.fn<(blob: Blob) => string>(() => objectUrl);
   const revokeObjectURL = vi.fn<(url: string) => void>();
   const clickSpy = vi
     .spyOn(HTMLAnchorElement.prototype, 'click')
     .mockImplementation(function (this: HTMLAnchorElement) {
       clicked.push(this);
+      clickStates.push({
+        anchor: this,
+        connected: this.isConnected,
+        parent: this.parentElement,
+        display: this.style.display,
+      });
+      onClick?.(this);
     });
   return {
     document,
     createObjectURL,
     revokeObjectURL,
     clicked,
+    clickStates,
     clickSpy,
   };
 }
@@ -436,10 +456,77 @@ describe('exportCurrentSave', () => {
     expect(harness.createObjectURL).not.toHaveBeenCalled();
   });
 
+  it('reports a null createObjectURL seam without creating a URL or anchor', () => {
+    const harness = installDownloadHarness();
+
+    const failed = expectFailure(
+      exportCurrentSave(new MemoryStorage(), {
+        ...exportOptions(harness),
+        createObjectURL: null,
+      }),
+    );
+
+    expect(failed.code).toBe('download-unavailable');
+    expect(failed.reason.length).toBeGreaterThan(0);
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+    expect(harness.clicked).toEqual([]);
+    expect(document.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('reports a null revokeObjectURL seam without creating a URL or anchor', () => {
+    const harness = installDownloadHarness();
+
+    const failed = expectFailure(
+      exportCurrentSave(new MemoryStorage(), {
+        ...exportOptions(harness),
+        revokeObjectURL: null,
+      }),
+    );
+
+    expect(failed.code).toBe('download-unavailable');
+    expect(failed.reason.length).toBeGreaterThan(0);
+    // All seams are validated before anything is created, so no URL can leak.
+    expect(harness.createObjectURL).not.toHaveBeenCalled();
+    expect(harness.clicked).toEqual([]);
+    expect(document.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('mounts the anchor on documentElement when the body is null', () => {
+    const harness = installDownloadHarness();
+    const bodyDescriptor = Object.getOwnPropertyDescriptor(document, 'body');
+    // Shadow the jsdom body getter so the helper has to fall back to
+    // documentElement while every other part of the document stays real.
+    Object.defineProperty(document, 'body', {
+      configurable: true,
+      get: () => null,
+    });
+
+    try {
+      expectSuccess(
+        exportCurrentSave(new MemoryStorage(), exportOptions(harness)),
+      );
+
+      const clickState = harness.clickStates[0];
+      if (clickState === undefined) {
+        throw new Error('the export did not click an anchor');
+      }
+      // The anchor must already be mounted, hidden, when click() runs.
+      expect(clickState.connected).toBe(true);
+      expect(clickState.parent).toBe(document.documentElement);
+      expect(clickState.display).toBe('none');
+      expect(document.documentElement.querySelectorAll('a')).toHaveLength(0);
+    } finally {
+      if (bodyDescriptor === undefined) {
+        Reflect.deleteProperty(document, 'body');
+      } else {
+        Object.defineProperty(document, 'body', bodyDescriptor);
+      }
+    }
+  });
+
   it('returns a failure instead of throwing when the click throws', async () => {
     const storage = new MemoryStorage();
-    const harness = installDownloadHarness();
-    harness.clickSpy.mockImplementation(() => {
+    const harness = installDownloadHarness('blob:save-export', () => {
       throw new Error('click blocked');
     });
 
@@ -449,11 +536,16 @@ describe('exportCurrentSave', () => {
 
     expect(failed.code).toBe('download-unavailable');
     expect(failed.reason.length).toBeGreaterThan(0);
+    // The anchor was mounted for the failed click, then removed.
+    expect(harness.clickStates[0]?.connected).toBe(true);
+    expect(document.querySelectorAll('a')).toHaveLength(0);
+    // The release must not happen inline, and must happen exactly once on the
+    // next macrotask even though the click failed.
+    expect(harness.revokeObjectURL).not.toHaveBeenCalled();
     await vi.waitFor(() => {
       expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
     });
     expect(harness.revokeObjectURL).toHaveBeenCalledWith('blob:save-export');
-    expect(document.querySelectorAll('a')).toHaveLength(0);
   });
 
   it('defaults to the browser URL object when the seams are omitted', async () => {
