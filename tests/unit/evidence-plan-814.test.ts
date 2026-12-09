@@ -546,8 +546,8 @@ describe('evidence/plan-814', () => {
       writeProductFixture(root, '.a{}', 'first test source');
       const first = computeProductTreeDigest(root);
       expect(first.sha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(first.files).toContain('src/styles/game.css');
-      expect(first.files).not.toContain('src/app/view.test.ts');
+      expect(first.files).toHaveProperty('src/styles/game.css');
+      expect(first.files).not.toHaveProperty('src/app/view.test.ts');
       expect(computeProductTreeDigest(root).sha256).toBe(first.sha256);
 
       // A changed test source never reaches the built site.

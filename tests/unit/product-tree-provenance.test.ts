@@ -1,0 +1,490 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  PRODUCT_TREE_COMMIT_PATTERN,
+  PRODUCT_TREE_ROOTS,
+  PRODUCT_TREE_SHA256_PATTERN,
+  assertProductTree,
+  assertRecordedCommit,
+  computeProductTreeDigest,
+  createProductTreeManifest,
+  diffProductTree,
+  digestProductTreeFiles,
+  readProductTreeManifest,
+} from '../../scripts/lib/product-tree-provenance.mjs';
+
+/**
+ * Contract guard for the shared product-tree provenance module (Issue #972).
+ *
+ * `evidence/plan-905/provenance.mjs` and `evidence/plan-814/provenance.mjs`
+ * both reuse this implementation and only keep their own fixed commit / digest
+ * constants. These tests pin the contract that makes that safe: a
+ * deterministic digest over the product inputs, stable three-way diffs,
+ * self-consistent manifests, rejected symlinked `.env*` build inputs, rejected
+ * malformed commit labels and a CLI that generates and re-checks a manifest
+ * without git.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CLI_PATH = join(ROOT, 'scripts', 'lib', 'product-tree-provenance.mjs');
+const COMMIT = '1607a6b7359be575ca92d3f74ac52138bd096bbe';
+const OTHER_COMMIT = 'f'.repeat(40);
+
+const FIXTURE_FILES = {
+  'index.html': '<!doctype html><title>provenance fixture</title>\n',
+  'package.json': '{"name":"provenance-fixture","private":true}\n',
+  'package-lock.json': '{"name":"provenance-fixture","lockfileVersion":3}\n',
+  'tsconfig.json': '{"compilerOptions":{"strict":true}}\n',
+  'vite.config.ts': 'export default {};\n',
+  'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+  'src/app/main.ts': 'export const answer = 42;\n',
+} as const;
+
+interface ExpectedTree {
+  readonly sha256: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+interface CliResult {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+function sha256Text(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function manifestOf(
+  files: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const manifest: Record<string, string> = {};
+  for (const [file, content] of Object.entries(files)) {
+    manifest[file] = sha256Text(content);
+  }
+  return manifest;
+}
+
+function expectedTreeOf(
+  files: Readonly<Record<string, string>>,
+): ExpectedTree {
+  const manifest = manifestOf(files);
+  return { sha256: digestProductTreeFiles(manifest), files: manifest };
+}
+
+function writeFixture(
+  root: string,
+  files: Readonly<Record<string, string>>,
+): void {
+  for (const [file, content] of Object.entries(files)) {
+    const absolute = join(root, file);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, content);
+  }
+}
+
+function withFixture(
+  run: (root: string, expected: ExpectedTree) => void,
+): void {
+  const root = mkdtempSync(join(tmpdir(), 'product-tree-provenance-'));
+  try {
+    writeFixture(root, FIXTURE_FILES);
+    run(root, expectedTreeOf(FIXTURE_FILES));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function driftMessage(assert: () => void): string {
+  try {
+    assert();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the product tree check to fail, but it passed');
+}
+
+function runCli(args: readonly string[], cwd = ROOT): CliResult {
+  const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+/** Write one manifest whose fields a test may tamper with. */
+function writeManifest(
+  path: string,
+  manifest: ReturnType<typeof createProductTreeManifest>,
+  overrides: Readonly<Record<string, unknown>> = {},
+): void {
+  writeFileSync(
+    path,
+    `${JSON.stringify({ ...manifest, ...overrides }, null, 2)}\n`,
+  );
+}
+
+describe('scripts/lib/product-tree-provenance', () => {
+  it('pins the shared build-input roots', () => {
+    expect([...PRODUCT_TREE_ROOTS]).toEqual([
+      'index.html',
+      'package.json',
+      'package-lock.json',
+      'tsconfig.json',
+      'vite.config.ts',
+      'public',
+      'src',
+    ]);
+    expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(64))).toBe(true);
+    expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(63))).toBe(false);
+    expect(PRODUCT_TREE_COMMIT_PATTERN.test(COMMIT)).toBe(true);
+    expect(PRODUCT_TREE_COMMIT_PATTERN.test(COMMIT.toUpperCase())).toBe(false);
+  });
+
+  it('computes a deterministic digest sensitive to modification, addition and deletion', () => {
+    withFixture((root, expected) => {
+      const actual = computeProductTreeDigest(root);
+      expect(actual.files, 'fixture 的逐文件清单').toEqual(expected.files);
+      expect(actual.sha256, 'fixture 的聚合 sha256').toBe(expected.sha256);
+      expect(actual.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(computeProductTreeDigest(root)).toEqual(actual);
+
+      // Vite never bundles test sources; editor droppings do not enter the build.
+      writeFileSync(join(root, 'src', 'app', 'main.test.ts'), 'test only');
+      writeFileSync(join(root, 'src', 'app', 'main.spec.js'), 'spec only');
+      writeFileSync(join(root, 'src', 'app', '.DS_Store'), 'junk');
+      expect(computeProductTreeDigest(root).sha256).toBe(expected.sha256);
+
+      // Modification changes only the edited file.
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+      const modified = computeProductTreeDigest(root);
+      expect(modified.sha256).not.toBe(expected.sha256);
+      expect(diffProductTree(expected.files, modified.files)).toEqual({
+        added: [],
+        removed: [],
+        modified: ['src/app/main.ts'],
+      });
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        FIXTURE_FILES['src/app/main.ts'],
+      );
+      expect(computeProductTreeDigest(root).sha256).toBe(expected.sha256);
+
+      // An added product file changes the digest.
+      writeFileSync(join(root, 'src', 'app', 'extra.ts'), 'export const x = 1;');
+      expect(computeProductTreeDigest(root).sha256).not.toBe(expected.sha256);
+      unlinkSync(join(root, 'src', 'app', 'extra.ts'));
+
+      // A removed product file changes the digest too.
+      unlinkSync(join(root, 'public', 'icon.svg'));
+      expect(computeProductTreeDigest(root).sha256).not.toBe(expected.sha256);
+      expect(
+        diffProductTree(
+          expected.files,
+          computeProductTreeDigest(root).files,
+        ),
+      ).toEqual({ added: [], removed: ['public/icon.svg'], modified: [] });
+    });
+  });
+
+  it('sorts every diff category deterministically', () => {
+    // Key insertion order is deliberately unsorted in both manifests so a
+    // missing `.sort()` in `diffProductTree` makes every list observable.
+    const expected = {
+      'c.ts': sha256Text('c'),
+      'z.ts': sha256Text('z'),
+      'y.ts': sha256Text('y'),
+      'a.ts': sha256Text('a'),
+      'b.ts': sha256Text('b'),
+    };
+    const actual = {
+      'e.ts': sha256Text('e'),
+      'd.ts': sha256Text('d'),
+      'y.ts': sha256Text('y changed'),
+      'b.ts': sha256Text('b changed'),
+      'c.ts': sha256Text('c'),
+    };
+    expect(diffProductTree(expected, actual)).toEqual({
+      added: ['d.ts', 'e.ts'],
+      removed: ['a.ts', 'z.ts'],
+      modified: ['b.ts', 'y.ts'],
+    });
+  });
+
+  it('round-trips a self-consistent manifest and rejects a stale pin', () => {
+    withFixture((root, expected) => {
+      const manifest = createProductTreeManifest(root, COMMIT);
+      expect(manifest.commit).toBe(COMMIT);
+      expect(manifest.productTreeSha256).toBe(expected.sha256);
+      expect(manifest.fileCount).toBe(Object.keys(expected.files).length);
+      expect(manifest.files).toEqual(expected.files);
+
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, manifest);
+      expect(
+        readProductTreeManifest(path, {
+          expectedCommit: COMMIT,
+          expectedSha256: expected.sha256,
+          label: 'fixture manifest',
+        }),
+      ).toEqual(manifest);
+
+      // A commit pin the manifest does not record is rejected before hashing.
+      expect(() =>
+        readProductTreeManifest(path, { expectedCommit: OTHER_COMMIT }),
+      ).toThrow(/records commit/);
+
+      // Non-fixed commit labels are rejected.
+      writeManifest(path, manifest, { commit: 'not-a-commit' });
+      expect(() => readProductTreeManifest(path)).toThrow(/invalid commit/);
+      writeManifest(path, manifest, { commit: OTHER_COMMIT });
+      expect(() =>
+        readProductTreeManifest(path, { expectedCommit: COMMIT }),
+      ).toThrow(/records commit/);
+    });
+  });
+
+  it('rejects a manifest whose digest, per-file sha256 or count drifted', () => {
+    withFixture((root, expected) => {
+      const manifest = createProductTreeManifest(root, COMMIT);
+      const path = join(root, 'after-product-tree.json');
+
+      writeManifest(path, manifest, {
+        files: { ...manifest.files, 'src/app/main.ts': 'not-a-sha' },
+      });
+      expect(() => readProductTreeManifest(path)).toThrow(/invalid sha256/);
+
+      writeManifest(path, manifest, { productTreeSha256: '0'.repeat(64) });
+      expect(() => readProductTreeManifest(path)).toThrow(/entries hash to/);
+
+      writeManifest(path, manifest, { fileCount: 999 });
+      expect(() => readProductTreeManifest(path)).toThrow(/records 999 files/);
+
+      writeManifest(path, manifest, {
+        productTreeSha256: 'not-a-digest',
+      });
+      expect(() => readProductTreeManifest(path)).toThrow(
+        /invalid aggregate digest/,
+      );
+
+      expect(() =>
+        digestProductTreeFiles({ 'src/app/main.ts': 'not-a-sha' }),
+      ).toThrow(/invalid sha256/);
+      expect(manifest.productTreeSha256).toBe(expected.sha256);
+    });
+  });
+
+  it('rejects non-fixed commits and malformed commit labels', () => {
+    expect(assertRecordedCommit(COMMIT, COMMIT)).toBe(COMMIT);
+    expect(() => assertRecordedCommit(OTHER_COMMIT, COMMIT)).toThrow(
+      /does not match the recorded product commit/,
+    );
+    for (const invalid of [
+      COMMIT.slice(0, 8),
+      COMMIT.slice(0, 39),
+      `${COMMIT}0`,
+      COMMIT.toUpperCase(),
+      'z'.repeat(40),
+      '',
+    ]) {
+      expect(
+        () => assertRecordedCommit(invalid, COMMIT),
+        `非法 commit ${JSON.stringify(invalid)}`,
+      ).toThrow(/40-character lowercase sha/);
+    }
+    for (const missing of [null, undefined]) {
+      expect(() => assertRecordedCommit(missing, COMMIT)).toThrow(
+        /Pass --commit/,
+      );
+      expect(() =>
+        assertRecordedCommit(missing, COMMIT, { flag: '--after-commit' }),
+      ).toThrow(/Pass --after-commit/);
+    }
+  });
+
+  it('rejects a root-level .env* symlink instead of silently skipping it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'product-tree-provenance-'));
+    try {
+      writeFixture(root, FIXTURE_FILES);
+      const baseline = computeProductTreeDigest(root).sha256;
+
+      // A real `.env*` file is a Vite build input and therefore product input.
+      writeFileSync(join(root, '.env.local'), 'VITE_PROVENANCE_FIXTURE=1\n');
+      expect(computeProductTreeDigest(root).sha256).not.toBe(baseline);
+      unlinkSync(join(root, '.env.local'));
+
+      writeFileSync(join(root, 'env-target.txt'), 'VITE_PROVENANCE_FIXTURE=1\n');
+      symlinkSync('env-target.txt', join(root, '.env.local'));
+      // Vite follows a symlinked `.env*`, so hashing one checkout while the
+      // build reads another must fail instead of silently skipping the file.
+      expect(() => computeProductTreeDigest(root)).toThrow(
+        /contains a symlink at "\.env\.local"/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reports drift with added, removed and modified paths', () => {
+    withFixture((root, expected) => {
+      writeFileSync(join(root, 'src', 'app', 'extra.ts'), 'export const x = 1;');
+      unlinkSync(join(root, 'public', 'icon.svg'));
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+
+      const message = driftMessage(() =>
+        assertProductTree(root, expected, {
+          label: 'the pinned fixture product tree',
+        }),
+      );
+      expect(message).toContain('does not match the pinned fixture product tree');
+      expect(message).toContain('modified: src/app/main.ts');
+      expect(message).toContain('added: src/app/extra.ts');
+      expect(message).toContain('removed: public/icon.svg');
+      expect(message).toContain(expected.sha256);
+      expect(message).toContain('product files');
+    });
+  });
+
+  it('reports an expected manifest whose digest contradicts its file map', () => {
+    withFixture((root, expected) => {
+      const inconsistent = { sha256: '0'.repeat(64), files: expected.files };
+      expect(() => assertProductTree(root, inconsistent)).toThrow(
+        /expected manifest digest is inconsistent with its file map/,
+      );
+    });
+  });
+
+  it('gives a prepare command when the product tree is missing', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'product-tree-provenance-'));
+    const missingRoot = join(sandbox, 'missing-after');
+    try {
+      const prepareCommand =
+        `git archive ${COMMIT.slice(0, 8)} | tar -x -C ${missingRoot}`;
+      const message = driftMessage(() =>
+        computeProductTreeDigest(missingRoot, { prepareCommand }),
+      );
+      expect(message).toContain('is missing "index.html"');
+      expect(message).toContain(prepareCommand);
+
+      // A pinned commit alone is enough to derive the same restore command.
+      const pinnedMessage = driftMessage(() =>
+        assertProductTree(missingRoot, expectedTreeOf(FIXTURE_FILES), {
+          commit: COMMIT,
+        }),
+      );
+      expect(pinnedMessage).toContain(
+        `git archive ${COMMIT.slice(0, 8)} | tar -x -C ${missingRoot}`,
+      );
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+
+  it('generates a manifest and re-checks a committed one with the CLI', () => {
+    withFixture((root, expected) => {
+      const generated = runCli([root, '--commit', COMMIT, '--manifest'], tmpdir());
+      expect(generated.status, generated.stderr).toBe(0);
+      const payload = JSON.parse(generated.stdout) as {
+        commit: string;
+        productTreeSha256: string;
+        fileCount: number;
+        files: Record<string, string>;
+      };
+      expect(payload.commit).toBe(COMMIT);
+      expect(payload.productTreeSha256).toBe(expected.sha256);
+      expect(payload.fileCount).toBe(Object.keys(expected.files).length);
+      expect(payload.files).toEqual(expected.files);
+      expect(payload).not.toHaveProperty('root');
+
+      const manifestPath = join(root, 'after-product-tree.json');
+      writeFileSync(manifestPath, generated.stdout);
+
+      const checked = runCli(
+        [root, '--commit', COMMIT, '--check', manifestPath],
+        tmpdir(),
+      );
+      expect(checked.status, checked.stderr).toBe(0);
+      expect(JSON.parse(checked.stdout).root).toBe(resolve(root));
+
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+      const drifted = runCli(
+        [root, '--commit', COMMIT, '--check', manifestPath],
+        tmpdir(),
+      );
+      expect(drifted.status, '漂移的树必须非零退出').toBe(1);
+      expect(drifted.stderr).toContain('modified: src/app/main.ts');
+      expect(drifted.stderr).toContain(expected.sha256);
+    });
+  });
+
+  it('rejects a CLI run without a commit or with a non-matching commit', () => {
+    withFixture((root) => {
+      const missingCommit = runCli([root], tmpdir());
+      expect(missingCommit.status).toBe(1);
+      expect(missingCommit.stderr).toContain('Pass --commit');
+
+      const manifest = createProductTreeManifest(root, COMMIT);
+      const manifestPath = join(root, 'after-product-tree.json');
+      writeManifest(manifestPath, manifest);
+
+      const wrongCommit = runCli(
+        [root, '--commit', OTHER_COMMIT, '--check', manifestPath],
+        tmpdir(),
+      );
+      expect(wrongCommit.status).toBe(1);
+      expect(wrongCommit.stderr).toContain('records commit');
+
+      const missingManifest = runCli(
+        [root, '--commit', COMMIT, '--check', join(root, 'absent.json')],
+        tmpdir(),
+      );
+      expect(missingManifest.status).toBe(1);
+      expect(missingManifest.stderr).toContain(
+        'Cannot read product tree manifest',
+      );
+    });
+  });
+
+  it('reads a committed manifest from disk byte-for-byte', () => {
+    withFixture((root, expected) => {
+      const manifest = createProductTreeManifest(root, COMMIT);
+      const path = join(root, 'after-product-tree.json');
+      writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
+      const read = readProductTreeManifest(path, {
+        expectedCommit: COMMIT,
+        expectedSha256: expected.sha256,
+      });
+      expect(read).toEqual(manifest);
+      expect(readFileSync(path, 'utf8')).toContain(expected.sha256);
+    });
+  });
+});

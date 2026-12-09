@@ -9,13 +9,18 @@
  * or uncommitted product edits, could be built and still be recorded as that
  * commit.
  *
- * This module pins one sha256 over the files that decide the built site (see
- * `PRODUCT_TREE_ROOTS` plus any `.env*` file Vite would read). `capture.mjs`
- * refuses to build a tree whose digest differs from the pinned value, and it
- * also requires `--after-commit` to be the pinned product commit, so the
- * recorded commit label cannot drift from the built product sources. Test
- * files are excluded because Vite never bundles them and the evidence commits
- * themselves edit `src/games/snake/snake-view.test.ts`.
+ * The hashing, diffing and commit-label checks live in
+ * `scripts/lib/product-tree-provenance.mjs` (Issue #972); this module only
+ * pins #814's Before / After product commits and their aggregate digests.
+ * `capture.mjs` refuses to build a tree whose digest differs from the pinned
+ * value, and it also requires `--after-commit` to be the pinned product
+ * commit, so the recorded commit label cannot drift from the built product
+ * sources. Test files are excluded because Vite never bundles them and the
+ * evidence commits themselves edit `src/games/snake/snake-view.test.ts`.
+ *
+ * The shared implementation also rejects a root-level `.env*` symlink instead
+ * of silently skipping it, matching the directory walker: a symlinked build
+ * input could make the fingerprint hash one checkout while Vite reads another.
  *
  * Usage:
  *
@@ -23,30 +28,16 @@
  *
  * prints `{ "root": ..., "productTreeSha256": ..., "fileCount": ... }`.
  */
-import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {
+  PRODUCT_TREE_ROOTS,
+  assertProductTree as assertSharedProductTree,
+  assertRecordedCommit,
+  computeProductTreeDigest,
+} from '../../scripts/lib/product-tree-provenance.mjs';
 
-/** Build inputs whose bytes decide the preview the screenshots capture. */
-export const PRODUCT_TREE_ROOTS = Object.freeze([
-  'index.html',
-  'package.json',
-  'package-lock.json',
-  'tsconfig.json',
-  'vite.config.ts',
-  'public',
-  'src',
-]);
-
-/** Unit / e2e test sources are not bundled by `vite build`. */
-const EXCLUDED_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
-
-/** OS / editor droppings that never enter the Vite build. */
-const IGNORED_FILE_NAMES = new Set(['.DS_Store', 'Thumbs.db']);
-
-/** Vite reads `.env`, `.env.local`, `.env.<mode>` … from the project root. */
-const ENV_FILE = /^\.env(?:\.|$)/;
+export { PRODUCT_TREE_ROOTS, computeProductTreeDigest };
 
 /** Task-start main `6b4bbe3e`, the defect version used by the Before lane. */
 export const BASELINE_PRODUCT_COMMIT =
@@ -74,88 +65,14 @@ export const BASELINE_PRODUCT_TREE_SHA256 =
 export const AFTER_PRODUCT_TREE_SHA256 =
   'db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa';
 
-function collect(root, relativePath, files) {
-  const absolute = join(root, relativePath);
-  let stats;
-  try {
-    stats = lstatSync(absolute);
-  } catch {
-    throw new Error(
-      `Product tree ${root} is missing "${relativePath}"; prepare the recorded ` +
-        'commit before capturing.',
-    );
-  }
-  if (stats.isSymbolicLink()) {
-    throw new Error(
-      `Product tree ${root} contains a symlink at "${relativePath}"; refusing ` +
-        'to fingerprint it because one checkout could resolve elsewhere.',
-    );
-  }
-  if (stats.isDirectory()) {
-    for (const name of readdirSync(absolute).sort()) {
-      if (IGNORED_FILE_NAMES.has(name)) {
-        continue;
-      }
-      collect(root, `${relativePath}/${name}`, files);
-    }
-    return;
-  }
-  const posix = relativePath.split(sep).join('/');
-  if (EXCLUDED_FILE.test(posix)) {
-    return;
-  }
-  files.push(posix);
-}
-
-/** Root-level `.env*` files Vite loads into the build, if any exist. */
-function rootEnvFiles(root) {
-  return readdirSync(root)
-    .filter((name) => ENV_FILE.test(name))
-    .sort()
-    .filter((name) => {
-      const stats = lstatSync(join(root, name));
-      return stats.isFile() && !stats.isSymbolicLink();
-    });
-}
-
-/**
- * Deterministic sha256 over the product files of one checkout.
- *
- * Paths are sorted and hashed as `file\0<posix path>\0<file sha256>` so a
- * rename or an edit both change the digest. The digest never reads
- * `node_modules`, `dist`, `evidence` or `tests`.
- */
-export function computeProductTreeDigest(root) {
-  const files = [];
-  for (const top of PRODUCT_TREE_ROOTS) {
-    collect(root, top, files);
-  }
-  for (const envFile of rootEnvFiles(root)) {
-    files.push(envFile);
-  }
-  files.sort();
-  const digest = createHash('sha256');
-  for (const file of files) {
-    digest.update(`file\0${file}\0`);
-    digest.update(
-      createHash('sha256').update(readFileSync(join(root, file))).digest(),
-    );
-  }
-  return { sha256: digest.digest('hex'), files };
-}
-
 /** Fail unless `root` is exactly the product tree the pinned digest records. */
 export function assertProductTree(root, expected, label) {
-  const { sha256, files } = computeProductTreeDigest(root);
-  if (sha256 !== expected) {
-    throw new Error(
-      `${label} product tree ${root} does not match the pinned evidence tree: ` +
-        `got ${sha256}, expected ${expected} (${files.length} product files). ` +
-        'Archive / check out the recorded commit, or re-capture and update the ' +
-        'pinned digest in evidence/plan-814/provenance.mjs.',
-    );
-  }
-  return sha256;
+  return assertSharedProductTree(root, expected, {
+    label: `the pinned evidence tree for the ${label} lane`,
+    recovery:
+      'Archive / check out the recorded commit, or re-capture and update the ' +
+      'pinned digest in evidence/plan-814/provenance.mjs.',
+  });
 }
 
 /**
@@ -166,25 +83,10 @@ export function assertProductTree(root, expected, label) {
  * looking 40-hex sha cannot be recorded against a different tree.
  */
 export function assertRecordedAfterCommit(value) {
-  if (value === null) {
-    throw new Error(
-      'Pass --after-commit <40-char product commit>; the pinned product-tree ' +
-        'digest checks that this checkout matches it.',
-    );
-  }
-  if (!/^[0-9a-f]{40}$/.test(value)) {
-    throw new Error(
-      `--after-commit must be a full 40-character lowercase sha, got ${JSON.stringify(value)}`,
-    );
-  }
-  if (value !== AFTER_PRODUCT_COMMIT) {
-    throw new Error(
-      `--after-commit ${value} does not match the recorded product commit ` +
-        `${AFTER_PRODUCT_COMMIT}; update the pinned commit and digest together ` +
-        'before re-capturing.',
-    );
-  }
-  return value;
+  return assertRecordedCommit(value, AFTER_PRODUCT_COMMIT, {
+    flag: '--after-commit',
+    label: 'recorded product commit',
+  });
 }
 
 const invokedDirectly =
@@ -196,7 +98,11 @@ if (invokedDirectly) {
     const root = resolve(process.argv[2] ?? process.cwd());
     const { sha256, files } = computeProductTreeDigest(root);
     console.log(
-      JSON.stringify({ root, productTreeSha256: sha256, fileCount: files.length }),
+      JSON.stringify({
+        root,
+        productTreeSha256: sha256,
+        fileCount: Object.keys(files).length,
+      }),
     );
   } catch (error) {
     console.error(
