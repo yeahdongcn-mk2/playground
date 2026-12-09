@@ -1,0 +1,590 @@
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  DEFAULT_PLAN_PATH as SCRIPT_DEFAULT_PLAN_PATH,
+  MAX_TASKS,
+  MIN_TASKS,
+  parseArgs,
+  validatePlan,
+} from '../../scripts/check-plan-scope.mjs';
+
+/**
+ * Contract tests for `scripts/check-plan-scope.mjs` (#856 t1).
+ *
+ * The CLI reads a `.plan/tasks.json` decomposition plan and validates it
+ * against the generated-artifact registry: structural rules are exit code 1,
+ * missing/ambiguous plan files or arguments are exit code 2, and a plan that
+ * covers every `with-change` artifact passes with exit code 0. Fixtures live in
+ * `os.tmpdir()` so the cases never read or rewrite the repository's own plan.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CLI = join(ROOT, 'scripts', 'check-plan-scope.mjs');
+const DEFAULT_PLAN_PATH = SCRIPT_DEFAULT_PLAN_PATH;
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'check-plan-scope-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir !== undefined) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+/** A task whose default scope triggers no generated artifact. */
+function task(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 't1',
+    title: '子任务标题',
+    detail: '子任务细节',
+    acceptance: '子任务验收标准',
+    depends_on: [],
+    scope: ['docs/snake-design.md'],
+    ...overrides,
+  };
+}
+
+function plan(
+  tasks: unknown[],
+  issue: unknown = 'yeahdongcn-mk2/playground#856',
+): Record<string, unknown> {
+  return { issue, tasks };
+}
+
+function writePlan(
+  dir: string,
+  planValue: unknown,
+  relativePath = DEFAULT_PLAN_PATH,
+): string {
+  const target = join(dir, relativePath);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, JSON.stringify(planValue, null, 2));
+  return target;
+}
+
+function writeRawPlan(
+  dir: string,
+  text: string,
+  relativePath = DEFAULT_PLAN_PATH,
+): string {
+  const target = join(dir, relativePath);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text);
+  return target;
+}
+
+interface RunResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function runCli(cwd: string, args: readonly string[] = []): RunResult {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+/** The complete scope a `src/` change needs for the with-change artifacts. */
+const SRC_COMPLETE_SCOPE = [
+  'src/app/foo.ts',
+  'README.md',
+  'docs/framework.md',
+  'docs/score-baseline.json',
+];
+
+/** The complete scope a `tests/e2e/` change needs for the e2e count lock. */
+const E2E_COMPLETE_SCOPE = [
+  'tests/e2e/foo.spec.ts',
+  'README.md',
+  'docs/framework.md',
+  'tests/unit/e2e-doc-counts.test.ts',
+];
+
+describe('check-plan-scope success', () => {
+  it('accepts the default .plan/tasks.json path', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task()]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`OK: ${DEFAULT_PLAN_PATH}`);
+  });
+
+  it('accepts a first positional plan path', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task()]), 'custom/plan.json');
+
+    const result = runCli(dir, ['custom/plan.json']);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('OK: custom/plan.json');
+  });
+
+  it('accepts six tasks, the upper bound', () => {
+    const dir = makeTempDir();
+    const tasks = Array.from({ length: 6 }, (_, index) =>
+      task({ id: `t${index + 1}` }),
+    );
+    writePlan(dir, plan(tasks));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('accepts a docs-only change without any generated-artifact hint', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['docs/snake-design.md'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('CI 生成');
+  });
+
+  it('accepts the repository root as a scope', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['.'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('prints the never-unit-count hint and exits 0 for a tests/unit change', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['tests/unit/foo.test.ts'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('unit-test-counts');
+    expect(result.stdout).toContain('CI 生成');
+    expect(result.stdout).toContain('PR 不提交');
+    expect(result.stdout).toContain('docs/snake-design.md');
+  });
+
+  it('accepts a src change once the budget and baseline paths are in scope', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: SRC_COMPLETE_SCOPE })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('unit-test-counts');
+  });
+
+  it('accepts a tests/e2e change once the e2e count lock is in scope', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: E2E_COMPLETE_SCOPE })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('lets a finishing task that depends on the owner cover the paths', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({
+          id: 't2',
+          depends_on: ['t1'],
+          scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('walks the depends_on closure transitively for the finishing task', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({ id: 't2', depends_on: ['t1'], scope: ['README.md'] }),
+        task({
+          id: 't3',
+          depends_on: ['t2'],
+          scope: ['docs/framework.md', 'docs/score-baseline.json'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('check-plan-scope structural failures', () => {
+  function expectFailure(dir: string, fragment: string): void {
+    const result = runCli(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('FAIL:');
+    expect(result.stderr).toContain(fragment);
+  }
+
+  it('rejects a malformed issue reference', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task()], 'not-an-issue'));
+    expectFailure(dir, 'issue');
+  });
+
+  it('rejects seven tasks', () => {
+    const dir = makeTempDir();
+    const tasks = Array.from({ length: 7 }, (_, index) =>
+      task({ id: `t${index + 1}` }),
+    );
+    writePlan(dir, plan(tasks));
+    expectFailure(dir, '1..6');
+  });
+
+  it('rejects an empty task list', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([]));
+    expectFailure(dir, '0 条');
+  });
+
+  it('rejects duplicate ids', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ id: 't1' }), task({ id: 't1' })]));
+    expectFailure(dir, '重复');
+  });
+
+  it('rejects an empty id', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ id: '   ' })]));
+    expectFailure(dir, 'id 必须是非空字符串');
+  });
+
+  it('rejects empty title, detail and acceptance', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([task({ title: '', detail: ' ', acceptance: '' })]),
+    );
+    expectFailure(dir, 'title 必须是非空字符串');
+  });
+
+  it('rejects an unknown dependency', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ id: 't1', depends_on: ['t9'] })]));
+    expectFailure(dir, 't9');
+  });
+
+  it('rejects a dependency cycle', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', depends_on: ['t2'] }),
+        task({ id: 't2', depends_on: ['t1'] }),
+      ]),
+    );
+    expectFailure(dir, '依赖环');
+  });
+
+  it('rejects a self dependency', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ id: 't1', depends_on: ['t1'] })]));
+    expectFailure(dir, '自环');
+  });
+
+  it('rejects an empty scope', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: [] })]));
+    expectFailure(dir, 'scope 不能为空');
+  });
+
+  it('rejects an absolute scope path', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['/etc/passwd'] })]));
+    expectFailure(dir, 'tasks[0].scope[0] 非法：必须是仓库相对路径');
+  });
+
+  it('rejects a scope path with a parent traversal', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['src/../secret'] })]));
+    expectFailure(dir, '不能包含 ".."');
+  });
+
+  it('rejects a wildcard scope', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['src/*.ts'] })]));
+    expectFailure(dir, '通配符');
+  });
+
+  it('rejects an empty scope entry', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: [''] })]));
+    expectFailure(dir, '不能为空字符串');
+  });
+
+  it('rejects a non-array scope', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: 'src/app/foo.ts' })]));
+    expectFailure(dir, 'scope 必须是字符串数组');
+  });
+
+  it('rejects a non-array tasks field', () => {
+    const dir = makeTempDir();
+    writePlan(dir, { issue: 'yeahdongcn-mk2/playground#856', tasks: {} });
+    expectFailure(dir, 'tasks 必须是数组');
+  });
+
+  it('rejects a non-object plan root', () => {
+    const dir = makeTempDir();
+    writePlan(dir, ['not', 'a', 'plan']);
+    expectFailure(dir, '计划根节点必须是 JSON 对象');
+  });
+});
+
+describe('check-plan-scope artifact coverage failures', () => {
+  it('rejects a src change that misses the budget and baseline paths', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['src/app/foo.ts'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('budget-docs');
+    expect(result.stderr).toContain('README.md');
+    expect(result.stderr).toContain('docs/framework.md');
+    expect(result.stderr).toContain('score-baseline-bytes');
+    expect(result.stderr).toContain('docs/score-baseline.json');
+    expect(result.stderr).toContain('npm run build');
+    expect(result.stderr).toContain('npm run check:budget-docs');
+    expect(result.stderr).toContain('npm run check:score-baseline');
+  });
+
+  it('rejects a tests/e2e change that misses the e2e count lock', () => {
+    const dir = makeTempDir();
+    writePlan(dir, plan([task({ scope: ['tests/e2e/foo.spec.ts'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('e2e-test-counts');
+    expect(result.stderr).toContain('tests/unit/e2e-doc-counts.test.ts');
+    expect(result.stderr).toContain('npx playwright test --list');
+    expect(result.stderr).toContain('npm run test:unit');
+  });
+
+  it('rejects a partially covered src change and reports only the remaining paths', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          scope: ['src/app/foo.ts', 'README.md', 'docs/framework.md'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('docs/score-baseline.json');
+    expect(result.stderr).not.toContain('  - README.md');
+  });
+
+  it('does not let a sibling task cover the paths', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({
+          id: 't2',
+          scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('任务 t1');
+  });
+
+  it('reports the paths a partial finishing task still misses', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({ id: 't2', depends_on: ['t1'], scope: ['README.md'] }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('docs/framework.md');
+    expect(result.stderr).toContain('docs/score-baseline.json');
+    expect(result.stderr).not.toContain('  - README.md');
+  });
+});
+
+describe('check-plan-scope I/O and usage errors', () => {
+  it('exits 2 when the default plan file is missing', () => {
+    const dir = makeTempDir();
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('无法读取计划文件');
+    expect(result.stderr).toContain(DEFAULT_PLAN_PATH);
+  });
+
+  it('exits 2 when a positional plan file is missing', () => {
+    const dir = makeTempDir();
+
+    const result = runCli(dir, ['custom/missing.json']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('无法读取计划文件');
+    expect(result.stderr).toContain('custom/missing.json');
+  });
+
+  it('exits 2 when the plan file is not valid JSON', () => {
+    const dir = makeTempDir();
+    writeRawPlan(dir, '{ "issue": ');
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('无法解析 JSON');
+  });
+
+  it('exits 2 on an unknown option', () => {
+    const dir = makeTempDir();
+
+    const result = runCli(dir, ['--bogus']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('未知参数');
+    expect(result.stderr).toContain('Usage:');
+  });
+
+  it('exits 2 on more than one positional argument', () => {
+    const dir = makeTempDir();
+
+    const result = runCli(dir, ['one.json', 'two.json']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('只能指定一个计划文件路径');
+  });
+
+  it('exits 0 and prints the usage for --help', () => {
+    const dir = makeTempDir();
+
+    const result = runCli(dir, ['--help']);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Usage:');
+    expect(result.stdout).toContain(DEFAULT_PLAN_PATH);
+    expect(result.stdout).toContain('Exit codes');
+  });
+
+  it('exits 0 and prints the usage for -h', () => {
+    const dir = makeTempDir();
+
+    const result = runCli(dir, ['-h']);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Usage:');
+  });
+});
+
+describe('check-plan-scope exported contract', () => {
+  it('exports the plan boundaries and default path', () => {
+    expect(DEFAULT_PLAN_PATH).toBe('.plan/tasks.json');
+    expect(MIN_TASKS).toBe(1);
+    expect(MAX_TASKS).toBe(6);
+  });
+
+  it('parses the default path, a positional override and --help', () => {
+    expect(parseArgs([])).toEqual({ help: false, path: DEFAULT_PLAN_PATH });
+    expect(parseArgs(['custom/plan.json'])).toEqual({
+      help: false,
+      path: 'custom/plan.json',
+    });
+    expect(parseArgs(['--help']).help).toBe(true);
+  });
+
+  it('validates a plan object in-process', () => {
+    expect(validatePlan(plan([task()]))).toEqual({ problems: [], hints: [] });
+
+    const invalid = validatePlan(plan([task({ depends_on: ['t9'] })]));
+    expect(invalid.problems.join('\n')).toContain('t9');
+  });
+
+  it('returns the never-unit-count hint without problems', () => {
+    const report = validatePlan(
+      plan([task({ scope: ['tests/unit/foo.test.ts'] })]),
+    );
+    expect(report.problems).toEqual([]);
+    expect(report.hints.join('\n')).toContain('PR 不提交');
+  });
+});
+
+describe('check-plan-scope package wiring', () => {
+  it('wires npm run plan:check-scope to a present CLI file', () => {
+    const packageJson = JSON.parse(
+      readFileSync(join(ROOT, 'package.json'), 'utf8'),
+    ) as { scripts?: Record<string, string> };
+
+    expect(packageJson.scripts?.['plan:check-scope']?.split(/\s+/)).toEqual([
+      'node',
+      'scripts/check-plan-scope.mjs',
+    ]);
+    expect(existsSync(CLI)).toBe(true);
+  });
+});

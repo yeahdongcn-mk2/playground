@@ -20,6 +20,7 @@
     "test:e2e": "npm run build && playwright test",
     "test:e2e:webkit": "npm run build && playwright test --project=mobile-webkit",
     "ci:container": "node scripts/run-ci-container.mjs",
+    "plan:check-scope": "node scripts/check-plan-scope.mjs",
     "deps:worktree": "node scripts/worktree-deps.mjs",
     "reclaim:root-owned": "node scripts/reclaim-root-owned.mjs",
     "screenshots:container": "node scripts/run-container-capture.mjs",
