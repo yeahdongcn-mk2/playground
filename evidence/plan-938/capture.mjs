@@ -48,8 +48,14 @@
  *   git archive d3324d11 | tar -x -C .plan/plan-938-before-route
  *   git archive da847c97 | tar -x -C .plan/plan-938-before-focus
  *   npm run deps:worktree
- *   git rev-parse HEAD > .plan/plan-938-after-commit
- *   npm run screenshots:container -- evidence/plan-938/capture.mjs
+ *   npm run screenshots:container -- evidence/plan-938/capture.mjs \
+ *     --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
+ *
+ * The After product commit is passed explicitly: later evidence-only commits
+ * move `git rev-parse HEAD` past the captured page, so letting the script fall
+ * back to HEAD would write a different `baselines.after.commit` than the
+ * committed evidence records. Without git, the container reads
+ * `.plan/plan-938-after-commit` instead.
  *
  * Every PNG is first written as `<final name>.tmp`; nothing is published until
  * every assertion in every phase passed. Publication backs up the previous
@@ -60,15 +66,12 @@ import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   readlinkSync,
-  renameSync,
-  rmSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -96,6 +99,11 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  publishEvidence,
+  removeTempFiles,
+  trackTempFile,
+} from './temp-files.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-938/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-938';
@@ -729,7 +737,7 @@ async function capture(browser, origin, phase, viewport, scenario) {
       fullPage: false,
       animations: 'disabled',
     });
-    TEMP_FILES.add(tempPath);
+    trackTempFile(TEMP_FILES, tempPath);
     return {
       name,
       path,
@@ -1129,7 +1137,13 @@ function assertRecord(record) {
 }
 
 function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null && /^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
+  if (AFTER_COMMIT_ARG !== null) {
+    if (!/^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
+      throw new Error(
+        `--after-commit must be a 40-character lowercase git sha, got ` +
+          JSON.stringify(AFTER_COMMIT_ARG),
+      );
+    }
     return AFTER_COMMIT_ARG;
   }
   try {
@@ -1186,63 +1200,6 @@ async function capturePhase(browser, phase, originsByPhase) {
     }
   }
   return records;
-}
-
-/**
- * Publish the fully staged PNGs and report.
- *
- * This only runs after every assertion in every phase passed. Previous files
- * are backed up first and the report is moved last; if a rename fails the
- * already published files are restored, so a failed capture does not leave a
- * mixed Before/After set. A crashed run may still leave `.tmp` files, which the
- * next run removes before writing anything new.
- *
- * @param {object[]} records
- * @param {string} reportTempPath
- * @param {string} reportPath
- */
-function publishEvidence(records, reportTempPath, reportPath) {
-  const rollbackDir = join(EVIDENCE_DIR, '.rollback');
-  mkdirSync(rollbackDir, { recursive: true });
-  const published = [];
-  try {
-    for (const record of records) {
-      if (existsSync(record.path)) {
-        copyFileSync(record.path, join(rollbackDir, record.name));
-      }
-      renameSync(record.tempPath, record.path);
-      TEMP_FILES.delete(record.tempPath);
-      published.push(record.name);
-    }
-    if (existsSync(reportPath)) {
-      copyFileSync(reportPath, join(rollbackDir, 'capture-report.json'));
-    }
-    renameSync(reportTempPath, reportPath);
-  } catch (error) {
-    for (const name of published) {
-      try {
-        const backup = join(rollbackDir, name);
-        if (existsSync(backup)) {
-          copyFileSync(backup, join(EVIDENCE_DIR, name));
-        } else {
-          unlinkSync(join(EVIDENCE_DIR, name));
-        }
-      } catch {
-        // Best-effort rollback; the original error is what matters.
-      }
-    }
-    try {
-      const reportBackup = join(rollbackDir, 'capture-report.json');
-      if (existsSync(reportBackup)) {
-        copyFileSync(reportBackup, reportPath);
-      }
-    } catch {
-      // Best-effort rollback.
-    }
-    throw error;
-  } finally {
-    rmSync(rollbackDir, { recursive: true, force: true });
-  }
 }
 
 mkdirSync(join(EVIDENCE_DIR), { recursive: true });
@@ -1368,19 +1325,24 @@ try {
   const reportPath = join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json');
   const reportTempPath = `${reportPath}.tmp`;
   writeFileSync(reportTempPath, `${JSON.stringify(report, null, 2)}\n`);
-  publishEvidence(records, reportTempPath, reportPath);
+  publishEvidence({
+    records,
+    reportTempPath,
+    reportPath,
+    rollbackDir: join(EVIDENCE_DIR, '.rollback'),
+    tempFiles: TEMP_FILES,
+  });
   published = true;
   console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
 } finally {
   if (!published) {
-    for (const tempPath of TEMP_FILES) {
-      try {
-        unlinkSync(tempPath);
-      } catch {
-        // The temporary file may already be gone after a partial publish.
-      }
+    // Best-effort cleanup: a cleanup failure must not mask the assertion or
+    // publish error, and the browser / preview servers still need stopping.
+    try {
+      removeTempFiles(TEMP_FILES);
+    } catch {
+      // A leftover `.tmp` is swept by the next run before it writes anything.
     }
-    TEMP_FILES.clear();
     try {
       unlinkSync(join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json.tmp'));
     } catch {
