@@ -46,7 +46,6 @@ import {
   mkdirSync,
   readFileSync,
   readlinkSync,
-  renameSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -74,6 +73,11 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  publishTempFiles,
+  removeTempFiles,
+  trackAndAssert,
+} from './temp-files.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-915-t1/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-915-t1';
@@ -455,11 +459,9 @@ async function capture(browser, origin, phase, scenario) {
       sha256: createHash('sha256').update(bytes).digest('hex'),
     };
   } catch (error) {
-    try {
-      unlinkSync(tempPath);
-    } catch {
-      // The screenshot may not have been written yet.
-    }
+    // The screenshot may not have been written yet; ENOENT is the only
+    // cleanup failure this path may ignore.
+    removeTempFiles([{ tempPath }]);
     throw error;
   } finally {
     await context.close().catch(() => {});
@@ -621,12 +623,16 @@ function afterCommit() {
   }
 }
 
-async function capturePhase(browser, origin, phase) {
-  const records = [];
+/**
+ * Capture both scenarios of one phase into the run's shared `records` list.
+ *
+ * `trackAndAssert` registers each record before asserting it, so a failed
+ * assertion still leaves the record for the run-level cleanup below.
+ */
+async function capturePhase(browser, origin, phase, records) {
   for (const scenario of SCENARIOS) {
     const record = await capture(browser, origin, phase, scenario);
-    assertRecord(record);
-    records.push(record);
+    trackAndAssert(records, record, assertRecord);
     const feedback = feedbackFor(record);
     console.log(
       JSON.stringify({
@@ -643,7 +649,6 @@ async function capturePhase(browser, origin, phase) {
       }),
     );
   }
-  return records;
 }
 
 mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
@@ -672,7 +677,7 @@ try {
     timeoutMs: 60_000,
   });
   browser = await launchCaptureBrowser(ENGINE);
-  records.push(...(await capturePhase(browser, BEFORE_ORIGIN, 'before')));
+  await capturePhase(browser, BEFORE_ORIGIN, 'before', records);
   await stopServer(beforeServer);
   beforeServer = null;
 
@@ -682,7 +687,7 @@ try {
     port: AFTER_PORT,
     timeoutMs: 60_000,
   });
-  records.push(...(await capturePhase(browser, AFTER_ORIGIN, 'after')));
+  await capturePhase(browser, AFTER_ORIGIN, 'after', records);
 
   assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
     source: SCRIPT_NAME,
@@ -690,9 +695,7 @@ try {
 
   // Publish only after every assertion passed, so a failed run cannot replace
   // the committed evidence.
-  for (const record of records) {
-    renameSync(record.tempPath, record.path);
-  }
+  publishTempFiles(records);
 
   const report = {
     engine: engineLabel(ENGINE),
@@ -725,9 +728,9 @@ try {
   console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
 } finally {
   if (!published) {
-    for (const record of records) {
-      unlinkSync(record.tempPath);
-    }
+    // Records for a failed assertion are registered too; a partial publish
+    // leaves already renamed paths missing and those ENOENTs are ignored.
+    removeTempFiles(records);
   }
   await closeCaptureBrowser(browser);
   await stopServer(beforeServer);
