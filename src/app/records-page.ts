@@ -28,8 +28,13 @@
  * file lands in an import-specific `role="alert"` with the module's own reason,
  * a cancel or Escape leaves storage untouched, and a confirmed import repaints
  * the body through the same history seam before announcing the written key
- * count in an import-specific `role="status"`. The import seam and clock are
- * injectable so jsdom unit tests can drive both without a real file picker.
+ * count in an import-specific `role="status"`. The two import live regions are
+ * mounted outside the repainted content, so the success count is announced from
+ * a region that already existed, and focus returns to the freshly painted
+ * import button while the page is still in the document. An optional
+ * `AbortSignal` is passed through to the confirmation layer so leaving the
+ * route can cancel an open import. The import seam and clock are injectable so
+ * jsdom unit tests can drive both without a real file picker.
  *
  * The page is deliberately lazy: `src/app/app.ts` imports it only for the
  * `#/records` route, so the history list and its CSS stay out of the eagerly
@@ -145,6 +150,15 @@ export interface RecordsPageOptions {
   readonly importSave?: RecordsSaveImporter;
   /** Import clock; defaults to `Date.now`. */
   readonly importNow?: () => number;
+  /**
+   * Cancels an in-flight import, typically when the route is left.
+   *
+   * Passed through to {@link SaveImportOptions.signal}: an abort before the
+   * confirmation opens skips it, an abort while it is open closes the layer
+   * without writing, and every stored key stays untouched. The page never
+   * creates a controller itself.
+   */
+  readonly signal?: AbortSignal;
 }
 
 /** The created page and the document title it asks the shell to display. */
@@ -403,19 +417,31 @@ function importControlsMarkup(probe: SaveStorageProbe): string {
 }
 
 /**
- * The import disabled reason plus its two live regions.
+ * The import disabled reason, rendered next to the import button.
  *
- * These are siblings of the export regions, not replacements: an import
- * failure must never clear the separate export feedback (and vice versa).
+ * This is not a live region: it appears with the disabled button and is
+ * repainted with the action area like every other control.
  */
-function importFeedbackMarkup(probe: SaveStorageProbe): string {
-  const reason = probe.available
-    ? ''
-    : `<p class="records-page__import-reason" id="${IMPORT_REASON_ID}" data-testid="save-import-reason">${escapeHtml(
-        importDisabledReason(probe),
-      )}</p>`;
-  return `${reason}
-    <p class="records-page__import-status" id="${IMPORT_STATUS_ID}" data-testid="save-import-status" role="status"></p>
+function importReasonMarkup(probe: SaveStorageProbe): string {
+  if (probe.available) {
+    return '';
+  }
+  return `<p class="records-page__import-reason" id="${IMPORT_REASON_ID}" data-testid="save-import-reason">${escapeHtml(
+    importDisabledReason(probe),
+  )}</p>`;
+}
+
+/**
+ * The two import live regions, mounted once outside the repainted content.
+ *
+ * A confirmed import repaints the list and the action area in place. If these
+ * regions were rebuilt by that same paint, a screen reader could miss the
+ * `已导入 N 个键` update, so they live beside the repainted container and are
+ * never re-created. The export feedback stays inside the action area because
+ * an export never repaints the page.
+ */
+function importLiveRegionMarkup(): string {
+  return `<p class="records-page__import-status" id="${IMPORT_STATUS_ID}" data-testid="save-import-status" role="status"></p>
     <p class="records-page__import-alert" id="${IMPORT_ALERT_ID}" data-testid="save-import-alert" role="alert"></p>`;
 }
 
@@ -428,7 +454,7 @@ function emptyMarkup(probe: SaveStorageProbe): string {
       ${importControlsMarkup(probe)}
       <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
       ${exportFeedbackMarkup(probe)}
-      ${importFeedbackMarkup(probe)}
+      ${importReasonMarkup(probe)}
     </div>
   </div>`;
 }
@@ -446,7 +472,7 @@ function listMarkup(
     <button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>
     <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
     ${exportFeedbackMarkup(probe)}
-    ${importFeedbackMarkup(probe)}
+    ${importReasonMarkup(probe)}
   </div>`;
 }
 
@@ -460,6 +486,8 @@ interface PaintContext {
   readonly revokeObjectURL: ((url: string) => void) | null | undefined;
   readonly importSave: RecordsSaveImporter;
   readonly importNow: () => number;
+  /** Passed through to the confirmation layer; never created by the page. */
+  readonly importSignal?: AbortSignal;
 }
 
 /** Replace both live-region texts so a new outcome never leaves stale copy. */
@@ -508,10 +536,13 @@ function paintImportFeedback(
  * A confirmed import writes through `save-import.ts`; the page then repaints
  * the same body through the existing history seam, so an imported
  * `report.history` is visible immediately, before the success key count lands
- * in the import `role="status"`. A rejection keeps every stored key untouched
- * and puts the module's own Chinese reason in the import `role="alert"`. A
- * user-initiated cancel is announced politely in the status region instead of
- * an assertive alert, because no failure occurred.
+ * in the import `role="status"`. The live region is outside the repainted
+ * content, so the status text is written into an element that was already in
+ * the document. A rejection keeps every stored key untouched and puts the
+ * module's own Chinese reason in the import `role="alert"`. A user-initiated
+ * cancel, including an abort of {@link PaintContext.importSignal}, is announced
+ * politely in the status region instead of an assertive alert, because no
+ * failure occurred.
  */
 async function runImport(
   body: HTMLElement,
@@ -526,6 +557,7 @@ async function runImport(
         storage,
         document: body.ownerDocument,
         now: context.importNow,
+        signal: context.importSignal,
       });
     } catch {
       result = {
@@ -562,9 +594,12 @@ async function runImport(
     }
 
     // Repaint first so the imported history is the list the player sees, then
-    // announce the key count on the freshly painted body.
+    // announce the key count on the freshly painted body. The live region is
+    // outside the repainted content, so it was already mounted before this
+    // write; only then return focus to the new import button.
     paintBody(body, context, false);
     paintImportFeedback(body, 'status', `已导入 ${result.keyCount} 个键`);
+    focusRepaintedImport(body);
   } catch {
     // A paint failure must not escape as an unhandled rejection; the import
     // alert reports it instead.
@@ -641,6 +676,29 @@ function bindImportAction(
 }
 
 /**
+ * Return focus to the freshly repainted import button after a successful
+ * import.
+ *
+ * The confirmed import repaints the action area in place, so the button that
+ * opened the picker (restored by the confirmation layer when it closes) is no
+ * longer connected and focus would otherwise fall back to `<body>`. A detached
+ * page is left alone: a late import must not steal focus from the route the
+ * player moved to, and its live region still updates in the detached DOM.
+ */
+function focusRepaintedImport(body: HTMLElement): void {
+  if (!body.isConnected) {
+    return;
+  }
+  const button = body.querySelector<HTMLButtonElement>(
+    '[data-testid="save-import"]',
+  );
+  if (button === null || button.disabled) {
+    return;
+  }
+  button.focus({ preventScroll: true });
+}
+
+/**
  * Bind the export button to the injected seams.
  *
  * The probe result is computed when the body is painted; a storage that turns
@@ -704,13 +762,21 @@ function paintBody(
   context: PaintContext,
   focusEmpty: boolean,
 ): void {
+  // Only this container is replaced. The import live regions beside it stay
+  // mounted, so a success announcement survives the repaint.
+  const content = body.querySelector<HTMLElement>(
+    '[data-testid="records-content"]',
+  );
+  if (content === null) {
+    throw new Error('战绩册页面缺少重绘容器');
+  }
   const entries = sortedEntries(context.history);
   const probe = probeSaveStorage(context.saveStorage);
   if (entries.length === 0) {
-    body.innerHTML = emptyMarkup(probe);
+    content.innerHTML = emptyMarkup(probe);
   } else {
-    body.innerHTML = listMarkup(entries, probe);
-    body
+    content.innerHTML = listMarkup(entries, probe);
+    content
       .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
       ?.addEventListener('click', () => {
         try {
@@ -719,6 +785,9 @@ function paintBody(
           // A throwing history seam must not break the page; repaint below sees
           // whatever the history still returns.
         }
+        // The import regions are outside the repaint; clear stale success or
+        // failure copy so it does not outlive the history it described.
+        paintImportFeedback(body, null, '');
         paintBody(body, context, true);
       });
   }
@@ -726,7 +795,7 @@ function paintBody(
   bindImportAction(body, context, probe);
 
   if (entries.length === 0 && focusEmpty) {
-    body
+    content
       .querySelector<HTMLElement>('[data-testid="records-empty"]')
       ?.focus({ preventScroll: true });
   }
@@ -759,6 +828,7 @@ export function renderRecordsPage(
     revokeObjectURL: options.revokeObjectURL,
     importSave: options.importSave ?? importSaveFile,
     importNow: options.importNow ?? Date.now,
+    importSignal: options.signal,
   };
 
   const section = doc.createElement('section');
@@ -771,7 +841,10 @@ export function renderRecordsPage(
       <h1 id="records-title">${RECORDS_PAGE_TITLE}</h1>
       <p class="records-page__intro">最近保存的战绩，最新在前。点一条即可重看战报。</p>
     </header>
-    <div class="records-page__body" data-testid="records-body"></div>
+    <div class="records-page__body" data-testid="records-body">
+      <div class="records-page__content" data-testid="records-content"></div>
+      ${importLiveRegionMarkup()}
+    </div>
   `;
 
   const body = section.querySelector<HTMLElement>('[data-testid="records-body"]');
