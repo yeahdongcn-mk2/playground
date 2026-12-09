@@ -133,6 +133,7 @@ export class App {
   private currentController: AbortController | null = null;
   private currentOnlineRoute: OnlineRouteHandle | null = null;
   private currentOnlineController: AbortController | null = null;
+  private currentRecordsController: AbortController | null = null;
   private renderToken = 0;
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
@@ -366,11 +367,20 @@ export class App {
       this.view.setAttribute('aria-busy', 'true');
       this.view.innerHTML = renderRecordsLoading();
 
+      // Register the page-level controller before the lazy import so every
+      // later route leave (hashchange, another renderRoute, stop() or
+      // beforeunload) can cancel an open import layer, remove its document
+      // keydown listener and restore the background's inert state. A signal
+      // must never be reused: each render creates a fresh controller.
+      const controller = new AbortController();
+      this.currentRecordsController = controller;
+
       let recordsModule: typeof import('./records-page') | null = null;
       try {
         recordsModule = await import('./records-page');
       } catch (error) {
         if (token === this.renderToken) {
+          this.destroyCurrentRecordsRoute();
           console.error('Failed to load the records page', error);
           this.root.dataset.route = 'records';
           this.renderRouteError(
@@ -384,11 +394,13 @@ export class App {
       }
 
       if (recordsModule === null || token !== this.renderToken) {
+        // A route that superseded this import already aborted its controller
+        // through destroyCurrentRoute(); do not abort the newer route's one.
         return;
       }
 
       try {
-        const page = recordsModule.renderRecordsPage();
+        const page = recordsModule.renderRecordsPage({ signal: controller.signal });
         this.view.className = 'view view--records';
         this.view.replaceChildren(page.element);
         this.view.removeAttribute('aria-busy');
@@ -396,6 +408,7 @@ export class App {
       } catch (error) {
         // A render-time failure is not a cached chunk failure: retry in place.
         if (token === this.renderToken) {
+          this.destroyCurrentRecordsRoute();
           console.error('Failed to render the records page', error);
           this.root.dataset.route = 'records';
           this.renderRouteError(
@@ -598,6 +611,7 @@ export class App {
       }
     }
     this.destroyCurrentOnlineRoute();
+    this.destroyCurrentRecordsRoute();
   }
 
   private destroyCurrentOnlineRoute(): void {
@@ -613,6 +627,20 @@ export class App {
     } catch (error) {
       console.error('Failed to destroy the online room', error);
     }
+  }
+
+  /**
+   * Cancel the mounted records page's open import layer.
+   *
+   * The page has no destroy handle: its abort signal owns the confirmation
+   * overlay, the document keydown listener, the background `inert` state and
+   * any import promise that has not settled yet. Aborting once and clearing
+   * the reference makes a later teardown idempotent and keeps a new route from
+   * reusing a dead signal.
+   */
+  private destroyCurrentRecordsRoute(): void {
+    this.currentRecordsController?.abort();
+    this.currentRecordsController = null;
   }
 }
 
