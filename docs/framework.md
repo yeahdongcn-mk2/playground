@@ -450,7 +450,10 @@ npm run check:score-baseline # 构建后校验 docs/score-baseline.json 的 entr
 npm run ci:container        # 固定 Playwright 镜像内按调用者 uid/gid 跑：缺依赖时先 npm ci，再 typecheck → lint → test:unit → build → check:pwa → check:budget → check:budget-docs → check:score-baseline（构建后门禁都读取 dist/）；--e2e 追加 test:e2e，--steps 只跑列出步骤，--dry-run 只打印 docker 命令
 npm run deps:worktree       # 为生成的工作树建立/复用共享 node_modules 缓存（<workRoot>/.node_modules-cache/<lockHash>/node_modules），并硬链接进当前工作树；--status / --dry-run 只读，--prune 清理无引用缓存
 npm run reclaim:root-owned  # 回收工作树根下 root 拥有的产物（常见为 dist/、test-results/、node_modules/.vite/ 等全部命中路径）：先在宿主统计，再在固定容器内把命中路径 chown 给调用者；--root 指定根目录（默认 $HOME/dsh-3090/work），--dry-run 只统计
+npm run plan:check-scope    # 读取 .plan/tasks.json（可用第一个位置参数覆盖），按 scripts/lib/generated-artifacts.mjs 的生成产物清单校验 1..6 条子任务的 scope
 ```
+
+`plan:check-scope`（`scripts/check-plan-scope.mjs`）在拆解阶段校验 `.plan/tasks.json`：任务命中 `commit=with-change` 生成产物但 scope 缺路径时退出 1，并打印缺失路径与该产物的同步 / 校验命令（也可由依赖该任务的收尾同步任务覆盖）；`commit=never` 的单测计数（含 `docs/snake-design.md`）只提示「CI 生成、PR 不提交」。退出码 0 通过、1 规则不满足、2 文件缺失 / 坏 JSON / 用法错误；`-h` / `--help` 打印完整用法与默认路径。
 
 这三条命令覆盖 #520 的完整磁盘链路：容器默认以 root 写产物，宿主用户删不掉 `dist/`、`test-results/`、`node_modules/.vite/`；每棵生成工作树各复制一份 `node_modules` 会让磁盘随任务数线性增长。`ci:container` 让容器步骤以调用者 uid/gid 运行，`deps:worktree` 让同一 lock 指纹的工作树共享依赖缓存（缓存根为 `<workRoot>/.node_modules-cache/`），`reclaim:root-owned` 在清理前回收历史 root 产物。边界：宿主侧 prepare 不在本仓库内，部署侧仍需调用这些脚本；它们不会自动执行，本仓库也不会在构建或测试时隐式调用。
 

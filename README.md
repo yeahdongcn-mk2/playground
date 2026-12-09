@@ -300,6 +300,7 @@ npm run demo
 | `npm run ci:container` | 用固定 Playwright 镜像在当前工作树内跑 CI：依赖缺失或 lock 标记不一致时先 `npm ci`，再跑 `typecheck` → `lint` → `test:unit` → `build` → `check:pwa` → `check:budget` → `check:budget-docs` → `check:score-baseline`（后四项都读取 `build` 产出的 `dist/`）；`--e2e` 追加 `test:e2e`，`--steps` 只跑列出的步骤，`--dry-run` 只打印 docker 命令；容器以调用者 uid/gid 运行，产物归宿主用户所有 |
 | `npm run deps:worktree` | 为生成的工作树建立或复用共享 `node_modules` 缓存（`<workRoot>/.node_modules-cache/<lockHash>/node_modules`），并用硬链接接入当前工作树，避免每棵树重复安装依赖；`--status` / `--dry-run` 只读，`--prune` 清理无引用的缓存 |
 | `npm run reclaim:root-owned` | 回收工作树根目录下 root 拥有的产物（常见为 `dist/`、`test-results/`、`node_modules/.vite/` 等全部命中路径）：先在宿主统计，再在固定容器内把命中路径 `chown` 给调用者；`--root <path>` 指定根目录（默认 `$HOME/dsh-3090/work`），`--dry-run` 只统计 |
+| `npm run plan:check-scope` | 校验拆解计划的子任务范围：读取 `.plan/tasks.json`（可用第一个位置参数覆盖路径），按 `scripts/lib/generated-artifacts.mjs` 的生成产物清单检查 1..6 条子任务（issue 格式、id / 依赖、scope 非空且合法、无依赖环）；命中 `commit=with-change` 产物但 scope 缺路径时退出 1，并打印缺失路径与该产物的同步 / 校验命令；`commit=never` 的单测计数（含 `docs/snake-design.md`）只提示「CI 生成、PR 不提交」；退出码 0 通过、1 规则不满足、2 文件缺失 / 坏 JSON / 用法错误；实现见 `scripts/check-plan-scope.mjs`，`-h` / `--help` 打印完整用法 |
 | `npm run typecheck` | 只做 TypeScript 类型检查 |
 | `npm run test:unit` | Vitest 单元测试 |
 | `npm run docs:counts:write` | 单测计数唯一入口：默认跑一次 `npm run test:unit` 并读取 Vitest JSON 报告，或用 `--report <vitest.json>` 复用已有报告；把实测 `numTotalTests` 写入 `README.md`、`docs/framework.md`、`docs/snake-design.md` 三处计数与 `docs/score-baseline.json` 的 `unitTests`，只改数字、其余字节不动，重复跑无 diff；子任务不再修改这些计数 |
