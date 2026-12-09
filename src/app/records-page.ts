@@ -569,12 +569,20 @@ async function runImport(
 
     // The import seam is injectable, so its result is untrusted at runtime: a
     // missing or malformed outcome must not leak `undefined` into the alert.
-    // Treat it exactly like an unexpected failure.
+    // That includes a success outcome without a usable key count, which would
+    // otherwise paint 「已导入 undefined 个键」. Treat every malformed outcome
+    // exactly like an unexpected failure.
     if (
       result === null ||
       typeof result !== 'object' ||
       typeof result.ok !== 'boolean' ||
-      (result.ok === false && typeof result.reason !== 'string')
+      (result.ok === false && typeof result.reason !== 'string') ||
+      (result.ok === true &&
+        !(
+          typeof result.keyCount === 'number' &&
+          Number.isFinite(result.keyCount) &&
+          result.keyCount >= 0
+        ))
     ) {
       paintImportFeedback(body, 'alert', '导入存档失败，请重试。');
       return;
