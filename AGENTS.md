@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本文件面向在**生成工作树**（`~/dsh-3090/work/<节点目录>/`，目录名形如 `plan-<issue>-<阶段>-<序号>-<12 位 hex>`）里干活的 agent。生成工作树是流水线自动创建的临时 checkout，不是主仓库；下面三条是**强制规则**，不是建议。
+本文件面向在**生成工作树**（`~/dsh-3090/work/<节点目录>/`，目录名形如 `plan-<issue>-<阶段>-<序号>-<12 位 hex>`）里干活的 agent。生成工作树是流水线自动创建的临时 checkout，不是主仓库；下面四条是**强制规则**，不是建议。
 
 ## 1. 构建、测试与截图必须走容器入口（强制）
 
@@ -19,6 +19,13 @@
 
 - 看到 `dist/`、`test-results/`、`node_modules/.vite/` 归 root（uid 0）、宿主删不掉时，跑 `npm run reclaim:root-owned`。默认根是 `~/dsh-3090/work`，可用 `npm run reclaim:root-owned -- --root <绝对路径>`；先看数量可加 `--dry-run`。
 - 禁止 `sudo` 手删：不要 `sudo rm -rf` 这些目录。回收脚本只把 root-owned 路径 chown 回调用者，不删除、不改写文件；sudo 手删既危险，也会掩盖容器为什么还在以 root 写产物。
+
+## 4. 生成产物与拆解范围（强制）
+
+- 生成产物清单以 `scripts/lib/generated-artifacts.mjs` 为唯一来源：哪些文件是生成产物、哪类改动会波及它、用哪条命令同步与校验，都只查这个模块，不要在文档或脚本里另抄一份清单。
+- 拆解与开工前运行 `npm run plan:check-scope .plan/tasks.json` 自检；计划文件缺失或校验失败时先补齐计划与 `scope`，不要带着不合格的拆解开工。
+- 命中 `commit=with-change` 产物触发前缀的任务，必须在自己或 `depends_on` 传递闭包内的收尾任务（即依赖该任务的任务）的 `scope` 里覆盖该产物的全部 `paths`：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
+- `commit=never` 的单测计数（`README.md` / `docs/framework.md` / `docs/snake-design.md` / `docs/score-baseline.json` 的计数片段）属于「CI 生成、PR 不提交」：由 CI 的 Generate doc test counts 生成，合并后由 doc-counts-sync 提交；因此 `docs/snake-design.md` 的计数行属于明确豁免。
 
 ## 根因
 
