@@ -188,7 +188,16 @@ function rootEnvFiles(root) {
     .sort()
     .filter((name) => {
       const stats = lstatSync(join(root, name));
-      return stats.isFile() && !stats.isSymbolicLink();
+      // `.env*` is a build input Vite follows, so a symlink here would let the
+      // fingerprint hash one checkout while the build reads another. Mirror
+      // `collect`: refuse to fingerprint symlinks instead of skipping them.
+      if (stats.isSymbolicLink()) {
+        throw new Error(
+          `Product tree ${root} contains a symlink at "${name}"; refusing ` +
+            'to fingerprint it because one checkout could resolve elsewhere.',
+        );
+      }
+      return stats.isFile();
     });
 }
 

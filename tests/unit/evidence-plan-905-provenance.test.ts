@@ -215,6 +215,19 @@ describe('evidence/plan-905/provenance', () => {
     });
   });
 
+  it('pins the default AFTER_PRODUCT_TREE when no expected manifest is passed', () => {
+    withFixture((root) => {
+      // 生产 / 采集路径只调用单参数 `assertProductTree(root)`；fixture 必然
+      // 与固定清单不同，因此报错必须来自固定默认值，而不是调用方传入的清单。
+      expect(() => assertProductTree(root), '默认固定清单').toThrow(
+        AFTER_PRODUCT_TREE_SHA256,
+      );
+      expect(() => assertProductTree(root)).toThrow(
+        new RegExp(`${PINNED_FILE_COUNT} product files`),
+      );
+    });
+  });
+
   it('lists modified, added and removed files when the tree drifts', () => {
     withFixture((root, expected) => {
       // 修改：已有产品文件内容变化。
@@ -263,21 +276,26 @@ describe('evidence/plan-905/provenance', () => {
   });
 
   it('categorises and sorts manifest drift for diffProductTree', () => {
+    // Key insertion order is deliberately unsorted in both manifests so a
+    // missing `.sort()` in `diffProductTree` makes every list observable.
     const expected = {
+      'c.ts': sha256Text('c'),
+      'z.ts': sha256Text('z'),
+      'y.ts': sha256Text('y'),
       'a.ts': sha256Text('a'),
       'b.ts': sha256Text('b'),
-      'c.ts': sha256Text('c'),
     };
     const actual = {
-      'b.ts': sha256Text('changed'),
-      'c.ts': sha256Text('c'),
-      'd.ts': sha256Text('d'),
       'e.ts': sha256Text('e'),
+      'd.ts': sha256Text('d'),
+      'y.ts': sha256Text('y changed'),
+      'b.ts': sha256Text('b changed'),
+      'c.ts': sha256Text('c'),
     };
     expect(diffProductTree(expected, actual)).toEqual({
       added: ['d.ts', 'e.ts'],
-      removed: ['a.ts'],
-      modified: ['b.ts'],
+      removed: ['a.ts', 'z.ts'],
+      modified: ['b.ts', 'y.ts'],
     });
   });
 
@@ -327,6 +345,22 @@ describe('evidence/plan-905/provenance', () => {
       expect(() => computeProductTreeDigest(linked)).toThrow(/contains a symlink/);
     } finally {
       rmSync(linked, { recursive: true, force: true });
+    }
+
+    const envLinked = mkdtempSync(join(tmpdir(), 'plan-905-provenance-'));
+    try {
+      writeFixture(envLinked, FIXTURE_FILES);
+      writeFileSync(
+        join(envLinked, 'env-target.txt'),
+        'VITE_PROVENANCE_FIXTURE=1\n',
+      );
+      symlinkSync('env-target.txt', join(envLinked, '.env.local'));
+      // 符号链接的根级 `.env*` 仍会被 Vite 读取，必须显式拒绝而不是静默跳过。
+      expect(() => computeProductTreeDigest(envLinked)).toThrow(
+        /contains a symlink at "\.env\.local"/,
+      );
+    } finally {
+      rmSync(envLinked, { recursive: true, force: true });
     }
   });
 });
