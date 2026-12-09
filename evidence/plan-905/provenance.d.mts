@@ -16,6 +16,7 @@ export interface ProductTreeDiff {
 
 export const PRODUCT_TREE_ROOTS: readonly string[];
 export const AFTER_PRODUCT_COMMIT: string;
+export const AFTER_PRODUCT_TREE_MANIFEST_PATH: string;
 export const AFTER_PRODUCT_TREE_FILES: Readonly<Record<string, string>>;
 export const AFTER_PRODUCT_TREE_SHA256: string;
 export const AFTER_PRODUCT_TREE: ProductTree;

@@ -86,6 +86,7 @@ const SHOTS = [
 const EVIDENCE_FILES = [
   ...SHOTS.map((shot) => shot.file),
   'README.md',
+  'after-product-tree.json',
   'capture-report.json',
   'capture.mjs',
   'provenance.d.mts',

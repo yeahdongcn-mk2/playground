@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   unlinkSync,
@@ -14,6 +15,7 @@ import {
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE,
   AFTER_PRODUCT_TREE_FILES,
+  AFTER_PRODUCT_TREE_MANIFEST_PATH,
   AFTER_PRODUCT_TREE_SHA256,
   PRODUCT_TREE_ROOTS,
   assertProductTree,
@@ -148,6 +150,38 @@ describe('evidence/plan-905/provenance', () => {
     expect(() => digestProductTreeFiles({ 'src/app/main.ts': 'not-a-sha' })).toThrow(
       /invalid sha256/,
     );
+  });
+
+  it('commits the same pinned manifest as after-product-tree.json', () => {
+    const manifest = JSON.parse(
+      readFileSync(AFTER_PRODUCT_TREE_MANIFEST_PATH, 'utf8'),
+    ) as {
+      commit: string;
+      productTreeSha256: string;
+      fileCount: number;
+      files: Record<string, string>;
+    };
+    expect(manifest.commit, '清单对应的产品提交').toBe(PINNED_COMMIT);
+    expect(manifest.productTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(manifest.fileCount).toBe(PINNED_FILE_COUNT);
+    expect(manifest.files, '清单逐文件 sha256').toEqual(
+      AFTER_PRODUCT_TREE_FILES,
+    );
+    expect(digestProductTreeFiles(manifest.files)).toBe(
+      AFTER_PRODUCT_TREE_SHA256,
+    );
+    const files = Object.keys(manifest.files);
+    expect(files, '清单路径必须排序且唯一').toEqual([...files].sort());
+    expect(new Set(files).size, '清单不能有重复路径').toBe(files.length);
+    for (const [file, fileSha256] of Object.entries(manifest.files)) {
+      expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
+      expect(file.includes('\\'), `${file} 必须是 POSIX 路径`).toBe(false);
+      expect(fileSha256, `${file} 的 sha256`).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(
+      AFTER_PRODUCT_TREE_MANIFEST_PATH.endsWith('after-product-tree.json'),
+      '清单路径',
+    ).toBe(true);
   });
 
   it('recomputes an identical fixture digest and ignores test-only inputs', () => {
