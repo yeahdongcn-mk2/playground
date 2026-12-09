@@ -1,0 +1,553 @@
+import { readFileSync } from 'node:fs';
+import type { BrowserContextOptions, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { openRecords } from './records-page';
+import { DAILY_RECORD_VERSION } from '../../src/share/daily-record';
+import { REPORT_HISTORY_VERSION } from '../../src/share/report-history';
+import {
+  SAVE_FILE_APP,
+  SAVE_FILE_FORMAT,
+  SAVE_FILE_KEY_PREFIX,
+  SAVE_FILE_VERSION,
+} from '../../src/share/save-file';
+
+/**
+ * Browser-level save transfer, shared by every Playwright project that wires
+ * `defineSaveTransferCases()` in.
+ *
+ * The first case is the whole product story: context A starts with a real
+ * `report.history`, a three-day `daily.history` and a `snake.highscore`, exports
+ * them from `#/records` through the real download path, and a brand-new context
+ * B with the same origin and empty storage imports that exact file. B's
+ * `#/records` then shows the imported record, `#/daily` shows the imported
+ * three-day streak, the Snake page reads the imported best score back, and the
+ * three stored keys are byte-for-byte the exported values.
+ *
+ * The second case keeps proving the rejection contract from a populated store:
+ * a truncated JSON file and a structurally valid file that carries a key
+ * outside `playground:v1:` are both refused with their specific Chinese alert,
+ * and every stored key stays byte-identical.
+ *
+ * Every page gets a fetch / XMLHttpRequest / WebSocket counter installed before
+ * it boots, and each case self-tests those counters before measuring the flow,
+ * so "zero network" means the probes ran, not that they were never exercised.
+ *
+ * `save-transfer.spec.ts` (desktop Chromium) only wires this function in; later
+ * mobile and WebKit entries must do the same instead of copying an assertion.
+ */
+
+const NAMESPACE = SAVE_FILE_KEY_PREFIX;
+const HISTORY_KEY = `${NAMESPACE}report.history`;
+const DAILY_KEY = `${NAMESPACE}daily.history`;
+const SCORE_KEY = `${NAMESPACE}snake.highscore`;
+
+/** Noon UTC on the day the seeded daily records end; the transfer case pins to it. */
+const FIXED_TIME = new Date('2026-12-09T12:00:00Z');
+const TODAY = '2026-12-09';
+/** Three consecutive days ending on {@link TODAY}, so the imported streak is 3. */
+const DAILY_DATES = ['2026-12-09', '2026-12-08', '2026-12-07'] as const;
+/** A plausible best score; the Snake page must read exactly this back. */
+const HIGH_SCORE = 321;
+
+const SNAKE_CARD = {
+  gameId: 'snake',
+  gameTitle: '贪食蛇',
+  result: 'won',
+  primaryNumber: 42,
+  secondaryNumbers: [12.5, 3],
+  timeLabel: '2026-12-09 12:00',
+  accent: '#22d3ee',
+} as const;
+
+/** A real report-history payload, as `src/share/report-history.ts` writes it. */
+const HISTORY_VALUE = JSON.stringify({
+  version: REPORT_HISTORY_VERSION,
+  entries: [{ at: Date.UTC(2026, 11, 9, 12, 0, 0), card: SNAKE_CARD }],
+});
+
+/** A real daily-record payload whose newest day is {@link TODAY}. */
+const DAILY_VALUE = JSON.stringify({
+  version: DAILY_RECORD_VERSION,
+  entries: DAILY_DATES.map((date) => ({
+    date,
+    game: 'snake',
+    card: { ...SNAKE_CARD, timeLabel: `${date} 12:00` },
+  })),
+});
+
+const SCORE_VALUE = String(HIGH_SCORE);
+
+/** The three transfer keys exactly as they exist in context A. */
+const SEEDED_KEYS: Readonly<Record<string, string>> = {
+  [HISTORY_KEY]: HISTORY_VALUE,
+  [DAILY_KEY]: DAILY_VALUE,
+  [SCORE_KEY]: SCORE_VALUE,
+};
+
+interface SaveFileDocument {
+  readonly format: string;
+  readonly version: number;
+  readonly app: string;
+  readonly exportedAt: number;
+  readonly keys: Record<string, string>;
+}
+
+/** Build one real save document, including deliberately bad key sets. */
+function saveFileText(keys: Readonly<Record<string, string>>): string {
+  const saveDocument: SaveFileDocument = {
+    format: SAVE_FILE_FORMAT,
+    version: SAVE_FILE_VERSION,
+    app: SAVE_FILE_APP,
+    exportedAt: Date.UTC(2026, 11, 9, 12, 0, 0),
+    keys: { ...keys },
+  };
+  return JSON.stringify(saveDocument);
+}
+
+type StorageSnapshot = ReadonlyArray<readonly [string, string]>;
+
+interface SelectedFile {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly buffer: Buffer;
+}
+
+/** Write the seeded keys before any app script runs on every navigation. */
+async function seedStorage(
+  page: Page,
+  values: Readonly<Record<string, string>>,
+): Promise<void> {
+  await page.addInitScript((entries) => {
+    for (const [key, value] of entries) {
+      localStorage.setItem(key, value);
+    }
+  }, Object.entries(values));
+}
+
+/**
+ * Every localStorage entry whose key starts with `prefix`, in stable key order.
+ *
+ * The default empty prefix snapshots the whole store, which is what the
+ * rejection case needs; passing {@link NAMESPACE} reads only the keys a save
+ * file owns.
+ */
+async function readStorageSnapshot(
+  page: Page,
+  prefix = '',
+): Promise<StorageSnapshot> {
+  return page.evaluate((keyPrefix) => {
+    const entries: Array<[string, string]> = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key === null || !key.startsWith(keyPrefix)) {
+        continue;
+      }
+      entries.push([key, localStorage.getItem(key) ?? '']);
+    }
+    entries.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    return entries;
+  }, prefix);
+}
+
+/** The snapshot shape {@link seedStorage} should produce, in stable order. */
+function expectedSnapshot(
+  values: Readonly<Record<string, string>>,
+): StorageSnapshot {
+  return Object.entries(values).sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+}
+
+interface NetworkProbeState {
+  fetch: number;
+  xhr: number;
+  websocket: number;
+  urls: string[];
+}
+
+interface NetworkProbeWindow extends Window {
+  __saveTransferNetworkProbe?: NetworkProbeState;
+}
+
+/** Count fetch, XMLHttpRequest and WebSocket from before the app boots. */
+async function installNetworkProbe(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const probe: NetworkProbeState = {
+      fetch: 0,
+      xhr: 0,
+      websocket: 0,
+      urls: [],
+    };
+    (window as unknown as NetworkProbeWindow).__saveTransferNetworkProbe = probe;
+
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      probe.fetch += 1;
+      probe.urls.push(String(input));
+      return originalFetch(input, init);
+    };
+
+    const originalOpen = XMLHttpRequest.prototype.open as (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async?: boolean,
+      username?: string | null,
+      password?: string | null,
+    ) => void;
+    XMLHttpRequest.prototype.open = function (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async = true,
+      username?: string | null,
+      password?: string | null,
+    ): void {
+      probe.xhr += 1;
+      probe.urls.push(String(url));
+      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
+    } as typeof XMLHttpRequest.prototype.open;
+
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = new Proxy(NativeWebSocket, {
+      construct(target, args) {
+        probe.websocket += 1;
+        probe.urls.push(String(args[0]));
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+}
+
+function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
+  return page.evaluate(() => {
+    const probe = (window as unknown as NetworkProbeWindow)
+      .__saveTransferNetworkProbe;
+    if (!probe) {
+      throw new Error('the save-transfer network probe is not installed');
+    }
+    return {
+      fetch: probe.fetch,
+      xhr: probe.xhr,
+      websocket: probe.websocket,
+      urls: [...probe.urls],
+    };
+  });
+}
+
+/** Clear counters so only the driven flow is measured. */
+async function resetNetworkProbe(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const probe = (window as unknown as NetworkProbeWindow)
+      .__saveTransferNetworkProbe;
+    if (!probe) {
+      throw new Error('the save-transfer network probe is not installed');
+    }
+    probe.fetch = 0;
+    probe.xhr = 0;
+    probe.websocket = 0;
+    probe.urls.length = 0;
+  });
+}
+
+/**
+ * Prove the counters are wired before the measured window starts: a `data:`
+ * fetch, an XHR open and a syntactically invalid WebSocket URL exercise all
+ * three wrappers without touching the network.
+ */
+async function verifyNetworkProbe(page: Page): Promise<void> {
+  await resetNetworkProbe(page);
+  await page.evaluate(async () => {
+    await fetch('data:text/plain,save-transfer-network-probe').catch(
+      () => undefined,
+    );
+    try {
+      const request = new XMLHttpRequest();
+      request.open('GET', 'data:text/plain,save-transfer-network-probe');
+    } catch {
+      // Counting happens in `open`; a rejected data: URL still proves it ran.
+    }
+    try {
+      // Invalid on purpose: the proxy counts the construction before the
+      // browser rejects the URL, so no connection is attempted.
+      new WebSocket('not-a-url');
+    } catch {
+      // The constructor throw is expected and is why no socket escapes.
+    }
+  });
+  const probe = await readNetworkProbe(page);
+  expect(
+    probe.fetch,
+    'the fetch probe must count the self-test fetch',
+  ).toBe(1);
+  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
+  expect(
+    probe.websocket,
+    'the WebSocket probe must count the self-test construction',
+  ).toBe(1);
+  await resetNetworkProbe(page);
+}
+
+/** Assert no page-level fetch, XHR or WebSocket happened since the last reset. */
+async function expectNoNetworkCalls(page: Page, label: string): Promise<void> {
+  const probe = await readNetworkProbe(page);
+  expect(
+    probe.fetch,
+    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
+  ).toBe(0);
+  expect(
+    probe.xhr,
+    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
+  ).toBe(0);
+  expect(
+    probe.websocket,
+    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
+  ).toBe(0);
+}
+
+/** Open the records page with the network probe, seed and self-test installed. */
+async function openSeededTransferPage(page: Page): Promise<void> {
+  await installNetworkProbe(page);
+  await seedStorage(page, SEEDED_KEYS);
+  await openRecords(page);
+  await expect(page.getByTestId('records-entry')).toHaveCount(1);
+  await verifyNetworkProbe(page);
+}
+
+interface CapturedSave {
+  readonly filename: string;
+  readonly text: string;
+}
+
+/** Click 「导出存档」 and read the real browser download as text. */
+async function captureExportDownload(page: Page): Promise<CapturedSave> {
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('save-export').click();
+  const download = await downloadPromise;
+  expect(await download.failure()).toBeNull();
+
+  const downloadPath = await download.path();
+  if (downloadPath === null) {
+    throw new Error('the save export download has no local path');
+  }
+  return {
+    filename: download.suggestedFilename(),
+    text: readFileSync(downloadPath, 'utf8'),
+  };
+}
+
+/** Select one file through the records page's hidden file input. */
+async function importThroughInput(
+  page: Page,
+  file: SelectedFile,
+): Promise<void> {
+  await page.setInputFiles('[data-testid="save-import-input"]', file);
+}
+
+/**
+ * Build the context B options from the running project.
+ *
+ * The new context is outside the built-in `page` fixture, so it must repeat the
+ * project's base URL, viewport and device flags itself; a later mobile entry
+ * then gets the same viewport and touch flags as the project it belongs to.
+ * The timezone is pinned so `#/daily` always derives {@link TODAY}.
+ */
+function cleanContextOptions(): BrowserContextOptions {
+  const use = test.info().project.use;
+  const baseURL = use.baseURL;
+  if (typeof baseURL !== 'string') {
+    throw new Error('the Playwright project must define a baseURL');
+  }
+
+  const options: BrowserContextOptions = { baseURL, timezoneId: 'UTC' };
+  if (use.viewport) {
+    options.viewport = use.viewport;
+  }
+  if (typeof use.deviceScaleFactor === 'number') {
+    options.deviceScaleFactor = use.deviceScaleFactor;
+  }
+  if (typeof use.isMobile === 'boolean') {
+    options.isMobile = use.isMobile;
+  }
+  if (typeof use.hasTouch === 'boolean') {
+    options.hasTouch = use.hasTouch;
+  }
+  if (typeof use.userAgent === 'string') {
+    options.userAgent = use.userAgent;
+  }
+  if (typeof use.reducedMotion === 'string') {
+    options.reducedMotion = use.reducedMotion;
+  }
+  if (typeof use.locale === 'string') {
+    options.locale = use.locale;
+  }
+  if (typeof use.colorScheme === 'string') {
+    options.colorScheme = use.colorScheme;
+  }
+  if (use.serviceWorkers === 'allow' || use.serviceWorkers === 'block') {
+    options.serviceWorkers = use.serviceWorkers;
+  }
+  // `storageState` is deliberately not copied: context B must start with empty
+  // storage, which is the premise of the transfer case.
+  return options;
+}
+
+export function defineSaveTransferCases(): void {
+  // Context A runs in the project's browser context, so pin the zone there too:
+  // a future date-sensitive assertion must not depend on the CI host.
+  test.use({ timezoneId: 'UTC' });
+
+  test('exports from a seeded context and restores records, streak and best score in a clean context', async ({
+    browser,
+    page,
+  }) => {
+    test.slow();
+
+    await page.clock.setFixedTime(FIXED_TIME);
+    await openSeededTransferPage(page);
+    await expect(page.getByTestId('records-entry')).toContainText('贪食蛇');
+    const before = await readStorageSnapshot(page);
+
+    const saved = await captureExportDownload(page);
+    expect(saved.filename).toMatch(
+      /^playground-arcade-save-\d{8}-\d{6}\.json$/,
+    );
+    const save = JSON.parse(saved.text) as SaveFileDocument;
+    expect(save.format).toBe(SAVE_FILE_FORMAT);
+    expect(save.version).toBe(SAVE_FILE_VERSION);
+    expect(save.app).toBe(SAVE_FILE_APP);
+    expect(Number.isInteger(save.exportedAt)).toBe(true);
+    expect(Object.keys(save.keys).sort()).toEqual(
+      Object.keys(SEEDED_KEYS).sort(),
+    );
+    for (const [key, value] of expectedSnapshot(SEEDED_KEYS)) {
+      expect(save.keys[key], `exported value for ${key}`).toBe(value);
+    }
+
+    // Exporting is read-only: the seeded storage and records list stay put.
+    expect(await readStorageSnapshot(page)).toEqual(before);
+    await expect(page.getByTestId('records-entry')).toHaveCount(1);
+    await expect(page.getByTestId('save-export-status')).toHaveText(
+      '已导出 3 个键',
+    );
+    await expectNoNetworkCalls(page, 'context A export');
+
+    // Context B is brand new: same origin, but no transferred key yet.
+    const contextB = await browser.newContext(cleanContextOptions());
+    const pageB = await contextB.newPage();
+    const pageErrors: string[] = [];
+    pageB.on('pageerror', (error) => pageErrors.push(error.message));
+    try {
+      await pageB.clock.setFixedTime(FIXED_TIME);
+      await installNetworkProbe(pageB);
+      await openRecords(pageB);
+      await expect(pageB.getByTestId('records-empty')).toBeVisible();
+      await expect(pageB.getByTestId('records-entry')).toHaveCount(0);
+      expect(
+        await readStorageSnapshot(pageB),
+        'context B must start with empty storage',
+      ).toEqual([]);
+      for (const key of Object.keys(SEEDED_KEYS)) {
+        expect(
+          await pageB.evaluate((storageKey) => localStorage.getItem(storageKey), key),
+          `${key} must be empty before the import`,
+        ).toBeNull();
+      }
+
+      await verifyNetworkProbe(pageB);
+
+      await importThroughInput(pageB, {
+        name: saved.filename,
+        mimeType: 'application/json',
+        buffer: Buffer.from(saved.text, 'utf8'),
+      });
+      const dialog = pageB.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('将用存档里的 3 个键整份覆盖本机数据');
+      await pageB.getByTestId('save-import-confirm').click();
+      await expect(pageB.getByTestId('save-import-status')).toHaveText(
+        '已导入 3 个键',
+      );
+      await expect(pageB.getByTestId('save-import-overlay')).toHaveCount(0);
+
+      // The imported record is visible, and the stored namespace is exactly the
+      // file's three keys, byte-for-byte.
+      await expect(pageB.getByTestId('records-entry')).toHaveCount(1);
+      await expect(pageB.getByTestId('records-entry')).toContainText('贪食蛇');
+      expect(await readStorageSnapshot(pageB, NAMESPACE)).toEqual(
+        expectedSnapshot(SEEDED_KEYS),
+      );
+      await expectNoNetworkCalls(pageB, 'context B import');
+
+      // The imported daily history drives the real streak on `#/daily`.
+      await pageB.goto('/#/daily');
+      await expect(pageB.getByTestId('daily-page')).toBeVisible();
+      await expect(pageB.getByTestId('daily-played')).toBeVisible();
+      await expect(pageB.getByTestId('daily-streak')).toHaveText('连续 3 天');
+      await expect(pageB.getByTestId('daily-date')).toContainText(TODAY);
+      await expect(pageB.getByTestId('daily-today')).toHaveAttribute(
+        'data-date',
+        TODAY,
+      );
+      await expectNoNetworkCalls(pageB, 'context B daily readback');
+
+      // The imported best score is read back by the real Snake page.
+      await pageB.goto('/#/games/snake');
+      await expect(pageB.getByTestId('snake-game')).toBeVisible();
+      await expect(pageB.getByTestId('best')).toHaveText(SCORE_VALUE, {
+        timeout: 20_000,
+      });
+      expect(
+        await pageB.evaluate(
+          (storageKey) => localStorage.getItem(storageKey),
+          SCORE_KEY,
+        ),
+        'the imported best score must stay stored',
+      ).toBe(SCORE_VALUE);
+
+      await expectNoNetworkCalls(pageB, 'context B import and readback');
+      expect(pageErrors, 'context B must not throw').toEqual([]);
+    } finally {
+      await contextB.close();
+    }
+  });
+
+  test('rejects a corrupt file and an out-of-namespace key without changing storage', async ({
+    page,
+  }) => {
+    await openSeededTransferPage(page);
+    const before = await readStorageSnapshot(page);
+
+    const alert = page.getByTestId('save-import-alert');
+    await importThroughInput(page, {
+      name: 'corrupt.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"format": "playground-arcade-save",', 'utf8'),
+    });
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveAttribute('role', 'alert');
+    await expect(alert).toContainText('不是有效的 JSON');
+    await expect(page.getByTestId('save-import-overlay')).toHaveCount(0);
+    expect(await readStorageSnapshot(page)).toEqual(before);
+
+    // Structurally valid, but one key is outside `playground:v1:`: reject the
+    // whole file, including its valid keys, and leave storage byte-identical.
+    const outOfNamespace = saveFileText({
+      [SCORE_KEY]: '999',
+      'other:key': 'value',
+    });
+    await importThroughInput(page, {
+      name: 'out-of-namespace.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(outOfNamespace, 'utf8'),
+    });
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveAttribute('role', 'alert');
+    await expect(alert).toContainText('本应用之外的键');
+    await expect(page.getByTestId('save-import-overlay')).toHaveCount(0);
+    expect(await readStorageSnapshot(page)).toEqual(before);
+
+    await expect(page.getByTestId('records-entry')).toHaveCount(1);
+    await expectNoNetworkCalls(page, 'rejected imports');
+  });
+}
