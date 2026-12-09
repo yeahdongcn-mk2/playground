@@ -94,7 +94,7 @@ src/games/snake/
 - 重开可传入 seed 重建 RNG（seed 0 有效），无参重开仍续用旧 RNG；同 seed 重开后整份可观察状态与新建引擎一致。
 - `state` 返回防御性副本，外部修改不影响引擎。
 
-运行：`npm run test:unit`（全仓 4704 个用例）。
+运行：`npm run test:unit`（全仓 4721 个用例）。
 
 `src/games/snake/debug.test.ts` 另行覆盖 seed / ticks 参数解析；截图确定性护栏（脚本常量、view / scene 接线、固定 tick 循环、READY 标题颜色 / 过渡与 WebKit 捕获等待条件，以及提交页之前的同一 READY 场景一次性预热页）在 `tests/unit/capture-snake-determinism.test.ts`。
 

@@ -274,6 +274,25 @@ npm run demo
 
 三套 Playwright 项目跑同一组战绩册用例：桌面 `tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts`、Chromium 手机 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts`、WebKit 手机 `tests/e2e/records.mobile.webkit.spec.ts` 与 `tests/e2e/records-record.mobile.webkit.spec.ts`。桌面与两个手机入口共用 `tests/e2e/records-cases.ts`（记录页流程）、`tests/e2e/records-record-cases.ts`（固定胜利写入一条记录）与 `tests/e2e/records-page.ts`（seed、网络探针、深链与清空断言）。
 
+## 存档导出与导入
+
+战绩册（`#/records`）的「导出存档」把本机 `playground:v1:` 命名空间下的全部本地数据（战绩册、每日打卡与连续天数、各游戏最高分、最近游玩与音效开关等）导出为一个 UTF-8 JSON 文件；「导入存档」选择同一应用导出的文件后整份还原。导出与导入都只读写浏览器本地存储，全程不发起 `fetch` / XHR / WebSocket 请求，也不需要账号或服务器。
+
+文件格式与版本：`{ format: "playground-arcade-save", version: 1, app: "playground-arcade", exportedAt: <毫秒时间戳>, keys: { "<完整的 localStorage 键>": "<字符串值>" } }`。`format` / `version` / `app` 三者必须完全匹配，`keys` 只能包含 `playground:v1:` 前缀的键，值必须是字符串；同一份键与时间戳总是序列化成同样的字节。下载名为 `playground-arcade-save-YYYYMMDD-HHMMSS.json`，上限为 512 KiB（524288 字节）与 200 个键。
+
+导入只做整份还原，不做合并：选择文件后会先完整校验，校验失败、取消或按 Esc 时本机数据一个字节都不改；确认后先删除当前所有 `playground:v1:` 键，再写入文件里的键，其它命名空间的键不读也不删。确认框会写明「将用存档里的 N 个键整份覆盖本机数据」，并提示导入会删除本机当前的战绩、每日记录与最高分且无法撤销。
+
+清站点数据或换设备的步骤：
+
+1. 旧设备打开 `#/records`，点「导出存档」得到 JSON 文件，用你信任的方式（例如本机文件或加密云盘）带到新设备。
+2. 新设备（或清空站点数据后的同一浏览器）打开 `#/records`，点「导入存档」，选择该文件。
+3. 在确认框中核对键数后点「确认导入」；「取消」、Esc 或离开页面都会放弃导入并保持本机数据不变。
+4. 导入完成后刷新或重新进入 `#/records` / `#/daily`，即可看到还原的战绩、最高分与连续天数。
+
+限制：只还原 `playground:v1:` 命名空间内的键；不会合并两台设备的记录，也不能只挑一款游戏或某一天导入，后一次导入会覆盖前一次；格式、版本或应用标记不匹配、含越界键、损坏 JSON、超过 512 KiB 或 200 个键的文件会被拒绝；浏览器禁用本地存储时导出 / 导入按钮会禁用并说明原因；没有云端同步、账号或跨设备自动迁移，清除站点数据前没有导出就无法找回。
+
+真人跨设备迁移的核对模板见 [docs/save-transfer-test.md](docs/save-transfer-test.md)（3 个空记录段由 #906 填写，模板本身不预填结论）。
+
 ## 每日一局
 
 大厅「今日一局」入口与 `#/daily` 都进入同一个「每日一局」页面：入口直接显示当天轮到的游戏名，点进去可以查看今天是否已打、已打时的成绩与连续天数。
@@ -300,6 +319,7 @@ npm run demo
 | `npm run ci:container` | 用固定 Playwright 镜像在当前工作树内跑 CI：依赖缺失或 lock 标记不一致时先 `npm ci`，再跑 `typecheck` → `lint` → `test:unit` → `build` → `check:pwa` → `check:budget` → `check:budget-docs` → `check:score-baseline`（后四项都读取 `build` 产出的 `dist/`）；`--e2e` 追加 `test:e2e`，`--steps` 只跑列出的步骤，`--dry-run` 只打印 docker 命令；容器以调用者 uid/gid 运行，产物归宿主用户所有 |
 | `npm run deps:worktree` | 为生成的工作树建立或复用共享 `node_modules` 缓存（`<workRoot>/.node_modules-cache/<lockHash>/node_modules`），并用硬链接接入当前工作树，避免每棵树重复安装依赖；`--status` / `--dry-run` 只读，`--prune` 清理无引用的缓存 |
 | `npm run reclaim:root-owned` | 回收工作树根目录下 root 拥有的产物（常见为 `dist/`、`test-results/`、`node_modules/.vite/` 等全部命中路径）：先在宿主统计，再在固定容器内把命中路径 `chown` 给调用者；`--root <path>` 指定根目录（默认 `$HOME/dsh-3090/work`），`--dry-run` 只统计 |
+| `npm run plan:check-scope` | 校验拆解计划的子任务范围：读取 `.plan/tasks.json`（可用第一个位置参数覆盖路径），按 `scripts/lib/generated-artifacts.mjs` 的生成产物清单检查 1..6 条子任务（issue 格式、id / 依赖、scope 非空且合法、无依赖环）；命中 `commit=with-change` 产物但 scope 缺路径时退出 1，并打印缺失路径与该产物的同步 / 校验命令；`commit=never` 的单测计数（含 `docs/snake-design.md`）只提示「CI 生成、PR 不提交」；退出码 0 通过、1 规则不满足、2 文件缺失 / 坏 JSON / 用法错误；实现见 `scripts/check-plan-scope.mjs`，`-h` / `--help` 打印完整用法 |
 | `npm run typecheck` | 只做 TypeScript 类型检查 |
 | `npm run test:unit` | Vitest 单元测试 |
 | `npm run docs:counts:write` | 单测计数唯一入口：默认跑一次 `npm run test:unit` 并读取 Vitest JSON 报告，或用 `--report <vitest.json>` 复用已有报告；把实测 `numTotalTests` 写入 `README.md`、`docs/framework.md`、`docs/snake-design.md` 三处计数与 `docs/score-baseline.json` 的 `unitTests`，只改数字、其余字节不动，重复跑无 diff；子任务不再修改这些计数 |
@@ -477,7 +497,7 @@ games/<game>/scene → 对应引擎（动态 import）
 ```bash
 npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 4704 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run test:unit    # 4721 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 58.43 KB (18.02 KB gzip)
@@ -538,6 +558,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。
 
+存档导出 / 导入由三套入口覆盖同一组流程：桌面 `tests/e2e/save-transfer.spec.ts`、Chromium 手机 `tests/e2e/save-transfer.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/save-transfer.mobile.webkit.spec.ts`；三个入口只接线，全部断言共用 `tests/e2e/save-transfer-cases.ts` 的 `defineSaveTransferCases()`。覆盖上下文 A 预置 `report.history` / `daily.history` / `snake.highscore` 后从 `#/records` 导出，再在全新空上下文导入并读回 `#/records`、`#/daily` 连续天数与最高分，以及损坏 / 越界文件被拒绝且 storage 不变、全程零 fetch / XHR / WebSocket。Chromium 桌面与 Pixel 7 必须通过；WebKit 若受下载或文件选择 API 限制可显式 `test.skip` 并写明具体原因与真实 Safari 需人工验收，不得把 skip 写成通过。
+
 - Chromium：`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 8 视口矩阵，覆盖 320×640、340×700、349×700、360×640、360×740、375×667、400×700、412×839，全部断言重开入口完整位于首屏；该 spec 的窄屏边界用例另用计算样式钉住短窄查询的 min-width / max-width / max-height 三个边界，以及 401×667 回落到基础间距。`mobile` 项目还运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例，与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`；也运行 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例，分别与 WebKit 共用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-record-cases.ts`；还运行 `tests/e2e/daily.mobile.spec.ts` 的每日一局手机端用例，与桌面入口 `tests/e2e/daily.spec.ts` 及 WebKit 入口共用 `tests/e2e/daily-cases.ts`；也运行 `tests/e2e/pwa-offline.mobile.spec.ts` 的 PWA 离线入口用例，与桌面入口 `tests/e2e/pwa-offline.spec.ts` 及 WebKit 入口共用 `tests/e2e/pwa-offline-cases.ts` 的 `definePwaOfflineCases()`。`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/report-card.spec.ts` 另在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链，布局与下载 helper 由 `tests/e2e/report-card-page.ts` 提供；`tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts` 在桌面运行同一组战绩册用例，`tests/e2e/daily.spec.ts` 在桌面运行每日一局闭环。`tests/e2e/challenge.spec.ts` 在桌面运行挑战闭环的 2 条用例，`mobile` 项目的 `tests/e2e/challenge.mobile.spec.ts` 与 WebKit 手机入口 `tests/e2e/challenge.mobile.webkit.spec.ts` 都只调用共享模块 `tests/e2e/challenge-cases.ts` 的 `defineChallengeCases()`，三套入口不复制断言。
 - WebKit：`mobile-webkit` 项目（`iPhone SE (3rd gen)`，`webkit` 引擎）运行以下 spec：
   - `tests/e2e/framework.mobile.webkit.spec.ts`：框架手机端大厅与空白画布触屏用例，复用 `tests/e2e/framework-mobile-cases.ts`。
@@ -555,6 +577,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/report-card.mobile.webkit.spec.ts`：战报手机端 5 款共享「保存战报」结算（点击下载并校验 1080×1440 PNG）、镇煞唯一「保存战绩符」、5 条合法 / 11 条非法深链，以及 320×640 下保存按钮完整在首屏、深链页无横向滚动且两个 CTA ≥44px，复用 `tests/e2e/report-card-mobile-cases.ts`；桌面深链入口为 `tests/e2e/report-card.spec.ts`，两处共用 `tests/e2e/report-card-page.ts`。
   - `tests/e2e/records.mobile.webkit.spec.ts`：战绩册记录页的 seed、新到旧列表、`#/report/<game>/<code>` 深链、再玩一局回同款游戏、320×640 首屏与「清空战绩」只删本键，复用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-page.ts`；桌面入口为 `tests/e2e/records.spec.ts`。
   - `tests/e2e/records-record.mobile.webkit.spec.ts`：镇煞固定胜利在 `playground:v1:report.history` 只写入一条记录，结算与重开不走 fetch / XHR，复用 `tests/e2e/records-record-cases.ts` 与 `tests/e2e/records-page.ts`；桌面入口为 `tests/e2e/records-record.spec.ts`。
+  - `tests/e2e/save-transfer.mobile.webkit.spec.ts`：存档导出 / 导入手机端——上下文 A 预置战绩、每日打卡与最高分后从 `#/records` 导出，全新空上下文导入并读回记录、连续天数与最高分，损坏 / 越界文件被拒绝且 storage 不变、全程零网络；复用 `tests/e2e/save-transfer-cases.ts`；桌面入口为 `tests/e2e/save-transfer.spec.ts`，Chromium 手机入口为 `tests/e2e/save-transfer.mobile.spec.ts`，WebKit 若受下载或文件选择 API 限制可显式 `test.skip` 并写明原因与真实 Safari 需人工验收。
   - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [docs/screenshots/README.md](docs/screenshots/README.md)，Chromium 模式无回归。
 
