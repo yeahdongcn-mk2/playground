@@ -10,6 +10,7 @@ import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/dai
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { App, type AppOptions } from './app';
+import type { RecordsPageOptions } from './records-page';
 
 // App imports the report page dynamically, so the lazy-import failure and
 // pending-import race tests install a per-test `vi.doMock` and reset the module
@@ -249,6 +250,69 @@ async function waitForRecordsTitle(
 ): Promise<void> {
   await vi.waitFor(() => {
     expect(routeTitle(root)).toBe(title);
+  });
+}
+
+/**
+ * Track AbortController instances created by the shell.
+ *
+ * The records teardown signal is created before the lazy chunk resolves, so a
+ * chunk-load failure has no page render to observe it. Tracking creation and
+ * each `abort()` call lets that case prove the controller was aborted on the
+ * failure path and then dropped: a later route leave must not abort it again.
+ */
+function trackAbortControllers(): {
+  readonly controllers: readonly AbortController[];
+  readonly abortCounts: readonly number[];
+  restore(): void;
+} {
+  const NativeAbortController = globalThis.AbortController;
+  const controllers: AbortController[] = [];
+  const abortCounts: number[] = [];
+  class TrackingAbortController extends NativeAbortController {
+    constructor() {
+      super();
+      controllers.push(this);
+      abortCounts.push(0);
+    }
+
+    override abort(reason?: unknown): void {
+      const index = controllers.indexOf(this);
+      abortCounts[index] = (abortCounts[index] ?? 0) + 1;
+      super.abort(reason);
+    }
+  }
+
+  vi.stubGlobal('AbortController', TrackingAbortController);
+  return {
+    controllers,
+    abortCounts,
+    restore() {
+      vi.stubGlobal('AbortController', NativeAbortController);
+    },
+  };
+}
+
+/**
+ * Install a records-page mock that records every `renderRecordsPage` signal.
+ *
+ * The real page still renders; only the options are observed, so a case can
+ * assert the shell passes the controller's signal through and reuses no
+ * aborted signal on the next render.
+ */
+async function mockRecordsPageSignals(signals: AbortSignal[]): Promise<void> {
+  vi.resetModules();
+  vi.doMock('./records-page', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('./records-page')>();
+    return {
+      ...actual,
+      renderRecordsPage: (options?: RecordsPageOptions) => {
+        if (options?.signal !== undefined) {
+          signals.push(options.signal);
+        }
+        return actual.renderRecordsPage(options);
+      },
+    };
   });
 }
 
@@ -1143,6 +1207,210 @@ describe('App records route', () => {
     });
     expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
     expect(document.title).toBe('Playground Arcade · 共享游戏框架与六款游戏');
+  });
+
+  it('passes a fresh abort signal to the records page and aborts it on every route leave', async () => {
+    seedReportHistory();
+    const signals: AbortSignal[] = [];
+    await mockRecordsPageSignals(signals);
+
+    try {
+      const { root } = await startAt('#/records');
+      await waitForRecordsTitle(root);
+      expect(signals).toHaveLength(1);
+      const first = signals[0];
+      expect(first).toBeDefined();
+      if (first === undefined) return;
+      expect(first.aborted).toBe(false);
+      const firstAborts = vi.fn();
+      first.addEventListener('abort', firstAborts);
+
+      // A hashchange away tears the page down: one abort, not one per leave.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(first.aborted).toBe(true);
+      expect(firstAborts).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(firstAborts).toHaveBeenCalledTimes(1);
+
+      // Re-entering creates a fresh controller instead of reusing the dead one.
+      navigate('#/records');
+      await vi.waitFor(() => {
+        expect(signals).toHaveLength(2);
+      });
+      const second = signals[1];
+      expect(second).toBeDefined();
+      if (second === undefined) return;
+      expect(second).not.toBe(first);
+      expect(second.aborted).toBe(false);
+
+      // Rendering the same route again aborts the current signal too.
+      navigate('#/records');
+      await vi.waitFor(() => {
+        expect(signals).toHaveLength(3);
+      });
+      expect(second.aborted).toBe(true);
+      expect(signals[2]?.aborted).toBe(false);
+    } finally {
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts the records signal on beforeunload', async () => {
+    seedReportHistory();
+    const signals: AbortSignal[] = [];
+    await mockRecordsPageSignals(signals);
+
+    try {
+      const { root } = await startAt('#/records');
+      await waitForRecordsTitle(root);
+      const signal = signals[0];
+      expect(signal).toBeDefined();
+      if (signal === undefined) return;
+      const aborts = vi.fn();
+      signal.addEventListener('abort', aborts);
+
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(signal.aborted).toBe(true);
+      expect(aborts).toHaveBeenCalledTimes(1);
+
+      // The reference is cleared, so a later route change cannot abort twice.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(aborts).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts the records signal on stop', async () => {
+    seedReportHistory();
+    const signals: AbortSignal[] = [];
+    await mockRecordsPageSignals(signals);
+
+    try {
+      const { root, app } = await startAt('#/records');
+      await waitForRecordsTitle(root);
+      const signal = signals[0];
+      expect(signal).toBeDefined();
+      if (signal === undefined) return;
+      const aborts = vi.fn();
+      signal.addEventListener('abort', aborts);
+
+      app.stop();
+      expect(signal.aborted).toBe(true);
+      expect(aborts).toHaveBeenCalledTimes(1);
+
+      // stop() detached the shell listeners and cleared the controller, so a
+      // late unload event must not abort the dead signal again.
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(aborts).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts and clears the records controller on a chunk-load failure', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tracker = trackAbortControllers();
+    vi.resetModules();
+    vi.doMock('./records-page', () => {
+      throw new Error('records page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/records', { reload: () => {} });
+      await waitForRecordsTitle(root, '战绩册加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the records page',
+        expect.any(Error),
+      );
+      expect(tracker.controllers).toHaveLength(1);
+      expect(tracker.controllers[0]?.signal.aborted).toBe(true);
+      expect(tracker.abortCounts).toEqual([1]);
+
+      // A failed load must not leave a stale controller behind: leaving the
+      // route has nothing left to abort.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(tracker.abortCounts).toEqual([1]);
+    } finally {
+      tracker.restore();
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts and replaces the records controller on a render failure', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tracker = trackAbortControllers();
+    const signals: AbortSignal[] = [];
+    let attempts = 0;
+    vi.resetModules();
+    vi.doMock('./records-page', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./records-page')>();
+      return {
+        ...actual,
+        renderRecordsPage: (options?: RecordsPageOptions) => {
+          attempts += 1;
+          if (options?.signal !== undefined) {
+            signals.push(options.signal);
+          }
+          if (attempts === 1) {
+            throw new Error('records render failed');
+          }
+          return actual.renderRecordsPage(options);
+        },
+      };
+    });
+
+    try {
+      const { root } = await startAt('#/records');
+      await waitForRecordsTitle(root, '战绩册加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the records page',
+        expect.any(Error),
+      );
+      expect(signals).toHaveLength(1);
+      expect(signals[0]?.aborted).toBe(true);
+      expect(tracker.controllers).toHaveLength(1);
+      expect(tracker.abortCounts).toEqual([1]);
+
+      // The in-place retry must use a fresh signal, never the aborted one.
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      await waitForRecordsTitle(root);
+      expect(attempts).toBe(2);
+      expect(signals).toHaveLength(2);
+      expect(signals[1]).not.toBe(signals[0]);
+      expect(signals[1]?.aborted).toBe(false);
+      expect(tracker.controllers).toHaveLength(2);
+      expect(tracker.abortCounts).toEqual([1, 0]);
+
+      // The live second controller is the one torn down when the route leaves.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(signals[1]?.aborted).toBe(true);
+      expect(tracker.abortCounts).toEqual([1, 1]);
+    } finally {
+      tracker.restore();
+      vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
   });
 
   it('shows a Chinese status placeholder while the records chunk loads', async () => {
