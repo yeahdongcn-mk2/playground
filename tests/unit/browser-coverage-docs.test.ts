@@ -111,6 +111,14 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineRecordsRecordCases',
   },
   {
+    name: 'save transfer',
+    chromium: 'tests/e2e/save-transfer.mobile.spec.ts',
+    webkit: 'tests/e2e/save-transfer.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/save-transfer.spec.ts',
+    shared: 'tests/e2e/save-transfer-cases.ts',
+    define: 'defineSaveTransferCases',
+  },
+  {
     name: 'snake phone cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -307,6 +315,7 @@ describe('browser coverage documentation', () => {
       'records-record.mobile.webkit.spec.ts',
       'records.mobile.webkit.spec.ts',
       'report-card.mobile.webkit.spec.ts',
+      'save-transfer.mobile.webkit.spec.ts',
       'snake.mobile.webkit.spec.ts',
       'tetris.mobile.webkit.spec.ts',
       'zhen-sha.mobile.webkit.spec.ts',
@@ -785,10 +794,11 @@ describe('browser coverage documentation', () => {
     // the 2048 / breakout phone cases, the challenge closed-loop phone cases,
     // the daily round / next-day rotation phone cases, the report-card
     // settlements / deep links / 320x640 layout, the records page /
-    // record-settlement cases, the PWA offline shell cases, the 2048 READY
-    // two-run byte guard and the zhen-sha settlement / first-screen /
-    // seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(73);
+    // record-settlement cases, the save-transfer export / import cases, the
+    // PWA offline shell cases, the 2048 READY two-run byte guard and the
+    // zhen-sha settlement / first-screen / seal-download cases on top of the
+    // contract / smoke cases.
+    expect(webkit).toBe(75);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
