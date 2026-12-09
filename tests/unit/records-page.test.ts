@@ -1636,6 +1636,49 @@ describe('renderRecordsPage save import', () => {
     expect(store.writes).toEqual([]);
   });
 
+  it('treats a success import seam result without a usable keyCount as malformed', async () => {
+    const store = new SaveStore();
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: store,
+        // The success branch interpolates `keyCount` into the status copy; a
+        // seam that omits it must fail like any other malformed outcome
+        // instead of announcing 「已导入 undefined 个键」.
+        importSave: async () => ({ ok: true }) as unknown as SaveImportResult,
+      }),
+    );
+    const previousList = page.querySelector('[data-testid="records-list"]');
+    const previousButton = page.querySelector('[data-testid="save-import"]');
+    // Guard the identity assertions below against a vacuous `null === null`.
+    expect(previousList).not.toBeNull();
+    expect(previousButton).not.toBeNull();
+
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+
+    await waitForImportAlert('导入存档失败，请重试。');
+    const alert = page.querySelector('[data-testid="save-import-alert"]');
+    const status = page.querySelector('[data-testid="save-import-status"]');
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toBe('');
+    expect(page.textContent).not.toContain('undefined');
+    expect(page.textContent).not.toContain('已导入');
+    // No storage write and no repaint: the list and the import button are the
+    // very same nodes that were mounted before the malformed outcome.
+    expect(store.writes).toEqual([]);
+    expect(page.querySelector('[data-testid="records-list"]')).toBe(
+      previousList,
+    );
+    expect(page.querySelector('[data-testid="save-import"]')).toBe(
+      previousButton,
+    );
+  });
+
   it('never calls fetch, XHR or WebSocket while importing', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
