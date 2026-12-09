@@ -31,14 +31,18 @@ import {
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 
 /**
- * Structure guard for the #905 work-item-0 Before / After evidence:
- * the `#/records` page before and after the import / export entries landed.
+ * Structure and provenance guards for the #905 work-item-0 Before / After
+ * evidence: the `#/records` page before and after the import / export entries
+ * landed, plus the product-tree digest that keeps the After label honest.
  *
  * The committed PNGs are produced by `evidence/plan-905/capture.mjs` inside the
- * fixed Playwright container. This suite does not run the capture; it re-reads
- * the committed bytes and fails when the file list, PNG sizes, sha256 values,
- * observed entries, README table or report metadata drift away from the
+ * fixed Playwright container. The structure suite does not run the capture; it
+ * re-reads the committed bytes and fails when the file list, PNG sizes, sha256
+ * values, observed entries, README table or report metadata drift away from the
  * recorded evidence.
+ *
+ * The `evidence/plan-905/provenance` suite below pins the `git archive 1607a6b7`
+ * product tree and exercises the module's CLI self-check on temporary fixtures.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -729,7 +733,8 @@ describe('evidence/plan-905', () => {
  * temporary product fixture.
  */
 
-const PINNED_COMMIT = '1607a6b7359be575ca92d3f74ac52138bd096bbe';
+/** The provenance pin and the After evidence capture use the same product commit. */
+const PINNED_COMMIT = AFTER_COMMIT;
 const PINNED_FILE_COUNT = 130;
 const EXCLUDED_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
@@ -821,7 +826,7 @@ function runProvenanceCli(
 }
 
 describe('evidence/plan-905/provenance', () => {
-  it('pins the git archive 1607a6b7 manifest and its aggregate digest', () => {
+  it(`pins the git archive ${AFTER_SHORT} manifest and its aggregate digest`, () => {
     expect(AFTER_PRODUCT_COMMIT, 'After 产品提交').toBe(PINNED_COMMIT);
     expect(AFTER_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
     expect(AFTER_PRODUCT_TREE.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
@@ -857,11 +862,13 @@ describe('evidence/plan-905/provenance', () => {
       expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
       expect(fileSha256, `${file} 的 sha256`).toMatch(/^[0-9a-f]{64}$/);
     }
+  });
 
+  it('rejects non-hex per-file sha256 values', () => {
     // 非法 / 非十六进制的逐文件 sha 不能被 Buffer.from 静默截断。
-    expect(() => digestProductTreeFiles({ 'src/app/main.ts': 'not-a-sha' })).toThrow(
-      /invalid sha256/,
-    );
+    expect(() =>
+      digestProductTreeFiles({ 'src/app/main.ts': 'not-a-sha' }),
+    ).toThrow(/invalid sha256/);
   });
 
   it('commits the same pinned manifest as after-product-tree.json', () => {
@@ -894,9 +901,29 @@ describe('evidence/plan-905/provenance', () => {
       AFTER_PRODUCT_TREE_MANIFEST_PATH.endsWith('after-product-tree.json'),
       '清单路径',
     ).toBe(true);
+
+    // 自检入口在匹配树上会按这个形状输出；确认它能逐字节复现提交的清单。
+    const sortedFiles = Object.fromEntries(
+      Object.keys(AFTER_PRODUCT_TREE_FILES)
+        .sort()
+        .map((file) => [file, AFTER_PRODUCT_TREE_FILES[file]]),
+    );
+    const cliManifest = `${JSON.stringify(
+      {
+        commit: AFTER_PRODUCT_COMMIT,
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: PINNED_FILE_COUNT,
+        files: sortedFiles,
+      },
+      null,
+      2,
+    )}\n`;
+    expect(cliManifest, 'CLI --manifest 输出必须逐字节复现清单').toBe(
+      readFileSync(AFTER_PRODUCT_TREE_MANIFEST_PATH, 'utf8'),
+    );
   });
 
-  it('recomputes an identical fixture digest and ignores test-only inputs', () => {
+  it('recomputes an identical fixture digest, ignores test-only inputs, and counts root .env* as drift', () => {
     withFixture((root, expected) => {
       const actual = computeProductTreeDigest(root);
       expect(actual.files, 'fixture 的逐文件清单').toEqual(expected.files);
@@ -1040,6 +1067,15 @@ describe('evidence/plan-905/provenance', () => {
     );
   });
 
+  it('reports an expected manifest whose digest contradicts its file map', () => {
+    withFixture((root, expected) => {
+      const inconsistent = { sha256: '0'.repeat(64), files: expected.files };
+      expect(() => assertProductTree(root, inconsistent)).toThrow(
+        /expected manifest digest is inconsistent with its file map/,
+      );
+    });
+  });
+
   it('rejects incomplete or symlinked product trees before hashing', () => {
     const incomplete = mkdtempSync(join(tmpdir(), 'plan-905-provenance-'));
     try {
@@ -1076,7 +1112,7 @@ describe('evidence/plan-905/provenance', () => {
     }
   });
 
-  it('reproduces the fixture manifest from the CLI and exits non-zero', () => {
+  it('prints the computed manifest with --manifest and exits non-zero on drift', () => {
     withFixture((root, expected) => {
       const files = Object.fromEntries(
         Object.keys(expected.files)
@@ -1089,7 +1125,8 @@ describe('evidence/plan-905/provenance', () => {
         fileCount: Object.keys(files).length,
         files,
       };
-      const result = runProvenanceCli(['--manifest'], root);
+      // 位置参数指定 root；cwd 刻意不指向 fixture。
+      const result = runProvenanceCli([root, '--manifest'], tmpdir());
       expect(result.status, '漂移时自检入口必须非零退出').toBe(1);
       // `--manifest` 去掉 root 字段，并按 after-product-tree.json 的格式输出。
       expect(result.stdout).toBe(`${JSON.stringify(payload, null, 2)}\n`);

@@ -11,12 +11,12 @@
  *
  * This module pins one sha256 over the files that decide the built `#/records`
  * page (see `PRODUCT_TREE_ROOTS` plus any `.env*` file Vite would read) and the
- * per-file sha256 manifest those bytes hash to. `capture.mjs` can refuse to
- * build a tree whose digest differs from the pinned value, and it can require
- * `--after-commit` to equal the pinned product commit, so the recorded commit
- * label cannot drift from the built product sources. Test files are excluded
- * because Vite never bundles them and evidence commits themselves edit
- * `src/**` test sources.
+ * per-file sha256 manifest those bytes hash to. A capture path can call
+ * `assertProductTree` to refuse to build a tree whose digest differs from the
+ * pinned value, and `assertRecordedAfterCommit` to require `--after-commit` to
+ * equal the pinned product commit, so the recorded commit label cannot drift
+ * from the built product sources. Test files are excluded because Vite never
+ * bundles them and evidence commits themselves edit `src/**` test sources.
  *
  * The manifest is `git archive 1607a6b7359be575ca92d3f74ac52138bd096bbe`
  * filtered to the same roots as `evidence/plan-814/provenance.mjs`, committed
@@ -29,6 +29,9 @@
  * and exits non-zero when the tree drifts from the pinned manifest. Add
  * `--manifest` to print exactly `after-product-tree.json` (no `root` field), so
  * an expanded `git archive 1607a6b7` can reproduce the committed manifest.
+ * Stdout is only the pinned manifest when the exit code is 0; on drift it still
+ * prints the actual tree so callers can diff it, but must not treat it as the
+ * committed manifest.
  */
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
@@ -298,24 +301,18 @@ function describeProductTreeDrift(drift) {
  * tree, so callers can fix the checkout instead of re-labelling a drifted
  * build.
  */
-export function assertProductTree(root, expected = AFTER_PRODUCT_TREE) {
-  const actual = computeProductTreeDigest(root);
-  const drift = diffProductTree(expected.files, actual.files);
+function productTreeDriftError(root, expected, actual, drift) {
   const expectedFileCount = Object.keys(expected.files).length;
   const actualFileCount = Object.keys(actual.files).length;
   const drifted =
     drift.added.length + drift.removed.length + drift.modified.length > 0;
-  if (actual.sha256 === expected.sha256 && !drifted) {
-    return actual.sha256;
-  }
   const expectedSummary =
     `${expected.sha256} (${expectedFileCount} product files)`;
   const actualSummary = `${actual.sha256} (${actualFileCount} product files)`;
   const details = drifted
     ? `drifted files:\n${describeProductTreeDrift(drift)}`
-    : `the pinned manifest digest is inconsistent with its file map ` +
-      `(${AFTER_PRODUCT_COMMIT}).`;
-  throw new Error(
+    : 'the expected manifest digest is inconsistent with its file map.';
+  return new Error(
     `Product tree ${root} does not match the pinned #905 After product tree ` +
       `(${AFTER_PRODUCT_COMMIT}):\n` +
       `  expected sha256: ${expectedSummary}\n` +
@@ -324,6 +321,17 @@ export function assertProductTree(root, expected = AFTER_PRODUCT_TREE) {
       `Check out \`git archive ${AFTER_PRODUCT_COMMIT.slice(0, 8)}\` or update ` +
       'the pinned commit, manifest and digest together before re-capturing.',
   );
+}
+
+export function assertProductTree(root, expected = AFTER_PRODUCT_TREE) {
+  const actual = computeProductTreeDigest(root);
+  const drift = diffProductTree(expected.files, actual.files);
+  const drifted =
+    drift.added.length + drift.removed.length + drift.modified.length > 0;
+  if (actual.sha256 === expected.sha256 && !drifted) {
+    return actual.sha256;
+  }
+  throw productTreeDriftError(root, expected, actual, drift);
 }
 
 /**
@@ -374,12 +382,18 @@ if (invokedDirectly) {
       files,
     };
     // Print the manifest even when the tree drifts, so `--manifest` can diff a
-    // drifted checkout; the non-zero exit below still makes the drift fail.
+    // drifted checkout. Reuse the printed snapshot for the drift check: a
+    // second hash could describe a different tree and let drift exit 0.
     console.log(
       JSON.stringify(manifest ? payload : { root, ...payload }, null, 2),
     );
     if (sha256 !== AFTER_PRODUCT_TREE_SHA256) {
-      assertProductTree(root);
+      throw productTreeDriftError(
+        root,
+        AFTER_PRODUCT_TREE,
+        { sha256, files },
+        diffProductTree(AFTER_PRODUCT_TREE.files, files),
+      );
     }
   } catch (error) {
     console.error(
