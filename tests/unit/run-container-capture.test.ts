@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { spawnSync as nodeSpawnSync } from 'node:child_process';
-import type { spawnSync } from 'node:child_process';
+import type { SpawnSyncOptions, spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAPTURE_EGL_ENV,
@@ -41,10 +41,100 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CAPTURE_SCRIPT = 'evidence/plan-579-series-ui/capture-series.mjs';
 const CAPTURE_SCRIPT_PORT = 4195;
-// The declaration tests spawn the real capture scripts (which import
-// Playwright), so several cases together exceed the default 5s.
-vi.setConfig({ testTimeout: 30_000 });
+
+/**
+ * Timeouts for the declaration tests that spawn the real capture scripts.
+ *
+ * Every spawn imports Playwright from disk, which can take several seconds when
+ * the host is busy (for example while parallel capture containers push the
+ * 1-minute load average above 20). The per-spawn timeout stays below the
+ * per-test timeout, so a genuinely hung declaration names the failing command
+ * instead of surfacing as an opaque "Test timed out" failure.
+ */
+const DECLARATION_SPAWN_TIMEOUT_MS = 60_000;
+const DECLARATION_TEST_TIMEOUT_MS = 90_000;
+/** Upper bound on real spawns inside one declaration test, keeping it short. */
+const DECLARATION_SHARD_SIZE = 6;
+vi.setConfig({ testTimeout: DECLARATION_TEST_TIMEOUT_MS });
 const SCRIPTS = readPackageScripts();
+
+type DeclarationSpawnResult = ReturnType<typeof nodeSpawnSync>;
+
+/**
+ * Cache key for one real capture-script declaration: the script and its exact
+ * argv (including the trailing `--print-capture-targets` flag).
+ */
+function declarationCacheKey(args: readonly string[]): string {
+  return JSON.stringify(args);
+}
+
+/**
+ * Wrap a `spawnSync` so an identical (script, argv) declaration is spawned at
+ * most once, and give each real spawn an explicit timeout.
+ *
+ * A declaration is a pure function of the script and its argv, so caching by
+ * that pair lets the declaration shards share one slow Playwright import.
+ * Failed spawns are not cached: a broken declaration must surface on every
+ * lookup instead of being masked by an earlier failure.
+ */
+function createMemoizedDeclarationSpawn(
+  spawn: typeof spawnSync,
+  { timeoutMs = DECLARATION_SPAWN_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): typeof spawnSync {
+  const cache = new Map<string, DeclarationSpawnResult>();
+  return ((
+    command: string,
+    args: readonly string[],
+    options: SpawnSyncOptions = {},
+  ) => {
+    const key = declarationCacheKey(args);
+    const cached = cache.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const result = spawn(command, args, { ...options, timeout: timeoutMs });
+    if (result.error === undefined && result.status === 0) {
+      cache.set(key, result);
+    }
+    return result;
+  }) as unknown as typeof spawnSync;
+}
+
+/** Real declaration spawns shared by every declaration case in this file. */
+const declarationSpawnSync = createMemoizedDeclarationSpawn(nodeSpawnSync);
+
+/**
+ * A real declaration spawn with the same timeout but no cache. Used where the
+ * test must prove a fresh process sees the real environment (PREVIEW_PORT).
+ */
+const uncachedDeclarationSpawnSync = ((
+  command: string,
+  args: readonly string[],
+  options: SpawnSyncOptions = {},
+) =>
+  nodeSpawnSync(command, args, {
+    ...options,
+    timeout: DECLARATION_SPAWN_TIMEOUT_MS,
+  })) as unknown as typeof spawnSync;
+
+/** One real-script declaration case: target + passthrough -> expected targets. */
+interface DeclarationCase {
+  target: string;
+  passthrough: string[];
+  expected: string[];
+}
+
+/** Split the original declaration cases into fixed, bounded spawn shards. */
+function shardDeclarationCases(
+  cases: readonly DeclarationCase[],
+  size = DECLARATION_SHARD_SIZE,
+): DeclarationCase[][] {
+  const shards: DeclarationCase[][] = [];
+  for (let index = 0; index < cases.length; index += size) {
+    shards.push(cases.slice(index, index + size));
+  }
+  return shards;
+}
 
 /**
  * The `DEFAULT_PREVIEW_PORT` one capture script passes to its declaration.
@@ -111,7 +201,8 @@ function dockerPlatformResult(platform = CAPTURE_PLATFORM): FakeSpawnSyncResult 
 /**
  * Let the real capture scripts answer `--print-capture-targets` even when a
  * test uses a fake repository root for the Docker arguments; Docker commands
- * keep returning the supplied fake result.
+ * keep returning the supplied fake result. Real declarations go through the
+ * shared memoized spawn, so they reuse the declaration tests' cache.
  */
 function declarationAwareSpawnSync(
   dockerResult: FakeSpawnSyncResult = {},
@@ -119,7 +210,7 @@ function declarationAwareSpawnSync(
   return ((command: string, args: readonly string[]) => {
     if (command === process.execPath) {
       const [script, ...rest] = args;
-      return nodeSpawnSync(process.execPath, [join(ROOT, script!), ...rest], {
+      return declarationSpawnSync(process.execPath, [script!, ...rest], {
         cwd: ROOT,
         encoding: 'utf8',
       });
@@ -155,7 +246,10 @@ function declaredPreviewPorts(): Map<string, number> {
     if (!ports.has(script)) {
       ports.set(
         script,
-        resolveCaptureTargets(target, [], { scripts: SCRIPTS }).previewPort,
+        resolveCaptureTargets(target, [], {
+          scripts: SCRIPTS,
+          spawnSync: declarationSpawnSync,
+        }).previewPort,
       );
     }
   }
@@ -313,122 +407,334 @@ describe('container capture target whitelist', () => {
   });
 });
 
+describe('container capture declaration spawn cache', () => {
+  it('spawns once per (script, argv) and gives each real spawn the declaration timeout', () => {
+    const calls: string[][] = [];
+    let lastOptions: SpawnSyncOptions | undefined;
+    const fakeSpawn = ((
+      command: string,
+      args: readonly string[],
+      options: SpawnSyncOptions,
+    ) => {
+      calls.push([command, ...args]);
+      lastOptions = options;
+      return spawnSyncResult({ stdout: '{"script":"scripts/a.mjs"}' });
+    }) as unknown as typeof spawnSync;
+
+    const memoized = createMemoizedDeclarationSpawn(fakeSpawn);
+    const args = ['scripts/a.mjs', '--print-capture-targets'];
+    const first = memoized(process.execPath, args, { encoding: 'utf8' });
+    const second = memoized(process.execPath, args, { encoding: 'utf8' });
+
+    expect(calls).toHaveLength(1);
+    expect(second).toBe(first);
+    expect(lastOptions?.timeout).toBe(DECLARATION_SPAWN_TIMEOUT_MS);
+
+    // A different argv is a different declaration and still spawns.
+    memoized(
+      process.execPath,
+      ['scripts/a.mjs', '--other', '--print-capture-targets'],
+      { encoding: 'utf8' },
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not cache a failed declaration spawn', () => {
+    const calls: string[][] = [];
+    const fakeSpawn = ((command: string, args: readonly string[]) => {
+      calls.push([command, ...args]);
+      return spawnSyncResult({ status: 2, stderr: 'boom' });
+    }) as unknown as typeof spawnSync;
+    const memoized = createMemoizedDeclarationSpawn(fakeSpawn);
+    const args = ['scripts/a.mjs', '--print-capture-targets'];
+
+    memoized(process.execPath, args, { encoding: 'utf8' });
+    memoized(process.execPath, args, { encoding: 'utf8' });
+
+    // A broken declaration must surface on every lookup, not be hidden by the
+    // cache after its first failure.
+    expect(calls).toHaveLength(2);
+  });
+});
+
 describe('container capture target declaration', () => {
+  // The original declaration coverage, kept as data so the fixed spawn shards
+  // and the partition contract share one source of truth.
+  const MAP_DECLARATION_CASES: DeclarationCase[] = [
+    { target: 'screenshots:webkit', passthrough: [], expected: ['webkit'] },
+    {
+      target: 'screenshots:minesweeper:webkit-narrow',
+      passthrough: [],
+      expected: ['webkit'],
+    },
+    { target: 'screenshots:snake:webkit', passthrough: [], expected: ['webkit'] },
+    {
+      target: 'screenshots',
+      passthrough: [],
+      expected: ['desktop', 'mobile'],
+    },
+    // The shared hub capture moved to the generic script, so the After run no
+    // longer creates a 390x844 `mobile` context.
+    {
+      target: 'screenshots:minesweeper',
+      passthrough: [],
+      expected: ['desktop', 'mobile-touch'],
+    },
+    {
+      target: 'screenshots:minesweeper:scores',
+      passthrough: [],
+      expected: ['desktop', 'mobile'],
+    },
+    // The Before variants capture the same desktop + phone pair.
+    {
+      target: 'screenshots:2048:before',
+      passthrough: [],
+      expected: ['desktop', 'mobile'],
+    },
+    {
+      target: 'screenshots:breakout:before',
+      passthrough: [],
+      expected: ['desktop', 'mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:scores-before',
+      passthrough: [],
+      expected: ['desktop', 'mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:scores-clear',
+      passthrough: [],
+      expected: ['desktop', 'mobile'],
+    },
+    // These modes only create Chromium phone contexts, so a run captured them
+    // at DPR 2 and never wrote a desktop image.
+    {
+      target: 'screenshots:minesweeper:narrow',
+      passthrough: [],
+      expected: ['mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:min-before',
+      passthrough: [],
+      expected: ['mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:short',
+      passthrough: [],
+      expected: ['mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:large',
+      passthrough: [],
+      expected: ['mobile'],
+    },
+    // The touch-before mode creates the Pixel 7 context at its fractional DPR
+    // and no desktop / DPR-2 phone context.
+    {
+      target: 'screenshots:minesweeper:touch-before',
+      passthrough: [],
+      expected: ['mobile-touch'],
+    },
+  ];
+
+  /** Every phone-only minesweeper flag the container entry can forward. */
+  const MINESWEEPER_PHONE_FLAGS = [
+    '--narrow',
+    '--narrow-before',
+    '--min',
+    '--min-before',
+    '--restart',
+    '--restart-before',
+    '--short',
+    '--short-before',
+    '--large',
+    '--large-before',
+  ] as const;
+
+  /**
+   * The passthrough combinations the container entry folds into the real
+   * script declaration. Kept as data so every fixed shard below stays within
+   * DECLARATION_SHARD_SIZE real spawns.
+   */
+  const FOLD_DECLARATION_CASES: DeclarationCase[] = [
+    { target: 'screenshots', passthrough: ['--webkit'], expected: ['webkit'] },
+    {
+      target: 'screenshots:minesweeper',
+      passthrough: ['--webkit'],
+      expected: ['webkit'],
+    },
+    {
+      target: 'screenshots:2048',
+      passthrough: ['--webkit'],
+      expected: ['webkit'],
+    },
+    {
+      target: 'screenshots',
+      passthrough: ['--webkit-narrow'],
+      expected: ['webkit'],
+    },
+    {
+      target: 'screenshots',
+      passthrough: ['--webkit-narrow-before'],
+      expected: ['webkit'],
+    },
+    // WebKit wins over the Chromium-only phone modes.
+    {
+      target: 'screenshots:minesweeper',
+      passthrough: ['--touch-before', '--webkit'],
+      expected: ['webkit'],
+    },
+    ...MINESWEEPER_PHONE_FLAGS.map((flag) => ({
+      target: 'screenshots:minesweeper',
+      passthrough: [flag],
+      expected: ['mobile'],
+    })),
+    {
+      target: 'screenshots:minesweeper',
+      passthrough: ['--touch-before'],
+      expected: ['mobile-touch'],
+    },
+    // The script's MODE resolution prefers the narrow-family modes, so a
+    // combined invocation still records the DPR-2 mobile target.
+    {
+      target: 'screenshots:minesweeper',
+      passthrough: ['--narrow', '--touch-before'],
+      expected: ['mobile'],
+    },
+    // The touch-before script's built-in flag does not override a
+    // narrow-family flag passed through by the container entry.
+    {
+      target: 'screenshots:minesweeper:touch-before',
+      passthrough: ['--narrow'],
+      expected: ['mobile'],
+    },
+    // The script's own npm arguments are part of the declaration.
+    {
+      target: 'screenshots:minesweeper:webkit-before',
+      passthrough: [],
+      expected: ['webkit'],
+    },
+    {
+      target: 'screenshots:minesweeper:webkit-before',
+      passthrough: ['--touch-before'],
+      expected: ['webkit'],
+    },
+    // Other scripts ignore those flags, so their declared targets stay unchanged.
+    {
+      target: 'screenshots:2048',
+      passthrough: ['--touch-before'],
+      expected: ['desktop', 'mobile'],
+    },
+    {
+      target: 'screenshots',
+      passthrough: ['--narrow'],
+      expected: ['desktop', 'mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:scores',
+      passthrough: ['--touch-before'],
+      expected: ['desktop', 'mobile'],
+    },
+    // These flags never change the target set.
+    {
+      target: 'screenshots:2048',
+      passthrough: ['--before', '--allow-historical-overwrite'],
+      expected: ['desktop', 'mobile'],
+    },
+    {
+      target: 'screenshots:minesweeper:scores',
+      passthrough: ['--clear'],
+      expected: ['desktop', 'mobile'],
+    },
+  ];
+
+  const MAP_DECLARATION_SHARDS = shardDeclarationCases(MAP_DECLARATION_CASES);
+  const FOLD_DECLARATION_SHARDS = shardDeclarationCases(FOLD_DECLARATION_CASES);
+
+  function declarationCaseKey(entry: DeclarationCase): string {
+    return JSON.stringify([entry.target, entry.passthrough]);
+  }
+
+  /** Readable label for one case in a shard test name. */
+  function declarationCaseLabel(entry: DeclarationCase): string {
+    return entry.passthrough.length === 0
+      ? entry.target
+      : `${entry.target} ${entry.passthrough.join(' ')}`;
+  }
+
   function expectDeclared(
     target: string,
     passthrough: string[],
     expected: string[],
   ): void {
     expect(
-      resolveCaptureTargets(target, passthrough, { scripts: SCRIPTS }).targets,
+      resolveCaptureTargets(target, passthrough, {
+        scripts: SCRIPTS,
+        spawnSync: declarationSpawnSync,
+      }).targets,
     ).toEqual(expected);
   }
 
-  it('maps every screenshot script to the targets it actually records', () => {
-    expectDeclared('screenshots:webkit', [], ['webkit']);
-    expectDeclared('screenshots:minesweeper:webkit-narrow', [], ['webkit']);
-    expectDeclared('screenshots:snake:webkit', [], ['webkit']);
-    expectDeclared('screenshots', [], ['desktop', 'mobile']);
-    // The shared hub capture moved to the generic script, so the After run no
-    // longer creates a 390x844 `mobile` context.
-    expectDeclared('screenshots:minesweeper', [], ['desktop', 'mobile-touch']);
-    expectDeclared('screenshots:minesweeper:scores', [], ['desktop', 'mobile']);
-    // The Before variants capture the same desktop + phone pair.
-    expectDeclared('screenshots:2048:before', [], ['desktop', 'mobile']);
-    expectDeclared('screenshots:breakout:before', [], ['desktop', 'mobile']);
-    expectDeclared('screenshots:minesweeper:scores-before', [], [
-      'desktop',
-      'mobile',
+  it('partitions every declaration case into bounded, unique spawn shards', () => {
+    // Pin the original coverage so a refactor cannot silently drop cases while
+    // the partition below still "passes": 15 after-run targets plus the 26
+    // passthrough combinations the fold test used to assert inline.
+    expect(MAP_DECLARATION_CASES).toHaveLength(15);
+    expect(FOLD_DECLARATION_CASES).toHaveLength(26);
+    // Fixed shard shapes: 15 targets -> 6/6/3; 26 fold cases -> 6/6/6/6/2.
+    expect(MAP_DECLARATION_SHARDS.map((shard) => shard.length)).toEqual([
+      6, 6, 3,
     ]);
-    expectDeclared('screenshots:minesweeper:scores-clear', [], [
-      'desktop',
-      'mobile',
+    expect(FOLD_DECLARATION_SHARDS.map((shard) => shard.length)).toEqual([
+      6, 6, 6, 6, 2,
     ]);
-    // These modes only create Chromium phone contexts, so a run captured them
-    // at DPR 2 and never wrote a desktop image.
-    expectDeclared('screenshots:minesweeper:narrow', [], ['mobile']);
-    expectDeclared('screenshots:minesweeper:min-before', [], ['mobile']);
-    expectDeclared('screenshots:minesweeper:short', [], ['mobile']);
-    expectDeclared('screenshots:minesweeper:large', [], ['mobile']);
-    // The touch-before mode creates the Pixel 7 context at its fractional DPR
-    // and no desktop / DPR-2 phone context.
-    expectDeclared('screenshots:minesweeper:touch-before', [], ['mobile-touch']);
-  });
-
-  it('folds the passthrough flags into the declaration the script prints', () => {
-    expectDeclared('screenshots', ['--webkit'], ['webkit']);
-    expectDeclared('screenshots:minesweeper', ['--webkit'], ['webkit']);
-    expectDeclared('screenshots:2048', ['--webkit'], ['webkit']);
-    expectDeclared('screenshots', ['--webkit-narrow'], ['webkit']);
-    expectDeclared('screenshots', ['--webkit-narrow-before'], ['webkit']);
-    // WebKit wins over the Chromium-only phone modes.
-    expectDeclared('screenshots:minesweeper', ['--touch-before', '--webkit'], [
-      'webkit',
-    ]);
-
-    const minesweeperPhoneFlags = [
-      '--narrow',
-      '--narrow-before',
-      '--min',
-      '--min-before',
-      '--restart',
-      '--restart-before',
-      '--short',
-      '--short-before',
-      '--large',
-      '--large-before',
-    ];
-    for (const flag of minesweeperPhoneFlags) {
-      expectDeclared('screenshots:minesweeper', [flag], ['mobile']);
+    const shards = [...MAP_DECLARATION_SHARDS, ...FOLD_DECLARATION_SHARDS];
+    const original = [...MAP_DECLARATION_CASES, ...FOLD_DECLARATION_CASES];
+    const shardedKeys = shards.flatMap((shard) =>
+      shard.map((entry) => declarationCaseKey(entry)),
+    );
+    const originalKeys = original.map((entry) => declarationCaseKey(entry));
+    // Each original (target, passthrough) case appears exactly once: same
+    // order, same length, and no duplicates from overlapping shards.
+    expect(shardedKeys).toEqual(originalKeys);
+    expect(new Set(shardedKeys).size).toBe(originalKeys.length);
+    for (const shard of shards) {
+      expect(shard.length).toBeGreaterThan(0);
+      expect(shard.length).toBeLessThanOrEqual(DECLARATION_SHARD_SIZE);
     }
-    expectDeclared('screenshots:minesweeper', ['--touch-before'], [
-      'mobile-touch',
-    ]);
-    // The script's MODE resolution prefers the narrow-family modes, so a
-    // combined invocation still records the DPR-2 mobile target.
-    expectDeclared(
-      'screenshots:minesweeper',
-      ['--narrow', '--touch-before'],
-      ['mobile'],
-    );
-    // The touch-before script's built-in flag does not override a
-    // narrow-family flag passed through by the container entry.
-    expectDeclared(
-      'screenshots:minesweeper:touch-before',
-      ['--narrow'],
-      ['mobile'],
-    );
-
-    // The script's own npm arguments are part of the declaration.
-    expectDeclared('screenshots:minesweeper:webkit-before', [], ['webkit']);
-    expectDeclared(
-      'screenshots:minesweeper:webkit-before',
-      ['--touch-before'],
-      ['webkit'],
-    );
-
-    // Other scripts ignore those flags, so their declared targets stay unchanged.
-    expectDeclared('screenshots:2048', ['--touch-before'], [
-      'desktop',
-      'mobile',
-    ]);
-    expectDeclared('screenshots', ['--narrow'], ['desktop', 'mobile']);
-    expectDeclared('screenshots:minesweeper:scores', ['--touch-before'], [
-      'desktop',
-      'mobile',
-    ]);
-
-    // These flags never change the target set.
-    expectDeclared(
-      'screenshots:2048',
-      ['--before', '--allow-historical-overwrite'],
-      ['desktop', 'mobile'],
-    );
-    expectDeclared('screenshots:minesweeper:scores', ['--clear'], [
-      'desktop',
-      'mobile',
-    ]);
   });
+
+  for (const [index, shard] of MAP_DECLARATION_SHARDS.entries()) {
+    const first = shard[0]!;
+    const last = shard.at(-1)!;
+    it(
+      `maps screenshot targets ${first.target} through ${last.target} ` +
+        `(shard ${index + 1}/${MAP_DECLARATION_SHARDS.length}) ` +
+        'to the targets they actually record',
+      { timeout: DECLARATION_TEST_TIMEOUT_MS },
+      () => {
+        for (const entry of shard) {
+          expectDeclared(entry.target, entry.passthrough, entry.expected);
+        }
+      },
+    );
+  }
+
+  for (const [index, shard] of FOLD_DECLARATION_SHARDS.entries()) {
+    const first = shard[0]!;
+    const last = shard.at(-1)!;
+    it(
+      'folds passthrough flags into the declaration the script prints ' +
+        `(shard ${index + 1}/${FOLD_DECLARATION_SHARDS.length}: ` +
+        `${declarationCaseLabel(first)} through ${declarationCaseLabel(last)})`,
+      { timeout: DECLARATION_TEST_TIMEOUT_MS },
+      () => {
+        for (const entry of shard) {
+          expectDeclared(entry.target, entry.passthrough, entry.expected);
+        }
+      },
+    );
+  }
 
   it('parses the node invocation out of npm screenshot commands', () => {
     expect(parseCaptureScriptCommand('node scripts/capture-screenshots.mjs')).toEqual({
@@ -596,7 +902,10 @@ describe('container capture target declaration', () => {
     ] as const;
 
     for (const [target, script, previewPort] of cases) {
-      const resolved = resolveCaptureTargets(target, [], { scripts: SCRIPTS });
+      const resolved = resolveCaptureTargets(target, [], {
+        scripts: SCRIPTS,
+        spawnSync: declarationSpawnSync,
+      });
       expect(resolved.script, target).toBe(script);
       expect(resolved.previewPort, target).toBe(previewPort);
       // The resolver reports the script's own DEFAULT_PREVIEW_PORT constant.
@@ -659,6 +968,7 @@ describe('container capture target declaration', () => {
     expect(
       resolveCaptureTargets('screenshots:2048', [], {
         scripts: SCRIPTS,
+        spawnSync: uncachedDeclarationSpawnSync,
         env: { PREVIEW_PORT: '4999' },
       }),
     ).toEqual({
@@ -672,7 +982,10 @@ describe('container capture target declaration', () => {
 describe('capture script path target', () => {
   it('resolves the script declaration from the script path and passthrough', () => {
     expect(
-      resolveCaptureTargets(CAPTURE_SCRIPT, ['--before'], { scripts: SCRIPTS }),
+      resolveCaptureTargets(CAPTURE_SCRIPT, ['--before'], {
+        scripts: SCRIPTS,
+        spawnSync: declarationSpawnSync,
+      }),
     ).toEqual({
       script: CAPTURE_SCRIPT,
       targets: ['desktop', 'mobile'],
