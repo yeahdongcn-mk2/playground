@@ -1,3 +1,5 @@
+import { spawnSync as nodeSpawnSync } from 'node:child_process';
+import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -18,6 +20,36 @@ const SCREENSHOTS_README = readFileSync(
 const SCREENSHOT_DIR = join(ROOT, 'docs', 'screenshots');
 const SCRIPTS = readPackageScripts({ packagePath: join(ROOT, 'package.json') });
 const DECLARATION_CACHE = new Map<string, string[]>();
+
+/**
+ * Budgets for the declaration cases, in which the entry spawns the real
+ * `--print-capture-targets` capture scripts.
+ *
+ * Every spawn imports Playwright from disk, so the cases that resolve a
+ * declaration get an explicit 90 s budget while the spawned child gets a 60 s
+ * timeout. The child timeout stays below the case budget, so a hung declaration
+ * process is killed and reported with the command it ran instead of an opaque
+ * "Test timed out". Identical (target, passthrough) lookups reuse the cached
+ * declaration and do not spawn again.
+ */
+const PRINT_MODE_TIMEOUT_MS = 60_000;
+const SPAWN_CASE_TIMEOUT_MS = 90_000;
+
+/** Real declaration spawns, so a cached lookup can assert it spawned nothing. */
+let declarationSpawns = 0;
+
+/** The entry's `spawnSync` seam, bounded so a stuck child names its command. */
+const spawnSyncWithTimeout = ((
+  command: string,
+  args: readonly string[],
+  options: SpawnSyncOptionsWithStringEncoding,
+) => {
+  declarationSpawns += 1;
+  return nodeSpawnSync(command, args, {
+    ...options,
+    timeout: PRINT_MODE_TIMEOUT_MS,
+  });
+}) as unknown as typeof nodeSpawnSync;
 
 const require = createRequire(import.meta.url);
 const PLAYWRIGHT_CORE_DIR = dirname(require.resolve('playwright-core/package.json'));
@@ -77,6 +109,7 @@ function declaredTargets(target: string, passthrough: readonly string[] = []): s
   }
   const { targets } = resolveCaptureTargets(target, [...passthrough], {
     scripts: SCRIPTS,
+    spawnSync: spawnSyncWithTimeout,
   });
   DECLARATION_CACHE.set(key, targets);
   return targets;
@@ -150,20 +183,31 @@ describe('capture target docs (Issue #209)', () => {
     expect(note).toContain('Pixel 7 412×839');
   });
 
-  it('documents the container targets of the minesweeper after run and touch-before', () => {
-    const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
-    expect(declaredTargets('screenshots:minesweeper')).toEqual([
-      'desktop',
-      'mobile-touch',
-    ]);
-    expect(declaredTargets('screenshots:minesweeper:touch-before')).toEqual([
-      'mobile-touch',
-    ]);
-    expect(command).toContain('`screenshots:minesweeper`');
-    expect(command).toContain(targetContract('screenshots:minesweeper'));
-    expect(command).toContain('`screenshots:minesweeper:touch-before`');
-    expect(command).toContain(targetContract('screenshots:minesweeper:touch-before'));
-  });
+  it(
+    'documents the container targets of the minesweeper after run and touch-before',
+    () => {
+      const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
+      expect(declaredTargets('screenshots:minesweeper')).toEqual([
+        'desktop',
+        'mobile-touch',
+      ]);
+      expect(declaredTargets('screenshots:minesweeper:touch-before')).toEqual([
+        'mobile-touch',
+      ]);
+      expect(command).toContain('`screenshots:minesweeper`');
+      expect(command).toContain(targetContract('screenshots:minesweeper'));
+      expect(command).toContain('`screenshots:minesweeper:touch-before`');
+      expect(command).toContain(targetContract('screenshots:minesweeper:touch-before'));
+
+      // The identical (target, passthrough) lookup reuses the cached declaration.
+      const spawnsBefore = declarationSpawns;
+      expect(targetContract('screenshots:minesweeper')).toBe(
+        targetContract('screenshots:minesweeper'),
+      );
+      expect(declarationSpawns).toBe(spawnsBefore);
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 
   it('documents that the container entry reads the target script declaration', () => {
     const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
@@ -180,17 +224,21 @@ describe('capture target docs (Issue #209)', () => {
     expect(command).toContain('目标白名单与固定 DPR');
   });
 
-  it('documents declaration examples that match the target scripts', () => {
-    const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
-    for (const target of [
-      'screenshots:minesweeper',
-      'screenshots:minesweeper:touch-before',
-      'screenshots:webkit',
-    ]) {
-      expect(command, target).toContain(targetContract(target));
-    }
-    expect(command).toContain('透传参数会原样传给脚本');
-  });
+  it(
+    'documents declaration examples that match the target scripts',
+    () => {
+      const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
+      for (const target of [
+        'screenshots:minesweeper',
+        'screenshots:minesweeper:touch-before',
+        'screenshots:webkit',
+      ]) {
+        expect(command, target).toContain(targetContract(target));
+      }
+      expect(command).toContain('透传参数会原样传给脚本');
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 
   it('documents the readable declaration failure paths', () => {
     const command = lineStartingWith(FIXED_ENV, '- 容器命令：');
@@ -293,16 +341,21 @@ describe('capture script target docs (Issue #647)', () => {
     );
   });
 
-  it('resolves the documented evidence script example through the entry', () => {
-    const resolved = resolveCaptureTargets(documentedCaptureScriptExample(), [], {
-      scripts: SCRIPTS,
-    });
-    expect(resolved.targets).toEqual(['desktop', 'mobile']);
-    expect(resolved.targets.map((target) => dprForCaptureTarget(target))).toEqual([
-      1, 2,
-    ]);
-    expect(resolved.previewPort).toBe(4195);
-  });
+  it(
+    'resolves the documented evidence script example through the entry',
+    () => {
+      const resolved = resolveCaptureTargets(documentedCaptureScriptExample(), [], {
+        scripts: SCRIPTS,
+        spawnSync: spawnSyncWithTimeout,
+      });
+      expect(resolved.targets).toEqual(['desktop', 'mobile']);
+      expect(resolved.targets.map((target) => dprForCaptureTarget(target))).toEqual([
+        1, 2,
+      ]);
+      expect(resolved.previewPort).toBe(4195);
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 });
 
 describe('minesweeper touch evidence docs and PNG contract', () => {
@@ -313,18 +366,22 @@ describe('minesweeper touch evidence docs and PNG contract', () => {
     expect(TOUCH_SECTION).toContain('1082×2202');
   });
 
-  it('documents the mobile-touch fingerprint and container reproduction commands', () => {
-    expect(TOUCH_SECTION).toContain('`target=mobile-touch dpr=2.625`');
-    expect(TOUCH_SECTION).toContain('每个目标一行');
-    expect(TOUCH_SECTION).toContain(
-      'npm run screenshots:container -- screenshots:minesweeper',
-    );
-    expect(TOUCH_SECTION).toContain(
-      'npm run screenshots:container -- screenshots:minesweeper:touch-before',
-    );
-    expect(TOUCH_SECTION).toContain(targetContract('screenshots:minesweeper'));
-    expect(TOUCH_SECTION).toContain(targetContract('screenshots:minesweeper:touch-before'));
-  });
+  it(
+    'documents the mobile-touch fingerprint and container reproduction commands',
+    () => {
+      expect(TOUCH_SECTION).toContain('`target=mobile-touch dpr=2.625`');
+      expect(TOUCH_SECTION).toContain('每个目标一行');
+      expect(TOUCH_SECTION).toContain(
+        'npm run screenshots:container -- screenshots:minesweeper',
+      );
+      expect(TOUCH_SECTION).toContain(
+        'npm run screenshots:container -- screenshots:minesweeper:touch-before',
+      );
+      expect(TOUCH_SECTION).toContain(targetContract('screenshots:minesweeper'));
+      expect(TOUCH_SECTION).toContain(targetContract('screenshots:minesweeper:touch-before'));
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 
   it('keeps all eight committed before / after touch PNGs at 1082×2202', () => {
     expect(TOUCH_SCREENSHOTS).toHaveLength(8);

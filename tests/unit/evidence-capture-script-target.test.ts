@@ -1,3 +1,5 @@
+import { spawnSync as nodeSpawnSync } from 'node:child_process';
+import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,6 +7,34 @@ import { describe, expect, it } from 'vitest';
 import { resolveCaptureTargets } from '../../scripts/run-container-capture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/**
+ * Budgets for the declaration case, which serially spawns one real
+ * `--print-capture-targets` child per evidence directory.
+ *
+ * Every spawn imports Playwright from disk, so four serial spawns can exceed
+ * the Vitest default on a loaded host. The 60 s child timeout stays below the
+ * 90 s case budget, so a hung declaration process is killed and reported with
+ * the command it ran instead of an opaque "Test timed out".
+ */
+const PRINT_MODE_TIMEOUT_MS = 60_000;
+const SPAWN_CASE_TIMEOUT_MS = 90_000;
+
+/** Real declaration spawns, so the case can pin one spawn per directory. */
+let declarationSpawns = 0;
+
+/** The entry's `spawnSync` seam, bounded so a stuck child names its command. */
+const spawnSyncWithTimeout = ((
+  command: string,
+  args: readonly string[],
+  options: SpawnSyncOptionsWithStringEncoding,
+) => {
+  declarationSpawns += 1;
+  return nodeSpawnSync(command, args, {
+    ...options,
+    timeout: PRINT_MODE_TIMEOUT_MS,
+  });
+}) as unknown as typeof nodeSpawnSync;
 
 interface EvidenceCaptureCase {
   /** Repository-relative evidence directory holding README.md and capture.mjs. */
@@ -156,15 +186,21 @@ describe('evidence capture script declarations', () => {
   it(
     'resolve through the container entry to desktop + mobile and their default ports',
     () => {
+      const spawnsBefore = declarationSpawns;
       for (const { directory, previewPort } of CASES) {
         const script = captureScript(directory);
-        const resolved = resolveCaptureTargets(script, [], { repoRoot: ROOT });
+        const resolved = resolveCaptureTargets(script, [], {
+          repoRoot: ROOT,
+          spawnSync: spawnSyncWithTimeout,
+        });
 
         expect(resolved.script).toBe(script);
         expect(resolved.targets).toEqual(['desktop', 'mobile']);
         expect(resolved.previewPort).toBe(previewPort);
       }
+      // Each distinct (target, passthrough) resolves from exactly one spawn.
+      expect(declarationSpawns - spawnsBefore).toBe(CASES.length);
     },
-    30_000,
+    SPAWN_CASE_TIMEOUT_MS,
   );
 });

@@ -1,3 +1,5 @@
+import { spawnSync as nodeSpawnSync } from 'node:child_process';
+import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +19,36 @@ const SCREENSHOTS_README = readFileSync(
 const SCRIPTS = readPackageScripts({ packagePath: join(ROOT, 'package.json') });
 const DECLARATION_CACHE = new Map<string, string[]>();
 
+/**
+ * Budgets for the declaration case, in which the entry spawns the real
+ * `--print-capture-targets` capture scripts.
+ *
+ * Each spawn imports Playwright from disk, so the case that resolves a
+ * declaration gets an explicit 90 s budget while the spawned child gets a 60 s
+ * timeout. The child timeout stays below the case budget, so a hung declaration
+ * process is killed and reported with the command it ran instead of an opaque
+ * "Test timed out". Identical (target, passthrough) lookups reuse the cached
+ * declaration and do not spawn again.
+ */
+const PRINT_MODE_TIMEOUT_MS = 60_000;
+const SPAWN_CASE_TIMEOUT_MS = 90_000;
+
+/** Real declaration spawns, so a cached lookup can assert it spawned nothing. */
+let declarationSpawns = 0;
+
+/** The entry's `spawnSync` seam, bounded so a stuck child names its command. */
+const spawnSyncWithTimeout = ((
+  command: string,
+  args: readonly string[],
+  options: SpawnSyncOptionsWithStringEncoding,
+) => {
+  declarationSpawns += 1;
+  return nodeSpawnSync(command, args, {
+    ...options,
+    timeout: PRINT_MODE_TIMEOUT_MS,
+  });
+}) as unknown as typeof nodeSpawnSync;
+
 /** The targets a target's own script declaration reports for this argv. */
 function declaredTargets(target: string, passthrough: readonly string[] = []): string[] {
   const key = JSON.stringify([target, passthrough]);
@@ -26,6 +58,7 @@ function declaredTargets(target: string, passthrough: readonly string[] = []): s
   }
   const { targets } = resolveCaptureTargets(target, [...passthrough], {
     scripts: SCRIPTS,
+    spawnSync: spawnSyncWithTimeout,
   });
   DECLARATION_CACHE.set(key, targets);
   return targets;
@@ -140,7 +173,7 @@ describe('container capture declaration docs (Issue #293)', () => {
     );
   });
 
-  // Three `--print-capture-targets` spawns can exceed the 5 s default under load.
+  // Three real `--print-capture-targets` spawns can exceed the default under load.
   it(
     'documents the declared targets for the minesweeper examples',
     () => {
@@ -149,8 +182,15 @@ describe('container capture declaration docs (Issue #293)', () => {
         targetContract('screenshots:minesweeper:touch-before'),
       );
       expect(CONTAINER_COMMAND).toContain(targetContract('screenshots:webkit'));
+
+      // The identical (target, passthrough) lookup reuses the cached declaration.
+      const spawnsBefore = declarationSpawns;
+      expect(targetContract('screenshots:minesweeper')).toBe(
+        targetContract('screenshots:minesweeper'),
+      );
+      expect(declarationSpawns).toBe(spawnsBefore);
     },
-    30_000,
+    SPAWN_CASE_TIMEOUT_MS,
   );
 
   it('documents that before, clear and allow-historical-overwrite never change the target', () => {
