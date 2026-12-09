@@ -2,27 +2,52 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { GENERATED_ARTIFACTS } from '../../scripts/lib/generated-artifacts.mjs';
 
 /**
  * `AGENTS.md` is the instruction file an agent reads while working inside a
- * generated pipeline worktree (Issue #520). The three mandatory rules there
- * are what keeps container output removable and keeps the disk from growing
- * with every task, so the commands and the "why / where it stops" sentences
- * must not silently disappear.
+ * generated pipeline worktree (Issue #520). The four mandatory rules there
+ * keep container output removable, keep the disk from growing with every task
+ * and keep generated artifacts inside a decomposable scope, so the commands
+ * and the "why / where it stops" sentences must not silently disappear.
  *
- * This case only reads a repository file, never `node_modules`, so it keeps
- * working on a fresh checkout before `npm ci`.
+ * The cases read `AGENTS.md` and the generated-artifact registry only, never
+ * `node_modules`, so they keep working on a fresh checkout before `npm ci`.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const AGENTS_PATH = join(ROOT, 'AGENTS.md');
 const AGENTS = readFileSync(AGENTS_PATH, 'utf8');
+const GENERATED_ARTIFACTS_HEADING = '## 4. 生成产物与拆解范围（强制）';
+
+/** The text of a level-2 section, up to the next level-2 heading. */
+function section(heading: string): string {
+  const start = AGENTS.indexOf(heading);
+  if (start < 0) {
+    throw new Error(`missing section: ${heading}`);
+  }
+  const afterHeading = AGENTS.slice(start + heading.length);
+  const next = afterHeading.indexOf('\n## ');
+  return next < 0 ? AGENTS.slice(start) : AGENTS.slice(start, start + heading.length + next);
+}
+
+/** Every distinct path carrying an artifact with the given commit mode. */
+function artifactPaths(commit: 'never' | 'with-change'): string[] {
+  return [
+    ...new Set(
+      GENERATED_ARTIFACTS.filter((artifact) => artifact.commit === commit).flatMap(
+        (artifact) => artifact.paths,
+      ),
+    ),
+  ];
+}
 
 describe('AGENTS.md worktree rules', () => {
-  it('marks the three mandatory rules as such', () => {
+  it('marks the four mandatory rules as such', () => {
     const headings = AGENTS.split('\n').filter((line) => /^## [1-9]\./.test(line));
 
-    expect(headings).toHaveLength(3);
+    expect(headings).toHaveLength(4);
+    expect(headings).toContain(GENERATED_ARTIFACTS_HEADING);
     for (const heading of headings) {
       expect(heading).toContain('强制');
     }
@@ -67,5 +92,38 @@ describe('AGENTS.md worktree rules', () => {
     expect(AGENTS).toContain('不在本仓库内');
     expect(AGENTS).toContain('部署侧仍需');
     expect(AGENTS).toContain('本仓库不会自动执行这些命令');
+  });
+
+  it('points at the generated-artifact registry and the plan scope check', () => {
+    const rules = section(GENERATED_ARTIFACTS_HEADING);
+    expect(rules).toContain('scripts/lib/generated-artifacts.mjs');
+    expect(rules).toContain('唯一来源');
+    expect(rules).toContain('npm run plan:check-scope');
+    expect(rules).toContain('.plan/tasks.json');
+    expect(rules).toContain('npm run plan:check-scope .plan/tasks.json');
+  });
+
+  it('requires with-change artifacts to enter the subtask or downstream scope', () => {
+    const rules = section(GENERATED_ARTIFACTS_HEADING);
+    const withChangeLine =
+      rules.split('\n').find((line) => line.includes('`commit=with-change`')) ?? '';
+    expect(withChangeLine).toContain('`depends_on` 传递闭包');
+    expect(withChangeLine).toContain('覆盖该产物的全部 `paths`');
+    for (const generatedPath of artifactPaths('with-change')) {
+      expect(withChangeLine).toContain(`\`${generatedPath}\``);
+    }
+    expect(withChangeLine).not.toContain('docs/snake-design.md');
+  });
+
+  it('leaves the CI-generated unit-test counts to doc-counts-sync', () => {
+    const rules = section(GENERATED_ARTIFACTS_HEADING);
+    const neverLine = rules.split('\n').find((line) => line.includes('`commit=never`')) ?? '';
+    expect(neverLine).toContain('CI 生成、PR 不提交');
+    expect(neverLine).toContain('Generate doc test counts');
+    expect(neverLine).toContain('doc-counts-sync');
+    expect(neverLine).toContain('`docs/snake-design.md` 的计数行属于明确豁免');
+    for (const generatedPath of artifactPaths('never')) {
+      expect(neverLine).toContain(`\`${generatedPath}\``);
+    }
   });
 });
