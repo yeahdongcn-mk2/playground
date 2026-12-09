@@ -1,8 +1,10 @@
+import { spawnSync as nodeSpawnSync } from 'node:child_process';
+import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   PLAYWRIGHT_IMAGE_PIN,
   dprForCaptureTarget,
@@ -23,15 +25,60 @@ const CAPTURE_REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPTS = readPackageScripts({ packagePath: join(ROOT, 'package.json') });
 
 /**
+ * Declarations of `evidence/plan-579-series-ui/capture-series.mjs`, cached by
+ * the exact (target, passthrough) argv.
+ *
+ * Each miss spawns the real capture script, which imports Playwright from disk,
+ * so the cases that resolve a declaration get an explicit 90 s budget while the
+ * spawned child gets a 60 s timeout. The child timeout stays below the case
+ * budget, so a hung declaration process is killed and reported with the command
+ * it ran instead of an opaque "Test timed out".
+ */
+const PRINT_MODE_TIMEOUT_MS = 60_000;
+const SPAWN_CASE_TIMEOUT_MS = 90_000;
+const DECLARATION_CACHE = new Map<string, ReturnType<typeof resolveCaptureTargets>>();
+
+/** Real declaration spawns, so a cached lookup can assert it spawned nothing. */
+let declarationSpawns = 0;
+
+/** The entry's `spawnSync` seam, bounded so a stuck child names its command. */
+const spawnSyncWithTimeout = ((
+  command: string,
+  args: readonly string[],
+  options: SpawnSyncOptionsWithStringEncoding,
+) => {
+  declarationSpawns += 1;
+  return nodeSpawnSync(command, args, {
+    ...options,
+    timeout: PRINT_MODE_TIMEOUT_MS,
+  });
+}) as unknown as typeof nodeSpawnSync;
+
+/** Resolve one declaration at most once per (target, passthrough) pair. */
+function declaredCaptureTargets(
+  target: string,
+  passthrough: readonly string[] = [],
+): ReturnType<typeof resolveCaptureTargets> {
+  const key = JSON.stringify([target, passthrough]);
+  const cached = DECLARATION_CACHE.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const resolved = resolveCaptureTargets(target, [...passthrough], {
+    scripts: SCRIPTS,
+    repoRoot: ROOT,
+    spawnSync: spawnSyncWithTimeout,
+  });
+  DECLARATION_CACHE.set(key, resolved);
+  return resolved;
+}
+
+/**
  * One screenshot hash row from the README tables:
  * `| `file.png` | state | viewport | DPR | `sha256` |`.
  */
 const HASH_ROW_LINE = /^\|\s*`([^`]+\.png)`\s*\|.*\|\s*`([0-9a-f]{64})`\s*\|\s*$/;
 const HASH_ROWS = new RegExp(HASH_ROW_LINE.source, 'gm');
-
-// The entry resolves the declaration by spawning the real evidence script,
-// which imports Playwright and can exceed Vitest's default 5s timeout.
-vi.setConfig({ testTimeout: 30_000 });
 
 /** The text of one level-2 section, up to the next level-2 heading. */
 function section(heading: string): string {
@@ -135,29 +182,36 @@ describe('evidence/plan-579-series-ui container capture target', () => {
     ).toEqual({ target: EVIDENCE_SCRIPT, passthrough: [] });
   });
 
-  it('declares desktop + mobile at DPR 1/2 and the script default preview port', () => {
-    const declaration = resolveCaptureTargets(EVIDENCE_SCRIPT, [], {
-      scripts: SCRIPTS,
-      repoRoot: ROOT,
-    });
+  it(
+    'declares desktop + mobile at DPR 1/2 and the script default preview port',
+    () => {
+      const declaration = declaredCaptureTargets(EVIDENCE_SCRIPT);
 
-    expect(declaration.script).toBe(EVIDENCE_SCRIPT);
-    expect(declaration.targets).toEqual(['desktop', 'mobile']);
-    expect(declaration.targets.map((target) => dprForCaptureTarget(target))).toEqual([
-      1, 2,
-    ]);
-    expect(declaration.previewPort).toBe(4195);
-  });
+      expect(declaration.script).toBe(EVIDENCE_SCRIPT);
+      expect(declaration.targets).toEqual(['desktop', 'mobile']);
+      expect(declaration.targets.map((target) => dprForCaptureTarget(target))).toEqual([
+        1, 2,
+      ]);
+      expect(declaration.previewPort).toBe(4195);
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 
-  it('keeps that declaration for evidence-mode passthrough arguments', () => {
-    const declaration = resolveCaptureTargets(EVIDENCE_SCRIPT, ['--before'], {
-      scripts: SCRIPTS,
-      repoRoot: ROOT,
-    });
+  it(
+    'keeps that declaration for evidence-mode passthrough arguments',
+    () => {
+      const declaration = declaredCaptureTargets(EVIDENCE_SCRIPT, ['--before']);
 
-    expect(declaration.targets).toEqual(['desktop', 'mobile']);
-    expect(declaration.previewPort).toBe(4195);
-  });
+      expect(declaration.targets).toEqual(['desktop', 'mobile']);
+      expect(declaration.previewPort).toBe(4195);
+
+      // An identical (target, passthrough) lookup reuses the cached declaration.
+      const spawnsBefore = declarationSpawns;
+      expect(declaredCaptureTargets(EVIDENCE_SCRIPT, ['--before'])).toBe(declaration);
+      expect(declarationSpawns).toBe(spawnsBefore);
+    },
+    SPAWN_CASE_TIMEOUT_MS,
+  );
 });
 
 describe('evidence/plan-579-series-ui README uses the container entry', () => {
