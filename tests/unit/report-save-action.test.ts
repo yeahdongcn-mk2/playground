@@ -43,6 +43,8 @@ let webSocketSpy: ReturnType<typeof vi.fn>;
 let clickedAnchors: Array<{
   readonly anchor: HTMLAnchorElement;
   readonly connected: boolean;
+  readonly display: string;
+  readonly mountedToBody: boolean;
 }>;
 
 beforeEach(() => {
@@ -61,7 +63,12 @@ beforeEach(() => {
     this: HTMLElement,
   ) {
     if (this instanceof HTMLAnchorElement) {
-      clickedAnchors.push({ anchor: this, connected: this.isConnected });
+      clickedAnchors.push({
+        anchor: this,
+        connected: this.isConnected,
+        display: this.style.display,
+        mountedToBody: this.parentElement === document.body,
+      });
     }
   });
 });
@@ -397,8 +404,14 @@ describe('createReportSaveAction export', () => {
     if (clicked === undefined) {
       throw new Error('the action should click one download anchor');
     }
-    // The anchor must be attached for the click, then removed afterwards.
+    // Unified download contract: the anchor is mounted hidden when clicked and
+    // removed afterwards. These expectations also held for the pre-migration
+    // inline download, so they pin the shared contract rather than prove that
+    // this call site routes through `downloadBlob`; the wiring itself is
+    // covered by the separate download-wiring guard.
     expect(clicked.connected).toBe(true);
+    expect(clicked.mountedToBody).toBe(true);
+    expect(clicked.display).toBe('none');
     expect(clicked.anchor.download).toBe(EXPECTED_FILENAME);
     expect(clicked.anchor.download).toContain(CARD.gameId);
     expect(clicked.anchor.getAttribute('href')).toBe('blob:report-save');
