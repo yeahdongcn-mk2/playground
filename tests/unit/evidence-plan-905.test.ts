@@ -415,6 +415,60 @@ function readmeGeometry(): Map<string, { exportBox: string; importBox: string }>
   return cachedReadmeGeometry;
 }
 
+/**
+ * Run the capture script only as far as the guard under test.
+ *
+ * A failing After commit / drifted product tree aborts before any Vite build or
+ * browser launch, so these runs need neither Docker nor screenshots. Each child
+ * gets a bounded timeout so an accidental launch names the stuck process
+ * instead of hanging the unit suite.
+ */
+function runCaptureScript(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = {},
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 120_000,
+    env: { ...process.env, PREVIEW_PORT: '', ...env },
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+const DRIFT_MODIFIED_FILE = 'src/app/records-page.ts';
+const DRIFT_ADDED_FILE = 'src/app/provenance-extra.ts';
+const DRIFT_REMOVED_FILE = 'public/favicon.svg';
+
+/**
+ * A complete product tree whose every file is drifted, plus one explicit
+ * added file and one removed pinned file.
+ *
+ * Writing every pinned path keeps the failure in the added / removed /
+ * modified diff instead of the earlier "missing" check, so the test can assert
+ * all three categories. Dummy bytes are fine: the guard only compares hashes.
+ */
+function createDriftedAfterRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), 'plan-905-after-drift-'));
+  for (const file of Object.keys(AFTER_PRODUCT_TREE_FILES)) {
+    if (file === DRIFT_REMOVED_FILE) {
+      continue;
+    }
+    const absolute = join(root, file);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, `drifted ${file}\n`);
+  }
+  writeFileSync(join(root, DRIFT_MODIFIED_FILE), 'export const drifted = true;\n');
+  writeFileSync(join(root, DRIFT_ADDED_FILE), 'export const extra = true;\n');
+  return root;
+}
+
 describe('evidence/plan-905', () => {
   it('commits the capture script, README, report and exactly four PNGs', () => {
     expect(existsSync(README_PATH), 'README 不存在').toBe(true);
@@ -497,9 +551,10 @@ describe('evidence/plan-905', () => {
       script(),
       'capture.mjs 不能把 git HEAD 写进 After 产品提交文件',
     ).not.toMatch(HEAD_MARKER_COMMAND);
-    expect(script(), 'capture.mjs 缺少非法 --after-commit 的专用错误').toContain(
-      '--after-commit must be a 40-character lowercase git sha',
-    );
+    expect(
+      script(),
+      'capture.mjs 必须经 assertRecordedAfterCommit 校验 After 提交',
+    ).toContain('assertRecordedAfterCommit');
   });
 
   it('records the pinned build, viewport, theme and seed in the report', () => {
@@ -720,6 +775,113 @@ describe('evidence/plan-905', () => {
         `README 相对链接不存在：${target}`,
       ).toBe(true);
     }
+  });
+});
+
+/**
+ * Behavioural guards for the capture script's provenance wiring.
+ *
+ * These run the real `capture.mjs` as a child process, but every case aborts
+ * before a Vite build or a browser launch: a non-pinned After commit, a drifted
+ * After product tree, and a missing After tree. No Docker and no screenshots.
+ */
+describe('evidence/plan-905/capture provenance', () => {
+  it('rejects a non-pinned or malformed After commit before any build', () => {
+    const nonPinned = runCaptureScript(['--after-commit', 'f'.repeat(40)]);
+    expect(nonPinned.status, '非固定 After 提交必须非零退出').toBe(1);
+    expect(nonPinned.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(nonPinned.stderr).toContain(AFTER_COMMIT);
+    expect(nonPinned.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+
+    const malformed = runCaptureScript(['--after-commit', 'not-a-sha']);
+    expect(malformed.status, '非法 After 提交必须非零退出').toBe(1);
+    expect(malformed.stderr).toContain(
+      '40-character lowercase sha',
+    );
+    expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+  });
+
+  it('fails on a drifted After tree before Vite builds and lists every drift', () => {
+    const root = createDriftedAfterRoot();
+    try {
+      const result = runCaptureScript(
+        ['--after-commit', AFTER_PRODUCT_COMMIT],
+        { AFTER_ROOT: root },
+      );
+      expect(result.status, '漂移树必须非零退出').toBe(1);
+      expect(result.stdout, '漂移树必须在 vite build 前失败').not.toContain(
+        'building',
+      );
+      expect(result.stderr).toContain(
+        'does not match the pinned #905 After product tree',
+      );
+      expect(result.stderr).toContain(`modified: ${DRIFT_MODIFIED_FILE}`);
+      expect(result.stderr).toContain(`added: ${DRIFT_ADDED_FILE}`);
+      expect(result.stderr).toContain(`removed: ${DRIFT_REMOVED_FILE}`);
+      expect(result.stderr).toContain(AFTER_PRODUCT_TREE_SHA256);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('prints the archive preparation command when the After tree is missing', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-905-after-missing-'));
+    const emptyPath = join(sandbox, 'empty-path');
+    mkdirSync(emptyPath);
+    try {
+      const result = runCaptureScript(
+        ['--after-commit', AFTER_PRODUCT_COMMIT],
+        { AFTER_ROOT: join(sandbox, 'missing-after'), PATH: emptyPath },
+      );
+      expect(result.status, '缺少 After 树必须非零退出').not.toBe(0);
+      expect(result.stdout, '缺少 After 树必须发生在构建前').not.toContain(
+        'building',
+      );
+      expect(result.stderr).toContain('After product tree');
+      expect(result.stderr).toContain('git archive 1607a6b7');
+      expect(result.stderr).toContain('tar -x -C');
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps both guards ahead of the builds and records the built tree', () => {
+    const source = script();
+    const commitGuard = source.indexOf(
+      'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
+    );
+    const treeGuard = source.indexOf('assertProductTree(afterRoot)');
+    const beforeBuild = source.indexOf('buildTree(beforeRoot');
+    const afterBuild = source.indexOf('buildTree(afterRoot');
+
+    expect(commitGuard, '缺少 --after-commit 守卫调用').toBeGreaterThanOrEqual(0);
+    expect(treeGuard, '缺少 After 产品树守卫调用').toBeGreaterThanOrEqual(0);
+    expect(beforeBuild, '缺少 Before 构建调用').toBeGreaterThanOrEqual(0);
+    expect(afterBuild, '缺少 After 构建调用').toBeGreaterThanOrEqual(0);
+    expect(commitGuard, 'After 提交必须先于产品树校验').toBeLessThan(treeGuard);
+    expect(treeGuard, '产品树校验必须早于任何构建').toBeLessThan(beforeBuild);
+    expect(treeGuard, '产品树校验必须早于 After 构建').toBeLessThan(afterBuild);
+
+    // 旧的 git HEAD 标签回退已删除；marker 也必须经同一个固定提交校验。
+    expect(source, '不能再用 git HEAD 作为 After 标签').not.toMatch(
+      /execFileSync\(\s*'git',\s*\['rev-parse'/,
+    );
+    expect(source, 'marker 也必须经 assertRecordedAfterCommit 校验').toContain(
+      'assertRecordedAfterCommit(marker)',
+    );
+
+    // 报告必须同时保留产品提交与真正构建的树，二者可区分。
+    expect(source).toContain('afterBuildTree: {');
+    expect(source).toContain('root: afterRootLabel');
+    expect(source).toContain('productTreeSha256: afterTreeSha256');
+    expect(source).toContain('fileCount: afterTreeFileCount');
+    expect(source).toContain('afterCommit: AFTER_COMMIT');
   });
 });
 
