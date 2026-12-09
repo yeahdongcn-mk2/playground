@@ -1,0 +1,480 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  BASELINE_RELATIVE_PATH,
+  DOC_COUNT_PATHS,
+} from '../../scripts/lib/doc-counts.mjs';
+import {
+  ARTIFACT_COMMIT_MODES,
+  ARTIFACT_KINDS,
+  GENERATED_ARTIFACTS,
+  GeneratedArtifactsError,
+  artifactsAffectedByScope,
+  generatedArtifactPaths,
+  isGeneratedArtifactPath,
+  scopeCoversPath,
+} from '../../scripts/lib/generated-artifacts.mjs';
+import { PRODUCTION_DIR, SNAPSHOT_PATH } from '../../scripts/lib/zhen-sha-size.mjs';
+
+/**
+ * Contract tests for the generated-artifact registry (#856).
+ *
+ * The registry is the single source of truth the plan scope checker (t2) and
+ * the AGENTS.md rule (t3) will consume, so these tests pin the six files from
+ * the issue, the field shape, the commit modes and the scope-trigger
+ * semantics instead of any particular consumer.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PACKAGE_JSON = join(ROOT, 'package.json');
+
+/** The six generated paths called out by Issue #856, in sorted order. */
+const EXPECTED_PATHS = [
+  'README.md',
+  'docs/framework.md',
+  'docs/score-baseline.json',
+  'docs/snake-design.md',
+  'docs/zhen-sha-production-size.json',
+  'tests/unit/e2e-doc-counts.test.ts',
+].sort();
+
+/** The four unit-test count files that CI generates and never commits in a PR. */
+const UNIT_COUNT_PATHS = [
+  'README.md',
+  'docs/framework.md',
+  'docs/snake-design.md',
+  'docs/score-baseline.json',
+].sort();
+
+interface ExpectedArtifact {
+  commit: 'never' | 'with-change';
+  kind: string;
+  paths: string[];
+}
+
+/**
+ * The artifact ids and the files each one owns. Pinning every path per
+ * artifact (not only the union of six) keeps a path from silently moving
+ * between the e2e lock, the budget documents and the unit-test counts.
+ */
+const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
+  'unit-test-counts': {
+    commit: 'never',
+    kind: 'doc-counts',
+    paths: UNIT_COUNT_PATHS,
+  },
+  'e2e-test-counts': {
+    commit: 'with-change',
+    kind: 'e2e-counts',
+    paths: ['README.md', 'docs/framework.md', 'tests/unit/e2e-doc-counts.test.ts'],
+  },
+  'budget-docs': {
+    commit: 'with-change',
+    kind: 'budget-docs',
+    paths: ['README.md', 'docs/framework.md'],
+  },
+  'score-baseline-bytes': {
+    commit: 'with-change',
+    kind: 'baseline-bytes',
+    paths: [BASELINE_RELATIVE_PATH],
+  },
+  'zhen-sha-production-size': {
+    commit: 'with-change',
+    kind: 'size-snapshot',
+    paths: [SNAPSHOT_PATH],
+  },
+};
+
+interface PackageJson {
+  scripts?: Record<string, string>;
+}
+
+function readPackageScripts(): Record<string, string> {
+  const parsed = JSON.parse(readFileSync(PACKAGE_JSON, 'utf8')) as PackageJson;
+  return parsed.scripts ?? {};
+}
+
+function artifactIds(scopeEntries: readonly string[]): string[] {
+  return artifactsAffectedByScope(scopeEntries).map((artifact) => artifact.id);
+}
+
+function withChangeIds(scopeEntries: readonly string[]): string[] {
+  return artifactsAffectedByScope(scopeEntries)
+    .filter((artifact) => artifact.commit === 'with-change')
+    .map((artifact) => artifact.id);
+}
+
+function artifactById(id: string): (typeof GENERATED_ARTIFACTS)[number] {
+  const artifact = GENERATED_ARTIFACTS.find((candidate) => candidate.id === id);
+  if (artifact === undefined) throw new Error(`missing artifact ${id}`);
+  return artifact;
+}
+
+describe('generated artifact registry', () => {
+  it('covers exactly the six #856 paths and every path exists in the repository', () => {
+    expect(generatedArtifactPaths()).toEqual(EXPECTED_PATHS);
+
+    for (const path of EXPECTED_PATHS) {
+      expect(existsSync(join(ROOT, path)), `${path} 不存在`).toBe(true);
+      expect(statSync(join(ROOT, path)).isFile(), `${path} 不是文件`).toBe(true);
+      expect(isGeneratedArtifactPath(path), `${path} 未被识别为生成产物`).toBe(true);
+    }
+  });
+
+  it('keeps the registry in sync with the ids and per-artifact paths', () => {
+    expect(GENERATED_ARTIFACTS.map((artifact) => artifact.id).sort()).toEqual(
+      Object.keys(EXPECTED_ARTIFACTS).sort(),
+    );
+
+    for (const artifact of GENERATED_ARTIFACTS) {
+      const expected = EXPECTED_ARTIFACTS[artifact.id];
+      expect(expected, `${artifact.id} 未在测试期望中登记`).toBeDefined();
+      expect(artifact.kind, `${artifact.id}.kind`).toBe(expected?.kind);
+      expect(artifact.commit, `${artifact.id}.commit`).toBe(expected?.commit);
+      expect(
+        [...artifact.paths].sort(),
+        `${artifact.id}.paths`,
+      ).toEqual([...(expected?.paths ?? [])].sort());
+    }
+  });
+
+  it('stays in sync with the shared path constants of the generators', () => {
+    expect([...artifactById('unit-test-counts').paths].sort()).toEqual(
+      [...DOC_COUNT_PATHS, BASELINE_RELATIVE_PATH].sort(),
+    );
+    expect(artifactById('zhen-sha-production-size').paths).toEqual([SNAPSHOT_PATH]);
+    expect(artifactById('zhen-sha-production-size').triggers).toEqual([
+      `${PRODUCTION_DIR}/`,
+    ]);
+  });
+
+  it('keeps artifact ids unique and non-empty', () => {
+    const ids = GENERATED_ARTIFACTS.map((artifact) => artifact.id);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) {
+      expect(id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps the runtime mode and kind lists aligned with the declared unions', () => {
+    expect([...ARTIFACT_COMMIT_MODES]).toEqual(['never', 'with-change']);
+    expect([...ARTIFACT_KINDS]).toEqual([
+      'doc-counts',
+      'e2e-counts',
+      'budget-docs',
+      'baseline-bytes',
+      'size-snapshot',
+    ]);
+  });
+
+  it('keeps every record field valid and every command wired to package.json', () => {
+    const scripts = readPackageScripts();
+
+    for (const artifact of GENERATED_ARTIFACTS) {
+      expect(ARTIFACT_KINDS, `${artifact.id}.kind 非法`).toContain(artifact.kind);
+      expect(ARTIFACT_COMMIT_MODES, `${artifact.id}.commit 非法`).toContain(
+        artifact.commit,
+      );
+      expect(artifact.note.trim().length, `${artifact.id}.note 不能为空`).toBeGreaterThan(0);
+
+      expect(artifact.paths.length, `${artifact.id} 缺少 paths`).toBeGreaterThan(0);
+      expect(new Set(artifact.paths).size, `${artifact.id}.paths 不能重复`).toBe(
+        artifact.paths.length,
+      );
+      for (const path of artifact.paths) {
+        expect(path, `${artifact.id}: path 未规范化`).toBe(path.trim());
+        expect(path.includes('\\'), `${artifact.id}: ${path} 含反斜杠`).toBe(false);
+        expect(path.includes('//'), `${artifact.id}: ${path} 含重复斜杠`).toBe(false);
+        expect(path.endsWith('/'), `${artifact.id}: ${path} 不能以 / 结尾`).toBe(false);
+        expect(existsSync(join(ROOT, path)), `${artifact.id}: ${path} 不存在`).toBe(true);
+        expect(isGeneratedArtifactPath(path), `${artifact.id}: ${path} 未被识别`).toBe(
+          true,
+        );
+      }
+
+      expect(artifact.triggers.length, `${artifact.id} 缺少 triggers`).toBeGreaterThan(0);
+      for (const trigger of artifact.triggers) {
+        expect(trigger, `${artifact.id}: trigger 未规范化`).toBe(trigger.trim());
+        expect(trigger.includes('\\'), `${artifact.id}: ${trigger} 含反斜杠`).toBe(false);
+        expect(existsSync(join(ROOT, trigger)), `${artifact.id}: ${trigger} 不存在`).toBe(
+          true,
+        );
+      }
+
+      expect(
+        artifact.updateCommands.length,
+        `${artifact.id} 缺少 updateCommands`,
+      ).toBeGreaterThan(0);
+      for (const command of artifact.updateCommands) {
+        expect(command.trim().length, `${artifact.id} 的更新命令不能为空`).toBeGreaterThan(0);
+        const npmScript = /^npm run (\S+)/.exec(command)?.[1];
+        if (npmScript !== undefined) {
+          expect(
+            scripts[npmScript],
+            `${artifact.id}: package.json 缺少 updateCommand 的 scripts.${npmScript}`,
+          ).toBeTypeOf('string');
+        }
+      }
+
+      expect(
+        artifact.verifyScripts.length,
+        `${artifact.id} 缺少 verifyScripts`,
+      ).toBeGreaterThan(0);
+      for (const script of artifact.verifyScripts) {
+        expect(
+          scripts[script],
+          `${artifact.id}: package.json 缺少 scripts.${script}`,
+        ).toBeTypeOf('string');
+      }
+    }
+  });
+
+  it('marks the four unit-test count files as never and the lock/budget/baseline/size artifacts as with-change', () => {
+    const unitCounts = artifactById('unit-test-counts');
+    expect(unitCounts.commit).toBe('never');
+    expect([...unitCounts.paths].sort()).toEqual(UNIT_COUNT_PATHS);
+
+    expect(
+      GENERATED_ARTIFACTS.filter((artifact) => artifact.commit === 'with-change')
+        .map((artifact) => artifact.id)
+        .sort(),
+    ).toEqual([
+      'budget-docs',
+      'e2e-test-counts',
+      'score-baseline-bytes',
+      'zhen-sha-production-size',
+    ]);
+  });
+
+  it('lets the with-change record govern a path that also carries a never fragment', () => {
+    const neverOwners = GENERATED_ARTIFACTS.filter(
+      (artifact) =>
+        artifact.commit === 'never' && artifact.paths.includes(BASELINE_RELATIVE_PATH),
+    );
+    const withChangeOwners = GENERATED_ARTIFACTS.filter(
+      (artifact) =>
+        artifact.commit === 'with-change' &&
+        artifact.paths.includes(BASELINE_RELATIVE_PATH),
+    );
+
+    expect(neverOwners.map((artifact) => artifact.id)).toEqual(['unit-test-counts']);
+    expect(withChangeOwners.map((artifact) => artifact.id)).toEqual([
+      'score-baseline-bytes',
+    ]);
+    expect(withChangeIds(['src/app/foo.ts'])).toContain('score-baseline-bytes');
+  });
+
+  it('freezes the registry, every record and every nested list', () => {
+    expect(Object.isFrozen(GENERATED_ARTIFACTS)).toBe(true);
+    expect(Object.isFrozen(ARTIFACT_COMMIT_MODES)).toBe(true);
+    expect(Object.isFrozen(ARTIFACT_KINDS)).toBe(true);
+
+    for (const artifact of GENERATED_ARTIFACTS) {
+      expect(Object.isFrozen(artifact), `${artifact.id} 未冻结`).toBe(true);
+      for (const list of [
+        artifact.paths,
+        artifact.triggers,
+        artifact.updateCommands,
+        artifact.verifyScripts,
+      ]) {
+        expect(Object.isFrozen(list), `${artifact.id} 的列表未冻结`).toBe(true);
+      }
+    }
+
+    expect(() => {
+      (GENERATED_ARTIFACTS as unknown as string[]).push('unexpected');
+    }).toThrow(TypeError);
+    expect(() => {
+      (artifactById('unit-test-counts').paths as unknown as string[]).push('unexpected');
+    }).toThrow(TypeError);
+  });
+
+  it('returns fresh path arrays so callers cannot mutate the registry', () => {
+    const first = generatedArtifactPaths();
+    first.pop();
+    expect(generatedArtifactPaths()).toEqual(EXPECTED_PATHS);
+  });
+
+  it('rejects invalid paths instead of treating them as unrelated', () => {
+    expect(() => isGeneratedArtifactPath('')).toThrow(GeneratedArtifactsError);
+    expect(() => isGeneratedArtifactPath('/README.md')).toThrow(GeneratedArtifactsError);
+    expect(() => isGeneratedArtifactPath('../README.md')).toThrow(GeneratedArtifactsError);
+    expect(() =>
+      isGeneratedArtifactPath(42 as unknown as string),
+    ).toThrow(GeneratedArtifactsError);
+    expect(() => isGeneratedArtifactPath('C:README.md')).toThrow(GeneratedArtifactsError);
+    expect(() => isGeneratedArtifactPath('file:///README.md')).toThrow(
+      GeneratedArtifactsError,
+    );
+    expect(() => isGeneratedArtifactPath('README.md/.')).toThrow(
+      GeneratedArtifactsError,
+    );
+    expect(() => isGeneratedArtifactPath('src/*.ts')).toThrow(GeneratedArtifactsError);
+    expect(isGeneratedArtifactPath('src/app/foo.ts')).toBe(false);
+    expect(isGeneratedArtifactPath('docs/')).toBe(false);
+    expect(isGeneratedArtifactPath('.')).toBe(false);
+  });
+
+  it('normalizes ./ and duplicated separators when recognizing a generated path', () => {
+    expect(isGeneratedArtifactPath('./README.md')).toBe(true);
+    expect(isGeneratedArtifactPath('docs//framework.md')).toBe(true);
+    expect(isGeneratedArtifactPath('docs\\framework.md')).toBe(true);
+  });
+});
+
+describe('scope triggers', () => {
+  it('matches the Zhen Sha size snapshot for a source file under src/games/zhen-sha/', () => {
+    const ids = artifactIds(['src/games/zhen-sha/x.ts']);
+    expect(ids).toContain('zhen-sha-production-size');
+    expect(withChangeIds(['src/games/zhen-sha/x.ts'])).toContain(
+      'zhen-sha-production-size',
+    );
+  });
+
+  it('matches the e2e count lock for a new tests/e2e spec and exposes the files that must change together', () => {
+    const affected = artifactsAffectedByScope(['tests/e2e/foo.spec.ts']);
+    const e2e = affected.find((artifact) => artifact.id === 'e2e-test-counts');
+    expect(e2e?.commit).toBe('with-change');
+    expect([...(e2e?.paths ?? [])].sort()).toEqual(
+      ['README.md', 'docs/framework.md', 'tests/unit/e2e-doc-counts.test.ts'].sort(),
+    );
+    expect(withChangeIds(['tests/e2e/foo.spec.ts'])).toEqual(['e2e-test-counts']);
+  });
+
+  it('matches only the never unit-test counts for a tests/unit change', () => {
+    const affected = artifactsAffectedByScope(['tests/unit/foo.test.ts']);
+    expect(affected.map((artifact) => artifact.id)).toEqual(['unit-test-counts']);
+    expect(affected.every((artifact) => artifact.commit === 'never')).toBe(true);
+    expect(withChangeIds(['tests/unit/foo.test.ts'])).toEqual([]);
+  });
+
+  it('matches the budget documents and baseline bytes for a src change', () => {
+    const ids = withChangeIds(['src/app/foo.ts']);
+    expect(ids).toEqual(['budget-docs', 'score-baseline-bytes']);
+    expect(ids).not.toContain('zhen-sha-production-size');
+  });
+
+  it('matches the budget and baseline artifacts for build-shaping inputs', () => {
+    for (const scope of [
+      'index.html',
+      'vite.config.ts',
+      'public/icon.svg',
+      'package-lock.json',
+    ]) {
+      expect(withChangeIds([scope]), `${scope} 未触发预算产物`).toEqual([
+        'budget-docs',
+        'score-baseline-bytes',
+      ]);
+    }
+  });
+
+  it('matches the e2e count lock for a Playwright project change', () => {
+    expect(withChangeIds(['playwright.config.ts'])).toEqual(['e2e-test-counts']);
+  });
+
+  it('matches the never unit-test counts for a Vitest config change', () => {
+    expect(artifactIds(['vitest.config.ts'])).toEqual(['unit-test-counts']);
+  });
+
+  it('treats a scope entry as a directory prefix, including broader parents', () => {
+    expect(artifactIds(['src/games/zhen-sha/'])).toEqual([
+      'unit-test-counts',
+      'budget-docs',
+      'score-baseline-bytes',
+      'zhen-sha-production-size',
+    ]);
+    expect(artifactIds(['src/games/zhen-sha'])).toContain('zhen-sha-production-size');
+    expect(artifactIds(['src'])).toContain('zhen-sha-production-size');
+    expect(artifactIds(['tests'])).toEqual(
+      expect.arrayContaining(['unit-test-counts', 'e2e-test-counts']),
+    );
+  });
+
+  it('conservatively flags test-only directory edits', () => {
+    expect(withChangeIds(['src/app/foo.test.ts'])).toEqual([
+      'budget-docs',
+      'score-baseline-bytes',
+    ]);
+    expect(withChangeIds(['src/games/zhen-sha/view.test.ts'])).toContain(
+      'zhen-sha-production-size',
+    );
+  });
+
+  it('treats . and ./ as the repository root', () => {
+    const all = GENERATED_ARTIFACTS.map((artifact) => artifact.id);
+    expect(artifactIds(['.'])).toEqual(all);
+    expect(artifactIds(['./'])).toEqual(all);
+    expect(scopeCoversPath(['.'], 'docs/framework.md')).toBe(true);
+  });
+
+  it('rejects wildcard scopes instead of silently matching nothing', () => {
+    for (const scope of ['*', '**', '**/*', 'src/*.ts']) {
+      expect(
+        () => artifactsAffectedByScope([scope]),
+        `${scope} 应被拒绝`,
+      ).toThrow(GeneratedArtifactsError);
+    }
+  });
+
+  it('does not trigger any with-change artifact for a docs-only change', () => {
+    expect(
+      withChangeIds([
+        'README.md',
+        'docs/framework.md',
+        'docs/snake-design.md',
+        'docs/score-baseline.json',
+        'docs/zhen-sha-production-size.json',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('returns an empty list for an empty scope and rejects malformed scopes', () => {
+    expect(artifactsAffectedByScope([])).toEqual([]);
+    expect(() => artifactsAffectedByScope('src/' as unknown as string[])).toThrow(
+      GeneratedArtifactsError,
+    );
+    expect(() => artifactsAffectedByScope([42 as unknown as string])).toThrow(
+      GeneratedArtifactsError,
+    );
+    expect(() => artifactsAffectedByScope(['/abs/path'])).toThrow(GeneratedArtifactsError);
+    expect(() => artifactsAffectedByScope(['src/../secret'])).toThrow(
+      GeneratedArtifactsError,
+    );
+    expect(() => artifactsAffectedByScope([''])).toThrow(GeneratedArtifactsError);
+  });
+});
+
+describe('scopeCoversPath', () => {
+  it('accepts the exact files of an artifact', () => {
+    const e2e = artifactById('e2e-test-counts');
+    const exactScope = [
+      'README.md',
+      'docs/framework.md',
+      'tests/unit/e2e-doc-counts.test.ts',
+    ];
+    for (const path of e2e.paths) {
+      expect(scopeCoversPath(exactScope, path), `${path} 未被覆盖`).toBe(true);
+    }
+  });
+
+  it('reports the paths a partial scope still misses', () => {
+    const e2e = artifactById('e2e-test-counts');
+    const partial = ['README.md', 'tests/unit/e2e-doc-counts.test.ts'];
+    const missing = e2e.paths.filter((path) => !scopeCoversPath(partial, path));
+    expect(missing).toEqual(['docs/framework.md']);
+  });
+
+  it('rejects unrelated paths and directory-shaped file arguments', () => {
+    expect(scopeCoversPath(['README.md', 'tests/unit/'], 'docs/framework.md')).toBe(
+      false,
+    );
+    expect(scopeCoversPath(['src/games/zhen-sha/'], 'docs/framework.md')).toBe(false);
+    expect(scopeCoversPath([], 'README.md')).toBe(false);
+    expect(scopeCoversPath(['README.md/'], 'README.md')).toBe(false);
+    expect(scopeCoversPath(['./docs/'], 'docs/framework.md')).toBe(true);
+    expect(() => scopeCoversPath(['src/'], 'docs/')).toThrow(GeneratedArtifactsError);
+  });
+});
