@@ -1,0 +1,146 @@
+# #905 work item 0：`#/records` 导入 / 导出入口落地前 Before / After
+
+本目录是 Issue #905 第 0 条子任务的视觉证据：`#/records` 在「导入 / 导出入口
+落地前」与「两个入口都在」两种产品构建下的同一列表态对比。
+
+Before 是 `430469a064c8e35e8da8d4774897531cb3bbeee8`，即 #903 导出入口提交
+`301de869` 的父提交，也早于 #904 导入入口；该构建的战绩册只有「清空战绩」
+「返回大厅」，没有 `[data-testid="save-export"]`，也没有
+`[data-testid="save-import"]`。After 是执行时的产品 HEAD
+`1607a6b7359be575ca92d3f74ac52138bd096bbe`，同一操作区同时渲染「导出存档」
+「导入存档」与导入按钮的隐藏 file input。
+
+4 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，不是 mockup，
+也不是手工拼接、替换或编辑过的替代图。PNG、采集脚本与
+`capture-report.json` 都留在本目录；`capture-report.json` 记录了这两次构建的
+commit、容器镜像 digest、浏览器版本、预置数据与每张图的尺寸、sha256、按钮几何
+和状态断言。
+
+## 对比口径
+
+| 项 | Before | After |
+| --- | --- | --- |
+| 产品代码 | `430469a064c8e35e8da8d4774897531cb3bbeee8`（#903 导出入口 `301de869` 的父提交，早于 #904 导入入口） | `1607a6b7359be575ca92d3f74ac52138bd096bbe`（执行时产品 HEAD；之后的证据提交不改变页面外观） |
+| 页面场景 | `/#/records` 列表态 | 同左 |
+| 预置数据 | `localStorage` 键 `playground:v1:report.history` 中同 2 条真实战绩（贪食蛇 42 / 俄罗斯方块 1280） | 同左，同一份预置 |
+| 视口 | 1440×1000、320×640（DPR 1） | 同左 |
+| 主题 / 动效 / 语言 | `colorScheme: dark`、`reducedMotion: reduce`、`locale: zh-CN` | 同左 |
+| 浏览器 / 渲染 | 固定 Playwright 容器内 headless Chromium，生产 `dist` 预览；镜像 digest `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` | 同左 |
+| 采集入口 | `npm run screenshots:container -- evidence/plan-905/capture.mjs` | 同左 |
+
+采集时间：2026-12-10 01:37:51（+08:00；`capture-report.json` 的 `capturedAt`
+为 `2026-12-09T17:37:51.389Z`）。Chromium 版本 156.0.8078.80，Playwright
+1.64.1，镜像 digest `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`。
+
+等待条件对 4 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`、
+`document.fonts.ready`、页面唯一 `h1` 可见，再等 300 ms 让绘制稳定。Before 与
+After 使用相同的 Playwright 上下文、预置数据与等待条件，差异只来自产品构建：
+Before 操作区没有导出 / 导入入口，After 操作区两个入口都在。
+
+## 预置的 2 条真实战绩
+
+脚本在页面启动前写入与 `src/share/report-history.ts` 相同的版本化结构，卡片字段
+与游戏保存的真实战报卡一致（新在前）：
+
+| 顺序 | 游戏 | 结果 | 主数字 | 附加数字 | 时间 |
+| --- | --- | --- | --- | --- | --- |
+| 1（最新） | 贪食蛇 | 胜利 | 42 | 12.5、3 | 2026-12-05 21:30 |
+| 2 | 俄罗斯方块 | 结束 | 1280 | 8 | 2026-12-04 19:05 |
+
+## 截图
+
+| 文件 | 版本 | CSS 视口 / PNG 尺寸 | DPR | 导出存档按钮数 | 导入存档按钮数 | sha256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `before-records-1440x1000.png` | Before | 1440×1000 / 1440×1000 | 1 | 0 | 0 | `e24c3535c7665896101f55764ee3c5e6379977ebd26dae21cc7b24ce47de8497` |
+| `after-records-1440x1000.png` | After | 1440×1000 / 1440×1000 | 1 | 1 | 1 | `7543adea299aa60644907511f3199641f3a2a5626735e00894534a7cfc6f3ab5` |
+| `before-records-320x640.png` | Before | 320×640 / 320×640 | 1 | 0 | 0 | `8c234ef7d8067974cd2dc4573578e1ec659ad797c9dd70bcf3b533c32f05a248` |
+| `after-records-320x640.png` | After | 320×640 / 320×640 | 1 | 1 | 1 | `174f9b4f7888cd810cda80be5ebff99c85706fd719383cd09af2734af5f325dd` |
+
+After 两个入口的实测按钮盒（x, y, 宽×高），高度 45.55px（≥44px），都完整位于
+视口内且不横向溢出：
+
+| 文件 | 导出存档 | 导入存档 |
+| --- | --- | --- |
+| `after-records-1440x1000.png` | 340.00, 523.23, 96.88×45.55 | 446.88, 523.23, 96.88×45.55 |
+| `after-records-320x640.png` | 12.00, 508.59, 296.00×45.55 | 12.00, 564.14, 296.00×45.55 |
+
+桌面 1440×1000：
+
+![Before 战绩册 1440x1000](before-records-1440x1000.png)
+
+![After 战绩册 1440x1000](after-records-1440x1000.png)
+
+窄屏 320×640：
+
+![Before 战绩册 320x640](before-records-320x640.png)
+
+![After 战绩册 320x640](after-records-320x640.png)
+
+## 采集断言
+
+采集脚本把每张 PNG 先写成 `<最终名>.tmp`，只有全部 4 张图的断言都通过后才一次性
+rename 为最终名；任何断言失败都会删除临时文件，不会覆盖仓库里已有的证据，也不会
+写 `capture-report.json`。断言：
+
+- 4 张共同：唯一 `h1` 为「战绩册」，`document.title` 为
+  `战绩册 · Playground Arcade`，2 条预置战绩按 `snake`、`tetris` 顺序渲染且每条
+  都是 `#/report/...` 深链、文本含游戏名 / 结果 / 主数字 / 时间；
+  `scrollY === 0`、`scrollWidth === clientWidth`、无 `pageerror`、
+  reduced-motion 生效、PNG 签名与 IHDR 尺寸等于 CSS 视口。
+- Before `#/records`：`[data-testid="save-export"]` 与
+  `[data-testid="save-import"]` 数量都为 0，页面文本不出现「导出存档」
+  「导入存档」，也没有导入 file input。
+- After `#/records`：导出、导入按钮恰好各 1 个，都是未 `disabled` 的 `<button>`，
+  高度 ≥44px 且完整落在视口内；导入按钮紧邻隐藏的
+  `<input type="file" accept=".json,application/json" data-testid="save-import-input" hidden>`；
+  导出 / 导入各自的 `role="status"` 与 `role="alert"` live region 各 1 个；预置的
+  `playground:v1:report.history` 仍在。
+
+## 复现
+
+Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
+
+```sh
+mkdir -p .plan/plan-905-before
+git archive 430469a0 | tar -x -C .plan/plan-905-before
+npm run deps:worktree
+git rev-parse HEAD > .plan/plan-905-after-commit
+npm run screenshots:container -- evidence/plan-905/capture.mjs
+```
+
+采集脚本在容器内分别构建 Before 与 After 的 `dist/`，用 `vite preview` 先后托管
+4331（Before）与 4330（After），再抓取 2 个视口。`PREVIEW_PORT` 可覆盖 After
+端口（Before 自动用 +1）；没有 git 的容器环境会回退读取
+`.plan/plan-905-after-commit`，也可以显式传 `--after-commit <40 位 sha>`。宿主
+直接运行且基线目录缺失时，脚本会尝试自己执行 `git archive 430469a0` 展开；
+容器内 `.git` 指向挂载外，因此容器运行前仍需先完成上面的 `git archive` 步骤。
+
+## 实测验收记录（2026-12-10）
+
+本目录的 4 张 PNG 来自 `3541312b` 在 After 产品提交 `1607a6b7` 上的固定容器
+采集（命令见「采集入口」）。落地到当前 main 前先复核了产品构建输入：`src/`、
+`index.html`、`vite.config.ts`、`public/`、`package-lock.json` 与 `1607a6b7`
+相比没有任何差异，因此复用这份采集，没有重采。
+
+以下命令都在本工作树执行，退出码为实际结果。
+
+| 命令 | 退出码 | 关键输出 |
+| --- | --- | --- |
+| `git diff 1607a6b7..HEAD -- src index.html vite.config.ts public package-lock.json` | 0 | 输出为空：构建输入未变化，After 仍为 `1607a6b7` |
+| `npx vitest run tests/unit/evidence-plan-905.test.ts` | 0 | 7 条守卫全部通过：文件清单、README 口径、报告元数据、PNG IHDR 尺寸与 sha256 |
+| `npm run ci:container -- --steps typecheck,lint,test:unit,build` | 0 | typecheck / lint / build 通过；243 个测试文件，4758 条测试（4756 passed + 2 skipped） |
+| `npm run ci:container -- --e2e` | 0 | 331 passed：桌面 173 + Pixel 7 83 + WebKit 75；三套 `save-transfer*` 入口各 2 条共享用例，无 skip |
+| `npx playwright test --list` | 0 | `Total: 331 tests in 39 files`（桌面 173 + Pixel 7 83 + WebKit 75） |
+| `npx vitest run tests/unit/save-transfer-test-doc.test.ts tests/unit/browser-coverage-docs.test.ts` | 0 | 2 个文件 / 20 条测试全部通过 |
+| `npm run docs:counts:write` | 0 | 四个计数文件同步为 4758 |
+| `npm run verify:doc-counts` | 0 | 三个文档的单测计数均为 4758，与 Vitest `numTotalTests` 一致 |
+| `npm run check:budget` | 0 | Entry JS 58.73 KB（18.06 KB gzip）；All JS chunks 431.02 KB gzip（2D 预算 480 KB）；CSS 22.29 KB gzip |
+| `npm run check:budget-docs` | 0 | README.md 与 docs/framework.md 的预算数字与 dist 实测一致 |
+| `npm run score` | 0 | 结论「与基线一致」：unitTests 4758、entryGzipBytes 18493、totalJsGzipBytes 441367，六项检查全部 pass |
+| `npm run verify:screenshots:sha256` | 0 | `OK: 16 screenshot sha256 entries verified across 3 manifests` |
+| `npm run verify:screenshots:doc-dims` | 0 | `OK: 检查了 30 个文件 / 30 行 README`，尺寸与 sha256 全部一致 |
+| `npm run verify:screenshots:webkit` | 0 | `OK: 23 WebKit screenshot artifacts verified` |
+
+`evidence/plan-905/` 与 `tests/unit/evidence-plan-905.test.ts` 是本子任务的唯一
+改动；产品代码、游戏规则、存档格式与 docs 计数都没有修改。单测计数按仓库约定由
+CI 生成、PR 不提交，`docs:counts:write` 生成后的计数文件在提交前已恢复。

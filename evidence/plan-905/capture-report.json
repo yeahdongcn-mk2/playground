@@ -1,0 +1,381 @@
+{
+  "baselineCommit": "430469a064c8e35e8da8d4774897531cb3bbeee8",
+  "baselineShort": "430469a0",
+  "afterCommit": "1607a6b7359be575ca92d3f74ac52138bd096bbe",
+  "afterShort": "1607a6b7",
+  "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-905/capture.mjs",
+  "capturedAt": "2026-12-09T17:37:51.389Z",
+  "page": "#/records",
+  "previewPort": 4330,
+  "beforePort": 4331,
+  "phases": [
+    "before",
+    "after"
+  ],
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "seededHistoryKey": "playground:v1:report.history",
+  "seededHistory": {
+    "version": 1,
+    "entries": [
+      {
+        "at": 1800000000000,
+        "card": {
+          "gameId": "snake",
+          "gameTitle": "贪食蛇",
+          "result": "won",
+          "primaryNumber": 42,
+          "secondaryNumbers": [
+            12.5,
+            3
+          ],
+          "timeLabel": "2026-12-05 21:30",
+          "accent": "#22d3ee"
+        }
+      },
+      {
+        "at": 1799000000000,
+        "card": {
+          "gameId": "tetris",
+          "gameTitle": "俄罗斯方块",
+          "result": "ended",
+          "primaryNumber": 1280,
+          "secondaryNumbers": [
+            8
+          ],
+          "timeLabel": "2026-12-04 19:05",
+          "accent": "#f0abfc"
+        }
+      }
+    ]
+  },
+  "seededRecords": [
+    {
+      "at": 1800000000000,
+      "card": {
+        "gameId": "snake",
+        "gameTitle": "贪食蛇",
+        "result": "won",
+        "primaryNumber": 42,
+        "secondaryNumbers": [
+          12.5,
+          3
+        ],
+        "timeLabel": "2026-12-05 21:30",
+        "accent": "#22d3ee"
+      }
+    },
+    {
+      "at": 1799000000000,
+      "card": {
+        "gameId": "tetris",
+        "gameTitle": "俄罗斯方块",
+        "result": "ended",
+        "primaryNumber": 1280,
+        "secondaryNumbers": [
+          8
+        ],
+        "timeLabel": "2026-12-04 19:05",
+        "accent": "#f0abfc"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-records-1440x1000.png",
+      "phase": "before",
+      "url": "http://127.0.0.1:4331/#/records",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "e24c3535c7665896101f55764ee3c5e6379977ebd26dae21cc7b24ce47de8497",
+      "pageErrors": [],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "exportButtonCount": 0,
+        "exportButton": null,
+        "importButtonCount": 0,
+        "importButton": null,
+        "importInputCount": 0,
+        "importInput": null,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "assertions": {
+        "common": "passed",
+        "recordsList": "passed",
+        "noExportOrImportEntry": "passed"
+      }
+    },
+    {
+      "file": "before-records-320x640.png",
+      "phase": "before",
+      "url": "http://127.0.0.1:4331/#/records",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "8c234ef7d8067974cd2dc4573578e1ec659ad797c9dd70bcf3b533c32f05a248",
+      "pageErrors": [],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "exportButtonCount": 0,
+        "exportButton": null,
+        "importButtonCount": 0,
+        "importButton": null,
+        "importInputCount": 0,
+        "importInput": null,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "assertions": {
+        "common": "passed",
+        "recordsList": "passed",
+        "noExportOrImportEntry": "passed"
+      }
+    },
+    {
+      "file": "after-records-1440x1000.png",
+      "phase": "after",
+      "url": "http://127.0.0.1:4330/#/records",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "7543adea299aa60644907511f3199641f3a2a5626735e00894534a7cfc6f3ab5",
+      "pageErrors": [],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 340,
+            "y": 523.234375,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 436.875,
+            "bottom": 568.78125
+          }
+        },
+        "importButtonCount": 1,
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 446.875,
+            "y": 523.234375,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 568.78125
+          }
+        },
+        "importInputCount": 1,
+        "importInput": {
+          "tag": "INPUT",
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "adjacentToButton": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "assertions": {
+        "common": "passed",
+        "recordsList": "passed",
+        "exactlyOneExportAndOneImport": "passed",
+        "importFileInputHidden": "passed"
+      }
+    },
+    {
+      "file": "after-records-320x640.png",
+      "phase": "after",
+      "url": "http://127.0.0.1:4330/#/records",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "174f9b4f7888cd810cda80be5ebff99c85706fd719383cd09af2734af5f325dd",
+      "pageErrors": [],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "tag": "A",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "tag": "A",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 508.59375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 554.140625
+          }
+        },
+        "importButtonCount": 1,
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "disabled": false,
+          "describedBy": null,
+          "box": {
+            "x": 12,
+            "y": 564.140625,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 609.6875
+          }
+        },
+        "importInputCount": 1,
+        "importInput": {
+          "tag": "INPUT",
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "adjacentToButton": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "assertions": {
+        "common": "passed",
+        "recordsList": "passed",
+        "exactlyOneExportAndOneImport": "passed",
+        "importFileInputHidden": "passed"
+      }
+    }
+  ]
+}
