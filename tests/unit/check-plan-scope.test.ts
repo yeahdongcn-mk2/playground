@@ -125,6 +125,7 @@ const E2E_COMPLETE_SCOPE = [
   'README.md',
   'docs/framework.md',
   'tests/unit/e2e-doc-counts.test.ts',
+  'tests/unit/browser-coverage-docs.test.ts',
 ];
 
 describe('check-plan-scope success', () => {
@@ -412,6 +413,7 @@ describe('check-plan-scope artifact coverage failures', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('e2e-test-counts');
     expect(result.stderr).toContain('tests/unit/e2e-doc-counts.test.ts');
+    expect(result.stderr).toContain('tests/unit/browser-coverage-docs.test.ts');
     expect(result.stderr).toContain('npx playwright test --list');
     expect(result.stderr).toContain('npm run test:unit');
   });

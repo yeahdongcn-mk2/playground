@@ -22,21 +22,22 @@ import { PRODUCTION_DIR, SNAPSHOT_PATH } from '../../scripts/lib/zhen-sha-size.m
  * Contract tests for the generated-artifact registry (#856).
  *
  * The registry is the single source of truth the plan scope checker (t2) and
- * the AGENTS.md rule (t3) will consume, so these tests pin the six files from
- * the issue, the field shape, the commit modes and the scope-trigger
+ * the AGENTS.md rule (t3) will consume, so these tests pin the seven files from
+ * the registry, the field shape, the commit modes and the scope-trigger
  * semantics instead of any particular consumer.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGE_JSON = join(ROOT, 'package.json');
 
-/** The six generated paths called out by Issue #856, in sorted order. */
+/** The seven generated paths tracked by the registry, in sorted order. */
 const EXPECTED_PATHS = [
   'README.md',
   'docs/framework.md',
   'docs/score-baseline.json',
   'docs/snake-design.md',
   'docs/zhen-sha-production-size.json',
+  'tests/unit/browser-coverage-docs.test.ts',
   'tests/unit/e2e-doc-counts.test.ts',
 ].sort();
 
@@ -56,7 +57,7 @@ interface ExpectedArtifact {
 
 /**
  * The artifact ids and the files each one owns. Pinning every path per
- * artifact (not only the union of six) keeps a path from silently moving
+ * artifact (not only the union of seven) keeps a path from silently moving
  * between the e2e lock, the budget documents and the unit-test counts.
  */
 const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
@@ -68,7 +69,12 @@ const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
   'e2e-test-counts': {
     commit: 'with-change',
     kind: 'e2e-counts',
-    paths: ['README.md', 'docs/framework.md', 'tests/unit/e2e-doc-counts.test.ts'],
+    paths: [
+      'README.md',
+      'docs/framework.md',
+      'tests/unit/e2e-doc-counts.test.ts',
+      'tests/unit/browser-coverage-docs.test.ts',
+    ],
   },
   'budget-docs': {
     commit: 'with-change',
@@ -113,7 +119,7 @@ function artifactById(id: string): (typeof GENERATED_ARTIFACTS)[number] {
 }
 
 describe('generated artifact registry', () => {
-  it('covers exactly the six #856 paths and every path exists in the repository', () => {
+  it('covers exactly the seven registry paths and every path exists in the repository', () => {
     expect(generatedArtifactPaths()).toEqual(EXPECTED_PATHS);
 
     for (const path of EXPECTED_PATHS) {
@@ -339,8 +345,14 @@ describe('scope triggers', () => {
     const e2e = affected.find((artifact) => artifact.id === 'e2e-test-counts');
     expect(e2e?.commit).toBe('with-change');
     expect([...(e2e?.paths ?? [])].sort()).toEqual(
-      ['README.md', 'docs/framework.md', 'tests/unit/e2e-doc-counts.test.ts'].sort(),
+      [
+        'README.md',
+        'docs/framework.md',
+        'tests/unit/browser-coverage-docs.test.ts',
+        'tests/unit/e2e-doc-counts.test.ts',
+      ].sort(),
     );
+    expect(e2e?.paths).toContain('tests/unit/browser-coverage-docs.test.ts');
     expect(withChangeIds(['tests/e2e/foo.spec.ts'])).toEqual(['e2e-test-counts']);
   });
 
@@ -454,6 +466,7 @@ describe('scopeCoversPath', () => {
       'README.md',
       'docs/framework.md',
       'tests/unit/e2e-doc-counts.test.ts',
+      'tests/unit/browser-coverage-docs.test.ts',
     ];
     for (const path of e2e.paths) {
       expect(scopeCoversPath(exactScope, path), `${path} 未被覆盖`).toBe(true);
@@ -464,7 +477,22 @@ describe('scopeCoversPath', () => {
     const e2e = artifactById('e2e-test-counts');
     const partial = ['README.md', 'tests/unit/e2e-doc-counts.test.ts'];
     const missing = e2e.paths.filter((path) => !scopeCoversPath(partial, path));
-    expect(missing).toEqual(['docs/framework.md']);
+    expect(missing).toEqual([
+      'docs/framework.md',
+      'tests/unit/browser-coverage-docs.test.ts',
+    ]);
+  });
+
+  it('requires an e2e change to cover the WebKit spec list of browser-coverage-docs.test.ts', () => {
+    const e2e = artifactById('e2e-test-counts');
+    const scopeWithoutDoc = [
+      'tests/e2e/foo.spec.ts',
+      'README.md',
+      'docs/framework.md',
+      'tests/unit/e2e-doc-counts.test.ts',
+    ];
+    const missing = e2e.paths.filter((path) => !scopeCoversPath(scopeWithoutDoc, path));
+    expect(missing).toEqual(['tests/unit/browser-coverage-docs.test.ts']);
   });
 
   it('rejects unrelated paths and directory-shaped file arguments', () => {
