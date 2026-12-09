@@ -35,6 +35,9 @@ const AFTER_COMMIT = '1607a6b7359be575ca92d3f74ac52138bd096bbe';
 const AFTER_COMMIT_SHORT = '1607a6b7';
 const CAPTURE_COMMAND =
   'npm run screenshots:container -- evidence/plan-938/capture.mjs';
+/** The flag the reproduction command must add to keep `after.commit` pinned. */
+const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
+const REPRO_COMMAND = `${CAPTURE_COMMAND} ${AFTER_COMMIT_FLAG}`;
 /** Pinned Playwright capture image digest recorded by the container run. */
 const IMAGE_DIGEST =
   'sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
@@ -208,7 +211,13 @@ const readme = readText(README_PATH);
 
 /** Every evidence file the committed directory must contain, sorted. */
 function expectedFiles(): string[] {
-  const files = ['README.md', 'capture-report.json', 'capture.mjs'];
+  const files = [
+    'README.md',
+    'capture-report.json',
+    'capture.mjs',
+    'temp-files.d.mts',
+    'temp-files.mjs',
+  ];
   for (const phase of PHASES) {
     for (const scenario of PHASE_SCENARIOS[phase] ?? []) {
       for (const viewport of VIEWPORTS) {
@@ -278,6 +287,17 @@ describe('evidence/plan-938 file set', () => {
     expect(script).toContain(ROUTE_BEFORE_COMMIT);
     expect(script).toContain(FOCUS_BEFORE_COMMIT);
   });
+
+  it('wires the capture to the shared temporary-file and publish contract', () => {
+    const script = readText(SCRIPT_PATH);
+    expect(script).toContain("from './temp-files.mjs'");
+    expect(script).toContain("flagValue('--after-commit')");
+    expect(script).toContain('trackTempFile(TEMP_FILES, tempPath)');
+    expect(script).toContain('removeTempFiles(TEMP_FILES)');
+    expect(script).toContain('publishEvidence({');
+    // The cleanup and rollback runtime behaviour is driven by
+    // tests/unit/evidence-plan-938-temp-files.test.ts, not by these strings.
+  });
 });
 
 describe('evidence/plan-938 README', () => {
@@ -330,10 +350,14 @@ describe('evidence/plan-938 README', () => {
   });
 
   it('documents the repro flow with both baseline archives before the command', () => {
-    // The command also appears in the comparison table; the repro block is the
-    // last occurrence, so order the baseline archives against that one.
-    const commandIndex = readme.lastIndexOf(CAPTURE_COMMAND);
-    expect(commandIndex, 'README 缺少采集命令').toBeGreaterThanOrEqual(0);
+    // The base command also appears in the comparison table; the repro block is
+    // the last occurrence of the flag-bearing command, so order the baseline
+    // archives against that one.
+    const commandIndex = readme.lastIndexOf(REPRO_COMMAND);
+    expect(
+      commandIndex,
+      'README 复现命令必须显式带上 --after-commit 固定 After 产品提交',
+    ).toBeGreaterThanOrEqual(0);
     for (const baseline of [
       { root: '.plan/plan-938-before-route', commit: ROUTE_BEFORE_COMMIT },
       { root: '.plan/plan-938-before-focus', commit: FOCUS_BEFORE_COMMIT },
@@ -352,6 +376,14 @@ describe('evidence/plan-938 README', () => {
     }
     expect(readme).toContain('npm run deps:worktree');
     expect(readme).toContain('.plan/plan-938-after-commit');
+    expect(
+      readme,
+      'README 必须说明报告里的 captureCommand 只是基础入口',
+    ).toContain('captureCommand');
+    expect(
+      readme,
+      'README 不能把 git HEAD 写进 After 产品提交文件',
+    ).not.toContain('git rev-parse HEAD > .plan/plan-938-after-commit');
   });
 });
 

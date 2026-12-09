@@ -1,6 +1,6 @@
 # #938 t1：`#/records` 导入确认层的焦点、读屏与路由 teardown 证据
 
-本目录是 Issue #938 第 1 条子任务「补 evidence/plan-938 的 Before/After 与键盘焦点证据及证据契约测试」的视觉与行为证据。本任务**不修改产品代码**：`src/`、`tests/e2e/` 与文档计数都保持原样，只新增本目录与 `tests/unit/evidence-plan-938.test.ts`。
+本目录是 Issue #938 第 1 条子任务「补 evidence/plan-938 的 Before/After 与键盘焦点证据及证据契约测试」的视觉与行为证据。本任务**不修改产品代码**：`src/`、`tests/e2e/` 与文档计数都保持原样，只新增本目录、`tests/unit/evidence-plan-938.test.ts` 与 `tests/unit/evidence-plan-938-temp-files.test.ts`。
 
 24 张 PNG 全部是固定 Playwright 容器内真实 headless Chromium 对生产 `dist` 的视口截图，不是 mockup，也不是手工拼接、替换或编辑过的替代图。两次 Before 构建与 After 构建分别由 `git archive` 展开的真实提交构建；PNG、采集脚本与 `capture-report.json` 都留在本目录，报告记录了构建 commit、镜像 digest、预置数据、每张图的 sha256 与完整状态断言。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | `before-route` | `d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c`（`d3324d11`） | `d3324d11` 已含 #942 与 #948，不含 #955 | 路由离开时确认层、`document` keydown、背景 `inert` 与未 settle 的导入 Promise 是否残留 |
 | `before-focus` | `da847c977a4ba390db14747b201fb7b0edc0f4f3`（`da847c97`） | `da847c97` 已含 #942，不含 #948 | 成功导入后 live region 是否跨重绘保留、焦点是否回到导入按钮 |
-| `after` | `1607a6b7359be575ca92d3f74ac52138bd096bbe`（`1607a6b7`） | 当前产品 HEAD，含 #942、#948 与 #955 | 两个场景的修复后状态 |
+| `after` | `1607a6b7359be575ca92d3f74ac52138bd096bbe`（`1607a6b7`） | 被采集的产品提交，含 #942、#948 与 #955 | 两个场景的修复后状态 |
 
 - `d3324d11` 是 #955 之前的提交，已含 #942（确认层焦点陷阱、背景 `inert`、取消后焦点回归）与 #948（成功后 live region 跨重绘、焦点回到导入按钮），但**不含** #955（路由离开时取消确认层）。
 - `da847c97` 是 #948 之前的提交，已含 #942，但**不含** #948 与 #955。
@@ -24,14 +24,16 @@
 
 | 项 | Before（`d3324d11` / `da847c97`） | After（`1607a6b7`） |
 | --- | --- | --- |
-| 产品来源 | 仓库中真实存在、可构建的改前提交，`git archive` 展开后用同一 lockfile 构建 | 当前产品 HEAD，同一 `vite build` |
+| 产品来源 | 仓库中真实存在、可构建的改前提交，`git archive` 展开后用同一 lockfile 构建 | 被采集的产品提交 `1607a6b7`，同一 `vite build` |
 | 页面场景 | `/#/records` 列表态（1 条预置战绩） | 同左 |
 | 视口 | 1440×1000 与 320×640（DPR 1） | 同左 |
 | 主题 / 动效 / 语言 | `dark`、`reducedMotion: reduce`、`zh-CN` | 同左 |
 | 预置数据 | `report.history` 1 条真实战绩（贪食蛇 / 胜利 / 42），另有 `daily.history` 与 `snake.highscore = 42` | 同左 |
 | 导入文件 | `playground-arcade-save` v1，3 个键（俄罗斯方块 / 失败 / 99、`daily.history`、`snake.highscore = 128`） | 同左 |
 | 浏览器 / 渲染 | 固定 Playwright 容器内 headless Chromium，生产 `dist` + `vite preview`；镜像 digest `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` | 同左 |
-| 采集入口 | `npm run screenshots:container -- evidence/plan-938/capture.mjs` | 同左 |
+| 采集入口 | `npm run screenshots:container -- evidence/plan-938/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe` | 同左 |
+
+`capture-report.json` 的 `captureCommand` 记录容器的基础入口 `npm run screenshots:container -- evidence/plan-938/capture.mjs`；复现时必须在同一行追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`（见「复现」），否则 `baselines.after.commit` 会漂移。
 
 ## 场景与断言
 
@@ -93,7 +95,7 @@
 
 ## 采集断言
 
-采集脚本先把每张 PNG 写成 `<最终名>.tmp`；只有全部 24 张图的断言都通过后才发布。发布会先备份旧文件、最后移动报告，任一步失败都会回滚，因此断言失败或发布失败既不会覆盖旧证据，也不会留下这次的混合文件；崩溃遗留的 `.tmp` 会在下次运行开始时清掉。断言：
+采集脚本先把每张 PNG 写成 `<最终名>.tmp`；只有全部 24 张图的断言都通过后才发布。发布会先备份旧文件、最后移动报告，任一步失败都会回滚，因此断言失败或发布失败既不会覆盖旧证据，也不会留下这次的混合文件；崩溃遗留的 `.tmp` 会在下次运行开始时清掉。临时文件跟踪、断言失败清理与发布回滚抽在 `temp-files.mjs`，启动时对上一轮遗留 `.tmp` 的清扫由 `capture.mjs` 兜底；`tests/unit/evidence-plan-938-temp-files.test.ts` 用真实文件系统覆盖断言失败清理、发布成功、部分发布回滚与 ENOENT 容错（含「已有证据字节不变」）。断言：
 
 - 24 张共同：无 `pageerror`、`prefers-reduced-motion: reduce` 与 `prefers-color-scheme: dark` 生效、`zh-CN` locale 与 DPR 1、`scrollY === 0`、无横向滚动、PNG IHDR 尺寸等于视口。
 - 战绩册场景共同：唯一 `h1` 为「战绩册」、`document.title` 为 `战绩册 · Playground Arcade`、路由 hash 为 `#/records`。
@@ -102,7 +104,7 @@
 - `import-success`：确认层移除；`report.history` 变为导入的俄罗斯方块记录，`snake.highscore = 128`，`daily.history` 与文件一致，键数恰好 3；status 文本为「已导入 3 个键」，alert 为空。After 还断言 status 节点跨重绘保留、`activeElement` 是导入按钮且命中 `:focus-visible`（截图里能看到焦点环）；`before-focus` 断言该节点被重建、`activeElement` 是 `<body>` 且没有焦点环。
 - `route-hash` / `route-back`：最终路由是 `home`、hash 为 `#/`、唯一 `h1` 为「一块画布，无限种玩法。」。After 断言确认层为 `null`、覆盖层数为 0、`#app` 不再是 `inert`；`before-route` 断言确认层仍在、覆盖层数为 1、`#app` 仍为 `inert`。
 
-`tests/unit/evidence-plan-938.test.ts` 锁定目录文件清单、README 的 issue 与两个 Before / After commit、采集命令、README 里的每张 PNG sha256 清单、每张 PNG 的 sha256 与视口尺寸，以及上述场景状态（标题、路由、`inert`、焦点、live region、存储值）。删除或篡改任一 PNG、报告里的 sha256/场景状态，或 README 的 issue/基线/采集命令/哈希清单，都会让该测试失败。
+`tests/unit/evidence-plan-938.test.ts` 锁定目录文件清单（含 `temp-files.mjs` 与其类型声明）、README 的 issue 与两个 Before / After commit、采集命令、README 里的每张 PNG sha256 清单、每张 PNG 的 sha256 与视口尺寸、采集脚本确实接上临时文件/发布契约，以及上述场景状态（标题、路由、`inert`、焦点、live region、存储值）。`tests/unit/evidence-plan-938-temp-files.test.ts` 驱动真实文件系统验证失败清理与发布回滚。删除或篡改任一 PNG、报告里的 sha256/场景状态，或 README 的 issue/基线/采集命令/哈希清单，都会让该测试失败。
 
 ## 完整清单
 
@@ -142,8 +144,9 @@ mkdir -p .plan/plan-938-before-route .plan/plan-938-before-focus
 git archive d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c | tar -x -C .plan/plan-938-before-route
 git archive da847c977a4ba390db14747b201fb7b0edc0f4f3 | tar -x -C .plan/plan-938-before-focus
 npm run deps:worktree
-git rev-parse HEAD > .plan/plan-938-after-commit
-npm run screenshots:container -- evidence/plan-938/capture.mjs
+npm run screenshots:container -- evidence/plan-938/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
 ```
 
-采集脚本在容器内分别构建 `before-route`、`before-focus` 与 After 的 `dist/`，并且总是从仓库根目录的 `node_modules` 链接基线树的依赖；没有 git 的容器环境会回退读取 `.plan/plan-938-after-commit`，也可以显式传 `--after-commit <40 位 sha>`。端口默认是 After `4320`、before-route `4321`、before-focus `4322`，可用 `PREVIEW_PORT` 覆盖 After 端口。
+After 的产品提交必须显式传 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`：旧流程在宿主机把 `git rev-parse HEAD` 写进 `.plan/plan-938-after-commit`，容器内没有 git 时会读取该 marker，于是 `capture-report.json` 的 `baselines.after.commit` 会写成当时的证据提交而不是产品提交，`tests/unit/evidence-plan-938.test.ts` 随即失败。显式传参，或在没有 git 时把同一个产品提交 sha 写入 marker，都能让复现保持一致。
+
+采集脚本在容器内分别构建 `before-route`、`before-focus` 与 After 的 `dist/`，并且总是从仓库根目录的 `node_modules` 链接基线树的依赖。端口默认是 After `4320`、before-route `4321`、before-focus `4322`，可用 `PREVIEW_PORT` 覆盖 After 端口。
