@@ -11,8 +11,8 @@
  * - After: the current checkout, whose product commit is recorded in the
  *   capture report.
  *
- * The page is `#/records` seeded with the same two real report-history cards
- * and the same two extra `playground:v1:` keys in both phases. Every screenshot
+ * The page is `#/records` seeded with the same real report-history card and
+ * the same two extra `playground:v1:` keys in both phases. Every screenshot
  * is one real 320x640 viewport capture at DPR 1 with dark colour scheme,
  * `reducedMotion: reduce` and `zh-CN`. Two scenarios are captured per phase:
  *
@@ -102,9 +102,10 @@ const DAILY_VALUE = JSON.stringify({ version: 1, entries: [] });
 const SCORE_VALUE = '42';
 
 /**
- * Two real report cards, newest first, using the same field values the games
- * save through `src/share/report-history.ts`. Two records keep the action row
- * inside the 320x640 first screen, which is where the defect shows.
+ * One real report card, using the same field values the games save through
+ * `src/share/report-history.ts`. One record keeps the whole action row and the
+ * post-click feedback inside the 320x640 first screen, so the Before / After
+ * pair can compare the same viewport without scrolling.
  */
 const SEEDED_RECORDS = [
   {
@@ -117,18 +118,6 @@ const SEEDED_RECORDS = [
       secondaryNumbers: [12.5, 3],
       timeLabel: '2026-12-05 21:30',
       accent: '#22d3ee',
-    },
-  },
-  {
-    at: 1_799_000_000_000,
-    card: {
-      gameId: 'tetris',
-      gameTitle: '俄罗斯方块',
-      result: 'ended',
-      primaryNumber: 1280,
-      secondaryNumbers: [8],
-      timeLabel: '2026-12-04 19:05',
-      accent: '#f0abfc',
     },
   },
 ];
@@ -497,9 +486,9 @@ function assertCommon(record) {
   if (state.title !== '战绩册 · Playground Arcade') {
     throw new Error(`${name}: unexpected document.title ${state.title}`);
   }
-  if (state.recordsPageCount !== 1 || state.recordsEntryCount !== 2) {
+  if (state.recordsPageCount !== 1 || state.recordsEntryCount !== 1) {
     throw new Error(
-      `${name}: expected one records page with 2 entries, got ` +
+      `${name}: expected one records page with 1 entry, got ` +
         `${state.recordsPageCount} pages / ${state.recordsEntryCount} entries`,
     );
   }
