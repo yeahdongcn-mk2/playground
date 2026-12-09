@@ -23,23 +23,35 @@
  * structure the app writes. The same seed is written before the Before capture,
  * so the only difference between the two phases is the product build.
  *
- * Usage (prepare the baseline archive on the host first, see README.md):
+ * The After build never uses `REPO_ROOT`: merged main has drifted from
+ * `1607a6b7`, so building the checkout would serve different product sources
+ * while still writing the pinned commit into the report. The script builds the
+ * prepared `.plan/plan-905-after` archive of the pinned commit instead and
+ * keeps `afterCommit` (the product commit the evidence describes) separate from
+ * `afterBuildTree` (the tree that was actually built).
  *
- *   mkdir -p .plan/plan-905-before
+ * Usage (prepare both archives on the host first, see README.md):
+ *
+ *   mkdir -p .plan/plan-905-before .plan/plan-905-after
  *   git archive 430469a0 | tar -x -C .plan/plan-905-before
+ *   git archive 1607a6b7 | tar -x -C .plan/plan-905-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-905/capture.mjs \
  *     --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
  *
- * `--after-commit` pins the After product commit. Without it the script falls
- * back to `git rev-parse HEAD` on the host or to `.plan/plan-905-after-commit`
- * in the container, which drifts to the evidence commit when the evidence is
- * captured from a later checkout.
+ * `--after-commit` must name the pinned product commit. The script no longer
+ * falls back to `git rev-parse HEAD`: a missing, malformed or different value
+ * fails before any tree is prepared or built. `.plan/plan-905-after-commit`
+ * stays as a container convenience, but its value is still validated against
+ * the same pin, so it cannot label another commit as the product version.
  *
- * The script also expands the baseline with `git archive` itself when the
- * baseline root is missing and git can see this checkout (host runs); inside
- * the container the `.git` file points outside the mount, so the caller's
- * archive step is required there.
+ * Before either tree is built, `assertProductTree` hashes the exact
+ * `.plan/plan-905-after` product inputs against the pinned manifest and fails
+ * with every added / removed / modified path when it drifts, so a drifted tree
+ * is never captured. The script also expands a missing archive with
+ * `git archive` when git can see this checkout (host runs); inside the
+ * container the `.git` file points outside the mount, so the caller's archive
+ * steps are required there.
  *
  * A failing assertion removes every temporary file and never renames anything
  * over the committed evidence; the PNGs and the report are published only
@@ -58,7 +70,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
@@ -81,15 +93,23 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertProductTree,
+  assertRecordedAfterCommit,
+  computeProductTreeDigest,
+} from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-905/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-905';
 const DEFAULT_PREVIEW_PORT = 4330;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-905-before';
+const DEFAULT_AFTER_ROOT = '.plan/plan-905-after';
 const AFTER_COMMIT_FILE = '.plan/plan-905-after-commit';
 const BASELINE_COMMIT = '430469a064c8e35e8da8d4774897531cb3bbeee8';
 const BASELINE_SHORT = '430469a0';
-const SHA_40 = /^[0-9a-f]{40}$/;
 const SETTLE_MS = 300;
 const H1_TIMEOUT_MS = 20_000;
 const MIN_TOUCH_PX = 44;
@@ -188,9 +208,9 @@ function pageUrl(origin) {
   return `${origin}/${RECORDS_HASH}`;
 }
 
-/** Point the baseline tree at this checkout's node_modules (same lockfile). */
-function linkSharedDependencies(beforeRoot) {
-  const link = join(beforeRoot, 'node_modules');
+/** Point one prepared product tree at this checkout's node_modules (same lockfile). */
+function linkSharedDependencies(root) {
+  const link = join(root, 'node_modules');
   const target = join(REPO_ROOT, 'node_modules');
   try {
     const stats = lstatSync(link);
@@ -208,35 +228,41 @@ function linkSharedDependencies(beforeRoot) {
 }
 
 /**
- * Expand the baseline archive with `git archive` when it is not prepared yet.
+ * Expand one pinned product archive with `git archive` when it is not prepared.
  *
  * This is a host convenience: inside the fixed capture container the worktree's
- * `.git` file points at a gitdir outside the mount, so the caller's `git
- * archive` step (documented in README.md) is the reliable path there. The
- * fallback never overwrites an existing baseline tree.
+ * `.git` file points at a gitdir outside the mount, so the caller's
+ * `git archive` steps (documented in README.md) are the reliable path there.
+ * The fallback never overwrites an existing product tree.
  */
-function expandBaselineArchive(beforeRoot) {
-  mkdirSync(beforeRoot, { recursive: true });
+function expandArchive(commit, root) {
+  mkdirSync(root, { recursive: true });
   let archive;
   try {
     archive = execFileSync(
       'git',
-      ['archive', BASELINE_COMMIT],
+      ['archive', commit],
       { cwd: REPO_ROOT, encoding: 'buffer', stdio: ['ignore', 'pipe', 'ignore'] },
     );
   } catch {
     return false;
   }
-  const extracted = spawnSync('tar', ['-x', '-C', beforeRoot], {
+  const extracted = spawnSync('tar', ['-x', '-C', root], {
     input: archive,
     stdio: ['pipe', 'ignore', 'ignore'],
   });
   return extracted.status === 0;
 }
 
+/** Repository-relative POSIX path used in logs and the capture report. */
+function displayRoot(root) {
+  const path = relative(REPO_ROOT, root) || '.';
+  return path.split(sep).join('/');
+}
+
 function prepareBeforeRoot(beforeRoot) {
   if (!existsSync(join(beforeRoot, 'package.json'))) {
-    expandBaselineArchive(beforeRoot);
+    expandArchive(BASELINE_COMMIT, beforeRoot);
   }
   if (!existsSync(join(beforeRoot, 'package.json'))) {
     throw new Error(
@@ -246,6 +272,32 @@ function prepareBeforeRoot(beforeRoot) {
     );
   }
   linkSharedDependencies(beforeRoot);
+}
+
+/**
+ * Prepare the pinned After product tree that the capture actually builds.
+ *
+ * The merged main checkout has drifted, so building `REPO_ROOT` would record a
+ * different tree under the pinned commit. The caller prepares
+ * `git archive 1607a6b7`; `assertProductTree` below proves the prepared tree is
+ * exactly the pinned manifest before Vite runs.
+ */
+function prepareAfterRoot(afterRoot) {
+  if (!existsSync(join(afterRoot, 'package.json'))) {
+    expandArchive(AFTER_PRODUCT_COMMIT, afterRoot);
+  }
+  if (!existsSync(join(afterRoot, 'package.json'))) {
+    const label = displayRoot(afterRoot);
+    throw new Error(
+      `After product tree ${afterRoot} is missing. Prepare the pinned ` +
+        `${AFTER_PRODUCT_COMMIT.slice(0, 8)} tree first:\n` +
+        `  mkdir -p ${label}\n` +
+        `  git archive ${AFTER_PRODUCT_COMMIT.slice(0, 8)} | tar -x -C ${label}\n` +
+        'Inside the capture container git is not available, so run the ' +
+        'archive step on the host before the container command.',
+    );
+  }
+  linkSharedDependencies(afterRoot);
 }
 
 function buildTree(root, label) {
@@ -730,47 +782,29 @@ function assertRecord(record) {
 }
 
 /**
- * Resolve the product commit the After build serves.
+ * Resolve and validate the After product commit the report describes.
  *
- * The report may only be published with a real 40-hex commit: `unavailable`
- * would mislabel the evidence, so a missing marker / git failure aborts before
- * the builds and captures start instead of publishing a report without one.
+ * Every path goes through `assertRecordedAfterCommit`, so a missing, malformed
+ * or non-pinned value aborts before any tree is prepared or built. The old
+ * `git rev-parse HEAD` fallback is gone because it labelled evidence-only
+ * commits as the product version; the marker remains only as a pre-validated
+ * container convenience, never as an unchecked label.
  */
 function afterCommit() {
   if (AFTER_COMMIT_ARG !== null) {
-    if (!SHA_40.test(AFTER_COMMIT_ARG)) {
-      throw new Error(
-        `--after-commit must be a 40-character lowercase git sha, got ` +
-          `${JSON.stringify(AFTER_COMMIT_ARG)}.`,
-      );
-    }
-    return AFTER_COMMIT_ARG;
+    return assertRecordedAfterCommit(AFTER_COMMIT_ARG);
   }
-  let commit = '';
+  let marker = '';
   try {
-    commit = execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    marker = readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
   } catch {
-    // Fall through to the prepared marker (container runs without git).
+    marker = '';
   }
-  if (!SHA_40.test(commit)) {
-    try {
-      commit = readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
-    } catch {
-      commit = '';
-    }
-    if (!SHA_40.test(commit)) {
-      throw new Error(
-        `Cannot resolve a 40-hex After commit for the evidence report from ` +
-          `${AFTER_COMMIT_FILE}. Run from the product checkout or pass ` +
-          `--after-commit <sha>.`,
-      );
-    }
+  if (marker !== '') {
+    return assertRecordedAfterCommit(marker);
   }
-  return commit;
+  // No flag and no marker: throw the explicit "Pass --after-commit" error.
+  return assertRecordedAfterCommit(null);
 }
 
 /** Capture both viewports of one phase, registering each temp before asserting. */
@@ -807,9 +841,27 @@ const beforeRoot = resolve(
   REPO_ROOT,
   process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
 );
+const afterRoot = resolve(
+  REPO_ROOT,
+  process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT,
+);
+
+// Prove the tree that will actually be built is the pinned product tree before
+// any Vite build starts. A drifted checkout must fail here, listing every
+// added / removed / modified path, instead of being captured under 1607a6b7.
+prepareAfterRoot(afterRoot);
+// Snapshot the actual tree for the report, then let the pinned guard prove the
+// snapshot is exactly 1607a6b7's product tree. Computing first means the
+// reported digest/count describe real files even though a passing guard makes
+// them equal the pinned manifest.
+const afterTree = computeProductTreeDigest(afterRoot);
+const afterTreeSha256 = assertProductTree(afterRoot);
+const afterTreeFileCount = Object.keys(afterTree.files).length;
+const afterRootLabel = displayRoot(afterRoot);
+
 prepareBeforeRoot(beforeRoot);
 buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(REPO_ROOT, `after (${AFTER_COMMIT.slice(0, 8)})`);
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
 
 let beforeServer = null;
 let afterServer = null;
@@ -831,7 +883,7 @@ try {
   await stopServer(beforeServer);
   beforeServer = null;
 
-  afterServer = startPreview(REPO_ROOT, AFTER_PORT);
+  afterServer = startPreview(afterRoot, AFTER_PORT);
   await waitForPreviewServer(afterServer, {
     origin: AFTER_ORIGIN,
     port: AFTER_PORT,
@@ -848,6 +900,23 @@ try {
     baselineShort: BASELINE_SHORT,
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
+    // Two different facts: `afterCommit` names the product commit the evidence
+    // describes (the pinned 1607a6b7), while `afterBuildTree` names the tree
+    // that was actually built and proven equal to that commit's product tree.
+    provenance: {
+      before: { commit: BASELINE_COMMIT },
+      after: {
+        commit: AFTER_COMMIT,
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: afterTreeFileCount,
+      },
+      productTreeRoots: [...PRODUCT_TREE_ROOTS],
+    },
+    afterBuildTree: {
+      root: afterRootLabel,
+      productTreeSha256: afterTreeSha256,
+      fileCount: afterTreeFileCount,
+    },
     engine: engineLabel(ENGINE),
     browserVersion: browser.version(),
     imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
