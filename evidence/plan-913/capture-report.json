@@ -1,0 +1,257 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4210,
+  "beforePort": 4211,
+  "beforeCommit": "f99a9ca000201fe10d7b596a86eed6c631f8ba6c",
+  "afterCommit": "70063594845358f89e4c26e56188688495a1280b",
+  "seededKeyPrefix": "playground:v1:",
+  "seededKeyCount": 201,
+  "beforeAlert": "There are more than 200 saved keys to export.",
+  "afterAlert": "保存的键超过 200 个，无法导出存档。",
+  "phases": [
+    "before",
+    "after"
+  ],
+  "page": "#/records",
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-records-export-failure-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4211/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b839fc42ab8c3dd498afb033cdb80694ddc44dc5f7bcb022b68b3a459926e2f2",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "box": {
+            "x": 369,
+            "y": 359.65625,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 465.875,
+            "bottom": 405.203125
+          }
+        },
+        "status": "",
+        "statusRole": "status",
+        "alert": "There are more than 200 saved keys to export.",
+        "alertRole": "alert",
+        "alertBox": {
+          "x": 369,
+          "y": 416.203125,
+          "width": 702,
+          "height": 22.015625,
+          "right": 1071,
+          "bottom": 438.21875
+        },
+        "alertVisible": true,
+        "storedPlaygroundKeyCount": 201,
+        "storedKeyCount": 201,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "offenders": [],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 还没有战绩 玩完一局后，战报会自动保存在本机，方便随时回看。 导出存档 返回大厅 There are more than 200 saved keys to export. Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4"
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-records-export-failure-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4211/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "eaee0a6ea5d4348137a6f1e512a45cb3bed2b31060b6c3e98e222aa12afb260b",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "box": {
+            "x": 31,
+            "y": 329.828125,
+            "width": 258,
+            "height": 45.546875,
+            "right": 289,
+            "bottom": 375.375
+          }
+        },
+        "status": "",
+        "statusRole": "status",
+        "alert": "There are more than 200 saved keys to export.",
+        "alertRole": "alert",
+        "alertBox": {
+          "x": 31,
+          "y": 441.921875,
+          "width": 258,
+          "height": 44.03125,
+          "right": 289,
+          "bottom": 485.953125
+        },
+        "alertVisible": true,
+        "storedPlaygroundKeyCount": 201,
+        "storedKeyCount": 201,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "offenders": [],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 还没有战绩 玩完一局后，战报会自动保存在本机，方便随时回看。 导出存档 返回大厅 There are more than 200 saved keys to export. Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4"
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-records-export-failure-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4210/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "7728f0d25deb91e9ffcbae6cc51ac23b4c437f1bd8697629fd1af1484c435ca9",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "box": {
+            "x": 369,
+            "y": 359.65625,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 465.875,
+            "bottom": 405.203125
+          }
+        },
+        "status": "",
+        "statusRole": "status",
+        "alert": "保存的键超过 200 个，无法导出存档。",
+        "alertRole": "alert",
+        "alertBox": {
+          "x": 369,
+          "y": 416.203125,
+          "width": 702,
+          "height": 22.015625,
+          "right": 1071,
+          "bottom": 438.21875
+        },
+        "alertVisible": true,
+        "storedPlaygroundKeyCount": 201,
+        "storedKeyCount": 201,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "offenders": [],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 还没有战绩 玩完一局后，战报会自动保存在本机，方便随时回看。 导出存档 返回大厅 保存的键超过 200 个，无法导出存档。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4"
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-records-export-failure-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4210/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "435d5b0c808a55e491e39c210ce61e28def8dc2c183ac7b19502385c95856e69",
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "exportButtonCount": 1,
+        "exportButton": {
+          "tag": "BUTTON",
+          "text": "导出存档",
+          "disabled": false,
+          "box": {
+            "x": 31,
+            "y": 329.828125,
+            "width": 258,
+            "height": 45.546875,
+            "right": 289,
+            "bottom": 375.375
+          }
+        },
+        "status": "",
+        "statusRole": "status",
+        "alert": "保存的键超过 200 个，无法导出存档。",
+        "alertRole": "alert",
+        "alertBox": {
+          "x": 31,
+          "y": 441.921875,
+          "width": 258,
+          "height": 22.015625,
+          "right": 289,
+          "bottom": 463.9375
+        },
+        "alertVisible": true,
+        "storedPlaygroundKeyCount": 201,
+        "storedKeyCount": 201,
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "offenders": [],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 还没有战绩 玩完一局后，战报会自动保存在本机，方便随时回看。 导出存档 返回大厅 保存的键超过 200 个，无法导出存档。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4"
+      },
+      "pageErrors": []
+    }
+  ]
+}
