@@ -88,6 +88,8 @@ const EVIDENCE_FILES = [
   'README.md',
   'capture-report.json',
   'capture.mjs',
+  'provenance.d.mts',
+  'provenance.mjs',
 ].sort();
 
 interface CaptureBox {
