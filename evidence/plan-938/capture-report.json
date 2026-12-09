@@ -1,0 +1,3894 @@
+{
+  "issue": 938,
+  "script": "evidence/plan-938/capture.mjs",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-938/capture.mjs",
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4320,
+  "page": "#/records",
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "scenarios": [
+    "focus-trap",
+    "cancel-escape",
+    "import-success",
+    "route-hash",
+    "route-back"
+  ],
+  "phases": [
+    {
+      "phase": "before-route",
+      "scenarios": [
+        "focus-trap",
+        "cancel-escape",
+        "route-hash",
+        "route-back"
+      ]
+    },
+    {
+      "phase": "before-focus",
+      "scenarios": [
+        "focus-trap",
+        "cancel-escape",
+        "import-success"
+      ]
+    },
+    {
+      "phase": "after",
+      "scenarios": [
+        "focus-trap",
+        "cancel-escape",
+        "import-success",
+        "route-hash",
+        "route-back"
+      ]
+    }
+  ],
+  "baselines": {
+    "beforeRoute": {
+      "phase": "before-route",
+      "commit": "d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c",
+      "short": "d3324d11",
+      "root": ".plan/plan-938-before-route",
+      "includes": [
+        "#942",
+        "#948"
+      ],
+      "missing": [
+        "#955"
+      ]
+    },
+    "beforeFocus": {
+      "phase": "before-focus",
+      "commit": "da847c977a4ba390db14747b201fb7b0edc0f4f3",
+      "short": "da847c97",
+      "root": ".plan/plan-938-before-focus",
+      "includes": [
+        "#942"
+      ],
+      "missing": [
+        "#948",
+        "#955"
+      ]
+    },
+    "after": {
+      "phase": "after",
+      "commit": "1607a6b7359be575ca92d3f74ac52138bd096bbe"
+    }
+  },
+  "seededStorage": [
+    {
+      "key": "playground:v1:report.history",
+      "value": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}"
+    },
+    {
+      "key": "playground:v1:daily.history",
+      "value": "{\"version\":1,\"entries\":[]}"
+    },
+    {
+      "key": "playground:v1:snake.highscore",
+      "value": "42"
+    }
+  ],
+  "seededRecord": {
+    "at": 1800000000000,
+    "card": {
+      "gameId": "snake",
+      "gameTitle": "贪食蛇",
+      "result": "won",
+      "primaryNumber": 42,
+      "secondaryNumbers": [
+        12.5,
+        3
+      ],
+      "timeLabel": "2026-12-05 21:30",
+      "accent": "#22d3ee"
+    }
+  },
+  "importedRecord": {
+    "at": 1800000500000,
+    "card": {
+      "gameId": "tetris",
+      "gameTitle": "导入的俄罗斯方块",
+      "result": "lost",
+      "primaryNumber": 99,
+      "secondaryNumbers": [
+        7
+      ],
+      "timeLabel": "2026-12-06 09:00",
+      "accent": "#f0abfc"
+    }
+  },
+  "importFile": {
+    "format": "playground-arcade-save",
+    "version": 1,
+    "app": "playground-arcade",
+    "exportedAt": 1800000600000,
+    "keys": {
+      "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000500000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"导入的俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":99,\"secondaryNumbers\":[7],\"timeLabel\":\"2026-12-06 09:00\",\"accent\":\"#f0abfc\"}}]}",
+      "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+      "playground:v1:snake.highscore": "128"
+    }
+  },
+  "importMessage": "将用存档里的 3 个键整份覆盖本机数据。",
+  "importStatus": "已导入 3 个键",
+  "cancelledStatus": "已取消导入，本机数据未改变。",
+  "expectedTabTrail": [
+    "save-import-confirm",
+    "save-import-cancel",
+    "save-import-confirm",
+    "save-import-cancel"
+  ],
+  "rows": [
+    {
+      "file": "before-route-focus-trap-1440x1000.png",
+      "phase": "before-route",
+      "scenario": "focus-trap",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "86a6cd20edb758eb80ad1679a723cfdcb3db262481b1e8156a13549ce4cc2b2b",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "alertDialogOpen": true,
+        "focusTrap": true,
+        "backgroundInert": true,
+        "minTouchTarget": true
+      },
+      "extra": {
+        "initialFocus": "save-import-cancel",
+        "tabTrail": [
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          }
+        ]
+      },
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 490,
+            "y": 397.6875,
+            "width": 460,
+            "height": 204.609375,
+            "right": 950,
+            "bottom": 602.296875,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 515,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 715,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 725,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 925,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000,
+          "right": 1440,
+          "bottom": 1000,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-cancel-escape-1440x1000.png",
+      "phase": "before-route",
+      "scenario": "cancel-escape",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "bc4d6e256f09792eeaff55cdc9cbc07b627d9673dea487ff38223d0d50971463",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "cancelFocusRestored": true,
+        "storageUnchanged": true,
+        "cancelledStatus": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已取消导入，本机数据未改变。",
+          "box": {
+            "x": 340,
+            "y": 452.125,
+            "width": 760,
+            "height": 22.015625,
+            "right": 1100,
+            "bottom": 474.140625,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-route-hash-1440x1000.png",
+      "phase": "before-route",
+      "scenario": "route-hash",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "4b4103c17f1d474f61eb0ddf7de59af0d9c3ef5b375fed614807d43facd1db78",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": false,
+        "backgroundRestored": false
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 490,
+            "y": 397.6875,
+            "width": 460,
+            "height": 204.609375,
+            "right": 950,
+            "bottom": 602.296875,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 515,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 715,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 725,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 925,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000,
+          "right": 1440,
+          "bottom": 1000,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-route-back-1440x1000.png",
+      "phase": "before-route",
+      "scenario": "route-back",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "4b4103c17f1d474f61eb0ddf7de59af0d9c3ef5b375fed614807d43facd1db78",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": false,
+        "backgroundRestored": false
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 490,
+            "y": 397.6875,
+            "width": 460,
+            "height": 204.609375,
+            "right": 950,
+            "bottom": 602.296875,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 515,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 715,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 725,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 925,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000,
+          "right": 1440,
+          "bottom": 1000,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-focus-trap-320x640.png",
+      "phase": "before-route",
+      "scenario": "focus-trap",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "652c0c32715f10e5ab369d6b195c6312520b74a86c8168ab78ef00e521a956cd",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "alertDialogOpen": true,
+        "focusTrap": true,
+        "backgroundInert": true,
+        "minTouchTarget": true
+      },
+      "extra": {
+        "initialFocus": "save-import-cancel",
+        "tabTrail": [
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          }
+        ]
+      },
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 12,
+            "y": 12,
+            "width": 296,
+            "height": 292.265625,
+            "right": 308,
+            "bottom": 304.265625,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 186.171875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 231.71875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 241.71875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 287.265625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-cancel-escape-320x640.png",
+      "phase": "before-route",
+      "scenario": "cancel-escape",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "c75b489d04d2593e3234518258567650f7e50531e6b6af8fcbecae12cc3f4b01",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "cancelFocusRestored": true,
+        "storageUnchanged": true,
+        "cancelledStatus": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已取消导入，本机数据未改变。",
+          "box": {
+            "x": 12,
+            "y": 588.734375,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 610.75,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-route-hash-320x640.png",
+      "phase": "before-route",
+      "scenario": "route-hash",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "9a17356a103f55822db73a8d240858f30bd54d521ee45a2108b819de95e93dc1",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": false,
+        "backgroundRestored": false
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 12,
+            "y": 12,
+            "width": 296,
+            "height": 292.265625,
+            "right": 308,
+            "bottom": 304.265625,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 186.171875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 231.71875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 241.71875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 287.265625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-route-route-back-320x640.png",
+      "phase": "before-route",
+      "scenario": "route-back",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4321/#/",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "9a17356a103f55822db73a8d240858f30bd54d521ee45a2108b819de95e93dc1",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": false,
+        "backgroundRestored": false
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 12,
+            "y": 12,
+            "width": 296,
+            "height": 292.265625,
+            "right": 308,
+            "bottom": 304.265625,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 186.171875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 231.71875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 241.71875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 287.265625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-focus-focus-trap-1440x1000.png",
+      "phase": "before-focus",
+      "scenario": "focus-trap",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4322/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "86a6cd20edb758eb80ad1679a723cfdcb3db262481b1e8156a13549ce4cc2b2b",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "alertDialogOpen": true,
+        "focusTrap": true,
+        "backgroundInert": true,
+        "minTouchTarget": true
+      },
+      "extra": {
+        "initialFocus": "save-import-cancel",
+        "tabTrail": [
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          }
+        ]
+      },
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 490,
+            "y": 397.6875,
+            "width": 460,
+            "height": 204.609375,
+            "right": 950,
+            "bottom": 602.296875,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 515,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 715,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 725,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 925,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000,
+          "right": 1440,
+          "bottom": 1000,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-focus-cancel-escape-1440x1000.png",
+      "phase": "before-focus",
+      "scenario": "cancel-escape",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4322/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b46ee655b87026d7ec64188b25ab1dd930a2356a79efe9d74d0f8914662c34bc",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "cancelFocusRestored": true,
+        "storageUnchanged": true,
+        "cancelledStatus": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已取消导入，本机数据未改变。",
+          "box": {
+            "x": 340,
+            "y": 448.125,
+            "width": 760,
+            "height": 22.015625,
+            "right": 1100,
+            "bottom": 470.140625,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-focus-import-success-1440x1000.png",
+      "phase": "before-focus",
+      "scenario": "import-success",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4322/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "fe27df83636efe09c7d44428d8f06caf44b7aaf603f2f5b8f765add2bace7898",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "liveRegionText": true,
+        "storageReplaced": true,
+        "statusRegionSurvivesRepaint": false,
+        "successFocusRestored": false
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "导入的俄罗斯方块 失败 主数字99附加数字7 2026-12-06 09:00 查看战报 →",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLlr7zlhaXnmoTkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6OTksInNlY29uZGFyeU51bWJlcnMiOls3XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAwOTowMCIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已导入 3 个键",
+          "box": {
+            "x": 340,
+            "y": 448.125,
+            "width": 760,
+            "height": 22.015625,
+            "right": 1100,
+            "bottom": 470.140625,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": false
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BODY",
+          "testId": null,
+          "text": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 导入的俄罗斯方块 失败 主数字99附加数字7 2026-12-06 09:00 查看战报 → 导出存档 导入存档 清空战绩 返回大厅 已导入 3 个键 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4 这个游戏框架需要启用 JavaScript 才能运行。",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": false
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000500000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"导入的俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":99,\"secondaryNumbers\":[7],\"timeLabel\":\"2026-12-06 09:00\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:snake.highscore": "128"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-focus-focus-trap-320x640.png",
+      "phase": "before-focus",
+      "scenario": "focus-trap",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4322/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "652c0c32715f10e5ab369d6b195c6312520b74a86c8168ab78ef00e521a956cd",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "alertDialogOpen": true,
+        "focusTrap": true,
+        "backgroundInert": true,
+        "minTouchTarget": true
+      },
+      "extra": {
+        "initialFocus": "save-import-cancel",
+        "tabTrail": [
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          }
+        ]
+      },
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 12,
+            "y": 12,
+            "width": 296,
+            "height": 292.265625,
+            "right": 308,
+            "bottom": 304.265625,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 186.171875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 231.71875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 241.71875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 287.265625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-focus-cancel-escape-320x640.png",
+      "phase": "before-focus",
+      "scenario": "cancel-escape",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4322/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "d2966d0ad3c48f6843cd1b4e36da2e0991a11aba4421a4edc87997b0e6d3a034",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "cancelFocusRestored": true,
+        "storageUnchanged": true,
+        "cancelledStatus": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已取消导入，本机数据未改变。",
+          "box": {
+            "x": 12,
+            "y": 584.734375,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 606.75,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "before-focus-import-success-320x640.png",
+      "phase": "before-focus",
+      "scenario": "import-success",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4322/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "f0f8096fed28a7749aed0f040d4143d7c996af28664d7c4ebf8f90ba51146945",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "liveRegionText": true,
+        "storageReplaced": true,
+        "statusRegionSurvivesRepaint": false,
+        "successFocusRestored": false
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "导入的俄罗斯方块 失败 主数字99附加数字7 2026-12-06 09:00 查看战报 →",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLlr7zlhaXnmoTkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6OTksInNlY29uZGFyeU51bWJlcnMiOls3XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAwOTowMCIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已导入 3 个键",
+          "box": {
+            "x": 12,
+            "y": 584.734375,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 606.75,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": false
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BODY",
+          "testId": null,
+          "text": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 导入的俄罗斯方块 失败 主数字99附加数字7 2026-12-06 09:00 查看战报 → 导出存档 导入存档 清空战绩 返回大厅 已导入 3 个键 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4 这个游戏框架需要启用 JavaScript 才能运行。",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": false
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000500000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"导入的俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":99,\"secondaryNumbers\":[7],\"timeLabel\":\"2026-12-06 09:00\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:snake.highscore": "128"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-focus-trap-1440x1000.png",
+      "phase": "after",
+      "scenario": "focus-trap",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "86a6cd20edb758eb80ad1679a723cfdcb3db262481b1e8156a13549ce4cc2b2b",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "alertDialogOpen": true,
+        "focusTrap": true,
+        "backgroundInert": true,
+        "minTouchTarget": true
+      },
+      "extra": {
+        "initialFocus": "save-import-cancel",
+        "tabTrail": [
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          }
+        ]
+      },
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 490,
+            "y": 397.6875,
+            "width": 460,
+            "height": 204.609375,
+            "right": 950,
+            "bottom": 602.296875,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 515,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 715,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 725,
+            "y": 531.75,
+            "width": 200,
+            "height": 45.546875,
+            "right": 925,
+            "bottom": 577.296875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000,
+          "right": 1440,
+          "bottom": 1000,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-cancel-escape-1440x1000.png",
+      "phase": "after",
+      "scenario": "cancel-escape",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "bc4d6e256f09792eeaff55cdc9cbc07b627d9673dea487ff38223d0d50971463",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "cancelFocusRestored": true,
+        "storageUnchanged": true,
+        "cancelledStatus": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已取消导入，本机数据未改变。",
+          "box": {
+            "x": 340,
+            "y": 452.125,
+            "width": 760,
+            "height": 22.015625,
+            "right": 1100,
+            "bottom": 474.140625,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-import-success-1440x1000.png",
+      "phase": "after",
+      "scenario": "import-success",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/records",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b1191b927fb23e897e66c08323d2de9f127ead66877005b2973b127d8606c868",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "liveRegionText": true,
+        "storageReplaced": true,
+        "statusRegionSurvivesRepaint": true,
+        "successFocusRestored": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "导入的俄罗斯方块 失败 主数字99附加数字7 2026-12-06 09:00 查看战报 →",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLlr7zlhaXnmoTkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6OTksInNlY29uZGFyeU51bWJlcnMiOls3XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAwOTowMCIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 446.875,
+            "y": 392.578125,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 543.75,
+            "bottom": 438.125,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已导入 3 个键",
+          "box": {
+            "x": 340,
+            "y": 452.125,
+            "width": 760,
+            "height": 22.015625,
+            "right": 1100,
+            "bottom": 474.140625,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": true
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000500000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"导入的俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":99,\"secondaryNumbers\":[7],\"timeLabel\":\"2026-12-06 09:00\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:snake.highscore": "128"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-route-hash-1440x1000.png",
+      "phase": "after",
+      "scenario": "route-hash",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "1d7e1cea5b8ae5af4b3d2a1f7845f7d0410c55b3742fb46226781c9ca264c1d5",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": true,
+        "backgroundRestored": true
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BODY",
+          "testId": null,
+          "text": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布，无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎Phaser 4 外壳原生 TS 3DThree.js 预留 首屏按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → 今日一局 贪食蛇 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装需要 Node.js 22.12+、24+ 或 26+。 启动Vite 开发服务器默认在 5173 端口。 构建先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4 这个游戏框架需要启用 JavaScript 才能运行。",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": false
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-route-back-1440x1000.png",
+      "phase": "after",
+      "scenario": "route-back",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "1d7e1cea5b8ae5af4b3d2a1f7845f7d0410c55b3742fb46226781c9ca264c1d5",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": true,
+        "backgroundRestored": true
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BODY",
+          "testId": null,
+          "text": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布，无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎Phaser 4 外壳原生 TS 3DThree.js 预留 首屏按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → 今日一局 贪食蛇 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装需要 Node.js 22.12+、24+ 或 26+。 启动Vite 开发服务器默认在 5173 端口。 构建先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4 这个游戏框架需要启用 JavaScript 才能运行。",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": false
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-focus-trap-320x640.png",
+      "phase": "after",
+      "scenario": "focus-trap",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "652c0c32715f10e5ab369d6b195c6312520b74a86c8168ab78ef00e521a956cd",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "alertDialogOpen": true,
+        "focusTrap": true,
+        "backgroundInert": true,
+        "minTouchTarget": true
+      },
+      "extra": {
+        "initialFocus": "save-import-cancel",
+        "tabTrail": [
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-confirm",
+            "insideDialog": true
+          },
+          {
+            "testId": "save-import-cancel",
+            "insideDialog": true
+          }
+        ]
+      },
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": {
+          "role": "alertdialog",
+          "text": "导入存档将用存档里的 3 个键整份覆盖本机数据。导入会删除本机当前的战绩、每日记录与最高分，且无法撤销。取消确认导入",
+          "box": {
+            "x": 12,
+            "y": 12,
+            "width": 296,
+            "height": 292.265625,
+            "right": 308,
+            "bottom": 304.265625,
+            "display": "grid",
+            "visibility": "visible"
+          }
+        },
+        "cancelButton": {
+          "tag": "BUTTON",
+          "text": "取消",
+          "testId": "save-import-cancel",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 186.171875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 231.71875,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "confirmButton": {
+          "tag": "BUTTON",
+          "text": "确认导入",
+          "testId": "save-import-confirm",
+          "disabled": false,
+          "box": {
+            "x": 29,
+            "y": 241.71875,
+            "width": 262,
+            "height": 45.546875,
+            "right": 291,
+            "bottom": 287.265625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "overlayCount": 1,
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640,
+          "display": "grid",
+          "visibility": "visible"
+        },
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import-cancel",
+          "text": "取消",
+          "inert": false,
+          "insideDialog": true,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": true
+          },
+          {
+            "tag": "DIV",
+            "id": "",
+            "testId": "save-import-overlay",
+            "className": "save-import-overlay",
+            "inert": false
+          }
+        ],
+        "appInert": true,
+        "inertedBackgroundCount": 2,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-cancel-escape-320x640.png",
+      "phase": "after",
+      "scenario": "cancel-escape",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "c75b489d04d2593e3234518258567650f7e50531e6b6af8fcbecae12cc3f4b01",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "cancelFocusRestored": true,
+        "storageUnchanged": true,
+        "cancelledStatus": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "gameId": "snake"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已取消导入，本机数据未改变。",
+          "box": {
+            "x": 12,
+            "y": 588.734375,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 610.75,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-import-success-320x640.png",
+      "phase": "after",
+      "scenario": "import-success",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/records",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "f3411d4d5a4cce097fc55defe92c91105e3df674909b4bbef17b2205f0e2d512",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "layerClosed": true,
+        "liveRegionText": true,
+        "storageReplaced": true,
+        "statusRegionSurvivesRepaint": true,
+        "successFocusRestored": true
+      },
+      "extra": {},
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "hash": "#/records",
+        "route": "records",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 1,
+        "recordsEntries": [
+          {
+            "text": "导入的俄罗斯方块 失败 主数字99附加数字7 2026-12-06 09:00 查看战报 →",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLlr7zlhaXnmoTkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJsb3N0IiwicHJpbWFyeU51bWJlciI6OTksInNlY29uZGFyeU51bWJlcnMiOls3XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNiAwOTowMCIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "gameId": "tetris"
+          }
+        ],
+        "importButton": {
+          "tag": "BUTTON",
+          "text": "导入存档",
+          "testId": "save-import",
+          "disabled": false,
+          "box": {
+            "x": 12,
+            "y": 418.09375,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 463.640625,
+            "display": "flex",
+            "visibility": "visible"
+          }
+        },
+        "importInput": {
+          "type": "file",
+          "accept": ".json,application/json",
+          "hidden": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0,
+            "display": "none",
+            "visibility": "visible"
+          }
+        },
+        "importStatus": {
+          "count": 1,
+          "text": "已导入 3 个键",
+          "box": {
+            "x": 12,
+            "y": 588.734375,
+            "width": 296,
+            "height": 22.015625,
+            "right": 308,
+            "bottom": 610.75,
+            "display": "block",
+            "visibility": "visible"
+          },
+          "survivesRepaint": true
+        },
+        "importAlert": {
+          "count": 1,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BUTTON",
+          "testId": "save-import",
+          "text": "导入存档",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": true
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000500000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"导入的俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":99,\"secondaryNumbers\":[7],\"timeLabel\":\"2026-12-06 09:00\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:snake.highscore": "128"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-route-hash-320x640.png",
+      "phase": "after",
+      "scenario": "route-hash",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "526db36c33132cb6b203d9f11d9d04ac5d764dbfaec878ca50aae4b1403e9871",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": true,
+        "backgroundRestored": true
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BODY",
+          "testId": null,
+          "text": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布，无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎Phaser 4 外壳原生 TS 3DThree.js 预留 首屏按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → 今日一局 贪食蛇 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装需要 Node.js 22.12+、24+ 或 26+。 启动Vite 开发服务器默认在 5173 端口。 构建先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4 这个游戏框架需要启用 JavaScript 才能运行。",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": false
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "file": "after-route-back-320x640.png",
+      "phase": "after",
+      "scenario": "route-back",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640,
+        "deviceScaleFactor": 1
+      },
+      "url": "http://127.0.0.1:4320/#/",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "526db36c33132cb6b203d9f11d9d04ac5d764dbfaec878ca50aae4b1403e9871",
+      "pageErrors": [],
+      "checks": {
+        "pngMatchesViewport": true,
+        "noPageErrors": true,
+        "reducedMotion": true,
+        "darkScheme": true,
+        "noHorizontalScroll": true,
+        "locale": true,
+        "devicePixelRatio": true,
+        "routeIsHome": true,
+        "layerCleared": true,
+        "backgroundRestored": true
+      },
+      "extra": {},
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "hash": "#/",
+        "route": "home",
+        "h1Count": 1,
+        "h1": "一块画布，无限种玩法。",
+        "recordsPageCount": 0,
+        "recordsEntryCount": 0,
+        "recordsEntries": [],
+        "importButton": null,
+        "importInput": null,
+        "importStatus": {
+          "count": 0,
+          "text": "",
+          "box": null,
+          "survivesRepaint": null
+        },
+        "importAlert": {
+          "count": 0,
+          "text": ""
+        },
+        "dialog": null,
+        "cancelButton": null,
+        "confirmButton": null,
+        "overlayCount": 0,
+        "overlayBox": null,
+        "active": {
+          "tag": "BODY",
+          "testId": null,
+          "text": "跳到主要内容 PLAYGROUNDARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布，无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎Phaser 4 外壳原生 TS 3DThree.js 预留 首屏按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 最近游玩 还没玩过 打开 → 今日一局 贪食蛇 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装需要 Node.js 22.12+、24+ 或 26+。 启动Vite 开发服务器默认在 5173 端口。 构建先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4 这个游戏框架需要启用 JavaScript 才能运行。",
+          "inert": false,
+          "insideDialog": false,
+          "focusVisible": false
+        },
+        "bodyTopLevel": [
+          {
+            "tag": "DIV",
+            "id": "app",
+            "testId": null,
+            "className": "",
+            "inert": false
+          },
+          {
+            "tag": "NOSCRIPT",
+            "id": "",
+            "testId": null,
+            "className": "",
+            "inert": false
+          }
+        ],
+        "appInert": false,
+        "inertedBackgroundCount": 0,
+        "stored": {
+          "playground:v1:daily.history": "{\"version\":1,\"entries\":[]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}}]}",
+          "playground:v1:snake.highscore": "42"
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1
+      }
+    }
+  ]
+}
