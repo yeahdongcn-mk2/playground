@@ -535,6 +535,19 @@ async function runImport(
       };
     }
 
+    // The import seam is injectable, so its result is untrusted at runtime: a
+    // missing or malformed outcome must not leak `undefined` into the alert.
+    // Treat it exactly like an unexpected failure.
+    if (
+      result === null ||
+      typeof result !== 'object' ||
+      typeof result.ok !== 'boolean' ||
+      (result.ok === false && typeof result.reason !== 'string')
+    ) {
+      paintImportFeedback(body, 'alert', '导入存档失败，请重试。');
+      return;
+    }
+
     if (!result.ok) {
       if (result.code === 'cancelled') {
         paintImportFeedback(body, 'status', result.reason);
@@ -553,8 +566,8 @@ async function runImport(
     paintBody(body, context, false);
     paintImportFeedback(body, 'status', `已导入 ${result.keyCount} 个键`);
   } catch {
-    // A malformed seam result (or a paint failure) must not escape as an
-    // unhandled rejection; the import alert reports it instead.
+    // A paint failure must not escape as an unhandled rejection; the import
+    // alert reports it instead.
     paintImportFeedback(body, 'alert', '导入存档失败，请重试。');
   }
 }

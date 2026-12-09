@@ -12,7 +12,10 @@ import {
 } from '../../src/app/records-page';
 import { downloadSaveFile } from '../../src/app/save-export';
 import { saveExportFailureMessage } from '../../src/app/save-export-messages';
-import type { SaveImportFile } from '../../src/app/save-import';
+import type {
+  SaveImportFile,
+  SaveImportResult,
+} from '../../src/app/save-import';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { ReportCard } from '../../src/share/report-card';
 import {
@@ -1435,6 +1438,30 @@ describe('renderRecordsPage save import', () => {
     expect(
       page.querySelector('[data-testid="save-import-status"]')?.textContent,
     ).toBe('');
+  });
+
+  it('contains a malformed import seam result and shows the import alert', async () => {
+    const store = new SaveStore();
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+        // A seam is injectable; at runtime it may hand back an outcome that
+        // breaks the discriminated union. The page must not paint `undefined`.
+        importSave: async () => ({}) as unknown as SaveImportResult,
+      }),
+    );
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
+    );
+
+    await waitForImportAlert('导入存档失败，请重试。');
+    expect(
+      page.querySelector('[data-testid="save-import-status"]')?.textContent,
+    ).toBe('');
+    expect(store.writes).toEqual([]);
   });
 
   it('never calls fetch, XHR or WebSocket while importing', async () => {
