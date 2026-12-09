@@ -10,6 +10,7 @@ import {
   type RenderedRecordsPage,
 } from '../../src/app/records-page';
 import { downloadSaveFile } from '../../src/app/save-export';
+import { saveExportFailureMessage } from '../../src/app/save-export-messages';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { ReportCard } from '../../src/share/report-card';
 import {
@@ -18,6 +19,7 @@ import {
 } from '../../src/share/report-history';
 import { encodeReportLink, reportHref } from '../../src/share/report-link';
 import {
+  SAVE_FILE_MAX_BYTES,
   SAVE_FILE_MAX_KEYS,
   type SaveFileStorage,
 } from '../../src/share/save-file';
@@ -75,6 +77,42 @@ class SaveStore implements SaveFileStorage {
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([key, value]) => [key, value] as const);
   }
+}
+
+/**
+ * Storage that serves `successfulReads` reads and then throws.
+ *
+ * The page probes storage once before enabling the button, so a wrapper with
+ * `successfulReads: 1` passes the probe and fails only during the export. A
+ * wrapper with `successfulReads: 0` fails the very first read, which is the
+ * export-stage failure a direct `downloadSaveFile` call reports.
+ */
+function failingStorage(
+  store: SaveStore,
+  successfulReads: number,
+): SaveFileStorage {
+  let reads = 0;
+  return {
+    get length(): number {
+      return store.length;
+    },
+    key(index: number): string | null {
+      return store.key(index);
+    },
+    getItem(key: string): string | null {
+      if (reads >= successfulReads) {
+        throw new Error('storage read failed during export');
+      }
+      reads += 1;
+      return store.getItem(key);
+    },
+    setItem(key: string, value: string): void {
+      store.setItem(key, value);
+    },
+    removeItem(key: string): void {
+      store.removeItem(key);
+    },
+  };
 }
 
 function card(overrides: Partial<ReportCard> = {}): ReportCard {
@@ -547,7 +585,8 @@ describe('renderRecordsPage save export', () => {
     expect(window.location.hash).toBe(hashBefore);
   });
 
-  it('shows a failure reason in the alert region without throwing', () => {
+  it('maps an injected failure code to Chinese and never paints its reason', () => {
+    const rawReason = 'Browser storage is unavailable.';
     const page = mount(
       renderRecordsPage({
         document,
@@ -556,7 +595,7 @@ describe('renderRecordsPage save export', () => {
         exportSave: () => ({
           ok: false,
           code: 'storage-unavailable',
-          reason: '无法读取浏览器本地存储，导出失败。',
+          reason: rawReason,
         }),
       }),
     );
@@ -569,17 +608,22 @@ describe('renderRecordsPage save export', () => {
     const alert = page.querySelector<HTMLElement>(
       '[role="alert"][data-testid="save-export-alert"]',
     );
-    expect(alert?.textContent).toBe('无法读取浏览器本地存储，导出失败。');
+    expect(alert?.textContent).toBe(
+      saveExportFailureMessage('storage-unavailable'),
+    );
+    expect(alert?.textContent).toBe('浏览器本地存储不可用，无法导出存档。');
+    // The failure object's reason is developer-facing and must stay unpainted.
+    expect(alert?.textContent).not.toContain(rawReason);
     expect(
       page.querySelector('[data-testid="save-export-status"]')?.textContent,
     ).toBe('');
     expect(rows(page)).toHaveLength(1);
   });
 
-  it('shows the real save-file failure reason without rewriting it', () => {
+  it('maps a real too-many-keys export failure to Chinese copy', () => {
     // One key over the save contract's ceiling trips the real
     // downloadSaveFile (the page's default exporter), so the alert gets the
-    // contract's own reason unchanged and the click never throws.
+    // mapped Chinese copy and the click never throws.
     const store = new SaveStore();
     for (let index = 0; index < SAVE_FILE_MAX_KEYS + 1; index += 1) {
       store.setItem(`playground:v1:fixture-${index}`, '0');
@@ -604,10 +648,89 @@ describe('renderRecordsPage save export', () => {
     );
     expect(button?.disabled).toBe(false);
     expect(() => button?.click()).not.toThrow();
-    expect(
-      page.querySelector<HTMLElement>('[data-testid="save-export-alert"]')
-        ?.textContent,
-    ).toBe(expected.reason);
+    const alert = page.querySelector<HTMLElement>(
+      '[data-testid="save-export-alert"]',
+    );
+    expect(alert?.textContent).toBe(
+      saveExportFailureMessage('too-many-keys'),
+    );
+    expect(alert?.textContent).toBe(
+      `保存的键超过 ${SAVE_FILE_MAX_KEYS} 个，无法导出存档。`,
+    );
+    expect(alert?.textContent).not.toContain(expected.reason);
+    expect(alert?.textContent).not.toContain('more than');
+  });
+
+  it('maps a real too-large export failure to Chinese copy', () => {
+    // One value larger than the whole-file byte ceiling makes the serialized
+    // save exceed SAVE_FILE_MAX_BYTES, which the real exporter rejects.
+    const store = new SaveStore();
+    store.setItem('playground:v1:huge', 'x'.repeat(SAVE_FILE_MAX_BYTES));
+    const expected = downloadSaveFile(store);
+    expect(expected.ok).toBe(false);
+    if (expected.ok) {
+      throw new Error('expected a real export failure');
+    }
+    expect(expected.code).toBe('too-large');
+    expect(expected.reason).toContain(String(SAVE_FILE_MAX_BYTES));
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: store,
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(false);
+    expect(() => button?.click()).not.toThrow();
+    const alert = page.querySelector<HTMLElement>(
+      '[data-testid="save-export-alert"]',
+    );
+    expect(alert?.textContent).toBe(saveExportFailureMessage('too-large'));
+    expect(alert?.textContent).toBe(
+      `存档文件超过 ${SAVE_FILE_MAX_BYTES} 字节，无法导出。`,
+    );
+    expect(alert?.textContent).not.toContain(expected.reason);
+    expect(alert?.textContent).not.toContain('The save file');
+  });
+
+  it('maps a storage-unavailable failure that starts during the export', () => {
+    // The page's probe reads one value successfully, so the button is enabled;
+    // the export's own read then throws and must become the mapped Chinese copy.
+    const store = new SaveStore();
+    store.setItem('playground:v1:slot-a', '1');
+    store.setItem('playground:v1:slot-b', '2');
+    store.writes.length = 0;
+    const expected = downloadSaveFile(failingStorage(store, 0));
+    expect(expected.ok).toBe(false);
+    if (expected.ok) {
+      throw new Error('expected a real export failure');
+    }
+    expect(expected.code).toBe('storage-unavailable');
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: failingStorage(store, 1),
+      }),
+    );
+    const button = page.querySelector<HTMLButtonElement>(
+      '[data-testid="save-export"]',
+    );
+    expect(button?.disabled).toBe(false);
+    expect(() => button?.click()).not.toThrow();
+    const alert = page.querySelector<HTMLElement>(
+      '[data-testid="save-export-alert"]',
+    );
+    expect(alert?.textContent).toBe(
+      saveExportFailureMessage('storage-unavailable'),
+    );
+    expect(alert?.textContent).not.toContain(expected.reason);
+    expect(store.writes).toEqual([]);
   });
 
   it('clears the old alert when a later export succeeds', () => {
@@ -645,7 +768,10 @@ describe('renderRecordsPage save export', () => {
     );
 
     expect(() => button?.click()).not.toThrow();
-    expect(alert?.textContent).toBe('第一次导出失败。');
+    expect(alert?.textContent).toBe(
+      saveExportFailureMessage('storage-unavailable'),
+    );
+    expect(alert?.textContent).not.toBe('第一次导出失败。');
     expect(status?.textContent).toBe('');
 
     expect(() => button?.click()).not.toThrow();
