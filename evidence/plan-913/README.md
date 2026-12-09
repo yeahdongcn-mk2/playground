@@ -9,22 +9,17 @@
 
 ## 基线口径
 
-计划给出的 `origin/main` 快照是 `7a9432e2`（本分支实际合入基点为 `a6fb51bc`，
-两者在 `src/app/records-page.ts` / `records-page.css` / `save-file.ts` 上完全相同）。
-在这个真实基线上，失败提示在 320×640 下会落到 `.records-page__actions` 的第二个
-flex 列、横向溢出到视口外：`flex-basis: 100%` 只适用于横向排布的 actions，窄屏
-改成纵向 flex 后它作用在纵向主轴，Chromium 便把 alert 排到右侧列。英文句子因此
-不可读。
-
-本分支的第一个提交 `f99a9ca0`（`fix(records): 修正窄屏导出失败提示的横向溢出`）
-只修这一条窄屏布局（`flex-basis: 100%` → `width: 100%`，并加单测钉住），文案仍是
-英文。Before 证据取自这个提交，After 证据取自第二个提交 `70063594`（中文映射）。
-两个构建除文案映射外布局一致，320×640 的 alert 都完整落在视口内，因此对比只体现
-本单要交付的文案变化；分支最终同时包含布局修复与中文映射。
+Before 是 `origin/main` 的 `27ad4245e4ad6282836f74caaecc37af0676cb58`（本分支的
+rebase 基点）。这个提交已包含 #930 的窄屏布局修复（`flex: 0 0 auto; width: 100%`），
+320×640 下 alert 完整落在视口内，但失败文案仍是 save-file 契约的英文 `reason`。
+After 是分支上的文案映射提交
+`bf8c28042ba4327f162a0656423d43a713e81046`（`saveExportFailureMessage(code)`
+中文映射；之后的证据提交不改变页面外观）。两个构建除文案映射外布局一致，因此对比
+只体现本单要交付的文案变化。
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `f99a9ca000201fe10d7b596a86eed6c631f8ba6c`（`origin/main` + 仅窄屏布局修复；alert 为英文 `reason`） | `70063594845358f89e4c26e56188688495a1280b`（`saveExportFailureMessage` 中文映射；之后的证据提交不改变页面外观） |
+| 产品代码 | `27ad4245e4ad6282836f74caaecc37af0676cb58`（`origin/main`，含 #930 窄屏修复；alert 为英文 `reason`） | `bf8c28042ba4327f162a0656423d43a713e81046`（`saveExportFailureMessage` 中文映射；之后的证据提交不改变页面外观） |
 | 页面场景 | `/#/records`，空战绩态 | 同左 |
 | 预置数据 | 201 个 `playground:v1:fixture-NNN` 键（值 `0`），不写 `report.history` | 同左 |
 | 触发动作 | 点击「导出存档」，真实导出报 `too-many-keys` | 同左 |
@@ -94,9 +89,9 @@ Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依�
 
 ```sh
 mkdir -p .plan/plan-913-before
-git archive f99a9ca000201fe10d7b596a86eed6c631f8ba6c | tar -x -C .plan/plan-913-before
+git archive 27ad4245e4ad6282836f74caaecc37af0676cb58 | tar -x -C .plan/plan-913-before
 npm run deps:worktree
-git rev-parse HEAD > .plan/plan-913-after-commit
+echo bf8c28042ba4327f162a0656423d43a713e81046 > .plan/plan-913-after-commit
 npm run screenshots:container -- evidence/plan-913/capture-records-export.mjs
 ```
 

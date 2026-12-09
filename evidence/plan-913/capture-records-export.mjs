@@ -7,19 +7,17 @@
  * `playground:v1:` keys, click the page's「导出存档」button and wait for the
  * `role="alert"` region. The real exporter then fails with `too-many-keys`:
  *
- * - Before (`f99a9ca0`, `origin/main` plus only the narrow-layout prerequisite
- *   commit `src/app/records-page.css`; the English copy is still the product
- *   code) paints the save contract's English `reason`: "There are more than
- *   200 saved keys to export."
- * - After (`70063594`, the copy-mapping commit on top of it) paints the mapped
+ * - Before (`27ad4245`, the `origin/main` this branch is rebased onto; it
+ *   already carries the #930 narrow-layout fix but the English copy is still
+ *   the product code) paints the save contract's English `reason`: "There are
+ *   more than 200 saved keys to export."
+ * - After (`bf8c2804`, the copy-mapping commit on top of it) paints the mapped
  *   Chinese copy from `src/app/save-export-messages.ts`: "保存的键超过 200
  *   个，无法导出存档。"
  *
- * The prerequisite commit is part of the same branch: on the pristine
- * `7a9432e2` baseline the narrow `flex-basis: 100%` rule pushes the alert into
- * a second flex column outside the 320×640 viewport, so its English sentence
- * is not legible. Applying only the layout fix to Before keeps both phases in
- * the same readable layout and isolates the copy change this ticket delivers.
+ * The narrow-layout fix comes from `origin/main` (#930), so both phases share
+ * the same readable layout on 320×640 and the comparison isolates the copy
+ * change this ticket delivers.
  *
  * Both trees are built from production sources, served by `vite preview` and
  * captured in real Chromium with the same context for every screenshot: dark
@@ -30,9 +28,9 @@
  * Usage:
  *
  *   mkdir -p .plan/plan-913-before
- *   git archive f99a9ca0 | tar -x -C .plan/plan-913-before
+ *   git archive 27ad4245 | tar -x -C .plan/plan-913-before
  *   npm run deps:worktree
- *   git rev-parse HEAD > .plan/plan-913-after-commit
+ *   echo bf8c2804 > .plan/plan-913-after-commit
  *   npm run screenshots:container -- evidence/plan-913/capture-records-export.mjs
  *
  * A failing assertion removes every temporary file and never renames anything
@@ -81,8 +79,8 @@ const EVIDENCE_DIR = 'evidence/plan-913';
 const DEFAULT_PREVIEW_PORT = 4210;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-913-before';
 const AFTER_COMMIT_FILE = '.plan/plan-913-after-commit';
-const BASELINE_COMMIT = 'f99a9ca000201fe10d7b596a86eed6c631f8ba6c';
-const BASELINE_SHORT = 'f99a9ca0';
+const BASELINE_COMMIT = '27ad4245e4ad6282836f74caaecc37af0676cb58';
+const BASELINE_SHORT = '27ad4245';
 const SETTLE_MS = 300;
 const H1_TIMEOUT_MS = 20_000;
 const ALERT_TIMEOUT_MS = 10_000;
@@ -498,8 +496,9 @@ function assertBefore(state, name, viewport) {
     throw new Error(`${name}: Before alert unexpectedly has no English text`);
   }
 
-  // Before carries the narrow-layout prerequisite commit, so the alert is
-  // legible at both viewports and the pair differs only by the copy mapping.
+  // Before is the origin/main baseline, which already carries the #930
+  // narrow-layout fix, so the alert is legible at both viewports and the pair
+  // differs only by the copy mapping.
   if (state.scrollWidth !== state.clientWidth || state.offenders.length > 0) {
     throw new Error(
       `${name}: the Before layout must not overflow: ` +
