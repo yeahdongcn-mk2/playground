@@ -519,39 +519,56 @@ async function runImport(
   storage: SaveFileStorage,
   file: SaveImportFile,
 ): Promise<void> {
-  let result: SaveImportResult;
   try {
-    result = await context.importSave(file, {
-      storage,
-      document: body.ownerDocument,
-      now: context.importNow,
-    });
-  } catch {
-    result = {
-      ok: false,
-      code: 'invalid-input',
-      reason: '导入存档时发生意外错误，请重试。',
-    };
-  }
+    let result: SaveImportResult;
+    try {
+      result = await context.importSave(file, {
+        storage,
+        document: body.ownerDocument,
+        now: context.importNow,
+      });
+    } catch {
+      result = {
+        ok: false,
+        code: 'invalid-input',
+        reason: '导入存档时发生意外错误，请重试。',
+      };
+    }
 
-  if (!result.ok) {
-    if (result.code === 'cancelled') {
-      paintImportFeedback(body, 'status', result.reason);
+    if (!result.ok) {
+      if (result.code === 'cancelled') {
+        paintImportFeedback(body, 'status', result.reason);
+        return;
+      }
+      paintImportFeedback(
+        body,
+        'alert',
+        result.reason === '' ? '导入存档失败，请重试。' : result.reason,
+      );
       return;
     }
-    paintImportFeedback(
-      body,
-      'alert',
-      result.reason === '' ? '导入存档失败，请重试。' : result.reason,
-    );
-    return;
-  }
 
-  // Repaint first so the imported history is the list the player sees, then
-  // announce the key count on the freshly painted body.
-  paintBody(body, context, false);
-  paintImportFeedback(body, 'status', `已导入 ${result.keyCount} 个键`);
+    // Repaint first so the imported history is the list the player sees, then
+    // announce the key count on the freshly painted body.
+    paintBody(body, context, false);
+    paintImportFeedback(body, 'status', `已导入 ${result.keyCount} 个键`);
+  } catch {
+    // A malformed seam result (or a paint failure) must not escape as an
+    // unhandled rejection; the import alert reports it instead.
+    paintImportFeedback(body, 'alert', '导入存档失败，请重试。');
+  }
 }
+
+/**
+ * Page-scoped in-flight guard for「导入存档」.
+ *
+ * The page body is repainted in place (for example when「清空战绩」runs), which
+ * rebinds the file input; a guard captured by one binding would be reset and
+ * allow a second confirmation layer stacked over the first. Keyed by the page
+ * body, the guard survives repaints, so the first confirmation stays
+ * authoritative until it settles.
+ */
+const pendingImports = new WeakSet<HTMLElement>();
 
 /**
  * Bind「导入存档」to the hidden file input and the injected import seam.
@@ -559,8 +576,10 @@ async function runImport(
  * The probe result is reused from the paint: when it is unavailable the button
  * is disabled and explained, and no picker can open. The first selected file is
  * read once; the input is reset after the flow so choosing the same file again
- * still fires `change`. A second selection while one import is still awaiting
- * confirmation is ignored, so two confirmation layers can never overlap.
+ * still fires `change`. The in-flight guard is page-scoped (see
+ * {@link pendingImports}), so a repaint cannot reset it: while one import is
+ * awaiting confirmation a second selection is ignored, and two confirmation
+ * layers cannot stack.
  */
 function bindImportAction(
   body: HTMLElement,
@@ -584,18 +603,23 @@ function bindImportAction(
     input.click();
   });
 
-  let importing = false;
   input.addEventListener('change', () => {
-    if (importing) {
+    if (pendingImports.has(body)) {
+      // The first confirmation is still open (possibly across a repaint that
+      // replaced this input); a second selection must not stack a layer.
+      input.value = '';
       return;
     }
     const file: SaveImportFile | null = input.files?.[0] ?? null;
     if (file === null) {
       return;
     }
-    importing = true;
+    pendingImports.add(body);
+    // A new file supersedes the previous outcome; the dialog is the only
+    // current feedback until it settles.
+    paintImportFeedback(body, null, '');
     void runImport(body, context, probe.storage, file).finally(() => {
-      importing = false;
+      pendingImports.delete(body);
       // Reset after every outcome so selecting the same file fires `change`
       // again instead of being ignored by an unchanged input value.
       input.value = '';

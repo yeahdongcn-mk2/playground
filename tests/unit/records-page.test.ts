@@ -927,6 +927,38 @@ describe('renderRecordsPage save import', () => {
     expect(listActions?.querySelector('[data-testid="records-home"]')).not.toBeNull();
   });
 
+  it('opens the file picker from the import button click', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const input = importInput(page);
+    const click = vi.spyOn(input, 'click');
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="save-import"]')
+      ?.click();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open the picker when storage disables the import button', () => {
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: null,
+      }),
+    );
+    const input = importInput(page);
+    const click = vi.spyOn(input, 'click');
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="save-import"]')
+      ?.click();
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it('disables import and explains why when storage is unavailable', () => {
     const page = mount(
       renderRecordsPage({
@@ -1044,6 +1076,7 @@ describe('renderRecordsPage save import', () => {
       [`${PLAYGROUND}snake.highscore`]: '42',
     });
     const input = importInput(page);
+    const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
     selectFile(input, testFile(text));
     const layer = await waitForOverlay();
 
@@ -1094,6 +1127,61 @@ describe('renderRecordsPage save import', () => {
     expect(before).not.toEqual(store.snapshot());
     // The input is reset so the same file can be selected again.
     expect(input.value).toBe('');
+    expect(valueSetter).toHaveBeenCalledWith('');
+  });
+
+  it('keeps one confirmation layer when a repaint happens while pending', async () => {
+    const store = new SaveStore();
+    const history = new FakeHistory([entry(NOW, { gameTitle: '原有战绩' })]);
+    const page = mount(
+      renderRecordsPage({ document, history, saveStorage: store }),
+    );
+    expect(rows(page)).toHaveLength(1);
+
+    selectFile(
+      importInput(page),
+      testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '7' })),
+    );
+    const layer = await waitForOverlay();
+    expect(layer.textContent).toContain(
+      '将用存档里的 1 个键整份覆盖本机数据。',
+    );
+
+    // Repaint the body behind the open confirmation: the in-flight guard is
+    // page-scoped, so it must survive the rebind instead of opening a second
+    // confirmation layer over the first.
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+      ?.click();
+    expect(rows(page)).toHaveLength(0);
+
+    selectFile(
+      importInput(page),
+      testFile(
+        saveText({
+          [`${PLAYGROUND}snake.highscore`]: '7',
+          [`${PLAYGROUND}daily.history`]: JSON.stringify({
+            version: 1,
+            entries: [],
+          }),
+        }),
+      ),
+    );
+    await Promise.resolve();
+
+    const dialogs = document.querySelectorAll('[role="alertdialog"]');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]?.textContent).toContain(
+      '将用存档里的 1 个键整份覆盖本机数据。',
+    );
+
+    // Settle the still-open first flow so its document listener is removed.
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(overlay()).toBeNull();
+    });
   });
 
   it('defaults the confirmation focus to cancel', async () => {
@@ -1132,6 +1220,7 @@ describe('renderRecordsPage save import', () => {
       renderRecordsPage({ document, history, saveStorage: store }),
     );
     const input = importInput(page);
+    const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
     selectFile(
       input,
       testFile(saveText({ [`${PLAYGROUND}snake.highscore`]: '42' })),
@@ -1155,6 +1244,7 @@ describe('renderRecordsPage save import', () => {
       page.querySelector('[data-testid="save-import-alert"]')?.textContent,
     ).toBe('');
     expect(input.value).toBe('');
+    expect(valueSetter).toHaveBeenCalledWith('');
   });
 
   it('leaves storage byte-identical when Escape cancels the confirmation', async () => {
@@ -1181,7 +1271,13 @@ describe('renderRecordsPage save import', () => {
     );
     await vi.waitFor(() => {
       expect(overlay()).toBeNull();
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
     });
+    expect(
+      page.querySelector('[data-testid="save-import-alert"]')?.textContent,
+    ).toBe('');
     expect(store.snapshot()).toEqual(before);
     expect(store.writes).toEqual([]);
   });
