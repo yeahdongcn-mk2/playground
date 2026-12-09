@@ -404,8 +404,11 @@ describe('createReportSaveAction export', () => {
     if (clicked === undefined) {
       throw new Error('the action should click one download anchor');
     }
-    // Unified download contract (shared `downloadBlob`): the anchor is mounted
-    // hidden when clicked, then removed; the blob reaches the URL factory once.
+    // Unified download contract: the anchor is mounted hidden when clicked and
+    // removed afterwards. These expectations also held for the pre-migration
+    // inline download, so they pin the shared contract rather than prove that
+    // this call site routes through `downloadBlob`; the wiring itself is
+    // covered by the separate download-wiring guard.
     expect(clicked.connected).toBe(true);
     expect(clicked.mountedToBody).toBe(true);
     expect(clicked.display).toBe('none');
