@@ -475,6 +475,24 @@ describe('App online route', () => {
   });
 });
 
+describe('App achievements route', () => {
+  it('dispatches #/achievements to the placeholder until the page is wired', async () => {
+    const { root } = await startAt('#/achievements');
+
+    // The achievements page is wired by #968 t3. Pin the temporary shell
+    // dispatch so adding the Route member is not an untested behavior change:
+    // without this branch the shell would run the game branch or the route
+    // would fall back to `unknown`.
+    expect(root.dataset.route).toBe('achievements');
+    expect(routeTitle(root)).toBe('没有找到这个页面');
+    expect(root.querySelector('#view .route-error')?.textContent).toContain(
+      '路由 #/achievements 不存在。',
+    );
+    expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+    expect(root.querySelector('#view .game-mount')).toBeNull();
+  });
+});
+
 describe('App hub route', () => {
   it('feeds the injected clock into the hub daily entry instead of the global clock', async () => {
     // Pin the whole Date global (not only Date.now) to a different rotation day

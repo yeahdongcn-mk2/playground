@@ -356,6 +356,15 @@ export class App {
       return;
     }
 
+    if (route.kind === 'achievements') {
+      // The achievements page and its lazy chunk are wired by #968 t3. Until
+      // then keep the same not-found page so the shell never falls through to
+      // the game branch for a route without a game id; t3 replaces this
+      // temporary branch with the real lazy achievements page.
+      this.renderRouteError('没有找到这个页面', '路由 #/achievements 不存在。', false);
+      return;
+    }
+
     if (route.kind === 'records') {
       // Mirror the report dispatch: show a Chinese status while the lazy chunk
       // loads, reload the document when the chunk itself fails (a failed

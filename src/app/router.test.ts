@@ -6,6 +6,7 @@ import {
 } from '../games/minesweeper/online/client/contracts';
 import { encodeReportLink } from '../share/report-link';
 import {
+  achievementsHref,
   dailyHref,
   gameHref,
   onlineRoomHref,
@@ -102,6 +103,44 @@ describe('parseRoute', () => {
   it('exposes one canonical daily href', () => {
     expect(dailyHref()).toBe('#/daily');
     expect(parseRoute(dailyHref())).toEqual({ kind: 'daily' });
+  });
+
+  it('parses the achievements page entry', () => {
+    for (const hash of [
+      '#/achievements',
+      '#achievements',
+      '#/achievements/',
+      '#achievements/',
+      '#//achievements',
+      '#/achievements//',
+      '#/achievements?from=hub',
+      '#/achievements/?from=hub',
+      '#achievements?from=hub',
+    ]) {
+      expect(parseRoute(hash)).toEqual({ kind: 'achievements' });
+    }
+  });
+
+  it('keeps achievements lookalikes and other casing unknown', () => {
+    const lookalikes: ReadonlyArray<readonly [hash: string, path: string]> = [
+      ['#/Achievements', 'Achievements'],
+      ['#/ACHIEVEMENTS', 'ACHIEVEMENTS'],
+      ['#/achievement', 'achievement'],
+      ['#/achievement/', 'achievement'],
+      ['#/achievementsx', 'achievementsx'],
+      ['#/xachievements', 'xachievements'],
+      ['#/achievements/extra', 'achievements/extra'],
+      ['#/achievements/extra/', 'achievements/extra'],
+      ['#/achievements//extra', 'achievements//extra'],
+    ];
+    for (const [hash, path] of lookalikes) {
+      expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
+    }
+  });
+
+  it('exposes one canonical achievements href', () => {
+    expect(achievementsHref()).toBe('#/achievements');
+    expect(parseRoute(achievementsHref())).toEqual({ kind: 'achievements' });
   });
 
   it('rejects malformed and unknown game routes', () => {
