@@ -66,6 +66,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -168,14 +169,13 @@ const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
  *
  * The pinned archive always supplies the built sources; this flag only labels
  * the report. When present it must equal the pinned commit, so a capture cannot
- * label one product tree with another commit. Undefined falls back to the pin.
+ * label one product tree with another commit. The shared parser accepts both
+ * `--after-commit <sha>` and `--after-commit=<sha>`, returns `null` only when
+ * the option is absent, and throws a usage error for a missing / empty /
+ * malformed value before any tree is prepared or built. Only the absent case
+ * may fall back to the pinned commit; an explicit value is never ignored.
  */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 const AFTER_COMMIT = assertRecordedAfterCommit(
   AFTER_COMMIT_ARG ?? AFTER_PRODUCT_COMMIT,
 );

@@ -719,6 +719,74 @@ describe('evidence/plan-903/capture provenance', () => {
     );
   });
 
+  it('treats --after-commit=<sha> like the space form and rejects bad values before any build', () => {
+    // `--print-capture-targets` exits before any tree is prepared or built, so
+    // both accepted value forms can be compared without Docker or archives.
+    const space = runCaptureScript([
+      '--after-commit',
+      AFTER_COMMIT,
+      '--print-capture-targets',
+    ]);
+    const equals = runCaptureScript([
+      `--after-commit=${AFTER_COMMIT}`,
+      '--print-capture-targets',
+    ]);
+    expect(space.status, '空格形式应被接受').toBe(0);
+    expect(equals.status, '等号形式应被接受').toBe(0);
+    expect(equals.stdout, '两种取值形式必须等价').toBe(space.stdout);
+    expect(space.stdout).toContain(SCRIPT_PATH.slice(ROOT.length + 1));
+    for (const result of [space, equals]) {
+      expect(result.stdout, '合法提交不应触发构建').not.toContain('building');
+    }
+
+    // An explicit non-pinned value in equals form must reach the pin guard
+    // instead of being dropped and falling back to the pinned commit.
+    const nonPinnedEquals = runCaptureScript([
+      `--after-commit=${'f'.repeat(40)}`,
+    ]);
+    expect(nonPinnedEquals.status, '等号形式的非固定提交必须非零退出').toBe(1);
+    expect(nonPinnedEquals.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(nonPinnedEquals.stderr).toContain(AFTER_COMMIT);
+    expect(nonPinnedEquals.stdout, '失败必须在构建前').not.toContain('building');
+
+    const malformedEquals = runCaptureScript([
+      '--after-commit=not-a-sha',
+    ]);
+    expect(malformedEquals.status, '等号形式的非法提交必须非零退出').toBe(1);
+    expect(malformedEquals.stderr).toContain('40-character lowercase sha');
+    expect(malformedEquals.stdout, '失败必须在构建前').not.toContain('building');
+
+    const emptyEquals = runCaptureScript(['--after-commit=']);
+    expect(emptyEquals.status, '等号空值必须非零退出').toBe(1);
+    expect(emptyEquals.stderr).toContain('must not be empty');
+    expect(emptyEquals.stdout, '失败必须在构建前').not.toContain('building');
+
+    const missingValue = runCaptureScript(['--after-commit']);
+    expect(missingValue.status, '只给 --after-commit 必须非零退出').toBe(1);
+    expect(missingValue.stderr).toContain('needs a value');
+    expect(missingValue.stderr).toContain('--after-commit=<value>');
+    expect(missingValue.stdout, '失败必须在构建前').not.toContain('building');
+
+    const missingValueBeforeOption = runCaptureScript([
+      '--after-commit',
+      '--print-capture-targets',
+    ]);
+    expect(
+      missingValueBeforeOption.status,
+      '缺值时不能把下一个选项当成值',
+    ).toBe(1);
+    expect(missingValueBeforeOption.stderr).toContain('needs a value');
+    expect(missingValueBeforeOption.stderr).toContain(
+      '--print-capture-targets',
+    );
+    expect(
+      missingValueBeforeOption.stdout,
+      '失败必须在构建前',
+    ).not.toContain('building');
+  }, 60_000);
+
   it('fails on drifted Before and After trees before Vite builds and lists every drift', () => {
     const root = mkdtempSync(join(tmpdir(), 'plan-903-drift-pair-'));
     const beforeRoot = join(root, 'before');
@@ -823,6 +891,20 @@ describe('evidence/plan-903/capture provenance', () => {
 
     expect(source, '不能再用 git HEAD 作为 After 标签').not.toMatch(
       /execFileSync\(\s*'git',\s*\['rev-parse'/,
+    );
+    // 本地 flagValue 只认空格形式，等号形式会被静默忽略（Issue #997）；脚本
+    // 必须改用公共解析器，并且只有在显式参数缺失（null）时才允许回退。
+    expect(source, '不能定义本地 flagValue').not.toMatch(
+      /function\s+flagValue\b/,
+    );
+    expect(source, '必须 import 公共 flag 解析器').toContain(
+      "import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs'",
+    );
+    expect(source, '必须从 ARGS 解析 --after-commit').toContain(
+      'parseCommitFlagValue(ARGS)',
+    );
+    expect(source, '无 flag 时才回退到固定提交').toContain(
+      'AFTER_COMMIT_ARG ?? AFTER_PRODUCT_COMMIT',
     );
     expect(source, 'After 必须从固定归档树构建').toContain(
       "DEFAULT_AFTER_ROOT = '.plan/plan-903-after'",
