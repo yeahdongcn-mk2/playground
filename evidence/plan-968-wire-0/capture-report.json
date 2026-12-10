@@ -1,19 +1,19 @@
 {
   "baselineCommit": "e876509bee11f32f018b1905e4f96d491442e4eb",
   "baselineShort": "e876509b",
-  "afterCommit": "7dc022079e5e5c81f1a235a188bb1d51b5f699c7",
-  "afterShort": "7dc02207",
+  "afterCommit": "0449bd155e0d85aa8c04e4639f851a80ac33831e",
+  "afterShort": "0449bd15",
   "afterBuildTree": ".plan/plan-968-wire-after",
   "provenance": {
     "after": {
-      "commit": "7dc022079e5e5c81f1a235a188bb1d51b5f699c7",
-      "productTreeSha256": "8df638a9acf82250e2d9740b4b292e8c05c1f76c59d12230a2a8cea58b7c772b",
+      "commit": "0449bd155e0d85aa8c04e4639f851a80ac33831e",
+      "productTreeSha256": "6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490",
       "fileCount": 133,
       "manifest": "after-product-tree.json"
     }
   },
-  "captureCommand": "npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs --after-commit 7dc022079e5e5c81f1a235a188bb1d51b5f699c7",
-  "capturedAt": "2026-12-10T08:38:36.654Z",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs --after-commit 0449bd155e0d85aa8c04e4639f851a80ac33831e",
+  "capturedAt": "2026-12-10T13:12:43.632Z",
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
@@ -132,7 +132,7 @@
     {
       "file": "after-achievements-1440x1000.png",
       "phase": "after",
-      "source": "7dc02207 (7dc022079e5e5c81f1a235a188bb1d51b5f699c7)",
+      "source": "0449bd15 (0449bd155e0d85aa8c04e4639f851a80ac33831e)",
       "url": "#/achievements",
       "viewport": "1440x1000",
       "viewportPixels": {
@@ -177,7 +177,7 @@
     {
       "file": "after-achievements-320x640.png",
       "phase": "after",
-      "source": "7dc02207 (7dc022079e5e5c81f1a235a188bb1d51b5f699c7)",
+      "source": "0449bd15 (0449bd155e0d85aa8c04e4639f851a80ac33831e)",
       "url": "#/achievements",
       "viewport": "320x640",
       "viewportPixels": {
