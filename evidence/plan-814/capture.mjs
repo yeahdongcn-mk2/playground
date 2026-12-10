@@ -65,6 +65,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -122,13 +123,15 @@ const ORDINARY_HASH = `#/games/snake?debug=1&seed=${SEED}`;
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Explicit After product commit; verified against the pinned product tree. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+/**
+ * Explicit After product commit, read from `--after-commit <sha>` or
+ * `--after-commit=<sha>`.
+ *
+ * An absent option stays `null` so `assertRecordedAfterCommit` can report the
+ * missing mandatory flag; an empty or malformed value throws here, before the
+ * Before tree is prepared or anything is built.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
