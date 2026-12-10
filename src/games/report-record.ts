@@ -20,12 +20,14 @@
  * first-write-wins rule; the wrapper stays just as thin and silent.
  *
  * #967 also advances the local achievement progress from these same two seam
- * calls: one finished round per {@link recordReportCard}, and only the first
- * accepted round of a date per {@link recordDaily}. The achievement write is
- * independent from the list write: each has its own try/catch, so neither can
- * prevent the other or make the game-over path throw. A round is counted even
- * when the report history rejects the card or the time, because the contract
- * is that every settlement call first records one play.
+ * calls: one finished round per {@link recordReportCard} when the card carries
+ * one of the six tracked game ids, and one daily check-in day only when the
+ * daily list first accepts a date. The achievement write and the list write
+ * each have their own try/catch, so neither error escapes into the other and
+ * neither makes the game-over path throw. A play is still counted when the
+ * report history rejects the card or the time, because every settlement call
+ * first records one play; a card whose `gameId` is `blank` or `unknown`, or a
+ * null card, is not a tracked game and counts no play.
  */
 
 import type { StorageService } from '../core/storage';
@@ -49,10 +51,13 @@ import { createReportHistory } from '../share/report-history';
  * The function never throws and returns nothing: a missing storage, a storage
  * that fails to read or write, an invalid card or an unusable time is skipped
  * without surfacing an error to the game-over path. Achievement progress is
- * advanced first, before the card and the time are validated, so a rejected
- * card or a non-finite `at` still counts one played round while the history
- * stays unchanged. The two writes are independent: a failing achievement store
- * still leaves the report saved and vice versa.
+ * advanced first, before the card and the time are validated, so a card the
+ * history rejects or a non-finite `at` still counts one played round when the
+ * card's `gameId` is one of the six tracked games; only the history write is
+ * skipped. `blank`, `unknown` and a null card are not tracked game ids and
+ * count no play. The two writes are isolated: an error in one never escapes
+ * into the other, so a failing achievement store still leaves the report saved
+ * and vice versa.
  */
 export function recordReportCard(
   card: ReportCard,
