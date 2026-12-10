@@ -223,7 +223,7 @@ async function waitForViewportWidth(page: Page, width: number): Promise<void> {
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
 }
 
-test('opens the empty achievements wall offline, read-only and without horizontal scroll', async ({
+test('opens the empty achievements wall without network calls, read-only and without horizontal scroll', async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -233,6 +233,10 @@ test('opens the empty achievements wall offline, read-only and without horizonta
   // directly is the real first-open state: no seeded progress.
   await page.goto(`/${ACHIEVEMENTS_HASH}`);
   await expect(page.getByTestId('achievements-page')).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute(
+    'data-route',
+    'achievements',
+  );
   await expect(page).toHaveTitle(ACHIEVEMENTS_TITLE);
   await expect(page.getByTestId('achievements-summary')).toHaveText(
     EMPTY_SUMMARY,
@@ -361,4 +365,16 @@ test('opens the empty achievements wall offline, read-only and without horizonta
     controlWrites.set,
     'the storage probe must record the self-test write',
   ).toContain('__achievements_probe__');
+  expect(
+    controlWrites.remove,
+    'the storage probe must record the self-test remove',
+  ).toContain('__achievements_probe__');
+
+  // The zero `clear` assertion above is only meaningful if the same wrapper
+  // observes an actual clear; run the control last because it wipes storage.
+  await page.evaluate(() => localStorage.clear());
+  const cleared = await readStorageWrites(page);
+  expect(cleared.clear, 'the storage probe must count the self-test clear').toBe(
+    1,
+  );
 });

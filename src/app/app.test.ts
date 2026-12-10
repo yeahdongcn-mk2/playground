@@ -644,6 +644,17 @@ describe('App achievements route', () => {
     expect(
       root.querySelector('#view [data-testid="achievements-summary"]')?.textContent,
     ).toBe('已解锁 5 / 18');
+
+    // Positive control: the same spies must observe a real set/remove later,
+    // otherwise the empty namespaced list above would pass with a dead wrapper.
+    window.localStorage.setItem('playground:v1:write-probe', '1');
+    window.localStorage.removeItem('playground:v1:write-probe');
+    expect(setItem.mock.calls.map(([key]) => String(key))).toContain(
+      'playground:v1:write-probe',
+    );
+    expect(removeItem.mock.calls.map(([key]) => String(key))).toContain(
+      'playground:v1:write-probe',
+    );
   });
 
   it('reloads the page on an achievements chunk failure and recovers once the chunk is available', async () => {
@@ -758,6 +769,7 @@ describe('App achievements route', () => {
       expect(root.querySelector('#view #hero-title')).not.toBeNull();
     });
     expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
+    expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
     expect(document.title).toBe('Playground Arcade · 共享游戏框架与六款游戏');
   });
 
@@ -799,6 +811,43 @@ describe('App achievements route', () => {
       expect(routeTitle(root)).toContain('一块画布');
       expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
       expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      achievementsModuleGate.pending = null;
+      vi.doUnmock('./achievements-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not paint a pending achievements page after the app stops', async () => {
+    let release!: () => void;
+    achievementsModuleGate.resolved = 0;
+    achievementsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./achievements-page', async (importOriginal) => {
+      await achievementsModuleGate.pending;
+      const actual = await importOriginal();
+      achievementsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root, app } = await startAt('#/achievements');
+      app.stop();
+      release();
+      // Wait for the gated module to actually resolve: only then can the
+      // stopped shell's renderToken guard be exercised.
+      await vi.waitFor(
+        () => {
+          expect(achievementsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-loading')).not.toBeNull();
     } finally {
       achievementsModuleGate.pending = null;
       vi.doUnmock('./achievements-page');
