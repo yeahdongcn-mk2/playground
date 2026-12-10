@@ -56,6 +56,37 @@
       ]
     }
   ],
+  "provenance": {
+    "before-route": {
+      "commit": "d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c",
+      "productTreeSha256": "dbd6d7fcae94c0a49dff40b0cd07cf9e1fd2c7b9abfffbb6157553afa97367ab",
+      "fileCount": 130
+    },
+    "before-focus": {
+      "commit": "da847c977a4ba390db14747b201fb7b0edc0f4f3",
+      "productTreeSha256": "0726d3f792d23cef9841feebad802d240e1d1cc111b0c8c7f2782ef759c85f06",
+      "fileCount": 130
+    },
+    "after": {
+      "commit": "1607a6b7359be575ca92d3f74ac52138bd096bbe",
+      "productTreeSha256": "d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d",
+      "fileCount": 130
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-938-after",
+    "productTreeSha256": "d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d",
+    "fileCount": 130
+  },
   "baselines": {
     "beforeRoute": {
       "phase": "before-route",
@@ -85,7 +116,9 @@
     },
     "after": {
       "phase": "after",
-      "commit": "1607a6b7359be575ca92d3f74ac52138bd096bbe"
+      "commit": "1607a6b7359be575ca92d3f74ac52138bd096bbe",
+      "short": "1607a6b7",
+      "root": ".plan/plan-938-after"
     }
   },
   "seededStorage": [
