@@ -35,7 +35,7 @@
  * checkout has drifted from it.
  */
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -462,6 +462,45 @@ export function createProductTreeManifest(root, commit, options = {}) {
     fileCount: Object.keys(actual.files).length,
     files: actual.files,
   };
+}
+
+/**
+ * Return the provenance for one prepared tree, refreshing a committed
+ * manifest only when the caller deliberately pinned a different commit.
+ *
+ * Without a committed manifest the tree is fingerprinted under `commit`. With
+ * one, the manifest is validated (commit label, self-consistency, then the
+ * prepared tree), so a drifted checkout fails with every added / removed /
+ * modified path instead of being relabelled.
+ *
+ * `refreshOnCommitChange` covers a capture script's explicit
+ * `--after-commit <new head>` path: when the requested commit differs from the
+ * manifest's recorded label, the manifest is regenerated from the prepared
+ * tree under the new commit instead of failing the old label. The caller must
+ * have prepared that tree for the new commit (the capture container cannot run
+ * git, so the host extracts the archive first); the returned manifest records
+ * the tree that was actually hashed.
+ */
+export function ensureProductTreeManifest(root, manifestPath, options = {}) {
+  const { commit, refreshOnCommitChange = false, label, recovery } = options;
+  if (!existsSync(manifestPath)) {
+    return createProductTreeManifest(root, commit);
+  }
+  const committed = readProductTreeManifest(manifestPath);
+  if (committed.commit !== commit) {
+    if (refreshOnCommitChange) {
+      return createProductTreeManifest(root, commit);
+    }
+    // Re-raise through the validator so the error names both commits and the
+    // instruction to update the manifest, exactly as before this helper.
+    return readProductTreeManifest(manifestPath, { expectedCommit: commit });
+  }
+  assertProductTree(
+    root,
+    { sha256: committed.productTreeSha256, files: committed.files },
+    { commit, label, recovery },
+  );
+  return committed;
 }
 
 /**

@@ -26,8 +26,10 @@ Before 是 `636f1ae6`（两个 PR 合并前的 `main`），After 是采集时的
 | 采集入口 | `npm run screenshots:container -- evidence/plan-969-entry/capture.mjs`（After commit 由已提交报告给出；也可显式加 `--after-commit <sha>`） | 同左 |
 | 取景方式 | `#/records`：滚动到操作区后按视口截图（PNG 尺寸 = 视口）；大厅：按 snake + tetris 两张卡的位置 clip 出页带（宽 = 视口宽，高覆盖两张卡） | 同左 |
 
-等待条件对 8 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`、
-`document.fonts.ready`、页面唯一 `h1` 可见，再等 300 ms 让绘制稳定。
+等待条件对 8 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`；
+再等 `#/records` 的 `[data-testid="records-page"]` 或大厅的
+`[data-testid="game-card-snake"]` 可见、`document.fonts.ready` 完成，并等 300 ms
+让绘制稳定；截图后的断言再校验页面恰好一个 `h1`，等待阶段不单独等 `h1` 可见。
 
 Before 也写入同一份 `achievement.progress`，所以大厅 Before / After 的差异只来自
 构建；`#/records` 两相位都用全新 profile，差异也只来自构建。
@@ -120,7 +122,9 @@ Before 的操作区只有「导出存档」「导入存档」「返回大厅」�
 | After | `80ca76680878ba87845fa90f1429de97984e220a` | `8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c` | 133 |
 
 重新采集时脚本会先读这两份清单并逐文件比对；树漂移会列出新增 / 删除 / 修改的
-路径并失败，而不是把另一棵树标成记录的 commit。复核命令：
+路径并失败，而不是把另一棵树标成记录的 commit。显式 `--after-commit` 换成新
+head 时，After 清单改按新 head 重算并随证据一起发布，Before 清单仍逐文件比对。
+复核命令：
 
 ```bash
 node scripts/lib/product-tree-provenance.mjs .plan/plan-969-entry-before \
@@ -151,8 +155,11 @@ npm run screenshots:container -- evidence/plan-969-entry/capture.mjs \
 空格与等号两种写法都走 #997 的共享 `parseCommitFlagValue`。不给参数时脚本依次回退
 到 `.plan/plan-969-entry-after-commit` 标记与已提交的 `capture-report.json` 的
 `afterCommit`，因此上面的裸命令在干净 checkout 里也能复采；要换 head 时显式传
-`--after-commit <sha>`，报告与清单会随证据一起重写。`PREVIEW_PORT` 可覆盖 Before
-端口（After 自动用 +1）。
+`--after-commit <sha>`，报告与清单会随证据一起重写：After 清单按新 head 重算，
+不再用新 commit 去校验旧清单。换 head 前必须先在宿主用新 commit 重新展开
+`.plan/plan-969-entry-after`（容器内没有 git）；脚本只能核对源码标记，无法从无
+git 元数据的树证明 commit，未重新展开就会把旧树按新 head 标进清单。
+`PREVIEW_PORT` 可覆盖 Before 端口（After 自动用 +1）。
 
 在固定镜像、字体、固定时钟与 `animations: 'disabled'` 下，本目录的 8 张 PNG 是
 可稳定复采的：连续两次完整采集得到逐字节相同的 PNG（SHA-256 不变）。
