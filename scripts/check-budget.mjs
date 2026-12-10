@@ -20,6 +20,16 @@ console.log(
 );
 console.log(`CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`);
 
+// Reporting only: the Phaser chunk has no budget threshold yet, and an empty
+// match is a normal state instead of a failure.
+if (report.phaser.chunks.length === 0) {
+  console.log('Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)');
+} else {
+  console.log(
+    `Phaser chunk: ${formatGzipKb(report.phaser.bytes)} (${formatGzipKb(report.phaser.gzipBytes)} gzip)`,
+  );
+}
+
 const zhenShaChunks = report.zhenSha.chunks;
 if (zhenShaChunks.length === 0) {
   console.log('Zhen Sha view JS: missing (expected dist/assets/zhen-sha-view-*.js)');

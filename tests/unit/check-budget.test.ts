@@ -10,8 +10,10 @@ import {
   BudgetError,
   ENTRY_LIMIT,
   PER_GAME_LIMIT,
+  PHASER_ARCADE_PHYSICS_CHUNK,
   TOTAL_JS_LIMIT,
   evaluateZhenShaViewChunks,
+  findPhaserArcadePhysicsChunks,
   findZhenShaViewChunks,
   formatGzipKb,
   gzipBytes,
@@ -286,6 +288,128 @@ describe('zhen-sha view gzip budget', () => {
   });
 });
 
+describe('phaser arcade-physics chunk measurement', () => {
+  it('measures a single chunk with raw bytes and the gzipSync default level', () => {
+    const contents = compressibleRecords(36 * KB);
+    const name = 'phaser-arcade-physics-qnkleHqN.js';
+    const dir = makeDist({ chunks: [zhenShaChunk(KB), { name, contents }] });
+    const report = measureBudget(join(dir, 'dist'));
+
+    expect(report.phaser.chunks).toHaveLength(1);
+    expect(report.phaser.chunks[0]?.file).toBe(name);
+    expect(report.phaser.chunks[0]?.bytes).toBe(contents.length);
+    expect(report.phaser.chunks[0]?.bytes).toBe(36 * KB);
+    expect(report.phaser.chunks[0]?.gzipBytes).toBe(gzipSync(contents).length);
+    expect(report.phaser.bytes).toBe(contents.length);
+    expect(report.phaser.gzipBytes).toBe(gzipSync(contents).length);
+    // Fixture-discrimination guard: for this fixture level 9 compresses to a
+    // different length than the default level, so a level-9 measurement cannot
+    // pass the default-level assertions above.
+    expect(gzipSync(contents, { level: 9 }).length).not.toBe(report.phaser.gzipBytes);
+    expect(report.failures).toEqual([]);
+
+    const result = runCli(dir);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `Phaser chunk: ${formatGzipKb(contents.length)} (${formatGzipKb(report.phaser.gzipBytes)} gzip)`,
+    );
+  });
+
+  it('prints the missing marker and exits 0 when no Phaser chunk is present', () => {
+    const dir = makeDist({ chunks: [zhenShaChunk(KB)] });
+    const report = measureBudget(join(dir, 'dist'));
+
+    expect(report.phaser.chunks).toEqual([]);
+    expect(report.phaser.bytes).toBe(0);
+    expect(report.phaser.gzipBytes).toBe(0);
+    // A missing Phaser chunk is a normal report state, never a budget failure.
+    expect(report.failures).toEqual([]);
+
+    const result = runCli(dir);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      'Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)',
+    );
+  });
+
+  it('sorts multiple Phaser chunks by file name and sums their raw and gzip bytes', () => {
+    const chunks: FixtureFile[] = [
+      { name: 'phaser-arcade-physics-b.js', contents: incompressibleBytes(48 * KB) },
+      { name: 'phaser-arcade-physics-a.js', contents: incompressibleBytes(32 * KB) },
+      { name: 'phaser-arcade-physics-c.js', contents: incompressibleBytes(16 * KB) },
+    ];
+    const dir = makeDist({ chunks: [zhenShaChunk(KB), ...chunks] });
+    const report = measureBudget(join(dir, 'dist'));
+
+    expect(report.phaser.chunks.map((chunk) => chunk.file)).toEqual([
+      'phaser-arcade-physics-a.js',
+      'phaser-arcade-physics-b.js',
+      'phaser-arcade-physics-c.js',
+    ]);
+
+    const gzipBytesByName = new Map(
+      chunks.map((chunk) => [chunk.name, gzipSync(chunk.contents).length]),
+    );
+    const rawBytesByName = new Map(
+      chunks.map((chunk) => [chunk.name, chunk.contents.length]),
+    );
+    for (const chunk of report.phaser.chunks) {
+      expect(chunk.bytes).toBe(rawBytesByName.get(chunk.file));
+      expect(chunk.gzipBytes).toBe(gzipBytesByName.get(chunk.file));
+    }
+    expect(report.phaser.bytes).toBe(96 * KB);
+    expect(report.phaser.gzipBytes).toBe(
+      [...gzipBytesByName.values()].reduce((total, bytes) => total + bytes, 0),
+    );
+    expect(report.failures).toEqual([]);
+
+    // One aggregate line: the sorted chunks are summed instead of printed
+    // individually, so a split chunk still reports one Phaser total.
+    const result = runCli(dir);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `Phaser chunk: ${formatGzipKb(report.phaser.bytes)} (${formatGzipKb(report.phaser.gzipBytes)} gzip)`,
+    );
+  });
+
+  it('ignores phaser.esm, CSS, source maps and other non-target file names', () => {
+    const decoys: FixtureFile[] = [
+      { name: 'phaser.esm-deadbeef.js', contents: incompressibleBytes(8 * KB) },
+      { name: 'phaser-arcade-physics.css', contents: incompressibleBytes(4 * KB) },
+      { name: 'phaser-arcade-physics-a.js.map', contents: '{}' },
+      { name: 'phaser-arcade-physics.js', contents: incompressibleBytes(2 * KB) },
+      { name: 'xphaser-arcade-physics-a.js', contents: incompressibleBytes(2 * KB) },
+    ];
+    const targetContents = incompressibleBytes(16 * KB);
+    const target: FixtureFile = {
+      name: 'phaser-arcade-physics-a.js',
+      contents: targetContents,
+    };
+    const dir = makeDist({ chunks: [zhenShaChunk(KB), ...decoys, target] });
+    const report = measureBudget(join(dir, 'dist'));
+
+    expect(report.phaser.chunks.map((chunk) => chunk.file)).toEqual([target.name]);
+    expect(report.phaser.bytes).toBe(targetContents.length);
+    expect(report.phaser.gzipBytes).toBe(gzipSync(targetContents).length);
+    expect(report.failures).toEqual([]);
+  });
+
+  it('finds only hashed phaser arcade-physics JS chunk names', () => {
+    expect(PHASER_ARCADE_PHYSICS_CHUNK.test('phaser-arcade-physics-qnkleHqN.js')).toBe(true);
+    expect(PHASER_ARCADE_PHYSICS_CHUNK.test('phaser.esm-deadbeef.js')).toBe(false);
+    expect(PHASER_ARCADE_PHYSICS_CHUNK.test('phaser-arcade-physics.css')).toBe(false);
+    expect(
+      findPhaserArcadePhysicsChunks([
+        'phaser-arcade-physics-b.js',
+        'phaser-arcade-physics-a.js',
+        'phaser-arcade-physics.css',
+        'phaser.esm-deadbeef.js',
+        'index.js',
+      ]),
+    ).toEqual(['phaser-arcade-physics-a.js', 'phaser-arcade-physics-b.js']);
+  });
+});
+
 describe('existing budget gates', () => {
   it('prints the actual CSS gzip size', () => {
     const cssContents = compressibleRecords(8 * KB);
@@ -396,15 +520,16 @@ describe('machine-readable budget metrics', () => {
     expect(parseBudgetMetrics(result.stdout)).toEqual(expected);
 
     const lines = result.stdout.trimEnd().split('\n');
-    expect(lines).toHaveLength(6);
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines).toHaveLength(7);
+    expect(lines.slice(0, 5)).toEqual([
       `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
       `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 480 KB)`,
       `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
+      'Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)',
       `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
     ]);
-    expect(lines[4]).toBe(formatBudgetMetricsLine(expected));
-    expect(lines[5]).toBe(
+    expect(lines[5]).toBe(formatBudgetMetricsLine(expected));
+    expect(lines[6]).toBe(
       'Budget check OK: shell is engine-free and within the 2D download budget.',
     );
   });
@@ -421,14 +546,15 @@ describe('machine-readable budget metrics', () => {
     expect(parseBudgetMetrics(result.stdout)).toEqual(expected);
 
     const lines = result.stdout.trimEnd().split('\n');
-    expect(lines).toHaveLength(5);
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines).toHaveLength(6);
+    expect(lines.slice(0, 5)).toEqual([
       `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
       `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 480 KB)`,
       `CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`,
+      'Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)',
       `Zhen Sha view JS: ${chunk.name} ${formatGzipKb(report.zhenSha.gzipBytes)} gzip (per-game budget 35 KB)`,
     ]);
-    expect(lines[4]).toBe(formatBudgetMetricsLine(expected));
+    expect(lines[5]).toBe(formatBudgetMetricsLine(expected));
     expect(result.stderr).toContain('Budget check failed:');
     expect(result.stdout).not.toContain('Budget check OK');
   });
