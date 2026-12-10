@@ -2,35 +2,53 @@
 /**
  * Capture the Before / After evidence for #903 (`#/records`「导出存档」button).
  *
- * Before is the build of `da8ceedb`, the commit that landed the save-export
- * module but not the records-page wiring: the records page renders its seeded
- * list, clear and home actions, but has no `[data-testid="save-export"]`
- * button. After is the build of this branch, which adds the button in both the
- * empty and the non-empty action area.
+ * Before is the fixed archive of `da8ceedb`, the commit that landed the
+ * save-export module but not the records-page wiring: the records page renders
+ * its seeded list, clear and home actions, but has no
+ * `[data-testid="save-export"]` button. After is the fixed archive of
+ * `5e1221fc`, which adds the button in both the empty and the non-empty action
+ * area. Neither lane builds the current checkout: merged main has drifted past
+ * both product commits, so building `REPO_ROOT` would serve different sources
+ * while still writing the pinned commit into the report.
  *
- * Both trees are built from production sources, served by `vite preview` and
- * captured in real Chromium with the same context for every screenshot: dark
- * colour scheme, `reducedMotion: reduce`, `locale: zh-CN`, DPR 1 and identical
- * wait conditions (`goto` with `networkidle`, `document.fonts.ready`, the
- * page's first `h1` visible, then a 300 ms paint settle).
+ * Both trees are built from the prepared `.plan/plan-903-before` /
+ * `.plan/plan-903-after` archives of their product commits. Before either Vite
+ * build starts, `assertProductTrees` hashes both product trees against the
+ * pinned manifests in `provenance.mjs` and fails with every added / removed /
+ * modified path when an archive drifts. `afterCommit` (the product commit the
+ * evidence describes) and `afterBuildTree` (the tree that was actually built)
+ * stay separate report fields.
+ *
+ * The trees are production sources, served by `vite preview` and captured in
+ * real Chromium with the same context for every screenshot: dark colour scheme,
+ * `reducedMotion: reduce`, `locale: zh-CN`, DPR 1 and identical wait conditions
+ * (`goto` with `networkidle`, `document.fonts.ready`, the page's first `h1`
+ * visible, then a 300 ms paint settle).
  *
  * `#/records` is seeded with two valid report-history records (snake, tetris)
  * through the same versioned `playground:v1:report.history` structure the app
  * writes. The same seed is written before the Before capture, so the only
  * difference between the two phases is the product build.
  *
- * Usage:
+ * Usage (prepare both archives on the host first, see README.md):
  *
- *   mkdir -p .plan/plan-903-before
+ *   mkdir -p .plan/plan-903-before .plan/plan-903-after
  *   git archive da8ceedb | tar -x -C .plan/plan-903-before
+ *   git archive 5e1221fc | tar -x -C .plan/plan-903-after
  *   npm run deps:worktree
- *   npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs
+ *   npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs \
+ *     --after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79
+ *
+ * `--after-commit` is optional, but when present it must equal the pinned
+ * After product commit; any other value fails before a tree is prepared or
+ * built. The script no longer reads `git rev-parse HEAD` or a commit marker,
+ * because those only labelled the checkout instead of the built archive.
  *
  * A failing assertion removes every temporary file and never renames anything
- * over the committed evidence; the PNGs are published only after all four
- * captures and their assertions passed.
+ * over the committed evidence; the PNGs and report are published only after all
+ * four captures and their assertions passed.
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -43,7 +61,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
@@ -66,14 +84,24 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertProductTrees,
+  assertRecordedAfterCommit,
+  computeProductTreeDigest,
+} from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-903/capture-records-export.mjs';
 const EVIDENCE_DIR = 'evidence/plan-903';
 const DEFAULT_PREVIEW_PORT = 4208;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-903-before';
-const AFTER_COMMIT_FILE = '.plan/plan-903-after-commit';
-const BASELINE_COMMIT = 'da8ceedb74fde6efcf0b6468401b1b383ce2553b';
-const BASELINE_SHORT = 'da8ceedb';
+const DEFAULT_AFTER_ROOT = '.plan/plan-903-after';
+const BASELINE_COMMIT = BEFORE_PRODUCT_COMMIT;
+const BASELINE_SHORT = BASELINE_COMMIT.slice(0, 8);
 const SETTLE_MS = 300;
 const H1_TIMEOUT_MS = 20_000;
 
@@ -135,13 +163,22 @@ const VIEWPORTS = [
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Optional explicit After product commit for container runs without git. */
+/**
+ * Optional explicit After product commit.
+ *
+ * The pinned archive always supplies the built sources; this flag only labels
+ * the report. When present it must equal the pinned commit, so a capture cannot
+ * label one product tree with another commit. Undefined falls back to the pin.
+ */
 function flagValue(name) {
   const index = ARGS.indexOf(name);
   return index === -1 ? null : (ARGS[index + 1] ?? null);
 }
 
 const AFTER_COMMIT_ARG = flagValue('--after-commit');
+const AFTER_COMMIT = assertRecordedAfterCommit(
+  AFTER_COMMIT_ARG ?? AFTER_PRODUCT_COMMIT,
+);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
@@ -164,9 +201,9 @@ function pageUrl(origin) {
   return `${origin}/${RECORDS_HASH}`;
 }
 
-/** Point the baseline tree at this checkout's node_modules (same lockfile). */
-function linkSharedDependencies(beforeRoot) {
-  const link = join(beforeRoot, 'node_modules');
+/** Point one prepared product tree at this checkout's node_modules (same lockfile). */
+function linkSharedDependencies(root) {
+  const link = join(root, 'node_modules');
   const target = join(REPO_ROOT, 'node_modules');
   try {
     const stats = lstatSync(link);
@@ -183,15 +220,62 @@ function linkSharedDependencies(beforeRoot) {
   symlinkSync(target, link, 'dir');
 }
 
-function prepareBeforeRoot(beforeRoot) {
-  if (!existsSync(join(beforeRoot, 'package.json'))) {
+/**
+ * Expand one pinned product archive with `git archive` when it is not prepared.
+ *
+ * This is a host convenience: inside the fixed capture container the worktree's
+ * `.git` file points at a gitdir outside the mount, so the caller's
+ * `git archive` steps (documented in README.md) are the reliable path there.
+ * The fallback never overwrites an existing product tree.
+ */
+function expandArchive(commit, root) {
+  mkdirSync(root, { recursive: true });
+  let archive;
+  try {
+    archive = execFileSync('git', ['archive', commit], {
+      cwd: REPO_ROOT,
+      encoding: 'buffer',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return false;
+  }
+  const extracted = spawnSync('tar', ['-x', '-C', root], {
+    input: archive,
+    stdio: ['pipe', 'ignore', 'ignore'],
+  });
+  return extracted.status === 0;
+}
+
+/** Repository-relative POSIX path used in logs and the capture report. */
+function displayRoot(root) {
+  const path = relative(REPO_ROOT, root) || '.';
+  return path.split(sep).join('/');
+}
+
+/**
+ * Prepare one pinned product archive and prove it before any build.
+ *
+ * The caller prepares `git archive <commit>`; when the host can see this
+ * checkout the helper expands a missing archive itself, but a missing tree in
+ * the container still fails with the exact archive command to run on the host.
+ */
+function prepareProductRoot(root, { commit, name }) {
+  if (!existsSync(join(root, 'package.json'))) {
+    expandArchive(commit, root);
+  }
+  if (!existsSync(join(root, 'package.json'))) {
+    const label = displayRoot(root);
     throw new Error(
-      `Before worktree ${beforeRoot} is missing. Prepare the task baseline first:\n` +
-        `  mkdir -p ${DEFAULT_BEFORE_ROOT}\n` +
-        `  git archive ${BASELINE_COMMIT} | tar -x -C ${DEFAULT_BEFORE_ROOT}`,
+      `${name} product tree ${root} is missing. Prepare the pinned ` +
+        `${commit.slice(0, 8)} tree first:\n` +
+        `  mkdir -p ${label}\n` +
+        `  git archive ${commit.slice(0, 8)} | tar -x -C ${label}\n` +
+        'Inside the capture container git is not available, so run the ' +
+        'archive step on the host before the container command.',
     );
   }
-  linkSharedDependencies(beforeRoot);
+  linkSharedDependencies(root);
 }
 
 function buildTree(root, label) {
@@ -571,26 +655,6 @@ function assertRecord(record) {
   }
 }
 
-function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null && /^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
-    return AFTER_COMMIT_ARG;
-  }
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    // Fall through to the prepared marker (container runs without git).
-  }
-  try {
-    return readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
-  } catch {
-    return 'unavailable';
-  }
-}
-
 async function capturePhase(browser, origin, phase) {
   const records = [];
   for (const viewport of VIEWPORTS) {
@@ -621,9 +685,38 @@ const beforeRoot = resolve(
   REPO_ROOT,
   process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
 );
-prepareBeforeRoot(beforeRoot);
+const afterRoot = resolve(
+  REPO_ROOT,
+  process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT,
+);
+
+prepareProductRoot(afterRoot, {
+  commit: AFTER_PRODUCT_COMMIT,
+  name: 'After',
+});
+prepareProductRoot(beforeRoot, {
+  commit: BEFORE_PRODUCT_COMMIT,
+  name: 'Before',
+});
+
+// Snapshot both actual trees for the report, then prove them against the pinned
+// manifests before any Vite build starts. A drifted archive must fail here,
+// listing every added / removed / modified path, instead of being captured
+// under a pinned commit it does not actually contain.
+const beforeTree = computeProductTreeDigest(beforeRoot);
+const afterTree = computeProductTreeDigest(afterRoot);
+assertProductTrees({
+  beforeRoot,
+  afterRoot,
+  beforeActual: beforeTree,
+  afterActual: afterTree,
+});
+const beforeTreeFileCount = Object.keys(beforeTree.files).length;
+const afterTreeFileCount = Object.keys(afterTree.files).length;
+const afterRootLabel = displayRoot(afterRoot);
+
 buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
-buildTree(REPO_ROOT, `after (${afterCommit().slice(0, 8)})`);
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
 
 let beforeServer = null;
 let afterServer = null;
@@ -645,7 +738,7 @@ try {
   await stopServer(beforeServer);
   beforeServer = null;
 
-  afterServer = startPreview(REPO_ROOT, AFTER_PORT);
+  afterServer = startPreview(afterRoot, AFTER_PORT);
   await waitForPreviewServer(afterServer, {
     origin: AFTER_ORIGIN,
     port: AFTER_PORT,
@@ -664,12 +757,39 @@ try {
   }
 
   const report = {
+    baselineCommit: BASELINE_COMMIT,
+    baselineShort: BASELINE_SHORT,
+    afterCommit: AFTER_COMMIT,
+    afterShort: AFTER_COMMIT.slice(0, 8),
+    // Two different facts: `provenance` names the product commits the evidence
+    // describes (da8ceedb / 5e1221fc), while `afterBuildTree` names the tree
+    // that was actually built and proven equal to that commit's product tree.
+    provenance: {
+      before: {
+        commit: BEFORE_PRODUCT_COMMIT,
+        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+        fileCount: beforeTreeFileCount,
+      },
+      after: {
+        commit: AFTER_PRODUCT_COMMIT,
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: afterTreeFileCount,
+      },
+      productTreeRoots: [...PRODUCT_TREE_ROOTS],
+    },
+    afterBuildTree: {
+      root: afterRootLabel,
+      productTreeSha256: afterTree.sha256,
+      fileCount: afterTreeFileCount,
+    },
     engine: engineLabel(ENGINE),
+    browserVersion: browser.version(),
     imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
+    captureCommand:
+      'npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs',
+    capturedAt: new Date().toISOString(),
     previewPort: AFTER_PORT,
     beforePort: BEFORE_PORT,
-    beforeCommit: BASELINE_COMMIT,
-    afterCommit: afterCommit(),
     seededHistoryKey: HISTORY_KEY,
     seededRecords: SEEDED_RECORDS,
     phases: PHASES,

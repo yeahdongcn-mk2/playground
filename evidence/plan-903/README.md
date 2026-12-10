@@ -1,25 +1,67 @@
 # #903 t1：`#/records`「导出存档」按钮 Before / After
 
 本目录是「战绩册接入导出存档按钮」这一子任务的视觉证据。Before 是导出模块已合入、
-但战绩册还没有接线的构建 `da8ceedb`；After 是本分支产品代码
-`5e1221fca82763fb351b15874ffbf3294bd04a79`。两版使用同一条 URL、同一组
-Playwright 上下文、同一视口、主题、预置战绩与等待条件，只是产品构建不同。
+但战绩册还没有接线的构建 `da8ceedb`；After 是产品代码
+`5e1221fca82763fb351b15874ffbf3294bd04a79`。两版都从各自固定提交的
+`git archive` 树构建，使用同一条 URL、同一组 Playwright 上下文、同一视口、主题、
+预置战绩与等待条件，只是产品构建不同。
 
 本目录的 4 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，
-不是 mockup，也不是手工拼接或替换过的替代图。PNG、采集脚本与来源说明都留在
-`evidence/plan-903/`。
+不是 mockup，也不是手工拼接或替换过的替代图。PNG、采集脚本、产品树清单与来源
+说明都留在 `evidence/plan-903/`。
 
 ## 对比口径
 
 | 项 | Before | After |
 | --- | --- | --- |
 | 产品代码 | `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（#909 合入导出模块后的提交；战绩册操作区没有导出按钮） | `5e1221fca82763fb351b15874ffbf3294bd04a79`（视觉 After；之后的证据、文档与评审修补提交不改变页面外观） |
+| 构建来源 | `.plan/plan-903-before`，由 `git archive da8ceedb` 展开的固定产品树 | `.plan/plan-903-after`，由 `git archive 5e1221fc` 展开的固定产品树 |
+| 产品树 digest | `9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb`（`before-product-tree.json`，127 个文件） | `eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3`（`after-product-tree.json`，128 个文件） |
 | 页面场景 | `/#/records` | 同左 |
 | 预置数据 | `localStorage` 键 `playground:v1:report.history` 中 2 条真实战绩（snake / tetris） | 同左 |
 | 视口 | 1440×1000、320×640（DPR 1） | 同左 |
 | 主题 / 动效 / 语言 | `colorScheme: dark`、`reducedMotion: reduce`、`locale: zh-CN` | 同左 |
 | 浏览器 / 渲染 | 固定 Playwright 容器内 headless Chromium，生产 `dist` 预览 | 同左 |
 | 采集入口 | `npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs` | 同左 |
+
+## 产品树 provenance（Issue #972）
+
+两版都不再构建当前 checkout，而是构建固定提交的归档树：Before 用
+`.plan/plan-903-before`（`git archive da8ceedb`），After 用
+`.plan/plan-903-after`（`git archive 5e1221fc`）。`evidence/plan-903/provenance.mjs`
+重导出共享的 `scripts/lib/product-tree-provenance.mjs`，并固定两个产品 commit、
+各自的产品树 digest 与逐文件清单：
+
+- `before-product-tree.json`：`da8ceedb` 的产品树清单，聚合 digest
+  `9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb`，127 个文件。
+- `after-product-tree.json`：`5e1221fc` 的产品树清单，聚合 digest
+  `eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3`，128 个文件。
+
+采集脚本在**任何 `vite build` 之前**对两棵树执行 `assertProductTrees`：任一归档
+漂移（包括根级 `.env*` 构建输入）都会拒绝采集，并按 `added` / `removed` /
+`modified` 列出差异文件与恢复命令。显式传入的 `--after-commit` 也必须等于固定的
+After commit，否则在准备/构建树之前就失败；脚本不再读取 `git rev-parse HEAD` 或
+`.plan/plan-903-after-commit`，避免「构建一棵树、报告写另一个 commit」。
+
+`capture-report.json` 用两个字段区分事实：
+
+- `provenance`：证据对应的 Before / After 产品 commit、两棵树的产品树 digest 与
+  文件数，以及参与指纹的 `productTreeRoots`。
+- `afterBuildTree`：本次实际构建的 After 树（`root`、`productTreeSha256`、
+  `fileCount`），必须与 `provenance.after` 的 digest 一致。
+
+报告里的 `captureCommand` 记录容器的基础入口；复现时按「复现」追加
+`--after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79`。顶层
+`baselineCommit` / `afterCommit` 保留为证据所描述的产品 commit，与原报告字段
+兼容。需要单独复核某棵树时：
+
+```sh
+node evidence/plan-903/provenance.mjs .plan/plan-903-before --lane before
+node evidence/plan-903/provenance.mjs .plan/plan-903-after --lane after
+```
+
+命令打印实际的 `{ root, productTreeSha256, fileCount, files }`；与固定清单不一致时
+以非零码退出并列出差异。加 `--manifest` 可去掉 `root`，逐字节复现提交的清单。
 
 等待条件对 4 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`、
 `document.fonts.ready`、页面唯一 `h1` 可见，再等 300 ms 让绘制稳定。
@@ -77,19 +119,37 @@ rename 为最终名；任何断言失败都会删除临时文件，不会覆盖�
 
 ## 复现
 
-Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
+两棵产品树都用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
 
 ```sh
-mkdir -p .plan/plan-903-before
+mkdir -p .plan/plan-903-before .plan/plan-903-after
 git archive da8ceedb | tar -x -C .plan/plan-903-before
+git archive 5e1221fc | tar -x -C .plan/plan-903-after
 npm run deps:worktree
-git rev-parse HEAD > .plan/plan-903-after-commit
-npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs
+npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs \
+  --after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79
 ```
 
-采集脚本在容器内分别构建 Before 与 After 的 `dist/`，用 `vite preview` 先后托管
-4209（Before）与 4208（After），再抓取 2 个视口。脚本把每张图的尺寸、sha256、
-按钮数量与按钮盒以 JSON 打印到 stdout；`capture-report.json` 记录构建 commit、
-镜像 digest、预置战绩和每张图的完整状态断言。采集时 `PREVIEW_PORT` 可覆盖 After
-端口（Before 自动用 +1）；没有 git 的容器环境会回退读取
-`.plan/plan-903-after-commit`，也可以显式传 `--after-commit <40 位 sha>`。
+After 归档必须先展开：容器内 `.git` 指向挂载外，脚本无法在容器里执行
+`git archive`，缺失归档时会报出上面两条展开命令。宿主有 git 时脚本会尝试自动
+展开缺失的归档，但容器复现仍应以显式 `git archive` 为准。
+
+采集脚本在容器内分别构建 Before 与 After 归档树的 `dist/`，用 `vite preview`
+先后托管 4209（Before）与 4208（After），再抓取 2 个视口。脚本把每张图的尺寸、
+sha256、按钮数量与按钮盒以 JSON 打印到 stdout；`capture-report.json` 记录产品
+commit、两棵产品树 digest、实际构建的 After 树、镜像 digest、预置战绩和每张图的
+完整状态断言。采集时 `PREVIEW_PORT` 可覆盖 After 端口（Before 自动用 +1）。
+`--after-commit` 可省略（默认使用固定的 `5e1221fc`），传入时必须是同一个固定
+commit。
+
+## 实测重采记录（2026-12-10）
+
+在固定 Playwright 容器（镜像 digest
+`sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`，
+Chromium `156.0.8078.80`）内按上面的复现步骤重采：分别构建
+`.plan/plan-903-before`（`da8ceedb`）与 `.plan/plan-903-after`（`5e1221fc`），
+再抓取 2 个视口。4 张 PNG 的 IHDR 尺寸（1440×1000 / 320×640）和 sha256 与提交值
+逐字节一致，断言全部通过，`capture-report.json` 重新生成。报告中的
+`provenance.before.productTreeSha256` 与 `provenance.after.productTreeSha256`
+分别是 `9d0679a5…aad4fb` 与 `eddf68b0…dc02d3`，`afterBuildTree` 的 digest 与
+After 固定清单一致，`afterBuildTree.root` 为 `.plan/plan-903-after`。
