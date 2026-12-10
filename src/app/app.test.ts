@@ -476,20 +476,34 @@ describe('App online route', () => {
 });
 
 describe('App achievements route', () => {
-  it('dispatches #/achievements to the placeholder until the page is wired', async () => {
+  it('renders the placeholder byte-for-byte like the pre-contract unknown page', async () => {
     const { root } = await startAt('#/achievements');
 
     // The achievements page is wired by #968 t3. Pin the temporary shell
     // dispatch so adding the Route member is not an untested behavior change:
-    // without this branch the shell would run the game branch or the route
-    // would fall back to `unknown`.
+    // without this guard the achievements Route would reach the final game
+    // dispatch, which expects a game id. The placeholder must also stay
+    // byte-identical to what this hash rendered before the contract, so compare
+    // it with the real unknown-route page for the same parsed path
+    // (`#/nope` -> `nope`).
     expect(root.dataset.route).toBe('achievements');
     expect(routeTitle(root)).toBe('没有找到这个页面');
-    expect(root.querySelector('#view .route-error')?.textContent).toContain(
-      '路由 #/achievements 不存在。',
-    );
     expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
     expect(root.querySelector('#view .game-mount')).toBeNull();
+
+    const placeholder = root.querySelector('.route-error');
+    expect(placeholder).not.toBeNull();
+    expect(placeholder?.textContent).toContain('路由 #achievements 不存在。');
+
+    const { root: unknownRoot } = await startAt('#/nope');
+    expect(unknownRoot.dataset.route).toBe('unknown');
+    // Query the class instead of `#view …`: the unscoped `#view` id lookup is
+    // unreliable with two mounted app roots (see `challengeNotice` above).
+    expect(placeholder?.innerHTML).toBe(
+      unknownRoot
+        .querySelector('.route-error')
+        ?.innerHTML.replace('nope', 'achievements'),
+    );
   });
 });
 
