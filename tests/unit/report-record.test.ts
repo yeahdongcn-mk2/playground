@@ -236,7 +236,7 @@ describe('report-record module source', () => {
       .replace(/(^|\s)\/\/[^\n]*/g, '$1');
   }
 
-  it('imports only the shared report and daily modules and core/storage', () => {
+  it('imports only the shared achievement, report and daily modules and core/storage', () => {
     const code = stripComments(SOURCE);
     const specifiers = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)]
       .map((match) => match[1] ?? '')
@@ -244,6 +244,7 @@ describe('report-record module source', () => {
 
     expect(specifiers).toEqual([
       '../core/storage',
+      '../share/achievements',
       '../share/daily',
       '../share/daily-record',
       '../share/report-card',
@@ -251,7 +252,7 @@ describe('report-record module source', () => {
     ]);
   });
 
-  it('keeps share/daily type-only and share/daily-record the only new runtime import', () => {
+  it('keeps share/daily type-only and imports the daily and achievement writers as values', () => {
     const code = stripComments(SOURCE);
 
     expect(code).toMatch(
@@ -259,6 +260,9 @@ describe('report-record module source', () => {
     );
     expect(code).toMatch(
       /import\s+\{[^}]*\bcreateDailyRecords\b[^}]*\}\s+from\s+'\.\.\/share\/daily-record'/,
+    );
+    expect(code).toMatch(
+      /import\s+\{[^}]*\brecordAchievementPlay\b[^}]*\}\s+from\s+'\.\.\/share\/achievements'/,
     );
     expect(code).not.toMatch(
       /import\s+\{[^}]*\}\s+from\s+'\.\.\/share\/daily'/,
