@@ -57,6 +57,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -106,6 +107,18 @@ const VIEWPORTS = [
 
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
+
+/**
+ * Optional explicit After product commit, read from `--after-commit <sha>` or
+ * `--after-commit=<sha>`.
+ *
+ * The shared parser accepts both forms, so an equals-form value is no longer
+ * silently ignored, and a missing, empty or malformed value throws a usage
+ * error before the capture-target declaration or any build. An absent option
+ * stays `null` so {@link resolveAfterCommit} keeps its prepared-marker fallback.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
+
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
     SCRIPT_NAME,
@@ -129,20 +142,16 @@ if (AFTER_PORT > 65_535) {
   );
 }
 
-/** Optional explicit After product commit. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
 /**
  * Resolve the After product commit the report describes.
  *
- * Every path requires a full 40-hex commit, so the evidence can never be
+ * An explicit `--after-commit` value (either form) wins; when the option is
+ * absent the prepared marker is the fallback for container runs without the
+ * flag. Every path requires a full 40-hex commit, so the evidence can never be
  * labelled with a branch name or a stale short hash.
  */
 function resolveAfterCommit() {
-  let commit = flagValue('--after-commit');
+  let commit = AFTER_COMMIT_ARG;
   if (commit === null) {
     try {
       commit = readFileSync(join(REPO_ROOT, AFTER_COMMIT_FILE), 'utf8').trim();
