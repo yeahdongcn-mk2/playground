@@ -19,8 +19,8 @@
  * Badge text comes from the catalogue, which is untrusted only in the sense
  * that the page must not be able to turn it into markup: every title and
  * condition goes through {@link escapeHtml} before it is interpolated into a
- * template. The page is deliberately not wired into the router yet; a later
- * ticket owns the entry link and the lazy route import.
+ * template. The shell lazily dispatches `#/achievements` and mounts this page;
+ * only the hub entry link is left to a later ticket.
  */
 
 import { escapeHtml } from '../core/dom';

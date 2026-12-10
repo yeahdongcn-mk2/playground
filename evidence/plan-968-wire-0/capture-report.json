@@ -1,0 +1,223 @@
+{
+  "baselineCommit": "e876509bee11f32f018b1905e4f96d491442e4eb",
+  "baselineShort": "e876509b",
+  "afterCommit": "5dc93b9b5fb152055ad382127be7b318c9da66e6",
+  "afterShort": "5dc93b9b",
+  "afterBuildTree": ".plan/plan-968-wire-after",
+  "provenance": {
+    "after": {
+      "commit": "5dc93b9b5fb152055ad382127be7b318c9da66e6",
+      "productTreeSha256": "6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490",
+      "fileCount": 133,
+      "manifest": "after-product-tree.json"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs --after-commit 5dc93b9b5fb152055ad382127be7b318c9da66e6",
+  "capturedAt": "2026-12-10T13:50:21.448Z",
+  "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "url": "#/achievements",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "clock": "2026-12-08T12:00:00Z",
+  "dpr": 1,
+  "previewPorts": {
+    "before": 4340,
+    "after": 4341
+  },
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-achievements-1440x1000.png",
+      "phase": "before",
+      "source": "e876509b (e876509bee11f32f018b1905e4f96d491442e4eb)",
+      "url": "#/achievements",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "6c64478f5fea33b0f33c7110a1e3409cf95df26948a36437d0ebc176309b1778",
+      "pageErrors": [],
+      "state": {
+        "route": "unknown",
+        "className": "view view--game",
+        "ariaBusy": null,
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1": "没有找到这个页面",
+        "loadingCount": 0,
+        "routeErrorCount": 1,
+        "routeErrorText": "ROUTE ERROR 没有找到这个页面 路由 #achievements 不存在。 返回大厅 可用入口：#/games/blank",
+        "achievementsPageCount": 0,
+        "badgeCount": 0,
+        "unlockedCount": 0,
+        "summary": "",
+        "homeHref": null,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "unknownRouteBaseline": "passed",
+        "noAchievementsWall": "passed"
+      }
+    },
+    {
+      "file": "before-achievements-320x640.png",
+      "phase": "before",
+      "source": "e876509b (e876509bee11f32f018b1905e4f96d491442e4eb)",
+      "url": "#/achievements",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "6d9f826a6299f6cbd654c2c284924106954ec5bbad39d851dfda6166fa2238c1",
+      "pageErrors": [],
+      "state": {
+        "route": "unknown",
+        "className": "view view--game",
+        "ariaBusy": null,
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1": "没有找到这个页面",
+        "loadingCount": 0,
+        "routeErrorCount": 1,
+        "routeErrorText": "ROUTE ERROR 没有找到这个页面 路由 #achievements 不存在。 返回大厅 可用入口：#/games/blank",
+        "achievementsPageCount": 0,
+        "badgeCount": 0,
+        "unlockedCount": 0,
+        "summary": "",
+        "homeHref": null,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "unknownRouteBaseline": "passed",
+        "noAchievementsWall": "passed"
+      }
+    },
+    {
+      "file": "after-achievements-1440x1000.png",
+      "phase": "after",
+      "source": "5dc93b9b (5dc93b9b5fb152055ad382127be7b318c9da66e6)",
+      "url": "#/achievements",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b34e346b931829923f97ee34c914a839daad6f7bb8326cadc469763276ece8f8",
+      "pageErrors": [],
+      "state": {
+        "route": "achievements",
+        "className": "view view--achievements",
+        "ariaBusy": null,
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "loadingCount": 0,
+        "routeErrorCount": 0,
+        "routeErrorText": "",
+        "achievementsPageCount": 1,
+        "badgeCount": 18,
+        "unlockedCount": 0,
+        "summary": "已解锁 0 / 18",
+        "homeHref": "#/",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "mountedLazyWall": "passed",
+        "emptyProgressSummary": "passed",
+        "noStorageWrites": "passed"
+      }
+    },
+    {
+      "file": "after-achievements-320x640.png",
+      "phase": "after",
+      "source": "5dc93b9b (5dc93b9b5fb152055ad382127be7b318c9da66e6)",
+      "url": "#/achievements",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "504114644d65c7adacb611131e596fb87dc330917edfc4bda4ab10cb0979c784",
+      "pageErrors": [],
+      "state": {
+        "route": "achievements",
+        "className": "view view--achievements",
+        "ariaBusy": null,
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "loadingCount": 0,
+        "routeErrorCount": 0,
+        "routeErrorText": "",
+        "achievementsPageCount": 1,
+        "badgeCount": 18,
+        "unlockedCount": 0,
+        "summary": "已解锁 0 / 18",
+        "homeHref": "#/",
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "mountedLazyWall": "passed",
+        "emptyProgressSummary": "passed",
+        "noStorageWrites": "passed"
+      }
+    }
+  ]
+}
