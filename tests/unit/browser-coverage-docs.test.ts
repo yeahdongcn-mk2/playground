@@ -352,6 +352,29 @@ describe('browser coverage documentation', () => {
     ).toBe(true);
   });
 
+  it('documents the achievements entry spec as desktop-only coverage', () => {
+    const spec = 'tests/e2e/achievements-entry.spec.ts';
+    const file = baseName(spec);
+
+    expect(
+      matches(project('chromium').testIgnore, file),
+      `${spec} should run on the Chromium desktop project`,
+    ).toBe(false);
+    for (const projectName of ['mobile', 'mobile-webkit'] as const) {
+      expect(
+        matches(project(projectName).testMatch, file),
+        `${spec} should not run on the ${projectName} project`,
+      ).toBe(false);
+    }
+
+    for (const [name, doc] of [
+      ['README.md', README],
+      ['docs/framework.md', FRAMEWORK],
+    ] as const) {
+      expect(doc, `${name} should document ${spec}`).toContain(spec);
+    }
+  });
+
   it('reuses one shared case module across the Chromium, WebKit and desktop entries', () => {
     for (const entry of SHARED_MOBILE_ENTRIES) {
       const shared = read(entry.shared);
