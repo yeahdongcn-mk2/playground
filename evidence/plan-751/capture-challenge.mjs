@@ -6,10 +6,17 @@
  *
  * Before is the build of `24f89c1d`, the milestone baseline before the
  * challenge link, the「发起挑战」action and the comparison block existed.
- * After is the build of this branch: the same pinned Minesweeper round is won
- * through the real UI, its settlement copies a
+ * After is the build of the pinned product commit `ac968989`: the same pinned
+ * Minesweeper round is won through the real UI, its settlement copies a
  * `#/games/minesweeper?challenge=<code>` link, and that link is opened in a
  * fresh page and replayed to its own settlement.
+ *
+ * The lane is frozen: the settlement overlay renders the wall-clock
+ * `timeLabel` and the live round duration, so re-running cannot reproduce the
+ * committed PNG bytes. `.plan/plan-751-before` and this checkout are checked
+ * against the pinned product trees before any Vite build; on drift the script
+ * fails and lists every difference instead of capturing a newer tree under the
+ * old commit label. Do not overwrite the committed PNGs.
  *
  * Why a custom 5 × 12 board instead of the 9 × 9 beginner preset: the
  * settlement overlay lives inside `.minesweeper-stage`, whose aspect ratio is
@@ -30,7 +37,12 @@
  *   mkdir -p .plan/plan-751-before
  *   git archive 24f89c1d | tar -x -C .plan/plan-751-before
  *   npm run screenshots:container -- evidence/plan-751/capture-challenge.mjs \
- *     --after-commit <40-char product commit>
+ *     --after-commit ac96898934494a9e62acb03e1db9bff2db954fd8
+ *
+ * `--after-commit` is mandatory and must equal the pinned After product
+ * commit; there is no `git rev-parse HEAD` fallback. Capturing is only possible
+ * from a checkout whose product sources are exactly `ac968989`, which is why
+ * this frozen lane refuses to run on later main.
  *
  * A failing assertion removes every temporary file and never renames anything
  * over the committed evidence; the PNGs are published only after all four
@@ -72,15 +84,25 @@ import {
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_TREE,
+  AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertBeforeProductTree,
+  assertProductTree,
+  assertRecordedAfterCommit,
+  computeProductTreeDigest,
+} from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-751/capture-challenge.mjs';
 const EVIDENCE_DIR = 'evidence/plan-751';
 const DEFAULT_PREVIEW_PORT = 4208;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-751-before';
 
-/** The milestone baseline before any #751 challenge work. */
-const BASELINE_COMMIT = '24f89c1d2dbf822ccd481751f7bef0488155bcc7';
-const BASELINE_SHORT = '24f89c1d';
+const BASELINE_SHORT = BEFORE_PRODUCT_COMMIT.slice(0, 8);
 
 /** In-product custom board the capture opens in both phases. */
 const BOARD = Object.freeze({ rows: 12, cols: 5, mines: 5, firstClickSafe: true });
@@ -603,30 +625,6 @@ function assertRecord(record, phase) {
   assertVisibleInside(record.state.compare, record.viewport, `${record.name}: compare`);
 }
 
-function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null) {
-    if (!/^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
-      throw new Error(
-        `--after-commit must be a full 40-character lowercase sha, got ` +
-          JSON.stringify(AFTER_COMMIT_ARG),
-      );
-    }
-    return AFTER_COMMIT_ARG;
-  }
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    throw new Error(
-      'Cannot resolve the After commit in this container; pass ' +
-        '--after-commit <40-char sha>.',
-    );
-  }
-}
-
 async function capture(session, phase, viewport) {
   const name = `${phase}-${viewport.label}.png`;
   const record = await captureScreenshot(session.page, name, viewport);
@@ -651,11 +649,30 @@ async function capture(session, phase, viewport) {
   return record;
 }
 
-const afterCommitValue = afterCommit();
+// The flag is mandatory and must name the pinned product commit; there is no
+// `git rev-parse HEAD` fallback, so a newer checkout cannot be labelled with
+// the recorded After commit.
+const afterCommitValue = assertRecordedAfterCommit(AFTER_COMMIT_ARG);
 const beforeRoot = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT);
 
 mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 prepareBeforeRoot(beforeRoot);
+
+// Prove the trees that will actually be built are the pinned product trees
+// before any Vite build starts. A drifted checkout must fail here, listing
+// every added / removed / modified path, instead of being captured under
+// ac968989. The committed PNGs are frozen bytes; do not overwrite them.
+assertBeforeProductTree(beforeRoot);
+// Snapshot the actual tree for the report, then let the pinned guard prove the
+// snapshot is exactly ac968989's product tree. Computing first means the
+// reported digest/count describe real files even though a passing guard makes
+// them equal the pinned manifest.
+const afterTree = computeProductTreeDigest(REPO_ROOT);
+const afterTreeSha256 = assertProductTree(REPO_ROOT, AFTER_PRODUCT_TREE, {
+  actual: afterTree,
+});
+const afterTreeFileCount = Object.keys(afterTree.files).length;
+
 buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
 buildTree(REPO_ROOT, `after (${afterCommitValue.slice(0, 8)})`);
 
@@ -795,8 +812,29 @@ try {
     imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
     previewPort: AFTER_PORT,
     beforePort: BEFORE_PORT,
-    baselineCommit: BASELINE_COMMIT,
-    afterCommit: afterCommitValue,
+    baselineCommit: BEFORE_PRODUCT_COMMIT,
+    afterCommit: AFTER_PRODUCT_COMMIT,
+    // Two different facts: `provenance.after` names the product commit the
+    // evidence describes (the pinned ac968989), while `afterBuildTree` names
+    // the tree the guards proved and that was actually built. A drifted tree
+    // can never reach this report because both guards run before any build.
+    provenance: {
+      before: {
+        commit: BEFORE_PRODUCT_COMMIT,
+        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+      },
+      after: {
+        commit: AFTER_PRODUCT_COMMIT,
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: afterTreeFileCount,
+      },
+      productTreeRoots: [...PRODUCT_TREE_ROOTS],
+    },
+    afterBuildTree: {
+      root: '.',
+      productTreeSha256: afterTreeSha256,
+      fileCount: afterTreeFileCount,
+    },
     gameId: 'minesweeper',
     board: BOARD,
     seed: SEED,

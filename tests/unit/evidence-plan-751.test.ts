@@ -1,11 +1,34 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 import { decodeChallengeLink } from '../../src/share/challenge-link';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_TREE,
+  AFTER_PRODUCT_TREE_FILES,
+  AFTER_PRODUCT_TREE_MANIFEST_PATH,
+  AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertProductTree,
+  assertRecordedAfterCommit,
+  digestProductTreeFiles,
+} from '../../evidence/plan-751/provenance.mjs';
 
 /**
  * Structure guard for the #751 sub-task 0 Before / After evidence: the ordinary
@@ -16,20 +39,25 @@ import { decodeChallengeLink } from '../../src/share/challenge-link';
  * container. This suite does not run the capture; it re-reads the committed
  * bytes and fails when the file list, PNG sizes, sha256 values, README links or
  * the docs index section drift away from the recorded evidence.
+ *
+ * The lane is frozen (Issue #972): the settlement clock makes the PNG bytes
+ * unreproducible, so the tests also pin the provenance manifest, the freeze
+ * declaration and the capture guards instead of re-capturing.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-751');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture-challenge.mjs');
+const PROVENANCE_SCRIPT_PATH = join(EVIDENCE_DIR, 'provenance.mjs');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const DOCS_DIR = join(ROOT, 'docs', 'screenshots');
 const DOCS_README_PATH = join(DOCS_DIR, 'README.md');
 
 /** Task-start baseline and the product commit this evidence captures. */
-const BEFORE_COMMIT = '24f89c1d2dbf822ccd481751f7bef0488155bcc7';
+const BEFORE_COMMIT = BEFORE_PRODUCT_COMMIT;
 const BEFORE_SHORT = '24f89c1d';
-const AFTER_COMMIT = 'ac96898934494a9e62acb03e1db9bff2db954fd8';
+const AFTER_COMMIT = AFTER_PRODUCT_COMMIT;
 
 const PHASES = ['before', 'after'] as const;
 type Phase = (typeof PHASES)[number];
@@ -104,6 +132,23 @@ interface CaptureReport {
   readonly beforePort: number;
   readonly baselineCommit: string;
   readonly afterCommit: string;
+  readonly provenance: {
+    readonly before: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+    };
+    readonly after: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+    };
+    readonly productTreeRoots: readonly string[];
+  };
+  readonly afterBuildTree: {
+    readonly root: string;
+    readonly productTreeSha256: string;
+    readonly fileCount: number;
+  };
   readonly gameId: string;
   readonly board: typeof BOARD;
   readonly seed: number;
@@ -296,11 +341,52 @@ describe('evidence/plan-751', () => {
     expect(existsSync(SCRIPT_PATH), 'capture-challenge.mjs 不存在').toBe(true);
     expect(existsSync(REPORT_PATH), 'capture-report.json 不存在').toBe(true);
     expect(
+      existsSync(PROVENANCE_SCRIPT_PATH),
+      'provenance.mjs 不存在',
+    ).toBe(true);
+    expect(
+      existsSync(join(EVIDENCE_DIR, 'provenance.d.mts')),
+      'provenance.d.mts 不存在',
+    ).toBe(true);
+    expect(
+      existsSync(AFTER_PRODUCT_TREE_MANIFEST_PATH),
+      'after-product-tree.json 不存在',
+    ).toBe(true);
+    expect(
       readdirSync(EVIDENCE_DIR)
         .filter((file) => file.endsWith('.png'))
         .sort(),
       'evidence/plan-751 的 PNG 文件清单',
     ).toEqual(expectedFiles());
+  });
+
+  it('freezes the lane and explains why the PNG bytes cannot be recaptured', () => {
+    for (const marker of [
+      '冻结',
+      '不可逐字节重采',
+      '历史字节',
+      '不要覆盖现有 4 张 PNG',
+      '本次没有重采',
+      'after-product-tree.json',
+      'assertProductTree',
+      'assertBeforeProductTree',
+      'assertRecordedAfterCommit',
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+      BEFORE_PRODUCT_TREE_SHA256,
+      AFTER_PRODUCT_TREE_SHA256,
+    ]) {
+      expect(readme, `README 缺少冻结 / provenance 声明「${marker}」`).toContain(
+        marker,
+      );
+    }
+    expect(
+      script,
+      'capture-challenge.mjs 缺少冻结说明',
+    ).toContain('The lane is frozen');
+    expect(script, 'capture-challenge.mjs 必须要求固定 After 提交').toContain(
+      'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
+    );
   });
 
   it('declares a real container capture, not a mockup', () => {
@@ -366,6 +452,44 @@ describe('evidence/plan-751', () => {
       })),
     );
     expect(report.rows.length, 'capture-report.json rows 应为 4 行').toBe(4);
+
+    const manifest = JSON.parse(
+      readFileSync(AFTER_PRODUCT_TREE_MANIFEST_PATH, 'utf8'),
+    ) as { readonly fileCount: number };
+    expect(report.provenance.before.commit, 'Before 产品提交').toBe(
+      BEFORE_COMMIT,
+    );
+    expect(
+      report.provenance.before.productTreeSha256,
+      'Before 产品树 digest',
+    ).toBe(BEFORE_PRODUCT_TREE_SHA256);
+    expect(report.provenance.after.commit, 'After 产品提交').toBe(
+      AFTER_COMMIT,
+    );
+    expect(
+      report.provenance.after.productTreeSha256,
+      'After 固定产品树 digest',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(report.provenance.after.fileCount, 'After 产品文件数').toBe(
+      manifest.fileCount,
+    );
+    expect(report.provenance.productTreeRoots, '构建输入根').toEqual([
+      ...PRODUCT_TREE_ROOTS,
+    ]);
+    // The evidence report must keep the pinned product commit and the tree that
+    // was actually built as two distinct facts.
+    expect(report.afterBuildTree, '实际构建树').toEqual({
+      root: '.',
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: manifest.fileCount,
+    });
+    expect(report.afterCommit, '报告 afterCommit 与 provenance 一致').toBe(
+      report.provenance.after.commit,
+    );
+    expect(
+      report.afterBuildTree.productTreeSha256,
+      '守卫保证实际构建树 digest 等于固定清单',
+    ).toBe(report.provenance.after.productTreeSha256);
   });
 
   it('carries the pinned round in the challenge link and replays it', () => {
@@ -638,5 +762,369 @@ describe('evidence/plan-751', () => {
         `docs 章节相对链接不存在：${target}`,
       ).toBe(true);
     }
+  });
+});
+
+/**
+ * Provenance contract for the frozen #751 lane (Issue #972).
+ *
+ * These tests never shell out to git and never open a browser. The pinned
+ * manifest is committed fixture data; the drift and CLI cases run against a
+ * small temporary product fixture, and the capture-script cases abort on the
+ * commit guard before any tree is prepared or built.
+ */
+
+const PINNED_FILE_COUNT = 115;
+const EXCLUDED_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+/** Small product fixture that still covers every `PRODUCT_TREE_ROOTS` entry. */
+const FIXTURE_FILES = {
+  'index.html': '<!doctype html><title>plan-751 provenance fixture</title>\n',
+  'package.json': '{"name":"plan-751-provenance-fixture","private":true}\n',
+  'package-lock.json':
+    '{"name":"plan-751-provenance-fixture","lockfileVersion":3}\n',
+  'tsconfig.json': '{"compilerOptions":{"strict":true}}\n',
+  'vite.config.ts': 'export default {};\n',
+  'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+  'src/app/main.ts': 'export const answer = 42;\n',
+} as const;
+
+interface ExpectedTree {
+  readonly sha256: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+function sha256Text(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function manifestOf(
+  files: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const manifest: Record<string, string> = {};
+  for (const [file, content] of Object.entries(files)) {
+    manifest[file] = sha256Text(content);
+  }
+  return manifest;
+}
+
+function expectedTreeOf(
+  files: Readonly<Record<string, string>>,
+): ExpectedTree {
+  const manifest = manifestOf(files);
+  return { sha256: digestProductTreeFiles(manifest), files: manifest };
+}
+
+function writeFixture(
+  root: string,
+  files: Readonly<Record<string, string>>,
+): void {
+  for (const [file, content] of Object.entries(files)) {
+    const absolute = join(root, file);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, content);
+  }
+}
+
+function driftMessage(assert: () => void): string {
+  try {
+    assert();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the product tree check to fail, but it passed');
+}
+
+function withFixture(
+  run: (root: string, expected: ExpectedTree) => void,
+): void {
+  const root = mkdtempSync(join(tmpdir(), 'plan-751-provenance-'));
+  try {
+    writeFixture(root, FIXTURE_FILES);
+    run(root, expectedTreeOf(FIXTURE_FILES));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runScript(
+  scriptPath: string,
+  args: readonly string[],
+  options: { readonly cwd?: string; readonly env?: NodeJS.ProcessEnv } = {},
+): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
+  const result = spawnSync(process.execPath, [scriptPath, ...args], {
+    cwd: options.cwd ?? ROOT,
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: { ...process.env, ...options.env },
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+function runCaptureScript(args: readonly string[]) {
+  return runScript(SCRIPT_PATH, args);
+}
+
+function runProvenanceCli(args: readonly string[], cwd: string) {
+  return runScript(PROVENANCE_SCRIPT_PATH, args, { cwd });
+}
+
+describe('evidence/plan-751 provenance', () => {
+  it('pins the frozen Before / After commits and the After manifest', () => {
+    expect(BEFORE_PRODUCT_COMMIT, 'Before 产品提交').toBe(BEFORE_COMMIT);
+    expect(AFTER_PRODUCT_COMMIT, 'After 产品提交').toBe(AFTER_COMMIT);
+    expect(BEFORE_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(AFTER_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(AFTER_PRODUCT_TREE.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(AFTER_PRODUCT_TREE.files).toBe(AFTER_PRODUCT_TREE_FILES);
+    expect(Object.isFrozen(AFTER_PRODUCT_TREE_FILES)).toBe(true);
+    expect(
+      digestProductTreeFiles(AFTER_PRODUCT_TREE_FILES),
+      '固定清单的聚合 sha256',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+
+    expect([...PRODUCT_TREE_ROOTS]).toEqual([
+      'index.html',
+      'package.json',
+      'package-lock.json',
+      'tsconfig.json',
+      'vite.config.ts',
+      'public',
+      'src',
+    ]);
+
+    const files = Object.keys(AFTER_PRODUCT_TREE_FILES).sort();
+    expect(files, '固定清单的文件数').toHaveLength(PINNED_FILE_COUNT);
+    expect(files.filter((file) => EXCLUDED_FILE.test(file))).toEqual([]);
+    for (const root of PRODUCT_TREE_ROOTS) {
+      expect(
+        files.some((file) => file === root || file.startsWith(`${root}/`)),
+        `固定清单缺少构建输入 ${root}`,
+      ).toBe(true);
+    }
+    for (const [file, fileSha256] of Object.entries(AFTER_PRODUCT_TREE_FILES)) {
+      expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
+      expect(fileSha256, `${file} 的 sha256`).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it('commits the same pinned manifest as after-product-tree.json', () => {
+    const manifest = JSON.parse(
+      readFileSync(AFTER_PRODUCT_TREE_MANIFEST_PATH, 'utf8'),
+    ) as {
+      commit: string;
+      productTreeSha256: string;
+      fileCount: number;
+      files: Record<string, string>;
+    };
+    expect(manifest.commit, '清单对应的产品提交').toBe(AFTER_COMMIT);
+    expect(manifest.productTreeSha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(manifest.fileCount).toBe(PINNED_FILE_COUNT);
+    expect(manifest.files, '清单逐文件 sha256').toEqual(
+      AFTER_PRODUCT_TREE_FILES,
+    );
+    expect(digestProductTreeFiles(manifest.files)).toBe(
+      AFTER_PRODUCT_TREE_SHA256,
+    );
+    const files = Object.keys(manifest.files);
+    expect(files, '清单路径必须排序且唯一').toEqual([...files].sort());
+    expect(new Set(files).size, '清单不能有重复路径').toBe(files.length);
+    for (const [file, fileSha256] of Object.entries(manifest.files)) {
+      expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
+      expect(file.includes('\\'), `${file} 必须是 POSIX 路径`).toBe(false);
+      expect(fileSha256, `${file} 的 sha256`).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(
+      AFTER_PRODUCT_TREE_MANIFEST_PATH.endsWith('after-product-tree.json'),
+      '清单路径',
+    ).toBe(true);
+  });
+
+  it('rejects a non-pinned or malformed After commit', () => {
+    expect(assertRecordedAfterCommit(AFTER_COMMIT)).toBe(AFTER_COMMIT);
+    expect(() => assertRecordedAfterCommit('f'.repeat(40))).toThrow(
+      /does not match the recorded product commit/,
+    );
+    expect(() => assertRecordedAfterCommit('f'.repeat(40))).toThrow(
+      AFTER_COMMIT,
+    );
+    expect(() => assertRecordedAfterCommit(null)).toThrow(/Pass --after-commit/);
+    expect(() => assertRecordedAfterCommit('not-a-sha')).toThrow(
+      /40-character lowercase sha/,
+    );
+  });
+
+  it('lists modified, added and removed product files when the tree drifts', () => {
+    withFixture((root, expected) => {
+      expect(assertProductTree(root, expected)).toBe(expected.sha256);
+
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+      const modifiedMessage = driftMessage(() =>
+        assertProductTree(root, expected),
+      );
+      expect(modifiedMessage).toContain('modified: src/app/main.ts');
+      expect(modifiedMessage).not.toContain('added:');
+      expect(modifiedMessage).not.toContain('removed:');
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        FIXTURE_FILES['src/app/main.ts'],
+      );
+      expect(assertProductTree(root, expected)).toBe(expected.sha256);
+
+      writeFileSync(
+        join(root, 'src', 'app', 'extra.ts'),
+        'export const extra = 1;\n',
+      );
+      const addedMessage = driftMessage(() =>
+        assertProductTree(root, expected),
+      );
+      expect(addedMessage).toContain('added: src/app/extra.ts');
+      expect(addedMessage).not.toContain('modified:');
+      expect(addedMessage).not.toContain('removed:');
+      rmSync(join(root, 'src', 'app', 'extra.ts'));
+      expect(assertProductTree(root, expected)).toBe(expected.sha256);
+
+      rmSync(join(root, 'public', 'icon.svg'));
+      const removedMessage = driftMessage(() =>
+        assertProductTree(root, expected),
+      );
+      expect(removedMessage).toContain('removed: public/icon.svg');
+      expect(removedMessage).not.toContain('added:');
+      expect(removedMessage).not.toContain('modified:');
+      writeFixture(root, { 'public/icon.svg': FIXTURE_FILES['public/icon.svg'] });
+      expect(assertProductTree(root, expected)).toBe(expected.sha256);
+    });
+  });
+
+  it('pins the default After manifest when no expected tree is passed', () => {
+    withFixture((root) => {
+      // 采集路径只调用单参数 `assertProductTree(REPO_ROOT)`；fixture 必然与
+      // 固定清单不同，所以报错必须来自固定默认值。
+      expect(() => assertProductTree(root)).toThrow(AFTER_PRODUCT_TREE_SHA256);
+      expect(() => assertProductTree(root)).toThrow(
+        new RegExp(`${PINNED_FILE_COUNT} product files`),
+      );
+    });
+  });
+
+  it('prints the actual manifest and exits non-zero on drift for both lanes', () => {
+    withFixture((root, expected) => {
+      const files = Object.fromEntries(
+        Object.keys(expected.files)
+          .sort()
+          .map((file) => [file, expected.files[file]]),
+      );
+      const afterPayload = {
+        commit: AFTER_COMMIT,
+        productTreeSha256: expected.sha256,
+        fileCount: Object.keys(files).length,
+        files,
+      };
+      // 位置参数指定 root；cwd 刻意不指向 fixture。
+      const after = runProvenanceCli([root, '--manifest'], tmpdir());
+      expect(after.status, '漂移时 After 自检必须非零退出').toBe(1);
+      expect(after.stdout).toBe(`${JSON.stringify(afterPayload, null, 2)}\n`);
+      expect(after.stderr).toContain(
+        'does not match the pinned #751 After product tree',
+      );
+      expect(after.stderr).toContain(AFTER_PRODUCT_TREE_SHA256);
+
+      const before = runProvenanceCli([root, '--before'], tmpdir());
+      expect(before.status, '漂移时 Before 自检必须非零退出').toBe(1);
+      const beforePayload = JSON.parse(before.stdout) as {
+        root: string;
+        commit: string;
+        productTreeSha256: string;
+        fileCount: number;
+      };
+      expect(beforePayload.root).toBe(resolve(root));
+      expect(beforePayload.commit).toBe(BEFORE_COMMIT);
+      expect(beforePayload.productTreeSha256).toBe(expected.sha256);
+      expect(beforePayload.fileCount).toBe(Object.keys(files).length);
+      expect(before.stderr).toContain(
+        'does not match the pinned #751 Before product tree',
+      );
+      expect(before.stderr).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    });
+  });
+
+  it('fails the capture script before any build unless the commit is pinned', () => {
+    const nonPinned = runCaptureScript(['--after-commit', 'f'.repeat(40)]);
+    expect(nonPinned.status, '非固定 After 提交必须非零退出').toBe(1);
+    expect(nonPinned.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(nonPinned.stderr).toContain(AFTER_COMMIT);
+    expect(nonPinned.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+
+    const missing = runCaptureScript([]);
+    expect(missing.status, '缺少 --after-commit 必须非零退出').toBe(1);
+    expect(missing.stderr).toContain('Pass --after-commit');
+    expect(missing.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+
+    const malformed = runCaptureScript(['--after-commit', 'not-a-sha']);
+    expect(malformed.status, '非法 After 提交必须非零退出').toBe(1);
+    expect(malformed.stderr).toContain('40-character lowercase sha');
+    expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+  });
+
+  it('keeps both tree guards ahead of the builds and records the built tree', () => {
+    // The old git HEAD label fallback must be gone.
+    expect(script, '不能再用 git HEAD 作为 After 标签').not.toMatch(
+      /execFileSync\(\s*'git',\s*\['rev-parse'/,
+    );
+    const commitGuard = script.indexOf(
+      'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
+    );
+    const beforeTreeGuard = script.indexOf(
+      'assertBeforeProductTree(beforeRoot)',
+    );
+    const afterTreeGuard = script.indexOf(
+      'assertProductTree(REPO_ROOT, AFTER_PRODUCT_TREE',
+    );
+    const beforeBuild = script.indexOf('buildTree(beforeRoot');
+    const afterBuild = script.indexOf('buildTree(REPO_ROOT');
+
+    expect(commitGuard, '缺少 --after-commit 守卫调用').toBeGreaterThanOrEqual(0);
+    expect(beforeTreeGuard, '缺少 Before 产品树守卫调用').toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(afterTreeGuard, '缺少 After 产品树守卫调用').toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(beforeBuild, '缺少 Before 构建调用').toBeGreaterThanOrEqual(0);
+    expect(afterBuild, '缺少 After 构建调用').toBeGreaterThanOrEqual(0);
+    expect(commitGuard, 'After 提交必须先于产品树校验').toBeLessThan(
+      beforeTreeGuard,
+    );
+    expect(beforeTreeGuard, 'Before 产品树校验必须早于任何构建').toBeLessThan(
+      beforeBuild,
+    );
+    expect(afterTreeGuard, 'After 产品树校验必须早于任何构建').toBeLessThan(
+      afterBuild,
+    );
+
+    // The report must keep the product commit and the built tree separate.
+    expect(script).toContain('provenance: {');
+    expect(script).toContain('afterBuildTree: {');
+    expect(script).toContain('root: \'.\'');
+    expect(script).toContain('productTreeSha256: afterTreeSha256');
+    expect(script).toContain('fileCount: afterTreeFileCount');
+    expect(script).toContain('afterCommit: AFTER_PRODUCT_COMMIT');
   });
 });
