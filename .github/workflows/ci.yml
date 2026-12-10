@@ -41,6 +41,17 @@ jobs:
         # otherwise fail with "dubious ownership" (run 43561619210).
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # The #632 Before/After evidence commits are not both reachable from a
+      # depth-1 checkout: 048cf47e is not an ancestor of main (its branch was
+      # deleted, so only refs/pull/672/head still references it). Fetch both
+      # pinned commits explicitly instead of deepening the whole history;
+      # tests/unit/evidence-plan-632.test.ts skips the expanded-archive parity
+      # check when they are missing. This step only downloads objects: it does
+      # not touch the committed manifests and is not a gating check in the
+      # README CI order.
+      - name: Fetch frozen #632 evidence commits
+        run: git fetch --depth=1 origin d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02 048cf47ea991c26b98760a68625a40dc255ba451
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24

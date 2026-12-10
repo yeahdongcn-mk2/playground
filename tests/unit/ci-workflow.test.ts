@@ -12,6 +12,10 @@ import {
 import { WEBKIT_SCREENSHOT_ARTIFACTS } from '../../scripts/lib/screenshot-artifacts.mjs';
 import type { ScreenshotArtifact } from '../../scripts/lib/screenshot-artifacts.mjs';
 import { DEFAULT_E2E_REPORT_PATH } from '../../scripts/lib/e2e-flakes.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_COMMIT,
+} from '../../evidence/plan-632-minesweeper/provenance.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WORKFLOW_PATH = join(ROOT, '.github', 'workflows', 'ci.yml');
@@ -218,6 +222,15 @@ const isWebkitScreenshotSmoke = (step: WorkflowStep): boolean =>
 const E2E_FLAKE_CHECK_COMMAND = 'node scripts/check-e2e-flakes.mjs';
 const isE2eFlakeCheck = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === E2E_FLAKE_CHECK_COMMAND;
+/**
+ * The frozen #632 Before/After commits, fetched explicitly because a depth-1
+ * checkout does not contain 048cf47e (it is not an ancestor of main and the
+ * branch was deleted, leaving only refs/pull/672/head). The expanded-archive
+ * parity check in evidence-plan-632.test.ts skips when either is missing.
+ */
+const EVIDENCE_FETCH_COMMAND = `git fetch --depth=1 origin ${BEFORE_PRODUCT_COMMIT} ${AFTER_PRODUCT_COMMIT}`;
+const isEvidenceFetch = (step: WorkflowStep): boolean =>
+  commandsOf(step).includes(EVIDENCE_FETCH_COMMAND);
 
 describe('CI workflow', () => {
   it('keeps running on pull requests', () => {
@@ -289,6 +302,39 @@ describe('CI workflow', () => {
     // calls need the entry persisted in the container's HOME.
     expect(safeDirectoryIndex).toBeGreaterThan(checkoutIndex);
     expect(safeDirectoryIndex).toBeLessThan(stepIndex(isPreCommitInstall));
+  });
+
+  it('fetches both frozen evidence commits before the unit tests that archive them', () => {
+    const step = requireStep(
+      isEvidenceFetch,
+      'a fetch step for the two pinned #632 evidence commits',
+    );
+    // The step must fetch exactly the pinned commits and nothing else: a
+    // changed or extra sha, or a second command, re-skips or breaks the
+    // expanded-archive parity check in evidence-plan-632.test.ts.
+    expect((step.run ?? '').trim()).toBe(EVIDENCE_FETCH_COMMAND);
+    expect(step['continue-on-error']).toBeUndefined();
+
+    const checkoutIndex = stepIndex((candidate) =>
+      (candidate.uses ?? '').startsWith('actions/checkout@'),
+    );
+    const safeDirectoryIndex = steps.findIndex((candidate) =>
+      (candidate.run ?? '').includes(
+        'git config --global --add safe.directory "$GITHUB_WORKSPACE"',
+      ),
+    );
+    const fetchIndex = stepIndex(isEvidenceFetch);
+    const unitTestsIndex = stepIndex(isUnitTests);
+
+    // git needs the persisted safe.directory before fetching as root over the
+    // host-owned checkout, and the fetch comes before Unit tests so the
+    // archive check runs instead of being skipped when a commit is missing.
+    expect(checkoutIndex).toBeGreaterThanOrEqual(0);
+    expect(safeDirectoryIndex).toBeGreaterThanOrEqual(0);
+    expect(fetchIndex).toBeGreaterThan(checkoutIndex);
+    expect(fetchIndex).toBeGreaterThan(safeDirectoryIndex);
+    expect(unitTestsIndex).toBeGreaterThanOrEqual(0);
+    expect(fetchIndex).toBeLessThan(unitTestsIndex);
   });
 
   it('runs pipefail steps with bash inside the container', () => {
