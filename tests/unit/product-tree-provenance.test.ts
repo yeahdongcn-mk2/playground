@@ -552,4 +552,62 @@ describe('scripts/lib/product-tree-provenance', () => {
       ).toThrow(/does not match/);
     });
   });
+
+  it('names both commits when an unrefreshed manifest records another commit', () => {
+    withFixture((root) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+
+      const message = driftMessage(() =>
+        ensureProductTreeManifest(root, path, { commit: OTHER_COMMIT }),
+      );
+      expect(message).toContain('records commit');
+      expect(message).toContain(COMMIT);
+      expect(message).toContain(OTHER_COMMIT);
+    });
+  });
+
+  it('forwards the drift label and recovery to the prepared tree check', () => {
+    withFixture((root) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+
+      const message = driftMessage(() =>
+        ensureProductTreeManifest(root, path, {
+          commit: COMMIT,
+          label: 'the pinned fixture tree',
+          recovery: 'restore the fixture before capturing',
+        }),
+      );
+      expect(message).toContain('the pinned fixture tree');
+      expect(message).toContain('restore the fixture before capturing');
+    });
+  });
+
+  it('creates an absent manifest and forwards prepareCommand to tree errors', () => {
+    withFixture((root, expected) => {
+      const path = join(root, 'absent.json');
+      expect(
+        ensureProductTreeManifest(root, path, { commit: COMMIT }),
+      ).toEqual({
+        commit: COMMIT,
+        productTreeSha256: expected.sha256,
+        fileCount: Object.keys(expected.files).length,
+        files: expected.files,
+      });
+
+      rmSync(join(root, 'public'), { recursive: true, force: true });
+      const message = driftMessage(() =>
+        ensureProductTreeManifest(root, join(root, 'other.json'), {
+          commit: COMMIT,
+          prepareCommand: 'git archive deadbeef | tar -x -C fixture',
+        }),
+      );
+      expect(message).toContain('git archive deadbeef | tar -x -C fixture');
+    });
+  });
 });

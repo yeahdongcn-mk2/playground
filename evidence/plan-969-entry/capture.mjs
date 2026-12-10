@@ -39,13 +39,17 @@
  * `--after-commit` must name the product commit the After screenshots describe;
  * the script validates it and checks both prepared trees for their expected
  * source markers before building, so a drifted archive fails instead of being
- * labelled with the wrong commit. Without the flag the prepared
- * `.plan/plan-969-entry-after-commit` marker or the committed report's
+ * labelled with the wrong commit. The exception is an explicit *new*
+ * `--after-commit`: that re-derives the After manifest from the prepared tree
+ * (the host must have extracted the new commit first), so the flag can record a
+ * new head instead of failing on the old manifest label. Without the flag the
+ * prepared `.plan/plan-969-entry-after-commit` marker or the committed report's
  * `afterCommit` supplies the same value, so the bare documented command can
  * be re-run from a clean checkout.
  *
- * No product source, test or count document is modified by this task; the
- * evidence directory and its unit test are the whole deliverable.
+ * No product source, screenshot or count document is modified by this task; the
+ * evidence directory, the shared product-tree provenance helper it uses, and
+ * their unit tests are the whole deliverable.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -83,6 +87,7 @@ import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
   ensureProductTreeManifest,
+  readProductTreeManifest,
 } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-969-entry/capture.mjs';
@@ -372,9 +377,23 @@ function ensureProvenance(root, phaseId) {
     phaseId === 'before' ? BEFORE_MANIFEST_NAME : AFTER_MANIFEST_NAME;
   const commit = phaseId === 'before' ? BASELINE_COMMIT : AFTER_COMMIT;
   const manifestPath = join(REPO_ROOT, EVIDENCE_DIR, manifestName);
+  const refreshOnCommitChange =
+    phaseId === 'after' && AFTER_COMMIT_ARG !== null;
+  // The container cannot prove which commit the prepared tree came from, so
+  // make an explicit relabel visible in the capture log instead of silent.
+  if (refreshOnCommitChange && existsSync(manifestPath)) {
+    const recordedCommit = readProductTreeManifest(manifestPath).commit;
+    if (recordedCommit !== commit) {
+      console.warn(
+        `${manifestName}: refreshing ${recordedCommit.slice(0, 8)} -> ` +
+          `${commit.slice(0, 8)} from the prepared After tree; re-extract ` +
+          'that tree for the new head if it has not been replaced.',
+      );
+    }
+  }
   return ensureProductTreeManifest(root, manifestPath, {
     commit,
-    refreshOnCommitChange: phaseId === 'after' && AFTER_COMMIT_ARG !== null,
+    refreshOnCommitChange,
     label: `the committed product tree ${commit.slice(0, 8)}`,
     recovery:
       `Re-extract ${commit} into ${displayRoot(root)} or update ` +

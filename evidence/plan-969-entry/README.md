@@ -26,10 +26,11 @@ Before 是 `636f1ae6`（两个 PR 合并前的 `main`），After 是采集时的
 | 采集入口 | `npm run screenshots:container -- evidence/plan-969-entry/capture.mjs`（After commit 由已提交报告给出；也可显式加 `--after-commit <sha>`） | 同左 |
 | 取景方式 | `#/records`：滚动到操作区后按视口截图（PNG 尺寸 = 视口）；大厅：按 snake + tetris 两张卡的位置 clip 出页带（宽 = 视口宽，高覆盖两张卡） | 同左 |
 
-等待条件对 8 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`；
+公共等待条件对 8 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`；
 再等 `#/records` 的 `[data-testid="records-page"]` 或大厅的
 `[data-testid="game-card-snake"]` 可见、`document.fonts.ready` 完成，并等 300 ms
-让绘制稳定；截图后的断言再校验页面恰好一个 `h1`，等待阶段不单独等 `h1` 可见。
+让绘制稳定；`#/records` 之后再等操作区可见并滚动到操作区。截图后、发布前的断言
+再校验页面恰好一个 `h1`，等待阶段不单独等 `h1` 可见。
 
 Before 也写入同一份 `achievement.progress`，所以大厅 Before / After 的差异只来自
 构建；`#/records` 两相位都用全新 profile，差异也只来自构建。
@@ -92,7 +93,7 @@ Before 的操作区只有「导出存档」「导入存档」「返回大厅」�
 
 ![After 大厅两张卡 320x640](after-lobby-320x640.png)
 
-## 脚本断言（截图前执行，失败即不发图）
+## 脚本断言（截图后、发布前执行，失败即不发图）
 
 - 公共：无页面异常、`prefers-reduced-motion: reduce` 生效、无横向滚动
   （`scrollWidth === clientWidth`）、页面恰好一个 `h1`、PNG 宽度等于视口宽度；
@@ -149,16 +150,17 @@ npm run screenshots:container -- evidence/plan-969-entry/capture.mjs \
   --after-commit 80ca76680878ba87845fa90f1429de97984e220a
 ```
 
-脚本会先用源码标记核对两棵树确实是 Before / After，再核对产品树清单，然后分别
-构建并起 `vite preview`（Before 4352、After 4353）逐一截图；任一断言失败只删除
+脚本会先用源码标记核对两棵树确实是 Before / After，未换 head 时再核对产品树清单，
+然后分别构建并起 `vite preview`（Before 4352、After 4353）逐一截图；任一断言失败只删除
 `.tmp` 文件，不会覆盖已提交的 PNG 或报告。`--after-commit` 必须是 40 位 commit，
 空格与等号两种写法都走 #997 的共享 `parseCommitFlagValue`。不给参数时脚本依次回退
 到 `.plan/plan-969-entry-after-commit` 标记与已提交的 `capture-report.json` 的
 `afterCommit`，因此上面的裸命令在干净 checkout 里也能复采；要换 head 时显式传
 `--after-commit <sha>`，报告与清单会随证据一起重写：After 清单按新 head 重算，
 不再用新 commit 去校验旧清单。换 head 前必须先在宿主用新 commit 重新展开
-`.plan/plan-969-entry-after`（容器内没有 git）；脚本只能核对源码标记，无法从无
-git 元数据的树证明 commit，未重新展开就会把旧树按新 head 标进清单。
+`.plan/plan-969-entry-after`（容器内看不到该 worktree 的 gitdir，未挂载 git common
+dir）；脚本只能核对源码标记，无法从无 git 元数据的树证明 commit，未重新展开就会把
+旧树按新 head 标进清单。
 `PREVIEW_PORT` 可覆盖 Before 端口（After 自动用 +1）。
 
 在固定镜像、字体、固定时钟与 `animations: 'disabled'` 下，本目录的 8 张 PNG 是

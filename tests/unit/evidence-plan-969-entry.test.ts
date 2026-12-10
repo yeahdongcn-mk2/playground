@@ -291,9 +291,12 @@ describe('evidence/plan-969-entry capture flag parsing', () => {
 
 describe('evidence/plan-969-entry after-head refresh', () => {
   it('refreshes the committed after manifest when an explicit new head is requested', () => {
-    expect(script).toContain('ensureProductTreeManifest');
     expect(script).toContain(
-      "refreshOnCommitChange: phaseId === 'after' && AFTER_COMMIT_ARG !== null",
+      "import {\n  ensureProductTreeManifest,\n  readProductTreeManifest,\n} from '../../scripts/lib/product-tree-provenance.mjs';",
+    );
+    // Whitespace-tolerant so a reflow does not fail a behaviour-only test.
+    expect(script).toMatch(
+      /refreshOnCommitChange\s*=\s*\n?\s*phaseId === 'after' && AFTER_COMMIT_ARG !== null/,
     );
 
     const ensureStart = script.indexOf('function ensureProvenance(');
@@ -303,6 +306,9 @@ describe('evidence/plan-969-entry after-head refresh', () => {
     const ensureBody = script.slice(ensureStart, ensureEnd);
     expect(ensureBody).toContain('ensureProductTreeManifest');
     expect(ensureBody).toContain('refreshOnCommitChange');
+    // The explicit relabel is logged, not silent.
+    expect(ensureBody).toContain('console.warn');
+    expect(ensureBody).toContain('re-extract');
 
     // The README's recapture instructions name the same override and the host
     // re-extract it depends on.
@@ -315,9 +321,15 @@ describe('evidence/plan-969-entry after-head refresh', () => {
     expect(readme).not.toContain('页面唯一 `h1` 可见');
     expect(readme).toContain('[data-testid="records-page"]');
     expect(readme).toContain('[data-testid="game-card-snake"]');
-    expect(readme).toContain('截图后的断言再校验页面恰好一个 `h1`');
+    expect(readme).toContain('截图后、发布前的断言');
     expect(script).not.toContain("the page's only `h1` visible");
-    expect(script).toContain('page marker visible');
+    // Pin the selectors the shared wait actually receives, not the comment.
+    const waitStart = script.indexOf('await waitForPageReady(');
+    const waitEnd = script.indexOf(');', waitStart);
+    expect(waitStart, '缺少 waitForPageReady 调用').toBeGreaterThanOrEqual(0);
+    const waitCall = script.slice(waitStart, waitEnd);
+    expect(waitCall).toContain('[data-testid="records-page"]');
+    expect(waitCall).toContain('[data-testid="game-card-snake"]');
   });
 });
 

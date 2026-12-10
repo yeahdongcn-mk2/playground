@@ -326,6 +326,21 @@ export function assertProductTree(root, expected, options = {}) {
 }
 
 /**
+ * The canonical commit-label mismatch error for one manifest.
+ *
+ * Shared with `ensureProductTreeManifest` so a mismatch keeps one message
+ * whether the caller re-reads through `readProductTreeManifest` or throws
+ * directly.
+ */
+function productTreeManifestCommitMismatch(label, recorded, expected) {
+  return new Error(
+    `Product tree manifest ${label} records commit ` +
+      `${JSON.stringify(recorded)}, expected ${expected}; ` +
+      'update the commit, digest and manifest together.',
+  );
+}
+
+/**
  * Validate one product-tree manifest and its self-consistency.
  *
  * Checks, in order: the commit label (format and optional pin), every POSIX
@@ -360,10 +375,10 @@ export function readProductTreeManifest(path, options = {}) {
     typeof options.expectedCommit === 'string' &&
     raw.commit !== options.expectedCommit
   ) {
-    throw new Error(
-      `Product tree manifest ${label} records commit ` +
-        `${JSON.stringify(raw.commit)}, expected ${options.expectedCommit}; ` +
-        'update the commit, digest and manifest together.',
+    throw productTreeManifestCommitMismatch(
+      label,
+      raw.commit,
+      options.expectedCommit,
     );
   }
   if (
@@ -482,23 +497,25 @@ export function createProductTreeManifest(root, commit, options = {}) {
  * the tree that was actually hashed.
  */
 export function ensureProductTreeManifest(root, manifestPath, options = {}) {
-  const { commit, refreshOnCommitChange = false, label, recovery } = options;
+  const { commit, refreshOnCommitChange = false } = options;
   if (!existsSync(manifestPath)) {
-    return createProductTreeManifest(root, commit);
+    return createProductTreeManifest(root, commit, options);
   }
   const committed = readProductTreeManifest(manifestPath);
   if (committed.commit !== commit) {
     if (refreshOnCommitChange) {
-      return createProductTreeManifest(root, commit);
+      return createProductTreeManifest(root, commit, options);
     }
-    // Re-raise through the validator so the error names both commits and the
-    // instruction to update the manifest, exactly as before this helper.
-    return readProductTreeManifest(manifestPath, { expectedCommit: commit });
+    throw productTreeManifestCommitMismatch(
+      manifestPath,
+      committed.commit,
+      commit,
+    );
   }
   assertProductTree(
     root,
     { sha256: committed.productTreeSha256, files: committed.files },
-    { commit, label, recovery },
+    { ...options, commit },
   );
   return committed;
 }
