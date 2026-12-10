@@ -303,6 +303,7 @@ describe('browser coverage documentation', () => {
     expect(webkitSpecs).toEqual([
       '2048-ready-determinism.webkit.spec.ts',
       '2048.mobile.webkit.spec.ts',
+      'achievements.mobile.webkit.spec.ts',
       'breakout.mobile.webkit.spec.ts',
       'challenge.mobile.webkit.spec.ts',
       'daily.mobile.webkit.spec.ts',
@@ -817,11 +818,11 @@ describe('browser coverage documentation', () => {
     // the 2048 / breakout phone cases, the challenge closed-loop phone cases,
     // the daily round / next-day rotation phone cases, the report-card
     // settlements / deep links / 320x640 layout, the records page /
-    // record-settlement cases, the save-transfer export / import cases, the
-    // PWA offline shell cases, the 2048 READY two-run byte guard and the
-    // zhen-sha settlement / first-screen / seal-download cases on top of the
-    // contract / smoke cases.
-    expect(webkit).toBe(75);
+    // record-settlement cases, the achievements wall cases, the save-transfer
+    // export / import cases, the PWA offline shell cases, the 2048 READY
+    // two-run byte guard and the zhen-sha settlement / first-screen /
+    // seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(79);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
