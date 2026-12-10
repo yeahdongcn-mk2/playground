@@ -73,6 +73,14 @@ const DEBUG_HASH =
   '#/games/minesweeper?debug=1&rows=12&cols=5&mineCount=5&safeFirst=1&seed=7';
 const TARGET_WAIT_MS = 6_000;
 
+/**
+ * Explicit timeout for the capture-script guard test: it spawns the capture
+ * script three times, and each spawn allows up to 30s. The Vitest default 5s
+ * is too tight under parallel load, so this only adds load headroom; the
+ * assertions (including "fails before any build") stay unchanged.
+ */
+const CAPTURE_GUARD_TIMEOUT_MS = 30_000;
+
 const DOCS_HEADING =
   '## 挑战结果 Before/After 来源（Issue #751 / 子任务 0）';
 const REPRODUCTION_COMMAND =
@@ -1057,31 +1065,35 @@ describe('evidence/plan-751 provenance', () => {
     });
   });
 
-  it('fails the capture script before any build unless the commit is pinned', () => {
-    const nonPinned = runCaptureScript(['--after-commit', 'f'.repeat(40)]);
-    expect(nonPinned.status, '非固定 After 提交必须非零退出').toBe(1);
-    expect(nonPinned.stderr).toContain(
-      'does not match the recorded product commit',
-    );
-    expect(nonPinned.stderr).toContain(AFTER_COMMIT);
-    expect(nonPinned.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
-    );
+  it(
+    'fails the capture script before any build unless the commit is pinned',
+    () => {
+      const nonPinned = runCaptureScript(['--after-commit', 'f'.repeat(40)]);
+      expect(nonPinned.status, '非固定 After 提交必须非零退出').toBe(1);
+      expect(nonPinned.stderr).toContain(
+        'does not match the recorded product commit',
+      );
+      expect(nonPinned.stderr).toContain(AFTER_COMMIT);
+      expect(nonPinned.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
 
-    const missing = runCaptureScript([]);
-    expect(missing.status, '缺少 --after-commit 必须非零退出').toBe(1);
-    expect(missing.stderr).toContain('Pass --after-commit');
-    expect(missing.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
-    );
+      const missing = runCaptureScript([]);
+      expect(missing.status, '缺少 --after-commit 必须非零退出').toBe(1);
+      expect(missing.stderr).toContain('Pass --after-commit');
+      expect(missing.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
 
-    const malformed = runCaptureScript(['--after-commit', 'not-a-sha']);
-    expect(malformed.status, '非法 After 提交必须非零退出').toBe(1);
-    expect(malformed.stderr).toContain('40-character lowercase sha');
-    expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
-    );
-  });
+      const malformed = runCaptureScript(['--after-commit', 'not-a-sha']);
+      expect(malformed.status, '非法 After 提交必须非零退出').toBe(1);
+      expect(malformed.stderr).toContain('40-character lowercase sha');
+      expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+    },
+    CAPTURE_GUARD_TIMEOUT_MS,
+  );
 
   it('keeps both tree guards ahead of the builds and records the built tree', () => {
     // The old git HEAD label fallback must be gone.
