@@ -7,11 +7,12 @@
  * to {@link createReportHistory}, which owns the storage shape, validation,
  * content deduplication and the 30-record cap.
  *
- * The wrapper deliberately does nothing else. It never builds a card, reads
- * game state or the DOM, draws a canvas, touches the network, changes a save
- * button or alters gameplay. Missing storage, a card that fails the shared
- * contract, an unusable time and a duplicate card all stay silent, so a
- * finished game never breaks because its record could not be saved.
+ * The wrapper deliberately does nothing else for the history write. It never
+ * builds a card, reads game state or the DOM, draws a canvas, touches the
+ * network, changes a save button or alters gameplay. Missing storage, a card
+ * that fails the shared contract, an unusable time and a duplicate card all
+ * stay silent, so a finished game never breaks because its record could not be
+ * saved.
  *
  * #834 adds {@link recordDaily}, the same silent seam for the daily check-in
  * list. It forwards one round's date key and already-built card to
