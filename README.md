@@ -500,14 +500,14 @@ games/<game>/scene → 对应引擎（动态 import）
 ```bash
 npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 5036 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run test:unit    # 5041 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 63.16 KB (19.28 KB gzip)
-# All JS chunks: 433.56 KB gzip (2D game budget 480 KB)
-# CSS: 23.15 KB gzip
+# All JS chunks: 433.62 KB gzip (2D game budget 480 KB)
+# CSS: 23.16 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-BzUb48HA.js 10.35 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-DYctiknK.js 10.36 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）

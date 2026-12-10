@@ -739,6 +739,12 @@ ol {
   font-size: 0.9rem;
 }
 
+/* 成就行是每张卡的额外一行；收紧行高，保证 320x640 首屏里
+   hero 特色卡与其下两个次级入口仍完整可见（见 records-cases.ts）。 */
+.game-card-achievements {
+  line-height: 1.4;
+}
+
 .game-card-body > .game-card-played {
   display: flex;
   align-items: baseline;
