@@ -1,0 +1,94 @@
+{
+  "meta": {
+    "baselineCommit": "8a692167",
+    "preContractCommit": "e876509b",
+    "afterSource": "working tree (#968 t1 review fix)",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "viewport": "1280x800",
+    "viewportPixels": {
+      "width": 1280,
+      "height": 800
+    },
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "timezone": "UTC",
+    "clock": "2026-12-08T12:00:00Z",
+    "url": "#/achievements",
+    "captureCommand": "evidence/plan-968-fix-0/capture-route-error.mjs --phase after",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "phases": [
+      "before",
+      "pre-contract",
+      "after"
+    ]
+  },
+  "phases": {
+    "before": "8a692167 (post-#981 main)",
+    "pre-contract": "e876509b (pre-contract main)",
+    "after": "working tree (#968 t1 review fix)"
+  },
+  "shots": {
+    "before": {
+      "file": "before-achievements-1280x800.png",
+      "phase": "before",
+      "pngSha256": "89a3e05fe2edcdc7c4a83b0199910aa80a76802c2e75183c4cb3ab81dccbab4b",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "source": "8a692167 (post-#981 main)",
+      "observed": {
+        "route": "achievements",
+        "heading": "没有找到这个页面",
+        "message": "路由 #/achievements 不存在。",
+        "gameMountCount": 0,
+        "title": "没有找到这个页面 · Playground Arcade",
+        "innerHTML": "\n      <p class=\"panel-kicker\">ROUTE ERROR</p>\n      <h1>没有找到这个页面</h1>\n      <p>路由 #/achievements 不存在。</p>\n      <div class=\"route-error-actions\">\n        <a class=\"button button--primary\" href=\"#/\">返回大厅</a>\n        \n      </div>\n      <p class=\"route-error-hint\">可用入口：<a href=\"#/games/blank\">#/games/blank</a></p>\n    "
+      }
+    },
+    "pre-contract": {
+      "file": "pre-contract-achievements-1280x800.png",
+      "phase": "pre-contract",
+      "pngSha256": "2d82e63e65d6cd5722b6c9bbfa4ef6b2173edcba92f467e3d527273cc0530baa",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "source": "e876509b (pre-contract main)",
+      "observed": {
+        "route": "unknown",
+        "heading": "没有找到这个页面",
+        "message": "路由 #achievements 不存在。",
+        "gameMountCount": 0,
+        "title": "没有找到这个页面 · Playground Arcade",
+        "innerHTML": "\n      <p class=\"panel-kicker\">ROUTE ERROR</p>\n      <h1>没有找到这个页面</h1>\n      <p>路由 #achievements 不存在。</p>\n      <div class=\"route-error-actions\">\n        <a class=\"button button--primary\" href=\"#/\">返回大厅</a>\n        \n      </div>\n      <p class=\"route-error-hint\">可用入口：<a href=\"#/games/blank\">#/games/blank</a></p>\n    "
+      }
+    },
+    "after": {
+      "file": "after-achievements-1280x800.png",
+      "phase": "after",
+      "pngSha256": "2d82e63e65d6cd5722b6c9bbfa4ef6b2173edcba92f467e3d527273cc0530baa",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "source": "working tree (#968 t1 review fix)",
+      "observed": {
+        "route": "achievements",
+        "heading": "没有找到这个页面",
+        "message": "路由 #achievements 不存在。",
+        "gameMountCount": 0,
+        "title": "没有找到这个页面 · Playground Arcade",
+        "innerHTML": "\n      <p class=\"panel-kicker\">ROUTE ERROR</p>\n      <h1>没有找到这个页面</h1>\n      <p>路由 #achievements 不存在。</p>\n      <div class=\"route-error-actions\">\n        <a class=\"button button--primary\" href=\"#/\">返回大厅</a>\n        \n      </div>\n      <p class=\"route-error-hint\">可用入口：<a href=\"#/games/blank\">#/games/blank</a></p>\n    "
+      }
+    }
+  }
+}

@@ -358,10 +358,12 @@ export class App {
 
     if (route.kind === 'achievements') {
       // The achievements page and its lazy chunk are wired by #968 t3. Until
-      // then keep the same not-found page so the shell never falls through to
-      // the game branch for a route without a game id; t3 replaces this
+      // then keep the achievements Route out of the final game dispatch, which
+      // expects a game id, and render the exact not-found body this hash showed
+      // before the contract was added: `splitHash('#/achievements')` yields
+      // path `achievements`, so the body has no leading slash. t3 replaces this
       // temporary branch with the real lazy achievements page.
-      this.renderRouteError('没有找到这个页面', '路由 #/achievements 不存在。', false);
+      this.renderRouteError('没有找到这个页面', '路由 #achievements 不存在。', false);
       return;
     }
 
