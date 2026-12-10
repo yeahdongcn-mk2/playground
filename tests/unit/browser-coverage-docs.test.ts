@@ -803,7 +803,7 @@ describe('browser coverage documentation', () => {
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
     const lines = README.split('\n').filter(
-      (line) => line.includes('npm run test:unit') && line.includes('passed'),
+      (line) => line.includes('npm run test:unit') && line.includes('个用例'),
     );
     expect(lines, 'README should document one test:unit count line').toHaveLength(1);
     const line = lines[0] ?? '';
@@ -811,10 +811,11 @@ describe('browser coverage documentation', () => {
     // Only the measured total may be a number. Per-item counts such as
     // `ci-workflow 3 例` and `贪食蛇 27` drift with every new test file; the
     // Vitest report is their source of truth, not this stable summary line.
-    const documented = /npm run test:unit[^\n]*?(\d+) passed(.*)$/.exec(line);
+    // The line must state the numTotalTests 口径（含 skipped），not claim passed.
+    const documented = /npm run test:unit[^\n]*?(\d+) 个用例(.*)$/.exec(line);
     expect(
       documented?.[1],
-      'README test:unit line should keep an "N passed" total',
+      'README test:unit line should keep an "N 个用例" total',
     ).toBeDefined();
     const summary = documented?.[2] ?? '';
     expect(
