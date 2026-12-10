@@ -39,11 +39,12 @@
  *   npm run screenshots:container -- evidence/plan-905/capture.mjs \
  *     --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
  *
- * `--after-commit` must name the pinned product commit. The script no longer
- * falls back to `git rev-parse HEAD`: a missing, malformed or different value
- * fails before any tree is prepared or built. `.plan/plan-905-after-commit`
- * stays as a container convenience, but its value is still validated against
- * the same pin, so it cannot label another commit as the product version.
+ * `--after-commit <sha>` / `--after-commit=<sha>` must name the pinned product
+ * commit. The script no longer falls back to `git rev-parse HEAD`: a missing,
+ * malformed or different value fails before any tree is prepared or built.
+ * `.plan/plan-905-after-commit` stays as a container convenience, but its value
+ * is still validated against the same pin, so it cannot label another commit as
+ * the product version.
  *
  * Before either tree is built, the script hashes the exact
  * `.plan/plan-905-after` product inputs once and validates that snapshot
@@ -75,6 +76,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -173,13 +175,15 @@ const VIEWPORTS = [
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Optional explicit After product commit for container runs without git. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+/**
+ * Optional explicit After product commit for container runs without git.
+ *
+ * The shared parser accepts both `--after-commit <sha>` and
+ * `--after-commit=<sha>`, so an equals-form value reaches {@link afterCommit}
+ * instead of being silently ignored, and a missing, empty or malformed value
+ * throws a usage error before any tree is prepared or built.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
