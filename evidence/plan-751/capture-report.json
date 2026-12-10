@@ -5,6 +5,31 @@
   "beforePort": 4209,
   "baselineCommit": "24f89c1d2dbf822ccd481751f7bef0488155bcc7",
   "afterCommit": "ac96898934494a9e62acb03e1db9bff2db954fd8",
+  "provenance": {
+    "before": {
+      "commit": "24f89c1d2dbf822ccd481751f7bef0488155bcc7",
+      "productTreeSha256": "b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117"
+    },
+    "after": {
+      "commit": "ac96898934494a9e62acb03e1db9bff2db954fd8",
+      "productTreeSha256": "a27265d1fb92e14408660833f8bb13dba7ddc9c9471ce6289c34baf9ca81bcf8",
+      "fileCount": 115
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".",
+    "productTreeSha256": "a27265d1fb92e14408660833f8bb13dba7ddc9c9471ce6289c34baf9ca81bcf8",
+    "fileCount": 115
+  },
   "gameId": "minesweeper",
   "board": {
     "rows": 12,
