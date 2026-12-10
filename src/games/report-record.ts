@@ -22,7 +22,9 @@
  * calls: one finished round per {@link recordReportCard}, and only the first
  * accepted round of a date per {@link recordDaily}. The achievement write is
  * independent from the list write: each has its own try/catch, so neither can
- * prevent the other or make the game-over path throw.
+ * prevent the other or make the game-over path throw. A round is counted even
+ * when the report history rejects the card or the time, because the contract
+ * is that every settlement call first records one play.
  */
 
 import type { StorageService } from '../core/storage';
@@ -46,8 +48,10 @@ import { createReportHistory } from '../share/report-history';
  * The function never throws and returns nothing: a missing storage, a storage
  * that fails to read or write, an invalid card or an unusable time is skipped
  * without surfacing an error to the game-over path. Achievement progress is
- * advanced first and independently of the history append, so a failing
- * achievement store still leaves the report saved and vice versa.
+ * advanced first, before the card and the time are validated, so a rejected
+ * card or a non-finite `at` still counts one played round while the history
+ * stays unchanged. The two writes are independent: a failing achievement store
+ * still leaves the report saved and vice versa.
  */
 export function recordReportCard(
   card: ReportCard,

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import { recordDaily, recordReportCard } from '../../src/games/report-record';
+import { readAchievementProgress } from '../../src/share/achievements';
 import type { DailyGameId } from '../../src/share/daily';
 import {
   DAILY_RECORD_STORAGE_KEY,
@@ -99,7 +100,7 @@ describe('recordReportCard', () => {
     expect(read(store)).toEqual([{ card: card(), at: NOW }]);
   });
 
-  it('ignores a card that fails the shared report-card contract', () => {
+  it('counts the play but keeps a card that fails the shared contract out of the history', () => {
     const store = new MemoryStore();
     const storage = createStorage(store);
 
@@ -110,6 +111,7 @@ describe('recordReportCard', () => {
     );
 
     expect(read(store)).toEqual([]);
+    expect(readAchievementProgress(storage).plays.snake).toBe(1);
   });
 
   it('does not throw when the storage reads and writes fail', () => {

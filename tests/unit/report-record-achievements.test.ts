@@ -138,6 +138,17 @@ describe('recordReportCard achievement progress', () => {
     expect(readAchievements(store).plays).toEqual(zeroPlays());
   });
 
+  it('counts a play for an unusable injected time while the history stays empty', () => {
+    const store = new MemoryStore();
+    const storage = storageFor(store);
+
+    recordReportCard(card(), storage, Number.NaN);
+    recordReportCard(card(), storage, Number.POSITIVE_INFINITY);
+
+    expect(readAchievements(store).plays.snake).toBe(2);
+    expect(readHistory(store)).toEqual([]);
+  });
+
   it('counts a repeated identical card twice while the history keeps one', () => {
     const store = new MemoryStore();
     const storage = storageFor(store);
