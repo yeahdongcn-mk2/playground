@@ -870,6 +870,47 @@ describe('evidence/plan-905', () => {
     }
   });
 
+  // 验收日志里的计数是历史快照，不是会随 main 漂移的基线。旧版 README 用
+  // 「当前 main / 本分支」对照，PR #1001 之后这些数字既过期又对不上真实 CI
+  // 输出；这里把两段验收表都钉在产生它们的分支 / 提交 / run 上，并把当前计数
+  // 的唯一来源留给 CI 生成的四份计数文件。
+  it('pins the acceptance tables to their historical snapshots', () => {
+    const text = readme();
+    for (const [stale, label] of [
+      ['243 个测试文件', '过期的 #965 文件数'],
+      ['4760', '过期的 #976 对照计数'],
+      ['当前 main', '会漂移的当前 main 对照'],
+    ] as const) {
+      expect(text, `README 不能再出现${label}：${stale}`).not.toContain(stale);
+    }
+
+    const pr1001Start = text.indexOf('PR #1001 修正复跑');
+    const landingStart = text.indexOf('以下是证据在');
+    expect(pr1001Start, 'README 缺少 PR #1001 复跑段').toBeGreaterThanOrEqual(0);
+    expect(
+      landingStart,
+      'README 缺少 670c5af7 落地验收段',
+    ).toBeGreaterThan(pr1001Start);
+
+    const pr1001 = text.slice(pr1001Start, landingStart);
+    for (const marker of [
+      '历史快照',
+      '#1001',
+      'd8c25ae7',
+      '48472514253',
+      '248 个测试文件',
+      '4950 条测试',
+      '4947 passed + 3 skipped',
+    ]) {
+      expect(pr1001, `PR #1001 复跑段缺少 ${marker}`).toContain(marker);
+    }
+
+    const landing = text.slice(landingStart);
+    for (const marker of ['历史快照', '670c5af7']) {
+      expect(landing, `670c5af7 落地验收段缺少 ${marker}`).toContain(marker);
+    }
+  });
+
   it('leaves no temporary screenshot behind', () => {
     const leftovers = readdirSync(EVIDENCE_DIR).filter((file) =>
       file.endsWith('.tmp'),

@@ -154,16 +154,24 @@ After 端口（Before 自动用 +1）。宿主直接运行且某个固定目录�
 完全一致，`capture-report.json` 更新为当前 schema，新增 `provenance` 与
 `afterBuildTree` 两段（值见上）。本次重采没有改变产品构建，也没有改变任何截图字节。
 
-PR #1001 修正复跑（新增复现守卫后）：
+PR #1001 修正复跑（历史快照：绑定 PR #1001 的提交
+`d8c25ae7670f4ce6d13016092483e2c5ded31456` 与 CI run 48472514253）：
 
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
 | `git diff 1607a6b7 670c5af7 -- src index.html vite.config.ts public package-lock.json` | 0 | 输出为空：证据基线提交与 After 产品提交的构建输入一致 |
-| `npm run ci:container -- --steps typecheck,lint,test:unit,build` | 0 | typecheck / lint / build 通过；243 个测试文件，4760 条测试（4758 passed + 2 skipped），其中 `evidence-plan-905` 的 8 条守卫全部通过 |
+| `npm run ci:container -- --steps typecheck,lint,test:unit,build` | 0 | typecheck / lint / build 通过；248 个测试文件，4950 条测试（4947 passed + 3 skipped），其中 `evidence-plan-905` 的 26 条测试全部通过 |
 
-以下是证据在 `670c5af7` 基线上落地时的完整验收记录；PR #1001 的修正只新增一条守卫，
-产品代码未变，e2e / 预算 / 截图校验的结论不受影响。表中 4758 是该次运行的实测
-值，PR #1001 分支加新守卫后为 4760：
+上表的计数取自 PR #1001 head `d8c25ae7` 的 CI run 48472514253
+（`Test Files 248 passed`、`Tests 4947 passed | 3 skipped (4950)`）。它是绑定该
+PR / 提交与 run 的历史快照，不随 main 漂移；当前计数以 CI 生成的四份计数文件
+（`README.md`、`docs/framework.md`、`docs/snake-design.md` 与
+`docs/score-baseline.json` 的计数片段）为准，本节不再维护会随分支移动的对照数字。
+
+以下是证据在 `670c5af7` 基线上落地时的完整验收记录，同为绑定该基线的历史快照；
+PR #1001 的修正只新增一条守卫，产品代码未变，e2e / 预算 / 截图校验的结论不受
+影响。表中 4758 是该次运行在 `670c5af7` 上的实测值，不随 main 漂移，也不代表当前
+计数：
 
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
