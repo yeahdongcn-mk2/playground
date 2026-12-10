@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE,
@@ -74,6 +74,18 @@ const STALE_AFTER_CHECKOUT_CLAIM = 'After 构建会包含这个提交';
 const HEAD_MARKER_COMMAND =
   /git\s+rev-parse\s+HEAD\s*>\s*\S*plan-905-after-commit/;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
+
+/**
+ * Per-file timeout for the provenance guards that spawn the real capture script.
+ *
+ * Each spawn runs `capture.mjs` only as far as its guard and aborts before any
+ * Vite build or browser launch, but on a busy host (1-minute load average above
+ * 20) the non-pinned After commit case has been observed at 6709ms, overrunning
+ * vitest's 5000ms default. Raise only this file's test timeout so the spawn cost
+ * cannot surface as a spurious "Test timed out" failure.
+ */
+const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
+vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
 
 const PHASES = ['before', 'after'] as const;
 type Phase = (typeof PHASES)[number];
