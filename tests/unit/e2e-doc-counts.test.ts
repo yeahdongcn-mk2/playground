@@ -32,9 +32,9 @@ const E2E_DOC_PATHS = ['README.md', 'docs/framework.md'] as const;
  * the `playwright test --list` output.
  */
 const EXPECTED_E2E_COUNTS = {
-  total: 337,
+  total: 341,
   chromium: 179,
-  mobile: 83,
+  mobile: 87,
   mobileWebkit: 75,
 } as const;
 
