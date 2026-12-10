@@ -103,34 +103,41 @@ rename 为最终名；任何断言失败都会删除临时文件，不会覆盖�
 
 ## 复现
 
-Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
+Before 与 After 都先 `git archive` 展开成固定目录，不要在同一棵树里切分支；依赖
+复用共享缓存。容器内的 `.git` 指向挂载外，`git archive` / `git rev-parse` 在那里
+不可用，所以两棵树必须在宿主机准备好：
 
 ```sh
-mkdir -p .plan/plan-905-before
+mkdir -p .plan/plan-905-before .plan/plan-905-after
 git archive 430469a0 | tar -x -C .plan/plan-905-before
+git archive 1607a6b7 | tar -x -C .plan/plan-905-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-905/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
 ```
 
-After 的产品提交必须显式传
-`--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`：旧流程在宿主机把
-`git rev-parse HEAD` 写进 `.plan/plan-905-after-commit`；当 `git rev-parse HEAD`
-不可用（例如容器的 linked worktree `.git` 指向挂载外）时，脚本会回退读取该
-marker，于是 `capture-report.json` 的 `afterCommit` 会写成当时的证据提交而不是
-产品提交，`tests/unit/evidence-plan-905.test.ts` 随即失败。显式传参，或在 git
-不可用时把同一个产品提交 sha 写入 marker，都能让复现保持一致。宿主机上 git 可用
-时脚本总是优先用 `git rev-parse HEAD`，不会读取 marker。
+After 只构建固定的 `.plan/plan-905-after`，不会回退到当前 checkout：容器里的
+`.git` 指向挂载外，脚本无法自己补树，因此只接受预先展开的固定目录；构建前
+provenance 守卫会把该目录的产品输入与 `after-product-tree.json` 比对，树一旦漂移
+（多、少或改了文件）就在 `vite build` 前被拒绝，不会把漂移源码标成 `1607a6b7`
+采下来。`capture-report.json` 的 `captureCommand` 只是容器基础入口
+`npm run screenshots:container -- evidence/plan-905/capture.mjs`；复现时必须在同一
+行追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`。
+`.plan/plan-905-after-commit` 只是容器里的便捷 marker，它的值同样要经固定提交
+校验，不能把别的提交标成产品版本。
 
-`afterCommit` 是证据所对应的产品提交；采集脚本构建的仍是当前 checkout。本目录
+`afterCommit` 是证据所对应的产品提交；重采生成的 `capture-report.json` 中，
+`afterBuildTree.root` 记录真正构建的树（`.plan/plan-905-after`），
+`provenance.after.productTreeSha256` 固定为
+`d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d`。本目录
 已提交的 4 张 PNG 来自 `1607a6b7` 的构建；合并后的 main 含 `2d69e43f`，它不改
-入口外观。如果将来的产品提交改变了入口外观，必须重新采集并同步更新本目录与守卫
-常量，而不是只改报告里的 commit。
+入口外观，也不会进入 After 构建。如果将来的产品提交改变了入口外观，必须重新采集
+并同步更新本目录与守卫常量，而不是只改报告里的 commit。
 
-采集脚本在容器内分别构建 Before 与 After 的 `dist/`，用 `vite preview` 先后托管
-4331（Before）与 4330（After），再抓取 2 个视口。`PREVIEW_PORT` 可覆盖 After
-端口（Before 自动用 +1）。宿主直接运行且基线目录缺失时，脚本会尝试自己执行
-`git archive 430469a0` 展开；容器内 `.git` 指向挂载外，因此容器运行前仍需先完成
-上面的 `git archive` 步骤。
+采集脚本在容器内分别构建 Before 与 After 固定目录的 `dist/`，用 `vite preview`
+先后托管 4331（Before）与 4330（After），再抓取 2 个视口。`PREVIEW_PORT` 可覆盖
+After 端口（Before 自动用 +1）。宿主直接运行且某个固定目录缺失时，脚本会尝试用
+`git archive` 自己展开对应提交；容器内 `.git` 指向挂载外，因此容器运行前仍需先
+完成上面的两条 `git archive` 步骤。
 
 ## 实测验收记录（2026-12-10）
 
@@ -139,8 +146,9 @@ marker，于是 `capture-report.json` 的 `afterCommit` 会写成当时的证据
 产品构建输入：`src/`、`index.html`、`vite.config.ts`、`public/`、
 `package-lock.json` 与 `1607a6b7` 完全一致，因此复用这份采集，没有重采。main
 随后合入的 `2d69e43f` 的构建输入只改 `src/app/records-page.ts` 的导入失败分支
-（`keyCount` 校验），不改导出 / 导入入口与列表外观；在合并后的 main 上按「复现」
-重采时，After 构建会包含这个提交，报告仍通过 `--after-commit` 固定为 `1607a6b7`。
+（`keyCount` 校验），不改导出 / 导入入口与列表外观；按「复现」重采时 After 只构建
+固定的 `.plan/plan-905-after` 目录，树一旦漂移会在 `vite build` 前被 provenance
+守卫拒绝。
 
 本次修正复跑（新增复现守卫后）：
 
