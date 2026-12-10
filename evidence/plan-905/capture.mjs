@@ -45,13 +45,13 @@
  * stays as a container convenience, but its value is still validated against
  * the same pin, so it cannot label another commit as the product version.
  *
- * Before either tree is built, `assertProductTree` hashes the exact
- * `.plan/plan-905-after` product inputs against the pinned manifest and fails
- * with every added / removed / modified path when it drifts, so a drifted tree
- * is never captured. The script also expands a missing archive with
- * `git archive` when git can see this checkout (host runs); inside the
- * container the `.git` file points outside the mount, so the caller's archive
- * steps are required there.
+ * Before either tree is built, the script hashes the exact
+ * `.plan/plan-905-after` product inputs once and validates that snapshot
+ * (`assertProductTreeSnapshot`) against the pinned manifest, failing with every
+ * added / removed / modified path when it drifts, so a drifted tree is never
+ * captured. The script also expands a missing archive with `git archive` when
+ * git can see this checkout (host runs); inside the container the `.git` file
+ * points outside the mount, so the caller's archive steps are required there.
  *
  * A failing assertion removes every temporary file and never renames anything
  * over the committed evidence; the PNGs and the report are published only
@@ -97,7 +97,7 @@ import {
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE_SHA256,
   PRODUCT_TREE_ROOTS,
-  assertProductTree,
+  assertProductTreeSnapshot,
   assertRecordedAfterCommit,
   computeProductTreeDigest,
 } from './provenance.mjs';
@@ -279,8 +279,8 @@ function prepareBeforeRoot(beforeRoot) {
  *
  * The merged main checkout has drifted, so building `REPO_ROOT` would record a
  * different tree under the pinned commit. The caller prepares
- * `git archive 1607a6b7`; `assertProductTree` below proves the prepared tree is
- * exactly the pinned manifest before Vite runs.
+ * `git archive 1607a6b7`; `assertProductTreeSnapshot` below proves the prepared
+ * tree is exactly the pinned manifest before Vite runs.
  */
 function prepareAfterRoot(afterRoot) {
   if (!existsSync(join(afterRoot, 'package.json'))) {
@@ -850,12 +850,11 @@ const afterRoot = resolve(
 // any Vite build starts. A drifted checkout must fail here, listing every
 // added / removed / modified path, instead of being captured under 1607a6b7.
 prepareAfterRoot(afterRoot);
-// Snapshot the actual tree for the report, then let the pinned guard prove the
-// snapshot is exactly 1607a6b7's product tree. Computing first means the
-// reported digest/count describe real files even though a passing guard makes
-// them equal the pinned manifest.
+// Hash the tree once and let the pinned guard validate that same snapshot, so
+// the report's digest/count describe exactly the bytes the guard approved
+// rather than a second read that could observe a changed tree.
 const afterTree = computeProductTreeDigest(afterRoot);
-const afterTreeSha256 = assertProductTree(afterRoot);
+const afterTreeSha256 = assertProductTreeSnapshot(afterRoot, afterTree);
 const afterTreeFileCount = Object.keys(afterTree.files).length;
 const afterRootLabel = displayRoot(afterRoot);
 
