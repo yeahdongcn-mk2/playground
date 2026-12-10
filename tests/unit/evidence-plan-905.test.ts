@@ -31,6 +31,7 @@ import {
   digestProductTreeFiles,
 } from '../../evidence/plan-905/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 
 /**
  * Structure and provenance guards for the #905 work-item-0 Before / After
@@ -1131,12 +1132,101 @@ describe('evidence/plan-905/capture provenance', () => {
       'assertRecordedAfterCommit(marker)',
     );
 
+    // 本地 flagValue 只认空格形式，等号形式会被静默忽略（Issue #997）；脚本
+    // 必须改用公共解析器，并且只在参数缺失（null）时才回退到 marker。
+    expect(source, '不能定义本地 flagValue').not.toMatch(
+      /function\s+flagValue\b/,
+    );
+    expect(source, '不能再用 ARGS.indexOf 读 flag').not.toContain(
+      'ARGS.indexOf',
+    );
+    expect(source, '必须 import 公共 flag 解析器').toContain(
+      "import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs'",
+    );
+    expect(source, '必须从 ARGS 解析 --after-commit').toContain(
+      'parseCommitFlagValue(ARGS)',
+    );
+
     // 报告必须同时保留产品提交与真正构建的树，二者可区分。
     expect(source).toContain('afterBuildTree: {');
     expect(source).toContain('root: afterRootLabel');
     expect(source).toContain('productTreeSha256: afterTreeSha256');
     expect(source).toContain('fileCount: afterTreeFileCount');
     expect(source).toContain('afterCommit: AFTER_COMMIT');
+  });
+});
+
+/**
+ * Flag-contract guards for the capture script: `--after-commit` is parsed by
+ * the shared helper, so the equals form and the space form behave identically
+ * and invalid invocations fail before any archive preparation or Vite build.
+ * `--print-capture-targets` exits before a build, which keeps the valid-input
+ * cases fast and Docker-free; the invalid cases fail even earlier, while the
+ * command line is parsed.
+ */
+describe('evidence/plan-905/capture --after-commit parsing', () => {
+  it('accepts the equals and space forms of the pinned After commit identically', () => {
+    expect(parseCommitFlagValue(['--after-commit', AFTER_COMMIT])).toBe(
+      AFTER_COMMIT,
+    );
+    expect(parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`])).toBe(
+      AFTER_COMMIT,
+    );
+    expect(
+      assertRecordedAfterCommit(
+        parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`]),
+      ),
+    ).toBe(AFTER_COMMIT);
+
+    const space = runCaptureScript([
+      '--print-capture-targets',
+      '--after-commit',
+      AFTER_COMMIT,
+    ]);
+    const equals = runCaptureScript([
+      '--print-capture-targets',
+      `--after-commit=${AFTER_COMMIT}`,
+    ]);
+    expect(space.status, space.stderr).toBe(0);
+    expect(equals.status, equals.stderr).toBe(0);
+    expect(equals.stdout, '等号形式与空格形式必须解析一致').toBe(space.stdout);
+  });
+
+  it('routes an equals-form non-pinned commit through the pinned guard', () => {
+    const result = runCaptureScript([`--after-commit=${'f'.repeat(40)}`]);
+    expect(result.status, '非固定 After 提交必须非零退出').toBe(1);
+    expect(result.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(result.stderr).toContain(AFTER_COMMIT);
+    // 旧 flagValue 会忽略等号形式并落到 "Pass --after-commit" 回退。
+    expect(result.stderr).not.toContain('Pass --after-commit');
+    expect(result.stdout, '失败必须发生在构建开始前').not.toContain('building');
+  });
+
+  it('rejects malformed, empty and valueless --after-commit before any build', () => {
+    for (const { argv, stderr } of [
+      { argv: ['--after-commit=not-a-sha'], stderr: '40-character lowercase sha' },
+      { argv: ['--after-commit='], stderr: 'must not be empty' },
+      { argv: ['--after-commit'], stderr: 'needs a value' },
+    ] as const) {
+      const result = runCaptureScript(argv);
+      expect(result.status, argv.join(' ')).toBe(1);
+      expect(result.stderr, argv.join(' ')).toContain(stderr);
+      expect(result.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+    }
+  });
+
+  it('still prints the capture-target declaration', () => {
+    const result = runCaptureScript(['--print-capture-targets']);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual({
+      script: 'evidence/plan-905/capture.mjs',
+      targets: ['desktop'],
+      previewPort: 4330,
+    });
   });
 });
 
