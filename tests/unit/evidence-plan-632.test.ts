@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 import {
   AFTER_PRODUCT_COMMIT,
@@ -40,6 +40,19 @@ const EVIDENCE_ROOT = join(ROOT, 'evidence');
 const SCREENSHOTS_DIR = join(ROOT, 'docs', 'screenshots');
 const SCREENSHOTS_README = join(SCREENSHOTS_DIR, 'README.md');
 const INDEX_HEADING = '## #633–#636 战报保存 Before/After 来源';
+
+/**
+ * Timeout for this file's provenance guards that spawn the real capture script.
+ *
+ * Each spawn starts Node and imports the capture script's dependencies; under a
+ * busy host (1-minute load average above 20) the spawns take several seconds and
+ * exceed vitest's 5000ms default. The 20s budget only relaxes how long the test
+ * waits: every assertion still runs, so a genuinely hung spawn still fails
+ * instead of being hidden. The per-file `vi.setConfig` follows the convention
+ * already used by capture-targets.test.ts and run-container-capture.test.ts.
+ */
+const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
+vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
 
 interface EvidenceSpec {
   /** Directory named under `evidence/`. */
