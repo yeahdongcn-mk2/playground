@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -25,6 +26,7 @@ import {
   computeProductTreeDigest,
 } from '../../evidence/plan-814/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 import { decodeChallengeLink } from '../../src/share/challenge-link';
 
@@ -229,6 +231,30 @@ function readText(path: string): string {
 
 function sha256(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+/**
+ * Run the capture script's argument validation in a child process.
+ *
+ * Every case only exercises paths that abort before `prepareBeforeRoot`
+ * touches the Before tree or starts any Vite build, so no browser or tree is
+ * needed.
+ */
+function runCaptureScript(
+  args: readonly string[],
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
 }
 
 /** Minimal synthetic product tree for the digest tests. */
@@ -539,6 +565,69 @@ describe('evidence/plan-814', () => {
       'node evidence/plan-814/provenance.mjs',
     );
   });
+
+  it(
+    'accepts both --after-commit forms and rejects bad equals values before the build',
+    () => {
+      // The space and equals spellings resolve to the same value, and the
+      // pinned commit guard accepts it.
+      expect(parseCommitFlagValue(['--after-commit', AFTER_COMMIT])).toBe(
+        AFTER_COMMIT,
+      );
+      expect(parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`])).toBe(
+        AFTER_COMMIT,
+      );
+      expect(
+        assertRecordedAfterCommit(
+          parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`]),
+        ),
+      ).toBe(AFTER_COMMIT);
+
+      // The script must route ARGS through the shared parser; a local
+      // `flagValue` would silently ignore the equals form again.
+      expect(script).toContain('parseCommitFlagValue(ARGS)');
+      expect(script).not.toContain('function flagValue');
+
+      const malformed = runCaptureScript(['--after-commit=not-a-sha']);
+      expect(malformed.status, '非法等号值必须非零退出').toBe(1);
+      expect(malformed.stderr).toContain('40-character lowercase sha');
+      expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+
+      const empty = runCaptureScript(['--after-commit=']);
+      expect(empty.status, '空等号值必须非零退出').toBe(1);
+      expect(empty.stderr).toContain('must not be empty');
+      expect(empty.stdout, '失败必须发生在构建开始前').not.toContain('building');
+
+      const missingValue = runCaptureScript(['--after-commit']);
+      expect(missingValue.status, '只给 --after-commit 必须非零退出').toBe(1);
+      expect(missingValue.stderr).toContain('needs a value');
+      expect(missingValue.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+
+      // A valid-shape equals value must actually reach the pinned commit
+      // guard: the old `flagValue` would ignore it and report the missing
+      // flag instead of the commit mismatch. This aborts before the product
+      // codec / Before tree are loaded, so the guard test stays fast.
+      const nonPinnedEquals = runCaptureScript([
+        `--after-commit=${'f'.repeat(40)}`,
+      ]);
+      expect(
+        nonPinnedEquals.status,
+        '等号形式的非固定 After 提交必须非零退出',
+      ).toBe(1);
+      expect(nonPinnedEquals.stderr).toContain(
+        'does not match the recorded product commit',
+      );
+      expect(nonPinnedEquals.stderr).not.toContain('Pass --after-commit');
+      expect(nonPinnedEquals.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+    },
+    30_000,
+  );
 
   it('computes a deterministic product-tree digest that ignores test sources', () => {
     const root = mkdtempSync(join(tmpdir(), 'plan-814-provenance-'));

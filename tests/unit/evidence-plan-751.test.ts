@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 import { decodeChallengeLink } from '../../src/share/challenge-link';
 import {
@@ -968,6 +969,32 @@ describe('evidence/plan-751 provenance', () => {
     );
   });
 
+  it('reads the After commit in either value form', () => {
+    expect(parseCommitFlagValue(['--after-commit', AFTER_COMMIT])).toBe(
+      AFTER_COMMIT,
+    );
+    expect(parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`])).toBe(
+      AFTER_COMMIT,
+    );
+    expect(
+      assertRecordedAfterCommit(
+        parseCommitFlagValue([`--after-commit=${AFTER_COMMIT}`]),
+      ),
+    ).toBe(AFTER_COMMIT);
+    expect(() => parseCommitFlagValue(['--after-commit='])).toThrow(
+      /must not be empty/,
+    );
+    expect(() => parseCommitFlagValue(['--after-commit'])).toThrow(
+      /needs a value/,
+    );
+    // A following `--print-capture-targets` is an option, never the value.
+    expect(() =>
+      parseCommitFlagValue(['--after-commit', '--print-capture-targets']),
+    ).toThrow(/followed by the option/);
+    // The declaration request alone must not look like a commit value.
+    expect(parseCommitFlagValue(['--print-capture-targets'])).toBeNull();
+  });
+
   it('lists modified, added and removed product files when the tree drifts', () => {
     withFixture((root, expected) => {
       expect(assertProductTree(root, expected)).toBe(expected.sha256);
@@ -1091,6 +1118,60 @@ describe('evidence/plan-751 provenance', () => {
       expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
         'building',
       );
+
+      const nonPinnedEquals = runCaptureScript([
+        `--after-commit=${'f'.repeat(40)}`,
+      ]);
+      expect(
+        nonPinnedEquals.status,
+        '等号形式的非固定 After 提交必须非零退出',
+      ).toBe(1);
+      expect(nonPinnedEquals.stderr).toContain(
+        'does not match the recorded product commit',
+      );
+      expect(nonPinnedEquals.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+
+      const malformedEquals = runCaptureScript(['--after-commit=not-a-sha']);
+      expect(malformedEquals.status, '非法等号值必须非零退出').toBe(1);
+      expect(malformedEquals.stderr).toContain('40-character lowercase sha');
+      expect(malformedEquals.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+
+      const emptyEquals = runCaptureScript(['--after-commit=']);
+      expect(emptyEquals.status, '空等号值必须非零退出').toBe(1);
+      expect(emptyEquals.stderr).toContain('must not be empty');
+      expect(emptyEquals.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+
+      const bareFlag = runCaptureScript(['--after-commit']);
+      expect(bareFlag.status, '只给 --after-commit 必须非零退出').toBe(1);
+      expect(bareFlag.stderr).toContain('needs a value');
+      expect(bareFlag.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+
+      // `--print-capture-targets` must never be consumed as the value.
+      const swallowedPrintFlag = runCaptureScript([
+        '--after-commit',
+        '--print-capture-targets',
+      ]);
+      expect(
+        swallowedPrintFlag.status,
+        '不能把 --print-capture-targets 当成值',
+      ).toBe(1);
+      expect(swallowedPrintFlag.stderr).toContain('followed by the option');
+      expect(
+        swallowedPrintFlag.stdout,
+        '失败时不能打印目标声明',
+      ).not.toContain('"script"');
+      expect(
+        swallowedPrintFlag.stdout,
+        '失败必须发生在构建开始前',
+      ).not.toContain('building');
     },
     CAPTURE_GUARD_TIMEOUT_MS,
   );
@@ -1099,6 +1180,13 @@ describe('evidence/plan-751 provenance', () => {
     // The old git HEAD label fallback must be gone.
     expect(script, '不能再用 git HEAD 作为 After 标签').not.toMatch(
       /execFileSync\(\s*'git',\s*\['rev-parse'/,
+    );
+    // ARGS must go through the shared parser so the equals form is not ignored.
+    expect(script, '必须使用共享解析器读取 --after-commit').toContain(
+      'parseCommitFlagValue(ARGS)',
+    );
+    expect(script, '不能再保留本地 flagValue').not.toContain(
+      'function flagValue',
     );
     const commitGuard = script.indexOf(
       'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
