@@ -1,5 +1,11 @@
 import { escapeHtml } from '../core/dom';
 import type { GameModule } from '../core/game';
+import {
+  ACHIEVEMENT_CATALOG,
+  evaluateAchievements,
+  type AchievementGameId,
+  type AchievementProgress,
+} from '../share/achievements';
 import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
 import { dailyHref, gameHref, onlineRoomHref, recordsHref } from './router';
@@ -42,13 +48,63 @@ const FEATURES = [
 /** The featured game promoted from the grid into the hero visual. */
 const FEATURE_GAME_ID = 'zhen-sha';
 
+/** One tracked game's unlocked badge count and the size of its badge pair. */
+interface GameAchievementSummary {
+  readonly unlocked: number;
+  readonly total: number;
+}
+
+/**
+ * Group the catalogue's per-game badges by game and count how many of each
+ * pair `evaluateAchievements` reports as unlocked.
+ *
+ * The catalogue is evaluated once per render, so the six cards share one read
+ * of the progress object instead of evaluating it per card. A game without
+ * catalogue badges (the blank canvas) is absent from the map and keeps the old
+ * card body. A missing progress argument is the empty progress: the shell
+ * always passes the stored value, while the legacy two- and three-argument
+ * calls still get a complete card with zero unlocked badges.
+ */
+function summarizeGameAchievements(
+  progress: AchievementProgress | undefined,
+): ReadonlyMap<string, GameAchievementSummary> {
+  const unlockedById = new Map<string, boolean>();
+  if (progress !== undefined) {
+    for (const evaluation of evaluateAchievements(progress)) {
+      unlockedById.set(evaluation.id, evaluation.unlocked);
+    }
+  }
+
+  const unlocked = new Map<AchievementGameId, number>();
+  const totals = new Map<AchievementGameId, number>();
+  for (const definition of ACHIEVEMENT_CATALOG) {
+    if (definition.gameId === null) {
+      continue;
+    }
+    totals.set(definition.gameId, (totals.get(definition.gameId) ?? 0) + 1);
+    if (unlockedById.get(definition.id) === true) {
+      unlocked.set(definition.gameId, (unlocked.get(definition.gameId) ?? 0) + 1);
+    }
+  }
+
+  const summary = new Map<string, GameAchievementSummary>();
+  for (const [gameId, total] of totals) {
+    summary.set(gameId, { unlocked: unlocked.get(gameId) ?? 0, total });
+  }
+  return summary;
+}
+
 export function renderHub(
   games: readonly GameModule[],
   playHistory: PlayHistoryReader,
   now = Date.now(),
+  progress?: AchievementProgress,
 ): string {
   const featureGame = games.find((game) => game.meta.id === FEATURE_GAME_ID);
   const gridGames = games.filter((game) => game.meta.id !== FEATURE_GAME_ID);
+  // Evaluate the whole catalogue once for this render and hand the grouped
+  // counts to both card renderers.
+  const achievements = summarizeGameAchievements(progress);
   return `
     <section class="hub">
       <section class="hero" aria-labelledby="hero-title">
@@ -84,7 +140,7 @@ export function renderHub(
           ${
             featureGame === undefined
               ? ''
-              : renderFeaturedCard(featureGame, playHistory, now)
+              : renderFeaturedCard(featureGame, playHistory, now, achievements)
           }
           ${renderSecondaryEntries(games, now)}
         </div>
@@ -99,7 +155,9 @@ export function renderHub(
           <p>每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。</p>
         </div>
         <div class="game-grid">
-          ${gridGames.map((game) => renderGameCard(game, playHistory, now)).join('')}
+          ${gridGames
+            .map((game) => renderGameCard(game, playHistory, now, achievements))
+            .join('')}
           <article class="game-card game-card--placeholder" aria-label="更多游戏即将加入">
             <div class="game-card-art game-card-art--placeholder" aria-hidden="true">
               <span class="placeholder-grid"></span>
@@ -166,7 +224,12 @@ npm run build</code></pre>
   `;
 }
 
-function renderGameCard(game: GameModule, playHistory: PlayHistoryReader, now: number): string {
+function renderGameCard(
+  game: GameModule,
+  playHistory: PlayHistoryReader,
+  now: number,
+  achievements: ReadonlyMap<string, GameAchievementSummary>,
+): string {
   const meta = game.meta;
   const art = cardArtFor(meta.id);
   return `
@@ -177,7 +240,7 @@ function renderGameCard(game: GameModule, playHistory: PlayHistoryReader, now: n
         <span class="game-card-engine">${escapeHtml(engineLabel(meta.engine))}</span>
         ${renderCardArt(art)}
       </div>
-      ${renderCardBody(meta, playHistory, now)}
+      ${renderCardBody(meta, playHistory, now, achievements)}
     </a>
   `;
 }
@@ -192,6 +255,7 @@ function renderFeaturedCard(
   game: GameModule,
   playHistory: PlayHistoryReader,
   now: number,
+  achievements: ReadonlyMap<string, GameAchievementSummary>,
 ): string {
   const meta = game.meta;
   const art = cardArtFor(meta.id);
@@ -203,7 +267,7 @@ function renderFeaturedCard(
               <span class="game-card-engine">${escapeHtml(engineLabel(meta.engine))}</span>
               ${renderCardArt(art)}
             </div>
-            ${renderCardBody(meta, playHistory, now)}
+            ${renderCardBody(meta, playHistory, now, achievements)}
           </a>
   `;
 }
@@ -270,14 +334,33 @@ function renderCardBody(
   meta: GameModule['meta'],
   playHistory: PlayHistoryReader,
   now: number,
+  achievements: ReadonlyMap<string, GameAchievementSummary>,
 ): string {
   return `<div class="game-card-body">
         <p class="game-card-genre">${escapeHtml(meta.genre)} · ${escapeHtml(meta.controls.join(' · '))}</p>
         <h3>${escapeHtml(meta.title)} <span>${escapeHtml(meta.englishTitle)}</span></h3>
         <p>${escapeHtml(meta.description)}</p>
+        ${renderAchievementLine(meta.id, achievements)}
         ${renderLastPlayed(meta.id, playHistory.lastPlayed(meta.id), now)}
         <p class="game-card-cta">打开 <span aria-hidden="true">→</span></p>
       </div>`;
+}
+
+/**
+ * One line of the card body showing how many of the game's two badges are
+ * unlocked. Games outside the achievement catalogue (the blank canvas) have no
+ * badges and keep the old body, so the placeholder card never shows a count.
+ */
+function renderAchievementLine(
+  gameId: string,
+  achievements: ReadonlyMap<string, GameAchievementSummary>,
+): string {
+  const summary = achievements.get(gameId);
+  if (summary === undefined) {
+    return '';
+  }
+  return `
+        <p class="game-card-achievements" data-testid="game-card-achievements-${escapeHtml(gameId)}">成就 ${summary.unlocked}/${summary.total}</p>`;
 }
 
 function renderLastPlayed(gameId: string, lastPlayed: number | null, now: number): string {

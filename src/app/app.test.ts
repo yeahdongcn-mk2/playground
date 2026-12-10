@@ -890,6 +890,47 @@ describe('App hub route', () => {
       vi.useRealTimers();
     }
   });
+
+  it('reads the achievement progress once and renders it on the lobby cards', async () => {
+    seedAchievementProgress();
+    // Spy after seeding so only the home render's calls are observed. The
+    // constructor's `settings.sound` read is filtered out by key below.
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { root } = await startAt('#/');
+
+    expect(root.dataset.route).toBe('home');
+    // One read of the namespaced key: the hub evaluates the whole catalogue
+    // from this value, so a per-card read would show up as more calls here.
+    const progressReads = getItem.mock.calls.filter(
+      ([key]) => key === ACHIEVEMENT_PROGRESS_KEY,
+    );
+    expect(progressReads).toHaveLength(1);
+
+    const line = (id: string) =>
+      root.querySelector<HTMLElement>(
+        `#view [data-testid="game-card-achievements-${id}"]`,
+      );
+    // Seed: snake 1, tetris 10, the other four games 0.
+    expect(line('snake')?.textContent).toBe('成就 1/2');
+    expect(line('tetris')?.textContent).toBe('成就 2/2');
+    expect(line('2048')?.textContent).toBe('成就 0/2');
+    expect(line('breakout')?.textContent).toBe('成就 0/2');
+    expect(line('minesweeper')?.textContent).toBe('成就 0/2');
+    expect(line('zhen-sha')?.textContent).toBe('成就 0/2');
+    // The blank canvas is a placeholder entry with no achievement pair.
+    expect(line('blank')).toBeNull();
+
+    // Rendering the hub is read-only: no playground:v1: key is written.
+    const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
+      ([key]) => String(key),
+    );
+    expect(
+      touchedKeys.filter((key) => key.startsWith('playground:v1:')),
+    ).toEqual([]);
+  });
 });
 
 describe('App challenge game route', () => {
