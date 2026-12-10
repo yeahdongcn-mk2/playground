@@ -7,6 +7,7 @@ export type Route =
   | { readonly kind: 'home' }
   | { readonly kind: 'records' }
   | { readonly kind: 'daily' }
+  | { readonly kind: 'achievements' }
   | { readonly kind: 'game'; readonly id: string }
   | { readonly kind: 'online'; readonly roomId: string | null }
   | { readonly kind: 'unknown'; readonly path: string };
@@ -29,6 +30,9 @@ const RECORDS_HREF = '#/records';
 
 /** Canonical daily-page entry; the hub and the shell share this spelling. */
 const DAILY_HREF = '#/daily';
+
+/** Canonical achievements-page entry; the hub and the shell share this spelling. */
+const ACHIEVEMENTS_HREF = '#/achievements';
 
 /** Canonical online Minesweeper entry; mirrors the online client contract. */
 const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
@@ -67,6 +71,10 @@ function splitHash(hash: string): { path: string; query: string } {
  * check-in page. Only that exact segment is recognized; lookalikes such as
  * `#/dailyx` or `#/daily/extra` stay unknown.
  *
+ * `#/achievements` (also `#achievements`, with a trailing slash or a query) is
+ * the achievements page. Only that exact segment is recognized; lookalikes
+ * such as `#/achievement` or `#/achievements/extra` stay unknown.
+ *
  * `#/online/minesweeper` is the online room entry. Its optional `room` query
  * is decoded into `roomId` (an empty value means the create/join screen);
  * every other `#/online/*` path stays unknown so the online client keeps
@@ -88,6 +96,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === 'daily') {
     return { kind: 'daily' };
+  }
+  if (path === 'achievements') {
+    return { kind: 'achievements' };
   }
   const match = /^games\/([^/]+)$/.exec(path);
   if (match?.[1] && GAME_ID_SEGMENT.test(match[1])) {
@@ -159,4 +170,14 @@ export function recordsHref(): string {
  */
 export function dailyHref(): string {
   return DAILY_HREF;
+}
+
+/**
+ * Build the achievements-page href for shell links.
+ *
+ * The hub entry and the shell route share this one spelling so a rename cannot
+ * leave one side pointing at an unknown route.
+ */
+export function achievementsHref(): string {
+  return ACHIEVEMENTS_HREF;
 }
