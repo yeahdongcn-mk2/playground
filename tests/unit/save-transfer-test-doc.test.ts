@@ -10,9 +10,12 @@ import { describe, expect, it } from 'vitest';
  * this test never judges the recorded answers: it only checks that the
  * template keeps exactly three participant sections, every required field in
  * the documented order, a link to `#/records`, and no prefilled device,
- * result or conclusion values. Any future filled-in copy belongs elsewhere or
- * must relax this guard deliberately; deleting a section or field, or leaving
- * an answer in the template, fails with the offending section and field.
+ * result or conclusion values. It also checks that the 填写规则 section never
+ * tells people to write a 「保留」/「修改」 conclusion the template has no field
+ * for. Any future filled-in copy belongs elsewhere or must relax this guard
+ * deliberately; deleting a section or field, leaving an answer in the
+ * template, or re-adding a dangling conclusion reference fails with the
+ * offending section and field.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -41,6 +44,18 @@ const ANY_HEADING = /^#{1,2}\s+/u;
 /** The only accepted placeholder spelling: `（待填写）` or `（待填写：说明）`. */
 const PLACEHOLDER_PATTERN = /^（待填写(?:：.*)?）$/u;
 
+const RULES_HEADING = /^##\s+填写规则\s*$/u;
+const CONCLUSION_LABEL = '结论';
+
+/**
+ * A conclusion reference in the 填写规则 section: the quoted 「保留」/「修改」
+ * options the old rule 5 pointed at, or the same alternatives written as
+ * `保留 / 修改`. The bare verb in rule 4 (`字段值先保留 …`) keeps the
+ * placeholder and is deliberately not treated as a conclusion reference.
+ */
+const CONCLUSION_REFERENCE_PATTERN =
+  /「(?:保留|修改)」|保留\s*[/／或、]\s*修改|修改\s*[/／或、]\s*保留/u;
+
 interface ParsedSection {
   /** 1-based section ordinal as it appears in the heading, or 0 when unnumbered. */
   readonly number: number;
@@ -60,6 +75,13 @@ interface PendingSection {
   readonly number: number;
   readonly line: number;
   readonly fields: { readonly label: string; readonly value: string }[];
+}
+
+interface ParsedRules {
+  /** 1-based line number of the `## 填写规则` heading, for failure messages. */
+  readonly line: number;
+  /** The section body with line breaks kept, for phrase checks. */
+  readonly text: string;
 }
 
 /** Header labels are compared ignoring surrounding and internal spaces. */
@@ -147,6 +169,48 @@ function sameNumbers(actual: readonly number[], expected: readonly number[]): bo
   );
 }
 
+/** Read the `## 填写规则` body up to the next level-1/2 heading. */
+function parseRulesSection(text: string): ParsedRules | null {
+  const lines = text.split(/\r?\n/u);
+  const start = lines.findIndex((line) => RULES_HEADING.test(line.trim()));
+  if (start === -1) return null;
+
+  const body: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = (lines[index] ?? '').trim();
+    if (ANY_HEADING.test(line)) break;
+    body.push(line);
+  }
+  return { line: start + 1, text: body.join('\n') };
+}
+
+/**
+ * Reject a 填写规则 that tells people to write a conclusion the template has no
+ * field for: the old rule 5 said not to write 「保留」 or 「修改」 while the
+ * nine participant fields contained no 结论 field to put either answer in.
+ */
+function conclusionReferenceProblems(text: string): string[] {
+  const rules = parseRulesSection(text);
+  if (rules === null) {
+    return ['模板缺少「填写规则」小节'];
+  }
+  const reference = CONCLUSION_REFERENCE_PATTERN.exec(rules.text);
+  if (reference === null) return [];
+
+  const hasConclusionField = parseDocument(text).sections.some((section) =>
+    section.fields.some((field) =>
+      normalizeLabel(field.label).includes(CONCLUSION_LABEL),
+    ),
+  );
+  if (hasConclusionField) return [];
+
+  return [
+    `「填写规则」小节（第 ${rules.line} 行）引用了「${reference[0]}」，` +
+      `但「参与者」小节没有带「${CONCLUSION_LABEL}」的字段；` +
+      '请删除该结论引用，或新增「结论」字段并同步本守卫的字段清单',
+  ];
+}
+
 /** Check every section keeps each required field exactly once, in order. */
 function fieldProblems(section: ParsedSection): string[] {
   const problems: string[] = [];
@@ -215,6 +279,7 @@ function checkDocument(text: string): string[] {
       problems.push(...prefilledProblems(section));
     }
   }
+  problems.push(...conclusionReferenceProblems(text));
   return problems;
 }
 
@@ -321,6 +386,11 @@ describe('docs/save-transfer-test.md 结构守卫', () => {
     }
   });
 
+  it('完整结构成立且填写规则不引用模板中不存在的结论字段', () => {
+    expect(checkDocument(DOC_TEXT)).toEqual([]);
+    expect(parseRulesSection(DOC_TEXT)).not.toBeNull();
+  });
+
   it('删除任一参与者小节时失败并指出实际数量', () => {
     for (let sectionIndex = 0; sectionIndex < PARTICIPANT_COUNT; sectionIndex += 1) {
       const problems = checkDocument(withoutSection(DOC_TEXT, sectionIndex));
@@ -363,5 +433,20 @@ describe('docs/save-transfer-test.md 结构守卫', () => {
   it('缺少 #/records 链接时失败', () => {
     const problems = checkDocument(DOC_TEXT.split(RECORDS_LINK).join('#/record'));
     expect(problems.join('\n')).toContain('模板缺少 `#/records` 链接');
+  });
+
+  it('旧的第 5 条写回文本时守卫失败', () => {
+    const currentRule = '5. 模板本身不预填任何结论。';
+    const oldRule =
+      '5. 模板本身不预填任何结论；3 条记录填完前不要写「保留」或「修改」。';
+
+    expect(DOC_TEXT).toContain(currentRule);
+    const mutated = DOC_TEXT.replace(currentRule, oldRule);
+    expect(mutated).toContain(oldRule);
+    expect(mutated).not.toBe(DOC_TEXT);
+
+    const problems = checkDocument(mutated).join('\n');
+    expect(problems).toContain('没有带「结论」的字段');
+    expect(problems).toContain('「保留」');
   });
 });
