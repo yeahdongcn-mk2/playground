@@ -2,13 +2,17 @@
 
 本目录保存 `#/achievements` 外壳接线的 Before / After 真机截图，供 PR 描述引用。
 
-- **Before（改动前基线）**：`e876509b`（#968 t1 路由契约与 t2 页面模块合并前的 main）。
-  `#/achievements` 没有对应 Route，走通用 unknown 分支，正文是
-  `路由 #achievements 不存在。`。
-- **After（本任务产品 head）**：`11647b1512c903a6d85091aabc0b2a78a0a013ce`
-  （分支 `agent/plan-968-t0` 的实现提交）。外壳用与 `#/records` / `#/daily`
-  相同的懒加载分派挂载成就墙，空进度下摘要为 `已解锁 0 / 18`，18 枚徽章全部
-  可见。证据目录本身的提交只新增 `evidence/plan-968-wire-0/`，不再改产品源码。
+- **Before（Issue #968 口径的改动前基线）**：`e876509b`，即 #968 t1 路由契约与
+  t2 页面模块合并前的 main。此时 `#/achievements` 没有对应 Route，走通用 unknown
+  分支（`data-route="unknown"`），正文是 `路由 #achievements 不存在。`。
+- **本任务直接改的上一提交**：`51066f35`（t1/t2 已合并）。它把
+  `#/achievements` 渲染成 t1 的占位 404（`data-route="achievements"`），与本目录的
+  Before 页视觉相近但状态不同；Issue 的 Before 验收口径是**整面成就墙落地前**的
+  `e876509b`，所以本目录按该口径采集，并在此明确区分两者。
+- **After（本任务产品 head）**：`7dc022079e5e5c81f1a235a188bb1d51b5f699c7`
+  （分支 `agent/plan-968-t0`）。外壳用与 `#/records` / `#/daily` 相同的懒加载
+  分派挂载成就墙，空进度下摘要为 `已解锁 0 / 18`，18 枚徽章全部可见。本目录的
+  记录随后单独提交，只改 `evidence/plan-968-wire-0/`，不再改产品源码。
 - **场景**：`#/achievements`，空本地存储（After 是真实的首次打开状态，未注入进度）。
 - **视口**：1440×1000 与 320×640，DPR 1、Chromium、dark、`reducedMotion: reduce`、
   `locale: zh-CN`、UTC、固定时钟 `2026-12-08T12:00:00Z`、`fullPage: false`。
@@ -18,7 +22,7 @@
 | 状态 | 1440×1000 | 320×640 |
 | --- | --- | --- |
 | Before（`e876509b`） | `before-achievements-1440x1000.png` | `before-achievements-320x640.png` |
-| After（`11647b15`） | `after-achievements-1440x1000.png` | `after-achievements-320x640.png` |
+| After（`7dc02207`） | `after-achievements-1440x1000.png` | `after-achievements-320x640.png` |
 
 ## SHA-256
 
@@ -30,7 +34,28 @@
 | `after-achievements-320x640.png` | `504114644d65c7adacb611131e596fb87dc330917edfc4bda4ab10cb0979c784` |
 
 `capture-report.json` 记录每次截图的基线 / 产品 commit、视口、主题、DPR、时钟、
-容器镜像 digest、PNG 尺寸与 SHA-256、实测页面状态和逐项断言结果。
+容器镜像 digest、PNG 尺寸与 SHA-256、产品树 provenance、实测页面状态和逐项
+断言结果。
+
+## 产品树 provenance
+
+After 树在构建前由 `scripts/lib/product-tree-provenance.mjs` 对决定构建产物的
+产品输入（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、
+`public/`、`src/`）计算 sha256；逐文件清单保存在
+[after-product-tree.json](after-product-tree.json)：
+
+- `commit`: `7dc022079e5e5c81f1a235a188bb1d51b5f699c7`
+- `productTreeSha256`: `8df638a9acf82250e2d9740b4b292e8c05c1f76c59d12230a2a8cea58b7c772b`
+- `fileCount`: 133
+
+重新采集时脚本会先读这份清单并逐文件比对；树漂移会列出新增 / 删除 / 修改的
+路径并失败，而不是把另一棵树标成 `7dc02207`。复核命令：
+
+```bash
+node scripts/lib/product-tree-provenance.mjs .plan/plan-968-wire-after \
+  --commit 7dc022079e5e5c81f1a235a188bb1d51b5f699c7 \
+  --check evidence/plan-968-wire-0/after-product-tree.json
+```
 
 ## 脚本断言（截图前执行，漂移即失败）
 
@@ -47,6 +72,11 @@
   `[data-testid="achievements-page"]`、18 枚徽章、0 枚解锁、摘要
   `已解锁 0 / 18`、返回大厅链接为 `#/`。
 
+已知边界：空或合法进度下页面不写存储；若本地
+`playground:v1:achievement.progress` 载荷损坏，共享的
+`readAchievementProgress` 会按既有契约删除那一个键自愈。这不是本任务新增的
+写入，成就页本身从不写存储、也不预置进度。
+
 ## 复现
 
 两个源码树只用于截图，工作树本身不改。固定捕获容器里没有可用的 gitdir，
@@ -55,10 +85,10 @@
 ```bash
 mkdir -p .plan/plan-968-wire-before .plan/plan-968-wire-after
 git archive e876509bee11f32f018b1905e4f96d491442e4eb | tar -x -C .plan/plan-968-wire-before
-git archive 11647b1512c903a6d85091aabc0b2a78a0a013ce | tar -x -C .plan/plan-968-wire-after
+git archive 7dc022079e5e5c81f1a235a188bb1d51b5f699c7 | tar -x -C .plan/plan-968-wire-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs \
-  --after-commit 11647b1512c903a6d85091aabc0b2a78a0a013ce
+  --after-commit 7dc022079e5e5c81f1a235a188bb1d51b5f699c7
 ```
 
 脚本会先用源码标记核对两个树确实是 Before / After，再用两棵树的 Vite 生产构建

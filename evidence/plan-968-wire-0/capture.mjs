@@ -72,12 +72,18 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  assertProductTree,
+  createProductTreeManifest,
+  readProductTreeManifest,
+} from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-968-wire-0/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-968-wire-0';
 const DEFAULT_PREVIEW_PORT = 4340;
 const BEFORE_ROOT = '.plan/plan-968-wire-before';
 const AFTER_ROOT = '.plan/plan-968-wire-after';
+const AFTER_MANIFEST_NAME = 'after-product-tree.json';
 const AFTER_COMMIT_FILE = '.plan/plan-968-wire-after-commit';
 const BASELINE_COMMIT = 'e876509bee11f32f018b1905e4f96d491442e4eb';
 const BASELINE_SHORT = 'e876509b';
@@ -258,6 +264,32 @@ function prepareRoot(root, phaseId) {
     }
   }
   linkSharedDependencies(root);
+}
+
+/**
+ * Compute, or re-check, the After product-tree provenance.
+ *
+ * The capture container cannot run `git rev-parse`, so a commit flag alone is
+ * just a label. Hashing the exact product inputs proves the tree that gets
+ * built is the recorded commit, and a committed manifest lets a later re-run
+ * fail with every added / removed / modified path when the archive drifts.
+ */
+function ensureAfterProvenance(root) {
+  const manifestPath = join(REPO_ROOT, EVIDENCE_DIR, AFTER_MANIFEST_NAME);
+  if (existsSync(manifestPath)) {
+    const committed = readProductTreeManifest(manifestPath, {
+      expectedCommit: AFTER_COMMIT,
+    });
+    assertProductTree(root, committed, {
+      commit: AFTER_COMMIT,
+      label: `the committed product tree ${AFTER_COMMIT.slice(0, 8)}`,
+      recovery:
+        `Re-extract ${AFTER_COMMIT} into ${displayRoot(root)} or update ` +
+        `${EVIDENCE_DIR}/${AFTER_MANIFEST_NAME} together with the commit:`,
+    });
+    return committed;
+  }
+  return createProductTreeManifest(root, AFTER_COMMIT);
 }
 
 function buildTree(root, label) {
@@ -609,6 +641,7 @@ const beforeRoot = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? BEFORE_ROOT);
 const afterRoot = resolve(REPO_ROOT, process.env.AFTER_ROOT ?? AFTER_ROOT);
 prepareRoot(beforeRoot, 'before');
 prepareRoot(afterRoot, 'after');
+const afterManifest = ensureAfterProvenance(afterRoot);
 buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
 buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
 
@@ -660,7 +693,17 @@ try {
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_COMMIT.slice(0, 8),
     afterBuildTree: displayRoot(afterRoot),
-    captureCommand: `${SCRIPT_NAME} --after-commit ${AFTER_COMMIT}`,
+    provenance: {
+      after: {
+        commit: afterManifest.commit,
+        productTreeSha256: afterManifest.productTreeSha256,
+        fileCount: afterManifest.fileCount,
+        manifest: AFTER_MANIFEST_NAME,
+      },
+    },
+    captureCommand:
+      `npm run screenshots:container -- ${SCRIPT_NAME} ` +
+      `--after-commit ${AFTER_COMMIT}`,
     capturedAt: new Date().toISOString(),
     engine: engineLabel(ENGINE),
     browserVersion: browser.version(),
@@ -717,12 +760,17 @@ try {
   };
   const reportPath = join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json');
   const reportTempPath = `${reportPath}.tmp`;
-  // Stage the report before touching the committed PNGs, and publish it last:
-  // a write failure cannot leave new PNGs next to a stale/missing report.
+  const manifestPath = join(REPO_ROOT, EVIDENCE_DIR, AFTER_MANIFEST_NAME);
+  const manifestTempPath = `${manifestPath}.tmp`;
+  // Stage the report and manifest before touching the committed PNGs, and
+  // publish the report last: a write failure cannot leave new PNGs next to a
+  // stale/missing report.
   writeFileSync(reportTempPath, `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(manifestTempPath, `${JSON.stringify(afterManifest, null, 2)}\n`);
   for (const record of records) {
     renameSync(record.tempPath, record.path);
   }
+  renameSync(manifestTempPath, manifestPath);
   renameSync(reportTempPath, reportPath);
   published = true;
   console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
@@ -735,10 +783,15 @@ try {
         // The temporary screenshot may already be gone.
       }
     }
-    try {
-      unlinkSync(join(REPO_ROOT, EVIDENCE_DIR, 'capture-report.json.tmp'));
-    } catch {
-      // The report temp was never written or was already published.
+    for (const tempName of [
+      'capture-report.json.tmp',
+      `${AFTER_MANIFEST_NAME}.tmp`,
+    ]) {
+      try {
+        unlinkSync(join(REPO_ROOT, EVIDENCE_DIR, tempName));
+      } catch {
+        // The temp file was never written or was already published.
+      }
     }
   }
   await closeCaptureBrowser(browser);
