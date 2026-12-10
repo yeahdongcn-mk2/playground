@@ -543,6 +543,97 @@ describe('resolveGitCommonDir / resolveGitMounts', () => {
     ]);
   });
 
+  it('resolves plain --git-common-dir output against repoRoot on older git', () => {
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      const form = args.slice(2).join(' ');
+      if (form === 'rev-parse --path-format=absolute --git-common-dir') {
+        return { status: 129, stdout: '', stderr: 'error: unknown option' };
+      }
+      if (form === 'rev-parse --git-common-dir') {
+        return { status: 0, stdout: '.git\n', stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'unexpected git call' };
+    };
+
+    expect(resolveGitCommonDir({ repoRoot: REPO_ROOT, spawnSync })).toEqual({
+      commonDir: join(REPO_ROOT, '.git'),
+      error: null,
+    });
+  });
+
+  it('uses the git dir when a normal clone has no commondir file', () => {
+    const gitDir = join(REPO_ROOT, '.git');
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      if (args.slice(2).join(' ') === 'rev-parse --absolute-git-dir') {
+        return { status: 0, stdout: `${gitDir}\n`, stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'not supported' };
+    };
+
+    expect(
+      resolveGitCommonDir({
+        repoRoot: REPO_ROOT,
+        spawnSync,
+        readFile: () => {
+          throw Object.assign(new Error('ENOENT: no such file'), {
+            code: 'ENOENT',
+          });
+        },
+      }),
+    ).toEqual({ commonDir: gitDir, error: null });
+  });
+
+  it('reports an unreadable commondir file readably', () => {
+    const gitDir = join(REPO_ROOT, '.git', 'worktrees', 'wt');
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      if (args.slice(2).join(' ') === 'rev-parse --absolute-git-dir') {
+        return { status: 0, stdout: `${gitDir}\n`, stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'not supported' };
+    };
+
+    expect(
+      resolveGitCommonDir({
+        repoRoot: REPO_ROOT,
+        spawnSync,
+        readFile: () => {
+          throw Object.assign(new Error('EACCES: permission denied'), {
+            code: 'EACCES',
+          });
+        },
+      }),
+    ).toEqual({
+      commonDir: null,
+      error: `Cannot read ${join(gitDir, 'commondir')}: EACCES: permission denied`,
+    });
+  });
+
+  it('does not treat a same-prefix sibling as inside the worktree', () => {
+    const sibling = `${REPO_ROOT}-other/.git`;
+    const sync = createSpawnSyncStub({ gitCommonDir: sibling });
+
+    expect(
+      resolveGitMounts({
+        repoRoot: REPO_ROOT,
+        spawnSync: sync.spawnSync,
+        logger: { log: () => {} },
+      }),
+    ).toEqual([{ source: sibling, target: sibling }]);
+  });
+
+  it('does not treat a parent-directory escape as inside the worktree', () => {
+    const escaping = resolve(REPO_ROOT, '..', 'shared', '.git');
+    const sync = createSpawnSyncStub({ gitCommonDir: escaping });
+
+    expect(
+      resolveGitMounts({
+        repoRoot: REPO_ROOT,
+        spawnSync: sync.spawnSync,
+        logger: { log: () => {} },
+      }),
+    ).toEqual([{ source: escaping, target: escaping }]);
+  });
+
   it('warns readably and returns no mount when git cannot be resolved', () => {
     const sync = createSpawnSyncStub({
       gitStatus: 128,
@@ -604,6 +695,7 @@ describe('buildCiDockerArgs', () => {
     expect(args).toContain(PINNED_IMAGE);
     expect(args).not.toContain('--privileged');
     expect(args).not.toContain('0:0');
+    expect(args.filter((arg) => arg === '-v')).toHaveLength(1);
     expect(args.filter((arg) => arg.endsWith(':ro'))).toEqual([]);
   });
 

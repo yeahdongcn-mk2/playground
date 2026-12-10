@@ -280,12 +280,22 @@ function gitFailureDetail(result) {
 
 /** Derive the common dir from a worktree git dir, following `commondir`. */
 function commonDirFromGitDir(gitDir, readFile) {
+  const commondirPath = join(gitDir, 'commondir');
   try {
-    const recorded = String(readFile(join(gitDir, 'commondir'))).trim();
-    return recorded === '' ? gitDir : resolve(gitDir, recorded);
-  } catch {
-    // A normal checkout has no `commondir` file; the git dir is the common dir.
-    return gitDir;
+    const recorded = String(readFile(commondirPath)).trim();
+    return {
+      commonDir: recorded === '' ? gitDir : resolve(gitDir, recorded),
+      error: null,
+    };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      // A normal checkout has no `commondir` file; the git dir is the common dir.
+      return { commonDir: gitDir, error: null };
+    }
+    return {
+      commonDir: null,
+      error: `Cannot read ${commondirPath}: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
@@ -341,7 +351,7 @@ export function resolveGitCommonDir({
       error: 'git rev-parse returned an empty git dir',
     };
   }
-  return { commonDir: commonDirFromGitDir(gitDir, readFile), error: null };
+  return commonDirFromGitDir(gitDir, readFile);
 }
 
 /** Whether `candidate` is `parent` itself or a path below it. */
@@ -363,6 +373,10 @@ function isPathInside(parent, candidate) {
  * pointer resolvable, so `git cat-file` / `git archive` can reach the pinned
  * evidence commits. A normal clone's common dir lives inside `repoRoot`, so it
  * needs no extra mount and its docker argv stays exactly the old contract.
+ *
+ * The mount is read-only by design: the container only needs to read git
+ * metadata, and a git command that writes (`git status` index refresh,
+ * `git add`, `git commit`) cannot work against it.
  *
  * A host where git cannot be resolved is not fatal: the run keeps working
  * exactly as before, but a warning names the detail so the resulting skip of
