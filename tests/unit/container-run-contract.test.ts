@@ -88,6 +88,47 @@ describe('buildContainerArgs', () => {
     expect(build({ image: PINNED_IMAGE })).toEqual(build());
   });
 
+  it('inserts extra read-only mounts right after the worktree mount', () => {
+    const args = build({
+      mounts: [
+        { source: '/host/repo/.git', target: '/host/repo/.git' },
+        { source: '/host/cache', target: '/host/cache' },
+      ],
+    });
+    const worktreeMountAt = args.indexOf(`${REPO_ROOT}:/work`);
+
+    expect(worktreeMountAt).toBeGreaterThan(-1);
+    expect(args.slice(worktreeMountAt, worktreeMountAt + 7)).toEqual([
+      `${REPO_ROOT}:/work`,
+      '-v',
+      '/host/repo/.git:/host/repo/.git:ro',
+      '-v',
+      '/host/cache:/host/cache:ro',
+      '-w',
+      '/work',
+    ]);
+    expect(args.filter((arg) => arg.endsWith(':ro'))).toEqual([
+      '/host/repo/.git:/host/repo/.git:ro',
+      '/host/cache:/host/cache:ro',
+    ]);
+  });
+
+  it('adds no extra mount by default, keeping the old argv byte-for-byte', () => {
+    expect(build()).toEqual(build({ mounts: [] }));
+    expect(build().filter((arg) => arg.endsWith(':ro'))).toEqual([]);
+  });
+
+  it('rejects malformed extra mounts', () => {
+    expect(() => build({ mounts: null })).toThrow(/mounts must be an array/);
+    expect(() => build({ mounts: [{ source: '/host/.git' }] })).toThrow(
+      /mount target must be an absolute path/,
+    );
+    expect(() => build({ mounts: [{ source: 'repo/.git', target: '/host/.git' }] })).toThrow(
+      /mount source must be an absolute path/,
+    );
+    expect(() => build({ mounts: [null] })).toThrow(/mount entries/);
+  });
+
   it('appends extra env entries in sorted order before the image', () => {
     const args = build({ env: { ZED: 'z', ALPHA: 'a', EGL_PLATFORM: 'surfaceless' } });
     const envStart = FIXED_PREFIX.length;

@@ -1,3 +1,5 @@
+import type { ContainerMount } from './lib/container-run.mjs';
+
 /** One dispatch-able CI step; `install` has no npm script. */
 export const CI_STEPS: Readonly<Record<string, string | null>>;
 /** Canonical step names in execution order. */
@@ -60,10 +62,37 @@ export interface BuildCiDockerArgsOptions {
   uid: number;
   gid: number;
   lockHash?: string | null;
+  /** Extra read-only binds; the linked-worktree git common dir. */
+  mounts?: readonly ContainerMount[];
 }
 
 export function buildCiDockerArgs(options: BuildCiDockerArgsOptions): string[];
 export function formatCiCommand(command: string, args: readonly string[]): string;
+
+export interface GitCommonDirResolution {
+  /** Absolute host path of the git common dir, or null when unresolvable. */
+  readonly commonDir: string | null;
+  /** Last readable failure detail when `commonDir` is null. */
+  readonly error: string | null;
+}
+
+export interface ResolveGitCommonDirOptions {
+  repoRoot: string;
+  spawnSync?: CiSpawnSync;
+  readFile?: (path: string) => Buffer | string;
+}
+
+export function resolveGitCommonDir(
+  options: ResolveGitCommonDirOptions,
+): GitCommonDirResolution;
+
+export interface ResolveGitMountsOptions extends ResolveGitCommonDirOptions {
+  logger?: CiLogger;
+}
+
+export function resolveGitMounts(
+  options: ResolveGitMountsOptions,
+): ContainerMount[];
 
 /** Minimal child surface the entry listens to; a real ChildProcess fits. */
 export interface CiSpawnChild {
@@ -95,6 +124,8 @@ export type CiSpawnSync = (
 
 export interface CiLogger {
   log(...args: unknown[]): unknown;
+  /** Optional warning sink; the entry still runs when a logger omits it. */
+  warn?(...args: unknown[]): unknown;
 }
 
 export interface RunCiContainerOptions {
