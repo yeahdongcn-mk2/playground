@@ -4,6 +4,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
+import {
+  assertProductTree,
+  readProductTreeManifest,
+} from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Parameter contract for `evidence/plan-968-wire-0/capture.mjs`.
@@ -19,7 +23,8 @@ import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
  * `--print-capture-targets` branch, both of which happen before the Before tree
  * is prepared or a Vite build starts. They never need Docker, git or a browser.
  * That #968 evidence lane is frozen: this file changes no PNG, capture report or
- * README.
+ * README. The provenance cases below read the committed manifest and the script
+ * source only, so they stay on the same no-Docker, no-build path.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,6 +36,12 @@ const SCRIPT_PATH = join(
 );
 const SCRIPT_NAME = 'evidence/plan-968-wire-0/capture.mjs';
 const DEFAULT_PREVIEW_PORT = 4340;
+const AFTER_MANIFEST_PATH = join(
+  ROOT,
+  'evidence',
+  'plan-968-wire-0',
+  'after-product-tree.json',
+);
 
 /** Any syntactically valid 40-character lower-case sha fixture. */
 const AFTER_COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -220,5 +231,64 @@ describe('evidence/plan-968-wire-0 capture flag parsing', () => {
     const markerFallbackIndex = resolveBody.indexOf('AFTER_COMMIT_FILE');
     expect(adoptIndex, '缺少显式参数的采用分支').toBeGreaterThanOrEqual(0);
     expect(markerFallbackIndex, '缺少 marker 回退').toBeGreaterThan(adoptIndex);
+  });
+});
+
+describe('evidence/plan-968-wire-0 product-tree manifest mapping', () => {
+  it('asserts the { sha256, files } view of the committed manifest', () => {
+    const committed = readProductTreeManifest(AFTER_MANIFEST_PATH);
+
+    // `readProductTreeManifest` returns the committed record, not the
+    // `{ sha256, files }` shape `assertProductTree` accepts. Passing the record
+    // through unchanged leaves `expected.sha256` undefined.
+    expect(committed.productTreeSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(committed).not.toHaveProperty('sha256');
+    const forwarded = { ...committed } as {
+      readonly files: Readonly<Record<string, string>>;
+      readonly sha256?: string;
+    };
+    expect(forwarded.sha256).toBeUndefined();
+
+    // Reusing the pinned digest as the computed digest isolates the expected
+    // shape from filesystem drift: only the manifest view can make this fail.
+    const actual = {
+      sha256: committed.productTreeSha256,
+      files: committed.files,
+    };
+    expect(() =>
+      assertProductTree(ROOT, forwarded as unknown as never, { actual }),
+    ).toThrow(
+      /the expected manifest digest is inconsistent with its file map/,
+    );
+
+    // The mapping the capture script must perform.
+    expect(
+      assertProductTree(
+        ROOT,
+        { sha256: committed.productTreeSha256, files: committed.files },
+        { actual },
+      ),
+    ).toBe(committed.productTreeSha256);
+  });
+
+  it('never forwards the reader record straight to assertProductTree', () => {
+    const script = readFileSync(SCRIPT_PATH, 'utf8');
+    const start = script.indexOf('function ensureAfterProvenance(');
+    const end = script.indexOf('\nfunction buildTree(', start);
+    expect(start, '缺少 ensureAfterProvenance()').toBeGreaterThanOrEqual(0);
+    expect(end, '缺少 buildTree() 边界').toBeGreaterThan(start);
+    const ensureBody = script.slice(start, end);
+
+    // The pre-fix call was `assertProductTree(root, committed, {...})`; that
+    // record has no `sha256`, so every committed-manifest re-run failed before
+    // the build. Keep the record out of the second argument.
+    expect(ensureBody).not.toMatch(/assertProductTree\(\s*root,\s*committed\s*,/);
+
+    // The aggregate digest and the file map are mapped explicitly from the
+    // committed record.
+    expect(ensureBody).toMatch(
+      /assertProductTree\(\s*root,\s*\{\s*sha256:\s*committed\.productTreeSha256,\s*files:\s*committed\.files\s*\},/,
+    );
+    expect(ensureBody).toContain('readProductTreeManifest(manifestPath, {');
   });
 });
