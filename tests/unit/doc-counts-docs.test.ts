@@ -55,6 +55,17 @@ function adrSectionSeven(): string {
   return section(ADR, '## 7. 本地开发 / 构建 / 测试命令', '\n## ');
 }
 
+/** The one line that records what the current commit passes locally. */
+function frameworkVerificationLine(): string {
+  const line = FRAMEWORK.split('\n').find((candidate) =>
+    candidate.startsWith('当前提交本地通过：'),
+  );
+  if (line === undefined) {
+    throw new Error('docs/framework.md 缺少「当前提交本地通过」验证句');
+  }
+  return line;
+}
+
 /** The ordered verify checks documented in the README list. */
 function readmeCiCheckOrder(): string[] {
   return [...readmeCiSection().matchAll(/^\d+\. `([^`]+)`$/gm)].map((match) => match[1] ?? '');
@@ -152,6 +163,26 @@ describe('doc test count documentation', () => {
     expect(thirteen).toContain('生成产物');
     expect(thirteen).toContain('子任务不再修改');
     expect(thirteen).toContain('`--update`');
+
+    // The "current commit passes locally" verification sentence sits in the
+    // neighbouring §12, but this is the one contract test for the framework's
+    // documented unit-test count, so it also guards how that count is worded.
+    const verification = frameworkVerificationLine();
+    // Slice only the unit-test fragment: the e2e total on the same line keeps
+    // its `passed` wording, so a document-wide check would mask a regression.
+    const unit = /`npm run test:unit`([^；]*)/.exec(verification)?.[1] ?? '';
+    expect(
+      unit,
+      'docs/framework.md 的 test:unit 计数必须写成「N 个用例（含 skipped）」',
+    ).toMatch(/^\s*\d+ 个用例（含 skipped）\s*$/);
+    expect(
+      unit,
+      'docs/framework.md 的 test:unit 计数不能声称 passed',
+    ).not.toContain('passed');
+    // The e2e count and its desktop / mobile / WebKit breakdown are unchanged.
+    expect(verification).toMatch(
+      /`npm run test:e2e` \d+ passed（桌面 \d+ \+ 手机 \d+ \+ WebKit \d+）/,
+    );
   });
 
   it('documents the generated count contract in ADR section 7', () => {
