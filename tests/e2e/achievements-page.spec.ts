@@ -186,11 +186,37 @@ function readNamespacedKeys(page: Page): Promise<string[]> {
   );
 }
 
-/** `scrollWidth - innerWidth` at the current viewport. */
-function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
+/** `scrollWidth - innerWidth` / `scrollWidth - clientWidth` at the viewport. */
+function readHorizontalOverflow(page: Page): Promise<{
+  byInnerWidth: number;
+  byClientWidth: number;
+}> {
+  return page.evaluate(() => {
+    const root = document.documentElement;
+    return {
+      byInnerWidth: root.scrollWidth - window.innerWidth,
+      // `innerWidth` includes a classic scrollbar while `clientWidth` excludes
+      // it. Headless Chromium hides scrollbars so both match today; comparing
+      // both keeps the no-horizontal-scroll claim honest in a headed run too.
+      byClientWidth: root.scrollWidth - root.clientWidth,
+    };
+  });
+}
+
+/** Assert neither the window nor the document viewport picks up h-scroll. */
+async function expectNoHorizontalScroll(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const overflow = await readHorizontalOverflow(page);
+  expect(
+    overflow.byInnerWidth,
+    `${label} must not scroll horizontally (scrollWidth - innerWidth)`,
+  ).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+  expect(
+    overflow.byClientWidth,
+    `${label} must not scroll horizontally (scrollWidth - clientWidth)`,
+  ).toBeLessThanOrEqual(SCROLL_SLACK_PX);
 }
 
 async function waitForViewportWidth(page: Page, width: number): Promise<void> {
@@ -225,28 +251,14 @@ test('opens the empty achievements wall offline, read-only and without horizonta
     expect((await condition.innerText()).trim().length).toBeGreaterThan(0);
   }
 
-  // Read-only contract: opening the wall wrote no namespaced key and removed
-  // none. The empty profile also has no namespaced key left behind.
-  const writes = await readStorageWrites(page);
-  expect(
-    writes.set.filter((key) => key.startsWith(STORAGE_NAMESPACE)),
-    'opening #/achievements must not set a playground:v1: key',
-  ).toEqual([]);
-  expect(
-    writes.remove.filter((key) => key.startsWith(STORAGE_NAMESPACE)),
-    'opening #/achievements must not remove a playground:v1: key',
-  ).toEqual([]);
-  expect(writes.clear, 'opening #/achievements must not clear storage').toBe(0);
-  expect(await readNamespacedKeys(page)).toEqual([]);
-
   // 1440x1000: no horizontal scroll.
-  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+  await expectNoHorizontalScroll(page, 'the 1440x1000 achievements wall');
 
   // 320x640: still no horizontal scroll, and the summary plus the first group
   // of badges stay inside the first screen.
   await page.setViewportSize(NARROW_VIEWPORT);
   await waitForViewportWidth(page, NARROW_VIEWPORT.width);
-  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+  await expectNoHorizontalScroll(page, 'the 320x640 achievements wall');
 
   const firstFold = await page.evaluate(
     ({ groupKey, viewportHeight }) => {
@@ -293,8 +305,28 @@ test('opens the empty achievements wall offline, read-only and without horizonta
     ).toBeLessThanOrEqual(NARROW_VIEWPORT.height);
   }
 
-  // The whole desktop-and-narrow flow stayed away from the network; the probe
-  // is then exercised once so a later zero cannot be a silently dead wrapper.
+  // Read-only contract across the whole desktop-and-narrow flow: opening and
+  // resizing the wall set no namespaced key and removed none. A corrupt
+  // achievement payload is the one documented exception, where the shared
+  // `readAchievementProgress` self-heals it by removing that single key; this
+  // fresh profile has no such payload, and the empty profile leaves no key.
+  const writes = await readStorageWrites(page);
+  expect(
+    writes.set.filter((key) => key.startsWith(STORAGE_NAMESPACE)),
+    'opening #/achievements must not set a playground:v1: key',
+  ).toEqual([]);
+  expect(
+    writes.remove.filter((key) => key.startsWith(STORAGE_NAMESPACE)),
+    'opening #/achievements must not remove a playground:v1: key',
+  ).toEqual([]);
+  expect(writes.clear, 'opening #/achievements must not clear storage').toBe(0);
+  expect(await readNamespacedKeys(page)).toEqual([]);
+
+  // The whole desktop-and-narrow flow stayed away from the network. The
+  // fetch / XHR / storage probes are then exercised once so a later zero
+  // cannot be a silently dead wrapper; the WebSocket constructor has no
+  // side-effect-free positive control (same as challenge-cases.ts) and is
+  // covered only by the zero assertion above.
   const network = await readNetwork(page);
   expect(
     network.fetch,

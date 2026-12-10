@@ -102,7 +102,7 @@ const SHELL_HTML = `
 export interface AppOptions {
   /**
    * Reload the whole document after a lazy chunk fails (report, records,
-   * daily page or online room).
+   * daily page, achievements page or online room).
    *
    * A failed dynamic `import()` stays cached in the module map, so re-running
    * the route cannot recover from a transient chunk failure. The default
