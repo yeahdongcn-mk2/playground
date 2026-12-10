@@ -282,6 +282,12 @@ function prepareRoot(root, phaseId) {
  * just a label. Hashing the exact product inputs proves the tree that gets
  * built is the recorded commit, and a committed manifest lets a later re-run
  * fail with every added / removed / modified path when the archive drifts.
+ *
+ * `readProductTreeManifest` returns the committed record
+ * (`commit` / `productTreeSha256` / `fileCount` / `files`), while
+ * `assertProductTree` only understands `{ sha256, files }`. Map the record
+ * explicitly: forwarding it unchanged leaves `expected.sha256` undefined and
+ * fails every re-run before the build with an inconsistent-manifest error.
  */
 function ensureAfterProvenance(root) {
   const manifestPath = join(REPO_ROOT, EVIDENCE_DIR, AFTER_MANIFEST_NAME);
@@ -289,13 +295,17 @@ function ensureAfterProvenance(root) {
     const committed = readProductTreeManifest(manifestPath, {
       expectedCommit: AFTER_COMMIT,
     });
-    assertProductTree(root, committed, {
-      commit: AFTER_COMMIT,
-      label: `the committed product tree ${AFTER_COMMIT.slice(0, 8)}`,
-      recovery:
-        `Re-extract ${AFTER_COMMIT} into ${displayRoot(root)} or update ` +
-        `${EVIDENCE_DIR}/${AFTER_MANIFEST_NAME} together with the commit:`,
-    });
+    assertProductTree(
+      root,
+      { sha256: committed.productTreeSha256, files: committed.files },
+      {
+        commit: AFTER_COMMIT,
+        label: `the committed product tree ${AFTER_COMMIT.slice(0, 8)}`,
+        recovery:
+          `Re-extract ${AFTER_COMMIT} into ${displayRoot(root)} or update ` +
+          `${EVIDENCE_DIR}/${AFTER_MANIFEST_NAME} together with the commit:`,
+      },
+    );
     return committed;
   }
   return createProductTreeManifest(root, AFTER_COMMIT);
