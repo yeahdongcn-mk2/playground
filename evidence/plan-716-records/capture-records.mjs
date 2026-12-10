@@ -72,6 +72,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -189,13 +190,16 @@ const VIEWPORTS = [
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Optional explicit After product commit for container runs without git. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+/**
+ * Optional explicit After product commit for container runs without git.
+ *
+ * The shared parser accepts `--after-commit <sha>` and `--after-commit=<sha>`,
+ * returns `null` only when the option is absent, and throws a usage error for a
+ * missing / empty / malformed value before any tree is prepared or built. An
+ * explicit value is therefore never silently dropped, and `null` is the only
+ * state that may fall back to the `.plan` marker below.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
