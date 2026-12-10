@@ -65,6 +65,11 @@ const CAPTURE_COMMAND =
 const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
 const REPRO_COMMAND = `${CAPTURE_COMMAND} ${AFTER_COMMIT_FLAG}`;
 const AFTER_COMMIT_MARKER = '.plan/plan-905-after-commit';
+/** The fixed After product tree the container must build (`git archive 1607a6b7`). */
+const AFTER_TREE_ROOT = '.plan/plan-905-after';
+const AFTER_ARCHIVE_STEP = `git archive ${AFTER_SHORT} | tar -x -C ${AFTER_TREE_ROOT}`;
+/** The stale README claim that the After build used the current checkout. */
+const STALE_AFTER_CHECKOUT_CLAIM = 'After 构建会包含这个提交';
 /** A command that would write the current HEAD into the After commit marker. */
 const HEAD_MARKER_COMMAND =
   /git\s+rev-parse\s+HEAD\s*>\s*\S*plan-905-after-commit/;
@@ -531,6 +536,40 @@ describe('evidence/plan-905', () => {
     expect(archiveIndex, 'baseline 展开必须早于采集命令').toBeLessThan(
       block.indexOf(CAPTURE_COMMAND),
     );
+    const afterArchiveIndex = block.indexOf(AFTER_ARCHIVE_STEP);
+    expect(
+      afterArchiveIndex,
+      'README 复现块缺少 After 固定目录展开步骤',
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      afterArchiveIndex,
+      'After 固定目录展开必须早于采集命令',
+    ).toBeLessThan(block.indexOf(REPRO_COMMAND));
+    expect(
+      archiveIndex,
+      'baseline 展开必须早于 After 固定目录展开',
+    ).toBeLessThan(afterArchiveIndex);
+    expect(
+      block,
+      '复现块必须先建出固定的 After 目录',
+    ).toContain(`mkdir -p .plan/plan-905-before ${AFTER_TREE_ROOT}`);
+    const depsIndex = block.indexOf('npm run deps:worktree');
+    expect(
+      depsIndex,
+      'After 固定目录展开必须早于依赖复用',
+    ).toBeGreaterThan(afterArchiveIndex);
+    expect(
+      depsIndex,
+      '依赖复用必须早于采集命令',
+    ).toBeLessThan(block.indexOf(REPRO_COMMAND));
+    expect(
+      readme(),
+      'README 不能再说 After 构建会包含当前 checkout 的提交',
+    ).not.toContain(STALE_AFTER_CHECKOUT_CLAIM);
+    expect(
+      readme(),
+      'README 必须说明 After 只构建固定目录、不回退到当前 checkout',
+    ).toContain('不会回退到当前 checkout');
     expect(block).toContain('npm run deps:worktree');
     expect(
       block,
