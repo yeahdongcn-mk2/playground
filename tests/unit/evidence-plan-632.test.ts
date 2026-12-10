@@ -1,8 +1,39 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_TREE,
+  AFTER_PRODUCT_TREE_FILE_COUNT,
+  AFTER_PRODUCT_TREE_FILES,
+  AFTER_PRODUCT_TREE_MANIFEST_PATH,
+  AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_TREE,
+  BEFORE_PRODUCT_TREE_FILE_COUNT,
+  BEFORE_PRODUCT_TREE_FILES,
+  BEFORE_PRODUCT_TREE_MANIFEST_PATH,
+  BEFORE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertAfterProductTree,
+  assertBeforeProductTree,
+  assertProductTrees,
+  assertRecordedAfterCommit,
+  digestProductTreeFiles,
+} from '../../evidence/plan-632-minesweeper/provenance.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_ROOT = join(ROOT, 'evidence');
@@ -414,4 +445,675 @@ describe('docs/screenshots README #633–#636 evidence index', () => {
       }
     }
   });
+});
+
+/**
+ * Provenance contract for the frozen #632 Minesweeper lane (Issue #972).
+ *
+ * The settlement clock makes the PNG bytes unreproducible, so the lane is
+ * frozen: these tests pin the committed manifests, the freeze declaration, the
+ * report provenance fields and the capture guards instead of re-capturing.
+ * Drift and CLI cases run against a small temporary product fixture; the
+ * capture-script cases abort on the commit guard before any tree is prepared or
+ * built.
+ */
+
+const PLAN632_DIR = join(EVIDENCE_ROOT, 'plan-632-minesweeper');
+const PLAN632_README_PATH = join(PLAN632_DIR, 'README.md');
+const PLAN632_SCRIPT_PATH = join(PLAN632_DIR, 'capture.mjs');
+const PLAN632_PROVENANCE_SCRIPT_PATH = join(PLAN632_DIR, 'provenance.mjs');
+const PLAN632_PROVENANCE_TYPES_PATH = join(PLAN632_DIR, 'provenance.d.mts');
+const PLAN632_REPORT_PATH = join(PLAN632_DIR, 'capture-report.json');
+
+interface Plan632Report {
+  readonly engine: string;
+  readonly imageDigest: string;
+  readonly baselineCommit: string;
+  readonly afterCommit: string;
+  readonly provenance: {
+    readonly before: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+    };
+    readonly after: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+    };
+    readonly productTreeRoots: readonly string[];
+  };
+  readonly afterBuildTree: {
+    readonly root: string;
+    readonly productTreeSha256: string;
+    readonly fileCount: number;
+  };
+  readonly rows: ReadonlyArray<{
+    readonly file: string;
+    readonly phase: string;
+    readonly viewport: string;
+    readonly deviceScaleFactor: number;
+    readonly png: { readonly width: number; readonly height: number };
+    readonly sha256: string;
+  }>;
+}
+
+const PLAN632_EXPECTED_PNGS = [
+  'after-minesweeper-lost-1440x1000.png',
+  'after-minesweeper-lost-320x640.png',
+  'after-minesweeper-save-report-1080x1440.png',
+  'before-minesweeper-lost-1440x1000.png',
+  'before-minesweeper-lost-320x640.png',
+].sort();
+
+const PLAN632_EXPECTED_SIZES: Record<string, { width: number; height: number }> = {
+  'after-minesweeper-lost-1440x1000.png': { width: 1440, height: 1000 },
+  'after-minesweeper-lost-320x640.png': { width: 640, height: 1280 },
+  'after-minesweeper-save-report-1080x1440.png': { width: 1080, height: 1440 },
+  'before-minesweeper-lost-1440x1000.png': { width: 1440, height: 1000 },
+  'before-minesweeper-lost-320x640.png': { width: 640, height: 1280 },
+};
+
+const plan632Readme = readText(PLAN632_README_PATH);
+const plan632Script = readText(PLAN632_SCRIPT_PATH);
+const plan632Report = JSON.parse(
+  readText(PLAN632_REPORT_PATH),
+) as Plan632Report;
+
+function plan632PngNames(): string[] {
+  return readdirSync(PLAN632_DIR)
+    .filter((name) => name.endsWith('.png'))
+    .sort();
+}
+
+function manifestOfModuleFiles(
+  files: Readonly<Record<string, string>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.keys(files)
+      .sort()
+      .map((file) => [file, files[file] ?? '']),
+  );
+}
+
+describe('evidence/plan-632-minesweeper provenance', () => {
+  it('commits the capture script, README, report, manifests and exactly five PNGs', () => {
+    for (const path of [
+      PLAN632_README_PATH,
+      PLAN632_SCRIPT_PATH,
+      PLAN632_PROVENANCE_SCRIPT_PATH,
+      PLAN632_PROVENANCE_TYPES_PATH,
+      BEFORE_PRODUCT_TREE_MANIFEST_PATH,
+      AFTER_PRODUCT_TREE_MANIFEST_PATH,
+      PLAN632_REPORT_PATH,
+    ]) {
+      expect(existsSync(path), `缺少 ${path}`).toBe(true);
+    }
+    expect(plan632PngNames(), 'evidence/plan-632-minesweeper 的 PNG 文件清单').toEqual(
+      PLAN632_EXPECTED_PNGS,
+    );
+  });
+
+  it('freezes the lane and explains why the PNG bytes cannot be recaptured', () => {
+    for (const marker of [
+      '冻结',
+      '不可逐字节重采',
+      '历史字节',
+      '不要覆盖现有 5 张 PNG',
+      '本次没有重采',
+      'before-product-tree.json',
+      'after-product-tree.json',
+      'assertProductTrees',
+      'assertBeforeProductTree',
+      'assertAfterProductTree',
+      'assertRecordedAfterCommit',
+      BEFORE_PRODUCT_COMMIT,
+      AFTER_PRODUCT_COMMIT,
+      BEFORE_PRODUCT_TREE_SHA256,
+      AFTER_PRODUCT_TREE_SHA256,
+    ]) {
+      expect(
+        plan632Readme,
+        `README 缺少冻结 / provenance 声明「${marker}」`,
+      ).toContain(marker);
+    }
+    expect(plan632Script, 'capture.mjs 缺少冻结说明').toContain(
+      'The lane is frozen',
+    );
+    expect(plan632Script, 'capture.mjs 必须要求固定 After 提交').toContain(
+      'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
+    );
+  });
+
+  it('pins both product commits and both committed manifests', () => {
+    expect(BEFORE_PRODUCT_COMMIT, 'Before 产品提交').toBe(
+      'd8a0e6c46b775bd5e00aa28a097760eaa9a6fc02',
+    );
+    expect(AFTER_PRODUCT_COMMIT, 'After 产品提交').toBe(
+      '048cf47ea991c26b98760a68625a40dc255ba451',
+    );
+    expect(BEFORE_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(AFTER_PRODUCT_TREE_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(BEFORE_PRODUCT_TREE_FILE_COUNT).toBe(99);
+    expect(AFTER_PRODUCT_TREE_FILE_COUNT).toBe(99);
+    expect(BEFORE_PRODUCT_TREE.sha256).toBe(BEFORE_PRODUCT_TREE_SHA256);
+    expect(AFTER_PRODUCT_TREE.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(BEFORE_PRODUCT_TREE.files).toBe(BEFORE_PRODUCT_TREE_FILES);
+    expect(AFTER_PRODUCT_TREE.files).toBe(AFTER_PRODUCT_TREE_FILES);
+    expect(Object.isFrozen(BEFORE_PRODUCT_TREE_FILES)).toBe(true);
+    expect(Object.isFrozen(AFTER_PRODUCT_TREE_FILES)).toBe(true);
+    expect(
+      digestProductTreeFiles(BEFORE_PRODUCT_TREE_FILES),
+      'Before 固定清单的聚合 sha256',
+    ).toBe(BEFORE_PRODUCT_TREE_SHA256);
+    expect(
+      digestProductTreeFiles(AFTER_PRODUCT_TREE_FILES),
+      'After 固定清单的聚合 sha256',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+
+    expect([...PRODUCT_TREE_ROOTS]).toEqual([
+      'index.html',
+      'package.json',
+      'package-lock.json',
+      'tsconfig.json',
+      'vite.config.ts',
+      'public',
+      'src',
+    ]);
+
+    const excludedFile = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+    for (const [tree, files] of [
+      ['Before', BEFORE_PRODUCT_TREE_FILES],
+      ['After', AFTER_PRODUCT_TREE_FILES],
+    ] as const) {
+      const paths = Object.keys(files).sort();
+      expect(paths, `${tree} 固定清单的文件数`).toHaveLength(99);
+      expect(
+        paths.filter((file) => excludedFile.test(file)),
+        `${tree} 固定清单不应包含测试源`,
+      ).toEqual([]);
+      for (const root of PRODUCT_TREE_ROOTS) {
+        expect(
+          paths.some((file) => file === root || file.startsWith(`${root}/`)),
+          `${tree} 固定清单缺少构建输入 ${root}`,
+        ).toBe(true);
+      }
+      for (const [file, fileSha256] of Object.entries(files)) {
+        expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
+        expect(file.includes('\\'), `${file} 必须是 POSIX 路径`).toBe(false);
+        expect(fileSha256, `${file} 的 sha256`).toMatch(/^[0-9a-f]{64}$/);
+      }
+    }
+  });
+
+  it('commits manifests whose content matches the pinned module values', () => {
+    for (const [label, path, commit, expectedSha256, expectedCount, expectedFiles] of [
+      [
+        'Before',
+        BEFORE_PRODUCT_TREE_MANIFEST_PATH,
+        BEFORE_PRODUCT_COMMIT,
+        BEFORE_PRODUCT_TREE_SHA256,
+        BEFORE_PRODUCT_TREE_FILE_COUNT,
+        BEFORE_PRODUCT_TREE_FILES,
+      ],
+      [
+        'After',
+        AFTER_PRODUCT_TREE_MANIFEST_PATH,
+        AFTER_PRODUCT_COMMIT,
+        AFTER_PRODUCT_TREE_SHA256,
+        AFTER_PRODUCT_TREE_FILE_COUNT,
+        AFTER_PRODUCT_TREE_FILES,
+      ],
+    ] as const) {
+      const manifest = JSON.parse(readText(path)) as {
+        commit: string;
+        productTreeSha256: string;
+        fileCount: number;
+        files: Record<string, string>;
+      };
+      expect(manifest.commit, `${label} 清单对应的产品提交`).toBe(commit);
+      expect(manifest.productTreeSha256, `${label} 清单 digest`).toBe(
+        expectedSha256,
+      );
+      expect(manifest.fileCount, `${label} 清单文件数`).toBe(expectedCount);
+      expect(manifest.files, `${label} 清单逐文件 sha256`).toEqual(
+        manifestOfModuleFiles(expectedFiles),
+      );
+      expect(digestProductTreeFiles(manifest.files)).toBe(expectedSha256);
+      const files = Object.keys(manifest.files);
+      expect(files, `${label} 清单路径必须排序且唯一`).toEqual([...files].sort());
+      expect(new Set(files).size, `${label} 清单不能有重复路径`).toBe(
+        files.length,
+      );
+    }
+  });
+
+  it('records provenance and the actual build tree in capture-report.json', () => {
+    expect(plan632Report.engine, 'capture-report.json engine').toBe('Chromium');
+    expect(
+      plan632Report.imageDigest,
+      'capture-report.json 必须来自固定 Playwright 容器镜像',
+    ).toBe(PLAYWRIGHT_IMAGE_PIN.digest);
+    expect(plan632Report.baselineCommit, '报告 baselineCommit').toBe(
+      BEFORE_PRODUCT_COMMIT,
+    );
+    expect(plan632Report.afterCommit, '报告 afterCommit').toBe(
+      AFTER_PRODUCT_COMMIT,
+    );
+    expect(plan632Report.provenance.before).toEqual({
+      commit: BEFORE_PRODUCT_COMMIT,
+      productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+      fileCount: BEFORE_PRODUCT_TREE_FILE_COUNT,
+    });
+    expect(plan632Report.provenance.after).toEqual({
+      commit: AFTER_PRODUCT_COMMIT,
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+    });
+    expect(plan632Report.provenance.productTreeRoots).toEqual([
+      ...PRODUCT_TREE_ROOTS,
+    ]);
+    expect(plan632Report.afterBuildTree, '实际构建树').toEqual({
+      root: '.',
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: AFTER_PRODUCT_TREE_FILE_COUNT,
+    });
+    expect(
+      plan632Report.afterBuildTree.productTreeSha256,
+      '守卫保证实际构建树 digest 等于固定清单',
+    ).toBe(plan632Report.provenance.after.productTreeSha256);
+  });
+
+  it('keeps every committed PNG byte, size and README hash unchanged', () => {
+    expect(plan632Report.rows.length, 'capture-report.json rows 应为 5 行').toBe(5);
+    const recorded = recordedPngHashes(plan632Readme, PLAN632_EXPECTED_PNGS);
+
+    for (const row of plan632Report.rows) {
+      const file = join(PLAN632_DIR, row.file);
+      expect(existsSync(file), `报告登记了不存在的 PNG：${row.file}`).toBe(true);
+      expect(sha256(file), `${row.file} 的字节已被改动`).toBe(row.sha256);
+      expect(pngSize(file), `${row.file} 的 IHDR 尺寸`).toEqual(row.png);
+      expect(
+        PLAN632_EXPECTED_SIZES[row.file],
+        `${row.file} 不在审计清单内`,
+      ).toEqual(row.png);
+      expect(
+        recorded.get(row.file),
+        `README 未记录 ${row.file} 的 sha256`,
+      ).toBe(row.sha256);
+    }
+
+    for (const name of PLAN632_EXPECTED_PNGS) {
+      expect(
+        plan632Report.rows.some((row) => row.file === name),
+        `报告缺少 ${name}`,
+      ).toBe(true);
+    }
+  });
+
+  it('rejects a non-pinned or malformed After commit', () => {
+    expect(assertRecordedAfterCommit(AFTER_PRODUCT_COMMIT)).toBe(
+      AFTER_PRODUCT_COMMIT,
+    );
+    expect(() => assertRecordedAfterCommit('f'.repeat(40))).toThrow(
+      /does not match the recorded product commit/,
+    );
+    expect(() => assertRecordedAfterCommit('f'.repeat(40))).toThrow(
+      AFTER_PRODUCT_COMMIT,
+    );
+    expect(() => assertRecordedAfterCommit(null)).toThrow(/Pass --after-commit/);
+    expect(() => assertRecordedAfterCommit('not-a-sha')).toThrow(
+      /40-character lowercase sha/,
+    );
+  });
+});
+
+/** Small product fixture that still covers every `PRODUCT_TREE_ROOTS` entry. */
+const PLAN632_FIXTURE_FILES = {
+  'index.html': '<!doctype html><title>plan-632 provenance fixture</title>\n',
+  'package.json': '{"name":"plan-632-provenance-fixture","private":true}\n',
+  'package-lock.json':
+    '{"name":"plan-632-provenance-fixture","lockfileVersion":3}\n',
+  'tsconfig.json': '{"compilerOptions":{"strict":true}}\n',
+  'vite.config.ts': 'export default {};\n',
+  'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+  'src/app/main.ts': 'export const answer = 42;\n',
+} as const;
+
+interface Plan632FixtureTree {
+  readonly sha256: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+function plan632Sha256Text(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function plan632FixtureManifest(
+  files: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const manifest: Record<string, string> = {};
+  for (const [file, content] of Object.entries(files)) {
+    manifest[file] = plan632Sha256Text(content);
+  }
+  return manifest;
+}
+
+function plan632FixtureTree(
+  files: Readonly<Record<string, string>>,
+): Plan632FixtureTree {
+  const manifest = plan632FixtureManifest(files);
+  return { sha256: digestProductTreeFiles(manifest), files: manifest };
+}
+
+function plan632WriteFixture(
+  root: string,
+  files: Readonly<Record<string, string>>,
+): void {
+  for (const [file, content] of Object.entries(files)) {
+    const absolute = join(root, file);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, content);
+  }
+}
+
+function plan632DriftMessage(assert: () => void): string {
+  try {
+    assert();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the product tree check to fail, but it passed');
+}
+
+function withPlan632Fixture(
+  run: (root: string, expected: Plan632FixtureTree) => void,
+): void {
+  const root = mkdtempSync(join(tmpdir(), 'plan-632-provenance-'));
+  try {
+    plan632WriteFixture(root, PLAN632_FIXTURE_FILES);
+    run(root, plan632FixtureTree(PLAN632_FIXTURE_FILES));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runPlan632Script(
+  scriptPath: string,
+  args: readonly string[],
+  options: { readonly cwd?: string } = {},
+): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
+  const result = spawnSync(process.execPath, [scriptPath, ...args], {
+    cwd: options.cwd ?? ROOT,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: process.env,
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+function runPlan632ProvenanceCli(
+  args: readonly string[],
+  cwd: string,
+): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
+  return runPlan632Script(PLAN632_PROVENANCE_SCRIPT_PATH, args, { cwd });
+}
+
+describe('evidence/plan-632-minesweeper provenance guards', () => {
+  it('lists modified, added and removed product files when either tree drifts', () => {
+    withPlan632Fixture((root, expected) => {
+      expect(assertBeforeProductTree(root, expected)).toBe(expected.sha256);
+      expect(assertAfterProductTree(root, expected)).toBe(expected.sha256);
+
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+      const modifiedMessage = plan632DriftMessage(() =>
+        assertAfterProductTree(root, expected),
+      );
+      expect(modifiedMessage).toContain('modified: src/app/main.ts');
+      expect(modifiedMessage).not.toContain('added:');
+      expect(modifiedMessage).not.toContain('removed:');
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        PLAN632_FIXTURE_FILES['src/app/main.ts'],
+      );
+      expect(assertAfterProductTree(root, expected)).toBe(expected.sha256);
+
+      writeFileSync(
+        join(root, 'src', 'app', 'extra.ts'),
+        'export const extra = 1;\n',
+      );
+      const addedMessage = plan632DriftMessage(() =>
+        assertBeforeProductTree(root, expected),
+      );
+      expect(addedMessage).toContain('added: src/app/extra.ts');
+      expect(addedMessage).not.toContain('modified:');
+      expect(addedMessage).not.toContain('removed:');
+      rmSync(join(root, 'src', 'app', 'extra.ts'));
+      expect(assertBeforeProductTree(root, expected)).toBe(expected.sha256);
+
+      rmSync(join(root, 'public', 'icon.svg'));
+      const removedMessage = plan632DriftMessage(() =>
+        assertAfterProductTree(root, expected),
+      );
+      expect(removedMessage).toContain('removed: public/icon.svg');
+      expect(removedMessage).not.toContain('added:');
+      expect(removedMessage).not.toContain('modified:');
+      plan632WriteFixture(root, {
+        'public/icon.svg': PLAN632_FIXTURE_FILES['public/icon.svg'],
+      });
+      expect(assertAfterProductTree(root, expected)).toBe(expected.sha256);
+    });
+  });
+
+  it('reports both lanes and their pinned digests when the default pin is used', () => {
+    withPlan632Fixture((root) => {
+      expect(() => assertBeforeProductTree(root)).toThrow(
+        BEFORE_PRODUCT_TREE_SHA256,
+      );
+      expect(() => assertAfterProductTree(root)).toThrow(
+        AFTER_PRODUCT_TREE_SHA256,
+      );
+      expect(() => assertBeforeProductTree(root)).toThrow(
+        new RegExp(`${BEFORE_PRODUCT_TREE_FILE_COUNT} product files`),
+      );
+      expect(() => assertAfterProductTree(root)).toThrow(
+        new RegExp(`${AFTER_PRODUCT_TREE_FILE_COUNT} product files`),
+      );
+
+      let combined = '';
+      try {
+        assertProductTrees({ beforeRoot: root, afterRoot: root });
+      } catch (error) {
+        combined = error instanceof Error ? error.message : String(error);
+      }
+      expect(combined, '两棵树都必须被报告').toContain('2 lane(s)');
+      expect(combined).toContain(BEFORE_PRODUCT_TREE_SHA256);
+      expect(combined).toContain(AFTER_PRODUCT_TREE_SHA256);
+    });
+  });
+
+  it('prints the actual manifest and exits non-zero on drift for both lanes', () => {
+    withPlan632Fixture((root, expected) => {
+      const files = Object.fromEntries(
+        Object.keys(expected.files)
+          .sort()
+          .map((file) => [file, expected.files[file] ?? '']),
+      );
+      const afterPayload = {
+        commit: AFTER_PRODUCT_COMMIT,
+        productTreeSha256: expected.sha256,
+        fileCount: Object.keys(files).length,
+        files,
+      };
+      const after = runPlan632ProvenanceCli(
+        [root, '--lane', 'after', '--manifest'],
+        tmpdir(),
+      );
+      expect(after.status, '漂移时 After 自检必须非零退出').toBe(1);
+      expect(after.stdout).toBe(`${JSON.stringify(afterPayload, null, 2)}\n`);
+      expect(after.stderr).toContain(
+        'does not match the pinned #632 After product tree',
+      );
+      expect(after.stderr).toContain(AFTER_PRODUCT_TREE_SHA256);
+
+      const before = runPlan632ProvenanceCli(
+        [root, '--lane', 'before'],
+        tmpdir(),
+      );
+      expect(before.status, '漂移时 Before 自检必须非零退出').toBe(1);
+      const beforePayload = JSON.parse(before.stdout) as {
+        root: string;
+        commit: string;
+        productTreeSha256: string;
+        fileCount: number;
+      };
+      expect(beforePayload.root).toBe(resolve(root));
+      expect(beforePayload.commit).toBe(BEFORE_PRODUCT_COMMIT);
+      expect(beforePayload.productTreeSha256).toBe(expected.sha256);
+      expect(beforePayload.fileCount).toBe(Object.keys(files).length);
+      expect(before.stderr).toContain(
+        'does not match the pinned #632 Before product tree',
+      );
+      expect(before.stderr).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    });
+  });
+
+  it('rejects an unknown lane or extra positional root', () => {
+    withPlan632Fixture((root) => {
+      const unknownLane = runPlan632ProvenanceCli(
+        [root, '--lane', 'sideways'],
+        tmpdir(),
+      );
+      expect(unknownLane.status).toBe(1);
+      expect(unknownLane.stderr).toContain('--lane must be "before" or "after"');
+
+      const twoRoots = runPlan632ProvenanceCli([root, root], tmpdir());
+      expect(twoRoots.status).toBe(1);
+      expect(twoRoots.stderr).toContain('Expected one root path');
+    });
+  });
+
+  it('fails the capture script before any build unless --after-commit is pinned', () => {
+    const nonPinned = runPlan632Script(PLAN632_SCRIPT_PATH, [
+      '--after-commit',
+      'f'.repeat(40),
+    ]);
+    expect(nonPinned.status, '非固定 After 提交必须非零退出').toBe(1);
+    expect(nonPinned.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(nonPinned.stderr).toContain(AFTER_PRODUCT_COMMIT);
+    expect(nonPinned.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+
+    const missing = runPlan632Script(PLAN632_SCRIPT_PATH, []);
+    expect(missing.status, '缺少 --after-commit 必须非零退出').toBe(1);
+    expect(missing.stderr).toContain('Pass --after-commit');
+    expect(missing.stdout, '失败必须发生在构建开始前').not.toContain('building');
+
+    const malformed = runPlan632Script(PLAN632_SCRIPT_PATH, [
+      '--after-commit',
+      'not-a-sha',
+    ]);
+    expect(malformed.status, '非法 After 提交必须非零退出').toBe(1);
+    expect(malformed.stderr).toContain('40-character lowercase sha');
+    expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+  });
+
+  it('keeps both tree guards ahead of the builds and records the built tree', () => {
+    // The old git HEAD label fallback must be gone.
+    expect(plan632Script, '不能再用 git HEAD 作为 After 标签').not.toMatch(
+      /execFileSync\(\s*'git',\s*\['rev-parse'/,
+    );
+    expect(plan632Script, '不能再用 gitHead() 作为 After 标签').not.toContain(
+      'gitHead(',
+    );
+
+    const commitGuard = plan632Script.indexOf(
+      'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
+    );
+    const treeGuard = plan632Script.indexOf('assertProductTrees({');
+    const beforeBuild = plan632Script.indexOf('buildTree(beforeRoot');
+    const afterBuild = plan632Script.indexOf('buildTree(\n    REPO_ROOT,');
+
+    expect(commitGuard, '缺少 --after-commit 守卫调用').toBeGreaterThanOrEqual(0);
+    expect(treeGuard, '缺少产品树守卫调用').toBeGreaterThanOrEqual(0);
+    expect(beforeBuild, '缺少 Before 构建调用').toBeGreaterThanOrEqual(0);
+    expect(afterBuild, '缺少 After 构建调用').toBeGreaterThanOrEqual(0);
+    expect(commitGuard, 'After 提交必须先于产品树校验').toBeLessThan(treeGuard);
+    expect(treeGuard, '产品树校验必须早于任何构建').toBeLessThan(beforeBuild);
+    expect(treeGuard, '产品树校验必须早于任何构建').toBeLessThan(afterBuild);
+
+    // The report must keep the product commit and the built tree separate.
+    expect(plan632Script).toContain('provenance: {');
+    expect(plan632Script).toContain('afterBuildTree: {');
+    expect(plan632Script).toContain("root: '.'");
+    expect(plan632Script).toContain('productTreeSha256: afterTreeSha256');
+    expect(plan632Script).toContain('fileCount: afterTreeFileCount');
+    expect(plan632Script).toContain('afterCommit: AFTER_PRODUCT_COMMIT');
+  });
+});
+
+describe('evidence/plan-632-minesweeper archive parity', () => {
+  const archiveParityAvailable =
+    process.platform !== 'win32' &&
+    [BEFORE_PRODUCT_COMMIT, AFTER_PRODUCT_COMMIT].every(
+      (commit) =>
+        spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+          cwd: ROOT,
+          stdio: 'ignore',
+        }).status === 0,
+    );
+
+  it.skipIf(!archiveParityAvailable)(
+    'matches the expanded git archive of both pinned commits',
+    () => {
+      for (const [lane, commit, manifestPath] of [
+        ['before', BEFORE_PRODUCT_COMMIT, BEFORE_PRODUCT_TREE_MANIFEST_PATH],
+        ['after', AFTER_PRODUCT_COMMIT, AFTER_PRODUCT_TREE_MANIFEST_PATH],
+      ] as const) {
+        const root = mkdtempSync(join(tmpdir(), `plan-632-${lane}-archive-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            [
+              '-c',
+              `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`,
+            ],
+            { cwd: ROOT, encoding: 'utf8', timeout: 120_000 },
+          );
+          expect(
+            extracted.status,
+            `git archive ${commit} 解档失败：${extracted.stderr ?? ''}`,
+          ).toBe(0);
+
+          const checked = runPlan632ProvenanceCli(
+            [root, '--lane', lane, '--manifest'],
+            tmpdir(),
+          );
+          expect(
+            checked.status,
+            `provenance.mjs 应接受 git archive ${commit.slice(0, 8)}：${checked.stderr}`,
+          ).toBe(0);
+          expect(JSON.parse(checked.stdout)).toEqual(
+            JSON.parse(readText(manifestPath)),
+          );
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+  );
 });
