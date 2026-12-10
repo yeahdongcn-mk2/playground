@@ -87,6 +87,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -270,13 +271,16 @@ const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
  */
 const TEMP_FILES = new Set();
 
-/** Optional explicit After product commit for container runs without git. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+/**
+ * Optional explicit After product commit for container runs without git.
+ *
+ * The shared parser accepts both `--after-commit <sha>` and
+ * `--after-commit=<sha>`, so an equals-form value reaches
+ * {@link resolveAfterCommit} instead of being silently ignored, and a missing,
+ * empty or malformed value throws a usage error before any archive preparation
+ * or build.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(

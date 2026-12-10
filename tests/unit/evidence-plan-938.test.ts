@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE,
@@ -139,6 +139,18 @@ const PHASE_SCENARIOS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 const PHASES = ['before-route', 'before-focus', 'after'] as const;
+
+/**
+ * Per-file timeout for the guards that spawn the real capture script.
+ *
+ * Each spawn runs `capture.mjs` only as far as its pre-build checks and aborts
+ * before any Vite build or browser launch, but on a busy host the process
+ * startup and module imports can overrun vitest's 5000ms default. Raise only
+ * this file's test timeout so the spawn cost cannot surface as a spurious
+ * "Test timed out" failure, matching the other evidence suites.
+ */
+const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
+vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
 
 interface RowViewport {
   readonly label: string;
@@ -381,10 +393,21 @@ describe('evidence/plan-938 file set', () => {
     expect(script).toContain('AFTER_PRODUCT_COMMIT');
   });
 
+  it('parses --after-commit through the shared capture flag helper', () => {
+    const script = readText(SCRIPT_PATH);
+    expect(script, '必须复用公共 flag 解析器').toContain(
+      "from '../../scripts/lib/capture-flags.mjs'",
+    );
+    expect(script).toContain('parseCommitFlagValue(ARGS)');
+    expect(
+      script,
+      '不能再保留只认空格形式的本地 flagValue',
+    ).not.toMatch(/\bflagValue\s*\(/);
+  });
+
   it('wires the capture to the shared temporary-file and publish contract', () => {
     const script = readText(SCRIPT_PATH);
     expect(script).toContain("from './temp-files.mjs'");
-    expect(script).toContain("flagValue('--after-commit')");
     expect(script).toContain('trackTempFile(TEMP_FILES, tempPath)');
     expect(script).toContain('removeTempFiles(TEMP_FILES)');
     expect(script).toContain('publishEvidence({');
@@ -1005,6 +1028,83 @@ describe('evidence/plan-938/capture provenance', () => {
       expect(result.stderr).toContain('tar -x -C');
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * Flag-contract guards for the capture script: `--after-commit` is parsed by
+ * the shared helper, so the equals form and the space form behave identically
+ * and invalid invocations fail before any archive preparation or Vite build.
+ * `--print-capture-targets` exits before a build, which keeps the valid-input
+ * cases fast and Docker-free; the invalid cases fail even earlier, while the
+ * command line is parsed.
+ */
+describe('evidence/plan-938/capture --after-commit parsing', () => {
+  it('accepts the equals and space forms of the pinned After commit identically', () => {
+    const space = runCaptureScript([
+      '--print-capture-targets',
+      '--after-commit',
+      AFTER_COMMIT,
+    ]);
+    const equals = runCaptureScript([
+      '--print-capture-targets',
+      `--after-commit=${AFTER_COMMIT}`,
+    ]);
+    expect(space.status, space.stderr).toBe(0);
+    expect(equals.status, equals.stderr).toBe(0);
+    expect(equals.stdout).toBe(space.stdout);
+    expect(space.stdout).toContain('evidence/plan-938/capture.mjs');
+    expect(space.stdout).toContain('desktop');
+  });
+
+  it('routes an equals-form non-pinned commit through the pinned guard before any build', () => {
+    const result = runCaptureScript([`--after-commit=${'f'.repeat(40)}`]);
+    expect(result.status, '非固定 After 提交必须非零退出').toBe(1);
+    expect(result.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(result.stderr).toContain(AFTER_COMMIT);
+    expect(result.stdout, '失败必须发生在构建开始前').not.toContain('building');
+  });
+
+  it('rejects a malformed equals-form value before any build', () => {
+    for (const argv of [
+      ['--print-capture-targets', '--after-commit=not-a-sha'],
+      ['--print-capture-targets', `--after-commit=${AFTER_COMMIT.slice(0, 39)}`],
+    ]) {
+      const result = runCaptureScript(argv);
+      expect(result.status, argv.join(' ')).toBe(1);
+      expect(result.stderr).toContain('40-character lowercase sha');
+      expect(result.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+    }
+  });
+
+  it('rejects an empty equals-form value before any build', () => {
+    const result = runCaptureScript([
+      '--print-capture-targets',
+      '--after-commit=',
+    ]);
+    expect(result.status, '空值必须非零退出').toBe(1);
+    expect(result.stderr).toContain('--after-commit must not be empty');
+    expect(result.stderr).toContain('Usage: --after-commit <value>');
+    expect(result.stdout, '失败必须发生在构建开始前').not.toContain('building');
+  });
+
+  it('reports a usage error when --after-commit has no value', () => {
+    for (const argv of [
+      ['--after-commit'],
+      ['--after-commit', '--print-capture-targets'],
+    ]) {
+      const result = runCaptureScript(argv);
+      expect(result.status, argv.join(' ')).toBe(1);
+      expect(result.stderr).toContain('--after-commit needs a value');
+      expect(result.stderr).toContain('Usage: --after-commit <value>');
+      expect(result.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
     }
   });
 });
