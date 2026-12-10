@@ -33,7 +33,7 @@
 | 浏览器 / 渲染 | 固定 Playwright 容器内 headless Chromium，生产 `dist` + `vite preview`；镜像 digest `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` | 同左 |
 | 采集入口 | `npm run screenshots:container -- evidence/plan-938/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe` | 同左 |
 
-`capture-report.json` 的 `captureCommand` 记录容器的基础入口 `npm run screenshots:container -- evidence/plan-938/capture.mjs`；复现时必须在同一行追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`（见「复现」），否则 `baselines.after.commit` 会漂移。
+`capture-report.json` 的 `captureCommand` 记录容器的基础入口 `npm run screenshots:container -- evidence/plan-938/capture.mjs`；复现时可以在同一行追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`（见「复现」）。省略该 flag 且没有 marker 时，脚本默认写入固定 After 提交 `1607a6b7`，`baselines.after.commit` 不会漂移；显式传入时必须是同一个提交，否则 `assertRecordedAfterCommit` 会在构建前拒绝。
 
 ## 产品树 provenance（Issue #972）
 
@@ -50,8 +50,8 @@
 合并后的 main 已经漂移过 After 产品提交，所以三棵树都不能用当前 checkout 代替。
 `capture.mjs` 在**任何 `vite build` 之前**对三棵树执行 `assertProductTrees`：任一
 归档漂移（包括根级 `.env*` 构建输入）都会拒绝采集，并按 `added` / `removed` /
-`modified` 列出差异文件与恢复命令。`--after-commit` 与可选的
-`.plan/plan-938-after-commit` marker 都必须经 `assertRecordedAfterCommit` 等于固定
+`modified` 列出差异文件与恢复命令。`--after-commit`（或 flag 缺省时读取的可选
+`.plan/plan-938-after-commit` marker）必须经 `assertRecordedAfterCommit` 等于固定
 After 提交 `1607a6b7`；脚本不再读取 `git rev-parse HEAD`，避免「构建一棵树、报告
 写另一个 commit」。
 
@@ -191,7 +191,7 @@ node evidence/plan-938/provenance.mjs .plan/plan-938-after --lane after --manife
 npm run screenshots:container -- evidence/plan-938/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe
 ```
 
-Before 与 After 的 commit 都必须显式展开；`--after-commit` 只用于给报告标签，必须等于
+Before 与 After 的 commit 都必须显式展开；`--after-commit` 只用于给报告标签，传入时必须等于
 固定的产品提交 `1607a6b7359be575ca92d3f74ac52138bd096bbe`。旧流程会在宿主机把
 `git rev-parse HEAD` 写进 `.plan/plan-938-after-commit`，容器内没有 git 时再读该
 marker，于是 `capture-report.json` 的 After 可能写成当时的证据提交而不是产品提交。
