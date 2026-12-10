@@ -52,6 +52,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -155,13 +156,16 @@ const IMPORT_STATUS = `已导入 ${IMPORT_KEY_COUNT} 个键`;
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Optional explicit After product commit for container runs without git. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+/**
+ * Optional explicit After product commit for container runs without git.
+ *
+ * The shared parser accepts both `--after-commit <sha>` and
+ * `--after-commit=<sha>`, so an equals-form value is no longer silently
+ * ignored, and a missing, empty or malformed value throws a usage error before
+ * any build starts. A null result keeps the existing `git rev-parse HEAD` /
+ * prepared-marker fallback in {@link afterCommit}.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
