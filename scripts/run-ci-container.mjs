@@ -13,7 +13,10 @@
  *   node scripts/run-ci-container.mjs [--e2e] [--steps <csv>] [--dry-run]
  *
  * The current worktree is mounted at `/work` and one container runs the
- * requested steps in this fixed order:
+ * requested steps in this fixed order. A linked worktree's git common dir sits
+ * outside `/work`, so it is resolved on the host and bind-mounted read-only at
+ * the same absolute path; otherwise the worktree's `.git` file points at a path
+ * that does not exist inside the container and git commands cannot run.
  *
  *   npm ci (only when node_modules is missing or the lock marker differs)
  *   -> npm run typecheck
@@ -40,7 +43,7 @@
 import { spawn as defaultSpawn, spawnSync as defaultSpawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync as defaultReadFile } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   CAPTURE_PLATFORM,
@@ -262,20 +265,172 @@ export function ciInnerScript(
   return lines.join('\n');
 }
 
+/** The last readable detail of a failed `git rev-parse`, stderr first. */
+function gitFailureDetail(result) {
+  const stderr = String(result?.stderr ?? '').trim();
+  if (stderr !== '') {
+    return stderr;
+  }
+  const stdout = String(result?.stdout ?? '').trim();
+  if (stdout !== '') {
+    return stdout;
+  }
+  return `git rev-parse exited with ${String(result?.status ?? 'no status')}`;
+}
+
+/** Derive the common dir from a worktree git dir, following `commondir`. */
+function commonDirFromGitDir(gitDir, readFile) {
+  const commondirPath = join(gitDir, 'commondir');
+  try {
+    const recorded = String(readFile(commondirPath)).trim();
+    return {
+      commonDir: recorded === '' ? gitDir : resolve(gitDir, recorded),
+      error: null,
+    };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      // A normal checkout has no `commondir` file; the git dir is the common dir.
+      return { commonDir: gitDir, error: null };
+    }
+    return {
+      commonDir: null,
+      error: `Cannot read ${commondirPath}: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+/**
+ * Resolve the host git common dir for `repoRoot` without touching Docker.
+ *
+ * `--path-format=absolute` needs git 2.31+, so an older git falls back to the
+ * plain `--git-common-dir` output resolved against `repoRoot`, and finally to
+ * `--absolute-git-dir` plus the worktree's `commondir` file. Returns
+ * `{ commonDir: null, error }` when no attempt succeeds; callers decide whether
+ * that is fatal.
+ */
+export function resolveGitCommonDir({
+  repoRoot,
+  spawnSync = defaultSpawnSync,
+  readFile = defaultReadFile,
+} = {}) {
+  if (typeof repoRoot !== 'string' || repoRoot.trim() === '') {
+    throw new TypeError('resolveGitCommonDir needs a non-empty repoRoot path.');
+  }
+
+  for (const arguments_ of [
+    ['--path-format=absolute', '--git-common-dir'],
+    ['--git-common-dir'],
+  ]) {
+    const result = spawnSync('git', ['-C', repoRoot, 'rev-parse', ...arguments_], {
+      encoding: 'utf8',
+    });
+    if (result?.error !== undefined || result?.status !== 0) {
+      continue;
+    }
+    const value = String(result.stdout ?? '').trim();
+    if (value !== '') {
+      return { commonDir: resolve(repoRoot, value), error: null };
+    }
+  }
+
+  const gitDirResult = spawnSync(
+    'git',
+    ['-C', repoRoot, 'rev-parse', '--absolute-git-dir'],
+    { encoding: 'utf8' },
+  );
+  if (gitDirResult?.error !== undefined) {
+    return { commonDir: null, error: gitDirResult.error.message };
+  }
+  if (gitDirResult.status !== 0) {
+    return { commonDir: null, error: gitFailureDetail(gitDirResult) };
+  }
+  const gitDir = String(gitDirResult.stdout ?? '').trim();
+  if (gitDir === '') {
+    return {
+      commonDir: null,
+      error: 'git rev-parse returned an empty git dir',
+    };
+  }
+  return commonDirFromGitDir(gitDir, readFile);
+}
+
+/** Whether `candidate` is `parent` itself or a path below it. */
+function isPathInside(parent, candidate) {
+  const relativePath = relative(resolve(parent), resolve(candidate));
+  return (
+    relativePath === '' ||
+    (relativePath !== '..' &&
+      !relativePath.startsWith(`..${sep}`) &&
+      !isAbsolute(relativePath))
+  );
+}
+
+/**
+ * Extra read-only mounts that make git metadata usable inside the container.
+ *
+ * A linked worktree's `.git` is a file pointing at the shared common dir
+ * outside `/work`; mounting that common dir at its host absolute path keeps the
+ * pointer resolvable, so `git cat-file` / `git archive` can reach the pinned
+ * evidence commits. A normal clone's common dir lives inside `repoRoot`, so it
+ * needs no extra mount and its docker argv stays exactly the old contract.
+ *
+ * The mount is read-only by design: the container only needs to read git
+ * metadata, and a git command that writes (`git status` index refresh,
+ * `git add`, `git commit`) cannot work against it.
+ *
+ * A host where git cannot be resolved is not fatal: the run keeps working
+ * exactly as before, but a warning names the detail so the resulting skip of
+ * history-dependent tests is visible in the log instead of silent.
+ */
+export function resolveGitMounts({
+  repoRoot,
+  spawnSync = defaultSpawnSync,
+  readFile = defaultReadFile,
+  logger = console,
+} = {}) {
+  const { commonDir, error } = resolveGitCommonDir({
+    repoRoot,
+    spawnSync,
+    readFile,
+  });
+  if (commonDir === null) {
+    logger.warn?.(
+      `run-ci-container: cannot resolve the git common dir for ${repoRoot}: ` +
+        `${error ?? 'unknown git error'}. Git history will be unavailable ` +
+        'inside the container; history-dependent tests may skip.',
+    );
+    return [];
+  }
+  if (isPathInside(repoRoot, commonDir)) {
+    return [];
+  }
+  return [{ source: commonDir, target: commonDir }];
+}
+
 /**
  * Build the `docker run` argv for the requested steps.
  *
  * `buildContainerArgs` owns the fixed flags (pinned image, `--ipc host`,
  * `--platform linux/amd64`, `--user <uid>:<gid>`, `<repoRoot>:/work`, `HOME` and
- * `CI`). `assertCallerIdentity` re-checks the generated argv and refuses uid 0.
+ * `CI`). `mounts` are passed through after the worktree mount so a linked
+ * worktree can bind-mount its git common dir read-only. `assertCallerIdentity`
+ * re-checks the generated argv and refuses uid 0.
  */
-export function buildCiDockerArgs({ repoRoot, steps, uid, gid, lockHash = null }) {
+export function buildCiDockerArgs({
+  repoRoot,
+  steps,
+  uid,
+  gid,
+  lockHash = null,
+  mounts = [],
+}) {
   const script = ciInnerScript(steps, { lockHash });
   const args = buildContainerArgs({
     repoRoot,
     command: ['bash', '-e', '-u', '-o', 'pipefail', '-c', script],
     uid,
     gid,
+    mounts,
   });
   assertCallerIdentity(args, { uid, gid });
   return args;
@@ -385,8 +540,10 @@ export function runDockerContainer({
  * Run the requested CI steps in the pinned container.
  *
  * Resolves with the container exit code (0 on success). Argument, identity and
- * lockfile errors reject before Docker is touched; a dry run returns 0 after
- * printing the argv and never calls `spawn` / `spawnSync`.
+ * lockfile errors reject before Docker is touched. Git metadata is resolved on
+ * the host before building the argv; when that fails it warns and runs without
+ * the extra mount. A dry run returns 0 after printing the argv and never
+ * probes Docker or spawns the container.
  */
 export async function runCiContainer({
   argv = process.argv.slice(2),
@@ -405,12 +562,14 @@ export async function runCiContainer({
   const lockHash = selected.includes('install')
     ? packageLockHash({ repoRoot, readFile })
     : null;
+  const mounts = resolveGitMounts({ repoRoot, spawnSync, readFile, logger });
   const args = buildCiDockerArgs({
     repoRoot,
     steps: selected,
     uid,
     gid,
     lockHash,
+    mounts,
   });
 
   if (dryRun) {

@@ -29,15 +29,19 @@ import {
   packageLockHash,
   parseCiArgs,
   resolveCiSteps,
+  resolveGitCommonDir,
+  resolveGitMounts,
   runCiContainer,
   runDockerContainer,
 } from '../../scripts/run-ci-container.mjs';
 import type {
+  CiLogger,
   CiSpawn,
   CiSpawnChild,
   CiSpawnSync,
   CiSpawnSyncResult,
 } from '../../scripts/run-ci-container.mjs';
+import type { ContainerMount } from '../../scripts/lib/container-run.mjs';
 
 const REPO_ROOT = '/home/tester/work/plan-520-implement-0-69df4e3c8644';
 const PROJECT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -62,6 +66,10 @@ interface SpawnSyncStub {
 
 function createSpawnSyncStub({
   platform = CAPTURE_PLATFORM,
+  gitCommonDir = join(REPO_ROOT, '.git'),
+  gitError,
+  gitStatus,
+  gitStderr = '',
   infoError,
   infoStatus,
   infoStderr = '',
@@ -70,6 +78,10 @@ function createSpawnSyncStub({
   inspectStderr = '',
 }: {
   platform?: string;
+  gitCommonDir?: string;
+  gitError?: NodeJS.ErrnoException;
+  gitStatus?: number;
+  gitStderr?: string;
   infoError?: NodeJS.ErrnoException;
   infoStatus?: number;
   infoStderr?: string;
@@ -80,6 +92,17 @@ function createSpawnSyncStub({
   const calls: SpawnSyncCall[] = [];
   const spawnSync: CiSpawnSync = (command, args): CiSpawnSyncResult => {
     calls.push({ command, args });
+    if (command === 'git') {
+      // Every rev-parse form resolves to the same configured common dir; the
+      // fallback-order tests use their own seam.
+      if (gitError !== undefined) {
+        return { error: gitError };
+      }
+      if (gitStatus !== undefined) {
+        return { status: gitStatus, stdout: '', stderr: gitStderr };
+      }
+      return { status: 0, stdout: `${gitCommonDir}\n`, stderr: '' };
+    }
     if (args[0] === 'info') {
       if (infoError !== undefined) {
         return { error: infoError };
@@ -171,6 +194,21 @@ function forbiddenSpawnSync(): CiSpawnSync {
   };
 }
 
+/**
+ * Allow the host `git rev-parse` probe a dry run needs to print the argv, but
+ * fail if the dry run reaches the Docker preflight.
+ */
+function gitProbeSpawnSync(commonDir = join(REPO_ROOT, '.git')): CiSpawnSync {
+  return (command, args): CiSpawnSyncResult => {
+    if (command === 'git') {
+      return { status: 0, stdout: `${commonDir}\n`, stderr: '' };
+    }
+    throw new Error(
+      `spawnSync must not touch Docker during --dry-run: ${command} ${args.join(' ')}`,
+    );
+  };
+}
+
 function commandScript(args: readonly string[]): string {
   const imageIndex = args.indexOf(PINNED_IMAGE);
   expect(imageIndex).toBeGreaterThan(-1);
@@ -185,6 +223,7 @@ interface RunCiWithStubOptions {
   readonly spawnSync: CiSpawnSync;
   readonly getuid?: () => number;
   readonly getgid?: () => number;
+  readonly logger?: CiLogger;
 }
 
 /** Run the entry with the test's repo root, identity and lockfile seams. */
@@ -194,6 +233,7 @@ function runCiWith({
   spawnSync,
   getuid = () => UID,
   getgid = () => GID,
+  logger,
 }: RunCiWithStubOptions): Promise<number> {
   return runCiContainer({
     argv,
@@ -203,6 +243,7 @@ function runCiWith({
     getuid,
     getgid,
     readFile: () => Buffer.from('lockfile'),
+    logger,
   });
 }
 
@@ -418,6 +459,223 @@ describe('currentCallerIdentity', () => {
   });
 });
 
+describe('resolveGitCommonDir / resolveGitMounts', () => {
+  const NORMAL_GIT_DIR = join(REPO_ROOT, '.git');
+  const LINKED_COMMON_DIR = '/home/tester/repo/.git';
+
+  it('resolves the absolute common dir with the preferred rev-parse form', () => {
+    const sync = createSpawnSyncStub({ gitCommonDir: LINKED_COMMON_DIR });
+
+    expect(
+      resolveGitCommonDir({ repoRoot: REPO_ROOT, spawnSync: sync.spawnSync }),
+    ).toEqual({ commonDir: LINKED_COMMON_DIR, error: null });
+    expect(sync.calls).toEqual([
+      {
+        command: 'git',
+        args: [
+          '-C',
+          REPO_ROOT,
+          'rev-parse',
+          '--path-format=absolute',
+          '--git-common-dir',
+        ],
+      },
+    ]);
+  });
+
+  it('adds no mount when the common dir lives inside the worktree', () => {
+    const sync = createSpawnSyncStub({ gitCommonDir: NORMAL_GIT_DIR });
+
+    expect(
+      resolveGitMounts({
+        repoRoot: REPO_ROOT,
+        spawnSync: sync.spawnSync,
+        logger: { log: () => {} },
+      }),
+    ).toEqual([]);
+  });
+
+  it('mounts an outside common dir read-only at its host absolute path', () => {
+    const sync = createSpawnSyncStub({ gitCommonDir: LINKED_COMMON_DIR });
+    const mounts: ContainerMount[] = resolveGitMounts({
+      repoRoot: REPO_ROOT,
+      spawnSync: sync.spawnSync,
+      logger: { log: () => {} },
+    });
+
+    expect(mounts).toEqual([
+      { source: LINKED_COMMON_DIR, target: LINKED_COMMON_DIR },
+    ]);
+  });
+
+  it('falls back to --absolute-git-dir and its commondir file on older git', () => {
+    const calls: string[] = [];
+    const gitDir = `${LINKED_COMMON_DIR}/worktrees/wt`;
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      const form = args.slice(2).join(' ');
+      calls.push(form);
+      if (form === 'rev-parse --path-format=absolute --git-common-dir') {
+        return { status: 129, stdout: '', stderr: 'error: unknown option' };
+      }
+      if (form === 'rev-parse --git-common-dir') {
+        return { status: 129, stdout: '', stderr: 'error: unknown option' };
+      }
+      if (form === 'rev-parse --absolute-git-dir') {
+        return { status: 0, stdout: `${gitDir}\n`, stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'unexpected git call' };
+    };
+
+    const resolved = resolveGitCommonDir({
+      repoRoot: REPO_ROOT,
+      spawnSync,
+      readFile: (path) => {
+        expect(path).toBe(`${gitDir}/commondir`);
+        return '../..\n';
+      },
+    });
+
+    expect(resolved).toEqual({ commonDir: LINKED_COMMON_DIR, error: null });
+    expect(calls).toEqual([
+      'rev-parse --path-format=absolute --git-common-dir',
+      'rev-parse --git-common-dir',
+      'rev-parse --absolute-git-dir',
+    ]);
+  });
+
+  it('resolves plain --git-common-dir output against repoRoot on older git', () => {
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      const form = args.slice(2).join(' ');
+      if (form === 'rev-parse --path-format=absolute --git-common-dir') {
+        return { status: 129, stdout: '', stderr: 'error: unknown option' };
+      }
+      if (form === 'rev-parse --git-common-dir') {
+        return { status: 0, stdout: '.git\n', stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'unexpected git call' };
+    };
+
+    expect(resolveGitCommonDir({ repoRoot: REPO_ROOT, spawnSync })).toEqual({
+      commonDir: join(REPO_ROOT, '.git'),
+      error: null,
+    });
+  });
+
+  it('uses the git dir when a normal clone has no commondir file', () => {
+    const gitDir = join(REPO_ROOT, '.git');
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      if (args.slice(2).join(' ') === 'rev-parse --absolute-git-dir') {
+        return { status: 0, stdout: `${gitDir}\n`, stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'not supported' };
+    };
+
+    expect(
+      resolveGitCommonDir({
+        repoRoot: REPO_ROOT,
+        spawnSync,
+        readFile: () => {
+          throw Object.assign(new Error('ENOENT: no such file'), {
+            code: 'ENOENT',
+          });
+        },
+      }),
+    ).toEqual({ commonDir: gitDir, error: null });
+  });
+
+  it('reports an unreadable commondir file readably', () => {
+    const gitDir = join(REPO_ROOT, '.git', 'worktrees', 'wt');
+    const spawnSync: CiSpawnSync = (_command, args): CiSpawnSyncResult => {
+      if (args.slice(2).join(' ') === 'rev-parse --absolute-git-dir') {
+        return { status: 0, stdout: `${gitDir}\n`, stderr: '' };
+      }
+      return { status: 1, stdout: '', stderr: 'not supported' };
+    };
+
+    expect(
+      resolveGitCommonDir({
+        repoRoot: REPO_ROOT,
+        spawnSync,
+        readFile: () => {
+          throw Object.assign(new Error('EACCES: permission denied'), {
+            code: 'EACCES',
+          });
+        },
+      }),
+    ).toEqual({
+      commonDir: null,
+      error: `Cannot read ${join(gitDir, 'commondir')}: EACCES: permission denied`,
+    });
+  });
+
+  it('does not treat a same-prefix sibling as inside the worktree', () => {
+    const sibling = `${REPO_ROOT}-other/.git`;
+    const sync = createSpawnSyncStub({ gitCommonDir: sibling });
+
+    expect(
+      resolveGitMounts({
+        repoRoot: REPO_ROOT,
+        spawnSync: sync.spawnSync,
+        logger: { log: () => {} },
+      }),
+    ).toEqual([{ source: sibling, target: sibling }]);
+  });
+
+  it('does not treat a parent-directory escape as inside the worktree', () => {
+    const escaping = resolve(REPO_ROOT, '..', 'shared', '.git');
+    const sync = createSpawnSyncStub({ gitCommonDir: escaping });
+
+    expect(
+      resolveGitMounts({
+        repoRoot: REPO_ROOT,
+        spawnSync: sync.spawnSync,
+        logger: { log: () => {} },
+      }),
+    ).toEqual([{ source: escaping, target: escaping }]);
+  });
+
+  it('warns readably and returns no mount when git cannot be resolved', () => {
+    const sync = createSpawnSyncStub({
+      gitStatus: 128,
+      gitStderr: 'fatal: not a git repository (or any parent up to mount point /work)',
+    });
+    const warnings: string[] = [];
+
+    expect(
+      resolveGitMounts({
+        repoRoot: REPO_ROOT,
+        spawnSync: sync.spawnSync,
+        logger: {
+          log: () => {},
+          warn: (...args: unknown[]) => {
+            warnings.push(args.map(String).join(' '));
+          },
+        },
+      }),
+    ).toEqual([]);
+    expect(warnings.join('\n')).toMatch(
+      /cannot resolve the git common dir.*not a git repository/s,
+    );
+  });
+
+  it('reports a missing git binary readably too', () => {
+    const sync = createSpawnSyncStub({
+      gitError: Object.assign(new Error('spawnSync git ENOENT'), {
+        code: 'ENOENT',
+      }),
+    });
+    const warnings: string[] = [];
+
+    resolveGitMounts({
+      repoRoot: REPO_ROOT,
+      spawnSync: sync.spawnSync,
+      logger: { log: () => {}, warn: (message: unknown) => warnings.push(String(message)) },
+    });
+
+    expect(warnings.join('\n')).toMatch(/spawnSync git ENOENT/);
+  });
+});
+
 describe('buildCiDockerArgs', () => {
   it('always runs as the caller with the pinned image and worktree mount', () => {
     const args = buildCiDockerArgs({
@@ -437,6 +695,47 @@ describe('buildCiDockerArgs', () => {
     expect(args).toContain(PINNED_IMAGE);
     expect(args).not.toContain('--privileged');
     expect(args).not.toContain('0:0');
+    expect(args.filter((arg) => arg === '-v')).toHaveLength(1);
+    expect(args.filter((arg) => arg.endsWith(':ro'))).toEqual([]);
+  });
+
+  it('passes extra read-only mounts through after the worktree mount', () => {
+    const mount = {
+      source: '/home/tester/repo/.git',
+      target: '/home/tester/repo/.git',
+    };
+    const args = buildCiDockerArgs({
+      repoRoot: REPO_ROOT,
+      steps: ['typecheck'],
+      uid: UID,
+      gid: GID,
+      mounts: [mount],
+    });
+    const worktreeMount = `${REPO_ROOT}:/work`;
+    const mountAt = args.indexOf(worktreeMount);
+
+    expect(args.slice(mountAt, mountAt + 4)).toEqual([
+      worktreeMount,
+      '-v',
+      `${mount.source}:${mount.target}:ro`,
+      '-w',
+    ]);
+    expect(args[args.indexOf('-w') + 1]).toBe('/work');
+    expect(args).toContain(PINNED_IMAGE);
+  });
+
+  it('keeps the old argv byte-for-byte when no extra mount is needed', () => {
+    const options = {
+      repoRoot: REPO_ROOT,
+      steps: [...CI_DEFAULT_STEP_NAMES],
+      uid: UID,
+      gid: GID,
+      lockHash: LOCK_HASH,
+    };
+
+    expect(buildCiDockerArgs({ ...options, mounts: [] })).toEqual(
+      buildCiDockerArgs(options),
+    );
   });
 
   it('keeps the image consistent with PLAYWRIGHT_IMAGE_PIN, never a bare tag', () => {
@@ -683,12 +982,13 @@ describe('runCiContainer', () => {
 
   it('prints the argv and never spawns on --dry-run', async () => {
     const printed: string[] = [];
+    const linkedCommonDir = '/home/tester/repo/.git';
 
     const code = await runCiContainer({
       argv: ['--dry-run'],
       repoRoot: REPO_ROOT,
       spawn: forbiddenSpawn(),
-      spawnSync: forbiddenSpawnSync(),
+      spawnSync: gitProbeSpawnSync(linkedCommonDir),
       getuid: () => UID,
       getgid: () => GID,
       readFile: () => Buffer.from('lockfile'),
@@ -706,7 +1006,55 @@ describe('runCiContainer', () => {
     expect(command).toContain('--ipc host');
     expect(command).toContain('--platform linux/amd64');
     expect(command).toContain(`-v ${REPO_ROOT}:/work`);
+    expect(command).toContain(`-v ${linkedCommonDir}:${linkedCommonDir}:ro`);
     expect(command).toContain(PINNED_IMAGE);
+  });
+
+  it('mounts a linked worktree git common dir read-only in the run argv', async () => {
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub({ gitCommonDir: '/home/tester/repo/.git' });
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'test:unit'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).resolves.toBe(0);
+
+    const args = spawn.calls[0]?.args ?? [];
+    const mountAt = args.indexOf('/home/tester/repo/.git:/home/tester/repo/.git:ro');
+    expect(mountAt).toBeGreaterThan(args.indexOf(`${REPO_ROOT}:/work`));
+    expect(mountAt).toBeLessThan(args.indexOf('-w'));
+  });
+
+  it('keeps the old argv and warns when git cannot be resolved', async () => {
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub({
+      gitStatus: 128,
+      gitStderr: 'fatal: not a git repository (or any parent up to mount point /work)',
+    });
+    const warnings: string[] = [];
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'typecheck'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+        logger: {
+          log: () => {},
+          warn: (...args: unknown[]) => {
+            warnings.push(args.map(String).join(' '));
+          },
+        },
+      }),
+    ).resolves.toBe(0);
+
+    const args = spawn.calls[0]?.args ?? [];
+    expect(args.filter((arg) => arg.endsWith(':ro'))).toEqual([]);
+    expect(args[args.indexOf('-v') + 1]).toBe(`${REPO_ROOT}:/work`);
+    expect(args[args.indexOf('--user') + 1]).toBe(`${UID}:${GID}`);
+    expect(warnings.join('\n')).toMatch(/cannot resolve the git common dir/);
   });
 
   it('refuses to print an argv for uid 0', async () => {

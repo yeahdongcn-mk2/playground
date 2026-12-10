@@ -10,6 +10,7 @@
  * - the image is always the pinned Playwright image from `capture-env.mjs`,
  * - the container always runs as the calling host uid / gid,
  * - the worktree is mounted at `/work` and is the working directory,
+ * - callers may add read-only bind mounts (a linked worktree's git common dir),
  * - the fixed `HOME` / `CI` environment never depends on the host shell.
  *
  * It is a pure argument builder: it does not start docker, install anything or
@@ -17,6 +18,7 @@
  * explicit recycling step can run as root.
  */
 
+import { isAbsolute } from 'node:path';
 import {
   CAPTURE_PLATFORM,
   PLAYWRIGHT_IMAGE_PIN,
@@ -66,6 +68,35 @@ function assertCommand(command) {
   }
 }
 
+/**
+ * Validate the optional extra bind mounts.
+ *
+ * Every mount is a read-only bind of one absolute host path onto the same
+ * absolute path inside the container. The linked-worktree git common dir is the
+ * only current caller (Issue #994): the worktree's `.git` file points outside
+ * `/work`, so that path must exist inside the container for `git` to resolve.
+ */
+function assertMounts(mounts) {
+  if (!Array.isArray(mounts)) {
+    throw new TypeError('buildContainerArgs mounts must be an array.');
+  }
+  for (const mount of mounts) {
+    if (mount === null || typeof mount !== 'object' || Array.isArray(mount)) {
+      throw new TypeError(
+        'buildContainerArgs mount entries must be { source, target } objects.',
+      );
+    }
+    for (const name of ['source', 'target']) {
+      const value = mount[name];
+      if (typeof value !== 'string' || value.trim() === '' || !isAbsolute(value)) {
+        throw new TypeError(
+          `buildContainerArgs mount ${name} must be an absolute path, received ${String(value)}.`,
+        );
+      }
+    }
+  }
+}
+
 function assertEnvironment(env) {
   if (env === null || typeof env !== 'object' || Array.isArray(env)) {
     throw new TypeError('buildContainerArgs env must be a plain object.');
@@ -92,8 +123,10 @@ function assertEnvironment(env) {
  * Returns `['run', ...flags, image, ...command]`, ready for
  * `spawn('docker', args)`. The fixed flags are always present in this order:
  * `--rm --init --ipc host --platform linux/amd64 --user <uid>:<gid>
- * -v <repoRoot>:/work -w /work -e HOME=/tmp -e CI=true`. Extra `env` entries
- * follow in sorted key order so the argv is deterministic.
+ * -v <repoRoot>:/work [-v <mount>:/<mount>:ro ...] -w /work -e HOME=/tmp
+ * -e CI=true`. Extra `mounts` are read-only binds, inserted directly after the
+ * worktree mount; with no mounts the argv is byte-for-byte the old contract.
+ * Extra `env` entries follow in sorted key order so the argv is deterministic.
  *
  * `uid` 0 is accepted here only because the explicit recycling step passes it;
  * callers that run a normal step must pass `assertCallerIdentity`.
@@ -103,6 +136,7 @@ export function buildContainerArgs({
   command,
   uid,
   gid,
+  mounts = [],
   env = {},
   image = pinnedImageReference(),
 } = {}) {
@@ -110,6 +144,7 @@ export function buildContainerArgs({
   assertCommand(command);
   assertIdentityValue('uid', uid);
   assertIdentityValue('gid', gid);
+  assertMounts(mounts);
   assertEnvironment(env);
 
   const pinned = pinnedImageReference();
@@ -132,6 +167,7 @@ export function buildContainerArgs({
     `${uid}:${gid}`,
     '-v',
     `${repoRoot}:${CONTAINER_WORKDIR}`,
+    ...mounts.flatMap(({ source, target }) => ['-v', `${source}:${target}:ro`]),
     '-w',
     CONTAINER_WORKDIR,
     '-e',
