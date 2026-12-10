@@ -202,6 +202,11 @@
 - 打砖块（#632 t1）：[`evidence/plan-632-breakout/`](../../evidence/plan-632-breakout/README.md)。Before 为 `d8a0e6c4`，After 为 `048cf47e`；1440×1000（DPR 1）/ 320×640（DPR 2），固定 Playwright 容器内 headless Chromium。
 - 扫雷（#632 t1）：[`evidence/plan-632-minesweeper/`](../../evidence/plan-632-minesweeper/README.md)。Before 为 `d8a0e6c4`，After 为 `048cf47e`；1440×1000（DPR 1）/ 320×640（DPR 2），固定 Playwright 容器内 headless Chromium，与打砖块一致。
 
+冻结声明（Issue #972）：
+
+- 扫雷（`plan-632-minesweeper`）的 5 张 PNG 是 `048cf47e`（After）与 `d8a0e6c4`（Before）产品树在固定 Playwright 容器里跑出来的**历史字节**；结算遮罩与战报卡的墙钟用时让每次重跑产生不同字节，因此**不可逐字节重采**，**不要覆盖现有 5 张 PNG**。需要新的保存战报证据时，新增独立证据目录 / 采集 lane。
+- 复核扫雷产品树（只读，不会覆盖 PNG）：展开固定归档后运行 `node evidence/plan-632-minesweeper/provenance.mjs <archive-root> --lane <before|after>`；两份清单分别是 `before-product-tree.json`（digest `e9228c667147b3dc7338662debc1afbd76938823813acc17d536895684df45de`）与 `after-product-tree.json`（digest `3567dc6e3f14446216a0d2acf4707c8b8c458e51a68e5b054a1fe26709949941`），漂移时命令以非 0 退出并列出差异文件。打砖块 lane 没有 provenance 守卫，保持原样，仍按本节的历史证据口径处理。
+
 为什么保留在 `evidence/` 而不复制进本目录：
 
 - 五组 Before 都需要改动前的历史构建，无法用当前 `dist` 重现。按「历史 After 证据与当前构建不一致（Issue #137）」的口径，它们只代表各自改动时点的历史证据，不能作为当前构建的逐字节基准；复制进 `docs/screenshots/` 会要求新的固定环境 sha256 清单与 doc-dims 行，却无法提供可复现的当前构建，因此本节只提供每个证据目录的 README 入口。
@@ -221,6 +226,7 @@
 本节只索引 [`evidence/plan-716-records/`](../../evidence/plan-716-records/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
 
 - 构建：Before 为 `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5`（#742 接线前，`c0769bf2`）；After 为 `b87f25e61d65a6627910eb43d9b012ee14363184`（固定产品提交，`b87f25e6`），两棵树都从 `git archive` 归档构建。两版使用同一 URL、视口、深色主题、`reducedMotion: reduce`、`zh-CN` 与相同等待条件。产品树 provenance 固定在 `evidence/plan-716-records/provenance.mjs` 与 `before-product-tree.json` / `after-product-tree.json`：Before 为 `2ff8b5ce…`、After 为 `b80f65aa…`，树漂移或 `--after-commit` 不符时脚本在 `vite build` 前失败并列出差异文件。
+- 产品树复核与重采口径：两棵树分别由 `git archive c0769bf2` / `git archive b87f25e6` 展开，清单 [before-product-tree.json](../../evidence/plan-716-records/before-product-tree.json) 的 digest 为 `2ff8b5ce7858034c7c40fa26cde0d85b41bb24539b125adb4b08c84e8a4ee99a`，[after-product-tree.json](../../evidence/plan-716-records/after-product-tree.json) 的 digest 为 `b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117`；复核命令为 `node evidence/plan-716-records/provenance.mjs <archive-root> --lane <before|after>`。该 lane **可从两棵固定归档重采，不是冻结**。
 - 视口与 DPR：1440×1000 和 320×640，两个视口均为 DPR 1，PNG 尺寸等于 CSS 视口。
 - 采集来源：8 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，不是 mockup；Before 大厅无「战绩册」入口，Before `#/records` 是未找到页；After 大厅有入口，After `#/records` 渲染预置的 3 条真实战绩。
 - 文件与 sha256（文件均在 `evidence/plan-716-records/`）：
@@ -249,6 +255,8 @@ npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs \
 
 本节只索引 [`evidence/plan-751/`](../../evidence/plan-751/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
 
+- 冻结声明（Issue #972）：本 lane 已按 #972 冻结，**不要重采、不要覆盖现有 4 张 PNG**。Before 的 2 张来自 `24f89c1d`、After 的 2 张来自 `ac968989`，都是固定 Playwright 容器里跑出来的**历史字节**；结算时间标签与用时毫秒会随每次运行变化，因此**不可逐字节重采**。证据 README、`capture-report.json` 的 provenance 块与 [after-product-tree.json](../../evidence/plan-751/after-product-tree.json) 已固定 After 产品树 digest `a27265d1fb92e14408660833f8bb13dba7ddc9c9471ce6289c34baf9ca81bcf8`；当前 main 的产品树已漂移，采集脚本会在任何 `vite build` 之前按设计拒绝采集。
+- 复核产品树（只读，不会覆盖 PNG）：先展开 After 归档，再运行 `node evidence/plan-751/provenance.mjs <archive-root>`；输出应与 [after-product-tree.json](../../evidence/plan-751/after-product-tree.json) 一致，Before 归档加 `--before`（digest `b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117`）。
 - 构建：Before 为 `24f89c1d2dbf822ccd481751f7bef0488155bcc7`（挑战功能接线前的普通结算基线，`24f89c1d`）；After 为 `ac96898934494a9e62acb03e1db9bff2db954fd8`（本分支产品代码，`ac968989`）。两版都来自固定 Playwright 容器内的真实 Chromium headless，DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，并使用相同的加载与等待条件。
 - 视口：1440×1000 和 320×640；四张都是真实视口截图，不是 mockup，没有裁切或拼接。结算卡在截图前被滚动到完整可见位置（1440 `scrollY=292`，320 `scrollY=265`）。
 - 游戏与预置：扫雷自定义 5 × 12（5 雷）、seed `7`、首击 `(0,0)`。After 从同一局结算的「发起挑战」生成链接，在全新页面重放并显示 `role="status"` 的比较块（你 0.3 / 朋友 6.3 / 胜）。默认 9 × 9 的方形舞台在 320×640 下只有 320px 高，631px 的挑战结算卡会超出舞台并压住下方面板；`overflow: hidden` 的舞台则会像 #814 那样裁切。默认 9×9 的超出问题已登记 follow-up #818。本次使用产品自带的自定义棋盘让舞台足够高，没有用裁图规避，也没有产生新的裁切。
@@ -257,7 +265,7 @@ npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs \
   - `after-1440x1000.png` — `54120d60d09017f1d930d8e0922ecb862e1f99bb364d4949137f1dbbfd5d3b29`
   - `before-320x640.png` — `966a8929c77c99f29d7d7126d0575c055a16a4d84bc9da452ef57d778507b8c6`
   - `after-320x640.png` — `57d859af1c43303f2c6df2f3d65429d5d334fe11e6d5ed7464b15dc59400522a`
-- 复现命令：
+- 历史采集方式（冻结，不要用它覆盖证据）。`--after-commit` 必须等于固定 After 提交，当前 checkout 的产品树也必须等于上述清单，否则脚本在任何 `vite build` 之前失败，不会写出或覆盖任何 PNG：
 
 ```sh
 mkdir -p .plan/plan-751-before
@@ -316,6 +324,28 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 ```
 
 结构守卫是 `tests/unit/evidence-plan-836.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
+## 战绩册导出存档 Before/After 来源（Issue #903 / 子任务 1）
+
+本节只索引 [`evidence/plan-903/`](../../evidence/plan-903/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（`da8ceedb`，导出模块已合入、战绩册尚未接线）；After 为 `5e1221fca82763fb351b15874ffbf3294bd04a79`（`5e1221fc`，战绩册操作区新增「导出存档」）。两版分别从 `git archive da8ceedb` / `git archive 5e1221fc` 展开的固定产品树构建，不构建当前 checkout；4 张 PNG 来自固定 Playwright 容器内真实 Chromium headless，视口 1440×1000 / 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，不是 mockup。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-903/before-product-tree.json) 的 digest 为 `9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb`（127 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-903/after-product-tree.json) 的 digest 为 `eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3`（128 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`git archive da8ceedb | tar -x -C .plan/plan-903-before`、`git archive 5e1221fc | tar -x -C .plan/plan-903-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-903/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档，需显式 `--after-commit`）：`npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs --after-commit 5e1221fca82763fb351b15874ffbf3294bd04a79`
+
+结构守卫是 `tests/unit/evidence-plan-903.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、provenance 常量与清单、报告字段和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
+## 战绩册导入焦点与路由 teardown Before/After 来源（Issue #938 / 子任务 1）
+
+本节只索引 [`evidence/plan-938/`](../../evidence/plan-938/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 两个 Before 基线：`before-route` 为 `d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c`（`d3324d11`，含 #942 / #948，不含 #955 的路由 teardown）；`before-focus` 为 `da847c977a4ba390db14747b201fb7b0edc0f4f3`（`da847c97`，含 #942，不含 #948 / #955）；After 为 `1607a6b7359be575ca92d3f74ac52138bd096bbe`（`1607a6b7`，含 #942 / #948 / #955）。三棵树都由 `git archive` 展开的固定提交构建，不构建当前 checkout；24 张 PNG 来自固定 Playwright 容器内真实 Chromium headless，视口 1440×1000 / 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`，不是 mockup。
+- 产品树 provenance：`before-route` 清单 [before-route-product-tree.json](../../evidence/plan-938/before-route-product-tree.json) 的 digest 为 `dbd6d7fcae94c0a49dff40b0cd07cf9e1fd2c7b9abfffbb6157553afa97367ab`，`before-focus` 清单 [before-focus-product-tree.json](../../evidence/plan-938/before-focus-product-tree.json) 的 digest 为 `0726d3f792d23cef9841feebad802d240e1d1cc111b0c8c7f2782ef759c85f06`，After 清单 [after-product-tree.json](../../evidence/plan-938/after-product-tree.json) 的 digest 为 `d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d`（各 130 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；该 lane **仍可从三个固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`git archive d3324d11 | tar -x -C .plan/plan-938-before-route`、`git archive da847c97 | tar -x -C .plan/plan-938-before-focus`、`git archive 1607a6b7 | tar -x -C .plan/plan-938-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-938/provenance.mjs <archive-root> --lane <before-route|before-focus|after>` 复核三棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档，需显式 `--after-commit`）：`npm run screenshots:container -- evidence/plan-938/capture.mjs --after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`
+
+结构守卫是 `tests/unit/evidence-plan-938.test.ts`：它校验 24 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、三份 provenance 清单、报告字段与本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
