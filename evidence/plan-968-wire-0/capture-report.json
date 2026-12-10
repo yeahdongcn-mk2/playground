@@ -1,19 +1,19 @@
 {
   "baselineCommit": "e876509bee11f32f018b1905e4f96d491442e4eb",
   "baselineShort": "e876509b",
-  "afterCommit": "0449bd155e0d85aa8c04e4639f851a80ac33831e",
-  "afterShort": "0449bd15",
+  "afterCommit": "5dc93b9b5fb152055ad382127be7b318c9da66e6",
+  "afterShort": "5dc93b9b",
   "afterBuildTree": ".plan/plan-968-wire-after",
   "provenance": {
     "after": {
-      "commit": "0449bd155e0d85aa8c04e4639f851a80ac33831e",
+      "commit": "5dc93b9b5fb152055ad382127be7b318c9da66e6",
       "productTreeSha256": "6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490",
       "fileCount": 133,
       "manifest": "after-product-tree.json"
     }
   },
-  "captureCommand": "npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs --after-commit 0449bd155e0d85aa8c04e4639f851a80ac33831e",
-  "capturedAt": "2026-12-10T13:12:43.632Z",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs --after-commit 5dc93b9b5fb152055ad382127be7b318c9da66e6",
+  "capturedAt": "2026-12-10T13:50:21.448Z",
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
@@ -132,7 +132,7 @@
     {
       "file": "after-achievements-1440x1000.png",
       "phase": "after",
-      "source": "0449bd15 (0449bd155e0d85aa8c04e4639f851a80ac33831e)",
+      "source": "5dc93b9b (5dc93b9b5fb152055ad382127be7b318c9da66e6)",
       "url": "#/achievements",
       "viewport": "1440x1000",
       "viewportPixels": {
@@ -177,7 +177,7 @@
     {
       "file": "after-achievements-320x640.png",
       "phase": "after",
-      "source": "0449bd15 (0449bd155e0d85aa8c04e4639f851a80ac33831e)",
+      "source": "5dc93b9b (5dc93b9b5fb152055ad382127be7b318c9da66e6)",
       "url": "#/achievements",
       "viewport": "320x640",
       "viewportPixels": {

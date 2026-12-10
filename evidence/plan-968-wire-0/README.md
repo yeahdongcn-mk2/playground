@@ -5,12 +5,12 @@
 - **Before（Issue #968 口径的改动前基线）**：`e876509b`，即 #968 t1 路由契约与
   t2 页面模块合并前的 main。此时 `#/achievements` 没有对应 Route，走通用 unknown
   分支（`data-route="unknown"`），正文是 `路由 #achievements 不存在。`。
-- **本任务直接改的上一提交**：`c40d0808`（当前 main；t1/t2 已合并，仍是 t1 的
+- **本任务直接改的上一提交**：`4e305db8`（当前 main；t1/t2 已合并，仍是 t1 的
   占位 404）。它把 `#/achievements` 渲染成 t1 的占位 404
   （`data-route="achievements"`），与本目录的 Before 页视觉相近但状态不同；Issue 的
   Before 验收口径是**整面成就墙落地前**的 `e876509b`，所以本目录按该口径采集，
   并在此明确区分两者。
-- **After（本任务产品 head）**：`0449bd155e0d85aa8c04e4639f851a80ac33831e`
+- **After（本任务产品 head）**：`5dc93b9b5fb152055ad382127be7b318c9da66e6`
   （分支 `agent/plan-968-t0`）。外壳用与 `#/records` / `#/daily` 相同的懒加载
   分派挂载成就墙，空进度下摘要为 `已解锁 0 / 18`，18 枚徽章全部可见。本目录的
   记录随后单独提交，只改 `evidence/plan-968-wire-0/`，不再改产品源码。
@@ -23,7 +23,7 @@
 | 状态 | 1440×1000 | 320×640 |
 | --- | --- | --- |
 | Before（`e876509b`） | `before-achievements-1440x1000.png` | `before-achievements-320x640.png` |
-| After（`0449bd15`） | `after-achievements-1440x1000.png` | `after-achievements-320x640.png` |
+| After（`5dc93b9b`） | `after-achievements-1440x1000.png` | `after-achievements-320x640.png` |
 
 ## SHA-256
 
@@ -45,16 +45,16 @@ After 树在构建前由 `scripts/lib/product-tree-provenance.mjs` 对决定构�
 `public/`、`src/`）计算 sha256；逐文件清单保存在
 [after-product-tree.json](after-product-tree.json)：
 
-- `commit`: `0449bd155e0d85aa8c04e4639f851a80ac33831e`
+- `commit`: `5dc93b9b5fb152055ad382127be7b318c9da66e6`
 - `productTreeSha256`: `6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490`
 - `fileCount`: 133
 
 重新采集时脚本会先读这份清单并逐文件比对；树漂移会列出新增 / 删除 / 修改的
-路径并失败，而不是把另一棵树标成 `0449bd15`。复核命令：
+路径并失败，而不是把另一棵树标成 `5dc93b9b`。复核命令：
 
 ```bash
 node scripts/lib/product-tree-provenance.mjs .plan/plan-968-wire-after \
-  --commit 0449bd155e0d85aa8c04e4639f851a80ac33831e \
+  --commit 5dc93b9b5fb152055ad382127be7b318c9da66e6 \
   --check evidence/plan-968-wire-0/after-product-tree.json
 ```
 
@@ -86,10 +86,10 @@ node scripts/lib/product-tree-provenance.mjs .plan/plan-968-wire-after \
 ```bash
 mkdir -p .plan/plan-968-wire-before .plan/plan-968-wire-after
 git archive e876509bee11f32f018b1905e4f96d491442e4eb | tar -x -C .plan/plan-968-wire-before
-git archive 0449bd155e0d85aa8c04e4639f851a80ac33831e | tar -x -C .plan/plan-968-wire-after
+git archive 5dc93b9b5fb152055ad382127be7b318c9da66e6 | tar -x -C .plan/plan-968-wire-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-968-wire-0/capture.mjs \
-  --after-commit 0449bd155e0d85aa8c04e4639f851a80ac33831e
+  --after-commit 5dc93b9b5fb152055ad382127be7b318c9da66e6
 ```
 
 脚本会先用源码标记核对两个树确实是 Before / After，再用两棵树的 Vite 生产构建
