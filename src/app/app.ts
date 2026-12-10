@@ -392,7 +392,9 @@ export class App {
       try {
         // The wall is a read-only projection: read the stored progress once,
         // then hand the value to the page. The page itself never touches
-        // storage, the clock or the network.
+        // storage, the clock or the network, and the shell never presets or
+        // writes progress; `readAchievementProgress` only self-heals a corrupt
+        // payload by removing that one key.
         const progress = readAchievementProgress(this.storage);
         const page = achievementsModule.renderAchievementsPage({ progress });
         this.view.className = 'view view--achievements';

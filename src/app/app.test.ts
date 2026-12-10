@@ -592,9 +592,15 @@ describe('App achievements route', () => {
     const { root } = await startAt('#/achievements');
     await waitForAchievementsTitle(root);
 
-    // The shell reads the progress through readAchievementProgress (one
-    // namespaced getItem) instead of letting the page touch storage.
-    expect(readItem).toHaveBeenCalledWith(ACHIEVEMENT_PROGRESS_KEY);
+    // The shell reads the progress through readAchievementProgress (exactly
+    // one namespaced getItem) instead of letting the page touch storage. The
+    // per-key count also catches a regression that reads the value twice; the
+    // spy sees the constructor's `settings.sound` read as well, so the
+    // unfiltered total is not a useful assertion.
+    const progressReads = readItem.mock.calls.filter(
+      ([key]) => key === ACHIEVEMENT_PROGRESS_KEY,
+    );
+    expect(progressReads).toHaveLength(1);
     expect(
       root.querySelector('#view [data-testid="achievements-summary"]')?.textContent,
     ).toBe('已解锁 5 / 18');
