@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE,
@@ -53,6 +54,14 @@ const INDEX_HEADING = '## #633–#636 战报保存 Before/After 来源';
  */
 const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
 vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
+
+/**
+ * Explicit budget for the --after-commit flag cases: each child imports the
+ * capture script (and Playwright) from disk, and one case spawns two children
+ * plus three invalid invocations. The extra budget only relaxes how long the
+ * test waits; every assertion still runs.
+ */
+const PLAN632_FLAG_SPAWN_TEST_TIMEOUT_MS = 60_000;
 
 interface EvidenceSpec {
   /** Directory named under `evidence/`. */
@@ -854,13 +863,16 @@ function withPlan632Fixture(
 function runPlan632Script(
   scriptPath: string,
   args: readonly string[],
-  options: { readonly cwd?: string } = {},
+  options: {
+    readonly cwd?: string;
+    readonly env?: Readonly<Record<string, string>>;
+  } = {},
 ): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
   const result = spawnSync(process.execPath, [scriptPath, ...args], {
     cwd: options.cwd ?? ROOT,
     encoding: 'utf8',
     timeout: 60_000,
-    env: process.env,
+    env: { ...process.env, ...options.env },
   });
   return {
     status: result.status,
@@ -1042,6 +1054,132 @@ describe('evidence/plan-632-minesweeper provenance guards', () => {
     expect(malformed.stderr).toContain('40-character lowercase sha');
     expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
       'building',
+    );
+  });
+
+  it('passes the commit guard through both --after-commit forms', () => {
+    // The shared parser resolves both spellings to the same pinned value.
+    expect(parseCommitFlagValue(['--after-commit', AFTER_PRODUCT_COMMIT])).toBe(
+      AFTER_PRODUCT_COMMIT,
+    );
+    expect(
+      parseCommitFlagValue([`--after-commit=${AFTER_PRODUCT_COMMIT}`]),
+    ).toBe(AFTER_PRODUCT_COMMIT);
+
+    // A pinned commit passes assertRecordedAfterCommit and then fails on the
+    // intentionally absent Before tree. That error proves the run reached
+    // prepareBeforeRoot, so both forms cleared the commit guard; the guards
+    // still run before any Vite build.
+    const missingBeforeRoot = mkdtempSync(
+      join(tmpdir(), 'plan-632-missing-before-'),
+    );
+    rmSync(missingBeforeRoot, { recursive: true, force: true });
+    const runFlagCase = (args: readonly string[]) =>
+      runPlan632Script(PLAN632_SCRIPT_PATH, args, {
+        env: { BEFORE_ROOT: missingBeforeRoot },
+      });
+
+    const space = runFlagCase([
+      '--after-commit',
+      AFTER_PRODUCT_COMMIT,
+    ]);
+    const equals = runFlagCase([`--after-commit=${AFTER_PRODUCT_COMMIT}`]);
+
+    for (const [label, result] of [
+      ['空格形式', space],
+      ['等号形式', equals],
+    ] as const) {
+      expect(
+        result.status,
+        `${label}应通过 commit 守卫，随后因缺少 Before 树非零退出`,
+      ).toBe(1);
+      expect(
+        result.stderr,
+        `${label}必须已越过 commit 守卫`,
+      ).toContain(`Before worktree ${missingBeforeRoot} is missing`);
+      expect(
+        result.stderr,
+        `${label}不能误报缺少 --after-commit`,
+      ).not.toContain('Pass --after-commit');
+      expect(result.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+    }
+    expect(
+      equals.stderr,
+      '等号形式与空格形式必须走到同一个守卫之后',
+    ).toContain(`Before worktree ${missingBeforeRoot} is missing`);
+  }, PLAN632_FLAG_SPAWN_TEST_TIMEOUT_MS);
+
+  it('rejects malformed, empty and valueless --after-commit before any build', () => {
+    for (const [label, args, expected] of [
+      [
+        '等号形式的非固定提交',
+        [`--after-commit=${'f'.repeat(40)}`],
+        'does not match the recorded product commit',
+      ],
+      [
+        '等号形式的非法值',
+        ['--after-commit=not-a-sha'],
+        '40-character lowercase sha',
+      ],
+      ['空等号值', ['--after-commit='], 'must not be empty'],
+      ['裸 --after-commit', ['--after-commit'], 'needs a value'],
+    ] as const) {
+      const result = runPlan632Script(PLAN632_SCRIPT_PATH, args);
+      expect(result.status, `${label}必须非零退出`).toBe(1);
+      expect(result.stderr, `${label}的报错`).toContain(expected);
+      expect(result.stderr, `${label}不能走到 Before 树准备`).not.toContain(
+        'Before worktree',
+      );
+      expect(result.stdout, '失败必须发生在构建开始前').not.toContain(
+        'building',
+      );
+    }
+  }, PLAN632_FLAG_SPAWN_TEST_TIMEOUT_MS);
+
+  it('routes --after-commit through the shared parser and drops the local helper', () => {
+    // The local helper only understood the space-separated form and silently
+    // ignored --after-commit=<sha> (Issue #997); it must not come back.
+    expect(plan632Script).not.toMatch(/function\s+flagValue\b/);
+    expect(plan632Script).not.toContain("flagValue('--after-commit')");
+    expect(plan632Script).not.toContain("indexOf('--after-commit')");
+    expect(plan632Script).toContain(
+      "import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';",
+    );
+    expect(plan632Script).toContain(
+      'const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);',
+    );
+    expect(
+      plan632Script.match(/AFTER_COMMIT_ARG\s*=/g) ?? [],
+      'AFTER_COMMIT_ARG 只能赋值一次',
+    ).toHaveLength(1);
+
+    // Parsing happens before the declaration branch, and the pinned guard runs
+    // before prepareBeforeRoot and both builds, so a malformed explicit value
+    // cannot fall through to a build.
+    const parseIndex = plan632Script.indexOf('parseCommitFlagValue(ARGS)');
+    const printIndex = plan632Script.indexOf(
+      'isPrintCaptureTargetsRequested(ARGS)',
+    );
+    const commitGuard = plan632Script.indexOf(
+      'assertRecordedAfterCommit(AFTER_COMMIT_ARG)',
+    );
+    const prepareIndex = plan632Script.indexOf('prepareBeforeRoot(beforeRoot);');
+    const beforeBuild = plan632Script.indexOf('buildTree(beforeRoot');
+    expect(parseIndex, '缺少 parseCommitFlagValue(ARGS)').toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(parseIndex, '必须先解析再处理声明模式').toBeLessThan(printIndex);
+    expect(commitGuard, '缺少 --after-commit 守卫调用').toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(
+      commitGuard,
+      'commit 守卫必须早于 prepareBeforeRoot',
+    ).toBeLessThan(prepareIndex);
+    expect(commitGuard, 'commit 守卫必须早于任何构建').toBeLessThan(
+      beforeBuild,
     );
   });
 
