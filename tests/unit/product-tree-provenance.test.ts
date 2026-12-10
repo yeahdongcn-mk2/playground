@@ -23,6 +23,7 @@ import {
   createProductTreeManifest,
   diffProductTree,
   digestProductTreeFiles,
+  ensureProductTreeManifest,
   readProductTreeManifest,
 } from '../../scripts/lib/product-tree-provenance.mjs';
 
@@ -485,6 +486,128 @@ describe('scripts/lib/product-tree-provenance', () => {
       });
       expect(read).toEqual(manifest);
       expect(readFileSync(path, 'utf8')).toContain(expected.sha256);
+    });
+  });
+
+  it('rejects a changed commit unless the caller opts into a manifest refresh', () => {
+    withFixture((root) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+
+      // The old label still fails unless a capture script asked to record a
+      // new head; this keeps accidental relabelling impossible.
+      expect(() =>
+        ensureProductTreeManifest(root, path, { commit: OTHER_COMMIT }),
+      ).toThrow(/records commit/);
+
+      // An explicit new head regenerates the manifest from the prepared tree.
+      const refreshed = ensureProductTreeManifest(root, path, {
+        commit: OTHER_COMMIT,
+        refreshOnCommitChange: true,
+      });
+      expect(refreshed.commit).toBe(OTHER_COMMIT);
+      expect(readProductTreeManifest(path).commit).toBe(COMMIT);
+    });
+  });
+
+  it('refreshes the manifest label but keeps the prepared tree digest', () => {
+    withFixture((root, expected) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+
+      const refreshed = ensureProductTreeManifest(root, path, {
+        commit: OTHER_COMMIT,
+        refreshOnCommitChange: true,
+      });
+      expect(refreshed).toEqual({
+        commit: OTHER_COMMIT,
+        productTreeSha256: expected.sha256,
+        fileCount: Object.keys(expected.files).length,
+        files: expected.files,
+      });
+
+      // The refreshed manifest is itself valid, so the published copy was
+      // written for the same product tree.
+      writeManifest(path, refreshed);
+      expect(
+        readProductTreeManifest(path, { expectedCommit: OTHER_COMMIT }),
+      ).toEqual(refreshed);
+    });
+  });
+
+  it('still rejects a drifted tree when the commit label is unchanged', () => {
+    withFixture((root) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+
+      expect(() =>
+        ensureProductTreeManifest(root, path, {
+          commit: COMMIT,
+          refreshOnCommitChange: true,
+        }),
+      ).toThrow(/does not match/);
+    });
+  });
+
+  it('names both commits when an unrefreshed manifest records another commit', () => {
+    withFixture((root) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+
+      const message = driftMessage(() =>
+        ensureProductTreeManifest(root, path, { commit: OTHER_COMMIT }),
+      );
+      expect(message).toContain('records commit');
+      expect(message).toContain(COMMIT);
+      expect(message).toContain(OTHER_COMMIT);
+    });
+  });
+
+  it('forwards the drift label and recovery to the prepared tree check', () => {
+    withFixture((root) => {
+      const path = join(root, 'after-product-tree.json');
+      writeManifest(path, createProductTreeManifest(root, COMMIT));
+      writeFileSync(
+        join(root, 'src', 'app', 'main.ts'),
+        'export const answer = 43;\n',
+      );
+
+      const message = driftMessage(() =>
+        ensureProductTreeManifest(root, path, {
+          commit: COMMIT,
+          label: 'the pinned fixture tree',
+          recovery: 'restore the fixture before capturing',
+        }),
+      );
+      expect(message).toContain('the pinned fixture tree');
+      expect(message).toContain('restore the fixture before capturing');
+    });
+  });
+
+  it('creates an absent manifest and forwards prepareCommand to tree errors', () => {
+    withFixture((root, expected) => {
+      const path = join(root, 'absent.json');
+      expect(
+        ensureProductTreeManifest(root, path, { commit: COMMIT }),
+      ).toEqual({
+        commit: COMMIT,
+        productTreeSha256: expected.sha256,
+        fileCount: Object.keys(expected.files).length,
+        files: expected.files,
+      });
+
+      rmSync(join(root, 'public'), { recursive: true, force: true });
+      const message = driftMessage(() =>
+        ensureProductTreeManifest(root, join(root, 'other.json'), {
+          commit: COMMIT,
+          prepareCommand: 'git archive deadbeef | tar -x -C fixture',
+        }),
+      );
+      expect(message).toContain('git archive deadbeef | tar -x -C fixture');
     });
   });
 });
