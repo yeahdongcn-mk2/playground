@@ -191,6 +191,20 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly provenance?: {
+    readonly before: { readonly commit: string };
+    readonly after: {
+      readonly commit: string;
+      readonly productTreeSha256: string;
+      readonly fileCount: number;
+    };
+    readonly productTreeRoots: readonly string[];
+  };
+  readonly afterBuildTree?: {
+    readonly root: string;
+    readonly productTreeSha256: string;
+    readonly fileCount: number;
+  };
   readonly engine: string;
   readonly browserVersion: string;
   readonly imageDigest: string;
@@ -412,6 +426,29 @@ function report(): CaptureReport {
   return cachedReport;
 }
 
+/**
+ * Top-level keys `capture.mjs` writes into the report object.
+ *
+ * The keys sit at four-space indentation directly inside `const report = {`;
+ * nested objects indent further. Deriving the list from the script makes a new
+ * report field fail the committed-report guard until the report is re-captured,
+ * which is exactly the #976 staleness mode.
+ */
+function scriptReportKeys(): string[] {
+  const source = script();
+  const start = source.indexOf('  const report = {');
+  const end = source.indexOf('\n  };', start);
+  if (start === -1 || end === -1) {
+    throw new Error('capture.mjs 缺少 const report 对象');
+  }
+  return [
+    ...source.slice(start, end).matchAll(/^ {4}([A-Za-z][A-Za-z0-9]*):/gm),
+  ]
+    .map((match) => match[1])
+    .filter((key): key is string => key !== undefined)
+    .sort();
+}
+
 function readmeRows(): Map<string, ReadmeRow> {
   cachedReadmeRows ??= parseReadmeRows(readme());
   return cachedReadmeRows;
@@ -584,6 +621,9 @@ describe('evidence/plan-905', () => {
     expect(readme(), 'README 必须说明 marker 的固定提交回退方式').toContain(
       AFTER_COMMIT_MARKER,
     );
+    expect(readme(), 'README 必须记录固定的 After 产品树摘要').toContain(
+      AFTER_PRODUCT_TREE_SHA256,
+    );
     expect(
       script(),
       'capture.mjs 使用说明必须显式固定 After 产品提交',
@@ -603,6 +643,34 @@ describe('evidence/plan-905', () => {
     expect(report().baselineShort).toBe(BASELINE_SHORT);
     expect(report().afterCommit, 'After 产品 commit').toBe(AFTER_COMMIT);
     expect(report().afterShort).toBe(AFTER_SHORT);
+    expect(report().provenance?.before.commit, 'provenance.before.commit').toBe(
+      BASELINE_COMMIT,
+    );
+    expect(report().provenance?.after.commit, 'provenance.after.commit').toBe(
+      AFTER_COMMIT,
+    );
+    expect(report().provenance?.productTreeRoots).toEqual([
+      ...PRODUCT_TREE_ROOTS,
+    ]);
+    expect(
+      report().afterBuildTree?.root,
+      'capture-report.json 必须记录实际构建的固定 After 树',
+    ).toBe(AFTER_TREE_ROOT);
+    expect(
+      report().provenance?.after.productTreeSha256,
+      'After provenance 产品树摘要',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(
+      report().afterBuildTree?.productTreeSha256,
+      'After 实际构建树摘要',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+    const afterTreeFileCount = Object.keys(AFTER_PRODUCT_TREE_FILES).length;
+    expect(report().provenance?.after.fileCount).toBe(afterTreeFileCount);
+    expect(report().afterBuildTree?.fileCount).toBe(afterTreeFileCount);
+    expect(
+      Object.keys(report()).sort(),
+      'capture-report.json 顶层字段必须与 capture.mjs 同步',
+    ).toEqual(scriptReportKeys());
     expect(report().engine, '引擎').toBe('Chromium');
     expect(report().browserVersion).toMatch(/^\d+\.\d+\.\d+/);
     expect(

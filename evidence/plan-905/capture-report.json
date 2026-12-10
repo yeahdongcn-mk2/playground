@@ -3,11 +3,35 @@
   "baselineShort": "430469a0",
   "afterCommit": "1607a6b7359be575ca92d3f74ac52138bd096bbe",
   "afterShort": "1607a6b7",
+  "provenance": {
+    "before": {
+      "commit": "430469a064c8e35e8da8d4774897531cb3bbeee8"
+    },
+    "after": {
+      "commit": "1607a6b7359be575ca92d3f74ac52138bd096bbe",
+      "productTreeSha256": "d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d",
+      "fileCount": 130
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-905-after",
+    "productTreeSha256": "d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d",
+    "fileCount": 130
+  },
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
   "captureCommand": "npm run screenshots:container -- evidence/plan-905/capture.mjs",
-  "capturedAt": "2026-12-09T17:37:51.389Z",
+  "capturedAt": "2026-12-10T05:29:06.120Z",
   "page": "#/records",
   "previewPort": 4330,
   "beforePort": 4331,

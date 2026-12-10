@@ -30,11 +30,11 @@ commit、容器镜像 digest、浏览器版本、预置数据与每张图的尺�
 
 `capture-report.json` 的 `captureCommand` 记录容器的基础入口
 `npm run screenshots:container -- evidence/plan-905/capture.mjs`；复现时必须在同一行
-追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`（见「复现」），否则
-`afterCommit` 会漂移成当时的证据提交而不是产品提交。
+追加 `--after-commit 1607a6b7359be575ca92d3f74ac52138bd096bbe`（见「复现」），
+不传且没有固定 marker 时脚本会直接报错退出，不会把当时的证据提交标成产品提交。
 
-采集时间：2026-12-10 01:37:51（+08:00；`capture-report.json` 的 `capturedAt`
-为 `2026-12-09T17:37:51.389Z`）。Chromium 版本 156.0.8078.80，Playwright
+采集时间：2026-12-10 13:29:06（+08:00；`capture-report.json` 的 `capturedAt`
+为 `2026-12-10T05:29:06.120Z`）。Chromium 版本 156.0.8078.80，Playwright
 1.64.1，镜像 digest `sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`。
 
 等待条件对 4 张图完全一致：`page.goto(..., { waitUntil: 'networkidle' })`、
@@ -125,9 +125,9 @@ provenance 守卫会把该目录的产品输入与 `after-product-tree.json` 比
 `.plan/plan-905-after-commit` 只是容器里的便捷 marker，它的值同样要经固定提交
 校验，不能把别的提交标成产品版本。
 
-`afterCommit` 是证据所对应的产品提交；重采生成的 `capture-report.json` 中，
-`afterBuildTree.root` 记录真正构建的树（`.plan/plan-905-after`），
-`provenance.after.productTreeSha256` 固定为
+`afterCommit` 是证据所对应的产品提交；本目录的 `capture-report.json` 由固定容器
+按「复现」重采生成，`afterBuildTree.root` 记录真正构建的树
+（`.plan/plan-905-after`），`provenance.after.productTreeSha256` 固定为
 `d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d`。本目录
 已提交的 4 张 PNG 来自 `1607a6b7` 的构建；合并后的 main 含 `2d69e43f`，它不改
 入口外观，也不会进入 After 构建。如果将来的产品提交改变了入口外观，必须重新采集
@@ -144,22 +144,26 @@ After 端口（Before 自动用 +1）。宿主直接运行且某个固定目录�
 本目录的 4 张 PNG 来自固定容器在 After 产品提交 `1607a6b7` 上的采集（证据经
 #963 以 `1f07ec41` 合入 main）。采集与复用前（当时 main 仍为 `670c5af7`）复核了
 产品构建输入：`src/`、`index.html`、`vite.config.ts`、`public/`、
-`package-lock.json` 与 `1607a6b7` 完全一致，因此复用这份采集，没有重采。main
+`package-lock.json` 与 `1607a6b7` 完全一致，因此最初落地时复用这份采集，没有重采。main
 随后合入的 `2d69e43f` 的构建输入只改 `src/app/records-page.ts` 的导入失败分支
 （`keyCount` 校验），不改导出 / 导入入口与列表外观；按「复现」重采时 After 只构建
 固定的 `.plan/plan-905-after` 目录，树一旦漂移会在 `vite build` 前被 provenance
 守卫拒绝。
 
-本次修正复跑（新增复现守卫后）：
+按「复现」在合并后的 main 上重采一次（2026-12-10）：4 张 PNG 的 sha256 与提交版本
+完全一致，`capture-report.json` 更新为当前 schema，新增 `provenance` 与
+`afterBuildTree` 两段（值见上）。本次重采没有改变产品构建，也没有改变任何截图字节。
+
+PR #1001 修正复跑（新增复现守卫后）：
 
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
 | `git diff 1607a6b7 670c5af7 -- src index.html vite.config.ts public package-lock.json` | 0 | 输出为空：证据基线提交与 After 产品提交的构建输入一致 |
 | `npm run ci:container -- --steps typecheck,lint,test:unit,build` | 0 | typecheck / lint / build 通过；243 个测试文件，4760 条测试（4758 passed + 2 skipped），其中 `evidence-plan-905` 的 8 条守卫全部通过 |
 
-以下是证据在 `670c5af7` 基线上落地时的完整验收记录；本次修正只新增一条守卫，
+以下是证据在 `670c5af7` 基线上落地时的完整验收记录；PR #1001 的修正只新增一条守卫，
 产品代码未变，e2e / 预算 / 截图校验的结论不受影响。表中 4758 是该次运行的实测
-值，当前 main 的计数基线为 4759，本分支加新守卫后为 4760：
+值，PR #1001 分支加新守卫后为 4760：
 
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
