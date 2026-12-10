@@ -282,11 +282,16 @@ export class App {
     this.root.dataset.route = route.kind;
 
     if (route.kind === 'home') {
+      // The hub is a read-only projection of the stored achievement progress:
+      // read it once per render and hand the value to the card renderer, which
+      // evaluates the catalogue itself. The shell never writes progress here.
+      const progress = readAchievementProgress(this.storage);
       this.view.className = 'view';
       this.view.innerHTML = renderHub(
         games,
         this.playHistory,
         this.now().getTime(),
+        progress,
       );
       document.title = 'Playground Arcade · 共享游戏框架与六款游戏';
       this.bindHubActions();
