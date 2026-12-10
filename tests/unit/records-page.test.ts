@@ -433,6 +433,237 @@ describe('renderRecordsPage clear interaction', () => {
   });
 });
 
+describe('renderRecordsPage achievements entry', () => {
+  function achievementsEntries(page: HTMLElement): HTMLAnchorElement[] {
+    return [
+      ...page.querySelectorAll<HTMLAnchorElement>(
+        '[data-testid="enter-achievements"]',
+      ),
+    ];
+  }
+
+  it('renders exactly one entry in both the empty and the list action areas', () => {
+    const saveStorage = new SaveStore();
+    const empty = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage,
+      }),
+    );
+    expect(achievementsEntries(empty)).toHaveLength(1);
+    const emptyActions = empty.querySelector('.records-page__actions');
+    expect(emptyActions?.contains(achievementsEntries(empty)[0] ?? null)).toBe(
+      true,
+    );
+    // Same action area as export, import and the hub link.
+    expect(
+      emptyActions?.querySelector('[data-testid="save-export"]'),
+    ).not.toBeNull();
+    expect(
+      emptyActions?.querySelector('[data-testid="save-import"]'),
+    ).not.toBeNull();
+    expect(
+      emptyActions?.querySelector('[data-testid="records-home"]'),
+    ).not.toBeNull();
+
+    document.body.innerHTML = '';
+
+    const list = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage,
+      }),
+    );
+    expect(achievementsEntries(list)).toHaveLength(1);
+    const listActions = list.querySelector('.records-page__actions');
+    expect(listActions?.contains(achievementsEntries(list)[0] ?? null)).toBe(
+      true,
+    );
+    expect(
+      listActions?.querySelector('[data-testid="save-export"]'),
+    ).not.toBeNull();
+    expect(
+      listActions?.querySelector('[data-testid="save-import"]'),
+    ).not.toBeNull();
+    expect(
+      listActions?.querySelector('[data-testid="records-clear"]'),
+    ).not.toBeNull();
+    expect(
+      listActions?.querySelector('[data-testid="records-home"]'),
+    ).not.toBeNull();
+  });
+
+  it('links to the canonical achievements route in both states', () => {
+    const empty = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const emptyEntry = achievementsEntries(empty)[0];
+    expect(emptyEntry?.getAttribute('href')).toBe('#/achievements');
+
+    document.body.innerHTML = '';
+
+    const list = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const listEntry = achievementsEntries(list)[0];
+    expect(listEntry?.getAttribute('href')).toBe('#/achievements');
+  });
+
+  it('names the entry exactly 成就墙 in both states', () => {
+    const empty = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const emptyEntry = achievementsEntries(empty)[0];
+    expect(emptyEntry?.tagName).toBe('A');
+    expect(emptyEntry?.classList.contains('button')).toBe(true);
+    expect(emptyEntry?.classList.contains('button--ghost')).toBe(true);
+    // The accessible name is the text content, not a separate label.
+    expect(emptyEntry?.textContent).toBe('成就墙');
+    expect(emptyEntry?.getAttribute('aria-label')).toBeNull();
+
+    document.body.innerHTML = '';
+
+    const list = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        saveStorage: new SaveStore(),
+      }),
+    );
+    const listEntry = achievementsEntries(list)[0];
+    expect(listEntry?.tagName).toBe('A');
+    expect(listEntry?.classList.contains('button')).toBe(true);
+    expect(listEntry?.classList.contains('button--ghost')).toBe(true);
+    expect(listEntry?.textContent).toBe('成就墙');
+    expect(listEntry?.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('keeps clear limited to the report history while the entry is present', () => {
+    const store = new MemoryStore();
+    const history = new ReportHistory(
+      new StorageService(store, NAMESPACE),
+      () => NOW,
+    );
+    history.append(card({ gameTitle: '第一局', primaryNumber: 1 }), NOW);
+    // Unrelated stored state that clearing must preserve.
+    store.setItem(`${NAMESPACE}:minesweeper.bestTime`, '42');
+    store.setItem(`${NAMESPACE}:snake.lastPlayed`, `${NOW}`);
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history,
+        saveStorage: new SaveStore(),
+      }),
+    );
+    expect(achievementsEntries(page)).toHaveLength(1);
+    expect(rows(page)).toHaveLength(1);
+
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+      ?.click();
+
+    expect(rows(page)).toHaveLength(0);
+    expect(store.getItem(`${NAMESPACE}:report.history`)).toBeNull();
+    expect(store.getItem(`${NAMESPACE}:minesweeper.bestTime`)).toBe('42');
+    expect(store.getItem(`${NAMESPACE}:snake.lastPlayed`)).toBe(`${NOW}`);
+    // The repainted empty state still offers the exact same entry.
+    const emptied = achievementsEntries(page);
+    expect(emptied).toHaveLength(1);
+    expect(emptied[0]?.getAttribute('href')).toBe('#/achievements');
+    expect(emptied[0]?.textContent).toBe('成就墙');
+    expect(document.body.contains(page)).toBe(true);
+  });
+
+  it('keeps export and the import confirmation layer intact when the entry is present', async () => {
+    const store = new SaveStore();
+    store.setItem('playground:v1:snake.highscore', '42');
+    const history = new ReportHistory(new StorageService(store), () => NOW);
+    history.append(card(), NOW);
+    store.writes.length = 0;
+    const exportSave = vi.fn(() => ({
+      ok: true as const,
+      filename: 'playground-save.json',
+      keyCount: 2,
+      exportedAt: NOW,
+    }));
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history,
+        saveStorage: store,
+        exportSave,
+      }),
+    );
+    expect(achievementsEntries(page)).toHaveLength(1);
+
+    // Export still runs through the injected seam and announces its outcome.
+    page.querySelector<HTMLButtonElement>('[data-testid="save-export"]')?.click();
+    expect(exportSave).toHaveBeenCalledTimes(1);
+    expect(
+      page.querySelector('[data-testid="save-export-status"]')?.textContent,
+    ).toBe('已导出 2 个键');
+
+    // The import picker still opens the confirmation layer; cancelling it
+    // leaves every stored key untouched.
+    const text = JSON.stringify({
+      format: SAVE_FILE_FORMAT,
+      version: SAVE_FILE_VERSION,
+      app: SAVE_FILE_APP,
+      exportedAt: NOW,
+      keys: { 'playground:v1:snake.highscore': '7' },
+    });
+    const input = page.querySelector<HTMLInputElement>(
+      '[data-testid="save-import-input"]',
+    );
+    if (input === null) {
+      throw new Error('missing save-import-input');
+    }
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [
+        {
+          size: new TextEncoder().encode(text).length,
+          text: () => Promise.resolve(text),
+        },
+      ],
+    });
+    input?.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector('[data-testid="save-import-overlay"]'),
+      ).not.toBeNull();
+    });
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-cancel"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已取消导入，本机数据未改变。');
+    });
+
+    expect(store.writes).toEqual([]);
+    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
+    expect(achievementsEntries(page)).toHaveLength(1);
+  });
+});
+
 describe('renderRecordsPage save export', () => {
   it('renders an enabled export button in the empty state and in the list state', () => {
     const store = new SaveStore();

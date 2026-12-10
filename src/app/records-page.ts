@@ -445,6 +445,19 @@ function importLiveRegionMarkup(): string {
     <p class="records-page__import-alert" id="${IMPORT_ALERT_ID}" data-testid="save-import-alert" role="alert"></p>`;
 }
 
+/**
+ * The「成就墙」entry, shared by the empty and the non-empty action areas.
+ *
+ * It is a plain hash link: it reads no storage, never repaints the page and
+ * uses the canonical `#/achievements` spelling literally (pinned by
+ * `router.test.ts`) instead of importing the router, so the lazy records chunk
+ * keeps no static dependency on the shell router and the import, clear and
+ * export controls beside it keep their existing behaviour.
+ */
+function achievementsEntryMarkup(): string {
+  return '<a class="button button--ghost" href="#/achievements" data-testid="enter-achievements">成就墙</a>';
+}
+
 function emptyMarkup(probe: SaveStorageProbe): string {
   return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
     <p class="records-page__empty-title">还没有战绩</p>
@@ -452,6 +465,7 @@ function emptyMarkup(probe: SaveStorageProbe): string {
     <div class="records-page__actions">
       ${exportButtonMarkup(probe)}
       ${importControlsMarkup(probe)}
+      ${achievementsEntryMarkup()}
       <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
       ${exportFeedbackMarkup(probe)}
       ${importReasonMarkup(probe)}
@@ -470,6 +484,7 @@ function listMarkup(
     ${exportButtonMarkup(probe)}
     ${importControlsMarkup(probe)}
     <button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>
+    ${achievementsEntryMarkup()}
     <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
     ${exportFeedbackMarkup(probe)}
     ${importReasonMarkup(probe)}
