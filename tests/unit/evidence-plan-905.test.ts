@@ -80,9 +80,10 @@ const PNG_SIGNATURE = '89504e470d0a1a0a';
  *
  * Each spawn runs `capture.mjs` only as far as its guard and aborts before any
  * Vite build or browser launch, but on a busy host (1-minute load average above
- * 20) the non-pinned After commit case has been observed at 6709ms, overrunning
- * vitest's 5000ms default. Raise only this file's test timeout so the spawn cost
- * cannot surface as a spurious "Test timed out" failure.
+ * 20) it takes several seconds: the non-pinned After commit case has been
+ * observed at 6709ms, overrunning vitest's 5000ms default. The 20s budget only
+ * relaxes how long the test waits: every assertion still runs, so a genuinely
+ * hung spawn still fails instead of being hidden.
  */
 const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
 vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
