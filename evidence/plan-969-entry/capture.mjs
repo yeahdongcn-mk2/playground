@@ -11,9 +11,11 @@
  * Two scenes are captured in the same fixed capture container with the same
  * context for every screenshot: 1440x1000 and 320x640 at DPR 1, dark colour
  * scheme, `reducedMotion: reduce`, `locale: zh-CN`, UTC and a fixed clock. Both
- * phases use the same wait sequence (`goto` with `networkidle`,
- * `document.fonts.ready`, the page's only `h1` visible, then a 300 ms paint
- * settle).
+ * phases use the same wait sequence (`goto` with `networkidle`, the scene's
+ * page marker visible — `[data-testid="records-page"]` or
+ * `[data-testid="game-card-snake"]` — `document.fonts.ready`, then a 300 ms
+ * paint settle). The post-capture assertions, not the wait, check the page's
+ * single `h1`.
  *
  * - records: `#/records` with a fresh profile, framed on the action area. It
  *   captures the Before / After difference of the「成就墙」entry. The viewport
@@ -80,9 +82,7 @@ import {
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import {
-  assertProductTree,
-  createProductTreeManifest,
-  readProductTreeManifest,
+  ensureProductTreeManifest,
 } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-969-entry/capture.mjs';
@@ -361,32 +361,25 @@ function prepareRoot(root, phaseId) {
  * just a label. Hashing the exact product inputs proves the tree that gets
  * built is the recorded commit, and a committed manifest lets a later re-run
  * fail with every added / removed / modified path when the archive drifts.
+ *
+ * An explicit `--after-commit` is a request to record a new After head, so the
+ * committed After manifest is regenerated under that commit instead of failing
+ * its old label. The host must have extracted the After archive for that commit
+ * first; the regenerated manifest records the tree it actually hashed.
  */
 function ensureProvenance(root, phaseId) {
   const manifestName =
     phaseId === 'before' ? BEFORE_MANIFEST_NAME : AFTER_MANIFEST_NAME;
   const commit = phaseId === 'before' ? BASELINE_COMMIT : AFTER_COMMIT;
   const manifestPath = join(REPO_ROOT, EVIDENCE_DIR, manifestName);
-  if (existsSync(manifestPath)) {
-    const committed = readProductTreeManifest(manifestPath, {
-      expectedCommit: commit,
-    });
-    // `readProductTreeManifest` names the aggregate digest
-    // `productTreeSha256`, while `assertProductTree` takes `{ sha256, files }`.
-    assertProductTree(
-      root,
-      { sha256: committed.productTreeSha256, files: committed.files },
-      {
-        commit,
-        label: `the committed product tree ${commit.slice(0, 8)}`,
-        recovery:
-          `Re-extract ${commit} into ${displayRoot(root)} or update ` +
-          `${EVIDENCE_DIR}/${manifestName} together with the commit:`,
-      },
-    );
-    return committed;
-  }
-  return createProductTreeManifest(root, commit);
+  return ensureProductTreeManifest(root, manifestPath, {
+    commit,
+    refreshOnCommitChange: phaseId === 'after' && AFTER_COMMIT_ARG !== null,
+    label: `the committed product tree ${commit.slice(0, 8)}`,
+    recovery:
+      `Re-extract ${commit} into ${displayRoot(root)} or update ` +
+      `${EVIDENCE_DIR}/${manifestName} together with the commit:`,
+  });
 }
 
 function buildTree(root, label) {

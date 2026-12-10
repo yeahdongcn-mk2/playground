@@ -49,6 +49,20 @@ export interface ReadProductTreeManifestOptions {
   label?: string;
 }
 
+export interface EnsureProductTreeManifestOptions extends ComputeProductTreeDigestOptions {
+  /** Product commit the prepared tree is fingerprinted under. */
+  commit: string;
+  /**
+   * Regenerate the manifest when its recorded commit differs from `commit`,
+   * for example after an explicit `--after-commit <new head>`.
+   */
+  refreshOnCommitChange?: boolean;
+  /** Human-readable name of the pinned tree used in the drift error. */
+  label?: string;
+  /** Explicit restore instruction appended to the drift error. */
+  recovery?: string;
+}
+
 export interface AssertRecordedCommitOptions {
   /** CLI flag named in the error, for example `--after-commit`. */
   flag?: string;
@@ -89,6 +103,11 @@ export function createProductTreeManifest(
   root: string,
   commit: string,
   options?: CreateProductTreeManifestOptions,
+): ProductTreeManifest;
+export function ensureProductTreeManifest(
+  root: string,
+  manifestPath: string,
+  options: EnsureProductTreeManifestOptions,
 ): ProductTreeManifest;
 export function assertRecordedCommit(
   value: string | null | undefined,

@@ -289,6 +289,38 @@ describe('evidence/plan-969-entry capture flag parsing', () => {
   });
 });
 
+describe('evidence/plan-969-entry after-head refresh', () => {
+  it('refreshes the committed after manifest when an explicit new head is requested', () => {
+    expect(script).toContain('ensureProductTreeManifest');
+    expect(script).toContain(
+      "refreshOnCommitChange: phaseId === 'after' && AFTER_COMMIT_ARG !== null",
+    );
+
+    const ensureStart = script.indexOf('function ensureProvenance(');
+    const ensureEnd = script.indexOf('\nfunction buildTree(', ensureStart);
+    expect(ensureStart, '缺少 ensureProvenance()').toBeGreaterThanOrEqual(0);
+    expect(ensureEnd, '缺少 buildTree() 边界').toBeGreaterThan(ensureStart);
+    const ensureBody = script.slice(ensureStart, ensureEnd);
+    expect(ensureBody).toContain('ensureProductTreeManifest');
+    expect(ensureBody).toContain('refreshOnCommitChange');
+
+    // The README's recapture instructions name the same override and the host
+    // re-extract it depends on.
+    expect(readme).toContain('After 清单按新 head 重算');
+    expect(readme).toContain('不再用新 commit 去校验旧清单');
+    expect(readme).toContain('换 head 前必须先在宿主用新 commit 重新展开');
+  });
+
+  it('documents the wait sequence the script actually runs', () => {
+    expect(readme).not.toContain('页面唯一 `h1` 可见');
+    expect(readme).toContain('[data-testid="records-page"]');
+    expect(readme).toContain('[data-testid="game-card-snake"]');
+    expect(readme).toContain('截图后的断言再校验页面恰好一个 `h1`');
+    expect(script).not.toContain("the page's only `h1` visible");
+    expect(script).toContain('page marker visible');
+  });
+});
+
 describe('evidence/plan-969-entry screenshot manifest', () => {
   it('pins the real baseline and head commits in the script, report and README', () => {
     expect(report.baselineCommit).toBe(BASELINE_COMMIT);
