@@ -1,0 +1,655 @@
+{
+  "issue": "yeahdongcn-mk2/playground#969",
+  "baselineCommit": "636f1ae63869f66f332ce85c6efbb5583236be89",
+  "baselineShort": "636f1ae6",
+  "afterCommit": "80ca76680878ba87845fa90f1429de97984e220a",
+  "afterShort": "80ca7668",
+  "afterBuildTree": ".plan/plan-969-entry-after",
+  "provenance": {
+    "before": {
+      "commit": "636f1ae63869f66f332ce85c6efbb5583236be89",
+      "productTreeSha256": "6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490",
+      "fileCount": 133,
+      "manifest": "before-product-tree.json"
+    },
+    "after": {
+      "commit": "80ca76680878ba87845fa90f1429de97984e220a",
+      "productTreeSha256": "8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c",
+      "fileCount": 133,
+      "manifest": "after-product-tree.json"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-969-entry/capture.mjs --after-commit 80ca76680878ba87845fa90f1429de97984e220a",
+  "capturedAt": "2026-12-10T19:14:13.604Z",
+  "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "clock": "2026-12-09T12:00:00Z",
+  "dpr": 1,
+  "previewPorts": {
+    "before": 4352,
+    "after": 4353
+  },
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "scenes": [
+    {
+      "id": "records",
+      "url": "#/records",
+      "mode": "viewport"
+    },
+    {
+      "id": "lobby",
+      "url": "#/",
+      "mode": "two-card-crop"
+    }
+  ],
+  "seededStorage": [
+    {
+      "key": "playground:v1:achievement.progress",
+      "value": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":1,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":0}"
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-records-1440x1000.png",
+      "scene": "records",
+      "phase": "before",
+      "source": "636f1ae6 (636f1ae63869f66f332ce85c6efbb5583236be89)",
+      "url": "#/records",
+      "mode": "viewport",
+      "clip": null,
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "2d9b911d7814d7d1328c517f4756b7cb702b13fefbe808aba0f9dfcc07d1d799",
+      "pageErrors": [],
+      "state": {
+        "route": "records",
+        "className": "view view--records",
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "documentHeight": 1000,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "recordsEntryCount": 0,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "recordsActionBox": {
+          "x": 369,
+          "y": 360.65625,
+          "width": 702,
+          "height": 45.546875,
+          "right": 1071,
+          "bottom": 406.203125
+        },
+        "achievementsEntry": null,
+        "achievementLines": [],
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "noAchievementsEntry": "passed"
+      }
+    },
+    {
+      "file": "before-records-320x640.png",
+      "scene": "records",
+      "phase": "before",
+      "source": "636f1ae6 (636f1ae63869f66f332ce85c6efbb5583236be89)",
+      "url": "#/records",
+      "mode": "viewport",
+      "clip": null,
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "bceb0a0ffefd8e9e2c27ff6db00eb9d487dfeb2983beeeb1b3c13d1fd86c1fb9",
+      "pageErrors": [],
+      "state": {
+        "route": "records",
+        "className": "view view--records",
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "documentHeight": 701,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "recordsEntryCount": 0,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "recordsActionBox": {
+          "x": 31,
+          "y": 330.828125,
+          "width": 258,
+          "height": 156.640625,
+          "right": 289,
+          "bottom": 487.46875
+        },
+        "achievementsEntry": null,
+        "achievementLines": [],
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "noAchievementsEntry": "passed"
+      }
+    },
+    {
+      "file": "before-lobby-1440x1000.png",
+      "scene": "lobby",
+      "phase": "before",
+      "source": "636f1ae6 (636f1ae63869f66f332ce85c6efbb5583236be89)",
+      "url": "#/",
+      "mode": "two-card-crop",
+      "clip": {
+        "x": 0,
+        "y": 970,
+        "width": 1440,
+        "height": 534
+      },
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 1440,
+        "height": 534
+      },
+      "sha256": "876c058e504895e0af48098d7b228c649e49395e0e0467e23c674c2cbca4fd64",
+      "pageErrors": [],
+      "state": {
+        "route": "home",
+        "className": "view",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "documentHeight": 3496,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "recordsEntryCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsListCount": 0,
+        "recordsActionBox": null,
+        "achievementsEntry": null,
+        "achievementLines": [],
+        "storageWrites": [],
+        "stored": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":1,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":0}"
+        }
+      },
+      "assertions": {
+        "common": "passed",
+        "noAchievementLines": "passed"
+      }
+    },
+    {
+      "file": "before-lobby-320x640.png",
+      "scene": "lobby",
+      "phase": "before",
+      "source": "636f1ae6 (636f1ae63869f66f332ce85c6efbb5583236be89)",
+      "url": "#/",
+      "mode": "two-card-crop",
+      "clip": {
+        "x": 0,
+        "y": 1521,
+        "width": 320,
+        "height": 982
+      },
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 320,
+        "height": 982
+      },
+      "sha256": "6fc11522cde3cc33d95896dbcd21bc4009a065bcee879e6956abad9f1ada4e44",
+      "pageErrors": [],
+      "state": {
+        "route": "home",
+        "className": "view",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "documentHeight": 7261,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "recordsEntryCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsListCount": 0,
+        "recordsActionBox": null,
+        "achievementsEntry": null,
+        "achievementLines": [],
+        "storageWrites": [],
+        "stored": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":1,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":0}"
+        }
+      },
+      "assertions": {
+        "common": "passed",
+        "noAchievementLines": "passed"
+      }
+    },
+    {
+      "file": "after-records-1440x1000.png",
+      "scene": "records",
+      "phase": "after",
+      "source": "80ca7668 (80ca76680878ba87845fa90f1429de97984e220a)",
+      "url": "#/records",
+      "mode": "viewport",
+      "clip": null,
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "2a82d2efec160e0ad970a9198ca9e992c48e00a1152859e47a2492458e65085f",
+      "pageErrors": [],
+      "state": {
+        "route": "records",
+        "className": "view view--records",
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "documentHeight": 1000,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "recordsEntryCount": 1,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "recordsActionBox": {
+          "x": 369,
+          "y": 360.65625,
+          "width": 702,
+          "height": 45.546875,
+          "right": 1071,
+          "bottom": 406.203125
+        },
+        "achievementsEntry": {
+          "tag": "A",
+          "text": "成就墙",
+          "href": "#/achievements",
+          "disabled": null,
+          "box": {
+            "x": 582.75,
+            "y": 360.65625,
+            "width": 82.15625,
+            "height": 45.546875,
+            "right": 664.90625,
+            "bottom": 406.203125
+          }
+        },
+        "achievementLines": [],
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "achievementsEntryVisible": "passed",
+        "achievementsHref": "passed"
+      }
+    },
+    {
+      "file": "after-records-320x640.png",
+      "scene": "records",
+      "phase": "after",
+      "source": "80ca7668 (80ca76680878ba87845fa90f1429de97984e220a)",
+      "url": "#/records",
+      "mode": "viewport",
+      "clip": null,
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "9bd931d77e203bb0f4b4c2a129eefbf2adf29c5d410dc8d44e4dfd7e45d4c85a",
+      "pageErrors": [],
+      "state": {
+        "route": "records",
+        "className": "view view--records",
+        "title": "战绩册 · Playground Arcade",
+        "h1": "战绩册",
+        "documentHeight": 757,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "recordsEntryCount": 1,
+        "recordsEmptyCount": 1,
+        "recordsListCount": 0,
+        "recordsActionBox": {
+          "x": 31,
+          "y": 330.828125,
+          "width": 258,
+          "height": 212.1875,
+          "right": 289,
+          "bottom": 543.015625
+        },
+        "achievementsEntry": {
+          "tag": "A",
+          "text": "成就墙",
+          "href": "#/achievements",
+          "disabled": null,
+          "box": {
+            "x": 31,
+            "y": 441.921875,
+            "width": 258,
+            "height": 45.546875,
+            "right": 289,
+            "bottom": 487.46875
+          }
+        },
+        "achievementLines": [],
+        "storageWrites": [],
+        "stored": {}
+      },
+      "assertions": {
+        "common": "passed",
+        "achievementsEntryVisible": "passed",
+        "achievementsHref": "passed"
+      }
+    },
+    {
+      "file": "after-lobby-1440x1000.png",
+      "scene": "lobby",
+      "phase": "after",
+      "source": "80ca7668 (80ca76680878ba87845fa90f1429de97984e220a)",
+      "url": "#/",
+      "mode": "two-card-crop",
+      "clip": {
+        "x": 0,
+        "y": 970,
+        "width": 1440,
+        "height": 562
+      },
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 1440,
+        "height": 562
+      },
+      "sha256": "76424b0e0b7658f0ef2dfc903877be60240f877a7b76eb3a2e467e059dafd5bf",
+      "pageErrors": [],
+      "state": {
+        "route": "home",
+        "className": "view",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "documentHeight": 3553,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "recordsEntryCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsListCount": 0,
+        "recordsActionBox": null,
+        "achievementsEntry": null,
+        "achievementLines": [
+          {
+            "testId": "game-card-achievements-zhen-sha",
+            "text": "成就 0/2",
+            "box": {
+              "x": 901.546875,
+              "y": 528.03125,
+              "width": 474,
+              "height": 20.15625,
+              "right": 1375.546875,
+              "bottom": 548.1875
+            }
+          },
+          {
+            "testId": "game-card-achievements-snake",
+            "text": "成就 1/2",
+            "box": {
+              "x": 47,
+              "y": 1373.765625,
+              "width": 288.5,
+              "height": 20.15625,
+              "right": 335.5,
+              "bottom": 1393.921875
+            }
+          },
+          {
+            "testId": "game-card-achievements-tetris",
+            "text": "成就 2/2",
+            "box": {
+              "x": 399.5,
+              "y": 1396.8125,
+              "width": 288.5,
+              "height": 20.15625,
+              "right": 688,
+              "bottom": 1416.96875
+            }
+          },
+          {
+            "testId": "game-card-achievements-2048",
+            "text": "成就 0/2",
+            "box": {
+              "x": 752,
+              "y": 1396.8125,
+              "width": 288.5,
+              "height": 20.15625,
+              "right": 1040.5,
+              "bottom": 1416.96875
+            }
+          },
+          {
+            "testId": "game-card-achievements-breakout",
+            "text": "成就 0/2",
+            "box": {
+              "x": 1104.5,
+              "y": 1396.8125,
+              "width": 288.5,
+              "height": 20.15625,
+              "right": 1393,
+              "bottom": 1416.96875
+            }
+          },
+          {
+            "testId": "game-card-achievements-minesweeper",
+            "text": "成就 0/2",
+            "box": {
+              "x": 47,
+              "y": 1975,
+              "width": 288.5,
+              "height": 20.15625,
+              "right": 335.5,
+              "bottom": 1995.15625
+            }
+          }
+        ],
+        "storageWrites": [],
+        "stored": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":1,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":0}"
+        }
+      },
+      "assertions": {
+        "common": "passed",
+        "snakePartialLine": "passed",
+        "tetrisCompleteLine": "passed",
+        "readOnlyProgress": "passed"
+      }
+    },
+    {
+      "file": "after-lobby-320x640.png",
+      "scene": "lobby",
+      "phase": "after",
+      "source": "80ca7668 (80ca76680878ba87845fa90f1429de97984e220a)",
+      "url": "#/",
+      "mode": "two-card-crop",
+      "clip": {
+        "x": 0,
+        "y": 1549,
+        "width": 320,
+        "height": 1038
+      },
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "png": {
+        "width": 320,
+        "height": 1038
+      },
+      "sha256": "f725b12abb33cd8da2d34699d6a2abfb2d2a1a86eb174d24e122f9f2337e5883",
+      "pageErrors": [],
+      "state": {
+        "route": "home",
+        "className": "view",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "documentHeight": 7429,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "recordsEntryCount": 0,
+        "recordsEmptyCount": 0,
+        "recordsListCount": 0,
+        "recordsActionBox": null,
+        "achievementsEntry": null,
+        "achievementLines": [
+          {
+            "testId": "game-card-achievements-zhen-sha",
+            "text": "成就 0/2",
+            "box": {
+              "x": 35,
+              "y": 467.03125,
+              "width": 250,
+              "height": 20.15625,
+              "right": 285,
+              "bottom": 487.1875
+            }
+          },
+          {
+            "testId": "game-card-achievements-snake",
+            "text": "成就 1/2",
+            "box": {
+              "x": 35,
+              "y": 1948.328125,
+              "width": 254,
+              "height": 20.15625,
+              "right": 289,
+              "bottom": 1968.484375
+            }
+          },
+          {
+            "testId": "game-card-achievements-tetris",
+            "text": "成就 2/2",
+            "box": {
+              "x": 35,
+              "y": 2452.421875,
+              "width": 254,
+              "height": 20.15625,
+              "right": 289,
+              "bottom": 2472.578125
+            }
+          },
+          {
+            "testId": "game-card-achievements-2048",
+            "text": "成就 0/2",
+            "box": {
+              "x": 35,
+              "y": 2956.515625,
+              "width": 254,
+              "height": 20.15625,
+              "right": 289,
+              "bottom": 2976.671875
+            }
+          },
+          {
+            "testId": "game-card-achievements-breakout",
+            "text": "成就 0/2",
+            "box": {
+              "x": 35,
+              "y": 3483.65625,
+              "width": 254,
+              "height": 20.15625,
+              "right": 289,
+              "bottom": 3503.8125
+            }
+          },
+          {
+            "testId": "game-card-achievements-minesweeper",
+            "text": "成就 0/2",
+            "box": {
+              "x": 35,
+              "y": 4056.890625,
+              "width": 254,
+              "height": 20.15625,
+              "right": 289,
+              "bottom": 4077.046875
+            }
+          }
+        ],
+        "storageWrites": [],
+        "stored": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":1,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":0}"
+        }
+      },
+      "assertions": {
+        "common": "passed",
+        "snakePartialLine": "passed",
+        "tetrisCompleteLine": "passed",
+        "readOnlyProgress": "passed"
+      }
+    }
+  ]
+}
