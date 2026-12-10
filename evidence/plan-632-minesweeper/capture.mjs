@@ -3,6 +3,12 @@
  * Before / After evidence for #632 t1: the Minesweeper result overlay gains
  * the shared「保存战报」action.
  *
+ * The lane is frozen (Issue #972): the settlement overlay renders the live
+ * round duration and the exported report card keeps that wall-clock label, so
+ * a re-run cannot reproduce the committed PNG bytes. The five PNGs are
+ * historical evidence for product commit `048cf47e`; do not overwrite them.
+ * A new evidence lane needs a new directory instead.
+ *
  * Both trees play the same deterministic debug scenario:
  *
  *   #/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=0&mines=0,0
@@ -18,8 +24,10 @@
  * Chromium, verifies the downloaded PNG is 1080x1440 and keeps the file in this
  * directory as extra proof that the shared action is wired, not mocked.
  *
- * Usage:
- *   node evidence/plan-632-minesweeper/capture.mjs
+ * Usage (the flag is mandatory and must name the pinned After product commit):
+ *
+ *   node evidence/plan-632-minesweeper/capture.mjs \
+ *     --after-commit 048cf47ea991c26b98760a68625a40dc255ba451
  *
  * The script owns both preview servers and writes the PNGs, the downloaded
  * report card and `capture-report.json` into this directory. It expects the
@@ -27,6 +35,12 @@
  *
  *   mkdir -p .plan/plan-632-minesweeper-before
  *   git archive d8a0e6c4 | tar -x -C .plan/plan-632-minesweeper-before
+ *
+ * Before any `vite build` it proves the baseline archive equals
+ * `git archive d8a0e6c4` and the checkout equals the pinned `048cf47e` product
+ * tree; a drifted tree is refused with every added / removed / modified path.
+ * There is no `git rev-parse HEAD` fallback, so a newer checkout cannot be
+ * labelled with the recorded After commit.
  *
  * The committed PNGs were recorded through
  * `npm run screenshots:container -- evidence/plan-632-minesweeper/capture.mjs`,
@@ -67,12 +81,20 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_COMMIT,
+  PRODUCT_TREE_ROOTS,
+  assertProductTrees,
+  assertRecordedAfterCommit,
+  computeProductTreeDigest,
+} from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-632-minesweeper/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-632-minesweeper';
 const DEFAULT_PREVIEW_PORT = 4202;
 const DEFAULT_BEFORE_ROOT = '.plan/plan-632-minesweeper-before';
-const BASELINE_COMMIT = 'd8a0e6c46b775bd5e00aa28a097760eaa9a6fc02';
+const BASELINE_COMMIT = BEFORE_PRODUCT_COMMIT;
 const GAME_OVER_TITLE = '踩到地雷';
 const VIEWPORTS = [
   { kind: 'desktop', width: 1440, height: 1000, deviceScaleFactor: 1 },
@@ -84,6 +106,14 @@ const DECLARED_CAPTURE_TARGETS = [
   CAPTURE_TARGET_IDS.DESKTOP,
   CAPTURE_TARGET_IDS.MOBILE,
 ];
+
+/** Optional explicit After product commit for container runs without git. */
+function flagValue(name) {
+  const index = ARGS.indexOf(name);
+  return index === -1 ? null : (ARGS[index + 1] ?? null);
+}
+
+const AFTER_COMMIT_ARG = flagValue('--after-commit');
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
@@ -433,34 +463,43 @@ async function capturePhase(browser, origin, phase) {
   return rows;
 }
 
-function gitHead() {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    // Fall through to the prepared marker (container runs).
-  }
-  try {
-    return readFileSync(
-      join(REPO_ROOT, '.plan', 'plan-632-minesweeper-after-commit'),
-      'utf8',
-    ).trim();
-  } catch {
-    return 'unavailable';
-  }
-}
-
 async function captureBaselineAndAfter() {
+  // The flag is mandatory and must name the pinned product commit; there is no
+  // `git rev-parse HEAD` fallback, so a newer checkout cannot be labelled with
+  // the recorded After commit. This check runs before the baseline tree is
+  // prepared, so an unpinned invocation fails without touching the archive.
+  const afterCommitValue = assertRecordedAfterCommit(AFTER_COMMIT_ARG);
   const beforeRoot = resolve(
     REPO_ROOT,
     process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
   );
   prepareBeforeRoot(beforeRoot);
+
+  // Prove the trees that will actually be built are the pinned product trees
+  // before any Vite build starts. A drifted baseline archive or checkout must
+  // fail here, listing every added / removed / modified path, instead of being
+  // captured under 048cf47e. The committed PNGs are frozen bytes.
+  const beforeActual = computeProductTreeDigest(beforeRoot, {
+    commit: BEFORE_PRODUCT_COMMIT,
+  });
+  const afterActual = computeProductTreeDigest(REPO_ROOT, {
+    commit: AFTER_PRODUCT_COMMIT,
+  });
+  const { before: beforeTreeSha256, after: afterTreeSha256 } =
+    assertProductTrees({
+      beforeRoot,
+      afterRoot: REPO_ROOT,
+      beforeActual,
+      afterActual,
+    });
+  const beforeTreeFileCount = Object.keys(beforeActual.files).length;
+  const afterTreeFileCount = Object.keys(afterActual.files).length;
+
   buildTree(beforeRoot, `before (${BASELINE_COMMIT.slice(0, 8)})`);
-  buildTree(REPO_ROOT, `after (${gitHead().slice(0, 8)})`);
+  buildTree(
+    REPO_ROOT,
+    `after (${afterCommitValue.slice(0, 8)})`,
+  );
 
   const rows = [];
   let beforeServer = null;
@@ -492,7 +531,13 @@ async function captureBaselineAndAfter() {
     assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
       source: SCRIPT_NAME,
     });
-    return rows;
+    return {
+      rows,
+      beforeTreeSha256,
+      beforeTreeFileCount,
+      afterTreeSha256,
+      afterTreeFileCount,
+    };
   } finally {
     await closeCaptureBrowser(browser);
     await stopServer(beforeServer);
@@ -502,14 +547,42 @@ async function captureBaselineAndAfter() {
 
 mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 
-const rows = await captureBaselineAndAfter();
+const {
+  rows,
+  beforeTreeSha256,
+  beforeTreeFileCount,
+  afterTreeSha256,
+  afterTreeFileCount,
+} = await captureBaselineAndAfter();
 const report = {
   engine: engineLabel(ENGINE),
   previewPort: AFTER_PORT,
   beforePort: BEFORE_PORT,
   imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
-  baselineCommit: BASELINE_COMMIT,
-  afterCommit: gitHead(),
+  baselineCommit: BEFORE_PRODUCT_COMMIT,
+  afterCommit: AFTER_PRODUCT_COMMIT,
+  // Two different facts: `provenance.after` names the product commit the
+  // frozen evidence describes (048cf47e), while `afterBuildTree` names the
+  // tree the guards proved and that was actually built. A drifted tree can
+  // never reach this report because both guards run before any build.
+  provenance: {
+    before: {
+      commit: BEFORE_PRODUCT_COMMIT,
+      productTreeSha256: beforeTreeSha256,
+      fileCount: beforeTreeFileCount,
+    },
+    after: {
+      commit: AFTER_PRODUCT_COMMIT,
+      productTreeSha256: afterTreeSha256,
+      fileCount: afterTreeFileCount,
+    },
+    productTreeRoots: [...PRODUCT_TREE_ROOTS],
+  },
+  afterBuildTree: {
+    root: '.',
+    productTreeSha256: afterTreeSha256,
+    fileCount: afterTreeFileCount,
+  },
   scenario: {
     url: gameUrl('<origin>'),
     gameOverTitle: GAME_OVER_TITLE,

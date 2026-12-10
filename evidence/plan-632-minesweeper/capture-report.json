@@ -5,6 +5,32 @@
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
   "baselineCommit": "d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02",
   "afterCommit": "048cf47ea991c26b98760a68625a40dc255ba451",
+  "provenance": {
+    "before": {
+      "commit": "d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02",
+      "productTreeSha256": "e9228c667147b3dc7338662debc1afbd76938823813acc17d536895684df45de",
+      "fileCount": 99
+    },
+    "after": {
+      "commit": "048cf47ea991c26b98760a68625a40dc255ba451",
+      "productTreeSha256": "3567dc6e3f14446216a0d2acf4707c8b8c458e51a68e5b054a1fe26709949941",
+      "fileCount": 99
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".",
+    "productTreeSha256": "3567dc6e3f14446216a0d2acf4707c8b8c458e51a68e5b054a1fe26709949941",
+    "fileCount": 99
+  },
   "scenario": {
     "url": "<origin>/#/games/minesweeper?debug=1&rows=5&cols=5&mineCount=1&safeFirst=0&mines=0,0",
     "gameOverTitle": "踩到地雷"
