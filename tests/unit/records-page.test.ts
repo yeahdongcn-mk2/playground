@@ -10,7 +10,6 @@ import {
   type RecordsSaveImporter,
   type RenderedRecordsPage,
 } from '../../src/app/records-page';
-import { achievementsHref } from '../../src/app/router';
 import { downloadSaveFile } from '../../src/app/save-export';
 import { saveExportFailureMessage } from '../../src/app/save-export-messages';
 import type {
@@ -505,7 +504,6 @@ describe('renderRecordsPage achievements entry', () => {
       }),
     );
     const emptyEntry = achievementsEntries(empty)[0];
-    expect(emptyEntry?.getAttribute('href')).toBe(achievementsHref());
     expect(emptyEntry?.getAttribute('href')).toBe('#/achievements');
 
     document.body.innerHTML = '';
@@ -518,7 +516,6 @@ describe('renderRecordsPage achievements entry', () => {
       }),
     );
     const listEntry = achievementsEntries(list)[0];
-    expect(listEntry?.getAttribute('href')).toBe(achievementsHref());
     expect(listEntry?.getAttribute('href')).toBe('#/achievements');
   });
 

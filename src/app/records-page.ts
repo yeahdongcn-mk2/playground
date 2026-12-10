@@ -59,7 +59,6 @@ import {
 import { encodeReportLink, reportHref } from '../share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../share/report-summary';
 import type { SaveFileStorage } from '../share/save-file';
-import { achievementsHref } from './router';
 import { saveExportFailureMessage } from './save-export-messages';
 import {
   downloadSaveFile,
@@ -450,12 +449,13 @@ function importLiveRegionMarkup(): string {
  * The「成就墙」entry, shared by the empty and the non-empty action areas.
  *
  * It is a plain hash link: it reads no storage, never repaints the page and
- * shares its href spelling with the shell route through
- * {@link achievementsHref}, so the import, clear and export controls beside it
- * keep their existing behaviour.
+ * uses the canonical `#/achievements` spelling literally (pinned by
+ * `router.test.ts`) instead of importing the router, so the lazy records chunk
+ * keeps no static dependency on the shell router and the import, clear and
+ * export controls beside it keep their existing behaviour.
  */
 function achievementsEntryMarkup(): string {
-  return `<a class="button button--ghost" href="${escapeHtml(achievementsHref())}" data-testid="enter-achievements">成就墙</a>`;
+  return '<a class="button button--ghost" href="#/achievements" data-testid="enter-achievements">成就墙</a>';
 }
 
 function emptyMarkup(probe: SaveStorageProbe): string {
