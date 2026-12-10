@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_TREE,
@@ -105,6 +105,18 @@ const RESULT_LABELS: Readonly<Record<string, string>> = {
   lost: '失败',
   ended: '结束',
 };
+
+/**
+ * Per-file timeout for the provenance guards that spawn the real capture script.
+ *
+ * Each case starts Node and imports the capture script's dependencies, so on a
+ * busy host (1-minute load average above 20) a spawn can overrun vitest's
+ * 5000ms default even though the guard aborts before any Vite build or browser
+ * launch. The 20s budget only relaxes how long a test waits: every assertion
+ * still runs, so a genuinely hung spawn still fails instead of being hidden.
+ */
+const PROVENANCE_SPAWN_TEST_TIMEOUT_MS = 20_000;
+vi.setConfig({ testTimeout: PROVENANCE_SPAWN_TEST_TIMEOUT_MS });
 
 interface CaptureBox {
   readonly x: number;
