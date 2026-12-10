@@ -1,10 +1,43 @@
 {
   "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs",
   "previewPort": 4206,
   "beforePort": 4207,
   "beforeCommit": "c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5",
   "afterCommit": "b87f25e61d65a6627910eb43d9b012ee14363184",
+  "provenance": {
+    "before": {
+      "commit": "c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5",
+      "productTreeSha256": "2ff8b5ce7858034c7c40fa26cde0d85b41bb24539b125adb4b08c84e8a4ee99a",
+      "fileCount": 106
+    },
+    "after": {
+      "commit": "b87f25e61d65a6627910eb43d9b012ee14363184",
+      "productTreeSha256": "b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117",
+      "fileCount": 106
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-716-after",
+    "productTreeSha256": "b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117",
+    "fileCount": 106
+  },
+  "beforeBuildTree": {
+    "root": ".plan/plan-716-before",
+    "productTreeSha256": "2ff8b5ce7858034c7c40fa26cde0d85b41bb24539b125adb4b08c84e8a4ee99a",
+    "fileCount": 106
+  },
   "seededHistoryKey": "playground:v1:report.history",
   "seededRecords": [
     {

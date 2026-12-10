@@ -1,9 +1,10 @@
 # #716 t1：大厅「战绩册」入口与 `#/records` Before / After
 
 本目录是「补齐大厅战绩册入口与 `#/records` 的 Before/After 截图证据」这一子任务的
-视觉证据。Before 是 #742 接线前的构建 `c0769bf2`，After 是本分支产品代码
-`b87f25e6`；两版使用同一条 URL、同一组 Playwright 上下文、同一视口、主题与
-等待条件，只是产品构建不同。
+视觉证据。Before 是 #742 接线前的构建 `c0769bf2`，After 是固定产品提交
+`b87f25e6` 的 `git archive` 构建；两版使用同一条 URL、同一组 Playwright 上下文、
+同一视口、主题与等待条件，只是产品构建不同。当前合并后的工作区早已离开这两个
+提交，因此两棵树都必须由固定归档展开，不能直接构建当前 checkout。
 
 本目录的 8 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，
 不是 mockup，也不是手工拼接或替换过的替代图。PNG、采集脚本与来源说明都留在
@@ -15,7 +16,7 @@
 
 | 项 | Before | After |
 | --- | --- | --- |
-| 产品代码 | `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5`（#742 接线前的父提交，还没有战绩册入口与 `#/records` 路由） | `b87f25e61d65a6627910eb43d9b012ee14363184`（本分支产品代码；之后只增加证据、文档与测试，`dist/` 不变） |
+| 产品代码 | `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5`（#742 接线前的父提交，还没有战绩册入口与 `#/records` 路由） | `b87f25e61d65a6627910eb43d9b012ee14363184`（固定产品提交；之后只增加证据、文档与测试，`dist/` 不变） |
 | 大厅场景 | `/` | 同左 |
 | 记录页场景 | `/#/records` | 同左 |
 | 预置数据 | `localStorage` 键 `playground:v1:report.history` 中 3 条真实战绩（snake / tetris / minesweeper） | 同左 |
@@ -100,26 +101,59 @@ rename 为最终名；任何断言失败都会删除临时文件，不会覆盖�
 - 8 张图共同断言：无 `pageerror`、reduced-motion 生效、`scrollY === 0`、
   `scrollWidth === clientWidth`、唯一 `h1`、PNG IHDR 尺寸等于 CSS 视口。
 
-## 复现
+## 产品树 provenance
 
-Before 基线用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
+`capture-records.mjs` 不从当前 checkout 构建，而是从两个固定归档树构建：
+
+| 阶段 | 产品 commit | 产品树 sha256 | 逐文件清单 |
+| --- | --- | --- | --- |
+| Before | `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5` | `2ff8b5ce7858034c7c40fa26cde0d85b41bb24539b125adb4b08c84e8a4ee99a` | `before-product-tree.json` |
+| After | `b87f25e61d65a6627910eb43d9b012ee14363184` | `b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117` | `after-product-tree.json` |
+
+产品树指纹由共享的 `scripts/lib/product-tree-provenance.mjs` 计算，覆盖
+`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、
+`vite.config.ts`、`public/`、`src/` 与工作区里存在的 `.env*`；测试源与
+`.DS_Store` 不计入，因为 Vite 不会打包它们。两份清单由
+`git archive <commit> | tar -x` 展开后运行共享 CLI 生成，提交在本目录，因此
+容器内不需要 git 历史。
+
+`capture-records.mjs` 在 **任何 `vite build` 之前**对两棵树执行
+`assertProductTree`：树漂移时列出全部 `added` / `removed` / `modified` 文件并
+拒绝采集；`--after-commit` 必须等于固定的 After 产品提交，否则同样在构建前失败。
+`capture-report.json` 同时记录两类事实：`provenance`（Before / After 产品 commit
+与产品树 digest）和 `afterBuildTree` / `beforeBuildTree`（实际构建树的
+digest / root）。复核某一棵树：
 
 ```sh
-mkdir -p .plan/plan-716-before
+node evidence/plan-716-records/provenance.mjs .plan/plan-716-after --lane after
+```
+
+## 复现
+
+Before 与 After 基线都用 `git archive` 展开，不要在同一棵树里切分支；依赖复用共享缓存：
+
+```sh
+mkdir -p .plan/plan-716-before .plan/plan-716-after
 git archive c0769bf2 | tar -x -C .plan/plan-716-before
+git archive b87f25e6 | tar -x -C .plan/plan-716-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs \
   --after-commit b87f25e61d65a6627910eb43d9b012ee14363184
 ```
 
-采集脚本在容器内分别构建 Before 与 After 的 `dist/`，用 `vite preview` 先后托管
-4207（Before）与 4206（After），再抓取 4 组页面/视口组合。脚本把每张图的尺寸、
-sha256、`h1`、入口数量和记录数量以 JSON 打印到 stdout；`capture-report.json`
-记录构建 commit、镜像 digest、预置战绩和每张图的状态断言。采集时 `PREVIEW_PORT`
-可覆盖 After 端口（Before 自动用 +1）。
+采集脚本在容器内分别构建 `.plan/plan-716-before` 与 `.plan/plan-716-after`，
+用 `vite preview` 先后托管 4207（Before）与 4206（After），再抓取 4 组页面/视口
+组合。脚本把每张图的尺寸、sha256、`h1`、入口数量和记录数量以 JSON 打印到
+stdout；`capture-report.json` 记录构建 commit、镜像 digest、产品树 provenance、
+实际构建树、预置战绩和每张图的状态断言。采集时 `PREVIEW_PORT` 可覆盖 After
+端口（Before 自动用 +1），`BEFORE_ROOT` / `AFTER_ROOT` 可覆盖归档目录。
+`.plan/plan-716-after-commit` 只是容器便利：其中的值同样要经固定的
+`--after-commit` 校验，不能用来标另一个提交。
 
 ## 局限
 
+- 接入 provenance 后在固定 Playwright 容器内按上述归档重采 8 张 PNG，尺寸与
+  sha256 与已提交值逐字节相同，未用新字节覆盖历史证据。
 - sha256 是本次容器采集字节的记录；脚本保证场景、状态、几何与等待条件一致，
   不承诺在不同主机或不同镜像上逐字节相同。
 - 本目录只覆盖大厅入口与 `#/records` 两个页面在 1440×1000 / 320×640 的视觉对比；
