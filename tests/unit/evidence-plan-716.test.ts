@@ -1,8 +1,37 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_TREE,
+  AFTER_PRODUCT_TREE_FILES,
+  AFTER_PRODUCT_TREE_MANIFEST_PATH,
+  AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_TREE,
+  BEFORE_PRODUCT_TREE_FILES,
+  BEFORE_PRODUCT_TREE_MANIFEST_PATH,
+  BEFORE_PRODUCT_TREE_SHA256,
+  PRODUCT_TREE_ROOTS,
+  assertProductTree,
+  assertRecordedAfterCommit,
+  computeProductTreeDigest,
+  diffProductTree,
+  digestProductTreeFiles,
+} from '../../evidence/plan-716-records/provenance.mjs';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 import { parseDocDimensions } from '../../scripts/lib/screenshot-doc-dims.mjs';
 
@@ -21,6 +50,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-716-records');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture-records.mjs');
+const PROVENANCE_SCRIPT_PATH = join(EVIDENCE_DIR, 'provenance.mjs');
+const PROVENANCE_TYPES_PATH = join(EVIDENCE_DIR, 'provenance.d.mts');
+const BEFORE_MANIFEST_PATH = join(EVIDENCE_DIR, 'before-product-tree.json');
+const AFTER_MANIFEST_PATH = join(EVIDENCE_DIR, 'after-product-tree.json');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const DOCS_DIR = join(ROOT, 'docs', 'screenshots');
 const DOCS_README_PATH = join(DOCS_DIR, 'README.md');
@@ -29,6 +62,27 @@ const DOCS_README_PATH = join(DOCS_DIR, 'README.md');
 const BEFORE_COMMIT = 'c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5';
 const AFTER_COMMIT = 'b87f25e61d65a6627910eb43d9b012ee14363184';
 const BEFORE_SHORT = 'c0769bf2';
+const AFTER_SHORT = 'b87f25e6';
+
+/** The committed PNG bytes this suite locks; a UI change updates them together. */
+const EXPECTED_SHAS: Readonly<Record<string, string>> = {
+  'before-hub-1440x1000.png':
+    'b48eca116910821d9c62221cef54ba917373a3d89ac8a251f662cd656fc5e9b0',
+  'after-hub-1440x1000.png':
+    '9014780914290917a8e8dce11c44726458314c7dbfc5d85d296de0fbea1d2114',
+  'before-hub-320x640.png':
+    '45ba120c12821e3b998521a5df81ab9c92f721d4370cf46b8c58a3df5dd9481f',
+  'after-hub-320x640.png':
+    'b39c500327925a6f49ffffbd2dc0fe97922992dfddd765dcbb036d17c5997860',
+  'before-records-1440x1000.png':
+    'a42983c884d76efa76635e69bc2d44292bd4ee43de1fb077c94d453738ee19c6',
+  'after-records-1440x1000.png':
+    '6f4c1cdd53047e6dce59f94ea804474136cfd3f8983dc6cc4dc1d9a26e0437fb',
+  'before-records-320x640.png':
+    'e167e997b30a6971cffd447ac9a0fd3688d3f950b06424696cad71874ae43bb1',
+  'after-records-320x640.png':
+    '87559cfd461f5fdf7071290ae5c932db29438f5fc1e57265573c6b7568933d35',
+};
 
 const PHASES = ['before', 'after'] as const;
 const PAGES = ['hub', 'records'] as const;
@@ -116,13 +170,34 @@ interface CaptureRow {
   readonly pageErrors: readonly string[];
 }
 
+interface ProductTreeReport {
+  readonly commit: string;
+  readonly productTreeSha256: string;
+  readonly fileCount: number;
+}
+
+interface BuiltTreeReport {
+  readonly root: string;
+  readonly productTreeSha256: string;
+  readonly fileCount: number;
+}
+
 interface CaptureReport {
   readonly engine: string;
+  readonly browserVersion: string;
+  readonly captureCommand: string;
   readonly imageDigest: string;
   readonly previewPort: number;
   readonly beforePort: number;
   readonly beforeCommit: string;
   readonly afterCommit: string;
+  readonly provenance: {
+    readonly before: ProductTreeReport;
+    readonly after: ProductTreeReport;
+    readonly productTreeRoots: readonly string[];
+  };
+  readonly afterBuildTree: BuiltTreeReport;
+  readonly beforeBuildTree: BuiltTreeReport;
   readonly seededHistoryKey: string;
   readonly seededRecords: readonly SeededRecord[];
   readonly phases: readonly string[];
@@ -268,9 +343,22 @@ const readmeRows = parseReadmeRows(readme);
 const docs = docsSection(docsReadme, DOCS_HEADING);
 
 describe('evidence/plan-716-records', () => {
-  it('commits the capture script, README, report and exactly eight PNGs', () => {
+  it('commits the capture script, README, report, provenance and exactly eight PNGs', () => {
     expect(existsSync(README_PATH), 'README 不存在').toBe(true);
     expect(existsSync(SCRIPT_PATH), 'capture-records.mjs 不存在').toBe(true);
+    expect(existsSync(PROVENANCE_SCRIPT_PATH), 'provenance.mjs 不存在').toBe(
+      true,
+    );
+    expect(
+      existsSync(PROVENANCE_TYPES_PATH),
+      'provenance.d.mts 不存在',
+    ).toBe(true);
+    expect(existsSync(BEFORE_MANIFEST_PATH), 'before-product-tree.json 不存在').toBe(
+      true,
+    );
+    expect(existsSync(AFTER_MANIFEST_PATH), 'after-product-tree.json 不存在').toBe(
+      true,
+    );
     expect(existsSync(REPORT_PATH), 'capture-report.json 不存在').toBe(true);
     expect(
       readdirSync(EVIDENCE_DIR)
@@ -301,6 +389,11 @@ describe('evidence/plan-716-records', () => {
       'assertBeforeRecords',
       'assertAfterRecords',
       'renameSync',
+      'assertProductTree',
+      'assertRecordedAfterCommit',
+      'BEFORE_PRODUCT_TREE',
+      'afterBuildTree',
+      '.plan/plan-716-after',
     ]) {
       expect(script, `capture-records.mjs 缺少 ${marker} 声明`).toContain(marker);
     }
@@ -308,6 +401,10 @@ describe('evidence/plan-716-records', () => {
 
   it('records the two builds, the shared context and the seeded real cards', () => {
     expect(report.engine, 'capture-report.json engine').toBe('Chromium');
+    expect(report.browserVersion, '浏览器版本').toMatch(/^\d+\.\d+\.\d+/);
+    expect(report.captureCommand, 'capture-report.json 采集命令').toBe(
+      REPRODUCTION_COMMAND,
+    );
     expect(
       report.imageDigest,
       'capture-report.json 必须来自固定 Playwright 容器镜像',
@@ -333,6 +430,31 @@ describe('evidence/plan-716-records', () => {
     expect(report.seededHistoryKey).toBe(
       'playground:v1:report.history',
     );
+  });
+
+  it('records the pinned commits, product-tree digests and the actual built trees', () => {
+    expect(report.provenance.before).toEqual({
+      commit: BEFORE_COMMIT,
+      productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+      fileCount: Object.keys(BEFORE_PRODUCT_TREE_FILES).length,
+    });
+    expect(report.provenance.after).toEqual({
+      commit: AFTER_COMMIT,
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: Object.keys(AFTER_PRODUCT_TREE_FILES).length,
+    });
+    expect(report.provenance.productTreeRoots).toEqual([...PRODUCT_TREE_ROOTS]);
+    // The built trees are real archives and must hash to the pinned manifests.
+    expect(report.afterBuildTree).toEqual({
+      root: '.plan/plan-716-after',
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: Object.keys(AFTER_PRODUCT_TREE_FILES).length,
+    });
+    expect(report.beforeBuildTree).toEqual({
+      root: '.plan/plan-716-before',
+      productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+      fileCount: Object.keys(BEFORE_PRODUCT_TREE_FILES).length,
+    });
   });
 
   it('keeps every PNG at the audited IHDR size and sha256, in the report and README', () => {
@@ -375,6 +497,13 @@ describe('evidence/plan-716-records', () => {
           };
           const actualSha = sha256(path);
 
+          expect(
+            EXPECTED_SHAS[file],
+            `测试缺少 ${file} 的锁定 sha256`,
+          ).toBeDefined();
+          expect(actualSha, `PNG ${file} 的锁定 sha256`).toBe(
+            EXPECTED_SHAS[file],
+          );
           expect(row.phase, `${file} 的版本`).toBe(phase);
           expect(row.page, `${file} 的页面`).toBe(page);
           expect(row.viewport, `${file} 的视口`).toBe(viewport.label);
@@ -583,7 +712,12 @@ describe('evidence/plan-716-records', () => {
       AFTER_COMMIT,
       REPRODUCTION_COMMAND,
       'git archive c0769bf2',
-      'mkdir -p .plan/plan-716-before',
+      'git archive b87f25e6',
+      'mkdir -p .plan/plan-716-before .plan/plan-716-after',
+      'before-product-tree.json',
+      'after-product-tree.json',
+      BEFORE_PRODUCT_TREE_SHA256.slice(0, 8),
+      AFTER_PRODUCT_TREE_SHA256.slice(0, 8),
       '1440×1000',
       '320×640',
       'DPR 1',
@@ -630,5 +764,401 @@ describe('evidence/plan-716-records', () => {
         expect(text, `${manifest} 不能登记 ${file}`).not.toContain(file);
       }
     }
+  });
+});
+
+/** Extract the fenced shell block that contains the capture command. */
+function reproductionBlock(text: string): string {
+  for (const match of text.matchAll(/```sh\n([\s\S]*?)```/g)) {
+    const block = match[1] ?? '';
+    if (block.includes('capture-records.mjs')) {
+      return block;
+    }
+  }
+  return '';
+}
+
+/**
+ * Run the real capture script only as far as the guard under test.
+ *
+ * A failing After commit / drifted product tree / missing archive aborts before
+ * any Vite build or browser launch, so these runs need neither Docker nor
+ * screenshots. Each child gets a bounded timeout so an accidental launch names
+ * the stuck process instead of hanging the unit suite.
+ */
+function runCaptureScript(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = {},
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 120_000,
+    env: { ...process.env, PREVIEW_PORT: '', ...env },
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+const DRIFT_MODIFIED_FILE = 'src/app/app.ts';
+const DRIFT_ADDED_FILE = 'src/app/provenance-extra.ts';
+const DRIFT_REMOVED_FILE = 'public/favicon.svg';
+
+/**
+ * A complete product root whose every file is drifted, plus one explicit added
+ * file and one removed pinned file.
+ *
+ * Writing every pinned path keeps the failure in the added / removed /
+ * modified diff instead of the earlier "missing" check, so the test can assert
+ * all three categories. Dummy bytes are fine: the guard only compares hashes.
+ */
+function createDriftedAfterRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), 'plan-716-after-drift-'));
+  for (const file of Object.keys(AFTER_PRODUCT_TREE_FILES)) {
+    if (file === DRIFT_REMOVED_FILE) {
+      continue;
+    }
+    const absolute = join(root, file);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, `drifted ${file}\n`);
+  }
+  writeFileSync(
+    join(root, DRIFT_MODIFIED_FILE),
+    'export const drifted = true;\n',
+  );
+  writeFileSync(join(root, DRIFT_ADDED_FILE), 'export const extra = true;\n');
+  return root;
+}
+
+/** Small product fixture that still covers every `PRODUCT_TREE_ROOTS` entry. */
+const FIXTURE_FILES = {
+  'index.html': '<!doctype html><title>provenance fixture</title>\n',
+  'package.json': '{"name":"provenance-fixture","private":true}\n',
+  'package-lock.json': '{"name":"provenance-fixture","lockfileVersion":3}\n',
+  'tsconfig.json': '{"compilerOptions":{"strict":true}}\n',
+  'vite.config.ts': 'export default {};\n',
+  'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+  'src/app/main.ts': 'export const answer = 42;\n',
+} as const;
+
+interface ExpectedTree {
+  readonly sha256: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+function sha256Text(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function expectedTreeOf(
+  files: Readonly<Record<string, string>>,
+): ExpectedTree {
+  const manifest: Record<string, string> = {};
+  for (const [file, content] of Object.entries(files)) {
+    manifest[file] = sha256Text(content);
+  }
+  return { sha256: digestProductTreeFiles(manifest), files: manifest };
+}
+
+function writeFixture(
+  root: string,
+  files: Readonly<Record<string, string>>,
+): void {
+  for (const [file, content] of Object.entries(files)) {
+    const absolute = join(root, file);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, content);
+  }
+}
+
+function driftMessage(assert: () => void): string {
+  try {
+    assert();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the product tree check to fail, but it passed');
+}
+
+describe('evidence/plan-716-records/provenance', () => {
+  it('pins both git archive trees and their committed manifests', () => {
+    expect(BEFORE_PRODUCT_COMMIT, 'Before 产品提交').toBe(BEFORE_COMMIT);
+    expect(AFTER_PRODUCT_COMMIT, 'After 产品提交').toBe(AFTER_COMMIT);
+    expect(PRODUCT_TREE_ROOTS).toEqual([
+      'index.html',
+      'package.json',
+      'package-lock.json',
+      'tsconfig.json',
+      'vite.config.ts',
+      'public',
+      'src',
+    ]);
+
+    expect(
+      digestProductTreeFiles(BEFORE_PRODUCT_TREE_FILES),
+      'Before 固定清单的聚合 sha256',
+    ).toBe(BEFORE_PRODUCT_TREE_SHA256);
+    expect(
+      digestProductTreeFiles(AFTER_PRODUCT_TREE_FILES),
+      'After 固定清单的聚合 sha256',
+    ).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(BEFORE_PRODUCT_TREE.sha256).toBe(BEFORE_PRODUCT_TREE_SHA256);
+    expect(AFTER_PRODUCT_TREE.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
+    expect(BEFORE_PRODUCT_TREE.files).toBe(BEFORE_PRODUCT_TREE_FILES);
+    expect(AFTER_PRODUCT_TREE.files).toBe(AFTER_PRODUCT_TREE_FILES);
+    expect(Object.isFrozen(BEFORE_PRODUCT_TREE_FILES)).toBe(true);
+    expect(Object.isFrozen(AFTER_PRODUCT_TREE_FILES)).toBe(true);
+    expect(
+      diffProductTree(AFTER_PRODUCT_TREE_FILES, AFTER_PRODUCT_TREE_FILES),
+      '自比较不应有差异',
+    ).toEqual({ added: [], removed: [], modified: [] });
+
+    expect(
+      BEFORE_PRODUCT_TREE_MANIFEST_PATH.endsWith('before-product-tree.json'),
+    ).toBe(true);
+    expect(
+      AFTER_PRODUCT_TREE_MANIFEST_PATH.endsWith('after-product-tree.json'),
+    ).toBe(true);
+    for (const [manifestPath, commit, sha256, files] of [
+      [
+        BEFORE_PRODUCT_TREE_MANIFEST_PATH,
+        BEFORE_PRODUCT_COMMIT,
+        BEFORE_PRODUCT_TREE_SHA256,
+        BEFORE_PRODUCT_TREE_FILES,
+      ],
+      [
+        AFTER_PRODUCT_TREE_MANIFEST_PATH,
+        AFTER_PRODUCT_COMMIT,
+        AFTER_PRODUCT_TREE_SHA256,
+        AFTER_PRODUCT_TREE_FILES,
+      ],
+    ] as const) {
+      const manifest = JSON.parse(readText(manifestPath)) as {
+        commit: string;
+        productTreeSha256: string;
+        fileCount: number;
+        files: Record<string, string>;
+      };
+      expect(manifest.commit).toBe(commit);
+      expect(manifest.productTreeSha256).toBe(sha256);
+      expect(manifest.fileCount).toBe(Object.keys(files).length);
+      expect(manifest.files).toEqual({ ...files });
+    }
+  });
+
+  it('rejects unexpected or malformed explicit After commits', () => {
+    expect(assertRecordedAfterCommit(AFTER_COMMIT)).toBe(AFTER_COMMIT);
+    expect(() => assertRecordedAfterCommit('f'.repeat(40))).toThrow(
+      new RegExp(AFTER_COMMIT),
+    );
+    for (const invalid of [
+      AFTER_SHORT,
+      AFTER_COMMIT.slice(0, 39),
+      `${AFTER_COMMIT}0`,
+      AFTER_COMMIT.toUpperCase(),
+      '',
+      'unavailable',
+    ]) {
+      expect(
+        () => assertRecordedAfterCommit(invalid),
+        `非法 After 提交必须拒绝：${invalid}`,
+      ).toThrow();
+    }
+    expect(() => assertRecordedAfterCommit(null)).toThrow(/Pass --after-commit/);
+    expect(() => assertRecordedAfterCommit(undefined)).toThrow(
+      /Pass --after-commit/,
+    );
+  });
+
+  it('lists added / removed / modified files when a pinned tree drifts', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-716-provenance-'));
+    try {
+      writeFixture(root, FIXTURE_FILES);
+      const expected = expectedTreeOf(FIXTURE_FILES);
+      expect(assertProductTree(root, expected, 'after')).toBe(expected.sha256);
+      expect(assertProductTree(root, expected, 'before')).toBe(expected.sha256);
+
+      writeFileSync(
+        join(root, 'src/app/main.ts'),
+        'export const answer = 43;\n',
+      );
+      writeFileSync(
+        join(root, 'src/app/provenance-extra.ts'),
+        'export const extra = true;\n',
+      );
+      unlinkSync(join(root, 'public/icon.svg'));
+
+      const message = driftMessage(() =>
+        assertProductTree(root, expected, 'after'),
+      );
+      expect(message).toContain(`modified: ${'src/app/main.ts'}`);
+      expect(message).toContain('added: src/app/provenance-extra.ts');
+      expect(message).toContain('removed: public/icon.svg');
+      expect(message).toContain(expected.sha256);
+
+      const actual = computeProductTreeDigest(root);
+      expect(diffProductTree(expected.files, actual.files)).toEqual({
+        added: ['src/app/provenance-extra.ts'],
+        removed: ['public/icon.svg'],
+        modified: ['src/app/main.ts'],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps both guards ahead of the builds and records the built trees', () => {
+    const source = readText(SCRIPT_PATH);
+    const afterGuard = source.indexOf(
+      "assertProductTree(afterRoot, AFTER_PRODUCT_TREE, 'after')",
+    );
+    const beforeGuard = source.indexOf(
+      "assertProductTree(beforeRoot, BEFORE_PRODUCT_TREE, 'before')",
+    );
+    const beforeBuild = source.indexOf('buildTree(beforeRoot');
+    const afterBuild = source.indexOf('buildTree(afterRoot');
+
+    expect(afterGuard, '缺少 After 产品树守卫调用').toBeGreaterThanOrEqual(0);
+    expect(beforeGuard, '缺少 Before 产品树守卫调用').toBeGreaterThanOrEqual(0);
+    expect(beforeBuild, '缺少 Before 构建调用').toBeGreaterThanOrEqual(0);
+    expect(afterBuild, '缺少 After 构建调用').toBeGreaterThanOrEqual(0);
+    expect(afterGuard, 'After 产品树校验必须早于 Before 构建').toBeLessThan(
+      beforeBuild,
+    );
+    expect(beforeGuard, 'Before 产品树校验必须早于 Before 构建').toBeLessThan(
+      beforeBuild,
+    );
+    expect(afterGuard, 'After 产品树校验必须早于 After 构建').toBeLessThan(
+      afterBuild,
+    );
+    // 旧的 git HEAD 标签回退已删除；marker 也必须经同一个固定提交校验。
+    expect(source, '不能再用 git HEAD 作为 After 标签').not.toMatch(
+      /execFileSync\(\s*'git',\s*\['rev-parse'/,
+    );
+    expect(source, 'marker 必须经 assertRecordedAfterCommit 校验').toContain(
+      'assertRecordedAfterCommit(marker)',
+    );
+    expect(source, 'After 预览必须服务固定归档树').toContain(
+      'startPreview(afterRoot',
+    );
+
+    // 报告必须同时保留产品提交与真正构建的树，二者可区分。
+    expect(source).toContain('provenance: {');
+    expect(source).toContain('afterBuildTree: {');
+    expect(source).toContain('beforeBuildTree: {');
+    expect(source).toContain('root: afterRootLabel');
+    expect(source).toContain('productTreeSha256: afterTreeSha256');
+    expect(source).toContain('fileCount: afterTreeFileCount');
+    expect(source).toContain('afterCommit: AFTER_COMMIT');
+  });
+
+  it('rejects a non-pinned or malformed After commit before any build', () => {
+    const nonPinned = runCaptureScript(['--after-commit', 'f'.repeat(40)]);
+    expect(nonPinned.status, '非固定 After 提交必须非零退出').toBe(1);
+    expect(nonPinned.stderr).toContain(
+      'does not match the recorded product commit',
+    );
+    expect(nonPinned.stderr).toContain(AFTER_COMMIT);
+    expect(nonPinned.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+
+    const malformed = runCaptureScript(['--after-commit', 'not-a-sha']);
+    expect(malformed.status, '非法 After 提交必须非零退出').toBe(1);
+    expect(malformed.stderr).toContain('40-character lowercase sha');
+    expect(malformed.stdout, '失败必须发生在构建开始前').not.toContain(
+      'building',
+    );
+  });
+
+  it('fails on a drifted After tree before Vite builds and lists every drift', () => {
+    const root = createDriftedAfterRoot();
+    try {
+      const result = runCaptureScript(['--after-commit', AFTER_COMMIT], {
+        AFTER_ROOT: root,
+      });
+      expect(result.status, '漂移树必须非零退出').toBe(1);
+      expect(result.stdout, '漂移树必须在 vite build 前失败').not.toContain(
+        'building',
+      );
+      expect(result.stderr).toContain(
+        'does not match the pinned #716 After product tree',
+      );
+      expect(result.stderr).toContain(`modified: ${DRIFT_MODIFIED_FILE}`);
+      expect(result.stderr).toContain(`added: ${DRIFT_ADDED_FILE}`);
+      expect(result.stderr).toContain(`removed: ${DRIFT_REMOVED_FILE}`);
+      expect(result.stderr).toContain(AFTER_PRODUCT_TREE_SHA256);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('prints the archive preparation command when the After tree is missing', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-716-after-missing-'));
+    const emptyPath = join(sandbox, 'empty-path');
+    mkdirSync(emptyPath);
+    try {
+      const result = runCaptureScript(['--after-commit', AFTER_COMMIT], {
+        AFTER_ROOT: join(sandbox, 'missing-after'),
+        PATH: emptyPath,
+      });
+      expect(result.status, '缺少 After 树必须非零退出').not.toBe(0);
+      expect(result.stdout, '缺少 After 树必须发生在构建前').not.toContain(
+        'building',
+      );
+      expect(result.stderr).toContain('After product tree');
+      expect(result.stderr).toContain('git archive b87f25e6');
+      expect(result.stderr).toContain('tar -x -C');
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+
+  it('documents the fixed archives, provenance pins and built-tree fields', () => {
+    const block = reproductionBlock(readme);
+    expect(block, 'README 缺少带采集命令的 sh 代码块').not.toBe('');
+    expect(block, '复现块必须展开 Before 归档').toContain(
+      'git archive c0769bf2 | tar -x -C .plan/plan-716-before',
+    );
+    expect(block, '复现块必须展开 After 归档').toContain(
+      'git archive b87f25e6 | tar -x -C .plan/plan-716-after',
+    );
+    expect(block).toContain(
+      'mkdir -p .plan/plan-716-before .plan/plan-716-after',
+    );
+    expect(block).toContain(REPRODUCTION_COMMAND);
+    expect(block, '复现命令必须显式带上 --after-commit').toContain(
+      `--after-commit ${AFTER_COMMIT}`,
+    );
+    expect(
+      block.indexOf('git archive b87f25e6'),
+      'After 归档展开必须早于采集命令',
+    ).toBeLessThan(block.indexOf(REPRODUCTION_COMMAND));
+    expect(
+      readme,
+      'README 不能把 git HEAD 写进 After 产品提交文件',
+    ).not.toMatch(/git\s+rev-parse\s+HEAD/);
+    for (const marker of [
+      BEFORE_PRODUCT_TREE_SHA256,
+      AFTER_PRODUCT_TREE_SHA256,
+      'before-product-tree.json',
+      'after-product-tree.json',
+      'assertProductTree',
+      'afterBuildTree',
+      'provenance.mjs',
+    ]) {
+      expect(readme, `README 缺少 provenance 说明：${marker}`).toContain(marker);
+    }
+    expect(docs, 'docs 索引缺少 After 归档步骤').toContain(
+      'git archive b87f25e6 | tar -x -C .plan/plan-716-after',
+    );
+    expect(docs, 'docs 索引缺少 provenance 说明').toContain(
+      'after-product-tree.json',
+    );
   });
 });

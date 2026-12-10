@@ -220,7 +220,7 @@
 
 本节只索引 [`evidence/plan-716-records/`](../../evidence/plan-716-records/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
 
-- 构建：Before 为 `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5`（#742 接线前，`c0769bf2`）；After 为 `b87f25e61d65a6627910eb43d9b012ee14363184`（本分支产品代码）。两版使用同一 URL、视口、深色主题、`reducedMotion: reduce`、`zh-CN` 与相同等待条件。
+- 构建：Before 为 `c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5`（#742 接线前，`c0769bf2`）；After 为 `b87f25e61d65a6627910eb43d9b012ee14363184`（固定产品提交，`b87f25e6`），两棵树都从 `git archive` 归档构建。两版使用同一 URL、视口、深色主题、`reducedMotion: reduce`、`zh-CN` 与相同等待条件。产品树 provenance 固定在 `evidence/plan-716-records/provenance.mjs` 与 `before-product-tree.json` / `after-product-tree.json`：Before 为 `2ff8b5ce…`、After 为 `b80f65aa…`，树漂移或 `--after-commit` 不符时脚本在 `vite build` 前失败并列出差异文件。
 - 视口与 DPR：1440×1000 和 320×640，两个视口均为 DPR 1，PNG 尺寸等于 CSS 视口。
 - 采集来源：8 张 PNG 都是固定 Playwright 容器内真实 Chromium headless 的视口截图，不是 mockup；Before 大厅无「战绩册」入口，Before `#/records` 是未找到页；After 大厅有入口，After `#/records` 渲染预置的 3 条真实战绩。
 - 文件与 sha256（文件均在 `evidence/plan-716-records/`）：
@@ -235,14 +235,15 @@
 - 复现命令：
 
 ```sh
-mkdir -p .plan/plan-716-before
+mkdir -p .plan/plan-716-before .plan/plan-716-after
 git archive c0769bf2 | tar -x -C .plan/plan-716-before
+git archive b87f25e6 | tar -x -C .plan/plan-716-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs \
   --after-commit b87f25e61d65a6627910eb43d9b012ee14363184
 ```
 
-结构守卫是 `tests/unit/evidence-plan-716.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+结构守卫是 `tests/unit/evidence-plan-716.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、provenance 常量与清单、报告字段和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
 ## 挑战结果 Before/After 来源（Issue #751 / 子任务 0）
 
