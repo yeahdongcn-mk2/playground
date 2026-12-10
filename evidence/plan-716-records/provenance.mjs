@@ -214,13 +214,23 @@ export function assertRecordedAfterCommit(value) {
 
 /** Resolve the pinned lane a CLI invocation describes. */
 function parseLane(value) {
-  const lane = value ?? 'after';
-  if (lane !== 'before' && lane !== 'after') {
+  if (value !== 'before' && value !== 'after') {
     throw new Error(
-      `Unknown --lane ${JSON.stringify(lane)}; expected "before" or "after".`,
+      `Unknown --lane ${JSON.stringify(value)}; expected "before" or "after".`,
     );
   }
-  return lane;
+  return value;
+}
+
+/**
+ * Resolve the value of `--lane` / `--lane=`; a missing value is a usage error
+ * instead of a silent fallback to the After lane.
+ */
+function parseLaneFlag(value) {
+  if (value === undefined || value === '' || value.startsWith('--')) {
+    throw new Error('--lane needs a value: "before" or "after".');
+  }
+  return parseLane(value);
 }
 
 const invokedDirectly =
@@ -239,10 +249,10 @@ if (invokedDirectly) {
         continue;
       }
       if (argument === '--lane') {
-        lane = parseLane(args[index + 1]);
+        lane = parseLaneFlag(args[index + 1]);
         index += 1;
       } else if (argument.startsWith('--lane=')) {
-        lane = parseLane(argument.slice('--lane='.length));
+        lane = parseLaneFlag(argument.slice('--lane='.length));
       } else if (argument.startsWith('--')) {
         throw new Error(`Unknown option ${argument}.`);
       } else {

@@ -2,7 +2,7 @@
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs --after-commit b87f25e61d65a6627910eb43d9b012ee14363184",
   "previewPort": 4206,
   "beforePort": 4207,
   "beforeCommit": "c0769bf28b7e15b60dbf1fc58c90f00e3b9ce7a5",

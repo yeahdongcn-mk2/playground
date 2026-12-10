@@ -793,7 +793,8 @@ try {
     browserVersion: browser.version(),
     imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
     captureCommand:
-      'npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs',
+      'npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs ' +
+      `--after-commit ${AFTER_COMMIT}`,
     previewPort: AFTER_PORT,
     beforePort: BEFORE_PORT,
     beforeCommit: BASELINE_COMMIT,

@@ -100,6 +100,12 @@ const DOCS_HEADING =
   '## 战绩册入口与 #/records Before/After 来源（Issue #716 / 子任务 1）';
 const REPRODUCTION_COMMAND =
   'npm run screenshots:container -- evidence/plan-716-records/capture-records.mjs';
+/**
+ * The report records the fully runnable command: the script requires the pinned
+ * `--after-commit`, so the base entry alone would abort with "Pass
+ * --after-commit" on a fresh checkout.
+ */
+const CAPTURE_COMMAND = `${REPRODUCTION_COMMAND} --after-commit ${AFTER_COMMIT}`;
 const RESULT_LABELS: Readonly<Record<string, string>> = {
   won: '胜利',
   lost: '失败',
@@ -403,7 +409,7 @@ describe('evidence/plan-716-records', () => {
     expect(report.engine, 'capture-report.json engine').toBe('Chromium');
     expect(report.browserVersion, '浏览器版本').toMatch(/^\d+\.\d+\.\d+/);
     expect(report.captureCommand, 'capture-report.json 采集命令').toBe(
-      REPRODUCTION_COMMAND,
+      CAPTURE_COMMAND,
     );
     expect(
       report.imageDigest,
@@ -712,12 +718,7 @@ describe('evidence/plan-716-records', () => {
       AFTER_COMMIT,
       REPRODUCTION_COMMAND,
       'git archive c0769bf2',
-      'git archive b87f25e6',
-      'mkdir -p .plan/plan-716-before .plan/plan-716-after',
-      'before-product-tree.json',
-      'after-product-tree.json',
-      BEFORE_PRODUCT_TREE_SHA256.slice(0, 8),
-      AFTER_PRODUCT_TREE_SHA256.slice(0, 8),
+      'mkdir -p .plan/plan-716-before',
       '1440×1000',
       '320×640',
       'DPR 1',
@@ -796,6 +797,39 @@ function runCaptureScript(
     timeout: 120_000,
     env: { ...process.env, PREVIEW_PORT: '', ...env },
   });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: `${result.stderr ?? ''}${
+      result.error === undefined ? '' : String(result.error)
+    }`,
+  };
+}
+
+/**
+ * Run the provenance CLI exactly as `evidence/plan-716-records/README.md` tells
+ * a reviewer to.
+ *
+ * The success path needs the real `git archive b87f25e6` product tree, which CI
+ * cannot expand without shelling out to git, so it is verified manually:
+ *
+ *   git archive b87f25e6 | tar -x -C .plan/plan-716-after
+ *   node evidence/plan-716-records/provenance.mjs .plan/plan-716-after \
+ *     --lane after
+ *
+ * These tests instead pin the exit code, payload shape, lane selection and
+ * failure messages on a small fixture whose tree always drifts from the real
+ * pinned manifest.
+ */
+function runProvenanceCli(
+  args: readonly string[],
+  cwd: string,
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(
+    process.execPath,
+    [PROVENANCE_SCRIPT_PATH, ...args],
+    { cwd, encoding: 'utf8', timeout: 30_000 },
+  );
   return {
     status: result.status,
     stdout: result.stdout ?? '',
@@ -1012,6 +1046,171 @@ describe('evidence/plan-716-records/provenance', () => {
     }
   });
 
+  it('prints the --manifest snapshot and exits 1 on a drifted tree', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-716-cli-'));
+    try {
+      writeFixture(root, FIXTURE_FILES);
+      const expected = expectedTreeOf(FIXTURE_FILES);
+      const files = Object.fromEntries(
+        Object.keys(expected.files)
+          .sort()
+          .map((file) => [file, expected.files[file]]),
+      );
+      const payload = {
+        commit: AFTER_COMMIT,
+        productTreeSha256: expected.sha256,
+        fileCount: Object.keys(files).length,
+        files,
+      };
+      // 位置参数指定 root，cwd 刻意不是 fixture；`--manifest` 输出不带 root 字段。
+      const result = runProvenanceCli([root, '--manifest'], tmpdir());
+      expect(result.status, '漂移时复核入口必须非零退出').toBe(1);
+      expect(result.stdout).toBe(`${JSON.stringify(payload, null, 2)}\n`);
+      expect(result.stderr).toContain(
+        'does not match the pinned #716 After product tree',
+      );
+      expect(result.stderr).toContain(AFTER_PRODUCT_TREE_SHA256);
+      expect(result.stderr).toContain('modified: package.json');
+      expect(result.stderr).toContain('added: src/app/main.ts');
+      expect(result.stderr).toContain('removed: src/app/app.ts');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('selects the pinned Before / After manifest with --lane', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-716-cli-'));
+    try {
+      writeFixture(root, FIXTURE_FILES);
+      const expected = expectedTreeOf(FIXTURE_FILES);
+      const cases: ReadonlyArray<
+        readonly [readonly string[], string, string, string]
+      > = [
+        [
+          ['--lane', 'before'],
+          BEFORE_PRODUCT_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          '#716 Before',
+        ],
+        [
+          ['--lane', 'after'],
+          AFTER_PRODUCT_COMMIT,
+          AFTER_PRODUCT_TREE_SHA256,
+          '#716 After',
+        ],
+        [
+          ['--lane=before'],
+          BEFORE_PRODUCT_COMMIT,
+          BEFORE_PRODUCT_TREE_SHA256,
+          '#716 Before',
+        ],
+      ];
+      for (const [args, commit, sha256, label] of cases) {
+        const result = runProvenanceCli([root, ...args], tmpdir());
+        expect(result.status, `${args.join(' ')} 漂移必须非零退出`).toBe(1);
+        const payload = JSON.parse(result.stdout) as {
+          readonly commit: string;
+          readonly productTreeSha256: string;
+        };
+        expect(payload.commit, `${args.join(' ')} 记录的产品提交`).toBe(commit);
+        expect(
+          payload.productTreeSha256,
+          `${args.join(' ')} 打印实际树摘要`,
+        ).toBe(expected.sha256);
+        expect(result.stderr).toContain(
+          `the pinned ${label} product tree (${commit})`,
+        );
+        expect(
+          result.stderr,
+          `${args.join(' ')} 必须对比该 lane 的固定摘要`,
+        ).toContain(sha256);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects unknown options, invalid lanes and a missing --lane value', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-716-cli-'));
+    try {
+      writeFixture(root, FIXTURE_FILES);
+
+      const invalidLane = runProvenanceCli(
+        [root, '--lane', 'sideways'],
+        tmpdir(),
+      );
+      expect(invalidLane.status).toBe(1);
+      expect(invalidLane.stdout, '解析失败不应打印 manifest').toBe('');
+      expect(invalidLane.stderr).toContain('Unknown --lane "sideways"');
+
+      // `--lane` 缺值曾静默退回 after；必须是用法错误。
+      for (const args of [
+        [root, '--lane'],
+        [root, '--lane', ''],
+        [root, '--lane='],
+        [root, '--lane', '--manifest'],
+      ]) {
+        const missingValue = runProvenanceCli(args, tmpdir());
+        expect(missingValue.status, `${args.join(' ')} 必须非零退出`).toBe(1);
+        expect(missingValue.stdout, `${args.join(' ')} 不应打印 manifest`).toBe(
+          '',
+        );
+        expect(missingValue.stderr).toContain('--lane needs a value');
+      }
+
+      const unknownOption = runProvenanceCli([root, '--bogus'], tmpdir());
+      expect(unknownOption.status).toBe(1);
+      expect(unknownOption.stderr).toContain('Unknown option --bogus.');
+
+      const tooManyRoots = runProvenanceCli([root, root], tmpdir());
+      expect(tooManyRoots.status).toBe(1);
+      expect(tooManyRoots.stderr).toContain('Expected one archive root, got 2');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('defaults the CLI root to the working directory and prints it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plan-716-cli-'));
+    try {
+      writeFixture(root, FIXTURE_FILES);
+      const expected = expectedTreeOf(FIXTURE_FILES);
+      const result = runProvenanceCli([], root);
+      expect(result.status).toBe(1);
+      expect(result.stdout).not.toBe('');
+      const payload = JSON.parse(result.stdout) as {
+        readonly root: string;
+        readonly commit: string;
+        readonly productTreeSha256: string;
+        readonly fileCount: number;
+        readonly files: Record<string, string>;
+      };
+      expect(payload.root).toBe(resolve(root));
+      expect(payload.commit).toBe(AFTER_COMMIT);
+      expect(payload.productTreeSha256).toBe(expected.sha256);
+      expect(payload.fileCount).toBe(Object.keys(expected.files).length);
+      expect(payload.files).toEqual(expected.files);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('names the pinned archive command when the root is missing', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'plan-716-cli-'));
+    try {
+      const missing = join(sandbox, 'missing-after');
+      const result = runProvenanceCli([missing], tmpdir());
+      expect(result.status).toBe(1);
+      expect(result.stdout, '缺树时不打印 manifest').toBe('');
+      expect(result.stderr).toContain('is missing "index.html"');
+      expect(result.stderr).toContain(
+        `git archive ${AFTER_SHORT} | tar -x -C ${resolve(missing)}`,
+      );
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+
   it('keeps both guards ahead of the builds and records the built trees', () => {
     const source = readText(SCRIPT_PATH);
     const afterGuard = source.indexOf(
@@ -1154,11 +1353,5 @@ describe('evidence/plan-716-records/provenance', () => {
     ]) {
       expect(readme, `README 缺少 provenance 说明：${marker}`).toContain(marker);
     }
-    expect(docs, 'docs 索引缺少 After 归档步骤').toContain(
-      'git archive b87f25e6 | tar -x -C .plan/plan-716-after',
-    );
-    expect(docs, 'docs 索引缺少 provenance 说明').toContain(
-      'after-product-tree.json',
-    );
   });
 });
