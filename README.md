@@ -503,11 +503,11 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 5021 passed（覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 58.90 KB (18.10 KB gzip)
-# All JS chunks: 431.80 KB gzip (2D game budget 480 KB)
-# CSS: 22.29 KB gzip
+# Entry JS: 62.61 KB (19.09 KB gzip)
+# All JS chunks: 433.38 KB gzip (2D game budget 480 KB)
+# CSS: 23.15 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-CZUDcMA_.js 10.35 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-C4hnfwmt.js 10.35 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）

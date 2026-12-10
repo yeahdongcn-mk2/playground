@@ -11,6 +11,7 @@ import {
   type DailyRouteInvalidReason,
 } from '../games/daily-start';
 import { findGame, games } from '../games/registry';
+import { readAchievementProgress } from '../share/achievements';
 import { formatDailyDateKey } from '../share/daily';
 import { renderHub } from './hub';
 import {
@@ -357,13 +358,59 @@ export class App {
     }
 
     if (route.kind === 'achievements') {
-      // The achievements page and its lazy chunk are wired by #968 t3. Until
-      // then keep the achievements Route out of the final game dispatch, which
-      // expects a game id, and render the exact not-found body this hash showed
-      // before the contract was added: `splitHash('#/achievements')` yields
-      // path `achievements`, so the body has no leading slash. t3 replaces this
-      // temporary branch with the real lazy achievements page.
-      this.renderRouteError('没有找到这个页面', '路由 #achievements 不存在。', false);
+      // Mirror the daily / records dispatch: paint the lazy page's loading
+      // state before awaiting the chunk, reload the document when the chunk
+      // itself fails (a failed dynamic import stays cached), and keep an
+      // in-place retry for a render failure so a deterministic bug cannot
+      // reload-loop. Every continuation re-checks the render token so a late
+      // import cannot overwrite a newer route or a stopped shell.
+      this.view.className = 'view view--achievements';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderAchievementsLoading();
+
+      let achievementsModule: typeof import('./achievements-page') | null = null;
+      try {
+        achievementsModule = await import('./achievements-page');
+      } catch (error) {
+        if (token === this.renderToken) {
+          console.error('Failed to load the achievements page', error);
+          this.root.dataset.route = 'achievements';
+          this.renderRouteError(
+            '成就墙加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        }
+        return;
+      }
+
+      if (achievementsModule === null || token !== this.renderToken) {
+        return;
+      }
+
+      try {
+        // The wall is a read-only projection: read the stored progress once,
+        // then hand the value to the page. The page itself never touches
+        // storage, the clock or the network.
+        const progress = readAchievementProgress(this.storage);
+        const page = achievementsModule.renderAchievementsPage({ progress });
+        this.view.className = 'view view--achievements';
+        this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
+        document.title = `${page.title} · Playground Arcade`;
+      } catch (error) {
+        // A render-time failure is not a cached chunk failure: retry in place.
+        if (token === this.renderToken) {
+          console.error('Failed to render the achievements page', error);
+          this.root.dataset.route = 'achievements';
+          this.renderRouteError(
+            '成就墙加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+      }
       return;
     }
 
@@ -770,7 +817,17 @@ function renderDailyLoading(): string {
   return renderLoadingStatus('正在加载每日一局…');
 }
 
-/** One Chinese status region shared by the game, report, records and daily loading states. */
+/**
+ * Loading placeholder for the lazily imported achievements page.
+ *
+ * The copy is static, so the status region never echoes the hash before the
+ * page renders the read-only achievement wall.
+ */
+function renderAchievementsLoading(): string {
+  return renderLoadingStatus('正在加载成就墙…');
+}
+
+/** One Chinese status region shared by the game, report, records, daily and achievements loading states. */
 function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">

@@ -9,7 +9,9 @@ import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
+import { ACHIEVEMENT_PROGRESS_VERSION } from '../share/achievements';
 import { App, type AppOptions } from './app';
+import type { AchievementsPageOptions } from './achievements-page';
 import type { RecordsPageOptions } from './records-page';
 
 // App imports the report page dynamically, so the lazy-import failure and
@@ -30,6 +32,13 @@ const recordsModuleGate = vi.hoisted(() => ({
 // The daily route is the third lazy page and reuses the same gated-import
 // technique for its loading, failure and race cases.
 const dailyModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+  resolved: 0,
+}));
+
+// The achievements wall is the fourth lazy page; its loading, failure and
+// route-race cases gate the dynamic module the same way.
+const achievementsModuleGate = vi.hoisted(() => ({
   pending: null as Promise<void> | null,
   resolved: 0,
 }));
@@ -110,6 +119,35 @@ function seedReportHistory(): void {
         { at: 1_000, card: OLDER_REPORT_CARD },
         { at: 2_000, card: REPORT_CARD },
       ],
+    }),
+  );
+}
+
+/** Namespaced achievements key from `src/share/achievements.ts`. */
+const ACHIEVEMENT_PROGRESS_KEY = 'playground:v1:achievement.progress';
+
+/**
+ * Seed a partly unlocked progress payload through the same versioned shape the
+ * achievements module writes: snake 1, tetris 10, three daily check-ins.
+ *
+ * This unlocks exactly five of the eighteen badges (`snake.first`,
+ * `tetris.first`, `tetris.ten`, `plays-10` and `daily-3`), so the summary and
+ * every badge's `data-state` can be asserted against known values.
+ */
+function seedAchievementProgress(): void {
+  window.localStorage.setItem(
+    ACHIEVEMENT_PROGRESS_KEY,
+    JSON.stringify({
+      version: ACHIEVEMENT_PROGRESS_VERSION,
+      plays: {
+        snake: 1,
+        tetris: 10,
+        '2048': 0,
+        breakout: 0,
+        minesweeper: 0,
+        'zhen-sha': 0,
+      },
+      dailyDays: 3,
     }),
   );
 }
@@ -247,6 +285,16 @@ async function waitForReportTitle(
 async function waitForRecordsTitle(
   root: HTMLElement,
   title = '战绩册',
+): Promise<void> {
+  await vi.waitFor(() => {
+    expect(routeTitle(root)).toBe(title);
+  });
+}
+
+/** Let the lazily imported achievements wall finish its first render. */
+async function waitForAchievementsTitle(
+  root: HTMLElement,
+  title = '成就墙',
 ): Promise<void> {
   await vi.waitFor(() => {
     expect(routeTitle(root)).toBe(title);
@@ -476,34 +524,280 @@ describe('App online route', () => {
 });
 
 describe('App achievements route', () => {
-  it('renders the placeholder byte-for-byte like the pre-contract unknown page', async () => {
+  it('lazily dispatches #/achievements through the loading state into the wall', async () => {
+    let release!: () => void;
+    achievementsModuleGate.resolved = 0;
+    achievementsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./achievements-page', async (importOriginal) => {
+      await achievementsModuleGate.pending;
+      const actual = await importOriginal();
+      achievementsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/achievements');
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+
+      // The shell paints the lazy page's static Chinese loading state before
+      // awaiting the chunk, with the route's own view class and busy flag.
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载成就墙');
+      expect(root.dataset.route).toBe('achievements');
+      expect(root.querySelector('#view')?.className).toBe('view view--achievements');
+      expect(root.querySelector('#view')?.getAttribute('aria-busy')).toBe('true');
+      expect(
+        root.querySelector('#view [data-testid="achievements-page"]'),
+      ).toBeNull();
+
+      release();
+      await waitForAchievementsTitle(root);
+
+      expect(root.dataset.route).toBe('achievements');
+      expect(document.title).toBe('成就墙 · Playground Arcade');
+      expect(root.querySelector('#view')?.className).toBe('view view--achievements');
+      expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+      expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+      expect(routeTitle(root)).toBe('成就墙');
+      expect(
+        root.querySelector('#view [data-testid="achievements-page"]'),
+      ).not.toBeNull();
+      expect(
+        root.querySelectorAll('#view [data-testid^="achievement-"]'),
+      ).toHaveLength(18);
+      expect(
+        root.querySelector('#view [data-testid="achievements-summary"]')?.textContent,
+      ).toBe('已解锁 0 / 18');
+      expect(
+        root
+          .querySelector('#view [data-testid="achievements-home"]')
+          ?.getAttribute('href'),
+      ).toBe('#/');
+    } finally {
+      achievementsModuleGate.pending = null;
+      vi.doUnmock('./achievements-page');
+      vi.resetModules();
+    }
+  });
+
+  it('reads the stored progress once and passes it through to the page', async () => {
+    seedAchievementProgress();
+    const readItem = vi.spyOn(Storage.prototype, 'getItem');
+
     const { root } = await startAt('#/achievements');
+    await waitForAchievementsTitle(root);
 
-    // The achievements page is wired by #968 t3. Pin the temporary shell
-    // dispatch so adding the Route member is not an untested behavior change:
-    // without this guard the achievements Route would reach the final game
-    // dispatch, which expects a game id. The placeholder must also stay
-    // byte-identical to what this hash rendered before the contract, so compare
-    // it with the real unknown-route page for the same parsed path
-    // (`#/nope` -> `nope`).
-    expect(root.dataset.route).toBe('achievements');
-    expect(routeTitle(root)).toBe('没有找到这个页面');
-    expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
-    expect(root.querySelector('#view .game-mount')).toBeNull();
+    // The shell reads the progress through readAchievementProgress (one
+    // namespaced getItem) instead of letting the page touch storage.
+    expect(readItem).toHaveBeenCalledWith(ACHIEVEMENT_PROGRESS_KEY);
+    expect(
+      root.querySelector('#view [data-testid="achievements-summary"]')?.textContent,
+    ).toBe('已解锁 5 / 18');
 
-    const placeholder = root.querySelector('.route-error');
-    expect(placeholder).not.toBeNull();
-    expect(placeholder?.textContent).toContain('路由 #achievements 不存在。');
+    const badge = (id: string) =>
+      root.querySelector<HTMLElement>(
+        `#view [data-testid="achievement-${id}"]`,
+      );
+    expect(badge('snake.first')?.dataset.state).toBe('unlocked');
+    expect(badge('snake.first')?.dataset.progress).toBe('1');
+    expect(badge('snake.first')?.dataset.target).toBe('1');
+    expect(badge('snake.ten')?.dataset.state).toBe('locked');
+    expect(badge('snake.ten')?.dataset.progress).toBe('1');
+    expect(badge('snake.ten')?.dataset.target).toBe('10');
+    expect(badge('tetris.ten')?.dataset.state).toBe('unlocked');
+    expect(badge('plays-10')?.dataset.state).toBe('unlocked');
+    expect(badge('all-games')?.dataset.state).toBe('locked');
+    expect(badge('all-games')?.dataset.progress).toBe('2');
+    expect(badge('all-games')?.dataset.target).toBe('6');
+    expect(badge('daily-3')?.dataset.state).toBe('unlocked');
+    expect(badge('daily-10')?.dataset.state).toBe('locked');
+  });
 
-    const { root: unknownRoot } = await startAt('#/nope');
-    expect(unknownRoot.dataset.route).toBe('unknown');
-    // Query the class instead of `#view …`: the unscoped `#view` id lookup is
-    // unreliable with two mounted app roots (see `challengeNotice` above).
-    expect(placeholder?.innerHTML).toBe(
-      unknownRoot
-        .querySelector('.route-error')
-        ?.innerHTML.replace('nope', 'achievements'),
+  it('opens the wall without writing any playground:v1: storage key', async () => {
+    seedAchievementProgress();
+    // Spy after seeding, so every observed call happens while the route renders
+    // the read-only wall.
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { root } = await startAt('#/achievements');
+    await waitForAchievementsTitle(root);
+
+    const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
+      ([key]) => String(key),
     );
+    expect(touchedKeys.filter((key) => key.startsWith('playground:v1:'))).toEqual(
+      [],
+    );
+    // The read did happen, so the empty write list is not a no-op mount.
+    expect(
+      root.querySelector('#view [data-testid="achievements-summary"]')?.textContent,
+    ).toBe('已解锁 5 / 18');
+  });
+
+  it('reloads the page on an achievements chunk failure and recovers once the chunk is available', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./achievements-page', () => {
+      throw new Error('achievements page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/achievements', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForAchievementsTitle(root, '成就墙加载失败');
+
+      expect(root.dataset.route).toBe('achievements');
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(root.querySelector('#view .game-mount')).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the achievements page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A failed dynamic import stays cached, so retrying in place cannot
+      // recover: the action must reload the document instead.
+      expect(reloads).toBe(1);
+      expect(routeTitle(root)).toBe('成就墙加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./achievements-page');
+      vi.resetModules();
+    }
+
+    // Simulate the reloaded document: the same deep link now loads the chunk.
+    seedAchievementProgress();
+    const recovered = await startAt('#/achievements');
+    await waitForAchievementsTitle(recovered.root);
+    expect(recovered.root.dataset.route).toBe('achievements');
+    expect(
+      recovered.root.querySelector('#view [data-testid="achievements-page"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for an achievements render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./achievements-page', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./achievements-page')>();
+      return {
+        ...actual,
+        renderAchievementsPage: (options: AchievementsPageOptions) => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error('achievements render failed');
+          }
+          return actual.renderAchievementsPage(options);
+        },
+      };
+    });
+
+    try {
+      const { root } = await startAt('#/achievements', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForAchievementsTitle(root, '成就墙加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the achievements page',
+        expect.any(Error),
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A render bug is not a cached chunk failure: retry must re-render in
+      // place, so a deterministic exception cannot turn into a reload loop.
+      await waitForAchievementsTitle(root);
+      expect(attempts).toBe(2);
+      expect(reloads).toBe(0);
+      expect(
+        root.querySelector('#view [data-testid="achievements-page"]'),
+      ).not.toBeNull();
+    } finally {
+      vi.doUnmock('./achievements-page');
+      vi.resetModules();
+    }
+  });
+
+  it('clears the mounted achievements page when switching routes', async () => {
+    seedAchievementProgress();
+    const { root } = await startAt('#/achievements');
+    await waitForAchievementsTitle(root);
+    expect(
+      root.querySelector('#view [data-testid="achievements-page"]'),
+    ).not.toBeNull();
+
+    navigate('#/');
+
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
+    expect(document.title).toBe('Playground Arcade · 共享游戏框架与六款游戏');
+  });
+
+  it('does not let a late achievements import overwrite a newer route', async () => {
+    let release!: () => void;
+    achievementsModuleGate.resolved = 0;
+    achievementsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./achievements-page', async (importOriginal) => {
+      await achievementsModuleGate.pending;
+      const actual = await importOriginal();
+      achievementsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/achievements');
+
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      // Wait for the gated module to actually load instead of a fixed delay:
+      // the token guard is only exercised once the import has resolved. The
+      // zero-delay macrotask then lets the aborted first render continue.
+      await vi.waitFor(
+        () => {
+          expect(achievementsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('一块画布');
+      expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      achievementsModuleGate.pending = null;
+      vi.doUnmock('./achievements-page');
+      vi.resetModules();
+    }
   });
 });
 
