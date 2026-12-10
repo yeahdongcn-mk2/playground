@@ -55,6 +55,7 @@ import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
 } from '../../scripts/lib/capture-env.mjs';
+import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -146,13 +147,15 @@ const FAILURE_TEXT = '无法开始下载存档文件，导出失败。';
 const ARGS = process.argv.slice(2);
 const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
 
-/** Optional explicit After product commit for container runs without git. */
-function flagValue(name) {
-  const index = ARGS.indexOf(name);
-  return index === -1 ? null : (ARGS[index + 1] ?? null);
-}
-
-const AFTER_COMMIT_ARG = flagValue('--after-commit');
+/**
+ * Optional explicit After product commit, read from `--after-commit <sha>` or
+ * `--after-commit=<sha>`.
+ *
+ * An absent option stays `null` so `afterCommit()` can fall back to git HEAD or
+ * the prepared marker; an empty or malformed value throws here, before the
+ * Before tree is prepared or anything is built.
+ */
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
   printCaptureTargets(
@@ -604,7 +607,7 @@ function assertRecord(record) {
 }
 
 function afterCommit() {
-  if (AFTER_COMMIT_ARG !== null && /^[0-9a-f]{40}$/.test(AFTER_COMMIT_ARG)) {
+  if (AFTER_COMMIT_ARG !== null) {
     return AFTER_COMMIT_ARG;
   }
   try {
