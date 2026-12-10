@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import { recordDaily, recordReportCard } from '../../src/games/report-record';
+import { readAchievementProgress } from '../../src/share/achievements';
 import type { DailyGameId } from '../../src/share/daily';
 import {
   DAILY_RECORD_STORAGE_KEY,
@@ -99,7 +100,7 @@ describe('recordReportCard', () => {
     expect(read(store)).toEqual([{ card: card(), at: NOW }]);
   });
 
-  it('ignores a card that fails the shared report-card contract', () => {
+  it('counts the play but keeps a card that fails the shared contract out of the history', () => {
     const store = new MemoryStore();
     const storage = createStorage(store);
 
@@ -110,6 +111,7 @@ describe('recordReportCard', () => {
     );
 
     expect(read(store)).toEqual([]);
+    expect(readAchievementProgress(storage).plays.snake).toBe(1);
   });
 
   it('does not throw when the storage reads and writes fail', () => {
@@ -236,7 +238,7 @@ describe('report-record module source', () => {
       .replace(/(^|\s)\/\/[^\n]*/g, '$1');
   }
 
-  it('imports only the shared report and daily modules and core/storage', () => {
+  it('imports only the shared achievement, report and daily modules and core/storage', () => {
     const code = stripComments(SOURCE);
     const specifiers = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)]
       .map((match) => match[1] ?? '')
@@ -244,6 +246,7 @@ describe('report-record module source', () => {
 
     expect(specifiers).toEqual([
       '../core/storage',
+      '../share/achievements',
       '../share/daily',
       '../share/daily-record',
       '../share/report-card',
@@ -251,7 +254,7 @@ describe('report-record module source', () => {
     ]);
   });
 
-  it('keeps share/daily type-only and share/daily-record the only new runtime import', () => {
+  it('keeps share/daily type-only and imports the daily and achievement writers as values', () => {
     const code = stripComments(SOURCE);
 
     expect(code).toMatch(
@@ -259,6 +262,9 @@ describe('report-record module source', () => {
     );
     expect(code).toMatch(
       /import\s+\{[^}]*\bcreateDailyRecords\b[^}]*\}\s+from\s+'\.\.\/share\/daily-record'/,
+    );
+    expect(code).toMatch(
+      /import\s+\{[^}]*\brecordAchievementPlay\b[^}]*\}\s+from\s+'\.\.\/share\/achievements'/,
     );
     expect(code).not.toMatch(
       /import\s+\{[^}]*\}\s+from\s+'\.\.\/share\/daily'/,

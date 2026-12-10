@@ -17,9 +17,21 @@
  * list. It forwards one round's date key and already-built card to
  * {@link createDailyRecords}, which owns the storage shape, validation and the
  * first-write-wins rule; the wrapper stays just as thin and silent.
+ *
+ * #967 also advances the local achievement progress from these same two seam
+ * calls: one finished round per {@link recordReportCard}, and only the first
+ * accepted round of a date per {@link recordDaily}. The achievement write is
+ * independent from the list write: each has its own try/catch, so neither can
+ * prevent the other or make the game-over path throw. A round is counted even
+ * when the report history rejects the card or the time, because the contract
+ * is that every settlement call first records one play.
  */
 
 import type { StorageService } from '../core/storage';
+import {
+  recordAchievementDailyDay,
+  recordAchievementPlay,
+} from '../share/achievements';
 import type { DailyGameId } from '../share/daily';
 import { createDailyRecords } from '../share/daily-record';
 import type { ReportCard } from '../share/report-card';
@@ -35,7 +47,11 @@ import { createReportHistory } from '../share/report-history';
  *
  * The function never throws and returns nothing: a missing storage, a storage
  * that fails to read or write, an invalid card or an unusable time is skipped
- * without surfacing an error to the game-over path.
+ * without surfacing an error to the game-over path. Achievement progress is
+ * advanced first, before the card and the time are validated, so a rejected
+ * card or a non-finite `at` still counts one played round while the history
+ * stays unchanged. The two writes are independent: a failing achievement store
+ * still leaves the report saved and vice versa.
  */
 export function recordReportCard(
   card: ReportCard,
@@ -44,6 +60,12 @@ export function recordReportCard(
 ): void {
   if (storage === null || storage === undefined) {
     return;
+  }
+
+  try {
+    recordAchievementPlay(card.gameId, storage);
+  } catch {
+    // Achievement progress is best-effort; the report history still goes in.
   }
 
   try {
@@ -64,7 +86,9 @@ export function recordReportCard(
  *
  * The function never throws and returns nothing: a missing storage, a storage
  * that fails to read or write, an invalid date, an unknown game or an unusable
- * card is skipped without surfacing an error to the game-over path.
+ * card is skipped without surfacing an error to the game-over path. The daily
+ * check-in count only advances when the list accepted the date for the first
+ * time, so a replay or a refreshed page never adds a second day.
  */
 export function recordDaily(
   date: string,
@@ -76,9 +100,20 @@ export function recordDaily(
     return;
   }
 
+  let accepted = false;
   try {
-    createDailyRecords(storage).add(date, gameId, card);
+    accepted = createDailyRecords(storage).add(date, gameId, card);
   } catch {
     // A finished daily round must never fail because its record could not be saved.
+  }
+
+  if (!accepted) {
+    return;
+  }
+
+  try {
+    recordAchievementDailyDay(storage);
+  } catch {
+    // Achievement progress is best-effort; the daily record is already saved.
   }
 }
