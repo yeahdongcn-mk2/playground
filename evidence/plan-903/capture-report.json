@@ -1,10 +1,41 @@
 {
+  "baselineCommit": "da8ceedb74fde6efcf0b6468401b1b383ce2553b",
+  "baselineShort": "da8ceedb",
+  "afterCommit": "5e1221fca82763fb351b15874ffbf3294bd04a79",
+  "afterShort": "5e1221fc",
+  "provenance": {
+    "before": {
+      "commit": "da8ceedb74fde6efcf0b6468401b1b383ce2553b",
+      "productTreeSha256": "9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb",
+      "fileCount": 127
+    },
+    "after": {
+      "commit": "5e1221fca82763fb351b15874ffbf3294bd04a79",
+      "productTreeSha256": "eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3",
+      "fileCount": 128
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-903-after",
+    "productTreeSha256": "eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3",
+    "fileCount": 128
+  },
   "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
   "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-903/capture-records-export.mjs",
+  "capturedAt": "2026-12-10T01:06:29.035Z",
   "previewPort": 4208,
   "beforePort": 4209,
-  "beforeCommit": "da8ceedb74fde6efcf0b6468401b1b383ce2553b",
-  "afterCommit": "5e1221fca82763fb351b15874ffbf3294bd04a79",
   "seededHistoryKey": "playground:v1:report.history",
   "seededRecords": [
     {
