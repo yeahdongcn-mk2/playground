@@ -438,6 +438,10 @@ describe('evidence/plan-938 file set', () => {
     expect(script, 'marker 也必须经 pinned commit 校验').toContain(
       'AFTER_COMMIT_FILE',
     );
+    expect(
+      script,
+      '缺省 --after-commit / marker 时必须回落到固定 After 提交',
+    ).toContain('return assertRecordedAfterCommit(AFTER_PRODUCT_COMMIT)');
     // 报告必须同时保留产品提交与真正构建的树，二者可区分。
     expect(script).toContain('provenance: {');
     expect(script).toContain("'before-route': {");
@@ -1340,6 +1344,11 @@ describe('evidence/plan-938/provenance', () => {
 
   it('prints the actual manifest and exits non-zero on drift', () => {
     withFixture((root, expected) => {
+      const files = Object.fromEntries(
+        Object.keys(expected.files)
+          .sort()
+          .map((file) => [file, expected.files[file]]),
+      );
       for (const [lane, commit, digest, label] of [
         ['before-route', ROUTE_BEFORE_COMMIT, ROUTE_BEFORE_TREE_SHA256, 'Before-route'],
         ['before-focus', FOCUS_BEFORE_COMMIT, FOCUS_BEFORE_TREE_SHA256, 'Before-focus'],
@@ -1350,16 +1359,32 @@ describe('evidence/plan-938/provenance', () => {
           tmpdir(),
         );
         expect(result.status, `${label} 漂移时自检入口必须非零退出`).toBe(1);
-        const payload = JSON.parse(result.stdout) as {
-          commit: string;
-          productTreeSha256: string;
-          fileCount: number;
-          files: Record<string, string>;
+        // `--manifest` 必须按提交清单的格式逐字节输出（2 空格缩进、排序后的
+        // 文件路径键、末尾换行），并去掉 `root` 字段；否则展开归档无法逐字节
+        // 复核提交清单。
+        const payload = {
+          commit,
+          productTreeSha256: expected.sha256,
+          fileCount: Object.keys(files).length,
+          files,
         };
-        expect(payload.commit).toBe(commit);
-        expect(payload.productTreeSha256).toBe(expected.sha256);
-        expect(payload.fileCount).toBe(Object.keys(expected.files).length);
-        expect(payload.files).toEqual(expected.files);
+        expect(result.stdout, `${label} --manifest 逐字节输出`).toBe(
+          `${JSON.stringify(payload, null, 2)}\n`,
+        );
+        expect(
+          JSON.parse(result.stdout),
+          `${label} --manifest 输出不得带 root 键`,
+        ).not.toHaveProperty('root');
+        // 不带 `--manifest` 时仍输出 root，供人工核对具体归档路径。
+        const defaultRun = runProvenanceCli([root, '--lane', lane], tmpdir());
+        expect(
+          defaultRun.status,
+          `${label} 默认输出漂移也必须非零退出`,
+        ).toBe(1);
+        expect(
+          JSON.parse(defaultRun.stdout),
+          `${label} 默认输出必须带 root 字段`,
+        ).toEqual({ root, ...payload });
         expect(result.stderr).toContain(
           `does not match the pinned #938 ${label} product tree`,
         );
