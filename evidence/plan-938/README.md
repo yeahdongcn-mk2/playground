@@ -202,3 +202,8 @@ marker，于是 `capture-report.json` 的 After 可能写成当时的证据提�
 `dist/`，并且总是从仓库根目录的 `node_modules` 链接三棵树的依赖。端口默认是 After
 `4320`、before-route `4321`、before-focus `4322`，可用 `PREVIEW_PORT` 覆盖 After
 端口。
+
+跨日期重采时，大厅的「今日一局」按采集日期轮换，`route-hash` / `route-back` 的 PNG
+可能与已提交版本不同；records 页场景与全部行为断言不受影响。#972 的实现验证中，
+重采得到的 16/24 张 PNG 与已提交版本逐字节一致，其余 8 张只有大厅日期条目不同，
+因此按验收要求保留已提交 PNG 与报告行，不重写这些截图。
