@@ -506,6 +506,7 @@ npm run check:budget # 通过，实际输出：
 # Entry JS: 58.90 KB (18.10 KB gzip)
 # All JS chunks: 431.80 KB gzip (2D game budget 480 KB)
 # CSS: 22.29 KB gzip
+# Phaser chunk: 1227.55 KB (314.49 KB gzip)
 # Zhen Sha view JS: zhen-sha-view-CZUDcMA_.js 10.35 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）

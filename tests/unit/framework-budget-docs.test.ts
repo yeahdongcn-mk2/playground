@@ -256,22 +256,38 @@ describe('framework check:budget documentation', () => {
     expect(allJs?.[2]).toBe(readmeAllJs?.[1]);
   });
 
-  it('records the Phaser chunk with the gzipSync measurement instead of the Vite figure', () => {
+  it('records the Phaser chunk raw and gzipSync measurements and keeps README in sync', () => {
     const line = uniqueLine(
       performanceSection(),
       '本地构建 chunk 约',
       'docs/framework.md 第 14 节',
     );
 
-    // Vite prints its own gzip column (previously 357.00 KB); the section 14
-    // rule requires the `node:zlib` gzipSync default-level value with two
-    // decimals, like every other gzip number in this section.
+    // The section 14 rule requires bytes / 1024 with two decimals in both
+    // positions, and the gzip value comes from `node:zlib` gzipSync's default
+    // level instead of Vite's own kilobyte column.
+    const measured =
+      /本地构建 chunk 约 ([\d.]+) KB \/ ([\d.]+) KB gzip（gzipSync 默认级别）/.exec(line);
     expect(
-      /本地构建 chunk 约 1\.3 MB \/ \d+\.\d{2} KB gzip/.exec(line)?.[0],
-      '第 14 节应记录两位小数的 Phaser chunk gzip 实测值',
+      measured?.[0],
+      '第 14 节应记录两位小数的 Phaser chunk raw / gzip 实测值',
     ).toBeDefined();
+    const rawKb = measured?.[1];
+    const gzipKb = measured?.[2];
+    expect(rawKb, '第 14 节应记录 Phaser chunk 的 raw KB').toMatch(/^\d+\.\d{2}$/);
+    expect(gzipKb, '第 14 节应记录 Phaser chunk 的 gzip KB').toMatch(/^\d+\.\d{2}$/);
+    expect(Number(rawKb), 'Phaser chunk 的 raw 应大于 gzip').toBeGreaterThan(Number(gzipKb));
     expect(line, '第 14 节应标注 Phaser chunk 的测量来源').toContain('gzipSync 默认级别');
-    expect(line, '第 14 节不应保留 Vite 的 357 KB gzip 数字').not.toContain('357');
     expect(line, '第 14 节不应把 Vite 的 gzip 列当作来源').not.toContain('Vite');
+
+    // README pastes the real `npm run check:budget` output; the docs must not
+    // drift away from that copy.
+    const readmePhaser = /Phaser chunk: ([\d.]+) KB \(([\d.]+) KB gzip\)/.exec(
+      section(README, '## 验证'),
+    );
+    expect(readmePhaser?.[1], 'README 应粘贴 Phaser chunk 的 raw 实测值').toBeDefined();
+    expect(readmePhaser?.[2], 'README 应粘贴 Phaser chunk 的 gzip 实测值').toBeDefined();
+    expect(rawKb).toBe(readmePhaser?.[1]);
+    expect(gzipKb).toBe(readmePhaser?.[2]);
   });
 });

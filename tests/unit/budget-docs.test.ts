@@ -88,6 +88,7 @@ function reportFrom(docs: BudgetDocs): BudgetReport {
       chunks: [{ file: docs.readme.zhenSha.file, bytes: 0, gzipBytes: zhenShaGzipBytes }],
       gzipBytes: zhenShaGzipBytes,
     },
+    phaser: { chunks: [], bytes: 0, gzipBytes: 0 },
     failures: [],
   };
 }
