@@ -86,6 +86,7 @@ import {
   ensureProductTreeManifest,
   readProductTreeManifest,
 } from '../../scripts/lib/product-tree-provenance.mjs';
+import { isPlaygroundStorageWrite } from '../../scripts/lib/storage-writes.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-achievements/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-achievements';
@@ -889,9 +890,7 @@ function assertReadOnlyProgress(state, name) {
       `${name}: the seeded achievement progress was not preserved verbatim`,
     );
   }
-  const writes = state.storageWrites.filter((write) =>
-    write.key.startsWith('playground:v1:'),
-  );
+  const writes = state.storageWrites.filter(isPlaygroundStorageWrite);
   if (writes.length > 0) {
     throw new Error(
       `${name}: the rendered route wrote a playground:v1: key: ` +
