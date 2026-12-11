@@ -3,6 +3,7 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
+import { createGhostLedger } from '../../share/ghost-ledger';
 import { formatReportTimeLabel } from '../../share/report-time';
 import {
   createChallengeSettlement,
@@ -371,6 +372,13 @@ export function mountZhenSha(
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
   const ghostRun = start?.ghost;
+  /**
+   * Local ghost ledger for this mount. Only a locally recorded duel appends to
+   * it, at the same instant as its report card; a replay carries someone
+   * else's run and must never duplicate it locally. The ledger keeps every
+   * storage failure silent, so saving a ghost can never break the settlement.
+   */
+  const ghostLedger = createGhostLedger(services.storage);
   let tutorial = debugOptions.enabled
     ? TUTORIAL_DONE_STATE
     : readTutorialState(services.storage);
@@ -679,6 +687,12 @@ export function mountZhenSha(
           ghostCompare.hidden = true;
         }
         if (ghostSession.mode === 'recording' && finishedRun !== null) {
+          // The record and the seal share one settlement instant, so the ledger
+          // entry is stamped with the same time as the report card. This is
+          // the only write: a replay never enters this branch, a failed freeze
+          // leaves `finishedRun` null, and a repeated terminal sync reuses the
+          // frozen settlement instead of settling again.
+          ghostLedger.append(finishedRun, settledAt.getTime());
           // The action never throws for a codec rejection: an invalid or
           // oversized recording returns a visible failure element instead, so
           // the settlement only needs to append it.
