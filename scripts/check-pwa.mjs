@@ -19,19 +19,23 @@
  * - `dist/manifest.webmanifest` is legal JSON with the name fields, fixed
  *   zh-CN / standalone / `#070b14` values, `start_url` and `scope` resolving to
  *   the deployment base, and the 192, 512 and maskable 512 PNG icons resolving
- *   inside that base;
+ *   inside that base; absolute and protocol-relative URLs are reported as
+ *   off-site instead of being trusted by their pathname;
  * - `dist/icons/icon-192.png`, `icon-512.png` and `icon-512-maskable.png` are
  *   PNGs whose signature and IHDR dimensions match their names;
  * - `dist/index.html` links the manifest and the apple touch icon and carries
  *   both apple-mobile-web-app meta tags;
  * - `src/app/pwa.ts`, read from the current working directory, registers a
- *   relative service worker path that resolves to `<base>sw.js`.
+ *   relative service worker path that resolves to `<base>sw.js` and carries no
+ *   off-site origin.
  *
  * The deployment base defaults to `PAGES_BASE_PATH` (the GitHub Pages build
- * passes `/playground/`) and falls back to `/`. The checker only reads files:
- * it never rewrites the build output. It is wired into `npm run check:pwa` by
- * the follow-up task, so the options stay limited to `--dist` and `--base` for
- * fixture-driven tests.
+ * passes `/playground/`) and falls back to `/`. URL references are resolved
+ * through the shared `resolvePagesUrl` contract in
+ * `scripts/lib/pages-deploy.mjs`, which keeps whether a reference carried its
+ * own origin. The checker only reads files: it never rewrites the build output.
+ * It is wired into `npm run check:pwa`, and the options stay limited to
+ * `--dist` and `--base` for fixture-driven tests.
  *
  * Usage: node scripts/check-pwa.mjs [--dist <dir>] [--base <path>]
  *
@@ -40,12 +44,15 @@
 
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { resolvePagesBasePath, PagesDeployError } from './lib/pages-deploy.mjs';
+import {
+  resolvePagesBasePath,
+  resolvePagesUrl,
+  PagesDeployError,
+} from './lib/pages-deploy.mjs';
 import { collectPrecacheEntries, computeCacheName } from './lib/pwa-build.mjs';
 
 const DEFAULT_DIST = 'dist';
 const PLACEHOLDER_PATTERN = /__PWA_[A-Za-z0-9_]*/g;
-const RESOLUTION_ORIGIN = 'https://pages.invalid';
 
 /** Built shell files and the source file that owns the registration path. */
 const SHELL_MANIFEST_FILE = 'manifest.webmanifest';
@@ -238,26 +245,6 @@ function describeError(error) {
 }
 
 /**
- * Resolve a URL reference (`./`, a relative path or an absolute path) against
- * the deployment base.
- *
- * The base itself is normalized by the Pages deployment contract, so this only
- * applies standard WHATWG resolution. Only the resolved pathname is returned:
- * an absolute URL keeps its own pathname but contributes no origin, so a
- * root-absolute reference outside the base is reported, while a cross-origin
- * URL whose pathname matches the base is not distinguished from a same-origin
- * one. The shared contract in scripts/lib/pages-deploy.mjs has the same
- * limitation (follow-up #1072).
- *
- * @param {string} basePath
- * @param {string} value
- * @returns {string} the resolved pathname
- */
-function resolveAgainstBase(basePath, value) {
-  return new URL(value, `${RESOLUTION_ORIGIN}${basePath}`).pathname;
-}
-
-/**
  * Whether one resolved pathname stays inside the deployment base.
  *
  * The base itself, with or without its trailing slash, counts as inside.
@@ -398,9 +385,12 @@ function checkServiceWorker(source, label) {
  *
  * The icon `src` is resolved against the deployment base, so the shipped
  * relative `icons/icon-192.png` and an explicit `/playground/icons/icon-192.png`
- * both match the same shell icon while a root-absolute icon falls outside the
- * base. `purpose` may be omitted because the web app manifest defaults it to
- * `any`; a maskable icon must name the `maskable` token explicitly.
+ * both match the same shell icon while a root-absolute icon that escapes a
+ * non-root base falls outside it. An off-site reference never satisfies the
+ * shell contract, even when its pathname happens to match: the manifest must
+ * serve the icon from the same deployment. `purpose` may be omitted because
+ * the web app manifest defaults it to `any`; a maskable icon must name the
+ * `maskable` token explicitly.
  *
  * @param {unknown} icon
  * @param {{ src: string, sizes: string, purpose: string }} spec
@@ -421,11 +411,11 @@ function isShellIcon(icon, spec, basePath) {
   }
   let resolved;
   try {
-    resolved = resolveAgainstBase(basePath, candidate.src.trim());
+    resolved = resolvePagesUrl(basePath, candidate.src.trim());
   } catch {
     return false;
   }
-  if (resolved !== `${basePath}${spec.src}`) {
+  if (resolved.external || resolved.pathname !== `${basePath}${spec.src}`) {
     return false;
   }
   const purposes =
@@ -439,8 +429,10 @@ function isShellIcon(icon, spec, basePath) {
 /**
  * Validate one base-relative manifest URL field.
  *
- * `start_url` and `scope` must resolve to the deployment base itself; a URL
- * that escapes the base or points at a different directory is reported.
+ * `start_url` and `scope` must resolve to the deployment base itself; an
+ * absolute or protocol-relative value is reported as an off-site reference even
+ * when its pathname stays below the base, and a URL that escapes the base or
+ * points at a different directory is reported too.
  *
  * @param {Record<string, unknown>} manifest
  * @param {string} field
@@ -455,13 +447,20 @@ function checkManifestBaseField(manifest, field, basePath, label, failures) {
     return;
   }
 
-  let pathname;
+  let resolved;
   try {
-    pathname = resolveAgainstBase(basePath, value.trim());
+    resolved = resolvePagesUrl(basePath, value.trim());
   } catch {
     failures.push(`${label}: ${field} "${value}" is not a valid URL`);
     return;
   }
+  if (resolved.external) {
+    failures.push(
+      `${label}: ${field} "${value}" is an off-site URL (origin "${resolved.origin}"); manifest URLs must be relative or root-relative within "${basePath}"`,
+    );
+    return;
+  }
+  const { pathname } = resolved;
   if (!isUnderBase(basePath, pathname)) {
     failures.push(
       `${label}: ${field} "${value}" resolves to "${pathname}", outside the Pages base "${basePath}"`,
@@ -514,6 +513,37 @@ function checkWebManifest(payload, label, basePath) {
     failures.push(`${label}: icons must be an array`);
     return failures;
   }
+
+  // Resolve every declared icon `src` first so an off-site reference is
+  // reported as such, instead of only surfacing as a missing shell icon.
+  manifest.icons.forEach((icon, index) => {
+    if (icon === null || typeof icon !== 'object' || Array.isArray(icon)) {
+      return;
+    }
+    const src = /** @type {Record<string, unknown>} */ (icon).src;
+    if (typeof src !== 'string' || src.trim() === '') {
+      return;
+    }
+
+    let resolved;
+    try {
+      resolved = resolvePagesUrl(basePath, src.trim());
+    } catch {
+      failures.push(`${label}: icons[${index}].src "${src}" is not a valid URL`);
+      return;
+    }
+    if (resolved.external) {
+      failures.push(
+        `${label}: icons[${index}].src "${src}" is an off-site URL (origin "${resolved.origin}"); manifest URLs must be relative or root-relative within "${basePath}"`,
+      );
+      return;
+    }
+    if (!isUnderBase(basePath, resolved.pathname)) {
+      failures.push(
+        `${label}: icons[${index}].src "${src}" resolves to "${resolved.pathname}", outside the Pages base "${basePath}"`,
+      );
+    }
+  });
 
   for (const spec of SHELL_ICONS) {
     if (!manifest.icons.some((icon) => isShellIcon(icon, spec, basePath))) {
@@ -614,9 +644,12 @@ function checkShellIndexHtml(distPath) {
  * The registration must pass a string literal; a relative literal such as
  * `./sw.js` resolves against the page URL, which is the base directory under
  * hash routing, so the shipped source works for `/` and `/playground/` alike.
- * The registration path is the only thing this checker knows about the module;
- * the source is read from the current working directory, so a fixture can
- * exercise it with a temporary checkout.
+ * An absolute or protocol-relative literal is reported as an off-site
+ * reference even when its pathname matches, because a cross-origin worker
+ * registration would escape the deployment. The registration path is the only
+ * thing this checker knows about the module; the source is read from the
+ * current working directory, so a fixture can exercise it with a temporary
+ * checkout.
  *
  * @param {string} shellSourcePath absolute path to `src/app/pwa.ts`
  * @param {string} basePath
@@ -648,16 +681,22 @@ function checkPwaRegistration(shellSourcePath, basePath) {
     }
 
     const literal = argument[2];
-    let pathname;
+    let resolved;
     try {
-      pathname = resolveAgainstBase(basePath, literal);
+      resolved = resolvePagesUrl(basePath, literal);
     } catch {
       failures.push(`${label}: registration path "${literal}" is not a valid URL`);
       continue;
     }
-    if (pathname !== expected) {
+    if (resolved.external) {
       failures.push(
-        `${label}: registers "${literal}" (resolves to "${pathname}"), expected "${expected}"`,
+        `${label}: registration path "${literal}" is an off-site URL (origin "${resolved.origin}"); the service worker must be registered within "${basePath}"`,
+      );
+      continue;
+    }
+    if (resolved.pathname !== expected) {
+      failures.push(
+        `${label}: registers "${literal}" (resolves to "${resolved.pathname}"), expected "${expected}"`,
       );
     }
   }
