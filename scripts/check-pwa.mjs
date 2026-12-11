@@ -427,6 +427,20 @@ function isShellIcon(icon, spec, basePath) {
 }
 
 /**
+ * Format the origin clause of an off-site failure message.
+ *
+ * A scheme-only reference resolved on the synthetic origin and an opaque URI
+ * have no origin to name; the clause is omitted so the internal resolution
+ * origin never reaches the CLI output.
+ *
+ * @param {string} origin
+ * @returns {string} parenthesized origin clause, or the empty string
+ */
+function describeOffSiteOrigin(origin) {
+  return origin === '' ? '' : ` (origin "${origin}")`;
+}
+
+/**
  * Validate one base-relative manifest URL field.
  *
  * `start_url` and `scope` must resolve to the deployment base itself; an
@@ -456,7 +470,7 @@ function checkManifestBaseField(manifest, field, basePath, label, failures) {
   }
   if (resolved.external) {
     failures.push(
-      `${label}: ${field} "${value}" is an off-site URL (origin "${resolved.origin}"); manifest URLs must be relative or root-relative within "${basePath}"`,
+      `${label}: ${field} "${value}" is an off-site URL${describeOffSiteOrigin(resolved.origin)}; manifest URLs must be relative or root-relative within "${basePath}"`,
     );
     return;
   }
@@ -534,7 +548,7 @@ function checkWebManifest(payload, label, basePath) {
     }
     if (resolved.external) {
       failures.push(
-        `${label}: icons[${index}].src "${src}" is an off-site URL (origin "${resolved.origin}"); manifest URLs must be relative or root-relative within "${basePath}"`,
+        `${label}: icons[${index}].src "${src}" is an off-site URL${describeOffSiteOrigin(resolved.origin)}; manifest URLs must be relative or root-relative within "${basePath}"`,
       );
       return;
     }
@@ -690,7 +704,7 @@ function checkPwaRegistration(shellSourcePath, basePath) {
     }
     if (resolved.external) {
       failures.push(
-        `${label}: registration path "${literal}" is an off-site URL (origin "${resolved.origin}"); the service worker must be registered within "${basePath}"`,
+        `${label}: registration path "${literal}" is an off-site URL${describeOffSiteOrigin(resolved.origin)}; the service worker must be registered within "${basePath}"`,
       );
       continue;
     }
