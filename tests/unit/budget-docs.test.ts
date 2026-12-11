@@ -56,6 +56,24 @@ function mutateLine(text: string, marker: string, mutate: (line: string) => stri
   return lines.join('\n');
 }
 
+/**
+ * Indent the first line-start level-2 heading after `marker` and insert
+ * `forgedLine` right after it, before the next unindented level-2 heading.
+ * A trimmed-heading parser ends the section at the indented heading, while a
+ * parser that ignores indentation keeps scanning to the next real heading and
+ * sees `forgedLine` inside the section.
+ */
+function indentFirstHeadingAfter(text: string, marker: string, forgedLine: string): string {
+  const lines = text.split('\n');
+  const markerIndex = lineIndex(text, marker);
+  const offset = lines.slice(markerIndex + 1).findIndex((line) => line.startsWith('## '));
+  if (offset < 0) throw new Error(`找不到「${marker}」之后的行首「## 」标题`);
+  const headingIndex = markerIndex + 1 + offset;
+  lines[headingIndex] = `  ${lines[headingIndex] ?? ''}`;
+  lines.splice(headingIndex + 1, 0, forgedLine);
+  return lines.join('\n');
+}
+
 function expectBudgetDocsError(run: () => unknown, path: string): BudgetDocsError {
   try {
     run();
@@ -405,7 +423,14 @@ describe('readBudgetDocs malformed documents', () => {
   });
 
   it('ends the verification section at an indented level-2 heading', () => {
-    const readme = `${README.replace('\n## 已知限制', '\n  ## 已知限制')}\n# Entry JS: 99.99 KB (99.99 KB gzip)\n`;
+    // The anchor must be the first level-2 heading after 「## 验证」, never a
+    // hard-coded heading: a README reorder would otherwise silently stop
+    // exercising the trimmed-heading section boundary.
+    const readme = indentFirstHeadingAfter(
+      README,
+      '## 验证',
+      '# Entry JS: 99.99 KB (99.99 KB gzip)',
+    );
 
     expect(() => readBudgetDocs({ readme, framework: FRAMEWORK })).not.toThrow();
   });
