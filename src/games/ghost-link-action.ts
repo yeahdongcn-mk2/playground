@@ -9,13 +9,22 @@
  * player can copy manually. Neither path throws and neither reaches the
  * network or reads a clock.
  *
+ * Encoding a run never throws either: when the codec rejects the recording
+ * (invalid or past the share-link ceiling) the action still returns an
+ * appendable element, hides the copy button and shows a visible status line
+ * instead. A settlement view only needs to append the returned element;
+ * encoding failures need no try/catch at the call site.
+ *
  * This is the only place a game obtains the action: a game hands in its
  * finished recording and appends the returned element to its existing result
  * action group. The URL encoding itself is never copied into a game module.
  */
 
 import type { GhostRun } from '../share/ghost-contract';
-import { ghostSettlementUrl } from '../share/ghost-link';
+import {
+  ghostSettlementUrl,
+  type GhostLinkEncodeErrorCode,
+} from '../share/ghost-link';
 import { createClipboardCopyHandler } from './clipboard-copy';
 import './ghost-link-action.css';
 
@@ -36,6 +45,9 @@ export const GHOST_COPIED_MESSAGE = '幽灵链接已复制';
 export const GHOST_FALLBACK_MESSAGE =
   '剪贴板不可用，已为你选中幽灵链接，请手动复制';
 
+/** Visible status when the codec rejects the finished recording. */
+export const GHOST_LINK_FAILURE_MESSAGE = '本局录制过长，无法生成链接';
+
 /** Minimal Clipboard seam so unit tests need no real browser permission. */
 export interface GhostLinkClipboard {
   writeText(text: string): Promise<void>;
@@ -54,6 +66,14 @@ export interface GhostLinkActionDependencies {
   readonly baseUrl?: string;
 }
 
+/** Stable reason one action could not build a shareable link. */
+export interface GhostLinkActionFailure {
+  /** Codec rejection code; stable for the same recording. */
+  readonly code: GhostLinkEncodeErrorCode;
+  /** Fixed explanation of the rejection, for logs and tests. */
+  readonly message: string;
+}
+
 /** The created action, ready to append to a result action group. */
 export interface GhostLinkAction {
   /** Wrapper holding the button, the fallback field and the live region. */
@@ -64,8 +84,10 @@ export interface GhostLinkAction {
   readonly linkInput: HTMLInputElement;
   /** Polite live region that announces success and fallback. */
   readonly status: HTMLElement;
-  /** The absolute ghost URL this action copies. */
+  /** The absolute ghost URL this action copies, or `''` when encoding failed. */
   readonly link: string;
+  /** Encoding failure that disables the action, or `null` on success. */
+  readonly failure: GhostLinkActionFailure | null;
 }
 
 /** The document the action uses when no explicit one is injected. */
@@ -92,22 +114,34 @@ function documentClipboard(document: Document): GhostLinkClipboard | null {
 /**
  * Create the copy action for one finished run.
  *
- * The run is encoded immediately, so an invalid recording fails fast at the
- * call site instead of producing a link the route would reject. The click
- * handler is the shared clipboard handler, so a late result from an older
- * click never overwrites the newest click's announcement. Clipboard failures
- * never throw: they reveal and select the fallback field and announce the
- * reason through the polite live region.
+ * The run is encoded immediately through the result-shaped codec, so an
+ * invalid or oversized recording never throws here. On success the action
+ * keeps the usual button, manual-copy fallback and live region. On failure it
+ * still returns a DOM element that is safe to append: the copy button is
+ * hidden, the link field stays empty and hidden, and a visible `role=status`
+ * paragraph explains that this recording cannot become a link. The structured
+ * `failure` is exposed so a caller can log or test the exact reason, while the
+ * settlement view only needs to append the element and read `failure` when it
+ * wants to change its own copy.
+ *
+ * The click handler is the shared clipboard handler, so a late result from an
+ * older click never overwrites the newest click's announcement. Clipboard
+ * failures never throw: they reveal and select the fallback field and announce
+ * the reason through the polite live region.
  */
 export function createGhostLinkAction(
   run: GhostRun,
   dependencies: GhostLinkActionDependencies = {},
 ): GhostLinkAction {
   const document = requireDocument(dependencies.document);
-  const link = ghostSettlementUrl(run, {
+  const settlement = ghostSettlementUrl(run, {
     document,
     baseUrl: dependencies.baseUrl,
   });
+  const failure: GhostLinkActionFailure | null = settlement.ok
+    ? null
+    : { code: settlement.code, message: settlement.message };
+  const link = settlement.ok ? settlement.url : '';
 
   const element = document.createElement('div');
   element.className = 'ghost-link-action';
@@ -130,7 +164,12 @@ export function createGhostLinkAction(
   linkInput.dataset.testid = 'ghost-link-input';
 
   const status = document.createElement('p');
-  status.className = 'ghost-link-action__status sr-only';
+  // The success/fallback announcements are for screen readers only; a failure
+  // is player-facing and must stay visible, so it drops the `sr-only` class.
+  status.className =
+    failure === null
+      ? 'ghost-link-action__status sr-only'
+      : 'ghost-link-action__status';
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
   status.setAttribute('aria-atomic', 'true');
@@ -160,17 +199,23 @@ export function createGhostLinkAction(
     return documentClipboard(document);
   }
 
-  button.addEventListener(
-    'click',
-    createClipboardCopyHandler({
-      clipboard: clipboardForClick,
-      text: link,
-      onCopied: announceCopied,
-      onFallback: showFallback,
-    }),
-  );
+  if (failure === null) {
+    button.addEventListener(
+      'click',
+      createClipboardCopyHandler({
+        clipboard: clipboardForClick,
+        text: link,
+        onCopied: announceCopied,
+        onFallback: showFallback,
+      }),
+    );
+  } else {
+    // No copy target exists, so the control must not look or behave usable.
+    button.hidden = true;
+    announce(GHOST_LINK_FAILURE_MESSAGE);
+  }
 
   element.append(button, linkInput, status);
 
-  return { element, button, linkInput, status, link };
+  return { element, button, linkInput, status, link, failure };
 }
