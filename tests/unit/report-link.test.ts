@@ -346,11 +346,27 @@ describe('report link decoding errors', () => {
 describe('report link module purity', () => {
   const source = readFileSync(REPORT_LINK_SOURCE, 'utf8');
 
-  it('imports only the shared report-card contract', () => {
+  it('imports only the shared report-card contract and base64url codec', () => {
     const imports = [...source.matchAll(/^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm)].map(
       (match) => match[1],
     );
-    expect(imports).toEqual(['./report-card']);
+    expect(imports).toEqual(['./base64url', './report-card']);
+  });
+
+  it('uses the shared base64url codec instead of local helpers', () => {
+    expect(source).toContain(
+      "import { bytesToBase64Url, base64UrlToBytes } from './base64url';",
+    );
+    expect(source).not.toMatch(
+      /\bfunction\s+(?:bytesToBase64Url|base64UrlToBytes|base64UrlValue)\b/,
+    );
+    for (const local of [
+      'BASE64URL_ALPHABET',
+      'BASE64_URL_TWO_CHAR_PAD_MASK',
+      'BASE64_URL_THREE_CHAR_PAD_MASK',
+    ]) {
+      expect(source).not.toContain(local);
+    }
   });
 
   it('uses TextEncoder and TextDecoder instead of platform base64 helpers', () => {
