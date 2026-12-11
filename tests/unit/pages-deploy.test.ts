@@ -288,6 +288,45 @@ describe('resolvePagesUrl', () => {
     expect(resolvePagesUrl(BASE, 'data:text/plain,hi').external).toBe(true);
   });
 
+  it('reports no printable origin for external references without a real origin', () => {
+    // WHATWG resolves a scheme-only value with the base's own scheme as a
+    // same-scheme relative reference, so it lands back on the internal origin;
+    // the reference is still external and must not expose that origin.
+    expect(resolvePagesUrl(BASE, 'https:evil.example/playground/')).toEqual({
+      pathname: '/playground/evil.example/playground/',
+      origin: '',
+      external: true,
+    });
+    expect(resolvePagesUrl(BASE, 'https:/evil.example/playground/')).toEqual({
+      pathname: '/evil.example/playground/',
+      origin: '',
+      external: true,
+    });
+    // Parser-normalized spellings reach the same path.
+    expect(resolvePagesUrl(BASE, 'ht\ttps:evil.example/playground/')).toEqual({
+      pathname: '/playground/evil.example/playground/',
+      origin: '',
+      external: true,
+    });
+    // An opaque URI serializes its origin as 'null', which is not printable.
+    expect(resolvePagesUrl(BASE, 'data:text/plain,hi')).toMatchObject({
+      origin: '',
+      external: true,
+    });
+    // The synthetic host itself is never reported as an origin.
+    expect(resolvePagesUrl(BASE, 'https://pages.invalid/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: '',
+      external: true,
+    });
+    // A scheme-qualified reference with another scheme is a real absolute URL.
+    expect(resolvePagesUrl(BASE, 'http:evil.example/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: 'http://evil.example',
+      external: true,
+    });
+  });
+
   it('normalizes a raw base path and rejects a non-string reference', () => {
     expect(resolvePagesUrl('playground', 'assets/app.js').pathname).toBe(
       '/playground/assets/app.js',
@@ -510,6 +549,23 @@ describe('checkPagesDist pwa-build.json', () => {
     }
   });
 
+  it('reports a scheme-only precache entry as off-site without a synthetic origin', () => {
+    const url = 'https:evil.example/playground/';
+    const dist = createBuildFixture({
+      'pwa-build.json': pwaBuildText({ precache: [url] }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain(`precache entry "${url}"`);
+    expect(failures).toContain('is an off-site URL;');
+    expect(failures).toContain('precache entries must be relative');
+    expect(failures).not.toContain('pages.invalid');
+    expect(failures).not.toContain('origin "');
+  });
+
   it('reports a precache URL that names no real file', () => {
     const dist = createBuildFixture({
       'pwa-build.json': pwaBuildText({ precache: ['/playground/assets/missing.js'] }),
@@ -628,6 +684,24 @@ describe('checkPagesDist manifest.webmanifest', () => {
     }
   });
 
+  it('reports a scheme-only start_url and scope without a synthetic origin', () => {
+    const value = 'https:evil.example/playground/';
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ start_url: value, scope: value }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain(`start_url "${value}"`);
+    expect(failures).toContain(`scope "${value}"`);
+    expect(failures).toContain('is an off-site URL;');
+    expect(failures).toContain('manifest URLs must be relative');
+    expect(failures).not.toContain('pages.invalid');
+    expect(failures).not.toContain('origin "');
+  });
+
   it('reports parser-normalized off-site manifest and precache URLs', () => {
     const dist = createBuildFixture({
       'manifest.webmanifest': manifestText({ start_url: '\u0000//evil.example/playground/' }),
@@ -739,6 +813,23 @@ describe('check-pages-build CLI', () => {
     expect(result.stderr).toContain('start_url "https://evil.example/playground/"');
     expect(result.stderr).toContain('is an off-site URL');
     expect(result.stderr).toContain('origin "https://evil.example"');
+  });
+
+  it('exits 1 without a synthetic origin for scheme-only off-site URLs', () => {
+    const value = 'https:evil.example/playground/';
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ start_url: value }),
+      'pwa-build.json': pwaBuildText({ precache: [value] }),
+    });
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain(`start_url "${value}"`);
+    expect(result.stderr).toContain(`precache entry "${value}"`);
+    expect(result.stderr).toContain('is an off-site URL');
+    expect(result.stderr).not.toContain('pages.invalid');
+    expect(result.stderr).not.toContain('origin "');
   });
 
   it('exits 1 when the dist directory is missing', () => {
