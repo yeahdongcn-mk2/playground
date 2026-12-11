@@ -780,11 +780,24 @@ describe('challenge link source purity', () => {
     }
   });
 
-  it('imports only the shared report-card contract', () => {
+  it('imports only the shared report-card contract and base64url codec', () => {
     const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map(
       (match) => match[1],
     );
-    expect(specifiers).toEqual(['./report-card']);
+    expect(specifiers).toEqual(['./base64url', './report-card']);
+  });
+
+  it('delegates base64url to the shared codec instead of reimplementing it', () => {
+    for (const local of [
+      'BASE64URL_ALPHABET',
+      'BASE64_URL_TWO_CHAR_PAD_MASK',
+      'BASE64_URL_THREE_CHAR_PAD_MASK',
+      'base64UrlValue',
+      'function bytesToBase64Url',
+      'function base64UrlToBytes',
+    ]) {
+      expect(source).not.toContain(local);
+    }
   });
 
   it('declares the documented version and ceilings as constants', () => {
