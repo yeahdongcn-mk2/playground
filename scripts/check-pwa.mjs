@@ -242,9 +242,12 @@ function describeError(error) {
  * the deployment base.
  *
  * The base itself is normalized by the Pages deployment contract, so this only
- * applies standard WHATWG resolution. Absolute URLs resolve to their own
- * pathname, which lets the caller report them as outside the base instead of
- * silently accepting them.
+ * applies standard WHATWG resolution. Only the resolved pathname is returned:
+ * an absolute URL keeps its own pathname but contributes no origin, so a
+ * root-absolute reference outside the base is reported, while a cross-origin
+ * URL whose pathname matches the base is not distinguished from a same-origin
+ * one. The shared contract in scripts/lib/pages-deploy.mjs has the same
+ * limitation (follow-up #1072).
  *
  * @param {string} basePath
  * @param {string} value

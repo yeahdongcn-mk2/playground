@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -51,12 +51,27 @@ function readPngHeader(buffer: Buffer): PngHeader {
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, unknown>;
 const indexHtml = readFileSync(INDEX_PATH, 'utf8');
 
-/** Resolve a manifest URL against the manifest's own URL (WHATWG rules). */
-function resolveAgainstManifestString(value: unknown): string {
+/** GitHub Pages sub-path the installable shell must also work below. */
+const PAGES_BASE = '/playground/';
+
+/** Deployment bases the same static manifest must work from unchanged. */
+const DEPLOYMENT_BASES = ['/', PAGES_BASE] as const;
+
+/**
+ * Resolve a manifest URL against the manifest's URL at one deployment base
+ * (WHATWG rules).
+ *
+ * The shipped manifest is static, so it is served unchanged from `/` and from
+ * `/playground/`. A relative value resolves below both; a root-absolute value
+ * (`/`, `/icons/...`) resolves to the site root at `/playground/` and fails,
+ * which makes the sub-path check falsifiable instead of passing at the root
+ * only.
+ */
+function resolveAgainstManifestString(value: unknown, basePath: string): string {
   if (typeof value !== 'string') {
     throw new Error('manifest URL must be a string');
   }
-  return new URL(value, 'https://pages.invalid/manifest.webmanifest').pathname;
+  return new URL(value, `https://pages.invalid${basePath}manifest.webmanifest`).pathname;
 }
 
 describe('manifest.webmanifest', () => {
@@ -72,8 +87,16 @@ describe('manifest.webmanifest', () => {
     // `/playground/manifest.webmanifest` without a build-time rewrite.
     expect(typeof manifest.start_url).toBe('string');
     expect(typeof manifest.scope).toBe('string');
-    expect(resolveAgainstManifestString(manifest.start_url)).toBe('/');
-    expect(resolveAgainstManifestString(manifest.scope)).toBe('/');
+    for (const basePath of DEPLOYMENT_BASES) {
+      expect(
+        resolveAgainstManifestString(manifest.start_url, basePath),
+        `start_url at ${basePath}`,
+      ).toBe(basePath);
+      expect(
+        resolveAgainstManifestString(manifest.scope, basePath),
+        `scope at ${basePath}`,
+      ).toBe(basePath);
+    }
     expect(manifest.display).toBe('standalone');
     expect(manifest.background_color).toBe('#070b14');
     expect(manifest.theme_color).toBe('#070b14');
@@ -95,13 +118,19 @@ describe('manifest.webmanifest', () => {
 
       const src = icon?.src;
       expect(typeof src).toBe('string');
-      // Relative to the manifest URL, so the icon resolves below whichever
-      // base the manifest is served from.
-      const resolved = resolveAgainstManifestString(src);
-      expect(resolved.startsWith('/icons/')).toBe(true);
+      // Relative to the manifest URL, so the icon resolves below both bases.
+      // A root-absolute `/icons/...` resolves to the site root and fails here.
+      const iconName = basename(spec.path);
+      for (const basePath of DEPLOYMENT_BASES) {
+        expect(
+          resolveAgainstManifestString(src, basePath),
+          `${iconName} at ${basePath}`,
+        ).toBe(`${basePath}icons/${iconName}`);
+      }
 
+      const resolved = resolveAgainstManifestString(src, PAGES_BASE);
       const header = readPngHeader(
-        readFileSync(join(ROOT, 'public', ...resolved.replace(/^\/+/, '').split('/'))),
+        readFileSync(join(ROOT, 'public', ...resolved.slice(PAGES_BASE.length).split('/'))),
       );
       expect(header).toEqual({ width: spec.size, height: spec.size });
     }

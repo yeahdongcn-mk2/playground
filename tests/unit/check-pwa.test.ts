@@ -935,6 +935,28 @@ describe('check-pwa deployment base', () => {
     expect(result.stderr).toContain('not in the current dist scan');
   });
 
+  it('accepts a manifest icon declared with an explicit /playground/ absolute URL', () => {
+    // The explicit base-absolute form is a legal manifest value, so the icon
+    // must match by resolved path instead of by string equality with the
+    // base-relative shell contract.
+    const manifest = structuredClone(DEFAULT_SHELL_MANIFEST);
+    findManifestIcon(manifest, 'icons/icon-192.png').src =
+      '/playground/icons/icon-192.png';
+    const fixture = createFixture(
+      {
+        ...DEFAULT_FILES,
+        'manifest.webmanifest': `${JSON.stringify(manifest, null, 2)}\n`,
+      },
+      { basePath: '/playground/' },
+    );
+
+    const result = runDistCheck(fixture);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('PWA check OK\n');
+    expect(result.stderr).toBe('');
+  });
+
   it('rejects a root-absolute manifest icon outside the /playground/ base', () => {
     const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
     const manifest = readWebManifest(fixture.dist);
