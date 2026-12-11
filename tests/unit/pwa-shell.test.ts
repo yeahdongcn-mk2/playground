@@ -51,6 +51,14 @@ function readPngHeader(buffer: Buffer): PngHeader {
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, unknown>;
 const indexHtml = readFileSync(INDEX_PATH, 'utf8');
 
+/** Resolve a manifest URL against the manifest's own URL (WHATWG rules). */
+function resolveAgainstManifestString(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new Error('manifest URL must be a string');
+  }
+  return new URL(value, 'https://pages.invalid/manifest.webmanifest').pathname;
+}
+
 describe('manifest.webmanifest', () => {
   it('is valid JSON with the install fields a browser reads', () => {
     expect(manifest.name).toBe('Playground Arcade');
@@ -59,8 +67,13 @@ describe('manifest.webmanifest', () => {
     expect(typeof manifest.description).toBe('string');
     expect((manifest.description as string).length).toBeGreaterThan(0);
     expect(manifest.lang).toBe('zh-CN');
-    expect(manifest.start_url).toBe('/');
-    expect(manifest.scope).toBe('/');
+    // The static manifest ships to any base, so it must stay relative: the
+    // browser resolves these against `/manifest.webmanifest` or
+    // `/playground/manifest.webmanifest` without a build-time rewrite.
+    expect(typeof manifest.start_url).toBe('string');
+    expect(typeof manifest.scope).toBe('string');
+    expect(resolveAgainstManifestString(manifest.start_url)).toBe('/');
+    expect(resolveAgainstManifestString(manifest.scope)).toBe('/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.background_color).toBe('#070b14');
     expect(manifest.theme_color).toBe('#070b14');
@@ -82,8 +95,14 @@ describe('manifest.webmanifest', () => {
 
       const src = icon?.src;
       expect(typeof src).toBe('string');
+      // Relative to the manifest URL, so the icon resolves below whichever
+      // base the manifest is served from.
+      const resolved = resolveAgainstManifestString(src);
+      expect(resolved.startsWith('/icons/')).toBe(true);
 
-      const header = readPngHeader(readFileSync(join(ROOT, 'public', String(src))));
+      const header = readPngHeader(
+        readFileSync(join(ROOT, 'public', ...resolved.replace(/^\/+/, '').split('/'))),
+      );
       expect(header).toEqual({ width: spec.size, height: spec.size });
     }
   });

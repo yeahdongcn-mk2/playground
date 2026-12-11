@@ -69,16 +69,16 @@ const DEFAULT_SHELL_MANIFEST = {
   short_name: 'Playground',
   description: 'Installable shell fixture.',
   lang: 'zh-CN',
-  start_url: '/',
-  scope: '/',
+  start_url: './',
+  scope: './',
   display: 'standalone',
   background_color: '#070b14',
   theme_color: '#070b14',
   icons: [
-    { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-    { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     {
-      src: '/icons/icon-512-maskable.png',
+      src: 'icons/icon-512-maskable.png',
       sizes: '512x512',
       type: 'image/png',
       purpose: 'maskable',
@@ -103,7 +103,7 @@ const SHELL_INDEX_HTML = `<!doctype html>
 </html>
 `;
 
-const SHELL_PWA_SOURCE = "navigator.serviceWorker.register('/sw.js');\n";
+const SHELL_PWA_SOURCE = "navigator.serviceWorker.register('./sw.js');\n";
 
 /**
  * Files of a realistic dist fixture. The map, the dotfile and `robots.txt`
@@ -127,6 +127,8 @@ interface Fixture {
   root: string;
   dist: string;
   cacheName: string;
+  /** Deployment base the fixture was built for. */
+  basePath: string;
 }
 
 function writeFixtureFile(
@@ -148,11 +150,21 @@ function serviceWorkerSource(cacheName: string, precache: string[]): string {
   ].join('\n');
 }
 
+interface FixtureOptions {
+  /** Deployment base to build and check; defaults to the site root. */
+  basePath?: string;
+}
+
 /**
  * Build a consistent `dist/` fixture: the manifest and worker are derived from
- * the library, exactly like the generator would write them.
+ * the library, exactly like the generator would write them, at the requested
+ * deployment base.
  */
-function createFixture(files: Record<string, string | Buffer> = DEFAULT_FILES): Fixture {
+function createFixture(
+  files: Record<string, string | Buffer> = DEFAULT_FILES,
+  options: FixtureOptions = {},
+): Fixture {
+  const basePath = options.basePath ?? '/';
   const root = makeTempDir();
   const dist = join(root, 'dist');
   for (const [relativePath, contents] of Object.entries(files)) {
@@ -163,14 +175,14 @@ function createFixture(files: Record<string, string | Buffer> = DEFAULT_FILES): 
   // a fixture rooted here stays self-contained.
   writeFixtureFile(root, 'src/app/pwa.ts', SHELL_PWA_SOURCE);
 
-  const entries = collectPrecacheEntries(dist);
+  const entries = collectPrecacheEntries(dist, { basePath });
   const precache = entries.map((entry) => entry.url);
   const cacheName = computeCacheName(entries);
 
   writeManifest(dist, { version: 1, cacheName, precache, fileCount: precache.length });
   writeServiceWorker(dist, serviceWorkerSource(cacheName, precache));
 
-  return { root, dist, cacheName };
+  return { root, dist, cacheName, basePath };
 }
 
 function readManifest(dist: string): PwaBuildInfo {
@@ -220,11 +232,16 @@ interface CliResult {
   stderr: string;
 }
 
-function runCheck(args: string[], cwd: string = ROOT): CliResult {
+function runCheck(
+  args: string[],
+  cwd: string = ROOT,
+  env: NodeJS.ProcessEnv = process.env,
+): CliResult {
   const result = spawnSync(process.execPath, [CLI, ...args], {
     cwd,
     encoding: 'utf8',
     timeout: 30_000,
+    env,
   });
   expect(result.error, String(result.error)).toBeUndefined();
   return {
@@ -235,7 +252,7 @@ function runCheck(args: string[], cwd: string = ROOT): CliResult {
 }
 
 function runDistCheck(fixture: Fixture): CliResult {
-  return runCheck(['--dist', fixture.dist]);
+  return runCheck(['--dist', fixture.dist, '--base', fixture.basePath]);
 }
 
 /** Every validation failure shares the same exit code and stderr-only contract. */
@@ -494,8 +511,6 @@ const SHELL_MANIFEST_FIELD_CASES: readonly ShellManifestFieldCase[] = [
   { field: 'name', value: '', expected: 'name must be a non-empty string' },
   { field: 'description', value: '', expected: 'description must be a non-empty string' },
   { field: 'lang', value: 'en-US', expected: 'lang must be "zh-CN"' },
-  { field: 'start_url', value: '/index.html', expected: 'start_url must be "/"' },
-  { field: 'scope', value: '/app/', expected: 'scope must be "/"' },
   { field: 'background_color', value: '#000000', expected: 'background_color must be "#070b14"' },
   { field: 'theme_color', value: '#ffffff', expected: 'theme_color must be "#070b14"' },
 ];
@@ -574,10 +589,27 @@ describe('check-pwa installable manifest', () => {
     },
   );
 
+  it.each(['start_url', 'scope'] as const)(
+    'rejects a %s that does not resolve to the deployment base',
+    (field) => {
+      const fixture = createFixture();
+      const manifest = readWebManifest(fixture.dist);
+      manifest[field] = '/index.html';
+      writeWebManifest(fixture.dist, manifest);
+
+      const result = runDistCheck(fixture);
+
+      expectCliFailure(result);
+      expect(result.stderr).toContain(
+        `${field} "/index.html" resolves to "/index.html", expected the Pages base "/"`,
+      );
+    },
+  );
+
   it('rejects an icon whose manifest sizes do not match the shell contract', () => {
     const fixture = createFixture();
     const manifest = readWebManifest(fixture.dist);
-    findManifestIcon(manifest, '/icons/icon-192.png').sizes = '512x512';
+    findManifestIcon(manifest, 'icons/icon-192.png').sizes = '512x512';
     writeWebManifest(fixture.dist, manifest);
 
     const result = runDistCheck(fixture);
@@ -589,7 +621,7 @@ describe('check-pwa installable manifest', () => {
   it('rejects an icon whose manifest type is not image/png', () => {
     const fixture = createFixture();
     const manifest = readWebManifest(fixture.dist);
-    findManifestIcon(manifest, '/icons/icon-192.png').type = 'image/svg+xml';
+    findManifestIcon(manifest, 'icons/icon-192.png').type = 'image/svg+xml';
     writeWebManifest(fixture.dist, manifest);
 
     const result = runDistCheck(fixture);
@@ -601,7 +633,7 @@ describe('check-pwa installable manifest', () => {
   it('rejects a maskable icon whose manifest purpose omits maskable', () => {
     const fixture = createFixture();
     const manifest = readWebManifest(fixture.dist);
-    findManifestIcon(manifest, '/icons/icon-512-maskable.png').purpose = 'any';
+    findManifestIcon(manifest, 'icons/icon-512-maskable.png').purpose = 'any';
     writeWebManifest(fixture.dist, manifest);
 
     const result = runDistCheck(fixture);
@@ -851,7 +883,7 @@ describe('check-pwa registration source', () => {
 
     expectCliFailure(result);
     expect(result.stderr).toContain(
-      "src/app/pwa.ts: does not call navigator.serviceWorker.register('/sw.js')",
+      'src/app/pwa.ts: does not call navigator.serviceWorker.register() for the service worker',
     );
   });
 
@@ -864,6 +896,83 @@ describe('check-pwa registration source', () => {
     expectCliFailure(result);
     expect(result.stderr).toContain('src/app/pwa.ts');
     expect(result.stderr).toContain('missing');
+  });
+});
+
+describe('check-pwa deployment base', () => {
+  it('accepts a /playground/ build whose manifest, icons, worker and registration are base aware', () => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    const result = runDistCheck(fixture);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('PWA check OK\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('keeps every /playground/ precache entry inside the base and backed by a real file', () => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    const manifest = readManifest(fixture.dist);
+
+    expect(manifest.precache.length).toBeGreaterThan(0);
+    for (const url of manifest.precache) {
+      expect(url.startsWith('/playground/')).toBe(true);
+      const relative = url.slice('/playground/'.length);
+      expect(readFileSync(join(fixture.dist, ...relative.split('/'))).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('rejects a root-absolute precache entry outside the /playground/ base', () => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    const manifest = readManifest(fixture.dist);
+    manifest.precache = [...manifest.precache, '/index.html'];
+    manifest.fileCount = manifest.precache.length;
+    writeManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('/index.html');
+    expect(result.stderr).toContain('not in the current dist scan');
+  });
+
+  it('rejects a root-absolute manifest icon outside the /playground/ base', () => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    const manifest = readWebManifest(fixture.dist);
+    findManifestIcon(manifest, 'icons/icon-192.png').src = '/icons/icon-192.png';
+    writeWebManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('missing the 192x192 "any" icon');
+    expect(result.stderr).toContain('icons/icon-192.png');
+  });
+
+  it('rejects a start_url that stays at the site root under /playground/', () => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    const manifest = readWebManifest(fixture.dist);
+    manifest.start_url = '/';
+    writeWebManifest(fixture.dist, manifest);
+
+    const result = runDistCheck(fixture);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('start_url "/" resolves to "/", outside the Pages base "/playground/"');
+  });
+
+  it('rejects a root-absolute service worker registration under /playground/', () => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    writeFixtureFile(
+      fixture.root,
+      'src/app/pwa.ts',
+      "navigator.serviceWorker.register('/sw.js');\n",
+    );
+
+    const result = runCheck(['--base', fixture.basePath], fixture.root);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain('src/app/pwa.ts');
+    expect(result.stderr).toContain('expected "/playground/sw.js"');
   });
 });
 
@@ -928,6 +1037,27 @@ describe('check-pwa arguments', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('Usage:');
     expect(result.stderr).toBe('');
+  });
+
+  it('rejects a --base value that escapes the deployment path', () => {
+    const fixture = createFixture();
+    const result = runCheck(['--dist', fixture.dist, '--base', 'https://example.com/']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('PWA check failed');
+    expect(result.stderr).toContain('Usage:');
+  });
+
+  it('rejects an invalid PAGES_BASE_PATH without a stack trace', () => {
+    const fixture = createFixture();
+    const result = runCheck(['--dist', fixture.dist], ROOT, {
+      ...process.env,
+      PAGES_BASE_PATH: 'https://example.com/',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('PWA check failed');
+    expect(result.stderr).not.toMatch(/\n\s+at /);
   });
 
   it('supports the --dist=<dir> form', () => {

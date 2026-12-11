@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,6 +18,7 @@ import {
   normalizePrecacheEntries,
   renderPwaBuildInfo,
 } from '../../scripts/lib/pwa-build.mjs';
+import { PagesDeployError } from '../../scripts/lib/pages-deploy.mjs';
 import type { PrecacheEntry } from '../../scripts/lib/pwa-build.mjs';
 
 const tempDirs: string[] = [];
@@ -179,6 +187,68 @@ describe('collectPrecacheEntries', () => {
 
     expect(urls(entries)).toEqual(['/assets/app.js', '/favicon.svg']);
     expect(urls(entries)).not.toContain('/index.html');
+  });
+});
+
+describe('collectPrecacheEntries deployment base', () => {
+  const files = {
+    'index.html': '<!doctype html>\n',
+    'favicon.svg': '<svg/>',
+    'assets/app.js': 'console.log(1)',
+    'icons/icon-192.png': 'png',
+  };
+
+  it('prefixes every precache URL with the /playground/ Pages base', () => {
+    const dist = makeDist(files);
+
+    const entries = collectPrecacheEntries(dist, { basePath: '/playground/' });
+
+    expect(urls(entries)).toEqual([
+      '/playground/assets/app.js',
+      '/playground/favicon.svg',
+      '/playground/icons/icon-192.png',
+      '/playground/index.html',
+    ]);
+    for (const entry of entries) {
+      expect(entry.url.startsWith('/playground/')).toBe(true);
+      // Every URL still names a real file below the built dist.
+      const relative = entry.url.slice('/playground/'.length);
+      expect(existsSync(join(dist, ...relative.split('/')))).toBe(true);
+    }
+  });
+
+  it('normalizes a base without slashes through the pages contract', () => {
+    const dist = makeDist(files);
+
+    expect(collectPrecacheEntries(dist, { basePath: 'playground' })).toEqual(
+      collectPrecacheEntries(dist, { basePath: '/playground/' }),
+    );
+    expect(collectPrecacheEntries(dist, { basePath: '/' })).toEqual(
+      collectPrecacheEntries(dist),
+    );
+  });
+
+  it('changes the cache name when only the deployment base changes', () => {
+    const dist = makeDist(files);
+
+    const atRoot = collectPrecacheEntries(dist);
+    const underPlayground = collectPrecacheEntries(dist, { basePath: '/playground/' });
+
+    expect(atRoot.map((entry) => entry.sha256)).toEqual(
+      underPlayground.map((entry) => entry.sha256),
+    );
+    expect(computeCacheName(underPlayground)).not.toBe(computeCacheName(atRoot));
+  });
+
+  it('rejects a base that escapes the deployment path', () => {
+    const dist = makeDist(files);
+
+    expect(() => collectPrecacheEntries(dist, { basePath: 'https://example.com/' })).toThrow(
+      PagesDeployError,
+    );
+    expect(() => collectPrecacheEntries(dist, { basePath: '/../outside/' })).toThrow(
+      PagesDeployError,
+    );
   });
 });
 
