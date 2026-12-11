@@ -106,7 +106,12 @@ const HUNDRED_INPUT_RUN: GhostRun = {
   result: { status: 'won', elapsedMs: 13_700, perfects: 33 },
 };
 
-/** The contract's worst legal recording: every limit at its maximum. */
+/**
+ * The contract's maximum-size legal recording: every input/tick/seed/perfect
+ * limit at its maximum and `elapsedMs` at the integral top of its range. A
+ * fractional legal `elapsedMs` only adds a few encoded characters, so this
+ * fixture is within a handful of characters of the true worst case.
+ */
 const WORST_CASE_RUN: GhostRun = {
   version: GHOST_LINK_VERSION,
   seed: Number.MIN_SAFE_INTEGER,
@@ -278,7 +283,7 @@ describe('ghost link round trip', () => {
     expect(decodeGhostLink(code).ok).toBe(true);
   });
 
-  it('encodes, round-trips and links the worst legal recording under the ceiling', () => {
+  it('encodes, round-trips and links the maximum-size legal recording under the ceiling', () => {
     expect(validateGhostRun(WORST_CASE_RUN).ok).toBe(true);
 
     const code = encodeGhostLink(WORST_CASE_RUN);

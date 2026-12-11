@@ -3151,23 +3151,30 @@ describe('zhen-sha ghost race wiring', () => {
     ).toBe(false);
   });
 
-  it('keeps the result page when the finished run is too large to encode', () => {
+  it('offers a decodable copy action for a long recording below the link ceiling', () => {
     window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
     const view = mountView();
     const api = requiredApi();
 
-    // 1500 inputs stay under GHOST_MAX_INPUTS, so frozen recording succeeds,
-    // but the encoded ghost link exceeds GHOST_LINK_MAX_CODE_LENGTH: only the
-    // copy action must fail, not the settlement.
-    for (let index = 0; index < 1500; index += 1) {
-      api.input('block', 180);
+    // 1500 inputs stay under GHOST_MAX_INPUTS and, after the ceiling was raised
+    // to cover the worst legal run, also under GHOST_LINK_MAX_CODE_LENGTH. A
+    // long-but-legal duel must therefore stay shareable: the action must be
+    // present and its link must decode back to this exact run.
+    const longInputs = Array.from({ length: 1500 }, () => ({
+      action: 'block' as const,
+      tick: FIRST_TELEGRAPH_TICKS,
+    }));
+    for (const input of longInputs) {
+      api.input(input.action, input.tick);
     }
     api.step(181);
     api.step(900);
 
     expect(api.getState().status).toBe('lost');
     expect(overlay().hidden).toBe(false);
-    expect(ghostActions(view.root)).toHaveLength(0);
+    const decoded = decodeGhostAction(view.root);
+    expect(decoded).toEqual(recordGhostRun(longInputs));
+    expectReplayReproduces(decoded);
     expect(
       required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
         .disabled,

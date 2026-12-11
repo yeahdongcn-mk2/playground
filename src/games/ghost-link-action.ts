@@ -89,9 +89,15 @@ export interface GhostLinkActionFailure {
 export interface GhostLinkAction {
   /** Wrapper holding the button, the fallback field and the live region. */
   readonly element: HTMLElement;
-  /** Keyboard-focusable copy button reusing the global `.button` style. */
+  /**
+   * Keyboard-focusable copy button on success; `display:none` and unfocusable
+   * in the failure state, where no copy target exists.
+   */
   readonly button: HTMLButtonElement;
-  /** Read-only link field, hidden until the clipboard is unavailable. */
+  /**
+   * Read-only link field, hidden until the clipboard is unavailable; empty and
+   * permanently hidden in the failure state.
+   */
   readonly linkInput: HTMLInputElement;
   /**
    * Polite live region that announces success and fallback; in the failure

@@ -679,18 +679,11 @@ export function mountZhenSha(
           ghostCompare.hidden = true;
         }
         if (ghostSession.mode === 'recording' && finishedRun !== null) {
-          try {
-            ghostSettlement = createGhostLinkAction(finishedRun);
-            overlayActions.append(ghostSettlement.element);
-          } catch (error) {
-            // The link codec throws a TypeError when the run exceeds its code
-            // length. That recording is valid in the duel but not shareable;
-            // the result page still stands without the copy action.
-            if (!(error instanceof TypeError)) {
-              throw error;
-            }
-            ghostRecordingStopped = true;
-          }
+          // The action never throws for a codec rejection: an invalid or
+          // oversized recording returns a visible failure element instead, so
+          // the settlement only needs to append it.
+          ghostSettlement = createGhostLinkAction(finishedRun);
+          overlayActions.append(ghostSettlement.element);
         }
       }
       if (state.status === 'won') {

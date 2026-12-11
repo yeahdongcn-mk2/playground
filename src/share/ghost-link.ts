@@ -49,18 +49,19 @@ export const GHOST_LINK_VERSION = GHOST_RUN_VERSION;
  * Hard ceiling on one encoded ghost code, applied before any decoding work.
  *
  * The ceiling must cover the worst legal run the ghost contract accepts, so
- * every recording a player can finish stays shareable. Derivation from the
- * contract's maxima: 2048 inputs (`GHOST_MAX_INPUTS`) as compact
+ * every recording the ghost contract accepts stays shareable. Derivation from
+ * the contract's maxima: 2048 inputs (`GHOST_MAX_INPUTS`) as compact
  * `[actionIndex, tick]` pairs with `tick=72000` (`GHOST_MAX_TICK`), the most
  * negative safe integer seed `-9007199254740991`, `firstTelegraphTicks=72000`,
- * `elapsedMs=600000` (`GHOST_MAX_ELAPSED_MS`) and `perfects=2048` produce
- * roughly 20.6 KB of JSON, i.e. about 27.5 KB once base64url-encoded. A power
- * of two at 32768 leaves headroom without dropping the bound.
+ * `elapsedMs=600000` (`GHOST_MAX_ELAPSED_MS`; a fractional legal value adds
+ * only a few characters) and `perfects=2048` produce roughly 20.6 KB of JSON,
+ * i.e. about 27.5 KB once base64url-encoded. A power of two at 32768 leaves
+ * headroom without dropping the bound.
  *
  * The cap stays finite on purpose: `decodeGhostLink` still rejects an oversized
  * code before spending work on base64url or JSON parsing. Raising it is
  * coupled to the contract's input and tick limits, and
- * `tests/unit/ghost-link.test.ts` pins the worst legal run below it.
+ * `tests/unit/ghost-link.test.ts` pins this contract-maxima run below it.
  */
 export const GHOST_LINK_MAX_CODE_LENGTH = 32768;
 
