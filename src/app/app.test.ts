@@ -1447,6 +1447,31 @@ describe('App ghost game route', () => {
     },
   );
 
+  it('explains a non-standard opening and still mounts the ordinary round', async () => {
+    const code = encodeGhostLink({
+      ...GHOST_RUN,
+      firstTelegraphTicks: 240,
+    });
+    const { root, calls } = await startWithFakeGame(
+      `#/games/zhen-sha?ghost=${code}`,
+      'zhen-sha',
+    );
+
+    expect(root.dataset.route).toBe('game');
+    // The code decodes, but the route's standard-opening rule rejects it, so
+    // the recording never reaches mount and no `ghost` rides on the start.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    const notice = ghostNotice(root);
+    expect(notice).not.toBeNull();
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.textContent).toBe(
+      '幽灵链接不可用这局幽灵的开局节奏不是镇煞标准开局，本局未加载幽灵。',
+    );
+    expect(notice?.textContent).not.toContain('已按普通随机开局');
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
+  });
+
   it('reports unsupported-game on a non-zhen-sha route', async () => {
     const { root, calls } = await startWithFakeGame(
       `#/games/snake?ghost=${GHOST_CODE}`,

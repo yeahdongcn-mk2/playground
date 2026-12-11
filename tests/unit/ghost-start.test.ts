@@ -10,7 +10,11 @@ import {
   parseGhostRoute,
   type GhostRoute,
 } from '../../src/games/ghost-start';
-import type { GhostAction, GhostRun } from '../../src/share/ghost-contract';
+import {
+  validateGhostRun,
+  type GhostAction,
+  type GhostRun,
+} from '../../src/share/ghost-contract';
 import {
   GHOST_LINK_GAME_ID,
   GHOST_LINK_MAX_CODE_LENGTH,
@@ -43,10 +47,10 @@ const WON_RUN: GhostRun = {
 const LOST_RUN: GhostRun = {
   version: GHOST_LINK_VERSION,
   seed: -42,
-  firstTelegraphTicks: 240,
+  firstTelegraphTicks: 270,
   inputs: [
-    { action: 'charge', tick: 240 },
-    { action: 'strike', tick: 245 },
+    { action: 'charge', tick: 270 },
+    { action: 'strike', tick: 275 },
   ],
   result: { status: 'lost', elapsedMs: 0, perfects: 0 },
 };
@@ -54,7 +58,7 @@ const LOST_RUN: GhostRun = {
 const EMPTY_RUN: GhostRun = {
   version: GHOST_LINK_VERSION,
   seed: 0,
-  firstTelegraphTicks: 1,
+  firstTelegraphTicks: 180,
   inputs: [],
   result: { status: 'lost', elapsedMs: 600_000, perfects: 0 },
 };
@@ -120,6 +124,53 @@ describe('ghost route three states', () => {
       // usable recording rather than a partially decoded wire object.
       expect(decodedRun(code)).toEqual(run);
     }
+  });
+
+  it('opens both standard Zhen Sha openings', () => {
+    for (const firstTelegraphTicks of [180, 270]) {
+      const run: GhostRun = { ...WON_RUN, firstTelegraphTicks };
+      const code = codeFor(run);
+
+      expect(parseGhostRoute(hashFor('zhen-sha', code), 'zhen-sha')).toEqual({
+        status: 'valid',
+        run: decodedRun(code),
+      });
+      expect(decodedRun(code).firstTelegraphTicks).toBe(firstTelegraphTicks);
+    }
+  });
+
+  it('rejects a decodable run whose opening is not standard', () => {
+    // 1 / 240 / 72000 all pass the 1..72000 wire-format range, so the route
+    // must reject them for the product rule rather than the codec.
+    for (const firstTelegraphTicks of [1, 240, 72000]) {
+      const run: GhostRun = { ...WON_RUN, firstTelegraphTicks };
+      const code = codeFor(run);
+
+      expect(decodedRun(code).firstTelegraphTicks).toBe(firstTelegraphTicks);
+      expect(parseGhostRoute(hashFor('zhen-sha', code), 'zhen-sha')).toEqual({
+        status: 'invalid',
+        reason: 'non-standard-opening',
+      });
+    }
+  });
+
+  it('keeps a 36 tick custom chart decodable but rejects it at the route', () => {
+    const custom: GhostRun = {
+      ...WON_RUN,
+      firstTelegraphTicks: 36,
+      inputs: [{ action: 'block', tick: 36 }],
+      result: { status: 'lost', elapsedMs: 300, perfects: 0 },
+    };
+
+    // The shared codec opens custom charts on purpose; only the Zhen Sha
+    // route applies the standard-opening product rule.
+    expect(validateGhostRun(custom)).toEqual({ ok: true, run: custom });
+    const code = codeFor(custom);
+    expect(decodedRun(code)).toEqual(custom);
+    expect(parseGhostRoute(hashFor('zhen-sha', code), 'zhen-sha')).toEqual({
+      status: 'invalid',
+      reason: 'non-standard-opening',
+    });
   });
 
   it('reads the code beside other parameters and without a leading #', () => {
@@ -335,8 +386,11 @@ describe('ghost start source purity', () => {
       /import\s+type\s+\{[^}]*\bGameStart\b[^}]*\}\s+from\s+'\.\.\/core\/game'/,
     );
     expect(code).toMatch(
-      /import\s+type\s+\{[^}]*\bGhostRun\b[^}]*\}\s+from\s+'\.\.\/share\/ghost-contract'/,
+      /import\s+\{[^}]*\btype\s+GhostRun\b[^}]*\}\s+from\s+'\.\.\/share\/ghost-contract'/,
     );
+    // The route check must use the shared product rule rather than a second
+    // hard-coded 180 / 270 list.
+    expect(code).toMatch(/\bisStandardGhostOpening\b/);
     expect(code).not.toMatch(/\bimport\s*\(/);
   });
 });
