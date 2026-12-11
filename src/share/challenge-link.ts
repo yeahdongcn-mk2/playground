@@ -13,12 +13,14 @@
  * than the Latin-1 bytes a platform base64 helper would produce from the JSON
  * text.
  *
- * This module is pure: it imports only the report-card contract and never
- * reads a clock, storage, the page or the network. Decoding returns a
- * discriminated error result with a stable code instead of throwing, and
- * encoding rejects a malformed challenge with `TypeError`.
+ * This module is pure: it imports only the report-card contract and the
+ * shared base64url codec, and never reads a clock, storage, the page or the
+ * network. Decoding returns a discriminated error result with a stable code
+ * instead of throwing, and encoding rejects a malformed challenge with
+ * `TypeError`.
  */
 
+import { base64UrlToBytes, bytesToBase64Url } from './base64url';
 import {
   REPORT_CARD_MAX_SECONDARY_NUMBERS,
   REPORT_CARD_UNKNOWN_GAME_ID,
@@ -173,25 +175,8 @@ interface ChallengeWireCard {
   readonly accent: string;
 }
 
-const BASE64URL_ALPHABET =
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-
-/*
- * The base64url helpers below mirror the private helpers in report-link.ts
- * because this module owns its own wire codec and this change leaves the
- * report-card deep link untouched. The duplicated canonicality masks are
- * simple and covered by the tests; a future refactor can extract one shared
- * helper if a third wire format appears.
- */
-
 /** Same accepted accent shape as the report-card contract. */
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-/** Mask left over in a two-character final quantum after removing data bits. */
-const BASE64_URL_TWO_CHAR_PAD_MASK = 0x0f;
-
-/** Mask left over in a three-character final quantum after removing data bits. */
-const BASE64_URL_THREE_CHAR_PAD_MASK = 0x03;
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -238,102 +223,6 @@ function failure(
   message: string,
 ): ChallengeLinkError {
   return { ok: false, code, message };
-}
-
-/** Value of one base64url alphabet character, or -1 when it is not one. */
-function base64UrlValue(char: string): number {
-  const code = char.charCodeAt(0);
-  if (code >= 65 && code <= 90) {
-    return code - 65;
-  }
-  if (code >= 97 && code <= 122) {
-    return code - 71;
-  }
-  if (code >= 48 && code <= 57) {
-    return code + 4;
-  }
-  if (char === '-') {
-    return 62;
-  }
-  if (char === '_') {
-    return 63;
-  }
-  return -1;
-}
-
-/** Encode bytes as unpadded base64url without platform base64 helpers. */
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let out = '';
-  for (let index = 0; index < bytes.length; index += 3) {
-    const first = bytes[index] ?? 0;
-    const hasSecond = index + 1 < bytes.length;
-    const second = hasSecond ? (bytes[index + 1] ?? 0) : 0;
-    const hasThird = index + 2 < bytes.length;
-    const third = hasThird ? (bytes[index + 2] ?? 0) : 0;
-    const quantum = (first << 16) | (second << 8) | third;
-
-    out += BASE64URL_ALPHABET[(quantum >> 18) & 0x3f] ?? '';
-    out += BASE64URL_ALPHABET[(quantum >> 12) & 0x3f] ?? '';
-    if (hasSecond) {
-      out += BASE64URL_ALPHABET[(quantum >> 6) & 0x3f] ?? '';
-    }
-    if (hasThird) {
-      out += BASE64URL_ALPHABET[quantum & 0x3f] ?? '';
-    }
-  }
-  return out;
-}
-
-/**
- * Decode unpadded base64url, or return `null` for anything else.
- *
- * The final-quantum masks reject encodings with non-zero unused bits, so an
- * accepted code has exactly one canonical spelling and the source text cannot
- * smuggle in padding or standard-base64 characters.
- */
-function base64UrlToBytes(code: string): Uint8Array | null {
-  if (code.length % 4 === 1) {
-    return null;
-  }
-
-  const bytes: number[] = [];
-  for (let index = 0; index < code.length; index += 4) {
-    const chunk = code.slice(index, index + 4);
-    const first = base64UrlValue(chunk[0] ?? '');
-    const second = base64UrlValue(chunk[1] ?? '');
-    if (first < 0 || second < 0) {
-      return null;
-    }
-
-    bytes.push((first << 2) | (second >> 4));
-
-    if (chunk.length === 2) {
-      if ((second & BASE64_URL_TWO_CHAR_PAD_MASK) !== 0) {
-        return null;
-      }
-      continue;
-    }
-
-    const third = base64UrlValue(chunk[2] ?? '');
-    if (third < 0) {
-      return null;
-    }
-    bytes.push(((second & 0x0f) << 4) | (third >> 2));
-
-    if (chunk.length === 3) {
-      if ((third & BASE64_URL_THREE_CHAR_PAD_MASK) !== 0) {
-        return null;
-      }
-      continue;
-    }
-
-    const fourth = base64UrlValue(chunk[3] ?? '');
-    if (fourth < 0) {
-      return null;
-    }
-    bytes.push(((third & 0x03) << 6) | fourth);
-  }
-  return Uint8Array.from(bytes);
 }
 
 function encodeJson(payload: unknown): string {
