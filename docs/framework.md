@@ -118,6 +118,7 @@ export interface GameStart {
   config: ChallengeStartConfig;
   challenge?: GameStartChallenge;
   daily?: string;
+  ghost?: GhostRun;
 }
 
 export interface GameModule {
@@ -133,7 +134,7 @@ export interface GameModule {
 
 `mount()` 接管传入容器；外壳不假设游戏内部结构。路由在离开时 abort `signal`，游戏应在动态 import 后、真正挂载前检查它；已经晚到的 mount 必须抛出 `AbortError` 或被外壳立即 `destroy()`。
 
-`start` 是可选参数：不传 `start` 时保持原有随机开局；传入时按 `seed` + `config` 确定性开局，同一对参数总是复现同一局。`challenge` 只在挑战链接开局时才出现，携带朋友的已完成战报卡，供结算页对比两局。`daily` 只在每日开局时出现，携带 `?daily=` 的本机自然日 `YYYY-MM-DD`，供结算时判断这局属于哪一天，不改变 `seed` 与 `config`。`GameStartChallenge`、`ChallengeStartConfig` 与 `ReportCard` 都照 `src/core/game.ts` 的写法用 `import type` 引入，不把挑战链接的编解码与战报卡渲染带进游戏 chunk。
+`start` 是可选参数：不传 `start` 时保持原有随机开局；传入时按 `seed` + `config` 确定性开局，同一对参数总是复现同一局。`challenge` 只在挑战链接开局时才出现，携带朋友的已完成战报卡，供结算页对比两局。`daily` 只在每日开局时出现，携带 `?daily=` 的本机自然日 `YYYY-MM-DD`，供结算时判断这局属于哪一天，不改变 `seed` 与 `config`。`ghost` 是可选字段，携带朋友完成的一局录制（版本、seed、开局节奏、输入与结果），游戏用第二个引擎并行回放；幽灵自带的 seed 与开局节奏只描述录制局，不改变本地 `seed` / `config`。`GameStartChallenge`、`ChallengeStartConfig`、`GhostRun` 与 `ReportCard` 都照 `src/core/game.ts` 的写法用 `import type` 引入，不把挑战链接的编解码、幽灵契约与战报卡渲染带进游戏 chunk。
 
 `meta.controls` 会显示在大厅卡片上；`meta.engine` 决定卡片上的引擎标签。
 
