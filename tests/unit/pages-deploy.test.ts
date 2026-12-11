@@ -268,6 +268,22 @@ describe('resolvePagesUrl', () => {
       origin: 'https://evil.example',
       external: true,
     });
+    // TAB/newline stripping and leading C0 controls cannot hide the origin.
+    expect(resolvePagesUrl(BASE, 'ht\ttps://evil.example/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    expect(resolvePagesUrl(BASE, '\u0000//evil.example/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    expect(resolvePagesUrl(BASE, '/\t/evil.example/playground/assets/app.js')).toEqual({
+      pathname: '/playground/assets/app.js',
+      origin: 'https://evil.example',
+      external: true,
+    });
     // A `data:` URI has no usable origin but is still not a path in the build.
     expect(resolvePagesUrl(BASE, 'data:text/plain,hi').external).toBe(true);
   });
@@ -610,6 +626,24 @@ describe('checkPagesDist manifest.webmanifest', () => {
       expect(failures, value).toContain('is an off-site URL');
       expect(failures, value).toContain('origin "https://evil.example"');
     }
+  });
+
+  it('reports parser-normalized off-site manifest and precache URLs', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ start_url: '\u0000//evil.example/playground/' }),
+      'pwa-build.json': pwaBuildText({
+        precache: ['/\t/evil.example/playground/assets/index-abc.js'],
+      }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('start_url');
+    expect(failures).toContain('precache entry');
+    expect(failures).toContain('is an off-site URL');
+    expect(failures).toContain('origin "https://evil.example"');
   });
 });
 

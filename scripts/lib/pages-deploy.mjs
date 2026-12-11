@@ -208,11 +208,24 @@ export function resolvePagesUrl(basePath, value) {
   const normalizedBase = normalizeBasePath(basePath, 'basePath');
   const reference = value.trim();
   const resolved = new URL(reference, `${RESOLUTION_ORIGIN}${normalizedBase}`);
-  // WHATWG URL parsing treats a backslash like a slash for special schemes, so
-  // `\evil.example` resolves to `//evil.example` and leaves the deployment
-  // origin just like a protocol-relative reference.
+  // WHATWG URL parsing strips ASCII tabs/newlines and leading C0 controls
+  // before resolving and treats backslashes as slashes for special schemes, so
+  // classify the same normalized text: `ht\ttps:` or a NUL-prefixed `//host`
+  // must not hide the off-site origin.
+  let probeStart = 0;
+  while (probeStart < reference.length && reference.charCodeAt(probeStart) <= 0x20) {
+    probeStart += 1;
+  }
+  const probe = reference
+    .slice(probeStart)
+    .replaceAll('\t', '')
+    .replaceAll('\n', '')
+    .replaceAll('\r', '')
+    .replaceAll('\\', '/');
   const external =
-    SCHEME_PATTERN.test(reference) || reference.replace(/\\/g, '/').startsWith('//');
+    SCHEME_PATTERN.test(probe) ||
+    probe.startsWith('//') ||
+    resolved.origin !== RESOLUTION_ORIGIN;
   return {
     pathname: resolved.pathname,
     origin: external ? resolved.origin : RESOLUTION_ORIGIN,
