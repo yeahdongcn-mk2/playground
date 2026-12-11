@@ -2,7 +2,7 @@ import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
-import type { GhostRunResult } from '../../share/ghost-contract';
+import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { formatReportTimeLabel } from '../../share/report-time';
 import {
   createChallengeSettlement,
@@ -449,6 +449,19 @@ export function mountZhenSha(
   /** Latest replayed ghost snapshot, null while recording. */
   let ghostSnapshot: ZhenShaSnapshot | null = null;
   /**
+   * True after the recorder rejected an input (its contract limit) or the
+   * recording failed to freeze. The duel keeps playing; only the shareable
+   * ghost run is dropped, so the result page never offers a truncated link.
+   */
+  let ghostRecordingStopped = false;
+  /**
+   * Last ghost label written to the HUD live region and the canvas aria label.
+   * The view refreshes the ghost every frame, so writing unconditionally would
+   * replace the text node ~60 times a second and make screen readers re-announce
+   * an unchanged race state.
+   */
+  let ghostLabel: string | null = null;
+  /**
    * Recorded inputs whose absolute tick has not been reached yet. They are
    * flushed in engine application order, so a pre-scheduled URL run and live
    * gestures produce the same schedule the engine actually applied.
@@ -474,7 +487,7 @@ export function mountZhenSha(
         ? engine.state.step
         : Math.max(engine.state.step, Math.floor(atStep));
     engine.input(action, atStep);
-    if (ghostSession.mode === 'recording') {
+    if (ghostSession.mode === 'recording' && !ghostRecordingStopped) {
       pendingRecordings.push({ action, tick: effective });
       // The engine sorts equal-tick inputs by call order; a stable sort keeps
       // that order while a pre-scheduled URL schedule lands on its real ticks.
@@ -489,17 +502,26 @@ export function mountZhenSha(
    * past a terminal tick stay out because the engine dropped them.
    */
   function flushRecordedInputs(): void {
-    if (ghostSession.mode !== 'recording') {
+    if (ghostSession.mode !== 'recording' || ghostRecordingStopped) {
       return;
     }
     const appliedThrough = engine.state.step;
-    while (pendingRecordings.length > 0) {
-      const next = pendingRecordings[0];
-      if (next === undefined || next.tick >= appliedThrough) {
-        break;
+    try {
+      while (pendingRecordings.length > 0) {
+        const next = pendingRecordings[0];
+        if (next === undefined || next.tick >= appliedThrough) {
+          break;
+        }
+        ghostSession.recordInput(next.action, next.tick);
+        pendingRecordings.shift();
       }
-      ghostSession.recordInput(next.action, next.tick);
-      pendingRecordings.shift();
+    } catch {
+      // The recorder's contract limit (input count, tick or duration) is a
+      // RangeError. A long or pathological duel must not lose its frame loop
+      // or result page because the recording cannot be shared, so stop
+      // recording and let the game keep running without a copy action.
+      pendingRecordings = [];
+      ghostRecordingStopped = true;
     }
   }
 
@@ -516,13 +538,21 @@ export function mountZhenSha(
     if (ghostSession.mode === 'recording') {
       ghostSnapshot = null;
       ghostDisplay = null;
-      ghostRow.hidden = true;
+      if (!ghostRow.hidden) {
+        ghostRow.hidden = true;
+      }
       return;
     }
     ghostSnapshot = ghostSession.ghostSnapshot();
     ghostDisplay = ghostSession.displayFor(state);
-    ghostRow.hidden = false;
+    if (ghostRow.hidden) {
+      ghostRow.hidden = false;
+    }
     const label = ghostDisplay === null ? '—' : GHOST_STATE_LABELS[ghostDisplay.state];
+    if (label === ghostLabel) {
+      return;
+    }
+    ghostLabel = label;
     setText(ghostStatusValue, label);
     canvas.setAttribute(
       'aria-label',
@@ -606,7 +636,22 @@ export function mountZhenSha(
           elapsedMs: state.elapsedMs,
           perfects: state.perfects,
         };
-        const finishedRun = ghostSession.finishLocal(result);
+        // Freezing the recording can fail at the contract limit (RangeError)
+        // and verifying a replayed ghost can fail when it does not reproduce.
+        // Neither may take down the local result page: the seal, report and
+        // challenge action are already settled, so drop only the ghost run and
+        // keep the comparison that the recorded result can still answer.
+        let finishedRun: GhostRun | null = null;
+        if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
+          try {
+            finishedRun = ghostSession.finishLocal(result);
+          } catch {
+            pendingRecordings = [];
+            if (ghostSession.mode === 'recording') {
+              ghostRecordingStopped = true;
+            }
+          }
+        }
         ghostComparison = ghostSession.compareLocal(result);
         if (ghostComparison !== null) {
           setText(ghostCompare, ghostComparison.label);
@@ -615,9 +660,15 @@ export function mountZhenSha(
           setText(ghostCompare, '');
           ghostCompare.hidden = true;
         }
-        if (ghostSession.mode === 'recording') {
-          ghostSettlement = createGhostLinkAction(finishedRun);
-          overlayActions.append(ghostSettlement.element);
+        if (ghostSession.mode === 'recording' && finishedRun !== null) {
+          try {
+            ghostSettlement = createGhostLinkAction(finishedRun);
+            overlayActions.append(ghostSettlement.element);
+          } catch {
+            // A recording too large for the link codec is valid in the duel
+            // but not shareable; the result page still stands without it.
+            ghostRecordingStopped = true;
+          }
         }
       }
       if (state.status === 'won') {
@@ -708,6 +759,8 @@ export function mountZhenSha(
     ghostComparison = null;
     ghostDisplay = null;
     ghostSnapshot = null;
+    ghostRecordingStopped = false;
+    ghostLabel = null;
     ghostSession = makeGhostSession();
   }
 
