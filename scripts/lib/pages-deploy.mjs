@@ -18,8 +18,20 @@
  *   trailing slash, and rejects absolute URLs, protocol-relative paths, query
  *   strings, fragments, backslashes, empty path segments and `.` / `..`
  *   segments (including their percent-encoded forms).
+ * - `resolvePagesUrl(basePath, value)` resolves one build-output URL reference
+ *   and keeps how it was written: `{ pathname, origin, external }`. A reference
+ *   that carries its own scheme (`https:`, `data:`, ...) or starts with `//`
+ *   has `external: true`, even when its pathname happens to stay below the
+ *   base; relative and root-relative references stay on the deployment origin
+ *   and have `external: false`.
  * - `checkPagesDist(distDir, { basePath })` validates a built directory and
  *   returns `{ ok, basePath, distPath, failures }`. It never writes files.
+ *
+ * The manifest and precache checks only accept relative or root-relative URLs
+ * and report an off-site reference as its own failure. `index.html` keeps the
+ * older contract: absolute URLs, protocol-relative URLs and `data:` URIs are
+ * external resources that are not part of the deployed tree, so they are
+ * ignored rather than resolved.
  *
  * The checker is deliberately not wired into the default build in this task:
  * the current Vite/PWA output still uses a `/` base, and changing it belongs to
@@ -167,18 +179,58 @@ function isUnderBase(basePath, pathname) {
 }
 
 /**
- * Resolve a URL reference against the deployment base.
+ * Resolve one URL reference against the deployment base.
  *
  * Relative references (`assets/app.js`), root-relative references
  * (`/playground/x.js`) and absolute URLs all go through WHATWG URL resolution,
- * so `..` cannot be mistaken for a path inside the base.
+ * so `..` cannot be mistaken for a path inside the base. Unlike a bare
+ * pathname, the result preserves whether the reference carried its own origin:
+ * relative and root-relative references stay on the synthetic resolution
+ * origin and are not external, while anything with a scheme (`https:`,
+ * `data:`, ...) or a protocol-relative `//host/...` prefix is marked external
+ * even when its pathname happens to stay below the base. That is what lets the
+ * manifest and precache checks reject off-site entries instead of trusting the
+ * pathname alone; `index.html` still ignores external references before
+ * resolving them.
  *
- * @param {string} basePath
- * @param {string} value
- * @returns {string} the resolved pathname
+ * @param {string} basePath deployment base path (normalized or raw)
+ * @param {string} value URL reference from the build output
+ * @returns {{
+ *   pathname: string,
+ *   origin: string,
+ *   external: boolean,
+ * }} the resolved pathname, its origin and whether the reference is off-site
  */
-function resolveAgainstBase(basePath, value) {
-  return new URL(value, `${RESOLUTION_ORIGIN}${basePath}`).pathname;
+export function resolvePagesUrl(basePath, value) {
+  if (typeof value !== 'string') {
+    throw new PagesDeployError('URL reference must be a string');
+  }
+  const normalizedBase = normalizeBasePath(basePath, 'basePath');
+  const reference = value.trim();
+  const resolved = new URL(reference, `${RESOLUTION_ORIGIN}${normalizedBase}`);
+  // WHATWG URL parsing strips ASCII tabs/newlines and leading C0 controls
+  // before resolving and treats backslashes as slashes for special schemes, so
+  // classify the same normalized text: `ht\ttps:` or a NUL-prefixed `//host`
+  // must not hide the off-site origin.
+  let probeStart = 0;
+  while (probeStart < reference.length && reference.charCodeAt(probeStart) <= 0x20) {
+    probeStart += 1;
+  }
+  const probe = reference
+    .slice(probeStart)
+    .replaceAll('\t', '')
+    .replaceAll('\n', '')
+    .replaceAll('\r', '')
+    .replaceAll('\\', '/');
+  const external =
+    SCHEME_PATTERN.test(probe) ||
+    probe.startsWith('//') ||
+    resolved.origin !== RESOLUTION_ORIGIN;
+  return {
+    pathname: resolved.pathname,
+    origin: external ? resolved.origin : RESOLUTION_ORIGIN,
+    external,
+  };
 }
 
 /**
@@ -286,7 +338,7 @@ function checkIndexHtml(distPath, basePath, failures) {
 
     let pathname;
     try {
-      pathname = resolveAgainstBase(basePath, value);
+      pathname = resolvePagesUrl(basePath, value).pathname;
     } catch {
       failures.push(`${label}: URL "${value}" is not a valid URL`);
       continue;
@@ -343,21 +395,27 @@ function checkPwaBuild(distPath, basePath, failures) {
       return;
     }
 
-    let pathname;
+    let resolved;
     try {
-      pathname = resolveAgainstBase(basePath, url);
+      resolved = resolvePagesUrl(basePath, url);
     } catch {
       failures.push(`${label}: precache entry "${url}" is not a valid URL`);
       return;
     }
-    if (!isUnderBase(basePath, pathname)) {
+    if (resolved.external) {
+      failures.push(
+        `${label}: precache entry "${url}" is an off-site URL (origin "${resolved.origin}"); precache entries must be relative or root-relative within "${basePath}"`,
+      );
+      return;
+    }
+    if (!isUnderBase(basePath, resolved.pathname)) {
       failures.push(
         `${label}: precache entry "${url}" is outside the Pages base "${basePath}"`,
       );
       return;
     }
 
-    const decoded = decodeDistRelativePath(baseRelativePath(basePath, pathname));
+    const decoded = decodeDistRelativePath(baseRelativePath(basePath, resolved.pathname));
     if (decoded === null || decoded === '') {
       failures.push(`${label}: precache entry "${url}" does not name a file`);
       return;
@@ -383,16 +441,22 @@ function checkManifestUrl(label, field, value, basePath, failures) {
     return;
   }
 
-  let pathname;
+  let resolved;
   try {
-    pathname = resolveAgainstBase(basePath, value.trim());
+    resolved = resolvePagesUrl(basePath, value.trim());
   } catch {
     failures.push(`${label}: ${field} "${value}" is not a valid URL`);
     return;
   }
-  if (!isUnderBase(basePath, pathname)) {
+  if (resolved.external) {
     failures.push(
-      `${label}: ${field} "${value}" resolves to "${pathname}", outside the Pages base "${basePath}"`,
+      `${label}: ${field} "${value}" is an off-site URL (origin "${resolved.origin}"); manifest URLs must be relative or root-relative within "${basePath}"`,
+    );
+    return;
+  }
+  if (!isUnderBase(basePath, resolved.pathname)) {
+    failures.push(
+      `${label}: ${field} "${value}" resolves to "${resolved.pathname}", outside the Pages base "${basePath}"`,
     );
   }
 }
