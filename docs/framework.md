@@ -487,6 +487,19 @@ npm run plan:check-scope    # 读取 .plan/tasks.json（可用第一个位置参
 
 Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）。CI（`.github/workflows/ci.yml`）按 `npm ci` → `pre-commit` → `typecheck` → `lint` → `test:unit` → `Generate doc test counts` → `verify:doc-counts` → `verify:screenshots:doc-dims` → `verify:screenshots:sha256` → `build` → `check:pwa` → `check:budget` → `check:budget-docs` → `check:score-baseline` → `score` → `test:e2e` → `check-e2e-flakes` → WebKit 窄屏截图的顺序执行；`Unit tests` 产出的 Vitest JSON 报告同时供 `Generate doc test counts` 与 `verify:doc-counts` 复用，不重跑单测；PR 路径只让生成器写工作区、不提交，合入 main 后 `doc-counts-sync` 重跑生成与校验并只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。三份文档计数是生成产物，子任务不再修改它们；`check:score-baseline` 在 `check:budget-docs` 之后、`score` 之前只读 `dist/` 与基线，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`score` 内部的 `verify:doc-counts` 未传 `--report`，会按 score 现有的采集语义再跑一次单测，`score` 步骤只与 `docs/score-baseline.json` 对比、不传 `--update`，基线退化直接让 job 失败；`verify` 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium / WebKit 与系统依赖），不再在运行时安装浏览器。
 
+### 13.1 GitHub Pages 部署
+
+站点地址为 <https://yeahdongcn-mk2.github.io/playground/>，Pages 开通后可用，由每次 push 到 `main` 触发的 [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) 自动构建与发布：`build` job 先构建并校验产物没有越出 `/playground/`，上传 artifact 后由 `deploy` job 的 `actions/deploy-pages@v4` 发布。构建与校验命令：
+
+```bash
+PAGES_BASE_PATH=/playground/ npm run build
+PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
+```
+
+两条示例命令都不额外传 `--base`，base 只由 `PAGES_BASE_PATH` 决定：`vite.config.ts` 用它设置 Vite `base`，PWA 的 manifest、precache 清单与 Service Worker 注册也按同一来源适配；构建仍走仓库现有的 `npm run build` 脚本。`check-pages-build.mjs` 只读 `dist/`，校验页面资源、预缓存与 web app manifest 的 URL 都在 `/playground/` 内，失败时退出非 0。
+
+唯一人工前置是在仓库 Settings → Pages → Source 选择「GitHub Actions」；若尚未开通，`deploy` job 会在 `actions/deploy-pages@v4` 报 HTTP 404（`Not Found: Ensure GitHub Pages has been enabled`），工作流保持失败变红，不静默跳过，遇到这个失败先检查 Pages 是否已开通。开通后用 `gh run list --workflow deploy-pages.yml` 查看 push `main` 的运行结论，用 `gh run view <run-id> --log` 检查 `deploy` 输出，打开站点地址走一遍六款游戏，断网冷启动验证 PWA 离线入口，并连续两次 push `main` 确认可以重复部署。
+
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含 Phaser；Phaser 只在进入使用 Phaser 的 2D 游戏时加载（本地构建 chunk 约 1227.55 KB / 314.49 KB gzip（gzipSync 默认级别）），扫雷等 DOM 游戏不加载它。
