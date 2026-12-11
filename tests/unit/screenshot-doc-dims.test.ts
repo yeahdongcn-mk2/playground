@@ -250,18 +250,18 @@ describe('parseDocDimensions', () => {
     ]);
   });
 
-  it('lists the 16 full-page and 14 viewport rows in the committed README', () => {
+  it('lists the 16 full-page and 15 viewport rows in the committed README', () => {
     const rows = parseDocDimensions(readFileSync(README, 'utf8'));
     const fullPage = rows.filter((row) => row.kind === 'full-page');
     const viewport = rows.filter((row) => row.kind === 'viewport');
     const fullPageFiles = fullPage.flatMap((row) => row.files);
     const viewportFiles = viewport.flatMap((row) => row.files);
 
-    expect(rows).toHaveLength(30);
+    expect(rows).toHaveLength(31);
     expect(fullPage).toHaveLength(16);
     expect(fullPageFiles).toHaveLength(16);
-    expect(viewport).toHaveLength(14);
-    expect(viewportFiles).toHaveLength(14);
+    expect(viewport).toHaveLength(15);
+    expect(viewportFiles).toHaveLength(15);
     expect(
       fullPageFiles.filter((file) => file.includes('scores') && !file.includes('clear')),
     ).toHaveLength(4);
@@ -281,6 +281,7 @@ describe('parseDocDimensions', () => {
         'after-hub-hero-1440x1000.png',
         'before-hub-hero-320x640.png',
         'after-hub-hero-320x640.png',
+        'readme-hero-1440x1000.png',
         'after-blank-desktop.png',
         'after-blank-mobile.png',
       ]),
@@ -292,7 +293,7 @@ describe('parseDocDimensions', () => {
     for (const file of ['before-zhen-sha-route-desktop.png', 'after-zhen-sha-route-desktop.png',
       'before-hub-copy-desktop.png', 'after-hub-copy-desktop.png',
       'before-hub-hero-1440x1000.png', 'after-hub-hero-1440x1000.png',
-      'after-blank-desktop.png']) {
+      'readme-hero-1440x1000.png', 'after-blank-desktop.png']) {
       expect(viewportByFile.get(file)).toMatchObject({
         viewportWidth: 1440,
         viewportHeight: 1000,
@@ -335,7 +336,7 @@ describe('parseDocDimensions', () => {
     expect(heroRow).toMatch(/`[0-9a-f]{64}`/);
   });
 
-  it('documents a complete sha256 for the 14 viewport rows and 2 hub full-page rows', () => {
+  it('documents a complete sha256 for the 15 viewport rows and 2 hub full-page rows', () => {
     const readmeText = readFileSync(README, 'utf8');
     const rows = parseDocDimensions(readmeText);
     const hashedRows = rows.filter((row) => row.hashes.some((hash) => hash !== null));
@@ -355,6 +356,7 @@ describe('parseDocDimensions', () => {
       'after-hub-hero-1440x1000.png',
       'before-hub-hero-320x640.png',
       'after-hub-hero-320x640.png',
+      'readme-hero-1440x1000.png',
       'after-blank-desktop.png',
       'after-blank-mobile.png',
     ]);
@@ -913,11 +915,11 @@ describe('verifyDocDimensions', () => {
     });
 
     expect(report).toEqual({
-      rows: 30,
-      files: 30,
+      rows: 31,
+      files: 31,
       fullPageRows: 16,
-      viewportRows: 14,
-      sha256Files: 16,
+      viewportRows: 15,
+      sha256Files: 17,
       problems: [],
     });
   });
@@ -1349,10 +1351,10 @@ describe('check-screenshot-doc-dims CLI', () => {
 
     expect(stderr).toBe('');
     expect(status).toBe(0);
-    expect(stdout).toContain('30 个文件');
-    expect(stdout).toContain('30 行 README');
-    expect(stdout).toContain('整页 16 行 / 视口 14 行');
-    expect(stdout).toContain('sha256 16 个文件');
+    expect(stdout).toContain('31 个文件');
+    expect(stdout).toContain('31 行 README');
+    expect(stdout).toContain('整页 16 行 / 视口 15 行');
+    expect(stdout).toContain('sha256 17 个文件');
     expect(stdout).toContain('尺寸与 sha256 全部一致');
   });
 

@@ -210,7 +210,7 @@
 为什么保留在 `evidence/` 而不复制进本目录：
 
 - 五组 Before 都需要改动前的历史构建，无法用当前 `dist` 重现。按「历史 After 证据与当前构建不一致（Issue #137）」的口径，它们只代表各自改动时点的历史证据，不能作为当前构建的逐字节基准；复制进 `docs/screenshots/` 会要求新的固定环境 sha256 清单与 doc-dims 行，却无法提供可复现的当前构建，因此本节只提供每个证据目录的 README 入口。
-- 本节不新增任何 `docs/screenshots/` 下的 PNG，也不改已有截图的字节；`verify:screenshots:doc-dims` 的 30 行 / 30 文件 / 16 个完整 sha256 计数保持不变。
+- 本节不新增任何 `docs/screenshots/` 下的 PNG，也不改已有截图的字节；`verify:screenshots:doc-dims` 的当前计数为 31 行 / 31 文件 / 17 个完整 sha256。
 
 审计结论（2026-12-04，Issue #632 / 子任务 3）：
 
@@ -363,41 +363,61 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 - 各图的历史证据说明仍以对应小节为准：2048 见「t4：2048（PR #26）」的「生成」与「证据限制」，打砖块见「t5：打砖块（Issue #27 / 子任务 1）」的「生成」与「证据限制」，贪食蛇见「t3：贪食蛇（PR #14）」的「生成」与「证据限制」，扫雷桌面见「t6：扫雷（Issue #33 / 子任务 1）」、手机见「t7：扫雷触屏与手机布局（Issue #33 / 子任务 2）」。
 - WebKit 部分另有独立口径：窄屏的漂移产物、2048 ready 的单页稳定捕获与清单外口径、扫雷四态的稳定接缝、EGL 与官方 Playwright 容器环境事实、`webkit-narrow` 以 CI 清单而非 sha256 校验，统一记录在「webkit-phone」的「WebKit 历史证据（Issue #137 / #120）」；哈希级复现见 #199。
 
+## README 产品页首屏主视觉（Issue #1050 / 子任务 0）
+
+- 目的：为 README 产品页提供首屏主视觉。画面是当前大厅的真实首屏：镇煞主推区（hero 特色卡 + 「开始《镇煞》」主 CTA）完整落在视口内，hero 文案列出贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏，游戏大厅入口区标题也从 y≈809 进入首屏；六款游戏的入口卡片均已渲染，截图不滚动（`fullPage: false`），不拼接旧图、不做 mockup。
+- 捕获来源：固定产品提交 `84a5b936b6a2fa5576d59a39907af5856fa982b2`（`main`，2026-12-11）。采集脚本在构建前用 `computeProductTreeDigest` 校验当前 checkout 的产品树摘要必须等于 `8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c`（133 个文件）；产品源漂移时在 `vite build` 之前失败，不会把另一棵树标成这个提交。
+- 捕获环境 / 命令：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内执行 `npm run screenshots:container -- evidence/plan-1050/capture-hero.mjs`。脚本自行执行 `npm run build` 产出生产 `dist/`，再用 `vite preview`（端口 4216）提供产物，最后在 Chromium headless 中截图；脚本只接受容器入口注入的 `CAPTURE_CONTAINER=1`，宿主直接 `node` 运行会在构建前拒绝。
+- 等待条件：`page.goto(..., { waitUntil: 'networkidle' })`、`document.fonts.ready`、唯一 `h1` 可见，再等 400 ms；随后连续两帧逐字节一致才写出 PNG。页面 `Date` 固定在 `2026-12-11T04:00:00.000Z`（只冻结墙钟、不动定时器），使「今日一局」入口在跨日期重跑时仍选择同一款游戏。
+- 视口 / 主题：1440×1000 CSS px、DPR 1、深色主题、`reducedMotion: reduce`、`locale: zh-CN`、`fullPage: false`；PNG 为 1440×1000。
+- 两跑一致性：同一构建、端口 4216 空闲时在固定容器内用最终脚本连跑两次，两次 sha256 都是 `1d2212f4230183f5ca4dc4c0a0c3bbf292d40591395e42a5a9f6f793d761fcd6`，与已提交 PNG 逐字节一致；两次运行都通过 hero / CTA / 六款游戏入口 / 无横向滚动 / 无 `pageerror` / reduced-motion 断言。
+- 重拍命令：
+
+```sh
+npm run screenshots:container -- evidence/plan-1050/capture-hero.mjs
+```
+
+- 局限：这是当前构建的首屏快照，不是跨构建像素基准；脚本用产品树摘要固定住该提交的源码，在产品源已变化的后续 `main` 上重拍会预期失败。本节只覆盖 1440×1000 桌面首屏，手机、WebKit 与交互流程由 e2e 覆盖。
+
+| 文件 | 场景 | CSS 视口 / PNG 尺寸 | sha256 |
+| --- | --- | --- | --- |
+| `readme-hero-1440x1000.png` | README 产品页首屏主视觉（大厅：镇煞主推区 + 游戏大厅入口） | 1440×1000 / 1440×1000 | `1d2212f4230183f5ca4dc4c0a0c3bbf292d40591395e42a5a9f6f793d761fcd6` |
+
 ## CI：截图文档整页尺寸校验（Issue #134）
 
 - 覆盖范围：`docs/screenshots/README.md` 表格里的尺寸行、完整 sha256 与 `docs/screenshots/<file>.png` 逐项比对：
   - 整页行 `整页 W×H`：把文档尺寸与 PNG 签名 / IHDR 宽高比对，共 16 行 / 16 个文件，其中包括「通用大厅整页证据」收录的 `after-hub-desktop.png` / `after-hub-mobile.png`。
-  - 视口行 `CSS 视口 / PNG 尺寸`（`W1×H1 / W2×H2`）：只把斜杠后的 `W2×H2` 与 PNG 签名 / IHDR 宽高比对；斜杠前的 CSS 视口按 DPR 可能与 PNG 尺寸不同，仅作为文档元数据保留。现有 14 条视口证据：`before/after-zhen-sha-route-desktop`、`before/after-zhen-sha-route-320x640`、`before/after-hub-copy-desktop`、`before/after-hub-copy-320x640`、`before/after-hub-hero-1440x1000`、`before/after-hub-hero-320x640` 共 12 条，加上 t2「After」表的 `after-blank-desktop.png` / `after-blank-mobile.png` 2 条，共 14 行 / 14 个文件。
-  - 完整 sha256：同一表格行最后一列（捕获命令 / sha256）里反引号包裹的哈希按文件位置一一对齐（每个文件一个哈希槽），完整 64 位哈希用 `node:crypto` 的 SHA-256 计算 `docs/screenshots/<file>.png` 的实际哈希后比对；现有 14 条视口证据与「通用大厅整页证据」两行各带 1 个完整哈希，共 16 个文件。哈希与尺寸在同一行、同一次遍历中校验。
+  - 视口行 `CSS 视口 / PNG 尺寸`（`W1×H1 / W2×H2`）：只把斜杠后的 `W2×H2` 与 PNG 签名 / IHDR 宽高比对；斜杠前的 CSS 视口按 DPR 可能与 PNG 尺寸不同，仅作为文档元数据保留。现有 15 条视口证据：`before/after-zhen-sha-route-desktop`、`before/after-zhen-sha-route-320x640`、`before/after-hub-copy-desktop`、`before/after-hub-copy-320x640`、`before/after-hub-hero-1440x1000`、`before/after-hub-hero-320x640` 共 12 条，加上 t2「After」表的 `after-blank-desktop.png` / `after-blank-mobile.png` 2 条与本文档新增的 `readme-hero-1440x1000.png` 1 条，共 15 行 / 15 个文件。
+  - 完整 sha256：同一表格行最后一列（捕获命令 / sha256）里反引号包裹的哈希按文件位置一一对齐（每个文件一个哈希槽），完整 64 位哈希用 `node:crypto` 的 SHA-256 计算 `docs/screenshots/<file>.png` 的实际哈希后比对；现有 15 条视口证据与「通用大厅整页证据」两行各带 1 个完整哈希，共 17 个文件。哈希与尺寸在同一行、同一次遍历中校验。
   - 省略号简写：解析器把带 `…` 的缩略哈希当作空槽跳过，不与文件比较；本 README 的表格已无缩略哈希写法（「通用大厅整页证据」两行已改用完整哈希），解析器保留该兼容分支并由测试覆盖。不带省略号的 8–63 位短十六进制若恰好是文件 sha256 的前缀，会作为截断报告（见失败表现），以免把写短的完整哈希静默放过；普通短十六进制（如表格里的 7 位提交前缀）不受影响。
-  - 合计 30 行 / 30 个文件，其中 16 个文件校验完整 sha256。只读 README 与已提交 PNG，不执行截图脚本、不写文件，也不需要浏览器或生产构建。
+  - 合计 31 行 / 31 个文件，其中 17 个文件校验完整 sha256。只读 README 与已提交 PNG，不执行截图脚本、不写文件，也不需要浏览器或生产构建。
 - CI 位置：`.github/workflows/ci.yml` 的 `verify` job，在 `Unit tests`（`npm run test:unit`）之后、`Production build`（`npm run build`）之前新增名为 `Screenshot doc dimensions` 的步骤；`verify` 的 `timeout-minutes` 保持 20。放在构建前，尺寸或哈希漂移会尽早失败。
 - 步骤命令：`npm run verify:screenshots:doc-dims`（即 `node scripts/check-screenshot-doc-dims.mjs`）。
-- 复现命令：`npm run verify:screenshots:doc-dims`。通过时输出 `OK: 检查了 30 个文件 / 30 行 README（整页 16 行 / 视口 14 行，sha256 16 个文件），尺寸与 sha256 全部一致。` 并以 0 退出；该计数与 `tests/unit/screenshot-doc-dims.test.ts` 的 CLI 契约断言一致。
+- 复现命令：`npm run verify:screenshots:doc-dims`。通过时输出 `OK: 检查了 31 个文件 / 31 行 README（整页 16 行 / 视口 15 行，sha256 17 个文件），尺寸与 sha256 全部一致。` 并以 0 退出；该计数与 `tests/unit/screenshot-doc-dims.test.ts` 的 CLI 契约断言一致。
 - 失败表现：尺寸问题与哈希问题进入同一个问题列表，并以相同的非 0 状态退出。把 `after-hub-copy-desktop.png` 行斜杠后的 `1440×1000` 改成 `1441×1000` 后，本地实测输出：
 
 ```text
-FAIL: 发现 1 处尺寸 / sha256 问题（检查了 30 个文件 / 30 行 README，整页 16 行 / 视口 14 行）：
+FAIL: 发现 1 处尺寸 / sha256 问题（检查了 31 个文件 / 31 行 README，整页 16 行 / 视口 15 行）：
   README 87: after-hub-copy-desktop.png: 视口 PNG 1441×1000 != PNG 1440×1000（尺寸不一致）
 ```
 
   把 `after-zhen-sha-route-desktop.png` 行的完整 sha256 首字符 `8` 改成 `0` 后输出：
 
 ```text
-FAIL: 发现 1 处尺寸 / sha256 问题（检查了 30 个文件 / 30 行 README，整页 16 行 / 视口 14 行）：
+FAIL: 发现 1 处尺寸 / sha256 问题（检查了 31 个文件 / 31 行 README，整页 16 行 / 视口 15 行）：
   README 68: after-zhen-sha-route-desktop.png: sha256 文档 0f903d39bb5e681ec9a59a322ab5a759c5058df6c24f6ffa44a11785ef1a8002 != 实际 8f903d39bb5e681ec9a59a322ab5a759c5058df6c24f6ffa44a11785ef1a8002（sha256 不一致）
 ```
 
   把同一行的完整 sha256 去掉最后一位（截断成 63 位）后输出：
 
 ```text
-FAIL: 发现 1 处尺寸 / sha256 问题（检查了 30 个文件 / 30 行 README，整页 16 行 / 视口 14 行）：
+FAIL: 发现 1 处尺寸 / sha256 问题（检查了 31 个文件 / 31 行 README，整页 16 行 / 视口 15 行）：
   README 68: after-zhen-sha-route-desktop.png: sha256 文档 8f903d39bb5e681ec9a59a322ab5a759c5058df6c24f6ffa44a11785ef1a800 != 实际 8f903d39bb5e681ec9a59a322ab5a759c5058df6c24f6ffa44a11785ef1a8002（sha256 截断：文档 63 位，实际 64 位）
 ```
 
   以上修改都以 1 退出，恢复文档后重新通过；「通用大厅整页证据」两行现在也校验完整 sha256，改错一个字符，或删掉末尾一位（得到 63 位前缀），同样以 1 退出并给出行号、文件名与两份哈希。整页行仍按原口径校验，把 `after-minesweeper-scores-desktop.png` 行的 `整页 1440×1606` 改成 `1440×1607` 时输出 `README 296: after-minesweeper-scores-desktop.png: 整页 1440×1607 != PNG 1440×1606（尺寸不一致）`。PNG 缺失、PNG 签名错误或 IHDR 截断时同样逐条给出 README 行号、文件名、文档值与实际 PNG 状态。
 - 实测耗时：2026-11-11 在 `agent/plan-134-t1` 的本地 worktree 实测，`npm run verify:screenshots:doc-dims` 约 0.08–0.09 s（`node scripts/check-screenshot-doc-dims.mjs` 本身约 0.02 s，其余为 npm 启动开销），属于毫秒级；相对 `verify` job 的分钟级耗时（见下节 WebKit 冒烟步骤的参考 run）可忽略。CI runner 的绝对耗时不同，以实际 run 为准。
-- 防回归：`tests/unit/ci-workflow.test.ts` 断言 `Screenshot doc dimensions` 步骤存在、其 `run` 恰为 `npm run verify:screenshots:doc-dims`、位于 `npm run test:unit` 之后且在 `npm run build` 之前，并继续钉住 `verify` 的 `timeout-minutes: 20`；脚本行为（整页 / 视口尺寸写错、完整 sha256 写错与截断、省略号简写跳过、PNG 缺失 / 签名错误 / IHDR 截断、CLI 退出码与 30 行 / 30 文件 / 16 个哈希文件计数）由 `tests/unit/screenshot-doc-dims.test.ts` 覆盖。
+- 防回归：`tests/unit/ci-workflow.test.ts` 断言 `Screenshot doc dimensions` 步骤存在、其 `run` 恰为 `npm run verify:screenshots:doc-dims`、位于 `npm run test:unit` 之后且在 `npm run build` 之前，并继续钉住 `verify` 的 `timeout-minutes: 20`；脚本行为（整页 / 视口尺寸写错、完整 sha256 写错与截断、省略号简写跳过、PNG 缺失 / 签名错误 / IHDR 截断、CLI 退出码与 31 行 / 31 文件 / 17 个哈希文件计数）由 `tests/unit/screenshot-doc-dims.test.ts` 覆盖。
 
 ## CI：WebKit 窄屏截图冒烟（Issue #121）
 
