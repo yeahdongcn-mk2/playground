@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -8,8 +8,64 @@ import {
 } from '../../src/share/base64url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SOURCE_PATH = join(ROOT, 'src', 'share', 'base64url.ts');
+const SHARE_DIR = join(ROOT, 'src', 'share');
+const SHARED_HELPER_FILE = 'base64url.ts';
+const SOURCE_PATH = join(SHARE_DIR, SHARED_HELPER_FILE);
 const SOURCE = readFileSync(SOURCE_PATH, 'utf8');
+
+/** The three share-link codecs that must route base64url through the helper. */
+const CODEC_FILES = [
+  'challenge-link.ts',
+  'report-link.ts',
+  'ghost-link.ts',
+] as const;
+
+/** Read one source file below `src/share`. */
+function readShareSource(fileName: string): string {
+  return readFileSync(join(SHARE_DIR, fileName), 'utf8');
+}
+
+/** The single import that brings both helpers in from the shared module. */
+const SHARED_HELPER_IMPORT =
+  /import\s*\{([^}]*)\}\s*from\s*['"]\.\/base64url['"]/;
+
+/**
+ * Markers of a hand-written base64url codec. `src/share/base64url.ts` owns
+ * all of them, so any other share module carrying one has kept a private
+ * copy instead of importing the shared helper.
+ */
+const PRIVATE_CODEC_MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
+  ['the BASE64URL_ALPHABET table', /\bBASE64URL_ALPHABET\b/],
+  ['a *PAD_MASK constant', /\b[A-Z0-9_]*PAD_MASK\b/],
+  ['the base64UrlValue lookup', /\bbase64UrlValue\b/],
+  [
+    'a local bytesToBase64Url definition',
+    /\b(?:function|const|let|var)\s+bytesToBase64Url\b/,
+  ],
+  [
+    'a local base64UrlToBytes definition',
+    /\b(?:function|const|let|var)\s+base64UrlToBytes\b/,
+  ],
+  [
+    'a literal base64 alphabet',
+    /ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/,
+  ],
+];
+
+/** The named bindings an import clause pulls in, ignoring aliases and `type`. */
+function importedNames(clause: string): string[] {
+  return clause
+    .split(',')
+    .map(
+      (entry) =>
+        entry
+          .trim()
+          .replace(/^type\s+/, '')
+          .split(/\s+as\s+/)[0]
+          ?.trim() ?? '',
+    )
+    .filter((name) => name.length > 0);
+}
 
 /** UTF-8 bytes of one text, the same input the three share codecs feed in. */
 function textBytes(value: string): Uint8Array {
@@ -186,5 +242,56 @@ describe('shared helper source contract', () => {
       /\b(?:document|window|navigator|localStorage|sessionStorage|indexedDB|fetch|XMLHttpRequest|WebSocket)\b/,
     );
     expect(SOURCE).not.toMatch(/\bDate\b|Math\.random|\bcrypto\b|\bperformance\b/);
+  });
+});
+
+describe('shared base64url across the share codecs', () => {
+  it.each(CODEC_FILES)(
+    '%s imports both helpers from ./base64url',
+    (fileName) => {
+      const source = readShareSource(fileName);
+      const match = SHARED_HELPER_IMPORT.exec(source);
+      expect(
+        match,
+        `${fileName} must import from './base64url'`,
+      ).not.toBeNull();
+
+      const names = importedNames(match?.[1] ?? '');
+      expect(names, `${fileName} helper imports`).toContain(
+        'bytesToBase64Url',
+      );
+      expect(names, `${fileName} helper imports`).toContain('base64UrlToBytes');
+    },
+  );
+
+  it.each(CODEC_FILES)('%s carries no private codec copy', (fileName) => {
+    const source = readShareSource(fileName);
+    for (const [description, marker] of PRIVATE_CODEC_MARKERS) {
+      expect(
+        source,
+        `${fileName} must not carry ${description}`,
+      ).not.toMatch(marker);
+    }
+  });
+
+  it('leaves the only hand-written codec in src/share/base64url.ts', () => {
+    const otherModules = readdirSync(SHARE_DIR)
+      .filter((fileName) => fileName.endsWith('.ts'))
+      .filter((fileName) => !fileName.endsWith('.test.ts'))
+      .filter((fileName) => fileName !== SHARED_HELPER_FILE)
+      .sort();
+
+    // A guard that silently scanned nothing would always pass.
+    expect(otherModules.length).toBeGreaterThan(0);
+
+    for (const fileName of otherModules) {
+      const source = readShareSource(fileName);
+      for (const [description, marker] of PRIVATE_CODEC_MARKERS) {
+        expect(
+          source,
+          `${fileName} must not carry ${description}; import './base64url' instead`,
+        ).not.toMatch(marker);
+      }
+    }
   });
 });
