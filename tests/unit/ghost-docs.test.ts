@@ -56,6 +56,10 @@ const README_KEYWORDS = [
   '幽灵已完赛',
   '本局已结束',
   '不会替换本地的 seed',
+  '180 / 270',
+  '标准开局',
+  'non-standard-opening',
+  '这局幽灵的开局节奏不是镇煞标准开局',
   '保存战绩符',
   '零 fetch / XHR / WebSocket',
   'console error',
@@ -95,6 +99,10 @@ const FRAMEWORK_KEYWORDS = [
   'unsupported-game',
   'empty-code',
   'malformed-code',
+  'non-standard-opening',
+  'GHOST_STANDARD_FIRST_TELEGRAPH_TICKS',
+  'isStandardGhostOpening',
+  '180 / 270',
   'GHOST_ROUTE_DEFAULT_START',
   'ghost-notice',
   'src/games/zhen-sha/ghost-session.ts',
@@ -452,6 +460,48 @@ describe('幽灵同场文档结构守卫', () => {
       expect.arrayContaining([
         expect.stringContaining('缺少必需内容：复制幽灵链接'),
         expect.stringContaining('缺少必需内容：零 fetch / XHR / WebSocket'),
+      ]),
+    );
+  });
+
+  it('删掉标准开局集合时两份文档的守卫都失败', () => {
+    const readme = replaceSectionBody(README_TEXT, README_HEADING, (body) =>
+      body.replaceAll('180 / 270', '两个值'),
+    );
+    const framework = replaceSectionBody(
+      FRAMEWORK_TEXT,
+      FRAMEWORK_HEADING,
+      (body) => body.replaceAll('180 / 270', '两个值'),
+    );
+    const problems = collectProblems(readme, framework);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('README.md「幽灵同场」小节缺少必需内容：180 / 270'),
+        expect.stringContaining(
+          'docs/framework.md「幽灵同场」小节缺少必需内容：180 / 270',
+        ),
+      ]),
+    );
+  });
+
+  it('删掉非标准开局 reason 时两份文档的守卫都失败', () => {
+    const readme = replaceSectionBody(README_TEXT, README_HEADING, (body) =>
+      body.replaceAll('non-standard-opening', ''),
+    );
+    const framework = replaceSectionBody(
+      FRAMEWORK_TEXT,
+      FRAMEWORK_HEADING,
+      (body) => body.replaceAll('non-standard-opening', ''),
+    );
+    const problems = collectProblems(readme, framework);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'README.md「幽灵同场」小节缺少必需内容：non-standard-opening',
+        ),
+        expect.stringContaining(
+          'docs/framework.md「幽灵同场」小节缺少必需内容：non-standard-opening',
+        ),
       ]),
     );
   });

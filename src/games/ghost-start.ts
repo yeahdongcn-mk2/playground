@@ -13,9 +13,12 @@
  *   and show nothing;
  * - `valid`: the code decodes into one recorded run, replay it beside this
  *   round without replacing the local seed or start configuration;
- * - `invalid`: the parameter is present but empty, malformed, or names a game
- *   other than {@link GHOST_LINK_GAME_ID}. Ghost links only belong to Zhen Sha,
- *   so every other route reports `unsupported-game`.
+ * - `invalid`: the parameter is present but empty, malformed, names a game
+ *   other than {@link GHOST_LINK_GAME_ID}, or decodes into a run whose opening
+ *   is not one of the standard Zhen Sha openings. Ghost links only belong to
+ *   Zhen Sha, so every other route reports `unsupported-game`; a decodable run
+ *   whose opening is outside the standard `180` / `270` ticks reports
+ *   `non-standard-opening` and is not replayed.
  *
  * The ghost is orthogonal to the local opening: it never replaces the local
  * seed/config, so a `?ghost=` may appear alone or beside `?daily=` /
@@ -29,7 +32,10 @@
  */
 
 import type { GameStart } from '../core/game';
-import type { GhostRun } from '../share/ghost-contract';
+import {
+  isStandardGhostOpening,
+  type GhostRun,
+} from '../share/ghost-contract';
 import { GHOST_LINK_GAME_ID, decodeGhostLink } from '../share/ghost-link';
 
 /** Query parameter that carries the ghost code on a game hash route. */
@@ -56,7 +62,8 @@ export const GHOST_ROUTE_DEFAULT_START: Omit<GameStart, 'ghost'> = {
 export type GhostRouteInvalidReason =
   | 'unsupported-game'
   | 'empty-code'
-  | 'malformed-code';
+  | 'malformed-code'
+  | 'non-standard-opening';
 
 /** The route carries no ghost parameter at all. */
 export interface GhostRouteNone {
@@ -121,6 +128,13 @@ function ghostCodeFromHash(hash: string): string | null {
  * of silently opening without it, which lets the shell show the ghost notice.
  * The only replayable game is {@link GHOST_LINK_GAME_ID}; every other route
  * reports `unsupported-game` before the code is decoded.
+ *
+ * A codec-valid recording is not automatically replayable: the wire format
+ * accepts any opening in `1..GHOST_MAX_TICK` so custom charts survive
+ * encode/decode, while the Zhen Sha route is a product rule that only opens
+ * the standard `180` / `270` tick openings. A decodable run with any other
+ * opening is `non-standard-opening`, so a crafted link cannot replace the
+ * local opening with a 1-tick or 72000-tick chart.
  */
 export function parseGhostRoute(hash: string, gameId: string): GhostRoute {
   const code = ghostCodeFromHash(hash);
@@ -141,6 +155,10 @@ export function parseGhostRoute(hash: string, gameId: string): GhostRoute {
     // Every codec/contract rejection (transport problem or bad recording) is
     // one unusable ghost to the route layer, so the shell has one explanation.
     return { status: 'invalid', reason: 'malformed-code' };
+  }
+
+  if (!isStandardGhostOpening(decoded.run.firstTelegraphTicks)) {
+    return { status: 'invalid', reason: 'non-standard-opening' };
   }
 
   return { status: 'valid', run: decoded.run };

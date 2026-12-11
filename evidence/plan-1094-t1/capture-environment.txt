@@ -1,0 +1,11 @@
+{
+  "script": "evidence/plan-1094-t1/capture-notice.mjs",
+  "baselineCommit": "168660dd966506eb33dcd9393c2513d11b7e79e5",
+  "beforeRoot": ".plan/plan-1094-baseline",
+  "route": "/#/games/zhen-sha?debug=1&seed=7&ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoyNDAsImlucHV0cyI6W1swLDI0MF0sWzEsNTYwXSxbMiw1NzBdXSwicmVzdWx0Ijp7InN0YXR1cyI6IndvbiIsImVsYXBzZWRNcyI6NDc1OC4zMzMzMzMzMzMzMzMsInBlcmZlY3RzIjoxfX0",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "engine": "chromium"
+}

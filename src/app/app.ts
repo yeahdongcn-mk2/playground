@@ -823,6 +823,7 @@ const GHOST_INVALID_REASON: Readonly<
   'unsupported-game': '这款游戏不支持幽灵同场',
   'empty-code': '链接里没有幽灵记录',
   'malformed-code': '幽灵记录已损坏',
+  'non-standard-opening': '这局幽灵的开局节奏不是镇煞标准开局',
 };
 
 /**
