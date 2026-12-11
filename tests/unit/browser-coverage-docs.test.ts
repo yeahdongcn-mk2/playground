@@ -119,6 +119,17 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineSaveTransferCases',
   },
   {
+    name: 'achievements wall',
+    chromium: 'tests/e2e/achievements.mobile.spec.ts',
+    webkit: 'tests/e2e/achievements.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/achievements.spec.ts',
+    // The Pixel 7 entry is a pure wiring point like the desktop and WebKit
+    // ones, so it must not grow a copied case or a relaxed assertion either.
+    chromiumWiring: true,
+    shared: 'tests/e2e/achievements-cases.ts',
+    define: 'defineAchievementCases',
+  },
+  {
     name: 'snake phone cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
