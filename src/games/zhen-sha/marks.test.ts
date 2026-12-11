@@ -269,9 +269,10 @@ describe('zhen-sha cinnabar seal, wordmark and gold arc edge', () => {
     // quadratic's control point and endpoint is the recorded quadraticCurveTo
     // arguments in zhen-sha-view.test.ts.
     expect(VIEW).toContain('drawStaff(ctx, state, flash)');
-    // Input mapping is untouched by this subtask.
-    expect(VIEW).toContain("engine.input('block')");
-    expect(VIEW).toContain("engine.input('strike')");
+    // The gestures still map to the same engine actions; the ghost recorder
+    // wraps each application in `applyInput()` for its absolute-tick schedule.
+    expect(VIEW).toContain("applyInput('block')");
+    expect(VIEW).toContain("applyInput('strike')");
 
     const glow = ruleBody('.zhen-sha-arc-glow');
     const edge = ruleBody('.zhen-sha-arc-edge');

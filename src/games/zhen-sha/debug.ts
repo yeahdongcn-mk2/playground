@@ -12,6 +12,8 @@
  */
 
 import type { ZhenShaAction, ZhenShaSnapshot } from './engine';
+import type { GhostComparison, GhostRaceDisplay } from './ghost';
+import type { GhostSessionMode } from './ghost-session';
 
 /** Seed used when the URL omits `seed` or supplies a non-integer value. */
 export const DEFAULT_DEBUG_SEED = 1;
@@ -34,9 +36,26 @@ export interface ZhenShaDebugOptions {
   readonly inputs: readonly ZhenShaDebugInput[];
 }
 
-/** Debug state: the engine snapshot plus the pinned seed. */
+/**
+ * Read-only ghost race observation for the debug seam.
+ *
+ * `mode` says whether this mount records the local duel or replays a friend's
+ * run. `snapshot` and `display` stay `null` while recording because there is
+ * no opponent yet; `comparison` is only filled once the settlement compares
+ * the two results. Nothing here is writable: the view owns the session.
+ */
+export interface ZhenShaDebugGhostState {
+  readonly mode: GhostSessionMode;
+  readonly snapshot: ZhenShaSnapshot | null;
+  readonly display: GhostRaceDisplay | null;
+  readonly comparison: GhostComparison | null;
+}
+
+/** Debug state: the engine snapshot plus the pinned seed and ghost race view. */
 export interface ZhenShaDebugState extends ZhenShaSnapshot {
   readonly seed: number;
+  /** Recording or replay session observation; read-only. */
+  readonly ghost: ZhenShaDebugGhostState;
 }
 
 /** Test seam installed as `window.__playground` only for `?debug=1` routes. */

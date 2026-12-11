@@ -16,7 +16,7 @@
     },
     {
       "file": "debug.ts",
-      "lines": 140
+      "lines": 159
     },
     {
       "file": "engine.ts",
@@ -56,12 +56,12 @@
     },
     {
       "file": "zhen-sha-view.ts",
-      "lines": 1110
+      "lines": 1391
     },
     {
       "file": "zhen-sha.css",
-      "lines": 891
+      "lines": 926
     }
   ],
-  "total": 4970
+  "total": 5305
 }
