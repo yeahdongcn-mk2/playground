@@ -45,11 +45,21 @@ const PIPELINE_FACTS = [
 ] as const;
 
 const PIPELINE_TITLE = '为什么这个仓库特别';
+const OVERVIEW_TITLE = '游戏与框架总览';
+const NEW_GAME_TITLE = '新增一个游戏';
 const KNOWN_LIMITATIONS_TITLE = '已知限制';
 const QUICK_START_TITLE = '快速开始';
 const PIPELINE_HEADING = `## ${PIPELINE_TITLE}`;
+const OVERVIEW_HEADING = `## ${OVERVIEW_TITLE}`;
+const NEW_GAME_HEADING = `## ${NEW_GAME_TITLE}`;
 const KNOWN_LIMITATIONS_HEADING = `## ${KNOWN_LIMITATIONS_TITLE}`;
 const QUICK_START_HEADING = `## ${QUICK_START_TITLE}`;
+
+/** The moved Issue #11 delivery history now opens the 新增一个游戏 section. */
+const ISSUE_HISTORY_MARKER = '本仓库从 Issue #11 起步';
+
+/** The lobby capture already used as the first-screen hero, not repeated in 总览. */
+const DUPLICATE_HUB_IMAGE = 'docs/screenshots/after-hub-desktop.png';
 
 /** Copy `快速开始` must keep, in document order, after moving to the README end. */
 const QUICK_START_MARKERS = [
@@ -101,6 +111,11 @@ function sectionBody(source: string, heading: string): string {
 /** Every level-2 heading in document order. */
 function level2Headings(source: string): string[] {
   return [...source.matchAll(/^## (.+)$/gm)].map((match) => match[1] ?? '');
+}
+
+/** Every markdown heading line, levels 1-6, in document order. */
+function headingLines(source: string): string[] {
+  return [...source.matchAll(/^#{1,6} .+$/gm)].map((match) => match[0]);
 }
 
 /** One gameplay bullet line directly below the hero image, if any. */
@@ -263,6 +278,75 @@ function assertQuickStartLast(source: string): void {
   }
 }
 
+function assertSingleProductNameHeading(source: string): void {
+  const named = headingLines(source).filter((heading) =>
+    heading.includes(PRODUCT_NAME),
+  );
+  expect(
+    named,
+    `README 中带「${PRODUCT_NAME}」的标题应只有一级标题「${PRODUCT_TITLE}」`,
+  ).toEqual([PRODUCT_TITLE]);
+}
+
+function assertOverviewSection(source: string): void {
+  const headings = level2Headings(source);
+  const pipelineIndex = headings.indexOf(PIPELINE_TITLE);
+  const overviewIndex = headings.indexOf(OVERVIEW_TITLE);
+  expect(
+    pipelineIndex,
+    `README 缺少「${PIPELINE_HEADING}」小节`,
+  ).toBeGreaterThan(-1);
+  expect(
+    overviewIndex,
+    `README 缺少「${OVERVIEW_HEADING}」小节`,
+  ).toBeGreaterThan(-1);
+  expect(
+    overviewIndex,
+    `「${OVERVIEW_HEADING}」应位于「${PIPELINE_HEADING}」之后`,
+  ).toBeGreaterThan(pipelineIndex);
+
+  const firstGameplayIndex = headings.findIndex((heading) =>
+    heading.endsWith('玩法'),
+  );
+  expect(firstGameplayIndex, 'README 缺少游戏玩法小节').toBeGreaterThan(-1);
+  expect(
+    overviewIndex,
+    `「${OVERVIEW_HEADING}」应位于各游戏玩法小节之前`,
+  ).toBeLessThan(firstGameplayIndex);
+
+  const body = sectionBody(source, OVERVIEW_HEADING);
+  expect(
+    body,
+    `「${OVERVIEW_HEADING}」不应再以 Issue #11 交付史开场`,
+  ).not.toContain('Issue #11 的交付');
+  expect(
+    body,
+    `「${OVERVIEW_HEADING}」不应再重复首屏主视觉之外的大厅截图 ${DUPLICATE_HUB_IMAGE}`,
+  ).not.toContain(DUPLICATE_HUB_IMAGE);
+}
+
+function assertMigratedIssueHistory(source: string): void {
+  const body = sectionBody(source, NEW_GAME_HEADING);
+  expect(
+    body,
+    `「${NEW_GAME_HEADING}」应包含迁移后的 Issue #11 历史段`,
+  ).toContain(ISSUE_HISTORY_MARKER);
+  for (const issue of ['Issue #11', 'Issue #19', 'Issue #250'] as const) {
+    expect(
+      body,
+      `「${NEW_GAME_HEADING}」的历史段应保留 ${issue}`,
+    ).toContain(issue);
+  }
+  expect(body, '历史段应保留「第六款完整游戏」事实').toContain(
+    '第六款完整游戏',
+  );
+  for (const game of shippedGames) {
+    expect(body, `历史段应保留「${game.meta.title}」`).toContain(
+      game.meta.title,
+    );
+  }
+}
+
 describe('README product page', () => {
   it('opens with the product pitch instead of the retired fixture disclaimer', () => {
     assertProductOpening(README);
@@ -278,6 +362,18 @@ describe('README product page', () => {
 
   it('keeps a 为什么这个仓库特别 section with the automated-pipeline story', () => {
     assertPipelineSection(README);
+  });
+
+  it('keeps only the H1 as the heading that repeats the product name', () => {
+    assertSingleProductNameHeading(README);
+  });
+
+  it('places 游戏与框架总览 after 为什么这个仓库特别 without history or the duplicate hub capture', () => {
+    assertOverviewSection(README);
+  });
+
+  it('moves the Issue #11 delivery history into 新增一个游戏', () => {
+    assertMigratedIssueHistory(README);
   });
 
   it('moves 快速开始 after 已知限制 and keeps it as the last level-2 section', () => {
@@ -323,5 +419,44 @@ describe('README product page guards', () => {
   it('rejects a 快速开始 that is not the last level-2 section', () => {
     const withAppendix = `${README}\n## 附录\n\n追加的小节。\n`;
     expect(() => assertQuickStartLast(withAppendix)).toThrow(/最后一个/);
+  });
+
+  it('rejects a second heading that repeats the product name', () => {
+    const duplicated = `${PRODUCT_TITLE}\n\n## ${PRODUCT_NAME}：共享网页游戏框架\n\n${README.slice(
+      PRODUCT_TITLE.length,
+    )}`;
+    expect(() => assertSingleProductNameHeading(duplicated)).toThrow(
+      /Playground Arcade/,
+    );
+  });
+
+  it('rejects an overview section that keeps the issue history or the duplicate hub capture', () => {
+    const withHistory = README.replace(
+      OVERVIEW_HEADING,
+      `${OVERVIEW_HEADING}\n\n这是 Issue #11 的交付：旧的总览开场。`,
+    );
+    expect(() => assertOverviewSection(withHistory)).toThrow(/Issue #11 的交付/);
+
+    const withHubCapture = README.replace(
+      OVERVIEW_HEADING,
+      `${OVERVIEW_HEADING}\n\n![Playground Arcade 大厅](${DUPLICATE_HUB_IMAGE})`,
+    );
+    expect(() => assertOverviewSection(withHubCapture)).toThrow(
+      /after-hub-desktop/,
+    );
+  });
+
+  it('rejects 游戏与框架总览 placed before 为什么这个仓库特别', () => {
+    const swapped = README.replace(OVERVIEW_HEADING, '## __OVERVIEW__')
+      .replace(PIPELINE_HEADING, OVERVIEW_HEADING)
+      .replace('## __OVERVIEW__', PIPELINE_HEADING);
+    expect(() => assertOverviewSection(swapped)).toThrow(/之后/);
+  });
+
+  it('rejects 新增一个游戏 that lost the migrated Issue #11 history', () => {
+    const withoutHistory = README.replace(/^本仓库从 Issue #11 起步.*$/m, '');
+    expect(() => assertMigratedIssueHistory(withoutHistory)).toThrow(
+      /Issue #11/,
+    );
   });
 });

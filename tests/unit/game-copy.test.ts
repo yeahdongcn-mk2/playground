@@ -81,12 +81,17 @@ describe('current game copy', () => {
   });
 
   it('keeps the README title, intro, verification and limitations on the six games', () => {
-    const heading = lineContaining(README, '## Playground Arcade：');
+    const overview = lineContaining(README, '## 游戏与框架总览');
+    expect(overview).toBe('## 游戏与框架总览');
+    expect(overview).not.toContain('Playground Arcade');
+    expect(overview).not.toContain('Issue #11');
+
+    const top = README.slice(0, README.indexOf('\n## '));
     for (const title of shippedTitles) {
-      expect(heading).toContain(title);
+      expect(top).toContain(title);
     }
 
-    const intro = lineContaining(README, '这是 Issue #11 的交付');
+    const intro = lineContaining(README, '本仓库从 Issue #11 起步');
     expect(intro).toContain(`第${shippedCount}款完整游戏`);
     for (const title of shippedTitles) {
       expect(intro).toContain(title);
