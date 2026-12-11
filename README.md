@@ -1,8 +1,23 @@
-# playground
+# Playground Arcade
 
-本仓库用于验证 dsh-superagent 的端到端流程，随时可能被自动改写。
+Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款完整游戏——贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞——不用安装，打开就玩。
 
-供 dsh-superagent 做端到端测试使用。
+![Playground Arcade 大厅首屏：镇煞主推区与六款游戏入口](docs/screenshots/readme-hero-1440x1000.png)
+
+六款游戏，各有各的玩法：
+
+- **贪食蛇**：吃果实让蛇变长并加速，撞墙或撞到自己就结束。
+- **俄罗斯方块**：旋转、移动下落的七种方块，消行得分并越玩越快。
+- **2048**：滑动合并相同的数字，在 4×4 棋盘上凑出 2048 并刷新最高分。
+- **打砖块**：左右移动挡板接住小球，打光砖块过关。
+- **扫雷**：根据数字推断雷的位置，翻开全部安全格获胜。
+- **镇煞**：轻点格挡杀招、长按蓄势，破防后松手一棍定胜负。
+
+## 为什么这个仓库特别
+
+每一行代码、每一次评审、每一次合并都由自动化流水线完成，人只做产品和方向。
+
+这是一个真实的流水线试验场：需求拆解、实现、测试、截图与评审都由自动化流水线推进，仓库里的 issue、PR、检查记录和截图证据都是它真实运行留下的痕迹。
 
 ## Playground Arcade：共享网页游戏框架 + 贪食蛇 + 俄罗斯方块 + 2048 + 打砖块 + 扫雷 + 镇煞
 
@@ -29,29 +44,6 @@
 
 框架的契约、生命周期、输入 / 资源 / 渲染约定与 2D/3D 扩展方式见 **[docs/framework.md](docs/framework.md)**。
 技术栈选型与候选对比见 **[docs/tech-stack-decision.md](docs/tech-stack-decision.md)**（t1 交付）。
-
-## 快速开始
-
-要求 Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）与 npm 10+。
-
-```bash
-npm install
-npm run dev
-```
-
-打开 <http://localhost:5173>，点击「开始《镇煞》」直接开玩；也可以在大厅选择「贪食蛇」「俄罗斯方块」「2048」「打砖块」「扫雷」，或点「进入空白画布」查看框架示例。
-
-### 本地 pre-commit
-
-CI 在类型检查、lint、单测与构建之前会先用 pre-commit 检查全仓库。建议首次克隆后安装同版本的钩子，让这些问题在提交前本地就能发现：
-
-```bash
-pip install pre-commit==4.7.0
-pre-commit install
-pre-commit run --all-files
-```
-
-pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和缓存键保持一致。升级时请同步更新 CI 的安装命令与缓存键、`.pre-commit-config.yaml` 顶部注释、`docs/ci-flaky-policy.md` 的安装说明以及本节指引，然后运行 `npm run test:unit` 防止版本漂移。
 
 ## 贪食蛇玩法
 
@@ -633,3 +625,26 @@ Playwright 的 WebKit 是 Linux 上的 WebKit 构建，不等于 iOS Safari。�
 - 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏契约、framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048、打砖块与战报保存 / 深链的手机端 spec 已覆盖两引擎，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。窄屏契约的边界是最低视口 320×640（高度 <640 不保证）、矩阵外组合（如 375×640、400×667）不承诺首屏重开，以及列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
 - 扫雷使用原生 DOM 网格，不进入 Phaser chunk；其余 2D 游戏仍共用 Phaser 适配层。
 - Phaser 引擎 chunk 约数百 KB（gzip），只在进入使用 Phaser 的游戏时加载；大厅首屏和纯 DOM 的扫雷都不包含引擎。
+
+## 快速开始
+
+要求 Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（受 jsdom 30 的 Node engines 约束）与 npm 10+。
+
+```bash
+npm install
+npm run dev
+```
+
+打开 <http://localhost:5173>，点击「开始《镇煞》」直接开玩；也可以在大厅选择「贪食蛇」「俄罗斯方块」「2048」「打砖块」「扫雷」，或点「进入空白画布」查看框架示例。
+
+### 本地 pre-commit
+
+CI 在类型检查、lint、单测与构建之前会先用 pre-commit 检查全仓库。建议首次克隆后安装同版本的钩子，让这些问题在提交前本地就能发现：
+
+```bash
+pip install pre-commit==4.7.0
+pre-commit install
+pre-commit run --all-files
+```
+
+pre-commit 固定为 `4.7.0`，与 `.github/workflows/ci.yml` 的安装命令和缓存键保持一致。升级时请同步更新 CI 的安装命令与缓存键、`.pre-commit-config.yaml` 顶部注释、`docs/ci-flaky-policy.md` 的安装说明以及本节指引，然后运行 `npm run test:unit` 防止版本漂移。
