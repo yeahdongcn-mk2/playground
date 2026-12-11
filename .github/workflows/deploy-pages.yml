@@ -1,0 +1,67 @@
+name: Deploy GitHub Pages
+
+# Publish the static site below https://yeahdongcn-mk2.github.io/playground/ on
+# every push to main. The /playground/ base reaches Vite through the
+# PAGES_BASE_PATH environment variable; the build itself stays the repository's
+# own `npm run build` script and no bundler configuration is added here.
+#
+# The one manual prerequisite, Settings → Pages → Source: GitHub Actions, is a
+# human step owned by the #admin issue. This workflow does not simulate it: it
+# only builds, checks and deploys an already enabled Pages site.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages deployment at a time. Queue a push that arrives during a running
+# deployment instead of cancelling it, so a published artifact is never
+# withdrawn mid-upload.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the /playground/ site
+        run: PAGES_BASE_PATH=/playground/ npm run build
+
+      # Fail before uploading anything when the built URLs, precache or web app
+      # manifest escape /playground/. The checker only reads dist.
+      - name: Check the dist output is deployable
+        run: PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
