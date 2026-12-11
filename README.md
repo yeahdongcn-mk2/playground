@@ -19,11 +19,7 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 
 这是一个真实的流水线试验场：需求拆解、实现、测试、截图与评审都由自动化流水线推进，仓库里的 issue、PR、检查记录和截图证据都是它真实运行留下的痕迹。
 
-## Playground Arcade：共享网页游戏框架 + 贪食蛇 + 俄罗斯方块 + 2048 + 打砖块 + 扫雷 + 镇煞
-
-这是 Issue #11 的交付：一套可以继续扩展的网页游戏工程骨架，以及第一款完整游戏「贪食蛇」。Issue #19、#24、#27、#33 先后接入了「俄罗斯方块」「2048」「打砖块」与「扫雷」，Issue #250 接入了第六款完整游戏「镇煞」。空白画布保留为框架示例。
-
-![Playground Arcade 大厅](docs/screenshots/after-hub-desktop.png)
+## 游戏与框架总览
 
 ![贪食蛇游戏中](docs/screenshots/after-snake-playing.png)
 
@@ -478,6 +474,8 @@ games/<game>/scene → 对应引擎（动态 import）
 `core/` 不导入任何游戏或引擎；引擎只出现在游戏的懒加载 chunk 中。
 
 ## 新增一个游戏
+
+本仓库从 Issue #11 起步：一套可以继续扩展的网页游戏工程骨架，以及第一款完整游戏「贪食蛇」。Issue #19、#24、#27、#33 先后接入了「俄罗斯方块」「2048」「打砖块」与「扫雷」，Issue #250 接入了第六款完整游戏「镇煞」。空白画布保留为框架示例。
 
 1. 新建 `src/games/<id>/index.ts`，导出 `GameModule`：编写 `meta`，在 `mount()` 内动态 `import()` 自己的视图。
 2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏可复用 `src/engine/phaser2d.ts` 的 `createPhaser2DGame()`；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势、结算战绩符与测试；hash 路由后加 `?debug=1`（例如 `#/games/zhen-sha?debug=1`）安装调试接缝，用 `seed` 固定种子（缺省或非法值回退 `1`），用 `inputs=block@180,charge@541,strike@542` 指定绝对 tick 动作计划（非法条目逐条忽略），用 `step(n)` 手动固定步进，并通过 `window.__playground` 暴露 `getState` / `input` / `step` / `restart` / `destroy`）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景；最小示例参考 `src/games/blank/`。
