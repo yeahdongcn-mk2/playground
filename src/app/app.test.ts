@@ -8,12 +8,13 @@ import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
 import type { GhostRun } from '../share/ghost-contract';
-import { encodeGhostLink } from '../share/ghost-link';
+import { encodeGhostLink, ghostHref } from '../share/ghost-link';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { ACHIEVEMENT_PROGRESS_VERSION } from '../share/achievements';
 import { App, type AppOptions } from './app';
 import type { AchievementsPageOptions } from './achievements-page';
+import type { GhostsPageOptions } from './ghosts-page';
 import type { RecordsPageOptions } from './records-page';
 
 // App imports the report page dynamically, so the lazy-import failure and
@@ -41,6 +42,13 @@ const dailyModuleGate = vi.hoisted(() => ({
 // The achievements wall is the fourth lazy page; its loading, failure and
 // route-race cases gate the dynamic module the same way.
 const achievementsModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+  resolved: 0,
+}));
+
+// The ghost wall reuses the same gated lazy import for its loading, failure
+// and route-race cases.
+const ghostsModuleGate = vi.hoisted(() => ({
   pending: null as Promise<void> | null,
   resolved: 0,
 }));
@@ -133,6 +141,30 @@ function seedReportHistory(): void {
       entries: [
         { at: 1_000, card: OLDER_REPORT_CARD },
         { at: 2_000, card: REPORT_CARD },
+      ],
+    }),
+  );
+}
+
+/** Full storage key of the local ghost ledger (`src/share/ghost-ledger.ts`). */
+const GHOST_LEDGER_KEY = 'playground:v1:ghost.history';
+
+/** Older recorded duel used beside {@link GHOST_RUN}; the wall sorts it second. */
+const OLDER_GHOST_RUN: GhostRun = {
+  ...GHOST_RUN,
+  seed: 8,
+  result: { status: 'lost', elapsedMs: 3200, perfects: 0 },
+};
+
+/** Seed two valid ledger entries; the wall must show the newer save first. */
+function seedGhostLedger(): void {
+  window.localStorage.setItem(
+    GHOST_LEDGER_KEY,
+    JSON.stringify({
+      version: 1,
+      entries: [
+        { game: 'zhen-sha', at: 1_000, run: OLDER_GHOST_RUN },
+        { game: 'zhen-sha', at: 2_000, run: GHOST_RUN },
       ],
     }),
   );
@@ -333,6 +365,19 @@ async function waitForRecordsTitle(
   );
 }
 
+/** Let the lazily imported ghost wall finish its first render. */
+async function waitForGhostsTitle(
+  root: HTMLElement,
+  title = '幽灵墙',
+): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
+}
+
 /** Let the lazily imported achievements wall finish its first render. */
 async function waitForAchievementsTitle(
   root: HTMLElement,
@@ -404,6 +449,29 @@ async function mockRecordsPageSignals(signals: AbortSignal[]): Promise<void> {
           signals.push(options.signal);
         }
         return actual.renderRecordsPage(options);
+      },
+    };
+  });
+}
+
+/**
+ * Install a ghosts-page mock that records every `renderGhostsPage` signal.
+ *
+ * The real page still renders; only the options are observed, so a case can
+ * assert the shell passes the controller's signal through and reuses no
+ * aborted signal on the next render.
+ */
+async function mockGhostsPageSignals(signals: AbortSignal[]): Promise<void> {
+  vi.resetModules();
+  vi.doMock('./ghosts-page', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('./ghosts-page')>();
+    return {
+      ...actual,
+      renderGhostsPage: (options?: GhostsPageOptions) => {
+        if (options?.signal !== undefined) {
+          signals.push(options.signal);
+        }
+        return actual.renderGhostsPage(options);
       },
     };
   });
@@ -2347,6 +2415,531 @@ describe('App records route', () => {
     } finally {
       recordsModuleGate.pending = null;
       vi.doUnmock('./records-page');
+      vi.resetModules();
+    }
+  });
+});
+
+describe('App ghosts route', () => {
+  it('lazily dispatches #/ghosts and paints the saved ghosts newest first', async () => {
+    seedGhostLedger();
+    const { root } = await startAt('#/ghosts');
+    await waitForGhostsTitle(root);
+
+    expect(root.dataset.route).toBe('ghosts');
+    expect(document.title).toBe('幽灵墙 · Playground Arcade');
+    expect(root.querySelector('#view')?.className).toBe('view view--ghosts');
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+    expect(root.querySelector('#view h1')?.textContent).toBe('幽灵墙');
+    expect(root.querySelector('#view .route-loading')).toBeNull();
+    expect(root.querySelector('#view .game-mount')).toBeNull();
+    expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+
+    const rows = [
+      ...root.querySelectorAll<HTMLElement>(
+        '#view [data-testid="ghosts-entry"]',
+      ),
+    ];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.getAttribute('data-at')).toBe('2000');
+    expect(rows[0]?.getAttribute('data-result')).toBe('won');
+    expect(rows[0]?.getAttribute('href')).toBe(
+      ghostHref(encodeGhostLink(GHOST_RUN)),
+    );
+    expect(rows[1]?.getAttribute('data-at')).toBe('1000');
+    expect(rows[1]?.getAttribute('data-result')).toBe('lost');
+    expect(rows[1]?.getAttribute('href')).toBe(
+      ghostHref(encodeGhostLink(OLDER_GHOST_RUN)),
+    );
+
+    // The in-page two-step clear is wired through the shell and touches only
+    // the ledger key while the page keeps its title and h1.
+    root
+      .querySelector<HTMLButtonElement>('#view [data-testid="ghosts-clear"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="ghosts-clear-confirm"]'),
+      ).not.toBeNull();
+    });
+    root
+      .querySelector<HTMLButtonElement>(
+        '#view [data-testid="ghosts-clear-confirm-yes"]',
+      )
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="ghosts-empty"]'),
+      ).not.toBeNull();
+    });
+    expect(window.localStorage.getItem(GHOST_LEDGER_KEY)).toBeNull();
+    expect(
+      root.querySelector('#view [data-testid="ghosts-status"]')?.textContent,
+    ).toContain('已清空 2 条幽灵');
+    expect(document.title).toBe('幽灵墙 · Playground Arcade');
+    expect(root.querySelectorAll('#view h1')).toHaveLength(1);
+  });
+
+  it('renders the empty state and links back to the game and the hub', async () => {
+    const { root } = await startAt('#/ghosts');
+    await waitForGhostsTitle(root);
+
+    expect(root.dataset.route).toBe('ghosts');
+    expect(document.title).toBe('幽灵墙 · Playground Arcade');
+    expect(
+      root.querySelector('#view [data-testid="ghosts-empty"]'),
+    ).not.toBeNull();
+    expect(
+      root.querySelector('#view [data-testid="ghosts-start"]')?.getAttribute('href'),
+    ).toBe('#/games/zhen-sha');
+    expect(
+      root.querySelector('#view [data-testid="ghosts-home"]')?.getAttribute('href'),
+    ).toBe('#/');
+    expect(root.querySelector('#view [data-testid="ghosts-clear"]')).toBeNull();
+  });
+
+  it('keeps ghosts lookalikes on the not-found page', async () => {
+    const { root } = await startAt('#/ghost');
+
+    expect(root.dataset.route).toBe('unknown');
+    expect(routeTitle(root)).toBe('没有找到这个页面');
+    expect(document.title).toBe('没有找到这个页面 · Playground Arcade');
+    expect(root.querySelector('#view [data-testid="ghosts-page"]')).toBeNull();
+  });
+
+  it('passes a fresh abort signal to the ghost wall and aborts it on every route leave', async () => {
+    seedGhostLedger();
+    const signals: AbortSignal[] = [];
+    await mockGhostsPageSignals(signals);
+
+    try {
+      const { root } = await startAt('#/ghosts');
+      await waitForGhostsTitle(root);
+      expect(signals).toHaveLength(1);
+      const first = signals[0];
+      expect(first).toBeDefined();
+      if (first === undefined) return;
+      expect(first.aborted).toBe(false);
+      const firstAborts = vi.fn();
+      first.addEventListener('abort', firstAborts);
+
+      // A hashchange away tears the page down: one abort, not one per leave.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(first.aborted).toBe(true);
+      expect(firstAborts).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(firstAborts).toHaveBeenCalledTimes(1);
+
+      // Re-entering creates a fresh controller instead of reusing the dead one.
+      navigate('#/ghosts');
+      await vi.waitFor(
+        () => {
+          expect(signals).toHaveLength(2);
+        },
+        { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+      );
+      const second = signals[1];
+      expect(second).toBeDefined();
+      if (second === undefined) return;
+      expect(second).not.toBe(first);
+      expect(second.aborted).toBe(false);
+
+      // Rendering the same route again aborts the current signal too.
+      navigate('#/ghosts');
+      await vi.waitFor(
+        () => {
+          expect(signals).toHaveLength(3);
+        },
+        { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+      );
+      expect(second.aborted).toBe(true);
+      expect(signals[2]?.aborted).toBe(false);
+    } finally {
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts the ghost wall signal on stop', async () => {
+    seedGhostLedger();
+    const signals: AbortSignal[] = [];
+    await mockGhostsPageSignals(signals);
+
+    try {
+      const { root, app } = await startAt('#/ghosts');
+      await waitForGhostsTitle(root);
+      const signal = signals[0];
+      expect(signal).toBeDefined();
+      if (signal === undefined) return;
+      const aborts = vi.fn();
+      signal.addEventListener('abort', aborts);
+
+      app.stop();
+      expect(signal.aborted).toBe(true);
+      expect(aborts).toHaveBeenCalledTimes(1);
+
+      // stop() cleared the controller, so a late unload must not abort twice.
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(aborts).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('removes the ghost wall document keydown listener and aria-live on route leave', async () => {
+    seedGhostLedger();
+    const addListener = vi.spyOn(document, 'addEventListener');
+    const removeListener = vi.spyOn(document, 'removeEventListener');
+    const { root } = await startAt('#/ghosts');
+    await waitForGhostsTitle(root);
+
+    const keydownCall = addListener.mock.calls.find(
+      ([type]) => type === 'keydown',
+    );
+    expect(keydownCall).toBeDefined();
+    const keydownHandler = keydownCall?.[1];
+    expect(keydownHandler).toBeTypeOf('function');
+
+    const status = root.querySelector<HTMLElement>(
+      '#view [data-testid="ghosts-status"]',
+    );
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+
+    // Escape closes the in-page clear confirmation while the route is mounted.
+    root
+      .querySelector<HTMLButtonElement>('#view [data-testid="ghosts-clear"]')
+      ?.click();
+    expect(
+      root.querySelector('#view [data-testid="ghosts-clear-confirm"]'),
+    ).not.toBeNull();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(
+      root.querySelector('#view [data-testid="ghosts-clear-confirm"]'),
+    ).toBeNull();
+
+    // Leaving the route aborts the page signal and runs its cleanup.
+    navigate('#/');
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+    });
+    expect(removeListener).toHaveBeenCalledWith('keydown', keydownHandler);
+    expect(status?.hasAttribute('aria-live')).toBe(false);
+    expect(status?.hasAttribute('role')).toBe(false);
+    expect(status?.isConnected).toBe(false);
+  });
+
+  it('shows a Chinese status placeholder while the ghosts chunk loads', async () => {
+    let release!: () => void;
+    ghostsModuleGate.resolved = 0;
+    ghostsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./ghosts-page', async (importOriginal) => {
+      await ghostsModuleGate.pending;
+      const actual = await importOriginal();
+      ghostsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/ghosts');
+      const view = root.querySelector<HTMLElement>('#view');
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载幽灵墙');
+      expect(root.dataset.route).toBe('ghosts');
+      expect(view?.className).toBe('view view--ghosts');
+      expect(view?.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('#view [data-testid="ghosts-page"]')).toBeNull();
+
+      release();
+      await waitForGhostsTitle(root);
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+      expect(view?.hasAttribute('aria-busy')).toBe(false);
+      expect(
+        root.querySelector('#view [data-testid="ghosts-page"]'),
+      ).not.toBeNull();
+    } finally {
+      ghostsModuleGate.pending = null;
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts and clears the ghosts controller on a chunk-load failure', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tracker = trackAbortControllers();
+    vi.resetModules();
+    vi.doMock('./ghosts-page', () => {
+      throw new Error('ghosts page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/ghosts', { reload: () => {} });
+      await waitForGhostsTitle(root, '幽灵墙加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the ghosts page',
+        expect.any(Error),
+      );
+      expect(tracker.controllers).toHaveLength(1);
+      expect(tracker.controllers[0]?.signal.aborted).toBe(true);
+      expect(tracker.abortCounts).toEqual([1]);
+
+      // A failed load must not leave a stale controller behind: leaving the
+      // route has nothing left to abort.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(tracker.abortCounts).toEqual([1]);
+    } finally {
+      tracker.restore();
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('aborts and replaces the ghosts controller on a render failure', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tracker = trackAbortControllers();
+    const signals: AbortSignal[] = [];
+    let attempts = 0;
+    vi.resetModules();
+    vi.doMock('./ghosts-page', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./ghosts-page')>();
+      return {
+        ...actual,
+        renderGhostsPage: (options?: GhostsPageOptions) => {
+          attempts += 1;
+          if (options?.signal !== undefined) {
+            signals.push(options.signal);
+          }
+          if (attempts === 1) {
+            throw new Error('ghosts render failed');
+          }
+          return actual.renderGhostsPage(options);
+        },
+      };
+    });
+
+    try {
+      const { root } = await startAt('#/ghosts');
+      await waitForGhostsTitle(root, '幽灵墙加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the ghosts page',
+        expect.any(Error),
+      );
+      expect(signals).toHaveLength(1);
+      expect(signals[0]?.aborted).toBe(true);
+      expect(tracker.controllers).toHaveLength(1);
+      expect(tracker.abortCounts).toEqual([1]);
+
+      // The in-place retry must use a fresh signal, never the aborted one.
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      await waitForGhostsTitle(root);
+      expect(attempts).toBe(2);
+      expect(signals).toHaveLength(2);
+      expect(signals[1]).not.toBe(signals[0]);
+      expect(signals[1]?.aborted).toBe(false);
+      expect(tracker.controllers).toHaveLength(2);
+      expect(tracker.abortCounts).toEqual([1, 0]);
+
+      // The live second controller is the one torn down when the route leaves.
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+      expect(signals[1]?.aborted).toBe(true);
+      expect(tracker.abortCounts).toEqual([1, 1]);
+    } finally {
+      tracker.restore();
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('reloads the page on a ghosts chunk failure and recovers once the chunk is available', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./ghosts-page', () => {
+      throw new Error('ghosts page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/ghosts', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForGhostsTitle(root, '幽灵墙加载失败');
+
+      expect(root.dataset.route).toBe('ghosts');
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(root.querySelector('#view .game-mount')).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the ghosts page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A failed dynamic import stays cached, so retrying in place cannot
+      // recover: the action must reload the document instead.
+      expect(reloads).toBe(1);
+      expect(routeTitle(root)).toBe('幽灵墙加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+
+    // Simulate the reloaded document: the same deep link now loads the chunk.
+    const recovered = await startAt('#/ghosts');
+    await waitForGhostsTitle(recovered.root);
+    expect(recovered.root.dataset.route).toBe('ghosts');
+    expect(
+      recovered.root.querySelector('#view [data-testid="ghosts-page"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for a ghosts render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./ghosts-page', () => ({
+      renderGhostsPage: () => {
+        attempts += 1;
+        throw new Error('ghosts render failed');
+      },
+    }));
+
+    try {
+      const { root } = await startAt('#/ghosts', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForGhostsTitle(root, '幽灵墙加载失败');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the ghosts page',
+        expect.any(Error),
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A render bug is not a cached chunk failure: retry must re-render in
+      // place, so a deterministic exception cannot turn into a reload loop.
+      await vi.waitFor(() => {
+        expect(attempts).toBe(2);
+      });
+      expect(reloads).toBe(0);
+      expect(routeTitle(root)).toBe('幽灵墙加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not let a late ghosts import overwrite a newer route', async () => {
+    let release!: () => void;
+    ghostsModuleGate.resolved = 0;
+    ghostsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./ghosts-page', async (importOriginal) => {
+      await ghostsModuleGate.pending;
+      const actual = await importOriginal();
+      ghostsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/ghosts');
+
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      // Wait for the gated module to actually load instead of a fixed delay:
+      // the token guard is only exercised once the import has resolved. The
+      // zero-delay macrotask then lets the aborted first render continue.
+      await vi.waitFor(
+        () => {
+          expect(ghostsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('一块画布');
+      expect(
+        root.querySelector('#view [data-testid="ghosts-page"]'),
+      ).toBeNull();
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      ghostsModuleGate.pending = null;
+      vi.doUnmock('./ghosts-page');
+      vi.resetModules();
+    }
+  });
+
+  it('does not paint a pending ghosts page after the app stops', async () => {
+    let release!: () => void;
+    ghostsModuleGate.resolved = 0;
+    ghostsModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./ghosts-page', async (importOriginal) => {
+      await ghostsModuleGate.pending;
+      const actual = await importOriginal();
+      ghostsModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root, app } = await startAt('#/ghosts');
+      app.stop();
+      release();
+      await vi.waitFor(
+        () => {
+          expect(ghostsModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(
+        root.querySelector('#view [data-testid="ghosts-page"]'),
+      ).toBeNull();
+      expect(root.querySelector('#view .route-loading')).not.toBeNull();
+    } finally {
+      ghostsModuleGate.pending = null;
+      vi.doUnmock('./ghosts-page');
       vi.resetModules();
     }
   });

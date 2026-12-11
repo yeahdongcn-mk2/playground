@@ -6,6 +6,7 @@ export { reportHref } from '../share/report-link';
 export type Route =
   | { readonly kind: 'home' }
   | { readonly kind: 'records' }
+  | { readonly kind: 'ghosts' }
   | { readonly kind: 'daily' }
   | { readonly kind: 'achievements' }
   | { readonly kind: 'game'; readonly id: string }
@@ -67,6 +68,10 @@ function splitHash(hash: string): { path: string; query: string } {
  * read-only records page. Only that exact segment is recognized; lookalikes
  * such as `#/record` or `#/records/extra` stay unknown.
  *
+ * `#/ghosts` (also `#ghosts`, with a trailing slash or a query) is the local
+ * ghost wall. Only that exact segment is recognized; lookalikes such as
+ * `#/ghost` or `#/ghosts/extra` stay unknown.
+ *
  * `#/daily` (also `#daily`, with a trailing slash or a query) is the daily
  * check-in page. Only that exact segment is recognized; lookalikes such as
  * `#/dailyx` or `#/daily/extra` stay unknown.
@@ -93,6 +98,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === 'records') {
     return { kind: 'records' };
+  }
+  if (path === 'ghosts') {
+    return { kind: 'ghosts' };
   }
   if (path === 'daily') {
     return { kind: 'daily' };
