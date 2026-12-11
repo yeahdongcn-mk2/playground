@@ -916,6 +916,28 @@ describe('check-pwa registration source', () => {
     expect(result.stderr).toContain('is an off-site URL');
     expect(result.stderr).toContain('origin "https://evil.example"');
   });
+
+  it.each([
+    'https:evil.example/playground/sw.js',
+    'https:/evil.example/playground/sw.js',
+  ])('rejects a scheme-only off-site registration path %s', (value) => {
+    const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+    writeFixtureFile(
+      fixture.root,
+      'src/app/pwa.ts',
+      `navigator.serviceWorker.register('${value}');\n`,
+    );
+
+    const result = runCheck(['--base', fixture.basePath], fixture.root);
+
+    expectCliFailure(result);
+    expect(result.stderr).toContain(`registration path "${value}"`);
+    expect(result.stderr).toContain(
+      'is an off-site URL; the service worker must be registered within "/playground/"',
+    );
+    expect(result.stderr).not.toContain('pages.invalid');
+    expect(result.stderr).not.toContain('origin "');
+  });
 });
 
 describe('check-pwa deployment base', () => {
@@ -1038,6 +1060,31 @@ describe('check-pwa deployment base', () => {
     },
   );
 
+  it.each([
+    ['start_url', 'https:evil.example/playground/'],
+    ['start_url', 'https:/evil.example/playground/'],
+    ['scope', 'https:evil.example/playground/'],
+    ['scope', 'https:/evil.example/playground/'],
+  ] as const)(
+    'rejects a scheme-only off-site %s value %s without inventing an origin',
+    (field, value) => {
+      const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+      const manifest = readWebManifest(fixture.dist);
+      manifest[field] = value;
+      writeWebManifest(fixture.dist, manifest);
+
+      const result = runDistCheck(fixture);
+
+      expectCliFailure(result);
+      expect(result.stderr).toContain(`${field} "${value}"`);
+      expect(result.stderr).toContain(
+        'is an off-site URL; manifest URLs must be relative or root-relative within "/playground/"',
+      );
+      expect(result.stderr).not.toContain('pages.invalid');
+      expect(result.stderr).not.toContain('origin "');
+    },
+  );
+
   it('rejects a cross-origin start_url at the site root too', () => {
     const fixture = createFixture();
     const manifest = readWebManifest(fixture.dist);
@@ -1074,6 +1121,34 @@ describe('check-pwa deployment base', () => {
         expect(result.stderr, src).toContain('is an off-site URL');
         expect(result.stderr, src).toContain('origin "https://evil.example"');
       });
+    },
+  );
+
+  it.each(['https:evil.example', 'https:/evil.example'])(
+    'rejects scheme-only manifest icons from %s without inventing an origin',
+    (prefix) => {
+      const fixture = createFixture(DEFAULT_FILES, { basePath: '/playground/' });
+      const manifest = readWebManifest(fixture.dist);
+      const icons = manifest.icons as Array<Record<string, unknown>>;
+      const externalSources = icons.map(
+        (icon) => `${prefix}/playground/${String(icon.src)}`,
+      );
+      icons.forEach((icon, index) => {
+        icon.src = externalSources[index];
+      });
+      writeWebManifest(fixture.dist, manifest);
+
+      const result = runDistCheck(fixture);
+
+      expectCliFailure(result);
+      externalSources.forEach((src, index) => {
+        expect(result.stderr, src).toContain(`icons[${index}].src "${src}"`);
+        expect(result.stderr, src).toContain(
+          'is an off-site URL; manifest URLs must be relative or root-relative within "/playground/"',
+        );
+      });
+      expect(result.stderr).not.toContain('pages.invalid');
+      expect(result.stderr).not.toContain('origin "');
     },
   );
 
