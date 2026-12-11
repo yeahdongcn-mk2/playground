@@ -100,7 +100,7 @@ const BASELINE_COMMIT = 'e876509bee11f32f018b1905e4f96d491442e4eb';
 const BASELINE_SHORT = 'e876509b';
 const FIXED_CLOCK = '2026-12-11T12:00:00Z';
 const SETTLE_MS = 300;
-const H1_TIMEOUT_MS = 20_000;
+const READY_TIMEOUT_MS = 20_000;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
 /** The achievements wall is captured as a full page so all 18 badges fit. */
@@ -261,6 +261,7 @@ function resolveAfterCommit() {
 }
 
 const AFTER_COMMIT = resolveAfterCommit();
+console.log(`[capture] After 产品提交: ${AFTER_COMMIT}`);
 
 /** Repository-relative POSIX path used in logs and the capture report. */
 function displayRoot(root) {
@@ -508,6 +509,7 @@ async function installProbes(context) {
       });
       const originalSetItem = Storage.prototype.setItem;
       const originalRemoveItem = Storage.prototype.removeItem;
+      const originalClear = Storage.prototype.clear;
       Storage.prototype.setItem = function setItem(writeKey, writeValue) {
         writes.push({ op: 'set', key: String(writeKey) });
         return originalSetItem.call(this, writeKey, writeValue);
@@ -515,6 +517,10 @@ async function installProbes(context) {
       Storage.prototype.removeItem = function removeItem(writeKey) {
         writes.push({ op: 'remove', key: String(writeKey) });
         return originalRemoveItem.call(this, writeKey);
+      };
+      Storage.prototype.clear = function clear() {
+        writes.push({ op: 'clear', key: null });
+        return originalClear.call(this);
       };
 
       const network = {
@@ -556,7 +562,7 @@ async function installProbes(context) {
 async function waitForPageReady(page, selector) {
   await page.locator(selector).first().waitFor({
     state: 'visible',
-    timeout: H1_TIMEOUT_MS,
+    timeout: READY_TIMEOUT_MS,
   });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(SETTLE_MS);
@@ -565,7 +571,7 @@ async function waitForPageReady(page, selector) {
 /** The records scene is framed on its action area, which is the changed region. */
 async function frameRecordsActionArea(page) {
   const actions = page.locator('.records-page__actions');
-  await actions.first().waitFor({ state: 'visible', timeout: H1_TIMEOUT_MS });
+  await actions.first().waitFor({ state: 'visible', timeout: READY_TIMEOUT_MS });
   await actions.first().scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, -24));
   await page.waitForTimeout(SETTLE_MS / 3);
@@ -609,9 +615,9 @@ async function lobbyClip(page, viewport) {
 }
 
 /** Read the visible state the assertions and the report care about. */
-async function readState(page, scene) {
+async function readState(page) {
   return page.evaluate(
-    ({ sceneId, achievementKey, unlockedIds, lockedIds }) => {
+    ({ unlockedIds, lockedIds }) => {
       const text = (element) =>
         element instanceof HTMLElement
           ? (element.textContent?.replace(/\s+/g, ' ').trim() ?? '')
@@ -675,7 +681,6 @@ async function readState(page, scene) {
         box: box(element),
       }));
       return {
-        scene: sceneId,
         route: document.querySelector('#app')?.dataset.route ?? null,
         className: view?.className ?? null,
         ariaBusy: view?.getAttribute('aria-busy') ?? null,
@@ -686,8 +691,6 @@ async function readState(page, scene) {
         routeErrorCount: document.querySelectorAll('#view .route-error').length,
         routeErrorText: text(document.querySelector('#view .route-error')),
         documentHeight: document.documentElement.scrollHeight,
-        viewportWidth: document.documentElement.clientWidth,
-        viewportHeight: window.innerHeight,
         scrollY: window.scrollY,
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
@@ -695,7 +698,6 @@ async function readState(page, scene) {
           '(prefers-reduced-motion: reduce)',
         ).matches,
         storageWrites: window.__playgroundWrites ?? [],
-        seededValuePresent: stored[achievementKey] === undefined ? null : true,
         stored,
         network: window.__planAchievementsNetwork ?? null,
         achievementsPageCount: document.querySelectorAll(
@@ -737,8 +739,6 @@ async function readState(page, scene) {
       };
     },
     {
-      sceneId: scene.id,
-      achievementKey: ACHIEVEMENT_PROGRESS_KEY,
       unlockedIds: UNLOCKED_BADGE_IDS,
       lockedIds: LOCKED_BADGE_IDS,
     },
@@ -839,6 +839,27 @@ function assertBoxWithinViewport(box, viewport, name) {
     throw new Error(
       `${name}: the target box ${JSON.stringify(box)} is not fully inside ` +
         `${viewport.width}x${viewport.height}`,
+    );
+  }
+}
+
+function assertBoxWithinClip(box, clip, scrollY, name) {
+  if (box === null) {
+    throw new Error(`${name}: the target box is missing`);
+  }
+  const tolerance = 0.5;
+  const top = box.y + scrollY;
+  const bottom = box.bottom + scrollY;
+  if (
+    box.x < clip.x - tolerance ||
+    top < clip.y - tolerance ||
+    box.right > clip.x + clip.width + tolerance ||
+    bottom > clip.y + clip.height + tolerance
+  ) {
+    throw new Error(
+      `${name}: the target box ${JSON.stringify(box)} (document y ` +
+        `${top}-${bottom}) lies outside the captured ${clip.width}x` +
+        `${clip.height} band at ${clip.x},${clip.y}`,
     );
   }
 }
@@ -1102,18 +1123,45 @@ function assertLobby(record) {
             `${JSON.stringify(line?.text ?? null)}`,
         );
       }
-      assertBoxWithinDocument(
-        line.box,
-        state,
-        `${name} ${gameId} achievement line`,
-      );
+    }
+    for (const gameId of ['2048', 'breakout', 'minesweeper', 'zhen-sha']) {
+      const line = lines.get(`game-card-achievements-${gameId}`);
+      if (line === undefined || line.text !== '成就 0/2') {
+        throw new Error(
+          `${name}: expected ${gameId}「成就 0/2」, got ` +
+            `${JSON.stringify(line?.text ?? null)}`,
+        );
+      }
     }
     if (lines.has('game-card-achievements-blank')) {
       throw new Error(`${name}: the blank canvas card must not show a line`);
     }
   }
-  assertBoxWithinDocument(state.snakeCard.box, state, `${name} snake card`);
-  assertBoxWithinDocument(state.tetrisCard.box, state, `${name} tetris card`);
+  assertBoxWithinClip(
+    state.snakeCard.box,
+    record.clip,
+    state.scrollY,
+    `${name} snake card`,
+  );
+  assertBoxWithinClip(
+    state.tetrisCard.box,
+    record.clip,
+    state.scrollY,
+    `${name} tetris card`,
+  );
+  // The band is cropped around the snake and tetris cards; the other managed
+  // cards (and the zhen-sha feature card) sit outside it by design.
+  for (const gameId of ['snake', 'tetris']) {
+    const line = lines.get(`game-card-achievements-${gameId}`);
+    if (line !== undefined) {
+      assertBoxWithinClip(
+        line.box,
+        record.clip,
+        state.scrollY,
+        `${name} ${gameId} achievement line`,
+      );
+    }
+  }
   assertReadOnlyProgress(state, name);
 }
 
@@ -1142,7 +1190,7 @@ async function capture(browser, origin, scene, phase, viewport) {
     if (scene.id === 'records') {
       await frameRecordsActionArea(page);
     }
-    const state = await readState(page, scene);
+    const state = await readState(page);
     // Only same-origin document, module, style and font loads are expected;
     // anything else would be a page-level network call the probe already
     // rejects, or an external dependency this evidence must not depend on.
@@ -1397,17 +1445,26 @@ try {
       state: {
         route: record.state.route,
         className: record.state.className,
+        ariaBusy: record.state.ariaBusy,
         title: record.state.title,
         h1: record.state.h1,
+        h1Count: record.state.h1Count,
+        loadingCount: record.state.loadingCount,
+        routeErrorCount: record.state.routeErrorCount,
+        routeErrorText: record.state.routeErrorText,
         documentHeight: record.state.documentHeight,
+        scrollY: record.state.scrollY,
         scrollWidth: record.state.scrollWidth,
         clientWidth: record.state.clientWidth,
+        prefersReducedMotion: record.state.prefersReducedMotion,
         network: record.state.network,
         summary: record.state.summary,
         achievementsPageCount: record.state.achievementsPageCount,
         achievementsGroupCount: record.state.achievementsGroupCount,
         badgeCount: record.state.badgeCount,
         unlockedCount: record.state.unlockedCount,
+        unlockedBadges: record.state.unlockedBadges,
+        lockedBadges: record.state.lockedBadges,
         recordsEntryCount: record.state.recordsEntryCount,
         recordsEmptyCount: record.state.recordsEmptyCount,
         recordsListCount: record.state.recordsListCount,

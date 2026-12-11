@@ -14,6 +14,8 @@ Chromium headless 的截图，不是 mockup，也不是手工拼接或替换过�
 同一组 Playwright 上下文、同一视口、主题、预置数据、固定时钟与等待条件，只是产品
 构建不同。
 
+采集时间：`2026-12-11T02:58:07.373Z`（UTC）。
+
 证据提交本身只增加 `evidence/plan-achievements/` 与
 `tests/unit/evidence-plan-achievements.test.ts`，两者都不是 Vite 构建输入，所以
 分支上的证据提交不会改变下面记录的 After 产品树 digest。
@@ -62,9 +64,9 @@ Chromium headless 的截图，不是 mockup，也不是手工拼接或替换过�
 | `before-lobby-320x640.png` | 大厅 snake/tetris 页带 | Before | 320×640 | 320×982 | `6fc11522cde3cc33d95896dbcd21bc4009a065bcee879e6956abad9f1ada4e44` |
 | `after-lobby-320x640.png` | 大厅 snake/tetris 页带 | After | 320×640 | 320×1038 | `27002308f483f459faa6ab34d48a48a80d16bbac0835d0b9590f48e6e4ee8499` |
 
-大厅两张卡 Before / After 的高度差来自新增的「成就 n/2」行：桌面两张卡同一行各高
-28px，窄屏两张卡上下排列、共高 56px，因此页带高度从 534 / 982 变为 562 / 1038。
-`#/achievements` 的 Before 页面比视口短，整页截图就是 1440×1000 / 320×640；After
+大厅两张卡 Before / After 的高度差来自新增的「成就 n/2」行：桌面两张卡同一行各增高
+28px，窄屏两张卡上下排列、共增高 56px，因此页带高度从 534 / 982 变为 562 / 1038。
+`#/achievements` 的 Before 页面不高于视口（documentHeight 恰好等于视口高度），整页截图就是 1440×1000 / 320×640；After
 整页高度 1577 / 2458，保证 18 枚徽章在窄屏也全部落在证据图里。
 
 `capture-report.json` 记录每次截图的 commit、视口、主题、DPR、时钟、容器镜像
@@ -257,7 +259,7 @@ daily 2 天，解锁 `snake.first` / `tetris.first` / `plays-10`）；记录页�
   仍是「还没玩过」；这不是本次改动的比较点。
 - 大厅 PNG 是按两张卡位置裁出的页带（宽 = 视口宽），所以 1440×1000 / 320×640
   标注的是采集视口，PNG 高度是该页带的高度，并非 1000 / 640。
-- Before 页面比视口短时，Playwright 的整页截图就是视口尺寸；因此
+- Before 页面不高于视口时，Playwright 的整页截图就是视口尺寸；因此
   `#/achievements` Before 的两张 PNG 尺寸等于视口。
 - 逐字节复采依赖固定镜像、字体与时钟；升级 Playwright 镜像或系统字体后需要整组
   更新 PNG、报告与 SHA-256。

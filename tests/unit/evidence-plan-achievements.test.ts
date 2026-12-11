@@ -79,6 +79,26 @@ interface ClipRect extends PngSize {
   readonly y: number;
 }
 
+interface BoxRect extends PngSize {
+  readonly x: number;
+  readonly y: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+interface BadgeState {
+  readonly testId: string;
+  readonly state: string | null;
+  readonly progress: string | null;
+  readonly target: string | null;
+}
+
+interface EntryState {
+  readonly text: string;
+  readonly href: string | null;
+  readonly box: BoxRect | null;
+}
+
 interface NetworkProbe {
   readonly fetch: number;
   readonly xhr: number;
@@ -88,13 +108,31 @@ interface NetworkProbe {
 
 interface CaptureState {
   readonly route: string | null;
+  readonly className: string | null;
+  readonly ariaBusy: string | null;
+  readonly title: string;
+  readonly h1: string;
+  readonly h1Count: number;
+  readonly loadingCount: number;
+  readonly routeErrorCount: number;
+  readonly routeErrorText: string;
+  readonly documentHeight: number;
+  readonly scrollY: number;
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  readonly prefersReducedMotion: boolean;
   readonly summary: string;
   readonly badgeCount: number;
   readonly unlockedCount: number;
+  readonly unlockedBadges: readonly BadgeState[];
+  readonly lockedBadges: readonly BadgeState[];
   readonly achievementsPageCount: number;
   readonly achievementsGroupCount: number;
   readonly recordsEntryCount: number;
+  readonly achievementsEntry: EntryState | null;
   readonly achievementLines: readonly { readonly testId: string; readonly text: string }[];
+  readonly storageWrites: readonly { readonly op: string; readonly key: string | null }[];
+  readonly stored: Readonly<Record<string, string>>;
   readonly network: NetworkProbe;
 }
 
@@ -108,6 +146,8 @@ interface CaptureRow {
   readonly png: PngSize;
   readonly sha256: string;
   readonly clip: ClipRect | null;
+  readonly pageErrors: readonly string[];
+  readonly requests: readonly string[];
   readonly assertions: Record<string, string>;
   readonly state: CaptureState;
 }
@@ -208,7 +248,6 @@ describe('evidence/plan-achievements capture flag parsing', () => {
       targets: ['desktop'],
       previewPort: DEFAULT_PREVIEW_PORT,
     });
-    expect(declaration.stdout, '声明模式不应触发构建').not.toContain('building');
 
     const space = runCaptureScript([
       '--after-commit',
@@ -223,8 +262,20 @@ describe('evidence/plan-achievements capture flag parsing', () => {
     expect(equals.status, '等号形式应被接受').toBe(0);
     expect(equals.stdout, '两种取值形式必须等价').toBe(space.stdout);
     expect(space.stdout).toContain(SCRIPT_NAME);
-    for (const result of [space, equals]) {
-      expect(result.stdout, '合法提交不应触发构建').not.toContain('building');
+
+    // The declaration branch exits before resolveAfterCommit(), so observe the
+    // resolved label in a run without --print-capture-targets. The bogus tree
+    // roots make it stop before any build, after logging the explicit commit.
+    for (const args of [
+      ['--after-commit', AFTER_COMMIT_FIXTURE],
+      [`--after-commit=${AFTER_COMMIT_FIXTURE}`],
+    ]) {
+      const resolved = runCaptureScript(args);
+      expect(resolved.status, '坏源码树必须在构建前失败').not.toBe(0);
+      expect(
+        resolved.stdout,
+        '两种形式都必须把显式 commit 传给 resolveAfterCommit()',
+      ).toContain(`After 产品提交: ${AFTER_COMMIT_FIXTURE}`);
     }
 
     const malformedEquals = runCaptureScript([
@@ -237,10 +288,6 @@ describe('evidence/plan-achievements capture flag parsing', () => {
       malformedEquals.stdout,
       '解析失败时不能打印目标声明',
     ).not.toContain('"script"');
-    expect(malformedEquals.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
-    );
-
     const malformedSpace = runCaptureScript([
       '--after-commit',
       'not-a-sha',
@@ -252,10 +299,6 @@ describe('evidence/plan-achievements capture flag parsing', () => {
       malformedSpace.stdout,
       '解析失败时不能打印目标声明',
     ).not.toContain('"script"');
-    expect(malformedSpace.stdout, '失败必须发生在构建开始前').not.toContain(
-      'building',
-    );
-
     const empty = runCaptureScript([
       '--after-commit=',
       '--print-capture-targets',
@@ -263,12 +306,9 @@ describe('evidence/plan-achievements capture flag parsing', () => {
     expect(empty.status, '空等号值必须非零退出').toBe(1);
     expect(empty.stderr).toContain('must not be empty');
     expect(empty.stdout, '解析失败时不能打印目标声明').not.toContain('"script"');
-    expect(empty.stdout, '失败必须发生在构建开始前').not.toContain('building');
-
     const bare = runCaptureScript(['--after-commit']);
     expect(bare.status, '只给 --after-commit 必须非零退出').toBe(1);
     expect(bare.stderr).toContain('needs a value');
-    expect(bare.stdout, '失败必须发生在构建开始前').not.toContain('building');
 
     // The declaration flag is an option, never the value of a flag before it.
     const swallowedPrintFlag = runCaptureScript([
@@ -284,10 +324,6 @@ describe('evidence/plan-achievements capture flag parsing', () => {
       swallowedPrintFlag.stdout,
       '解析失败时不能打印目标声明',
     ).not.toContain('"script"');
-    expect(
-      swallowedPrintFlag.stdout,
-      '失败必须发生在构建开始前',
-    ).not.toContain('building');
   }, SPAWN_CASE_TIMEOUT_MS);
 
   it('routes --after-commit through the shared parser and keeps the marker fallback', () => {
@@ -302,7 +338,7 @@ describe('evidence/plan-achievements capture flag parsing', () => {
       'const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);',
     );
     expect(
-      script.match(/AFTER_COMMIT_ARG\s*=/g) ?? [],
+      script.match(/^\s*const AFTER_COMMIT_ARG\s*=/gm) ?? [],
       'AFTER_COMMIT_ARG 只能赋值一次',
     ).toHaveLength(1);
 
@@ -338,8 +374,8 @@ describe('evidence/plan-achievements capture flag parsing', () => {
 
 describe('evidence/plan-achievements after-head refresh', () => {
   it('refreshes the committed after manifest when an explicit new head is requested', () => {
-    expect(script).toContain(
-      "import {\n  ensureProductTreeManifest,\n  readProductTreeManifest,\n} from '../../scripts/lib/product-tree-provenance.mjs';",
+    expect(script).toMatch(
+      /import\s*\{[^}]*ensureProductTreeManifest[^}]*readProductTreeManifest[^}]*\}\s*from\s*'\.\.\/\.\.\/scripts\/lib\/product-tree-provenance\.mjs';/,
     );
     // Whitespace-tolerant so a reflow does not fail a behaviour-only test.
     expect(script).toMatch(
@@ -438,8 +474,9 @@ describe('evidence/plan-achievements capture matrix', () => {
     expect(readme).toContain('已解锁 3 / 18');
     expect(readme).toContain('before-product-tree.json');
     expect(readme).toContain('after-product-tree.json');
-    // The evidence date must come from the committed report.
-    expect(readme).toContain(report.capturedAt.slice(0, 10));
+    // The evidence timestamp must come from the committed report, not an
+    // unrelated fixed clock on another line.
+    expect(readme).toContain(report.capturedAt);
     // WebKit is simulated on Linux; real iPhone Safari stays manual.
     expect(readme).toContain('Linux');
     expect(readme).toContain('WebKit');
@@ -476,9 +513,22 @@ describe('evidence/plan-achievements capture matrix', () => {
         row.phase === 'before' ? BASELINE_COMMIT : AFTER_COMMIT,
       );
       expect(row.mode).toBe(SCENE_MODES[row.scene]);
+      expect(row.pageErrors, `${row.file} 不应有页面异常`).toEqual([]);
+      for (const request of row.requests) {
+        expect(request, `${row.file} 不应请求 preview 之外的主机`).toMatch(
+          /^http:\/\/127\.0\.0\.1:\d+\//,
+        );
+      }
       expect(row.state.network.fetch).toBe(0);
       expect(row.state.network.xhr).toBe(0);
       expect(row.state.network.websocket).toBe(0);
+      expect(row.state.prefersReducedMotion).toBe(true);
+      expect(row.state.h1Count).toBe(1);
+      expect(row.state.storageWrites, `${row.file} 不应写存储`).toEqual([]);
+      expect(
+        row.state.stored['playground:v1:achievement.progress'],
+        `${row.file} 的预置进度必须逐字节保留`,
+      ).toBe(SEEDED_PROGRESS_JSON);
       expect(row.assertions.common).toBe('passed');
       expect(row.assertions.readOnlyProgress).toBe('passed');
 
@@ -496,23 +546,55 @@ describe('evidence/plan-achievements capture matrix', () => {
         expect(row.png.height).toBe(row.clip?.height);
       } else {
         expect(row.clip).toBeNull();
-        expect(row.png.height).toBeGreaterThanOrEqual(viewport.height);
+        // Full-page evidence must cover the viewport or the whole document.
+        expect(row.png.height).toBe(
+          Math.max(viewport.height, row.state.documentHeight),
+        );
       }
 
       if (row.scene === 'achievements') {
         if (row.phase === 'before') {
           expect(row.state.route).toBe('unknown');
+          expect(row.state.title).toBe('没有找到这个页面 · Playground Arcade');
+          expect(row.state.h1).toBe('没有找到这个页面');
+          expect(row.state.routeErrorCount).toBe(1);
+          expect(row.state.routeErrorText).toContain(
+            '路由 #achievements 不存在。',
+          );
+          expect(row.state.loadingCount).toBe(0);
+          expect(row.state.ariaBusy).toBeNull();
           expect(row.state.badgeCount).toBe(0);
           expect(row.state.achievementsPageCount).toBe(0);
           expect(row.assertions.unknownRouteBaseline).toBe('passed');
           expect(row.assertions.noAchievementsWall).toBe('passed');
         } else {
           expect(row.state.route).toBe('achievements');
+          expect(row.state.className).toContain('view--achievements');
+          expect(row.state.title).toBe('成就墙 · Playground Arcade');
+          expect(row.state.h1).toBe('成就墙');
+          expect(row.state.ariaBusy).toBeNull();
+          expect(row.state.loadingCount).toBe(0);
+          expect(row.state.routeErrorCount).toBe(0);
           expect(row.state.badgeCount).toBe(18);
           expect(row.state.achievementsPageCount).toBe(1);
           expect(row.state.achievementsGroupCount).toBe(7);
           expect(row.state.unlockedCount).toBe(3);
           expect(row.state.summary).toBe(WALL_SUMMARY);
+          expect(row.state.unlockedBadges.map((badge) => badge.testId)).toEqual([
+            'achievement-snake.first',
+            'achievement-tetris.first',
+            'achievement-plays-10',
+          ]);
+          for (const badge of row.state.unlockedBadges) {
+            expect(badge.state).toBe('unlocked');
+          }
+          expect(row.state.lockedBadges.map((badge) => badge.testId)).toEqual([
+            'achievement-snake.ten',
+            'achievement-daily-3',
+          ]);
+          for (const badge of row.state.lockedBadges) {
+            expect(badge.state).toBe('locked');
+          }
           expect(row.assertions.mountedAchievementsWall).toBe('passed');
           expect(row.assertions.eighteenBadges).toBe('passed');
           expect(row.assertions.seededSummary).toBe('passed');
@@ -523,6 +605,8 @@ describe('evidence/plan-achievements capture matrix', () => {
           expect(row.assertions.noAchievementsEntry).toBe('passed');
         } else {
           expect(row.state.recordsEntryCount).toBe(1);
+          expect(row.state.achievementsEntry?.text).toBe('成就墙');
+          expect(row.state.achievementsEntry?.href).toBe('#/achievements');
           expect(row.assertions.achievementsEntryVisible).toBe('passed');
           expect(row.assertions.achievementsHref).toBe('passed');
         }
@@ -536,6 +620,11 @@ describe('evidence/plan-achievements capture matrix', () => {
         expect(row.state.achievementLines).toHaveLength(6);
         expect(lines.get('game-card-achievements-snake')).toBe(PARTIAL_LINE);
         expect(lines.get('game-card-achievements-tetris')).toBe(PARTIAL_LINE);
+        for (const gameId of ['2048', 'breakout', 'minesweeper', 'zhen-sha']) {
+          expect(lines.get(`game-card-achievements-${gameId}`)).toBe(
+            '成就 0/2',
+          );
+        }
         expect(lines.has('game-card-achievements-blank')).toBe(false);
         expect(row.assertions.snakePartialLine).toBe('passed');
         expect(row.assertions.tetrisPartialLine).toBe('passed');
@@ -605,6 +694,14 @@ describe('evidence/plan-achievements capture matrix', () => {
     for (const row of report.rows) {
       expect(readme, `README 缺少 ${row.file}`).toContain(row.file);
       expect(readme, `README 缺少 ${row.file} 的 sha256`).toContain(row.sha256);
+      const readmeRow = readme
+        .split('\n')
+        .find((line) => line.includes(row.file));
+      expect(readmeRow, `README 缺少 ${row.file} 的表格行`).toBeDefined();
+      expect(
+        readmeRow,
+        `README 中 ${row.file} 的 PNG 尺寸必须与报告一致`,
+      ).toContain(`${row.png.width}×${row.png.height}`);
     }
     expect(readme).toContain(report.provenance.before.productTreeSha256);
     expect(readme).toContain(report.provenance.after.productTreeSha256);
