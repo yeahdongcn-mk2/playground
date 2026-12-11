@@ -1,0 +1,489 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import {
+  GHOST_ACTIONS,
+  GHOST_MAX_INPUTS,
+  GHOST_VALIDATION_ERROR_CODES,
+  validateGhostRun,
+  type GhostAction,
+  type GhostRun,
+} from '../../src/share/ghost-contract';
+import {
+  GHOST_LINK_ERROR_CODES,
+  GHOST_LINK_GAME_ID,
+  GHOST_LINK_MAX_CODE_LENGTH,
+  GHOST_LINK_VERSION,
+  decodeGhostLink,
+  encodeGhostLink,
+  ghostHref,
+  ghostSettlementUrl,
+} from '../../src/share/ghost-link';
+
+const ACTION_INDEX: Readonly<Record<GhostAction, number>> = {
+  block: 0,
+  charge: 1,
+  strike: 2,
+};
+
+const WON_RUN: GhostRun = {
+  version: GHOST_LINK_VERSION,
+  seed: 7,
+  firstTelegraphTicks: 180,
+  inputs: [
+    { action: 'block', tick: 180 },
+    { action: 'block', tick: 180 },
+    { action: 'charge', tick: 560 },
+    { action: 'strike', tick: 570 },
+  ],
+  result: { status: 'won', elapsedMs: 4758.333333333333, perfects: 2 },
+};
+
+const LOST_RUN: GhostRun = {
+  version: GHOST_LINK_VERSION,
+  seed: -42,
+  firstTelegraphTicks: 240,
+  inputs: [
+    { action: 'charge', tick: 240 },
+    { action: 'strike', tick: 245 },
+  ],
+  result: { status: 'lost', elapsedMs: 0, perfects: 0 },
+};
+
+const EMPTY_RUN: GhostRun = {
+  version: GHOST_LINK_VERSION,
+  seed: 0,
+  firstTelegraphTicks: 1,
+  inputs: [],
+  result: { status: 'lost', elapsedMs: 600_000, perfects: 0 },
+};
+
+/** Three inputs share the opening tick; replay order is recording order. */
+const SAME_TICK_RUN: GhostRun = {
+  version: GHOST_LINK_VERSION,
+  seed: 99,
+  firstTelegraphTicks: 180,
+  inputs: [
+    { action: 'strike', tick: 180 },
+    { action: 'block', tick: 180 },
+    { action: 'charge', tick: 180 },
+  ],
+  result: { status: 'won', elapsedMs: 12.5, perfects: 0 },
+};
+
+/** A typical duel: one hundred inputs over roughly fourteen seconds. */
+const HUNDRED_INPUT_RUN: GhostRun = {
+  version: GHOST_LINK_VERSION,
+  seed: 20261211,
+  firstTelegraphTicks: 180,
+  inputs: Array.from({ length: 100 }, (_, index) => {
+    const action: GhostAction = GHOST_ACTIONS[index % GHOST_ACTIONS.length] ?? 'block';
+    return { action, tick: 180 + index * 137 };
+  }),
+  result: { status: 'won', elapsedMs: 13_700, perfects: 33 },
+};
+
+/** A recording at the contract's input ceiling, far past the code ceiling. */
+const OVERSIZED_RUN: GhostRun = {
+  version: GHOST_LINK_VERSION,
+  seed: 1,
+  firstTelegraphTicks: 180,
+  inputs: Array.from({ length: GHOST_MAX_INPUTS }, (_, index) => ({
+    action: 'block' as const,
+    tick: index,
+  })),
+  result: { status: 'lost', elapsedMs: 1_000, perfects: 0 },
+};
+
+function codeOfText(text: string): string {
+  return Buffer.from(text, 'utf8').toString('base64url');
+}
+
+function codeOfBytes(bytes: readonly number[]): string {
+  return Buffer.from(Uint8Array.from(bytes)).toString('base64url');
+}
+
+/** The canonical wire object; error cases start from a copy of this. */
+function wireOf(run: GhostRun): Record<string, unknown> {
+  return {
+    version: run.version,
+    seed: run.seed,
+    firstTelegraphTicks: run.firstTelegraphTicks,
+    inputs: run.inputs.map((input) => [ACTION_INDEX[input.action], input.tick]),
+    result: {
+      status: run.result.status,
+      elapsedMs: run.result.elapsedMs,
+      perfects: run.result.perfects,
+    },
+  };
+}
+
+function codeOfWire(value: unknown): string {
+  return codeOfText(JSON.stringify(value));
+}
+
+function decodeWire(value: unknown) {
+  return decodeGhostLink(codeOfWire(value));
+}
+
+function rejectionCode(value: unknown): string {
+  const decoded = decodeWire(value);
+  expect(decoded.ok).toBe(false);
+  return decoded.ok ? 'accepted' : decoded.code;
+}
+
+describe('ghost link constants', () => {
+  it('pins the version, game and code ceiling', () => {
+    expect(GHOST_LINK_VERSION).toBe(1);
+    expect(GHOST_LINK_GAME_ID).toBe('zhen-sha');
+    expect(GHOST_LINK_MAX_CODE_LENGTH).toBe(8192);
+  });
+
+  it('lists the transport and contract rejection codes', () => {
+    // The link codec owns exactly the six transport codes and then reuses the
+    // contract's codes in their declared order, so a contract addition keeps
+    // both lists in step.
+    expect(GHOST_LINK_ERROR_CODES).toEqual([
+      ...([
+        'not-a-string',
+        'empty',
+        'too-long',
+        'invalid-base64url',
+        'invalid-utf8',
+        'invalid-json',
+      ] as const),
+      ...GHOST_VALIDATION_ERROR_CODES,
+    ]);
+  });
+
+  it('builds the canonical ghost href', () => {
+    expect(ghostHref('abc-_123')).toBe('#/games/zhen-sha?ghost=abc-_123');
+  });
+});
+
+describe('ghost link round trip', () => {
+  it.each([
+    ['won', WON_RUN],
+    ['lost', LOST_RUN],
+    ['empty', EMPTY_RUN],
+    ['same tick', SAME_TICK_RUN],
+    ['one hundred inputs', HUNDRED_INPUT_RUN],
+  ] as const)('round-trips a %s run exactly', (_label, run) => {
+    const code = encodeGhostLink(run);
+    const decoded = decodeGhostLink(code);
+
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(decoded.run).toEqual(run);
+    // The rebuilt value is exactly what the contract accepts, field by field.
+    const validated = validateGhostRun(run);
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) {
+      throw new Error(validated.message);
+    }
+    expect(decoded.run).toEqual(validated.run);
+  });
+
+  it('is deterministic and serialises the fixed field order', () => {
+    const first = encodeGhostLink(WON_RUN);
+    const second = encodeGhostLink(WON_RUN);
+    expect(second).toBe(first);
+
+    const payload = JSON.parse(
+      Buffer.from(first, 'base64url').toString('utf8'),
+    ) as Record<string, unknown>;
+    expect(Object.keys(payload)).toEqual([
+      'version',
+      'seed',
+      'firstTelegraphTicks',
+      'inputs',
+      'result',
+    ]);
+    expect(payload.version).toBe(GHOST_LINK_VERSION);
+    expect(payload.inputs).toEqual([
+      [0, 180],
+      [0, 180],
+      [1, 560],
+      [2, 570],
+    ]);
+
+    // The codec owns the alphabet: unpadded base64url only, and never a
+    // one-character tail quantum.
+    expect(first).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(first).not.toContain('=');
+    expect(first.length % 4).not.toBe(1);
+  });
+
+  it('keeps the recording order of inputs that share a tick', () => {
+    const decoded = decodeGhostLink(encodeGhostLink(SAME_TICK_RUN));
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(decoded.run.inputs.map((input) => input.action)).toEqual([
+      'strike',
+      'block',
+      'charge',
+    ]);
+    expect(decoded.run.inputs.map((input) => input.tick)).toEqual([180, 180, 180]);
+  });
+
+  it('fits a typical one-hundred-input duel inside the code ceiling', () => {
+    const code = encodeGhostLink(HUNDRED_INPUT_RUN);
+    expect(code.length).toBeLessThanOrEqual(GHOST_LINK_MAX_CODE_LENGTH);
+    expect(decodeGhostLink(code).ok).toBe(true);
+  });
+
+  it('drops unknown wire fields instead of replaying them', () => {
+    const wire = wireOf(WON_RUN);
+    const result = wire.result as Readonly<Record<string, unknown>>;
+    const decoded = decodeGhostLink(
+      codeOfWire({
+        ...wire,
+        extra: 'dropped',
+        result: { ...result, extra: 'dropped' },
+      }),
+    );
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(Object.keys(decoded.run)).toEqual([
+      'version',
+      'seed',
+      'firstTelegraphTicks',
+      'inputs',
+      'result',
+    ]);
+    expect(Object.keys(decoded.run.result)).toEqual([
+      'status',
+      'elapsedMs',
+      'perfects',
+    ]);
+    expect(decoded.run).not.toHaveProperty('extra');
+    expect(decoded.run.result).not.toHaveProperty('extra');
+  });
+});
+
+describe('ghost link decode errors', () => {
+  it('rejects non-string, empty and overlong codes', () => {
+    expect(decodeGhostLink(42)).toEqual({
+      ok: false,
+      code: 'not-a-string',
+      message: '幽灵链接必须是字符串',
+    });
+    expect(decodeGhostLink(undefined)).toMatchObject({ code: 'not-a-string' });
+    expect(decodeGhostLink('')).toMatchObject({ code: 'empty' });
+    expect(
+      decodeGhostLink('A'.repeat(GHOST_LINK_MAX_CODE_LENGTH + 1)),
+    ).toMatchObject({ code: 'too-long' });
+    // The ceiling itself is accepted, so the gate is not off by one. A full
+    // run of 'A' decodes to zero bytes, which is still not JSON.
+    expect(
+      decodeGhostLink('A'.repeat(GHOST_LINK_MAX_CODE_LENGTH)),
+    ).toMatchObject({ code: 'invalid-json' });
+  });
+
+  it('rejects non-canonical base64url spellings', () => {
+    // 'AB' carries non-zero unused bits and would decode to the same byte as
+    // the canonical 'AA'; 'AAB' has the same problem in a three-character
+    // quantum. Padding, standard-base64 characters, whitespace and a
+    // one-character tail are rejected as well.
+    for (const code of ['AB', 'AAB', 'A', 'abc=', 'abc+', 'abc/', ' AA']) {
+      expect(decodeGhostLink(code), code).toMatchObject({
+        code: 'invalid-base64url',
+      });
+    }
+    // Both canonical spellings decode and fail at the JSON step instead.
+    expect(decodeGhostLink('AA')).toMatchObject({ code: 'invalid-json' });
+    expect(decodeGhostLink('AAA')).toMatchObject({ code: 'invalid-json' });
+  });
+
+  it('rejects malformed base64url, UTF-8 and JSON', () => {
+    expect(decodeGhostLink('!!!!')).toMatchObject({
+      code: 'invalid-base64url',
+    });
+    // A single 0xff byte is not valid UTF-8.
+    expect(decodeGhostLink(codeOfBytes([0xff]))).toMatchObject({
+      code: 'invalid-utf8',
+    });
+    expect(decodeGhostLink(codeOfText('{not json'))).toMatchObject({
+      code: 'invalid-json',
+    });
+    // A byte-order mark is kept in the text so JSON.parse rejects the second
+    // byte spelling of the same payload.
+    expect(
+      decodeGhostLink(codeOfBytes([0xef, 0xbb, 0xbf, 0x7b, 0x7d])),
+    ).toMatchObject({ code: 'invalid-json' });
+  });
+
+  it('rejects payloads that are not a ghost object', () => {
+    expect(decodeGhostLink(codeOfText('[]'))).toMatchObject({
+      code: 'not-object',
+    });
+    expect(decodeGhostLink(codeOfText('null'))).toMatchObject({
+      code: 'not-object',
+    });
+    expect(decodeGhostLink(codeOfText('42'))).toMatchObject({
+      code: 'not-object',
+    });
+  });
+
+  it('rejects an unknown version through the contract code', () => {
+    expect(rejectionCode({ ...wireOf(WON_RUN), version: 2 })).toBe('version');
+    expect(rejectionCode({ ...wireOf(WON_RUN), version: '1' })).toBe('version');
+  });
+
+  it('rejects malformed inputs and inputs that break the contract', () => {
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: {} })).toBe('inputs');
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: [[0]] })).toBe('input');
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: [[0, 1, 2]] })).toBe(
+      'input',
+    );
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: [[9, 100]] })).toBe(
+      'action',
+    );
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: [[1.5, 100]] })).toBe(
+      'action',
+    );
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: [[0, -1]] })).toBe(
+      'tick',
+    );
+    expect(rejectionCode({ ...wireOf(WON_RUN), inputs: [[0, 'x']] })).toBe(
+      'tick',
+    );
+    expect(
+      rejectionCode({
+        ...wireOf(WON_RUN),
+        inputs: [
+          [0, 200],
+          [1, 100],
+        ],
+      }),
+    ).toBe('input-order');
+  });
+
+  it('checks the input envelope before the remaining contract fields', () => {
+    // The compact input pairs have to be mapped before the contract can run,
+    // so a payload malformed in both places reports the input shape. The code
+    // still comes from the contract's stable set.
+    expect(
+      rejectionCode({ version: GHOST_LINK_VERSION, seed: 1.5, inputs: {} }),
+    ).toBe('inputs');
+  });
+
+  it('reports too many inputs before inspecting their shape', () => {
+    expect(
+      rejectionCode({
+        ...wireOf(WON_RUN),
+        // Minimal one-character elements keep the code under the length cap,
+        // so the count limit is what rejects the payload.
+        inputs: Array.from({ length: GHOST_MAX_INPUTS + 1 }, () => 0),
+      }),
+    ).toBe('too-many-inputs');
+  });
+
+  it('rejects malformed results with the contract field codes', () => {
+    expect(rejectionCode({ ...wireOf(WON_RUN), result: null })).toBe('result');
+    expect(
+      rejectionCode({
+        ...wireOf(WON_RUN),
+        result: { status: 'draw', elapsedMs: 1, perfects: 0 },
+      }),
+    ).toBe('status');
+    expect(
+      rejectionCode({
+        ...wireOf(WON_RUN),
+        result: { status: 'won', elapsedMs: -1, perfects: 0 },
+      }),
+    ).toBe('elapsed');
+    expect(
+      rejectionCode({
+        ...wireOf(WON_RUN),
+        result: { status: 'won', elapsedMs: 1, perfects: -1 },
+      }),
+    ).toBe('perfects');
+  });
+
+  it('never throws for any rejection case', () => {
+    const badCodes: readonly unknown[] = [
+      42,
+      null,
+      '',
+      '!!!!',
+      codeOfBytes([0xff]),
+      codeOfText('{'),
+      'A'.repeat(GHOST_LINK_MAX_CODE_LENGTH + 1),
+      codeOfWire({ version: 9 }),
+    ];
+    for (const code of badCodes) {
+      expect(() => decodeGhostLink(code)).not.toThrow();
+      expect(decodeGhostLink(code).ok).toBe(false);
+    }
+  });
+});
+
+describe('encodeGhostLink', () => {
+  it('throws TypeError for an invalid run', () => {
+    expect(() =>
+      encodeGhostLink({ ...WON_RUN, seed: 1.5 } as GhostRun),
+    ).toThrow(TypeError);
+    expect(() =>
+      encodeGhostLink({
+        ...WON_RUN,
+        inputs: [
+          { action: 'block', tick: 200 },
+          { action: 'block', tick: 100 },
+        ],
+      }),
+    ).toThrow(TypeError);
+    expect(() =>
+      encodeGhostLink({ ...WON_RUN, version: 2 } as unknown as GhostRun),
+    ).toThrow(TypeError);
+  });
+
+  it('throws TypeError when the encoded code exceeds the ceiling', () => {
+    expect(() => encodeGhostLink(OVERSIZED_RUN)).toThrow(TypeError);
+    expect(() => encodeGhostLink(OVERSIZED_RUN)).toThrow(
+      new RegExp(String(GHOST_LINK_MAX_CODE_LENGTH)),
+    );
+  });
+});
+
+describe('ghostSettlementUrl', () => {
+  const BASE_URL =
+    'https://arcade.test/playground/index.html?debug=1#/games/zhen-sha';
+
+  it('keeps the /playground/ page path and drops query and hash', () => {
+    const code = encodeGhostLink(WON_RUN);
+    const url = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
+
+    expect(url).toBe(
+      `https://arcade.test/playground/index.html${ghostHref(code)}`,
+    );
+    expect(url).not.toContain('debug=1');
+    expect(new URL(url).hash).toBe(ghostHref(code));
+    expect(new URL(url).pathname).toBe('/playground/index.html');
+  });
+
+  it('derives the page path from document.baseURI', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/playground/index.html?debug=1#/games/zhen-sha',
+    );
+    const code = encodeGhostLink(WON_RUN);
+    const url = ghostSettlementUrl(WON_RUN, { document });
+
+    expect(url).toBe(
+      `${window.location.origin}/playground/index.html${ghostHref(code)}`,
+    );
+  });
+
+  it('is deterministic for the same run', () => {
+    const first = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
+    const second = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
+    expect(second).toBe(first);
+  });
+});
