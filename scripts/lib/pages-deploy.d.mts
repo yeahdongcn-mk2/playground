@@ -15,17 +15,22 @@ export interface PagesDistCheckResult {
 
 /** Result of resolving one URL reference against a Pages deployment base. */
 export interface PagesUrlResolution {
-  /** Resolved pathname, always starting with `/`. */
+  /** Resolved pathname; relative and root-relative values start with `/`. */
   pathname: string;
   /**
-   * Origin the reference resolved to. Relative and root-relative references
-   * stay on the deployment's internal resolution origin.
+   * Printable origin for the reference. Relative and root-relative references
+   * (`external: false`) keep the deployment's internal resolution origin. An
+   * external reference reports the real off-site origin it names; when it
+   * names none, or when it resolves onto the internal synthetic origin (a
+   * scheme-only value such as `https:evil.example/...`, an opaque `data:` URI,
+   * or the synthetic host itself), it reports the empty string instead.
    */
   origin: string;
   /**
-   * Whether the reference carried its own origin, as an absolute URL
-   * (`https:`, `data:`, ...) or a protocol-relative `//host/...` reference.
-   * Such a reference is off-site even when its pathname stays below the base.
+   * Whether the reference was written with its own scheme (`https:`, `data:`,
+   * ...) or as a protocol-relative `//host/...` reference. Such a reference is
+   * off-site even when it names no printable origin and even when its
+   * pathname stays below the base.
    */
   external: boolean;
 }
@@ -55,8 +60,10 @@ export class PagesDeployError extends Error {
  *
  * Relative (`assets/app.js`) and root-relative (`/playground/app.js`) values
  * resolve below the base with `external: false`. Absolute URLs and
- * protocol-relative `//host/...` references set `external: true` and keep the
- * origin they name, even when their pathname happens to stay below the base.
+ * protocol-relative `//host/...` references set `external: true`; `origin`
+ * then carries the real origin they name, or the empty string when they name
+ * none (a scheme-only reference resolved on the internal origin, or an opaque
+ * URI), even when their pathname happens to stay below the base.
  * Throws `PagesDeployError` for a non-string value or an invalid `basePath`.
  */
 export function resolvePagesUrl(

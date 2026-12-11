@@ -23,7 +23,11 @@
  *   that carries its own scheme (`https:`, `data:`, ...) or starts with `//`
  *   has `external: true`, even when its pathname happens to stay below the
  *   base; relative and root-relative references stay on the deployment origin
- *   and have `external: false`.
+ *   and have `external: false`. An external reference only reports a real
+ *   off-site origin; when it names none (`https:evil.example/...` is resolved
+ *   by WHATWG as a same-scheme relative reference, and an opaque `data:` URI
+ *   has no origin at all) `origin` is the empty string, never the synthetic
+ *   resolution origin.
  * - `checkPagesDist(distDir, { basePath })` validates a built directory and
  *   returns `{ ok, basePath, distPath, failures }`. It never writes files.
  *
@@ -193,13 +197,21 @@ function isUnderBase(basePath, pathname) {
  * pathname alone; `index.html` still ignores external references before
  * resolving them.
  *
+ * `origin` is the printable origin. Relative and root-relative references keep
+ * the synthetic resolution origin. An external reference reports the real
+ * off-site origin it names; when it names none, or when it resolves onto the
+ * synthetic origin (a scheme-only reference such as `https:evil.example/...`,
+ * an opaque `data:` URI, or the synthetic host itself), it reports `''`
+ * instead so callers never print the internal origin.
+ *
  * @param {string} basePath deployment base path (normalized or raw)
  * @param {string} value URL reference from the build output
  * @returns {{
  *   pathname: string,
  *   origin: string,
  *   external: boolean,
- * }} the resolved pathname, its origin and whether the reference is off-site
+ * }} the resolved pathname, the named off-site origin (empty when there is
+ *   none) and whether the reference is off-site
  */
 export function resolvePagesUrl(basePath, value) {
   if (typeof value !== 'string') {
@@ -226,11 +238,33 @@ export function resolvePagesUrl(basePath, value) {
     SCHEME_PATTERN.test(probe) ||
     probe.startsWith('//') ||
     resolved.origin !== RESOLUTION_ORIGIN;
+  // Whether a reference is off-site and which origin it names are separate
+  // facts: a scheme-only same-scheme reference resolves on RESOLUTION_ORIGIN
+  // and an opaque URI serializes its origin as 'null'. Neither names a real
+  // origin, so report an empty one instead of leaking the synthetic origin.
+  const namedOrigin =
+    resolved.origin === RESOLUTION_ORIGIN || resolved.origin === 'null'
+      ? ''
+      : resolved.origin;
   return {
     pathname: resolved.pathname,
-    origin: external ? resolved.origin : RESOLUTION_ORIGIN,
+    origin: external ? namedOrigin : RESOLUTION_ORIGIN,
     external,
   };
+}
+
+/**
+ * Format the origin clause of an off-site failure message.
+ *
+ * A scheme-only reference resolved on the synthetic origin and an opaque URI
+ * have no origin to name; the clause is omitted so the internal resolution
+ * origin never reaches the CLI output.
+ *
+ * @param {string} origin
+ * @returns {string} parenthesized origin clause, or the empty string
+ */
+function describeOffSiteOrigin(origin) {
+  return origin === '' ? '' : ` (origin "${origin}")`;
 }
 
 /**
@@ -404,7 +438,7 @@ function checkPwaBuild(distPath, basePath, failures) {
     }
     if (resolved.external) {
       failures.push(
-        `${label}: precache entry "${url}" is an off-site URL (origin "${resolved.origin}"); precache entries must be relative or root-relative within "${basePath}"`,
+        `${label}: precache entry "${url}" is an off-site URL${describeOffSiteOrigin(resolved.origin)}; precache entries must be relative or root-relative within "${basePath}"`,
       );
       return;
     }
@@ -450,7 +484,7 @@ function checkManifestUrl(label, field, value, basePath, failures) {
   }
   if (resolved.external) {
     failures.push(
-      `${label}: ${field} "${value}" is an off-site URL (origin "${resolved.origin}"); manifest URLs must be relative or root-relative within "${basePath}"`,
+      `${label}: ${field} "${value}" is an off-site URL${describeOffSiteOrigin(resolved.origin)}; manifest URLs must be relative or root-relative within "${basePath}"`,
     );
     return;
   }
