@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { FIRST_TELEGRAPH_TICKS } from '../../src/games/zhen-sha/engine';
+import { TUTORIAL_FIRST_TELEGRAPH_TICKS } from '../../src/games/zhen-sha/tutorial';
 import {
   GHOST_ACTIONS,
   GHOST_MAX_ELAPSED_MS,
@@ -6,10 +8,12 @@ import {
   GHOST_MAX_TICK,
   GHOST_RUN_STATUSES,
   GHOST_RUN_VERSION,
+  GHOST_STANDARD_FIRST_TELEGRAPH_TICKS,
   GHOST_VALIDATION_ERROR_CODES,
   isGhostAction,
   isGhostRun,
   isGhostRunStatus,
+  isStandardGhostOpening,
   validateGhostRun,
 } from '../../src/share/ghost-contract';
 
@@ -51,6 +55,28 @@ describe('ghost contract constants', () => {
     expect(GHOST_MAX_ELAPSED_MS).toBe(600_000);
     // 120 ticks per second for ten minutes must fit inside the elapsed cap.
     expect((GHOST_MAX_TICK / 120) * 1000).toBe(GHOST_MAX_ELAPSED_MS);
+  });
+
+  it('pins the standard opening set to the engine and tutorial constants', () => {
+    expect([...GHOST_STANDARD_FIRST_TELEGRAPH_TICKS]).toEqual([
+      FIRST_TELEGRAPH_TICKS,
+      TUTORIAL_FIRST_TELEGRAPH_TICKS,
+    ]);
+    expect([...GHOST_STANDARD_FIRST_TELEGRAPH_TICKS]).toEqual([180, 270]);
+
+    for (const opening of GHOST_STANDARD_FIRST_TELEGRAPH_TICKS) {
+      expect(isStandardGhostOpening(opening)).toBe(true);
+    }
+    expect(isStandardGhostOpening(180)).toBe(true);
+    expect(isStandardGhostOpening(270)).toBe(true);
+  });
+
+  it('rejects openings a standard duel never records', () => {
+    for (const value of [1, GHOST_MAX_TICK, 0, -180, 180.5, 269.5, Number.NaN]) {
+      expect(isStandardGhostOpening(value)).toBe(false);
+    }
+    expect(isStandardGhostOpening('180')).toBe(false);
+    expect(isStandardGhostOpening(null)).toBe(false);
   });
 
   it('guards the public action and status predicates', () => {
@@ -105,6 +131,25 @@ describe('validateGhostRun acceptance', () => {
     copy.result = { status: 'lost', elapsedMs: 0, perfects: 0 };
 
     expect(validateGhostRun(copy).ok).toBe(true);
+  });
+
+  it('keeps a custom 36-tick chart inside the wire format', () => {
+    const custom = validRun();
+    custom.firstTelegraphTicks = 36;
+    custom.inputs = [
+      { action: 'block', tick: 36 },
+      { action: 'charge', tick: 120 },
+    ];
+    custom.result = { status: 'won', elapsedMs: 1_000, perfects: 1 };
+
+    const validation = validateGhostRun(custom);
+    expect(validation.ok).toBe(true);
+    if (!validation.ok) return;
+    expect(validation.run.firstTelegraphTicks).toBe(36);
+    // The product rule rejects it; the wire format must keep accepting it.
+    expect(isStandardGhostOpening(validation.run.firstTelegraphTicks)).toBe(
+      false,
+    );
   });
 });
 

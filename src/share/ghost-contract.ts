@@ -42,6 +42,21 @@ export const GHOST_MAX_TICK = 72_000;
 /** Largest recorded result duration in milliseconds; matches {@link GHOST_MAX_TICK}. */
 export const GHOST_MAX_ELAPSED_MS = 600_000;
 
+/**
+ * Opening wind-ups a standard Zhen Sha duel may record, in fixed ticks.
+ *
+ * This is the product rule, kept separate from the wire format:
+ * `validateGhostRun` still accepts any integer in `1..GHOST_MAX_TICK` so a
+ * custom chart (the 36-tick chart the tests exercise, for example) can be
+ * recorded, encoded and decoded unchanged. The Zhen Sha browser route applies
+ * {@link isStandardGhostOpening} to a decoded run instead, and both values
+ * mirror the game's own constants — `FIRST_TELEGRAPH_TICKS` in
+ * `src/games/zhen-sha/engine.ts` and `TUTORIAL_FIRST_TELEGRAPH_TICKS` in
+ * `src/games/zhen-sha/tutorial.ts` — so the share-link check can never accept
+ * an opening the ordinary duel does not produce.
+ */
+export const GHOST_STANDARD_FIRST_TELEGRAPH_TICKS = [180, 270] as const;
+
 /** One logical input at an absolute fixed tick, in recording order. */
 export interface GhostInput {
   readonly action: GhostAction;
@@ -143,6 +158,20 @@ export function isGhostRunStatus(value: unknown): value is GhostRunStatus {
   return (
     typeof value === 'string' &&
     (GHOST_RUN_STATUSES as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * True when `value` is an opening wind-up a standard Zhen Sha duel records.
+ *
+ * Read-only: this never mutates `value` and never throws. It is the product
+ * rule the browser route applies after decoding; `validateGhostRun` does not
+ * call it, so the wire format remains open to custom charts.
+ */
+export function isStandardGhostOpening(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    (GHOST_STANDARD_FIRST_TELEGRAPH_TICKS as readonly number[]).includes(value)
   );
 }
 
