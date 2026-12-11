@@ -70,6 +70,41 @@ describe('parseRoute', () => {
     expect(parseRoute(recordsHref())).toEqual({ kind: 'records' });
   });
 
+  it('parses the ghosts page entry', () => {
+    for (const hash of [
+      '#/ghosts',
+      '#ghosts',
+      '#/ghosts/',
+      '#ghosts/',
+      '#//ghosts',
+      '#/ghosts//',
+      '#/ghosts?from=hub',
+      '#/ghosts/?from=hub',
+      '#ghosts?from=hub',
+      '#/ghosts?from=hub&utm=share',
+    ]) {
+      expect(parseRoute(hash)).toEqual({ kind: 'ghosts' });
+    }
+  });
+
+  it('keeps ghosts lookalikes and other casing unknown', () => {
+    const lookalikes: ReadonlyArray<readonly [hash: string, path: string]> = [
+      ['#/Ghosts', 'Ghosts'],
+      ['#/GHOSTS', 'GHOSTS'],
+      ['#/ghost', 'ghost'],
+      ['#/ghost/', 'ghost'],
+      ['#/ghostx', 'ghostx'],
+      ['#/ghostsx', 'ghostsx'],
+      ['#/xghosts', 'xghosts'],
+      ['#/ghosts/extra', 'ghosts/extra'],
+      ['#/ghosts/extra/', 'ghosts/extra'],
+      ['#/ghosts//extra', 'ghosts//extra'],
+    ];
+    for (const [hash, path] of lookalikes) {
+      expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
+    }
+  });
+
   it('parses the daily page entry', () => {
     for (const hash of [
       '#/daily',

@@ -107,7 +107,7 @@ const SHELL_HTML = `
 export interface AppOptions {
   /**
    * Reload the whole document after a lazy chunk fails (report, records,
-   * daily page, achievements page or online room).
+   * ghost wall, daily page, achievements page or online room).
    *
    * A failed dynamic `import()` stays cached in the module map, so re-running
    * the route cannot recover from a transient chunk failure. The default
@@ -140,6 +140,7 @@ export class App {
   private currentOnlineRoute: OnlineRouteHandle | null = null;
   private currentOnlineController: AbortController | null = null;
   private currentRecordsController: AbortController | null = null;
+  private currentGhostsController: AbortController | null = null;
   private renderToken = 0;
 
   constructor(root: HTMLElement, options: AppOptions = {}) {
@@ -491,6 +492,71 @@ export class App {
       return;
     }
 
+    if (route.kind === 'ghosts') {
+      // Mirror the records dispatch: show a Chinese status while the lazy chunk
+      // loads, reload the document when the chunk itself fails (a failed
+      // dynamic import stays cached), and keep an in-place retry for a render
+      // failure so a deterministic bug cannot reload-loop. Every continuation
+      // re-checks the render token so a late import cannot overwrite a newer
+      // route or a stopped shell.
+      this.view.className = 'view view--ghosts';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderGhostsLoading();
+
+      // Register the page-level controller before the lazy import so every
+      // later route leave (hashchange, another renderRoute, stop() or
+      // beforeunload) can abort an in-flight import and make the page remove
+      // its document keydown listener and live region. A signal must never be
+      // reused: each render creates a fresh controller.
+      const controller = new AbortController();
+      this.currentGhostsController = controller;
+
+      let ghostsModule: typeof import('./ghosts-page') | null = null;
+      try {
+        ghostsModule = await import('./ghosts-page');
+      } catch (error) {
+        if (token === this.renderToken) {
+          this.destroyCurrentGhostsRoute();
+          console.error('Failed to load the ghosts page', error);
+          this.root.dataset.route = 'ghosts';
+          this.renderRouteError(
+            '幽灵墙加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        }
+        return;
+      }
+
+      if (ghostsModule === null || token !== this.renderToken) {
+        // A route that superseded this import already aborted its controller
+        // through destroyCurrentRoute(); do not abort the newer route's one.
+        return;
+      }
+
+      try {
+        const page = ghostsModule.renderGhostsPage({ signal: controller.signal });
+        this.view.className = 'view view--ghosts';
+        this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
+        document.title = `${page.title} · Playground Arcade`;
+      } catch (error) {
+        // A render-time failure is not a cached chunk failure: retry in place.
+        if (token === this.renderToken) {
+          this.destroyCurrentGhostsRoute();
+          console.error('Failed to render the ghosts page', error);
+          this.root.dataset.route = 'ghosts';
+          this.renderRouteError(
+            '幽灵墙加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+      }
+      return;
+    }
+
     if (route.kind === 'online') {
       this.view.className = 'view view--game';
       this.view.innerHTML = renderRouteLoading('联机扫雷');
@@ -703,6 +769,7 @@ export class App {
     }
     this.destroyCurrentOnlineRoute();
     this.destroyCurrentRecordsRoute();
+    this.destroyCurrentGhostsRoute();
   }
 
   private destroyCurrentOnlineRoute(): void {
@@ -732,6 +799,19 @@ export class App {
   private destroyCurrentRecordsRoute(): void {
     this.currentRecordsController?.abort();
     this.currentRecordsController = null;
+  }
+
+  /**
+   * Cancel the mounted ghost wall's page lifetime.
+   *
+   * The page has no destroy handle: its abort signal owns the document keydown
+   * listener (Escape closes the in-page clear confirmation) and the `aria-live`
+   * status region. Aborting once and clearing the reference makes a later
+   * teardown idempotent and keeps a new route from reusing a dead signal.
+   */
+  private destroyCurrentGhostsRoute(): void {
+    this.currentGhostsController?.abort();
+    this.currentGhostsController = null;
   }
 }
 
@@ -874,6 +954,16 @@ function renderRecordsLoading(): string {
 }
 
 /**
+ * Loading placeholder for the lazily imported ghost wall.
+ *
+ * The copy is static, so the status region cannot echo a hostile hash before
+ * the page reads the local ledger.
+ */
+function renderGhostsLoading(): string {
+  return renderLoadingStatus('正在加载幽灵墙…');
+}
+
+/**
  * Loading placeholder for the lazily imported daily page.
  *
  * The copy is static, so no route input can reach the status region before
@@ -893,7 +983,7 @@ function renderAchievementsLoading(): string {
   return renderLoadingStatus('正在加载成就墙…');
 }
 
-/** One Chinese status region shared by the game, report, records, daily and achievements loading states. */
+/** One Chinese status region shared by the game, report, records, ghost wall, daily and achievements loading states. */
 function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">
