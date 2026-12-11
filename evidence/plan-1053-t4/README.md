@@ -1,7 +1,7 @@
 # #1053 t4 幽灵同场视图证据
 
-- **Before**：`0b280697e40dc3542f92bd34554f6edaa34a6eb4`（本分支 rebase 到的 `origin/main`，t4 视图改动前）
-- **After**：`f0c5e77c2347d7eae3dc1dee19cf66edf4e1b604`（本 PR 的产品提交）
+- **Before**：`0b280697e40dc3542f92bd34554f6edaa34a6eb4`（t4 视图改动前的 `main` 基线；该分支后来 rebase 到 `d40b28b4`，但两边在 `src/games/zhen-sha/` 上等价（新 `main` 只改 `src/share/challenge-link.ts`、`src/share/ghost-link.ts` 与文档计数，不触镇煞视图），因此这个基线仍是有效对照）
+- **After**：`4b27d2aa45b19390b0495131909a6fd995993d95`（rebase 后的产品提交；之后只追加证据重采、e2e、文档与生成产物同步，不再改 `src/`。PR 描述里的 After 指向最终分支头，二者之间不改 `src/`）
 - 两棵树的 `src/` 直接由上述 commit 构建，同一份 harness、同一条幽灵战绩、同样的
   固定 tick 输入；Before 的视图忽略 `start.ghost`，差异只来自 t4 的产品代码。本目录
   的 8 张 PNG 已用最终 After 产品树重跑 `capture-ghost.mjs` 覆盖，断言（After 幽灵
@@ -32,7 +32,8 @@
 手绘 mockup。
 
 截图里的游戏是生产构建（`vite build`）产物；`?debug=1` 只用来按固定 tick 驱动，
-不改变结算、录制或绘制路径。
+不改变结算、录制或绘制路径。8 张 PNG 由 `capture-ghost.mjs` 的断言保护，
+不属于 `docs/screenshots/` 的固定 SHA-256 / 尺寸清单。
 
 ## 复现
 

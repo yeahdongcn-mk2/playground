@@ -298,6 +298,14 @@ npm run demo
 
 实现契约与三态解析见 [docs/framework.md](docs/framework.md) 的「每日一局」小节。
 
+## 幽灵同场
+
+镇煞打完一局后可以把这局录成「幽灵」发给朋友：结算页的「复制幽灵链接」把本局的开局节奏、每个动作的绝对固定 tick 与结果编码成 `#/games/zhen-sha?ghost=<code>`。朋友打开后，页面在自己的这一局旁边用第二个引擎并行回放你的影子；`?ghost=` 与每日一局的 `?daily=`、挑战链接的 `?challenge=` 正交，可以同时出现，幽灵不会替换本地的 seed / 难度配置；回放双方共用录制局的开局节奏（`firstTelegraphTicks`）。同一每日种子下打完的一局同样可以这样录制：幽灵自带录制局的开局节奏，朋友的第一下与你同谱面对齐。
+
+`?ghost=` 链接只属于镇煞，且只在桌面 / 手机浏览器内本地回放，不读账号；回放与普通一局一样在结算时写本机战绩，全程零 fetch / XHR / WebSocket。观战时画布上多一柄半透明金棍与剪影，`data-testid="ghost-row"` 与 `data-testid="ghost-status"` 实时给出不依赖颜色的文案：落后时显示「幽灵领先，你在追」，反超后显示「你已反超幽灵」并且幽灵消失，比分持平时显示「与幽灵并驾齐驱」，幽灵完赛或本地结束后显示「幽灵已完赛」「本局已结束」。结算时 `ghost-compare` 显示具体差值，例如「你比他快 0.5 秒」「慢 0.5 秒」「他先倒下」或「并列」；录制模式的结算仍保留「复制幽灵链接」，回放模式只比较、不提供复制，分享动作与挑战按钮、保存战绩符并排在结算动作组里。
+
+空 code、损坏 code 与跨游戏 code 都不会阻止开局：页面用 `ghost-notice` 说明原因（例如「链接里没有幽灵记录」「幽灵记录已损坏」「这款游戏不支持幽灵同场」），本地按普通 / 每日 / 挑战开局照常进行，幽灵不参与回放，主游戏与结算不受影响。桌面 Chromium 的录制 → 复制 → 新上下文回放 → 差值闭环由 `tests/e2e/zhen-sha-ghost.spec.ts` 覆盖，并在同一份用例里断言全程零 fetch / XHR / WebSocket 且无 console error；契约、路由三态、回放会话、对比文案与分享动作见 [docs/framework.md](docs/framework.md) 的「幽灵同场」小节。
+
 ## 成就墙
 
 完成一局后，六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）都会推进本机成就进度；打开 `#/achievements`，或从战绩册（`#/records`）操作区的「成就墙」入口，都能查看成就墙。
@@ -509,16 +517,16 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 5361 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 66.64 KB (20.00 KB gzip)
-# All JS chunks: 434.75 KB gzip (2D game budget 480 KB)
-# CSS: 23.16 KB gzip
+# Entry JS: 67.60 KB (20.25 KB gzip)
+# All JS chunks: 438.22 KB gzip (2D game budget 480 KB)
+# CSS: 23.31 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-CpLaFtTz.js 10.36 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-r7CfF227.js 13.52 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 345 passed（桌面 179 + 手机 87 + WebKit 79）
+npm run test:e2e     # 348 passed（桌面 182 + 手机 87 + WebKit 79）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -572,7 +580,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 导入确认层的可访问性由桌面 `tests/e2e/save-import-a11y.spec.ts` 与 Chromium 手机 `tests/e2e/save-import-a11y.mobile.spec.ts` 覆盖，两个入口只接线，全部断言共用 `tests/e2e/save-import-a11y-helpers.ts` 的 `defineSaveImportA11yCases()`：打开后背景 `#app` 为 `inert` 且 Tab / Shift+Tab 只在「取消」「确认导入」之间循环（焦点被强制移到对话框外也会被拉回）；Esc、取消、浏览器后退、`hashchange` 与页面内「返回大厅」都会关闭并取消确认层、移除 `document` 的 keydown 监听、恢复背景 `inert` 且 `playground:v1:` 键逐字节不变；取消后焦点回到「导入存档」，成功重绘后焦点落在新的「导入存档」按钮并由 `role="status"` 播报「已导入 N 个键」；确认层打开期间再次选择文件、以及成功后再导入，都只有一层 `alertdialog`，全程零 fetch / XHR / WebSocket。
 
-- Chromium：`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 8 视口矩阵，覆盖 320×640、340×700、349×700、360×640、360×740、375×667、400×700、412×839，全部断言重开入口完整位于首屏；该 spec 的窄屏边界用例另用计算样式钉住短窄查询的 min-width / max-width / max-height 三个边界，以及 401×667 回落到基础间距。`mobile` 项目还运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例，与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`；也运行 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例，分别与 WebKit 共用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-record-cases.ts`；还运行 `tests/e2e/daily.mobile.spec.ts` 的每日一局手机端用例，与桌面入口 `tests/e2e/daily.spec.ts` 及 WebKit 入口共用 `tests/e2e/daily-cases.ts`；也运行 `tests/e2e/pwa-offline.mobile.spec.ts` 的 PWA 离线入口用例，与桌面入口 `tests/e2e/pwa-offline.spec.ts` 及 WebKit 入口共用 `tests/e2e/pwa-offline-cases.ts` 的 `definePwaOfflineCases()`；也运行 `tests/e2e/achievements.mobile.spec.ts` 的成就墙共享用例，与桌面入口 `tests/e2e/achievements.spec.ts` 及 WebKit 入口 `tests/e2e/achievements.mobile.webkit.spec.ts` 共用 `tests/e2e/achievements-cases.ts` 的 `defineAchievementCases()`。`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/save-import-a11y.spec.ts` 在桌面运行导入确认层的可访问性用例，`mobile` 项目的 `tests/e2e/save-import-a11y.mobile.spec.ts` 在 Pixel 7 上运行同一组用例，两个入口共用 `tests/e2e/save-import-a11y-helpers.ts`；`tests/e2e/report-card.spec.ts` 另在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链，布局与下载 helper 由 `tests/e2e/report-card-page.ts` 提供；`tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts` 在桌面运行同一组战绩册用例，`tests/e2e/daily.spec.ts` 在桌面运行每日一局闭环。`tests/e2e/achievements-page.spec.ts` 在桌面运行成就墙空进度冒烟（摘要 / 18 枚徽章 / 1440×1000 与 320×640 无横向滚动 / 空进度下零网络与零 `playground:v1:` 写入）。`tests/e2e/achievements-entry.spec.ts` 在桌面运行入口与卡片进度闭环（从 `#/records` 点击「成就墙」进入 `#/achievements` 再回大厅，核对六张卡的 `成就 n/2` 与预置进度 0/2 / 1/2 / 2/2 一致、`blank` 与占位卡不出现该行、最近游玩行仍在；1440×1000 与 320×640 下入口和卡片均无横向滚动，全程零 fetch / XHR / WebSocket）。`tests/e2e/challenge.spec.ts` 在桌面运行挑战闭环的 2 条用例，`mobile` 项目的 `tests/e2e/challenge.mobile.spec.ts` 与 WebKit 手机入口 `tests/e2e/challenge.mobile.webkit.spec.ts` 都只调用共享模块 `tests/e2e/challenge-cases.ts` 的 `defineChallengeCases()`，三套入口不复制断言。
+- Chromium：`mobile`（Pixel 7）项目运行 `tests/e2e/minesweeper.mobile.spec.ts` 的 8 视口矩阵，覆盖 320×640、340×700、349×700、360×640、360×740、375×667、400×700、412×839，全部断言重开入口完整位于首屏；该 spec 的窄屏边界用例另用计算样式钉住短窄查询的 min-width / max-width / max-height 三个边界，以及 401×667 回落到基础间距。`mobile` 项目还运行 `tests/e2e/report-card.mobile.spec.ts` 的战报手机端用例，与 WebKit 共用 `tests/e2e/report-card-mobile-cases.ts`；也运行 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts` 的战绩册用例，分别与 WebKit 共用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-record-cases.ts`；还运行 `tests/e2e/daily.mobile.spec.ts` 的每日一局手机端用例，与桌面入口 `tests/e2e/daily.spec.ts` 及 WebKit 入口共用 `tests/e2e/daily-cases.ts`；也运行 `tests/e2e/pwa-offline.mobile.spec.ts` 的 PWA 离线入口用例，与桌面入口 `tests/e2e/pwa-offline.spec.ts` 及 WebKit 入口共用 `tests/e2e/pwa-offline-cases.ts` 的 `definePwaOfflineCases()`；也运行 `tests/e2e/achievements.mobile.spec.ts` 的成就墙共享用例，与桌面入口 `tests/e2e/achievements.spec.ts` 及 WebKit 入口 `tests/e2e/achievements.mobile.webkit.spec.ts` 共用 `tests/e2e/achievements-cases.ts` 的 `defineAchievementCases()`。`chromium`（桌面 1440×1000）项目继续覆盖桌面交互，不运行该手机矩阵；`tests/e2e/save-import-a11y.spec.ts` 在桌面运行导入确认层的可访问性用例，`mobile` 项目的 `tests/e2e/save-import-a11y.mobile.spec.ts` 在 Pixel 7 上运行同一组用例，两个入口共用 `tests/e2e/save-import-a11y-helpers.ts`；`tests/e2e/report-card.spec.ts` 另在桌面运行 5 款共享保存与镇煞唯一保存控件，以及 5 条合法 / 11 条非法战报深链，布局与下载 helper 由 `tests/e2e/report-card-page.ts` 提供；`tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts` 在桌面运行同一组战绩册用例，`tests/e2e/daily.spec.ts` 在桌面运行每日一局闭环。`tests/e2e/achievements-page.spec.ts` 在桌面运行成就墙空进度冒烟（摘要 / 18 枚徽章 / 1440×1000 与 320×640 无横向滚动 / 空进度下零网络与零 `playground:v1:` 写入）。`tests/e2e/achievements-entry.spec.ts` 在桌面运行入口与卡片进度闭环（从 `#/records` 点击「成就墙」进入 `#/achievements` 再回大厅，核对六张卡的 `成就 n/2` 与预置进度 0/2 / 1/2 / 2/2 一致、`blank` 与占位卡不出现该行、最近游玩行仍在；1440×1000 与 320×640 下入口和卡片均无横向滚动，全程零 fetch / XHR / WebSocket）。`tests/e2e/challenge.spec.ts` 在桌面运行挑战闭环的 2 条用例，`mobile` 项目的 `tests/e2e/challenge.mobile.spec.ts` 与 WebKit 手机入口 `tests/e2e/challenge.mobile.webkit.spec.ts` 都只调用共享模块 `tests/e2e/challenge-cases.ts` 的 `defineChallengeCases()`，三套入口不复制断言。镇煞幽灵同场的桌面闭环另由 `tests/e2e/zhen-sha-ghost.spec.ts` 覆盖：固定 tick 录制 → 点击「复制幽灵链接」→ 全新 browser context 打开 `?ghost=` → 领先 / 反超文案与绘制 → 结算「你比他快 0.5 秒」/「他先倒下」；空 / 损坏 / 跨游戏 code 只显示 `ghost-notice`，主游戏照常可玩，全程零 fetch / XHR / WebSocket 且无 console error。
 - WebKit：`mobile-webkit` 项目（`iPhone SE (3rd gen)`，`webkit` 引擎）运行以下 spec：
   - `tests/e2e/framework.mobile.webkit.spec.ts`：框架手机端大厅与空白画布触屏用例，复用 `tests/e2e/framework-mobile-cases.ts`。
   - `tests/e2e/minesweeper.webkit.spec.ts`：WebKit 冒烟，确认默认棋盘可启动且无横向溢出。
