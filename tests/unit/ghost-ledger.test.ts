@@ -13,11 +13,13 @@ import {
 import {
   GHOST_LEDGER_GAME_ID,
   GHOST_LEDGER_LIMIT,
+  GHOST_LEDGER_MAX_BYTES,
   GHOST_LEDGER_STORAGE_KEY,
   GHOST_LEDGER_VERSION,
   GhostLedger,
   createGhostLedger,
   ghostRunFingerprint,
+  type GhostLedgerEntry,
 } from '../../src/share/ghost-ledger';
 import { GHOST_LINK_GAME_ID } from '../../src/share/ghost-link';
 import {
@@ -146,11 +148,68 @@ function seed(store: MemoryStore, payload: unknown): void {
   store.setItem(LEDGER_KEY, JSON.stringify(payload));
 }
 
+/** UTF-8 byte length of a string, matching what storage and export count. */
+function utf8Length(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** Parse the raw stored ledger without asserting its shape. */
+function storedLedger(store: MemoryStore): {
+  version?: unknown;
+  entries?: readonly GhostLedgerEntry[];
+} {
+  return JSON.parse(store.getItem(LEDGER_KEY) ?? '{}') as {
+    version?: unknown;
+    entries?: readonly GhostLedgerEntry[];
+  };
+}
+
+/** Serialized byte size of one entry living alone in a ledger payload. */
+function singleEntryBytes(entry: GhostLedgerEntry): number {
+  return utf8Length(
+    JSON.stringify({
+      version: GHOST_LEDGER_VERSION,
+      entries: [entry],
+    }),
+  );
+}
+
+/**
+ * A valid run large enough that twenty copies cannot fit the byte budget.
+ *
+ * 200 inputs keep every field legal and deterministic while making each entry
+ * roughly 6 KiB; the exact retained count is not pinned because JSON grows
+ * with tick digits.
+ */
+function makeLargeRun(seed: number): GhostRun {
+  return makeRun({
+    seed,
+    inputs: Array.from({ length: 200 }, (_unused, index) => ({
+      action: 'block',
+      tick: index,
+    })),
+    result: { status: 'lost', elapsedMs: 0, perfects: 0 },
+  });
+}
+
+/** A legal run at the ghost contract's input ceiling, ~74 KiB once serialized. */
+function makeMaxRun(seed: number): GhostRun {
+  return makeRun({
+    seed,
+    inputs: Array.from({ length: GHOST_MAX_INPUTS }, (_unused, index) => ({
+      action: 'block',
+      tick: index,
+    })),
+    result: { status: 'lost', elapsedMs: 0, perfects: 0 },
+  });
+}
+
 describe('ghost ledger contract', () => {
-  it('pins the key, version, limit and the single supported game', () => {
+  it('pins the key, version, limit, byte budget and the single supported game', () => {
     expect(GHOST_LEDGER_STORAGE_KEY).toBe('ghost.history');
     expect(GHOST_LEDGER_VERSION).toBe(1);
     expect(GHOST_LEDGER_LIMIT).toBe(20);
+    expect(GHOST_LEDGER_MAX_BYTES).toBe(32_768);
     expect(GHOST_LEDGER_GAME_ID).toBe('zhen-sha');
     // The ledger must accept exactly the game the ghost codec opens.
     expect(GHOST_LEDGER_GAME_ID).toBe(GHOST_LINK_GAME_ID);
@@ -281,6 +340,112 @@ describe('ghost ledger append and list', () => {
         (_unused, index) => GHOST_LEDGER_LIMIT - index,
       ),
     );
+  });
+});
+
+describe('ghost ledger byte budget', () => {
+  it('evicts the oldest entries until the payload fits the byte budget', () => {
+    const { store, ledger } = createLedger();
+
+    for (let index = 0; index < GHOST_LEDGER_LIMIT; index += 1) {
+      expect(ledger.append(makeLargeRun(index + 1), NOW + index)).toBe(true);
+    }
+
+    const entries = ledger.list();
+    // Twenty ~6 KiB runs cannot fit 32 KiB, so the budget must bite before
+    // the 20-entry cap does.
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.length).toBeLessThan(GHOST_LEDGER_LIMIT);
+    // Eviction starts at the oldest injected time: the retained entries are
+    // exactly the newest suffix, still newest-first.
+    expect(entries.map((entry) => entry.at)).toEqual(
+      Array.from(
+        { length: entries.length },
+        (_unused, index) => NOW + GHOST_LEDGER_LIMIT - 1 - index,
+      ),
+    );
+    expect(entries.map((entry) => entry.run.seed)).toEqual(
+      Array.from(
+        { length: entries.length },
+        (_unused, index) => GHOST_LEDGER_LIMIT - index,
+      ),
+    );
+
+    const stored = storedLedger(store);
+    expect(stored.version).toBe(GHOST_LEDGER_VERSION);
+    expect(stored.entries).toEqual(entries);
+    const raw = store.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(raw)).toBeLessThanOrEqual(GHOST_LEDGER_MAX_BYTES);
+    const newest = entries[0];
+    expect(newest).toBeDefined();
+    if (newest === undefined) {
+      throw new Error('expected a retained newest entry');
+    }
+    // The acceptance bound: max(budget, newest run alone).
+    expect(utf8Length(raw)).toBeLessThanOrEqual(
+      Math.max(GHOST_LEDGER_MAX_BYTES, singleEntryBytes(newest)),
+    );
+  });
+
+  it('keeps the newest run even when it alone exceeds the byte budget', () => {
+    const { store, ledger } = createLedger();
+
+    expect(ledger.append(makeMaxRun(1), NOW)).toBe(true);
+
+    const first = ledger.list();
+    expect(first.map((entry) => entry.run.seed)).toEqual([1]);
+    const firstRaw = store.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(firstRaw)).toBeGreaterThan(GHOST_LEDGER_MAX_BYTES);
+    // The oversized single entry is still exactly what is stored, never
+    // dropped and never reordered.
+    const firstEntry = first[0];
+    expect(firstEntry).toBeDefined();
+    if (firstEntry === undefined) {
+      throw new Error('expected the oversized newest entry');
+    }
+    expect(utf8Length(firstRaw)).toBe(singleEntryBytes(firstEntry));
+
+    // A newer oversized run evicts the older one instead of evicting itself.
+    expect(ledger.append(makeMaxRun(2), NOW + 1_000)).toBe(true);
+    expect(ledger.list().map((entry) => entry.run.seed)).toEqual([2]);
+    const secondRaw = store.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(secondRaw)).toBeGreaterThan(GHOST_LEDGER_MAX_BYTES);
+  });
+
+  it('trims and rewrites an oversized stored ledger when reading', () => {
+    const { store, ledger } = createLedger();
+    const seededEntries: GhostLedgerEntry[] = Array.from(
+      { length: GHOST_LEDGER_LIMIT },
+      (_unused, index) => ({
+        game: 'zhen-sha',
+        at: NOW + index,
+        run: makeLargeRun(index + 1),
+      }),
+    );
+    seed(store, { version: GHOST_LEDGER_VERSION, entries: seededEntries });
+    const before = store.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(before)).toBeGreaterThan(GHOST_LEDGER_MAX_BYTES);
+    store.writes.length = 0;
+
+    const entries = ledger.list();
+
+    expect(entries.length).toBeLessThan(GHOST_LEDGER_LIMIT);
+    expect(entries.map((entry) => entry.at)).toEqual(
+      Array.from(
+        { length: entries.length },
+        (_unused, index) => NOW + GHOST_LEDGER_LIMIT - 1 - index,
+      ),
+    );
+    // The trimmed payload is written back to the same key.
+    expect(store.writes).toEqual([LEDGER_KEY]);
+    const after = store.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(after)).toBeLessThanOrEqual(GHOST_LEDGER_MAX_BYTES);
+    expect(storedLedger(store).entries).toEqual(entries);
+
+    // A second read sees a payload that already fits, so it does not write.
+    store.writes.length = 0;
+    expect(ledger.list()).toEqual(entries);
+    expect(store.writes).toEqual([]);
   });
 });
 
@@ -688,6 +853,37 @@ describe('ghost ledger source boundaries', () => {
   });
 });
 
+/**
+ * Export one store's save file and apply it to a fresh store.
+ *
+ * Returns the restored store after asserting the ledger key's bytes survived
+ * unchanged; callers compare the reread ledger when they need the shape too.
+ */
+function applySaveRoundTrip(source: MemoryStore): MemoryStore {
+  const exported = exportSaveFile(source, { exportedAt: NOW });
+  if (!exported.ok) {
+    throw new Error(`export failed: ${exported.code}`);
+  }
+  expect(exported.text).toContain(LEDGER_KEY);
+
+  const target = new MemoryStore();
+  const applied = applySaveFile(target, exported.text, { mode: 'replace' });
+  if (!applied.ok) {
+    throw new Error(`apply failed: ${applied.code}`);
+  }
+
+  const original = source.getItem(LEDGER_KEY);
+  const restored = target.getItem(LEDGER_KEY);
+  expect(original).not.toBeNull();
+  expect(restored).toBe(original);
+  expect(
+    Buffer.from(restored ?? '', 'utf8').equals(
+      Buffer.from(original ?? '', 'utf8'),
+    ),
+  ).toBe(true);
+  return target;
+}
+
 describe('ghost ledger save-file round trip', () => {
   it('restores playground:v1:ghost.history byte for byte after export and apply', () => {
     const source = new MemoryStore();
@@ -697,27 +893,33 @@ describe('ghost ledger save-file round trip', () => {
     source.setItem(`${NAMESPACE}:report.history`, '{"version":1,"entries":[]}');
     source.setItem(`${NAMESPACE}:daily.history`, '{"version":1,"entries":[]}');
 
-    const exported = exportSaveFile(source, { exportedAt: NOW });
-    if (!exported.ok) {
-      throw new Error(`export failed: ${exported.code}`);
-    }
-    expect(exported.text).toContain(LEDGER_KEY);
+    const target = applySaveRoundTrip(source);
 
-    const target = new MemoryStore();
-    const applied = applySaveFile(target, exported.text, { mode: 'replace' });
-    if (!applied.ok) {
-      throw new Error(`apply failed: ${applied.code}`);
-    }
+    const reread = new GhostLedger(new StorageService(target, NAMESPACE));
+    expect(reread.list()).toEqual(ledger.list());
+  });
 
-    const original = source.getItem(LEDGER_KEY);
-    const restored = target.getItem(LEDGER_KEY);
-    expect(original).not.toBeNull();
-    expect(restored).toBe(original);
-    expect(
-      Buffer.from(restored ?? '', 'utf8').equals(
-        Buffer.from(original ?? '', 'utf8'),
-      ),
-    ).toBe(true);
+  it('exports and restores a ledger bounded by the byte budget', () => {
+    const source = new MemoryStore();
+    const ledger = new GhostLedger(new StorageService(source, NAMESPACE));
+    for (let index = 0; index < GHOST_LEDGER_LIMIT; index += 1) {
+      expect(ledger.append(makeLargeRun(index + 1), NOW + index)).toBe(true);
+    }
+    source.setItem(`${NAMESPACE}:report.history`, '{"version":1,"entries":[]}');
+
+    const trimmed = source.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(trimmed)).toBeLessThanOrEqual(GHOST_LEDGER_MAX_BYTES);
+    const trimmedEntries = ledger.list();
+    expect(storedLedger(source).entries).toEqual(trimmedEntries);
+    expect(trimmedEntries.length).toBeLessThan(GHOST_LEDGER_LIMIT);
+
+    // Even an allowed oversized single run stays far below the save ceiling,
+    // so it must not make the whole save file unexportable.
+    expect(ledger.append(makeMaxRun(99), NOW + GHOST_LEDGER_LIMIT)).toBe(true);
+    const oversizedSingle = source.getItem(LEDGER_KEY) ?? '';
+    expect(utf8Length(oversizedSingle)).toBeGreaterThan(GHOST_LEDGER_MAX_BYTES);
+
+    const target = applySaveRoundTrip(source);
 
     const reread = new GhostLedger(new StorageService(target, NAMESPACE));
     expect(reread.list()).toEqual(ledger.list());
