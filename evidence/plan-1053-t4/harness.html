@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>镇煞幽灵同场证据</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      /*
+       * Evidence harness for #1053 t4.
+       *
+       * The `?ghost=` route wiring is a separate subtask (t5), so this page
+       * stands in for it: it builds the real App shell (without starting the
+       * router) and mounts the production `mountZhenSha` view with a real
+       * GhostRun. The Before tree ignores `start.ghost`, so the same page and
+       * the same run show the actual pre-change behaviour.
+       *
+       * Add `?debug=1` to the URL: the view then installs its read-only debug
+       * seam and stops the wall-clock loop, letting the capture script drive
+       * exact fixed ticks.
+       */
+      import '/src/styles/app.css';
+      import { App } from '/src/app/app.ts';
+      import { AudioService } from '/src/core/audio.ts';
+      import { StorageService } from '/src/core/storage.ts';
+      import { createGhostSession } from '/src/games/zhen-sha/ghost-session.ts';
+      import { ZhenShaEngine } from '/src/games/zhen-sha/engine.ts';
+      import { mountZhenSha } from '/src/games/zhen-sha/zhen-sha-view.ts';
+
+      const OPENING_TICKS = 180;
+      const GHOST_INPUTS = [
+        { action: 'block', tick: 180 },
+        { action: 'block', tick: 360 },
+        { action: 'block', tick: 540 },
+        { action: 'charge', tick: 600 },
+        { action: 'strike', tick: 601 },
+      ];
+
+      const session = createGhostSession({ firstTelegraphTicks: OPENING_TICKS });
+      const ghostEngine = new ZhenShaEngine(undefined, {
+        firstTelegraphTicks: OPENING_TICKS,
+      });
+      for (const input of GHOST_INPUTS) {
+        ghostEngine.input(input.action, input.tick);
+        session.recordInput(input.action, input.tick);
+      }
+      while (ghostEngine.currentStatus === 'playing') {
+        ghostEngine.step();
+      }
+      const ghostSnapshot = ghostEngine.snapshot();
+      const run = session.finishLocal({
+        status: ghostSnapshot.status,
+        elapsedMs: ghostSnapshot.elapsedMs,
+        perfects: ghostSnapshot.perfects,
+      });
+
+      const appRoot = document.getElementById('app');
+      new App(appRoot);
+      const view = appRoot.querySelector('#view');
+      view.className = 'view view--game';
+      const mountPoint = document.createElement('div');
+      mountPoint.className = 'game-mount';
+      view.replaceChildren(mountPoint);
+
+      const storage = new StorageService(window.localStorage);
+      const services = {
+        storage,
+        audio: new AudioService(storage),
+        reduceMotion: false,
+      };
+      await mountZhenSha(
+        mountPoint,
+        services,
+        new AbortController().signal,
+        { seed: 7, config: { difficulty: 'normal' }, ghost: run },
+      );
+    </script>
+  </body>
+</html>
