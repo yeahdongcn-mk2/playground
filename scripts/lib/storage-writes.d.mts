@@ -1,5 +1,5 @@
 /**
- * Types for the shared storage-write probe predicates
+ * Types for the achievements storage-write probe predicate
  * (`scripts/lib/storage-writes.mjs`).
  */
 
@@ -15,7 +15,9 @@ export interface StorageWrite {
 export const PLAYGROUND_KEY_PREFIX: string;
 
 /**
- * Whether one recorded write touched a `playground:v1:` key. `clear()` records
- * a `null` key and matches because it removes every key.
+ * Whether one recorded write should be treated as writing playground state.
+ * Set / remove writes match by key prefix; a `clear()` records a `null` key and
+ * is conservatively treated as matching because the probe records no Storage
+ * area.
  */
 export function isPlaygroundStorageWrite(write: StorageWrite): boolean;

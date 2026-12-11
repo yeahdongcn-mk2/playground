@@ -5,16 +5,18 @@ import {
 } from '../../scripts/lib/storage-writes.mjs';
 
 /**
- * Contract for the storage-write probe predicate shared by the evidence
- * capture scripts.
+ * Contract for the storage-write probe predicate used by the achievements
+ * evidence capture script.
  *
  * The in-page probe records `set` / `remove` with the written key and `clear()`
- * with a `null` key. `clear()` removes the seeded `playground:v1:` state just
- * like a matching set / remove, so it must count as a matching write; the
- * predicate must not throw on its `null` key.
+ * with a `null` key. `clear()` may remove the seeded `playground:v1:` state, so
+ * it must be treated as a matching write (the probe records no Storage area, so
+ * this is deliberately conservative); the predicate must not throw on its
+ * `null` key.
  */
 describe('isPlaygroundStorageWrite', () => {
   it('matches set and remove writes on playground:v1 keys', () => {
+    expect(PLAYGROUND_KEY_PREFIX).toBe('playground:v1:');
     expect(
       isPlaygroundStorageWrite({ op: 'set', key: `${PLAYGROUND_KEY_PREFIX}x` }),
     ).toBe(true);
@@ -35,9 +37,7 @@ describe('isPlaygroundStorageWrite', () => {
   });
 
   it('treats clear() as a matching write instead of throwing on its null key', () => {
-    expect(() =>
-      isPlaygroundStorageWrite({ op: 'clear', key: null }),
-    ).not.toThrow();
+    // A clear() carries no key; the probe records it as null.
     expect(isPlaygroundStorageWrite({ op: 'clear', key: null })).toBe(true);
   });
 });

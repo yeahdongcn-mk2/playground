@@ -505,6 +505,8 @@ describe('evidence/plan-achievements capture matrix', () => {
     // deliberately left to the plan wrap-up node, which closes #970 after the
     // whole plan passes acceptance.
     expect(readme).toContain('PR（#1054）');
+    expect(readme).toContain('已合并为 `4e3e5dba`');
+    expect(readme).not.toContain('不单独合并');
     expect(readme).toContain('不使用 `Closes #970`');
     expect(readme).toContain('关单由计划收口节点');
     expect(readme).not.toContain('不创建 PR');
