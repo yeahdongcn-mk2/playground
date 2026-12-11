@@ -897,13 +897,14 @@
 /*
  * The challenge action always owns a second row, so a short phone viewport has
  * no spare height: at 320x640 the 260px-wide 3:4 seal pushes the action row and
- * the card's bottom edge past the first screen. Shrink the seal a little on
- * short phones so the card and all three fixed actions stay scroll-free; taller
- * phones keep the full 260px seal.
+ * the card's bottom edge past the first screen. The fixed actions, the
+ * challenge row and (for a recorded duel) the ghost share row all have to fit,
+ * so shrink the seal further on short phones; taller phones keep the full
+ * 260px seal.
  */
 @media (max-width: 560px) and (max-height: 680px) {
   .zhen-sha-settlement-canvas {
-    max-width: 240px;
+    max-width: 200px;
   }
 }
 

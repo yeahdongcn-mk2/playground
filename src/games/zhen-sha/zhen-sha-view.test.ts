@@ -1667,15 +1667,16 @@ describe('zhen-sha challenge action layout', () => {
     );
   });
 
-  it('shrinks the seal on short phone viewports so the second row still fits', () => {
+  it('shrinks the seal on short phone viewports so the extra rows still fit', () => {
     const css = readFileSync(
       join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
       'utf8',
     );
-    // The challenge row pushes the 320x640 first screen over by ~14px with the
-    // full-size seal; short phones must cap the canvas instead of scrolling.
+    // The challenge row plus the recorded-duel ghost share row push the
+    // 320x640 / 375x667 first screens over with the full-size seal; short
+    // phones must cap the canvas instead of scrolling the result.
     expect(css).toMatch(
-      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*240px/,
+      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*200px/,
     );
   });
 });
