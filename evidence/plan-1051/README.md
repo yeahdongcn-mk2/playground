@@ -14,7 +14,7 @@
 | 项 | 值 |
 | --- | --- |
 | 页面 | `/`（生产构建 `dist/`，由 `vite preview` 提供） |
-| 浏览器 | 固定 Playwright 捕获容器内的 Chromium |
+| 浏览器 | 固定 Playwright 捕获容器内的 Chromium（只支持 Chromium，拒绝 WebKit 标志） |
 | 视口 | 1200×630，DPR 1 |
 | 主题 / 动效 | 深色主题；`prefers-reduced-motion: reduce` |
 | 截图范围 | 视口截图（`fullPage: false`），只取大厅首屏 |
@@ -32,6 +32,10 @@
 `--print-capture-targets` 声明 `desktop` 目标和自带的默认预览端口 4360，
 容器入口据此注入 `CAPTURE_TARGET` / `PREVIEW_PORT`。
 
+脚本只捕获 Chromium，并拒绝 `--webkit`、`--webkit-narrow`、
+`--webkit-narrow-before` 等 WebKit 标志（直接非零退出）；其他未知参数同样
+拒绝。这样不会再出现「声明为 desktop、实际却用 WebKit 渲染」的指纹错配。
+
 ## 重拍命令
 
 ```bash
@@ -48,8 +52,11 @@ npm run build && npm run screenshots:container -- evidence/plan-1051/capture-soc
 | `evidence/plan-1051/capture-social-preview.mjs` | — | 捕获脚本 |
 
 `tests/unit/social-preview-image.test.ts` 直接读取 PNG 的 IHDR，断言尺寸恰为
-1200×630，并通过 `--print-capture-targets` 校验脚本声明（`desktop`、
-`social-preview.png` 输出文件名和自带默认端口）。
+1200×630，并把提交字节的 SHA-256 / 大小与本 README 的记录对齐；它同时固定
+捕获配置（视口、DPR 1、深色主题、reduced motion、视口截图、两帧稳定门、
+等待大厅 hero 渲染），
+并通过 `--print-capture-targets` 校验脚本声明（`desktop`、
+`social-preview.png` 输出文件名和自带默认端口），以及 WebKit 标志会被拒绝。
 
 PNG SHA-256：`d02dcaa104db29dc6e5e2b5cb8c1af04c08e2fd0f1d1845befee0249147d0072`
 （276189 字节）。同一固定容器内连续重拍两次，字节完全一致。

@@ -14,15 +14,21 @@
  * The script declares the one `desktop` capture target and its own default
  * preview port through `--print-capture-targets`, so the container entry
  * injects the matching `CAPTURE_TARGET` and `PREVIEW_PORT` without a
- * `screenshots:*` package target. Running the file with node against a host
- * preview is possible (`BASE_URL=... node evidence/...`), but only the
- * container bytes are the committed evidence.
+ * `screenshots:*` package target. It is Chromium-only: the shared WebKit flags
+ * are rejected because the declaration would still name `desktop` while the
+ * bytes came from WebKit. Running the file with node against a host preview is
+ * possible (`BASE_URL=... node evidence/...`), but only the container bytes are
+ * the committed evidence.
  */
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
 import {
   CAPTURE_TARGET_IDS,
+  PRINT_CAPTURE_TARGETS_FLAG,
+  WEBKIT_FLAG,
+  WEBKIT_NARROW_BEFORE_FLAG,
+  WEBKIT_NARROW_FLAG,
   isPrintCaptureTargetsRequested,
   printCaptureTargets,
 } from '../../scripts/lib/capture-targets.mjs';
@@ -54,11 +60,52 @@ const DEFAULT_PREVIEW_PORT = 4360;
 
 const ARGS = process.argv.slice(2);
 
+/** The only argument this evidence capture accepts. */
+const SUPPORTED_ARGS = new Set([PRINT_CAPTURE_TARGETS_FLAG]);
+
+/** Shared flags `parseCaptureEngine` maps to WebKit. */
+const WEBKIT_ARG_FLAGS = [
+  WEBKIT_FLAG,
+  WEBKIT_NARROW_FLAG,
+  WEBKIT_NARROW_BEFORE_FLAG,
+];
+
+/**
+ * Reject every argument this Chromium-only capture cannot honour.
+ *
+ * The committed PNG is a Chromium capture whose declaration names `desktop`.
+ * Accepting a shared WebKit flag would run WebKit while the declaration still
+ * said `desktop`, so the container would inject a desktop target and record a
+ * WebKit pixel under the wrong fingerprint. Unknown flags are rejected too, so
+ * a typo cannot silently fall back to the Chromium default.
+ */
+function assertSupportedArgs(args) {
+  const webkitFlags = WEBKIT_ARG_FLAGS.filter((flag) => args.includes(flag));
+  if (webkitFlags.length > 0) {
+    throw new Error(
+      `${SCRIPT_NAME} is a Chromium-only evidence capture; remove ` +
+        `${webkitFlags.join(', ')}. Its committed social preview and desktop ` +
+        'target fingerprint must stay a Chromium capture.',
+    );
+  }
+
+  const unsupported = args.filter((arg) => !SUPPORTED_ARGS.has(arg));
+  if (unsupported.length > 0) {
+    throw new Error(
+      `${SCRIPT_NAME} does not accept ${unsupported.join(', ')}. ` +
+        `Supported arguments: ${[...SUPPORTED_ARGS].join(', ')}.`,
+    );
+  }
+}
+
+assertSupportedArgs(ARGS);
+
 /**
  * This evidence capture always records the one desktop DPR-1 context.
  *
- * There are no target-changing flags, so the declaration is argv-independent
- * and the container entry injects `CAPTURE_TARGET=desktop`.
+ * `--webkit` and every other target-changing flag are rejected above, so the
+ * declaration is argv-independent and the container entry injects
+ * `CAPTURE_TARGET=desktop`.
  */
 function captureTargets(args) {
   void args;
