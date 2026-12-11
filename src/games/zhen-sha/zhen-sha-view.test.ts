@@ -6,6 +6,7 @@ import { AudioService, type SoundEvent } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import {
   GHOST_MAX_INPUTS,
   validateGhostRun,
@@ -13,6 +14,7 @@ import {
   type GhostRun,
 } from '../../share/ghost-contract';
 import { decodeGhostLink } from '../../share/ghost-link';
+import { createGhostLedger, GHOST_LEDGER_STORAGE_KEY } from '../../share/ghost-ledger';
 import { dailyGameId, dailySeed } from '../../share/daily';
 import {
   createDailyRecords,
@@ -57,16 +59,25 @@ import {
 class MemoryStore implements KeyValueStore {
   private readonly values = new Map<string, string>();
 
+  /** Every key written, so tests can prove one settlement writes only once. */
+  readonly writes: string[] = [];
+
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
   }
 
   setItem(key: string, value: string): void {
+    this.writes.push(key);
     this.values.set(key, value);
   }
 
   removeItem(key: string): void {
     this.values.delete(key);
+  }
+
+  /** Copy of every stored pair, for byte-for-byte comparisons of unrelated keys. */
+  dump(): Map<string, string> {
+    return new Map(this.values);
   }
 }
 
@@ -3203,5 +3214,244 @@ describe('zhen-sha ghost race wiring', () => {
       true,
     );
     expect(ghostActions(view.root)).toHaveLength(0);
+  });
+
+  describe('ghost ledger settlement', () => {
+    const NAMESPACE = 'playground:v1';
+    const LEDGER_KEY = `${NAMESPACE}:${GHOST_LEDGER_STORAGE_KEY}`;
+    // The sixth day of the rotation selects Zhen Sha, keeping the daily case
+    // independent of the current local date.
+    const DAILY_DATE = '1970-01-06';
+
+    /** A store whose ghost.history write fails while every other key works. */
+    class LedgerWriteThrowingStore extends MemoryStore {
+      override setItem(key: string, value: string): void {
+        if (key === LEDGER_KEY) {
+          throw new Error('quota exceeded');
+        }
+        super.setItem(key, value);
+      }
+    }
+
+    function servicesWith(store: MemoryStore): TestServices {
+      const storage = new StorageService(store);
+      storage.set(TUTORIAL_STORAGE_KEY, TUTORIAL_DONE);
+      return {
+        storage,
+        audio: new AudioService(storage),
+        reduceMotion: false,
+        store,
+      };
+    }
+
+    /** Mount the debug seam over a caller-supplied store and optional start. */
+    function mountWith(store: MemoryStore, start?: GameStart): MountedView {
+      window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+      return mountView(undefined, servicesWith(store), start);
+    }
+
+    function dailyStart(): GameStart {
+      const seed = dailySeed(DAILY_DATE, 'zhen-sha');
+      if (typeof seed !== 'number') {
+        throw new Error(`Expected ${DAILY_DATE} to rotate to zhen-sha`);
+      }
+      return { seed, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+    }
+
+    function ledgerEntries(services: TestServices) {
+      return createGhostLedger(services.storage).list();
+    }
+
+    function raw(services: TestServices, key: string): string | null {
+      return services.store.getItem(`${NAMESPACE}:${key}`);
+    }
+
+    function ledgerWrites(services: TestServices): number {
+      return services.store.writes.filter((key) => key === LEDGER_KEY).length;
+    }
+
+    it('appends one entry with the frozen run at the report-card time', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+        const services = createServices();
+        const view = mountWith(services.store);
+        playWin(requiredApi());
+
+        const run = decodeGhostAction(view.root);
+        const entries = ledgerEntries(services);
+        expect(entries).toEqual([{ game: 'zhen-sha', at: Date.now(), run }]);
+        expect(ledgerWrites(services)).toBe(1);
+        expect(raw(services, GHOST_LEDGER_STORAGE_KEY)).not.toBeNull();
+
+        // The ledger entry and the battle report share the settlement instant.
+        const report = createReportHistory(services.storage).list();
+        expect(report).toHaveLength(1);
+        expect(report[0]?.at).toBe(entries[0]?.at);
+        expect(text('settlement-elapsed')).toBe(
+          formatSettlementElapsed(run.result.elapsedMs),
+        );
+        expect(settlementCanvas().dataset.stamps).toBe('1');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('appends a second entry after a restart settles a different round', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+        const services = createServices();
+        const view = mountWith(services.store);
+        const api = requiredApi();
+        playWin(api);
+        const firstRun = decodeGhostAction(view.root);
+        const firstAt = Date.now();
+
+        vi.setSystemTime(new Date(2026, 11, 4, 8, 6, 30));
+        required<HTMLButtonElement>(
+          view.root,
+          '[data-testid="overlay-restart"]',
+        ).click();
+        api.step(600);
+        expect(api.getState().status).toBe('lost');
+
+        const entries = ledgerEntries(services);
+        expect(entries).toHaveLength(2);
+        expect(entries[0]).toEqual({
+          game: 'zhen-sha',
+          at: Date.now(),
+          run: decodeGhostAction(view.root),
+        });
+        expect(entries[0]?.run.result.status).toBe('lost');
+        expect(entries[1]).toEqual({
+          game: 'zhen-sha',
+          at: firstAt,
+          run: firstRun,
+        });
+        expect(ledgerWrites(services)).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not append when replaying a carried ghost', () => {
+      const services = createServices();
+      mountWith(services.store, ghostStart(recordGhostRun(GHOST_WIN_INPUTS)));
+      const api = requiredApi();
+      expect(api.getState().ghost.mode).toBe('replay');
+
+      playWin(api);
+
+      expect(api.getState().status).toBe('won');
+      expect(ledgerEntries(services)).toEqual([]);
+      expect(raw(services, GHOST_LEDGER_STORAGE_KEY)).toBeNull();
+      expect(ledgerWrites(services)).toBe(0);
+      // The replay still settles normally and records one report card.
+      expect(overlay().hidden).toBe(false);
+      expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    });
+
+    it('does not append when the recorder stopped before the settlement', () => {
+      const services = createServices();
+      mountWith(services.store);
+      const api = requiredApi();
+
+      // More inputs than the ghost contract allows: the recorder rejects them
+      // and drops the shareable run, while the duel itself keeps playing.
+      for (let index = 0; index < GHOST_MAX_INPUTS + 1; index += 1) {
+        api.input('block', 180);
+      }
+      api.step(181);
+      expect(api.getState().status).toBe('playing');
+      api.step(900);
+      expect(api.getState().status).toBe('lost');
+
+      expect(overlay().hidden).toBe(false);
+      expect(ledgerEntries(services)).toEqual([]);
+      expect(raw(services, GHOST_LEDGER_STORAGE_KEY)).toBeNull();
+      expect(ledgerWrites(services)).toBe(0);
+    });
+
+    it('keeps one write and every other key byte-identical on later terminal syncs', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
+        const services = createServices();
+        const view = mountWith(services.store);
+        const api = requiredApi();
+        playWin(api);
+        const before = services.store.dump();
+        expect(before.get(LEDGER_KEY)).not.toBeNull();
+
+        // A later terminal sync reuses the frozen settlement: no ledger entry,
+        // report card, daily check-in or achievement count may change.
+        vi.setSystemTime(new Date(2026, 11, 4, 8, 25, 0));
+        api.step(12);
+        api.step(12);
+        api.step(12);
+
+        expect(services.store.dump()).toEqual(before);
+        expect(ledgerWrites(services)).toBe(1);
+        expect(ledgerEntries(services)).toHaveLength(1);
+        expect(overlay().hidden).toBe(false);
+        expect(view.root.isConnected).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps settlement and the other records when the ledger write throws', () => {
+      const store = new LedgerWriteThrowingStore();
+      const services = servicesWith(store);
+      const view = mountWith(store, dailyStart());
+      const api = requiredApi();
+      expect(() => playWin(api)).not.toThrow();
+
+      expect(api.getState().status).toBe('won');
+      expect(overlay().hidden).toBe(false);
+      expect(settlementCanvas().dataset.stamps).toBe('1');
+      expect(
+        required<HTMLElement>(view.root, '[data-testid="overlay-title"]')
+          .textContent,
+      ).toBe('一棍定魂');
+      // The share action still exists even though the ledger rejected its copy.
+      expect(validateGhostRun(decodeGhostAction(view.root)).ok).toBe(true);
+
+      expect(raw(services, GHOST_LEDGER_STORAGE_KEY)).toBeNull();
+      expect(ledgerEntries(services)).toEqual([]);
+      expect(createReportHistory(services.storage).list()).toHaveLength(1);
+      expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+      const progress = raw(services, ACHIEVEMENT_PROGRESS_STORAGE_KEY);
+      expect(progress).not.toBeNull();
+      expect(
+        (JSON.parse(progress ?? '{}') as { plays?: Record<string, number> })
+          .plays?.['zhen-sha'],
+      ).toBe(1);
+    });
+
+    it('replaces a corrupt ledger payload silently while the settlement continues', () => {
+      const store = new MemoryStore();
+      store.setItem(LEDGER_KEY, '{not-json');
+      const services = servicesWith(store);
+      const view = mountWith(store);
+      const api = requiredApi();
+
+      expect(() => playWin(api)).not.toThrow();
+
+      expect(api.getState().status).toBe('won');
+      expect(overlay().hidden).toBe(false);
+      const run = decodeGhostAction(view.root);
+      expect(ledgerEntries(services)).toEqual([
+        { game: 'zhen-sha', at: expect.any(Number), run },
+      ]);
+      const payload = JSON.parse(store.getItem(LEDGER_KEY) ?? '{}') as {
+        version?: unknown;
+        entries?: readonly unknown[];
+      };
+      expect(payload.version).toBe(1);
+      expect(payload.entries).toHaveLength(1);
+      expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    });
   });
 });
