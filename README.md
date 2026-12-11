@@ -613,6 +613,29 @@ Playwright 的 WebKit 是 Linux 上的 WebKit 构建，不等于 iOS Safari。�
 - **长按 / 双指针 / 滑动 / 拖动注入**：Playwright 没有跨引擎的「保持按住」触摸 API，WebKit 也没有 CDP；`scripts/lib/touch-input.mjs` 是 e2e 与截图脚本共用的唯一触摸注入实现，release-click 的固定形状由该模块的 `releaseTouchClick` 统一提供（pointer id 1、`pointerType: 'mouse'`、`detail: 1`、`buttons: 0`），`touchLongPress` 与 e2e 的 `endTouch({ click: true })` 都调用它；`tests/e2e/touch-input.ts` 只保留 Playwright `Page` / `Locator` 手势适配层并 re-export 其常量、类型与 `dispatchTouchPointerEvent`，两者在 Chromium 与 WebKit 两端统一派发同语义的 `PointerEvent`（pointerdown / pointermove / pointercancel / pointerup 与 release click），所以测试与截图都不再依赖 `newCDPSession` 或 `Input.dispatchTouchEvent`。产品代码不分叉，差异只在测试 / 截图注入层；真实轻点仍用 `page.touchscreen.tap`，WebKit 环境假设用例会记录真实 tap 的 pointerdown / pointerup / click，断言 pointerdown 的 touch id 2 与 release click 的 mouse id 1、pointerType 差异，并断言注入事件与真实形状一致，防止注入形状与引擎实际行为漂移。
 - **真实 iOS**：CI 没有 iOS Safari 或真机，触屏手感、安全区与渲染像素仍需人工验收；WebKit 模拟通过不代表 iOS Safari 已完全兼容。2048 与 breakout 的手机端 spec 也已在两引擎运行；共享保存、镇煞结算与战报深链的三套项目用例（桌面 Chromium、Pixel 7 与 mobile-webkit）也已覆盖保存下载、非法深链与 320×640 布局；截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景，均使用同一 iPhone SE (3rd gen) 设备模拟。
 
+## 部署（GitHub Pages）
+
+站点地址为 <https://yeahdongcn-mk2.github.io/playground/>，Pages 开通后可用，由每次 push 到 `main` 触发的 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) 自动构建与发布：`build` job 先构建站点并校验产物没有越出 `/playground/`，再上传 artifact；`deploy` job 用 `actions/deploy-pages@v4` 把 artifact 发布到 Pages。本仓库不声称站点现在可以访问。
+
+构建与校验命令与工作流一致，本地可直接复制执行：
+
+```bash
+PAGES_BASE_PATH=/playground/ npm run build
+PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
+```
+
+两条示例命令都不额外传 `--base`，base 只由 `PAGES_BASE_PATH` 决定：`vite.config.ts` 用它设置 Vite `base`，PWA 的 manifest、precache 清单与 Service Worker 注册也按同一来源适配；构建本身仍是仓库现有的 `npm run build` 脚本，工作流不额外传 bundler 参数。`check-pages-build.mjs` 只读 `dist/`，校验页面资源、预缓存与 web app manifest 的 URL 都在 `/playground/` 内，失败时退出非 0。
+
+**唯一人工前置**：在仓库 Settings → Pages → Source 选择「GitHub Actions」。若尚未开通，`deploy` job 会在 `actions/deploy-pages@v4` 报 HTTP 404（`Not Found: Ensure GitHub Pages has been enabled`），工作流保持失败变红，不静默跳过；遇到这个失败先检查 Pages 是否已开通。
+
+开通后的复核步骤：
+
+1. `gh run list --workflow deploy-pages.yml` 确认 push `main` 的运行结论；
+2. `gh run view <run-id> --log` 检查 `deploy` job 的输出；
+3. 打开 <https://yeahdongcn-mk2.github.io/playground/> 走一遍六款游戏；
+4. 断网冷启动验证 PWA 离线入口与预缓存；
+5. 连续两次 push `main`，确认两次都能重复部署。
+
 ## 已知限制
 
 - 目前有贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞六款完整游戏；空白画布用于演示框架的输入与渲染能力。
