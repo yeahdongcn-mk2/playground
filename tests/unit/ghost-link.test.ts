@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   GHOST_ACTIONS,
@@ -18,6 +21,14 @@ import {
   ghostHref,
   ghostSettlementUrl,
 } from '../../src/share/ghost-link';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** Source of this codec, read to keep the shared-codec contract pinned. */
+const GHOST_LINK_SOURCE = readFileSync(
+  join(ROOT, 'src', 'share', 'ghost-link.ts'),
+  'utf8',
+);
 
 const ACTION_INDEX: Readonly<Record<GhostAction, number>> = {
   block: 0,
@@ -485,5 +496,52 @@ describe('ghostSettlementUrl', () => {
     const first = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
     const second = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
     expect(second).toBe(first);
+  });
+});
+
+describe('shared base64url source contract', () => {
+  /** The `./base64url` import clause, or `null` when the module is absent. */
+  function sharedImportClause(): string | null {
+    const match = /import\s*\{([^}]*)\}\s*from\s*'\.\/base64url';/.exec(
+      GHOST_LINK_SOURCE,
+    );
+    return match?.[1] ?? null;
+  }
+
+  it("imports only the two helpers from './base64url'", () => {
+    const clause = sharedImportClause();
+    expect(clause, 'ghost-link.ts must import from ./base64url').not.toBeNull();
+    const names = (clause ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0)
+      .sort();
+    expect(names).toEqual(['base64UrlToBytes', 'bytesToBase64Url']);
+  });
+
+  it('no longer defines a local base64url alphabet or value lookup', () => {
+    expect(GHOST_LINK_SOURCE).not.toMatch(/\bBASE64URL_ALPHABET\b/);
+    expect(GHOST_LINK_SOURCE).not.toMatch(
+      /\bBASE64_URL_TWO_CHAR_PAD_MASK\b/,
+    );
+    expect(GHOST_LINK_SOURCE).not.toMatch(
+      /\bBASE64_URL_THREE_CHAR_PAD_MASK\b/,
+    );
+    expect(GHOST_LINK_SOURCE).not.toMatch(
+      /\b(?:function|const|let|var)\s+base64UrlValue\b/,
+    );
+  });
+
+  it('no longer defines the local byte helpers', () => {
+    expect(GHOST_LINK_SOURCE).not.toMatch(
+      /\b(?:function|const|let|var)\s+bytesToBase64Url\b/,
+    );
+    expect(GHOST_LINK_SOURCE).not.toMatch(
+      /\b(?:function|const|let|var)\s+base64UrlToBytes\b/,
+    );
+  });
+
+  it('documents that the codec reuses the shared helper module', () => {
+    expect(GHOST_LINK_SOURCE).toContain('src/share/base64url.ts');
   });
 });
