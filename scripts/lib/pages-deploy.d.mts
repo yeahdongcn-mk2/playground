@@ -13,6 +13,23 @@ export interface PagesDistCheckResult {
   failures: string[];
 }
 
+/** Result of resolving one URL reference against a Pages deployment base. */
+export interface PagesUrlResolution {
+  /** Resolved pathname, always starting with `/`. */
+  pathname: string;
+  /**
+   * Origin the reference resolved to. Relative and root-relative references
+   * stay on the deployment's internal resolution origin.
+   */
+  origin: string;
+  /**
+   * Whether the reference carried its own origin, as an absolute URL
+   * (`https:`, `data:`, ...) or a protocol-relative `//host/...` reference.
+   * Such a reference is off-site even when its pathname stays below the base.
+   */
+  external: boolean;
+}
+
 export interface PagesDistCheckOptions {
   /** Deployment base path; defaults to `PAGES_BASE_PATH`. */
   basePath?: string;
@@ -31,6 +48,21 @@ export const PAGES_BASE_PATH_ENV: 'PAGES_BASE_PATH';
 export class PagesDeployError extends Error {
   constructor(message: string);
 }
+
+/**
+ * Resolve one URL reference against the deployment base while keeping whether
+ * it was written as an off-site reference.
+ *
+ * Relative (`assets/app.js`) and root-relative (`/playground/app.js`) values
+ * resolve below the base with `external: false`. Absolute URLs and
+ * protocol-relative `//host/...` references set `external: true` and keep the
+ * origin they name, even when their pathname happens to stay below the base.
+ * Throws `PagesDeployError` for a non-string value or an invalid `basePath`.
+ */
+export function resolvePagesUrl(
+  basePath: string,
+  value: string,
+): PagesUrlResolution;
 
 /**
  * Resolve the deployment base path from an environment object.

@@ -10,6 +10,7 @@ import {
   PagesDeployError,
   checkPagesDist,
   resolvePagesBasePath,
+  resolvePagesUrl,
 } from '../../scripts/lib/pages-deploy.mjs';
 
 /**
@@ -233,6 +234,68 @@ describe('resolvePagesBasePath', () => {
   });
 });
 
+describe('resolvePagesUrl', () => {
+  it('keeps relative and root-relative references on the deployment origin', () => {
+    const relative = resolvePagesUrl(BASE, 'assets/app.js');
+    const rootRelative = resolvePagesUrl(BASE, '/playground/assets/app.js');
+
+    expect(relative).toMatchObject({
+      pathname: '/playground/assets/app.js',
+      external: false,
+    });
+    expect(rootRelative).toMatchObject({
+      pathname: '/playground/assets/app.js',
+      external: false,
+    });
+    expect(relative.origin).toBe(rootRelative.origin);
+  });
+
+  it('keeps the off-site origin and flags absolute and protocol-relative references', () => {
+    expect(resolvePagesUrl(BASE, 'https://evil.example/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    expect(resolvePagesUrl(BASE, '//evil.example/playground/assets/app.js')).toEqual({
+      pathname: '/playground/assets/app.js',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    // WHATWG treats backslashes like slashes for special schemes, so this is
+    // protocol-relative too.
+    expect(resolvePagesUrl(BASE, '\\\\evil.example/playground/assets/app.js')).toEqual({
+      pathname: '/playground/assets/app.js',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    // TAB/newline stripping and leading C0 controls cannot hide the origin.
+    expect(resolvePagesUrl(BASE, 'ht\ttps://evil.example/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    expect(resolvePagesUrl(BASE, '\u0000//evil.example/playground/')).toEqual({
+      pathname: '/playground/',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    expect(resolvePagesUrl(BASE, '/\t/evil.example/playground/assets/app.js')).toEqual({
+      pathname: '/playground/assets/app.js',
+      origin: 'https://evil.example',
+      external: true,
+    });
+    // A `data:` URI has no usable origin but is still not a path in the build.
+    expect(resolvePagesUrl(BASE, 'data:text/plain,hi').external).toBe(true);
+  });
+
+  it('normalizes a raw base path and rejects a non-string reference', () => {
+    expect(resolvePagesUrl('playground', 'assets/app.js').pathname).toBe(
+      '/playground/assets/app.js',
+    );
+    expect(() => resolvePagesUrl(BASE, null as unknown as string)).toThrow(PagesDeployError);
+  });
+});
+
 describe('checkPagesDist valid builds', () => {
   it('accepts a build whose index, precache and manifest stay under the base', () => {
     const dist = createBuildFixture();
@@ -242,6 +305,33 @@ describe('checkPagesDist valid builds', () => {
     expect(result.ok).toBe(true);
     expect(result.basePath).toBe(BASE);
     expect(result.distPath).toBe(resolve(dist));
+    expect(result.failures).toEqual([]);
+  });
+
+  it('accepts relative and /playground/ root-relative manifest and precache URLs', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({
+        start_url: './',
+        scope: './',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/playground/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      }),
+      'pwa-build.json': pwaBuildText({
+        precache: [
+          'assets/index-abc.css',
+          'assets/index-abc.js',
+          '/playground/index.html',
+          '/playground/manifest.webmanifest',
+        ],
+        fileCount: 4,
+      }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(true);
     expect(result.failures).toEqual([]);
   });
 
@@ -344,7 +434,9 @@ describe('checkPagesDist index.html', () => {
   it('does not flag external resources or fragments', () => {
     const dist = createBuildFixture({
       'index.html': `<link rel="preconnect" href="https://fonts.example.com" />
+<link rel="preconnect" href="//cdn.example.com" />
 <link rel="icon" href="data:image/svg+xml,<svg/>" />
+<script type="module" src="//cdn.example.com/lib.js"></script>
 <a href="#main">main</a>
 <script type="module" src="assets/index-abc.js"></script>
 `,
@@ -397,6 +489,25 @@ describe('checkPagesDist pwa-build.json', () => {
     const failures = result.failures.join('\n');
     expect(failures).toContain('precache entry "/assets/index-abc.js"');
     expect(failures).toContain('outside the Pages base "/playground/"');
+  });
+
+  it('reports cross-origin precache entries as off-site references', () => {
+    for (const url of [
+      'https://evil.example/playground/assets/index-abc.js',
+      '//evil.example/playground/assets/index-abc.js',
+    ]) {
+      const dist = createBuildFixture({
+        'pwa-build.json': pwaBuildText({ precache: [url] }),
+      });
+
+      const result = checkPagesDist(dist);
+
+      expect(result.ok, url).toBe(false);
+      const failures = result.failures.join('\n');
+      expect(failures, url).toContain(`precache entry "${url}"`);
+      expect(failures, url).toContain('is an off-site URL');
+      expect(failures, url).toContain('origin "https://evil.example"');
+    }
   });
 
   it('reports a precache URL that names no real file', () => {
@@ -477,6 +588,62 @@ describe('checkPagesDist manifest.webmanifest', () => {
     const failures = result.failures.join('\n');
     expect(failures).toContain('icons[0].src "/icons/icon-192.png"');
     expect(failures).not.toContain('icons[1].src');
+  });
+
+  it('reports cross-origin start_url and scope as off-site references', () => {
+    for (const value of ['https://evil.example/playground/', '//evil.example/playground/']) {
+      const dist = createBuildFixture({
+        'manifest.webmanifest': manifestText({ start_url: value, scope: value }),
+      });
+
+      const result = checkPagesDist(dist);
+
+      expect(result.ok, value).toBe(false);
+      const failures = result.failures.join('\n');
+      expect(failures, value).toContain(`start_url "${value}"`);
+      expect(failures, value).toContain(`scope "${value}"`);
+      expect(failures, value).toContain('is an off-site URL');
+      expect(failures, value).toContain('origin "https://evil.example"');
+    }
+  });
+
+  it('reports cross-origin icons as off-site references', () => {
+    for (const value of [
+      'https://evil.example/playground/icons/icon-192.png',
+      '//evil.example/playground/icons/icon-192.png',
+    ]) {
+      const dist = createBuildFixture({
+        'manifest.webmanifest': manifestText({
+          icons: [{ src: value, sizes: '192x192', type: 'image/png' }],
+        }),
+      });
+
+      const result = checkPagesDist(dist);
+
+      expect(result.ok, value).toBe(false);
+      const failures = result.failures.join('\n');
+      expect(failures, value).toContain(`icons[0].src "${value}"`);
+      expect(failures, value).toContain('is an off-site URL');
+      expect(failures, value).toContain('origin "https://evil.example"');
+    }
+  });
+
+  it('reports parser-normalized off-site manifest and precache URLs', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ start_url: '\u0000//evil.example/playground/' }),
+      'pwa-build.json': pwaBuildText({
+        precache: ['/\t/evil.example/playground/assets/index-abc.js'],
+      }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('start_url');
+    expect(failures).toContain('precache entry');
+    expect(failures).toContain('is an off-site URL');
+    expect(failures).toContain('origin "https://evil.example"');
   });
 });
 
@@ -559,6 +726,19 @@ describe('check-pages-build CLI', () => {
 
     expectCliValidationFailure(result);
     expect(result.stderr).toContain('index.html: missing or unreadable');
+  });
+
+  it('exits 1 with an off-site message for a cross-origin manifest URL', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ start_url: 'https://evil.example/playground/' }),
+    });
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain('start_url "https://evil.example/playground/"');
+    expect(result.stderr).toContain('is an off-site URL');
+    expect(result.stderr).toContain('origin "https://evil.example"');
   });
 
   it('exits 1 when the dist directory is missing', () => {
