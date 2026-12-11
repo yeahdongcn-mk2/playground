@@ -1,0 +1,176 @@
+/**
+ * Shared, degradable "copy ghost link" action ("复制幽灵链接").
+ *
+ * One finished Zhen Sha run becomes a canonical
+ * `#/games/zhen-sha?ghost=<code>` deep link (see `src/share/ghost-link.ts`),
+ * made absolute against the current page path. Clicking prefers the Clipboard
+ * API; when `navigator.clipboard.writeText` is missing or rejects, the action
+ * reveals a read-only input holding the whole link and selects it, so the
+ * player can copy manually. Neither path throws and neither reaches the
+ * network or reads a clock.
+ *
+ * This is the only place a game obtains the action: a game hands in its
+ * finished recording and appends the returned element to its existing result
+ * action group. The URL encoding itself is never copied into a game module.
+ */
+
+import type { GhostRun } from '../share/ghost-contract';
+import { ghostSettlementUrl } from '../share/ghost-link';
+import { createClipboardCopyHandler } from './clipboard-copy';
+import './ghost-link-action.css';
+
+/** Visible text on the copy button. */
+export const GHOST_ACTION_LABEL = '复制幽灵链接';
+
+/** Accessible name explaining what the button does. */
+export const GHOST_ACTION_ARIA_LABEL =
+  '复制本局幽灵链接，让朋友在同一局里和你比';
+
+/** Accessible name for the manual-copy fallback field. */
+export const GHOST_LINK_INPUT_ARIA_LABEL = '幽灵链接，可全选后复制';
+
+/** Live-region text after a successful clipboard write. */
+export const GHOST_COPIED_MESSAGE = '幽灵链接已复制';
+
+/** Live-region text after the clipboard is unavailable or rejects. */
+export const GHOST_FALLBACK_MESSAGE =
+  '剪贴板不可用，已为你选中幽灵链接，请手动复制';
+
+/** Minimal Clipboard seam so unit tests need no real browser permission. */
+export interface GhostLinkClipboard {
+  writeText(text: string): Promise<void>;
+}
+
+/** Injectable dependencies for the action factory. */
+export interface GhostLinkActionDependencies {
+  /**
+   * Clipboard to write to. Omit to use the document's `navigator.clipboard`;
+   * pass `null` to exercise the fallback path.
+   */
+  readonly clipboard?: GhostLinkClipboard | null;
+  /** Document that owns the created elements. Defaults to the global one. */
+  readonly document?: Document;
+  /** Absolute page URL override, mainly for deterministic tests. */
+  readonly baseUrl?: string;
+}
+
+/** The created action, ready to append to a result action group. */
+export interface GhostLinkAction {
+  /** Wrapper holding the button, the fallback field and the live region. */
+  readonly element: HTMLElement;
+  /** Keyboard-focusable copy button reusing the global `.button` style. */
+  readonly button: HTMLButtonElement;
+  /** Read-only link field, hidden until the clipboard is unavailable. */
+  readonly linkInput: HTMLInputElement;
+  /** Polite live region that announces success and fallback. */
+  readonly status: HTMLElement;
+  /** The absolute ghost URL this action copies. */
+  readonly link: string;
+}
+
+/** The document the action uses when no explicit one is injected. */
+function requireDocument(candidate?: Document): Document {
+  if (candidate !== undefined) {
+    return candidate;
+  }
+  if (typeof document === 'undefined') {
+    throw new Error('复制幽灵链接需要在浏览器文档中创建');
+  }
+  return document;
+}
+
+/** Read the document's Clipboard implementation, or `null` when absent. */
+function documentClipboard(document: Document): GhostLinkClipboard | null {
+  const navigator = document.defaultView?.navigator ?? globalThis.navigator;
+  const clipboard = navigator?.clipboard;
+  if (clipboard === undefined || typeof clipboard.writeText !== 'function') {
+    return null;
+  }
+  return clipboard;
+}
+
+/**
+ * Create the copy action for one finished run.
+ *
+ * The run is encoded immediately, so an invalid recording fails fast at the
+ * call site instead of producing a link the route would reject. The click
+ * handler is the shared clipboard handler, so a late result from an older
+ * click never overwrites the newest click's announcement. Clipboard failures
+ * never throw: they reveal and select the fallback field and announce the
+ * reason through the polite live region.
+ */
+export function createGhostLinkAction(
+  run: GhostRun,
+  dependencies: GhostLinkActionDependencies = {},
+): GhostLinkAction {
+  const document = requireDocument(dependencies.document);
+  const link = ghostSettlementUrl(run, {
+    document,
+    baseUrl: dependencies.baseUrl,
+  });
+
+  const element = document.createElement('div');
+  element.className = 'ghost-link-action';
+  element.dataset.testid = 'ghost-action';
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button button--ghost ghost-link-action__button';
+  button.textContent = GHOST_ACTION_LABEL;
+  button.setAttribute('aria-label', GHOST_ACTION_ARIA_LABEL);
+  button.dataset.testid = 'ghost-button';
+
+  const linkInput = document.createElement('input');
+  linkInput.type = 'text';
+  linkInput.readOnly = true;
+  linkInput.className = 'ghost-link-action__fallback';
+  linkInput.value = link;
+  linkInput.hidden = true;
+  linkInput.setAttribute('aria-label', GHOST_LINK_INPUT_ARIA_LABEL);
+  linkInput.dataset.testid = 'ghost-link-input';
+
+  const status = document.createElement('p');
+  status.className = 'ghost-link-action__status sr-only';
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  status.setAttribute('aria-atomic', 'true');
+  status.dataset.testid = 'ghost-link-status';
+
+  function announce(message: string): void {
+    status.textContent = message;
+  }
+
+  function showFallback(): void {
+    linkInput.hidden = false;
+    linkInput.value = link;
+    linkInput.focus();
+    linkInput.select();
+    announce(GHOST_FALLBACK_MESSAGE);
+  }
+
+  function announceCopied(): void {
+    linkInput.hidden = true;
+    announce(GHOST_COPIED_MESSAGE);
+  }
+
+  function clipboardForClick(): GhostLinkClipboard | null {
+    if (dependencies.clipboard !== undefined) {
+      return dependencies.clipboard;
+    }
+    return documentClipboard(document);
+  }
+
+  button.addEventListener(
+    'click',
+    createClipboardCopyHandler({
+      clipboard: clipboardForClick,
+      text: link,
+      onCopied: announceCopied,
+      onFallback: showFallback,
+    }),
+  );
+
+  element.append(button, linkInput, status);
+
+  return { element, button, linkInput, status, link };
+}

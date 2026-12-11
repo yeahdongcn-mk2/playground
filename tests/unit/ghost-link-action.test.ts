@@ -1,0 +1,343 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GhostRun } from '../../src/share/ghost-contract';
+import { decodeGhostLink, type GhostLinkDecodeResult } from '../../src/share/ghost-link';
+import {
+  GHOST_ACTION_ARIA_LABEL,
+  GHOST_ACTION_LABEL,
+  GHOST_COPIED_MESSAGE,
+  GHOST_FALLBACK_MESSAGE,
+  GHOST_LINK_INPUT_ARIA_LABEL,
+  createGhostLinkAction,
+  type GhostLinkAction,
+  type GhostLinkClipboard,
+} from '../../src/games/ghost-link-action';
+
+const CSS = readFileSync(
+  join(process.cwd(), 'src', 'games', 'ghost-link-action.css'),
+  'utf8',
+);
+
+const RUN: GhostRun = {
+  version: 1,
+  seed: 7,
+  firstTelegraphTicks: 180,
+  inputs: [
+    { action: 'block', tick: 180 },
+    { action: 'block', tick: 180 },
+    { action: 'charge', tick: 560 },
+    { action: 'strike', tick: 570 },
+  ],
+  result: { status: 'won', elapsedMs: 4758.333333333333, perfects: 2 },
+};
+
+const PAGE_URL =
+  'https://arcade.test/playground/index.html?debug=1#/games/zhen-sha';
+
+/** Decode the ghost code the action's copied URL carries. */
+function decodeFromLink(link: string): GhostLinkDecodeResult {
+  const hash = new URL(link).hash;
+  const query = hash.slice(hash.indexOf('?') + 1);
+  return decodeGhostLink(new URLSearchParams(query).get('ghost') ?? '');
+}
+
+let fetchSpy: ReturnType<typeof vi.fn>;
+let xhrOpenSpy: ReturnType<typeof vi.spyOn>;
+let webSocketSpy: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  window.history.replaceState({}, '', '/index.html');
+  fetchSpy = vi.fn();
+  vi.stubGlobal('fetch', fetchSpy);
+  xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+  webSocketSpy = vi.fn();
+  vi.stubGlobal('WebSocket', webSocketSpy);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+  window.history.replaceState({}, '', '/index.html');
+});
+
+function mount(clipboard: GhostLinkClipboard | null): GhostLinkAction {
+  const action = createGhostLinkAction(RUN, {
+    clipboard,
+    document,
+    baseUrl: PAGE_URL,
+  });
+  document.body.append(action.element);
+  return action;
+}
+
+/** Let the microtask that resolves or rejects `writeText` settle. */
+function flush(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+interface DeferredWrite {
+  readonly promise: Promise<void>;
+  readonly resolve: () => void;
+  readonly reject: (error: unknown) => void;
+}
+
+/** A `writeText` result the test settles by hand, in any order. */
+function deferredWrite(): DeferredWrite {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function expectNoNetwork(): void {
+  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(xhrOpenSpy).not.toHaveBeenCalled();
+  expect(webSocketSpy).not.toHaveBeenCalled();
+}
+
+function expectFallbackShown(action: GhostLinkAction): void {
+  expect(action.linkInput.hidden).toBe(false);
+  expect(action.linkInput.readOnly).toBe(true);
+  expect(action.linkInput.value).toBe(action.link);
+  expect(action.linkInput.selectionStart).toBe(0);
+  expect(action.linkInput.selectionEnd).toBe(action.link.length);
+  expect(document.activeElement).toBe(action.linkInput);
+}
+
+describe('ghost link action constants', () => {
+  it('pins the fixed labels, messages and aria names', () => {
+    expect(GHOST_ACTION_LABEL).toBe('复制幽灵链接');
+    expect(GHOST_ACTION_ARIA_LABEL).toBe(
+      '复制本局幽灵链接，让朋友在同一局里和你比',
+    );
+    expect(GHOST_LINK_INPUT_ARIA_LABEL).toBe('幽灵链接，可全选后复制');
+    expect(GHOST_COPIED_MESSAGE).toBe('幽灵链接已复制');
+    expect(GHOST_FALLBACK_MESSAGE).toBe(
+      '剪贴板不可用，已为你选中幽灵链接，请手动复制',
+    );
+  });
+});
+
+describe('createGhostLinkAction', () => {
+  it('按钮复用 .button、可键盘聚焦并用 aria-label 说明复制链接', () => {
+    const action = mount({ writeText: vi.fn(() => Promise.resolve()) });
+
+    expect(action.button.classList.contains('button')).toBe(true);
+    expect(action.button.type).toBe('button');
+    expect(action.button.tabIndex).toBe(0);
+    expect(action.button.textContent).toBe('复制幽灵链接');
+    expect(action.button.getAttribute('aria-label')).toBe(
+      '复制本局幽灵链接，让朋友在同一局里和你比',
+    );
+    expect(action.element.dataset.testid).toBe('ghost-action');
+    expect(action.button.dataset.testid).toBe('ghost-button');
+    expect(action.linkInput.dataset.testid).toBe('ghost-link-input');
+    expect(action.status.dataset.testid).toBe('ghost-link-status');
+
+    expect(action.linkInput.hidden).toBe(true);
+    expect(action.linkInput.readOnly).toBe(true);
+    expect(action.linkInput.getAttribute('aria-label')).toBe(
+      '幽灵链接，可全选后复制',
+    );
+    expect(action.status.getAttribute('role')).toBe('status');
+    expect(action.status.getAttribute('aria-live')).toBe('polite');
+    expect(action.status.getAttribute('aria-atomic')).toBe('true');
+  });
+
+  it('CSS 给按钮 44px 触控目标并隐藏降级字段', () => {
+    expect(CSS).toMatch(
+      /\.ghost-link-action__button\s*\{[^}]*min-height:\s*44px/,
+    );
+    expect(CSS).toMatch(
+      /\.ghost-link-action__button\s*\{[^}]*min-width:\s*44px/,
+    );
+    expect(CSS).toMatch(/\.ghost-link-action__fallback\[hidden\]\s*\{\s*display:\s*none;/);
+    expect(CSS).toContain('max-width: 100%');
+    expect(CSS).toContain('var(--bg-deep)');
+    // No hard-coded colour literals: the block inherits the shell palette.
+    expect(CSS).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it('clipboard 成功时写入可解码回同一 run 的完整链接并播报', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const action = mount({ writeText });
+
+    action.button.click();
+    await flush();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(action.link);
+    expect(action.link.startsWith('https://arcade.test/playground/index.html#/games/zhen-sha?ghost=')).toBe(
+      true,
+    );
+    expect(new URL(action.link).hash.startsWith('#/games/zhen-sha?ghost=')).toBe(
+      true,
+    );
+
+    const decoded = decodeFromLink(action.link);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(decoded.run).toEqual(RUN);
+
+    expect(action.linkInput.hidden).toBe(true);
+    expect(action.status.textContent).toBe('幽灵链接已复制');
+    expectNoNetwork();
+  });
+
+  it('clipboard 缺失时展示可全选的只读 input 且不抛错', () => {
+    const action = mount(null);
+
+    expect(() => {
+      action.button.click();
+    }).not.toThrow();
+
+    expectFallbackShown(action);
+    expect(action.status.textContent).toBe(
+      '剪贴板不可用，已为你选中幽灵链接，请手动复制',
+    );
+    expectNoNetwork();
+  });
+
+  it('未注入 clipboard 时按 navigator.clipboard 探测并走降级', () => {
+    expect(document.defaultView?.navigator.clipboard).toBeUndefined();
+    const action = createGhostLinkAction(RUN, { document, baseUrl: PAGE_URL });
+    document.body.append(action.element);
+
+    action.button.click();
+
+    expectFallbackShown(action);
+    expect(action.status.textContent).toBe(
+      '剪贴板不可用，已为你选中幽灵链接，请手动复制',
+    );
+    expectNoNetwork();
+  });
+
+  it('未注入 clipboard 时使用探测到的 navigator.clipboard 写入并播报成功', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const navigatorWithClipboard = window.navigator as unknown as {
+      clipboard?: unknown;
+    };
+    Object.defineProperty(navigatorWithClipboard, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    try {
+      const action = createGhostLinkAction(RUN, {
+        document,
+        baseUrl: PAGE_URL,
+      });
+      document.body.append(action.element);
+
+      action.button.click();
+      await flush();
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText).toHaveBeenCalledWith(action.link);
+      expect(action.linkInput.hidden).toBe(true);
+      expect(action.status.textContent).toBe('幽灵链接已复制');
+      expectNoNetwork();
+    } finally {
+      delete navigatorWithClipboard.clipboard;
+    }
+  });
+
+  it('writeText reject 时降级为可全选 input，且不产生未处理拒绝', async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error('denied')));
+    const action = mount({ writeText });
+
+    action.button.click();
+    await flush();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(action.link);
+    expectFallbackShown(action);
+    expect(action.status.textContent).toBe(
+      '剪贴板不可用，已为你选中幽灵链接，请手动复制',
+    );
+    expectNoNetwork();
+  });
+
+  it('失败后再次成功会隐藏降级字段并播报已复制', async () => {
+    let attempt = 0;
+    const writeText = vi.fn(() => {
+      attempt += 1;
+      return attempt === 1
+        ? Promise.reject(new Error('denied'))
+        : Promise.resolve();
+    });
+    const action = mount({ writeText });
+
+    action.button.click();
+    await flush();
+    expect(action.linkInput.hidden).toBe(false);
+
+    action.button.click();
+    await flush();
+    expect(action.linkInput.hidden).toBe(true);
+    expect(action.status.textContent).toBe('幽灵链接已复制');
+    expectNoNetwork();
+  });
+
+  it('第一次写入晚到 reject 不覆盖第二次点击的已复制播报', async () => {
+    const first = deferredWrite();
+    const second = deferredWrite();
+    const writeText = vi
+      .fn<() => Promise<void>>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const action = mount({ writeText });
+
+    action.button.click();
+    action.button.click();
+
+    // The second click finishes first and announces the copy.
+    second.resolve();
+    await flush();
+    expect(action.linkInput.hidden).toBe(true);
+    expect(action.status.textContent).toBe('幽灵链接已复制');
+
+    // The first click's slow write then rejects; it must not re-show the
+    // fallback or overwrite the newer click's announcement.
+    first.reject(new Error('stale'));
+    await flush();
+
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(writeText).toHaveBeenNthCalledWith(1, action.link);
+    expect(writeText).toHaveBeenNthCalledWith(2, action.link);
+    expect(action.linkInput.hidden).toBe(true);
+    expect(action.status.textContent).toBe('幽灵链接已复制');
+    expectNoNetwork();
+  });
+
+  it('非法 run 在创建动作时就抛出 TypeError，而不是生成坏链接', () => {
+    expect(() =>
+      createGhostLinkAction(
+        { ...RUN, seed: 1.5 } as unknown as GhostRun,
+        { clipboard: null, document, baseUrl: PAGE_URL },
+      ),
+    ).toThrow(TypeError);
+    expect(() =>
+      createGhostLinkAction(
+        {
+          ...RUN,
+          inputs: [
+            { action: 'block', tick: 200 },
+            { action: 'block', tick: 100 },
+          ],
+        },
+        { clipboard: null, document, baseUrl: PAGE_URL },
+      ),
+    ).toThrow(TypeError);
+  });
+});
