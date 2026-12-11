@@ -8,12 +8,12 @@ import { describe, expect, it } from 'vitest';
  * Twitter Card meta tags from the static `index.html` shell, so they are
  * checked straight from the repository instead of a built `dist/`.
  *
- * Vite builds `dist/index.html` from this document and leaves the `<head>` meta
- * tags intact, so pinning the source tags also pins the deployed document. The
- * test parses the tags inside `<head>` rather than matching raw strings so
- * attribute order, quote style and line wrapping in the HTML remain
- * irrelevant. The preview image itself is not asserted here: this contract
- * covers the tag wiring.
+ * Vite builds `dist/index.html` from this document and substitutes the
+ * `%BASE_URL%` placeholder with the configured deployment base, so the source
+ * keeps working both at `/` and below `/playground/`. The test parses the tags
+ * inside `<head>` rather than matching raw strings so attribute order, quote
+ * style and line wrapping in the HTML remain irrelevant. The preview image
+ * itself is not asserted here: this contract covers the tag wiring.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -21,6 +21,20 @@ const INDEX_PATH = join(ROOT, 'index.html');
 const HTML = readFileSync(INDEX_PATH, 'utf8');
 
 const SOCIAL_PREVIEW_IMAGE = '/social-preview.png';
+
+/**
+ * Vite replaces `%BASE_URL%` with the configured deployment base in both dev
+ * and build, so the source tag follows `/playground/` without hard-coding it.
+ * The root-base expansion is the historical URL this test pinned before the
+ * GitHub Pages sub-path work (Issue #1049).
+ */
+const BASE_URL_PLACEHOLDER = '%BASE_URL%';
+
+function resolveIndexUrl(value: string): string {
+  const hasBasePlaceholder = value.startsWith(BASE_URL_PLACEHOLDER);
+  expect(hasBasePlaceholder, value).toBe(true);
+  return value.replace(BASE_URL_PLACEHOLDER, '/');
+}
 
 /** The four tags a link preview needs before a chat client shows a card. */
 const REQUIRED_TAGS = [
@@ -97,7 +111,7 @@ describe('index.html social preview meta tags', () => {
   });
 
   it('points og:image at the committed social preview image', () => {
-    expect(metaContent('property', 'og:image')).toBe(SOCIAL_PREVIEW_IMAGE);
+    expect(resolveIndexUrl(metaContent('property', 'og:image'))).toBe(SOCIAL_PREVIEW_IMAGE);
   });
 
   it('asks Twitter for the large summary card', () => {
@@ -112,6 +126,6 @@ describe('index.html social preview meta tags', () => {
   });
 
   it('keeps twitter:image on the same preview image', () => {
-    expect(metaContent('name', 'twitter:image')).toBe(SOCIAL_PREVIEW_IMAGE);
+    expect(resolveIndexUrl(metaContent('name', 'twitter:image'))).toBe(SOCIAL_PREVIEW_IMAGE);
   });
 });
