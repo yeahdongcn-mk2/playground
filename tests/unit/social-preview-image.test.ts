@@ -1,8 +1,15 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  PRINT_CAPTURE_TARGETS_FLAG,
+  WEBKIT_FLAG,
+  WEBKIT_NARROW_BEFORE_FLAG,
+  WEBKIT_NARROW_FLAG,
+} from '../../scripts/lib/capture-targets.mjs';
 import { DEFAULT_PREVIEW_PORT } from '../../scripts/lib/preview-port.mjs';
 
 /**
@@ -29,6 +36,25 @@ const PREVIEW_HEIGHT = 630;
 /** Script-owned default port; 4360 must stay distinct from the shared 4192. */
 const SCRIPT_PREVIEW_PORT = 4360;
 
+/**
+ * Provenance pin for the committed capture.
+ *
+ * The fixed container reproduced this hash twice, so a hand-made mockup that
+ * happens to be 1200x630 cannot satisfy the suite: the committed bytes, the
+ * evidence README and this constant must all agree. A deliberate re-capture
+ * updates all three together.
+ */
+const PREVIEW_SHA256 =
+  'd02dcaa104db29dc6e5e2b5cb8c1af04c08e2fd0f1d1845befee0249147d0072';
+const PREVIEW_BYTES = 276_189;
+
+/** Shared flags `parseCaptureEngine` maps to WebKit; this script rejects them. */
+const WEBKIT_FLAGS = [
+  WEBKIT_FLAG,
+  WEBKIT_NARROW_FLAG,
+  WEBKIT_NARROW_BEFORE_FLAG,
+] as const;
+
 /** PNG signature and IHDR layout: 8-byte signature, length, type, w, h. */
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -47,10 +73,12 @@ interface Declaration {
   readonly previewPort: number;
 }
 
-function runPrintMode(): { status: number | null; stdout: string; stderr: string } {
+function runScript(
+  args: readonly string[],
+): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync(
     process.execPath,
-    [SCRIPT_PATH, '--print-capture-targets'],
+    [SCRIPT_PATH, ...args],
     {
       cwd: ROOT,
       encoding: 'utf8',
@@ -66,6 +94,10 @@ function runPrintMode(): { status: number | null; stdout: string; stderr: string
   };
 }
 
+function runPrintMode(): { status: number | null; stdout: string; stderr: string } {
+  return runScript([PRINT_CAPTURE_TARGETS_FLAG]);
+}
+
 function declaredTargets(): Declaration {
   const result = runPrintMode();
   expect(result.status, '--print-capture-targets 必须正常退出').toBe(0);
@@ -74,7 +106,7 @@ function declaredTargets(): Declaration {
 }
 
 describe('public/social-preview.png', () => {
-  it('is a real PNG whose IHDR is exactly 1200x630', () => {
+  it('is the recorded 1200x630 Chromium capture, not a same-size mockup', () => {
     const bytes = readFileSync(IMAGE_PATH);
 
     expect(bytes.subarray(0, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE);
@@ -89,6 +121,44 @@ describe('public/social-preview.png', () => {
       width: PREVIEW_WIDTH,
       height: PREVIEW_HEIGHT,
     });
+
+    // The IHDR only proves the dimensions; a hand-drawn 1200x630 mockup would
+    // pass it. Pin the reviewed container capture instead.
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(bytes.length, '提交 PNG 的字节数').toBe(PREVIEW_BYTES);
+    expect(digest, '提交 PNG 的 SHA-256').toBe(PREVIEW_SHA256);
+  });
+
+  it('matches the sha256 and byte size recorded in the evidence README', () => {
+    const readme = readFileSync(README_PATH, 'utf8');
+    // One record, so an unrelated byte-count elsewhere cannot satisfy it.
+    const record =
+      /SHA-256[：:]\s*`([0-9a-f]{64})`\s*[（(](\d+)\s*(?:字节|bytes)[）)]/i.exec(
+        readme,
+      );
+    expect(record?.[1], 'README 必须记录 PNG 的 SHA-256').toBe(PREVIEW_SHA256);
+    expect(Number(record?.[2]), 'README 必须记录 PNG 的字节数').toBe(
+      PREVIEW_BYTES,
+    );
+  });
+
+  it('pins the capture configuration that makes the PNG a real hub capture', () => {
+    const scriptSource = readFileSync(SCRIPT_PATH, 'utf8');
+    const pins: ReadonlyArray<readonly [string, RegExp]> = [
+      [
+        '1200x630 视口',
+        /const VIEWPORT\s*=\s*\{\s*width:\s*1200,\s*height:\s*630\s*\};/,
+      ],
+      ['DPR 1', /deviceScaleFactor:\s*1/],
+      ['深色主题', /colorScheme:\s*'dark'/],
+      ['reduced motion', /reducedMotion:\s*'reduce'/],
+      ['视口截图而非整页', /fullPage:\s*false/],
+      ['两帧稳定门', /stable:\s*true/],
+      ['等待大厅 hero 渲染', /await page\.waitForSelector\(\s*HUB_HERO_SELECTOR\s*\)/],
+    ];
+    for (const [label, pattern] of pins) {
+      expect(scriptSource, `脚本必须固定：${label}`).toMatch(pattern);
+    }
   });
 
   it(
@@ -108,6 +178,47 @@ describe('public/social-preview.png', () => {
         declaration.previewPort,
         '自带默认端口不能退回共享默认端口',
       ).not.toBe(DEFAULT_PREVIEW_PORT);
+    },
+  );
+
+  it(
+    'rejects the shared WebKit flags instead of declaring a desktop capture',
+    { timeout: CASE_TIMEOUT_MS },
+    () => {
+      for (const flag of WEBKIT_FLAGS) {
+        const result = runScript([flag, PRINT_CAPTURE_TARGETS_FLAG]);
+        expect(
+          result.status,
+          `${flag} 的声明模式必须失败而不是退回 desktop`,
+        ).toBe(1);
+        expect(result.stdout, `${flag} 失败时不能打印声明`).toBe('');
+        expect(result.stderr, `${flag} 必须说明只支持 Chromium`).toContain(
+          'Chromium-only',
+        );
+        expect(result.stderr, `${flag} 的错误必须点名该标志`).toContain(flag);
+      }
+    },
+  );
+
+  it(
+    'rejects --webkit at runtime before it can write WebKit pixels as desktop',
+    { timeout: CASE_TIMEOUT_MS },
+    () => {
+      const result = runScript(['--webkit']);
+      expect(result.status, '运行模式也必须失败').toBe(1);
+      expect(result.stderr, '错误必须说明只支持 Chromium').toContain(
+        'Chromium-only',
+      );
+    },
+  );
+
+  it(
+    'rejects unknown arguments instead of silently ignoring them',
+    { timeout: CASE_TIMEOUT_MS },
+    () => {
+      const result = runScript(['--before']);
+      expect(result.status, '未知参数必须失败').toBe(1);
+      expect(result.stderr).toContain('does not accept --before');
     },
   );
 
@@ -138,6 +249,11 @@ describe('public/social-preview.png', () => {
     // that honestly instead of inventing a Before screenshot.
     expect(compactReadme, 'README 必须说明变更前没有预览图').toMatch(
       /没有[^。]*预览图|此前不存在/,
+    );
+    // The shared WebKit flags must be documented as rejected, so the
+    // declaration can never silently disagree with the engine again.
+    expect(compactReadme, 'README 必须说明脚本拒绝 WebKit 标志').toMatch(
+      /拒绝[^。]*--webkit/,
     );
     // The image is a real capture, not a drawn mockup; the README must say so.
     expect(compactReadme, 'README 必须声明这不是 mockup').toMatch(
