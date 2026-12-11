@@ -2,12 +2,14 @@
 /**
  * Before / After evidence for the ghost-link action's failure state.
  *
- * The action is not wired into the Zhen Sha settlement view yet (a later task
- * owns that), so both trees serve `evidence/plan-1093-fix-0/harness.html`: the
- * real app styles plus `.zhen-sha-overlay-actions`, with the production
- * `createGhostLinkAction` given an invalid recording. Before is the original
- * PR branch whose failed action only sets `button.hidden`; After is this fix,
- * whose author CSS rule makes `hidden` win over `.button { display:inline-flex }`.
+ * A legal recording no longer reaches the failure state now that the ceiling
+ * covers every accepted run, so both trees serve
+ * `evidence/plan-1093-fix-0/harness.html`: the real app styles plus
+ * `.zhen-sha-overlay-actions`, with the production `createGhostLinkAction`
+ * given an invalid recording. Before is commit `e0c36883` (the PR's original
+ * product commit after rebase), whose failed action only sets `button.hidden`;
+ * After is this fix, whose author CSS rule makes `hidden` win over
+ * `.button { display:inline-flex }`.
  *
  * The capture asserts the laid-out browser state (display, box, focus), not
  * the `hidden` attribute: jsdom force-applies `[hidden]`, which is exactly why
@@ -17,8 +19,8 @@
  * Usage:
  *   npm run screenshots:container -- evidence/plan-1093-fix-0/capture-failure.mjs
  *
- * The Before tree must exist at `.plan/plan-1093-before` (git archive of the
- * original PR head); the README documents the exact preparation.
+ * The Before tree must exist at `.plan/plan-1093-before` (git archive of
+ * `e0c36883`); the README documents the exact preparation.
  */
 import { spawn } from 'node:child_process';
 import {

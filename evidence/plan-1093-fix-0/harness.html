@@ -9,10 +9,10 @@
   <body>
     <!--
       This page mounts the production `createGhostLinkAction` action with an
-      invalid run. The action is not wired into the settlement view yet (that
-      is a later task), so the page supplies the same `.zhen-sha-overlay-actions`
-      group the view uses. Both the Before and After trees load this exact
-      file; only their product code differs.
+      invalid run. A legal recording no longer reaches the failure state, so the
+      page supplies the same `.zhen-sha-overlay-actions` group the settlement
+      view uses and appends the action directly. Both the Before and After trees
+      load this exact file; only their product code differs.
     -->
     <main class="view view--game">
       <section class="zhen-sha-game" data-status="won" data-testid="evidence-game">
