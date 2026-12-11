@@ -4,9 +4,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule, GameStart } from '../core/game';
+import { GHOST_ROUTE_DEFAULT_START } from '../games/ghost-start';
 import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
+import type { GhostRun } from '../share/ghost-contract';
+import { encodeGhostLink } from '../share/ghost-link';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { ACHIEVEMENT_PROGRESS_VERSION } from '../share/achievements';
@@ -83,6 +86,19 @@ const DAILY_CARD: ReportCard = {
   secondaryNumbers: [3, 12],
   timeLabel: '2026-12-08 12:00',
   accent: '#f0abfc',
+};
+
+/** One valid recording a `?ghost=` route hands to the game mount. */
+const GHOST_RUN: GhostRun = {
+  version: 1,
+  seed: 7,
+  firstTelegraphTicks: 180,
+  inputs: [
+    { action: 'block', tick: 180 },
+    { action: 'charge', tick: 560 },
+    { action: 'strike', tick: 570 },
+  ],
+  result: { status: 'won', elapsedMs: 4758.333333333333, perfects: 1 },
 };
 
 /** The title the hub's daily entry shows for one fixed local date key. */
@@ -269,6 +285,16 @@ function routeTitle(root: HTMLElement): string | null {
  */
 function challengeNotice(root: HTMLElement): HTMLElement | null {
   return root.querySelector<HTMLElement>('[data-testid="challenge-notice"]');
+}
+
+/**
+ * The visible ghost notice shown beside a game opened from a bad ghost link.
+ *
+ * Query within the app root instead of `#view …`: some cases mount two app
+ * roots, and jsdom's id map then resolves `#view` to the first root.
+ */
+function ghostNotice(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-testid="ghost-notice"]');
 }
 
 /** Let the lazily imported report page finish its first render. */
@@ -1321,6 +1347,172 @@ describe('App daily game route', () => {
       expect(calls).toHaveLength(3);
     });
     expect(dailyNotice(root)).not.toBeNull();
+  });
+});
+
+describe('App ghost game route', () => {
+  /** One valid ghost code; only Zhen Sha may replay it. */
+  const GHOST_CODE = encodeGhostLink(GHOST_RUN);
+
+  /** The valid ghost-only route the shell must hand to Zhen Sha's mount. */
+  const GHOST_HASH = `#/games/zhen-sha?ghost=${GHOST_CODE}`;
+
+  it('passes the decoded recording to mount beside the default opening', async () => {
+    const { root, calls } = await startWithFakeGame(GHOST_HASH, 'zhen-sha');
+
+    expect(root.dataset.route).toBe('game');
+    expect(calls).toHaveLength(1);
+    // A ghost-only link still needs a `GameStart`: the local opening keeps the
+    // game's ordinary defaults while the recording rides along.
+    expect(calls[0]?.start).toEqual({
+      seed: GHOST_ROUTE_DEFAULT_START.seed,
+      config: GHOST_ROUTE_DEFAULT_START.config,
+      ghost: GHOST_RUN,
+    });
+    expect(ghostNotice(root)).toBeNull();
+  });
+
+  it('keeps the ordinary opening and shows no ghost notice without the parameter', async () => {
+    const { root, calls } = await startWithFakeGame('#/games/zhen-sha', 'zhen-sha');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    expect(ghostNotice(root)).toBeNull();
+  });
+
+  it.each([
+    ['empty', '', '链接里没有幽灵记录'],
+    ['undecodable', 'not-a-ghost-code', '幽灵记录已损坏'],
+  ])(
+    'explains an %s ghost code and still mounts the game',
+    async (_label, code, reason) => {
+      const { root, calls } = await startWithFakeGame(
+        `#/games/zhen-sha?ghost=${code}`,
+        'zhen-sha',
+      );
+
+      // An unusable ghost never changes the local opening: the game still
+      // mounts with its ordinary random opening.
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.start).toBeUndefined();
+      const notice = ghostNotice(root);
+      expect(notice).not.toBeNull();
+      expect(notice?.getAttribute('role')).toBe('status');
+      expect(notice?.textContent).toBe(
+        `幽灵链接不可用${reason}，本局未加载幽灵。`,
+      );
+      // The notice must not repeat the opening outcome a challenge/daily
+      // notice already owns; it only explains the ghost itself.
+      expect(notice?.textContent).not.toContain('已按普通随机开局');
+      expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
+      // The notice sits beside the game container, not inside it: the game
+      // replaces its own container on mount.
+      expect(
+        root.querySelector('#view .game-mount')?.contains(notice ?? null),
+      ).toBe(false);
+    },
+  );
+
+  it('reports unsupported-game on a non-zhen-sha route', async () => {
+    const { root, calls } = await startWithFakeGame(
+      `#/games/snake?ghost=${GHOST_CODE}`,
+      'snake',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    const notice = ghostNotice(root);
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.textContent).toContain('幽灵链接不可用');
+    expect(notice?.textContent).toContain('这款游戏不支持幽灵同场');
+  });
+
+  it('appends the ghost to a daily opening without replacing it', async () => {
+    const plan = dailyPlanFor(DAILY_TODAY);
+    if (!plan.ok) {
+      throw new Error(`expected a valid daily plan for ${DAILY_TODAY}`);
+    }
+
+    const { root, calls } = await startWithFakeGame(
+      `#/games/zhen-sha?daily=${DAILY_TODAY}&ghost=${GHOST_CODE}`,
+      'zhen-sha',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({
+      seed: plan.seed,
+      config: plan.config,
+      daily: DAILY_TODAY,
+      ghost: GHOST_RUN,
+    });
+    expect(ghostNotice(root)).toBeNull();
+  });
+
+  it('appends the ghost to a challenge opening without replacing it', async () => {
+    const challengeCode = encodeChallengeLink({
+      gameId: 'zhen-sha',
+      seed: 11,
+      config: { difficulty: 'normal' },
+      card: DAILY_CARD,
+    });
+
+    const { root, calls } = await startWithFakeGame(
+      `#/games/zhen-sha?challenge=${challengeCode}&ghost=${GHOST_CODE}`,
+      'zhen-sha',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({
+      seed: 11,
+      config: { difficulty: 'normal' },
+      challenge: { card: DAILY_CARD },
+      ghost: GHOST_RUN,
+    });
+    expect(challengeNotice(root)).toBeNull();
+    expect(ghostNotice(root)).toBeNull();
+  });
+
+  it('adds the ghost notice beside the daily notice without repeating it', async () => {
+    const { root, calls } = await startWithFakeGame(
+      '#/games/zhen-sha?daily=&ghost=not-a-ghost-code',
+      'zhen-sha',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toBeUndefined();
+    const daily = root.querySelector<HTMLElement>('[data-testid="daily-notice"]');
+    const ghost = ghostNotice(root);
+    expect(daily).not.toBeNull();
+    expect(ghost).not.toBeNull();
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(2);
+    // Each notice explains only its own parameter.
+    expect(daily?.textContent).toContain('每日一局不可用');
+    expect(daily?.textContent).not.toContain('幽灵');
+    expect(ghost?.textContent).toContain('幽灵链接不可用');
+    expect(ghost?.textContent).not.toContain('每日');
+  });
+
+  it('clears the ghost notice on navigation and re-parses the next hash', async () => {
+    const { root, calls } = await startWithFakeGame(
+      '#/games/zhen-sha?ghost=',
+      'zhen-sha',
+    );
+    expect(ghostNotice(root)).not.toBeNull();
+
+    navigate('#/games/zhen-sha');
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(2);
+    });
+    expect(root.dataset.route).toBe('game');
+    expect(ghostNotice(root)).toBeNull();
+    expect(calls[1]?.start).toBeUndefined();
+
+    navigate(`#/games/zhen-sha?ghost=${GHOST_CODE}`);
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(3);
+    });
+    expect(ghostNotice(root)).toBeNull();
+    expect(calls[2]?.start?.ghost).toEqual(GHOST_RUN);
   });
 });
 
