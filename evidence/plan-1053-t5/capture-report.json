@@ -1,0 +1,167 @@
+{
+  "engine": "Chromium",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "previewPort": 4362,
+  "beforePort": 4363,
+  "beforeCommit": "a8986d5e655649961e290e0fbe4beae8a82d4cf7",
+  "afterCommit": "d7fc72688a79ddf7854a88024cac3820013a2b62",
+  "page": "#/games/zhen-sha?debug=1&ghost=not-a-ghost-code",
+  "invalidGhostCode": "not-a-ghost-code",
+  "noticeText": "幽灵链接不可用幽灵记录已损坏，本局未加载幽灵。",
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-invalid-ghost-1440x1000.png",
+      "phase": "before",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      "url": "http://127.0.0.1:4363/#/games/zhen-sha?debug=1&ghost=not-a-ghost-code",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "c7c2b3ba75fa3e18e5b65fb51173959375008602cfa7ada425a8d7ef45c8e863",
+      "pageErrors": [],
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "ghostNoticeCount": 0,
+        "ghostNotice": null,
+        "debugSeam": "zhen-sha",
+        "prefersReducedMotion": true,
+        "colorSchemeDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      }
+    },
+    {
+      "file": "before-invalid-ghost-320x640.png",
+      "phase": "before",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640
+      },
+      "url": "http://127.0.0.1:4363/#/games/zhen-sha?debug=1&ghost=not-a-ghost-code",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "5a6c5ffa9ddb1b5918630da23e41d00144fe67d349d05584a11cb1773c7399f2",
+      "pageErrors": [],
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "ghostNoticeCount": 0,
+        "ghostNotice": null,
+        "debugSeam": "zhen-sha",
+        "prefersReducedMotion": true,
+        "colorSchemeDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      }
+    },
+    {
+      "file": "after-invalid-ghost-1440x1000.png",
+      "phase": "after",
+      "viewport": {
+        "label": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      "url": "http://127.0.0.1:4362/#/games/zhen-sha?debug=1&ghost=not-a-ghost-code",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "a14f174f1630d63a3f763e07b8ab68d34af8ec9afada0a7784ad8be66bee84df",
+      "pageErrors": [],
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "ghostNoticeCount": 1,
+        "ghostNotice": {
+          "tag": "P",
+          "role": "status",
+          "text": "幽灵链接不可用幽灵记录已损坏，本局未加载幽灵。",
+          "insideGameMount": false,
+          "box": {
+            "x": 24,
+            "y": 98.046875,
+            "width": 1392,
+            "height": 43.75,
+            "right": 1416,
+            "bottom": 141.796875
+          }
+        },
+        "debugSeam": "zhen-sha",
+        "prefersReducedMotion": true,
+        "colorSchemeDark": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      }
+    },
+    {
+      "file": "after-invalid-ghost-320x640.png",
+      "phase": "after",
+      "viewport": {
+        "label": "320x640",
+        "width": 320,
+        "height": 640
+      },
+      "url": "http://127.0.0.1:4362/#/games/zhen-sha?debug=1&ghost=not-a-ghost-code",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "0da05acfe97b96716ac5b004be6613a610bffcc1683d10b36c23113a02b982ce",
+      "pageErrors": [],
+      "state": {
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "ghostNoticeCount": 1,
+        "ghostNotice": {
+          "tag": "P",
+          "role": "status",
+          "text": "幽灵链接不可用幽灵记录已损坏，本局未加载幽灵。",
+          "insideGameMount": false,
+          "box": {
+            "x": 12,
+            "y": 89,
+            "width": 296,
+            "height": 69.5,
+            "right": 308,
+            "bottom": 158.5
+          }
+        },
+        "debugSeam": "zhen-sha",
+        "prefersReducedMotion": true,
+        "colorSchemeDark": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      }
+    }
+  ]
+}
