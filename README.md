@@ -310,6 +310,22 @@ npm run demo
 
 实现契约与三态解析见 [docs/framework.md](docs/framework.md) 的「每日一局」小节。
 
+## 成就墙
+
+完成一局后，六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）都会推进本机成就进度；打开 `#/achievements`，或从战绩册（`#/records`）操作区的「成就墙」入口，都能查看成就墙。
+
+成就墙共 18 枚徽章：六款游戏各「首局」（完成 1 局）与「十局」（完成 10 局）两枚，共 12 枚；再加 6 枚全局徽章——「六款全能」（六款各完成至少 1 局）、「十局成就」（累计 10 局）、「五十局成就」（累计 50 局）与「三日打卡 / 十日打卡 / 三十日打卡」（每日一局累计打卡 3 / 10 / 30 天）。页面按六款游戏加「全局」分组，摘要显示「已解锁 X / 18」；每枚徽章的状态与进度都由同一份进度纯函数 `evaluateAchievements` 计算。
+
+整份进度只存在一个本地键 `playground:v1:achievement.progress`（`ACHIEVEMENT_PROGRESS_STORAGE_KEY = 'achievement.progress'` 再加 `playground:v1:` 前缀），载荷为 `{version:1, plays, dailyDays}`：`version` 固定为 1（`ACHIEVEMENT_PROGRESS_VERSION`），`plays` 记录六款游戏各自的完成局数，`dailyDays` 记录每日一局累计打卡天数。进度只增不减：每完成一局把对应游戏计数 +1，每日一局只在当天首条打卡被接受时把 `dailyDays` +1，重放、刷新或重复导入同一份存档都不会让计数回退。
+
+成就进度与战绩册是两份独立数据：清空战绩（删除 `playground:v1:report.history`）不会删除、重置或降低 `achievement.progress`；清空后打开成就墙，已解锁徽章与各游戏计数保持原样。
+
+`achievement.progress` 位于 `playground:v1:` 命名空间内，所以会随存档整份往返：导出的 `keys` 原样包含这个键，导入时按整份覆盖写回同一个键，成就墙随后显示导出前的 18 枚徽章状态，键值逐字节一致。
+
+成就墙在 320×640 最低支持视口下不横向滚动，摘要与第一个分组完整位于首屏；返回大厅的链接保持 ≥44px 的触控高度，窄屏下铺满整行。页面不读时钟、不写存储、不发起网络请求，也不安装 `window.__playground`。
+
+实现契约见 [docs/framework.md](docs/framework.md) 的「成就进度」小节。
+
 ## 命令
 
 | 命令 | 作用 |

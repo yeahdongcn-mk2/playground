@@ -42,6 +42,8 @@ src/
     app.ts          页头 / 页脚、Hash 路由、加载 / 错误态、音效开关
     hub.ts          大厅
     router.ts       #/ 与 #/games/:id 解析
+    achievements-page.ts   成就墙页（18 枚徽章，只读投影）
+    achievements-page.css  成就墙页样式（单列窄屏、44px 触控目标）
   core/
     game.ts         GameModule / GameHandle / GameServices 契约
     storage.ts      命名空间 + 容错的 localStorage
@@ -59,6 +61,8 @@ src/
     breakout/       第四个完整玩法（固定步长模拟、分层砖块、键盘 + 拖动挡板）
     minesweeper/    第五个完整玩法（纯 DOM 网格、难度选择、左右键、固定雷盘，不加载引擎）
     zhen-sha/       第六个完整玩法（镇煞：轻点格挡、长按蓄势，纯 DOM，不加载引擎）
+  share/
+    achievements.ts 成就目录、版本化本地进度与只增写入
   styles/app.css
 public/games/<id>/  游戏静态资源
 ```
@@ -317,6 +321,17 @@ const vector = directions.vector(); // 对角线已归一化
 **打卡记录**：`src/share/daily-record.ts` 把整份列表存在唯一键 `playground:v1:daily.history`（`DAILY_RECORD_STORAGE_KEY = 'daily.history'` 加 `core/storage.ts` 的前缀），值为 `{ version: 1, entries: [{ date, game, card }] }`。每天一条，重放与刷新不覆盖当天首条：`add(date, game, card)` 在当天已有记录时直接返回 `false`，最多保留 `DAILY_RECORD_LIMIT`（180）天。`streak(today)` 统计以今天（今天未打则从昨天）结尾的连续天数，缺失一天即中断，记录晚于 `today` 也不计入；损坏 JSON、非法版本或非法字段会被视为空列表并删除该键；存储不可用或读取抛错时回退为空列表，写入失败静默跳过。
 
 用户视角的入口、三态、连续天数与零网络 / 320×640 / 44px 约定见 [README.md](../README.md) 的「每日一局」小节。
+
+### 成就进度（`src/share/achievements.ts` 与 `src/app/achievements-page.ts` / `.css`）
+
+成就进度是独立于战绩册与每日记录的一份版本化本地数据；18 枚徽章的目录、校验、只增写入与判定都集中在 `src/share/achievements.ts`。
+
+- **存储键与版本**：整份进度只占一个键 `playground:v1:achievement.progress`（`ACHIEVEMENT_PROGRESS_STORAGE_KEY = 'achievement.progress'` 加 `core/storage.ts` 的 `playground:v1:` 前缀），值为 `{version:1, plays, dailyDays}`。`ACHIEVEMENT_PROGRESS_VERSION` 固定为 1；`plays` 恰好包含 `ACHIEVEMENT_GAME_IDS` 的六个键（`snake`、`tetris`、`2048`、`breakout`、`minesweeper`、`zhen-sha`），`dailyDays` 是非负整数。`ACHIEVEMENT_TOTAL` 为 18：12 枚各游戏 `first` / `ten` 徽章，加 6 枚全局徽章 `all-games`、`plays-10`、`plays-50`、`daily-3`、`daily-10`、`daily-30`。
+- **读取校验**：`readAchievementProgress(storage)` 解析并校验整份载荷。损坏 JSON、非对象根、版本不是 1、`plays` 不是对象或 `dailyDays` 非法时整份丢弃并删除该键，返回空进度（0 局 / 0 天）；`plays` 里的未知游戏 id 被忽略，已知游戏若计数不是非负整数则读 0 而不是丢弃整份；全 0 的空进度是合法值并保留该键。存储不可用或读写抛错时静默降级（读取回退为空进度），不阻塞游戏。
+- **只增写入**：`recordAchievementPlay(gameId, storage)` 与 `recordAchievementDailyDay(storage)` 每次先读回整份进度再写回，六款计数与打卡天数互不覆盖；`gameId` 不在六款内是 no-op。`src/games/report-record.ts` 的 `recordReportCard` 在结算时调用前者：只要卡的 `gameId` 属于六款就先记一局，即使战绩册随后拒绝这张卡或时间；`recordDaily` 只在每日记录首次接受当天日期后调用后者，重放不重复加天。两个写入各自 try/catch，互不影响且都不会让结算抛错。进度只增不减：读取、清空战绩册与重复结算都不会降低已有计数。
+- **成就页只读投影**：`src/app/app.ts` 在 `#/achievements` 路由上懒加载页面，`src/app/achievements-page.ts` 只接收已经读好的 `AchievementProgress`，用 `evaluateAchievements` 与 `unlockedAchievementCount` 生成 18 枚徽章；页面不读 storage、时钟或网络，不写 `window.__playground`，也不修改进度。大厅六张卡同样只读同一份进度（外壳每次渲染读一次），`blank` 与占位游戏不显示成就行。
+- **与存档导出 / 导入的边界**：成就模块不直接调用 `src/share/save-file.ts`。因为 `playground:v1:achievement.progress` 位于导出命名空间内，`exportSaveFile` 会把它逐字节写进 `keys`，`applySaveFile` 的整份覆盖会把同一个键逐字节写回；导入后第一次 `readAchievementProgress` 才按上面的规则校验，合法载荷原样生效，损坏载荷整份丢弃并删除。导入不与现有进度合并或累加，重复导入同一份存档是幂等的。
+- **覆盖**：单测 `tests/unit/achievements.test.ts`（目录、校验、只增写入与纯函数判定）、`tests/unit/achievements-page.test.ts`（页面投影、转义、44px 与无横向滚动约束）、`tests/unit/report-record.test.ts`（结算接缝调用）与 `tests/unit/achievements-docs.test.ts`（本文档的结构守卫）覆盖；e2e 由桌面 `tests/e2e/achievements-page.spec.ts`、`tests/e2e/achievements-entry.spec.ts` 与三套共用 `tests/e2e/achievements-cases.ts` 的入口（`achievements.spec.ts` / `achievements.mobile.spec.ts` / `achievements.mobile.webkit.spec.ts`）覆盖，后者断言预置进度、大厅卡片、真实镇煞结算 +1、导出 / 导入往返与清空战绩不降进度。
 
 ## 10. 新增一个 2D 游戏
 
