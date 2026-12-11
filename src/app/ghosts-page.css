@@ -1,0 +1,326 @@
+/* ---------- ghost wall page (#/ghosts) ---------- */
+
+/*
+ * Lazy page styles: `ghosts-page.ts` imports this file, so it only reaches the
+ * browser with the ghost wall chunk. The wall must never introduce a horizontal
+ * scrollbar, including at 320 x 640, so every grid child keeps `min-width: 0`,
+ * stored labels may wrap anywhere, and every action keeps the shared 44px touch
+ * target. The page has no animation of its own; the reduced-motion block below
+ * also disables inherited transitions on anything the wall may grow later.
+ */
+
+.view--ghosts {
+  padding-block: clamp(18px, 5vw, 52px) 8px;
+}
+
+.ghosts-page {
+  display: grid;
+  gap: clamp(14px, 2.4vw, 22px);
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.ghosts-page__header {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ghosts-page h1 {
+  margin: 0;
+  max-width: 100%;
+  font-size: clamp(1.7rem, 6vw, 2.6rem);
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__intro {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.95rem, 2.6vw, 1.05rem);
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/*
+ * The list / empty state and its actions are the only part a clear repaints.
+ * `display: contents` keeps them as direct grid items of the body while the
+ * `aria-live` status region beside it stays mounted across the repaint.
+ */
+.ghosts-page__content {
+  display: contents;
+}
+
+.ghosts-page__list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ghosts-page__item {
+  min-width: 0;
+}
+
+.ghosts-page__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  width: 100%;
+  min-width: 0;
+  /* Touch target: the whole row is the「再打一局」link, so it must stay at
+     least 44px tall even when the metadata wraps. */
+  min-height: 44px;
+  padding: clamp(12px, 3vw, 18px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(11, 18, 32, 0.72);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+a.ghosts-page__entry:hover {
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.07);
+  color: var(--text);
+}
+
+a.ghosts-page__entry:focus-visible {
+  outline: 2px solid var(--cyan-bright);
+  outline-offset: 3px;
+}
+
+.ghosts-page__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.ghosts-page__time {
+  min-width: 0;
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: clamp(0.82rem, 2.4vw, 0.92rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__result {
+  flex: 0 0 auto;
+  padding: 1px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ghosts-page__result--won {
+  border-color: rgba(163, 230, 53, 0.5);
+  background: rgba(163, 230, 53, 0.08);
+  color: var(--lime);
+}
+
+.ghosts-page__result--lost {
+  border-color: rgba(240, 171, 252, 0.45);
+  background: rgba(240, 171, 252, 0.07);
+  color: var(--pink);
+}
+
+.ghosts-page__duration {
+  min-width: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: clamp(0.82rem, 2.4vw, 0.92rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__open {
+  justify-self: end;
+  color: var(--cyan-bright);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ghosts-page__entry--unavailable {
+  border-style: dashed;
+  background: rgba(11, 18, 32, 0.45);
+  cursor: default;
+}
+
+.ghosts-page__unavailable {
+  justify-self: end;
+  min-width: 0;
+  color: var(--dim);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: rgba(11, 18, 32, 0.5);
+}
+
+.ghosts-page__empty-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.ghosts-page__empty-text {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__empty-actions,
+.ghosts-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ghosts-page__empty-actions .button,
+.ghosts-page__actions .button {
+  min-width: 0;
+  max-width: 100%;
+  /* Touch target: the global .button already sets 44px; keep it explicit so
+     the clear / home / start row cannot regress below it. */
+  min-height: 44px;
+}
+
+.ghosts-page__confirm {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 20px);
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  border-radius: var(--radius);
+  background: rgba(248, 113, 113, 0.06);
+}
+
+.ghosts-page__confirm:focus-visible {
+  outline: 2px solid var(--cyan-bright);
+  outline-offset: 3px;
+}
+
+.ghosts-page__confirm-title {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__confirm-text {
+  max-width: 46ch;
+  margin: 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.ghosts-page__confirm-actions .button {
+  flex: 1 1 128px;
+  min-width: 0;
+  max-width: 100%;
+  /* Touch target: both confirmation actions must stay >=44px tall. */
+  min-height: 44px;
+}
+
+/*
+ * The live region is mounted outside the repainted content, so a clear
+ * announcement is written into an element that already existed. An empty
+ * region must not add a blank row.
+ */
+.ghosts-page__status {
+  margin: 0;
+  min-width: 0;
+  color: var(--cyan-bright);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.ghosts-page__status:empty {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .ghosts-page__entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ghosts-page__open,
+  .ghosts-page__unavailable {
+    justify-self: start;
+  }
+
+  .ghosts-page__empty-actions,
+  .ghosts-page__actions,
+  .ghosts-page__confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ghosts-page__empty-actions .button,
+  .ghosts-page__actions .button,
+  .ghosts-page__confirm-actions .button {
+    width: 100%;
+  }
+}
+
+/*
+ * The wall is static, so this mainly guards the action buttons and links
+ * against a future hover transition; nothing on this page may animate when the
+ * player asks the system for reduced motion.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .ghosts-page,
+  .ghosts-page *,
+  .ghosts-page *::before,
+  .ghosts-page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
