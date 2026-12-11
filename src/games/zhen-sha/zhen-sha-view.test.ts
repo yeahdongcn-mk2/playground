@@ -6,6 +6,13 @@ import { AudioService, type SoundEvent } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import {
+  GHOST_MAX_INPUTS,
+  validateGhostRun,
+  type GhostAction,
+  type GhostRun,
+} from '../../share/ghost-contract';
+import { decodeGhostLink } from '../../share/ghost-link';
 import { dailyGameId, dailySeed } from '../../share/daily';
 import {
   createDailyRecords,
@@ -25,7 +32,9 @@ import {
   MOMENTUM_FOR_BREAK,
   RECOVERY_TICKS,
   TELEGRAPH_TICKS,
+  ZhenShaEngine,
 } from './engine';
+import { createGhostSession } from './ghost-session';
 import { zhenShaGame } from './index';
 import {
   mountZhenSha,
@@ -1658,15 +1667,16 @@ describe('zhen-sha challenge action layout', () => {
     );
   });
 
-  it('shrinks the seal on short phone viewports so the second row still fits', () => {
+  it('shrinks the seal on short phone viewports so the extra rows still fit', () => {
     const css = readFileSync(
       join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
       'utf8',
     );
-    // The challenge row pushes the 320x640 first screen over by ~14px with the
-    // full-size seal; short phones must cap the canvas instead of scrolling.
+    // The challenge row plus the recorded-duel ghost share row push the
+    // 320x640 / 375x667 first screens over with the full-size seal; short
+    // phones must cap the canvas instead of scrolling the result.
     expect(css).toMatch(
-      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*240px/,
+      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*200px/,
     );
   });
 });
@@ -1732,14 +1742,20 @@ describe('zhen-sha settlement modal', () => {
       view.root,
       '[data-testid="challenge-button"]',
     );
+    // The settled recording also offers the ghost link right after the
+    // challenge action, so it joins the trapped tab cycle.
+    const ghostButton = required<HTMLButtonElement>(
+      view.root,
+      '[data-testid="ghost-button"]',
+    );
     expect(document.activeElement).toBe(overlayRestart);
 
-    for (const expected of [saveSeal, lobby, challengeButton, overlayRestart]) {
+    for (const expected of [saveSeal, lobby, challengeButton, ghostButton, overlayRestart]) {
       const event = pressTab();
       expect(event.defaultPrevented, 'Tab is trapped').toBe(true);
       expect(document.activeElement).toBe(expected);
     }
-    for (const expected of [challengeButton, lobby, saveSeal, overlayRestart]) {
+    for (const expected of [ghostButton, challengeButton, lobby, saveSeal, overlayRestart]) {
       const event = pressTab(true);
       expect(event.defaultPrevented, 'Shift+Tab is trapped').toBe(true);
       expect(document.activeElement).toBe(expected);
@@ -2617,5 +2633,568 @@ describe('zhen-sha daily settlement', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('zhen-sha ghost race wiring', () => {
+  /** The same winning schedule the debug-play helper applies, in engine ticks. */
+  const GHOST_WIN_INPUTS: readonly { action: GhostAction; tick: number }[] = [
+    { action: 'block', tick: 180 },
+    { action: 'block', tick: 360 },
+    { action: 'block', tick: 540 },
+    { action: 'charge', tick: 541 },
+    { action: 'strike', tick: 542 },
+  ];
+
+  /**
+   * The same win, but the finisher lands 59 ticks later than the local
+   * `playWin()` run, so the local player is faster by exactly 0.5 s.
+   */
+  const SLOWER_GHOST_INPUTS: readonly { action: GhostAction; tick: number }[] = [
+    { action: 'block', tick: 180 },
+    { action: 'block', tick: 360 },
+    { action: 'block', tick: 540 },
+    { action: 'charge', tick: 600 },
+    { action: 'strike', tick: 601 },
+  ];
+
+  /** Record one deterministic ghost run through the real session API. */
+  function recordGhostRun(
+    inputs: readonly { action: GhostAction; tick: number }[],
+    firstTelegraphTicks = FIRST_TELEGRAPH_TICKS,
+  ): GhostRun {
+    const session = createGhostSession({ firstTelegraphTicks });
+    const engine = new ZhenShaEngine(undefined, { firstTelegraphTicks });
+    for (const input of inputs) {
+      engine.input(input.action, input.tick);
+      session.recordInput(input.action, input.tick);
+    }
+    while (engine.currentStatus === 'playing') {
+      engine.step();
+    }
+    const snapshot = engine.snapshot();
+    if (snapshot.status === 'playing') {
+      throw new Error('ghost engine did not settle');
+    }
+    return session.finishLocal({
+      status: snapshot.status,
+      elapsedMs: snapshot.elapsedMs,
+      perfects: snapshot.perfects,
+    });
+  }
+
+  function ghostStart(run: GhostRun): GameStart {
+    return { seed: 7, config: { difficulty: 'normal' }, ghost: run };
+  }
+
+  function ghostActions(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>('[data-testid="ghost-action"]')];
+  }
+
+  function requiredApi(): ZhenShaDebugApiWithSettlement {
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    return api;
+  }
+
+  /** Decode the one copy-ghost action's read-only field into a GhostRun. */
+  function decodeGhostAction(root: HTMLElement): GhostRun {
+    const actions = ghostActions(root);
+    expect(actions).toHaveLength(1);
+    const input = actions[0]?.querySelector<HTMLInputElement>(
+      '[data-testid="ghost-link-input"]',
+    );
+    expect(input).not.toBeNull();
+    const url = new URL(input?.value ?? '');
+    const query = url.hash.includes('?')
+      ? url.hash.slice(url.hash.indexOf('?') + 1)
+      : '';
+    const code = new URLSearchParams(query).get('ghost');
+    expect(code).not.toBeNull();
+    const decoded = decodeGhostLink(code ?? '');
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    return decoded.run;
+  }
+
+  /** A validated recording must replay to the recorded result on a fresh session. */
+  function expectReplayReproduces(run: GhostRun): void {
+    expect(validateGhostRun(run).ok).toBe(true);
+    const session = createGhostSession({ run });
+    expect(session.finishLocal(run.result).result).toEqual(run.result);
+  }
+
+  it('records the engine-applied absolute ticks into a valid shareable run', () => {
+    const view = mountDebugSeed(7);
+    const api = requiredApi();
+    const state = playWin(api);
+
+    // A recording session observes no ghost yet.
+    expect(api.getState().ghost).toEqual({
+      mode: 'recording',
+      snapshot: null,
+      display: null,
+      comparison: null,
+    });
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-compare"]').hidden).toBe(
+      true,
+    );
+
+    const run = decodeGhostAction(view.root);
+    expect(run.inputs).toEqual([
+      { action: 'block', tick: 180 },
+      { action: 'block', tick: 360 },
+      { action: 'block', tick: 540 },
+      { action: 'charge', tick: 541 },
+      { action: 'strike', tick: 542 },
+    ]);
+    expect(run.firstTelegraphTicks).toBe(FIRST_TELEGRAPH_TICKS);
+    expect(run.result).toEqual({
+      status: 'won',
+      elapsedMs: state.elapsedMs,
+      perfects: state.perfects,
+    });
+    expect(validateGhostRun(run).ok).toBe(true);
+    // The recording is also the only mode that offers the share action.
+    expect(
+      required<HTMLElement>(view.root, '[data-testid="ghost-button"]').textContent,
+    ).toBe('复制幽灵链接');
+  });
+
+  it('records the pre-scheduled ?inputs= schedule at its absolute ticks', () => {
+    window.location.hash =
+      '#/games/zhen-sha?debug=1&seed=7&inputs=block@180,block@360,block@540,charge@541,strike@542,block@700';
+    const view = mountView();
+    const api = requiredApi();
+
+    // The trailing `block@700` is scheduled past the winning tick 542; the
+    // engine never applies it and the frozen run must not carry it.
+    api.step(543);
+    expect(api.getState()).toMatchObject({ status: 'won', perfects: 3, step: 543 });
+
+    const run = decodeGhostAction(view.root);
+    // The URL schedule is applied before the first tick (engine step 0), so a
+    // recorder that used `engine.state.step` would collapse every tick to 0.
+    expect(run.inputs).toEqual([
+      { action: 'block', tick: 180 },
+      { action: 'block', tick: 360 },
+      { action: 'block', tick: 540 },
+      { action: 'charge', tick: 541 },
+      { action: 'strike', tick: 542 },
+    ]);
+    // An independent engine applying the same absolute schedule reaches the
+    // recorded terminal result, so the ticks describe the duel that ran.
+    const reference = new ZhenShaEngine(undefined, {
+      firstTelegraphTicks: run.firstTelegraphTicks,
+    });
+    for (const input of run.inputs) {
+      reference.input(input.action, input.tick);
+    }
+    while (reference.currentStatus === 'playing') {
+      reference.step();
+    }
+    const referenceState = reference.snapshot();
+    expect(run.result).toEqual({
+      status: referenceState.status,
+      elapsedMs: referenceState.elapsedMs,
+      perfects: referenceState.perfects,
+    });
+    expectReplayReproduces(run);
+  });
+
+  it('records a future tick at its absolute tick and clamps an expired one', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView();
+    const api = requiredApi();
+
+    // A future tick supplied before stepping must keep 180, not the step (0).
+    api.input('block', 180);
+    api.step(180);
+    // At engine step 180 the engine clamps a past tick to the current step.
+    api.input('block', 100);
+    api.step(1);
+    api.input('block', 360);
+    api.step(180);
+    api.input('block', 540);
+    api.step(180);
+    api.input('charge', 541);
+    api.step(1);
+    api.input('strike', 542);
+    api.step(1);
+
+    expect(api.getState()).toMatchObject({ status: 'won', step: 543 });
+    const run = decodeGhostAction(view.root);
+    expect(run.inputs).toEqual([
+      { action: 'block', tick: 180 },
+      { action: 'block', tick: 180 },
+      { action: 'block', tick: 360 },
+      { action: 'block', tick: 540 },
+      { action: 'charge', tick: 541 },
+      { action: 'strike', tick: 542 },
+    ]);
+    expectReplayReproduces(run);
+  });
+
+  it('records the first-visit 270-tick opening into a replayable run', () => {
+    const services = createServices(false, false);
+    window.location.hash = '#/games/zhen-sha';
+    const view = mountView(undefined, services);
+    primeLoop();
+
+    // First visit: the opening impact is stretched to 270 ticks, not 180.
+    advanceTicks(TUTORIAL_FIRST_TELEGRAPH_TICKS);
+    tap();
+    advanceTicks(1);
+    advanceTicks(179);
+    tap();
+    advanceTicks(1);
+    advanceTicks(179);
+    tap();
+    advanceTicks(1);
+    // Charge during the break, then release to the finisher.
+    view.stage.dispatchEvent(pointerEvent('pointerdown'));
+    advanceMs(250);
+    view.stage.dispatchEvent(pointerEvent('pointerup'));
+    advanceTicks(1);
+
+    expect(text('status')).toBe('胜利');
+    expect(overlay().hidden).toBe(false);
+    const run = decodeGhostAction(view.root);
+    // Hard-coding the returning-player 180 here would desynchronise a friend's
+    // replay on its very first input, so this is the asserted contract.
+    expect(run.firstTelegraphTicks).toBe(TUTORIAL_FIRST_TELEGRAPH_TICKS);
+    expect(run.firstTelegraphTicks).not.toBe(FIRST_TELEGRAPH_TICKS);
+    expect(run.result).toMatchObject({ status: 'won', perfects: 3 });
+    expect(text('settlement-elapsed')).toBe(
+      formatSettlementElapsed(run.result.elapsedMs),
+    );
+    expectReplayReproduces(run);
+  });
+
+  it('steps the replay by the local ticks and shows a ghost that is ahead', () => {
+    const view = mountDebugSeed(7, ghostStart(recordGhostRun(GHOST_WIN_INPUTS)));
+    const api = requiredApi();
+    expect(api.getState().ghost.mode).toBe('replay');
+
+    api.step(181);
+    const state = api.getState();
+    expect(state.step).toBe(181);
+    expect(state.ghost.snapshot?.step).toBe(181);
+    expect(state.ghost.snapshot?.score).toBe(300);
+    expect(state.ghost.display).toMatchObject({
+      state: 'ghost-ahead',
+      visible: true,
+      opacity: 1,
+    });
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-row"]').hidden).toBe(false);
+    expect(text('ghost-status')).toBe('幽灵领先，你在追');
+    expect(view.canvas.getAttribute('aria-label')).toContain('幽灵领先，你在追');
+  });
+
+  it('hides the ghost after the local score overtakes it', () => {
+    // A single normal parry scores 100 on tick 190, so a local perfect on 180
+    // leaves the local player ahead before the ghost has scored at all.
+    const run = recordGhostRun([{ action: 'block', tick: 190 }]);
+    mountDebugSeed(7, ghostStart(run));
+    const api = requiredApi();
+
+    api.step(180);
+    expect(api.getState().ghost.display).toMatchObject({ state: 'level', visible: true });
+
+    api.input('block');
+    api.step(1);
+    const state = api.getState();
+    expect(state.score).toBe(300);
+    expect(state.ghost.snapshot?.score).toBe(0);
+    expect(state.ghost.display).toMatchObject({
+      state: 'ghost-overtaken',
+      visible: false,
+      opacity: 0,
+    });
+    expect(text('ghost-status')).toBe('你已反超幽灵');
+  });
+
+  it('writes the live ghost label only when the race state changes', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView(
+      undefined,
+      createServices(),
+      ghostStart(recordGhostRun([{ action: 'block', tick: 190 }])),
+    );
+    const api = requiredApi();
+    api.step(180);
+
+    const status = required<HTMLElement>(view.root, '[data-testid="ghost-status"]');
+    expect(status.textContent).toBe('与幽灵并驾齐驱');
+    const observer = new MutationObserver(() => {});
+    observer.observe(status, { childList: true, characterData: true, subtree: true });
+    observer.observe(view.canvas, { attributes: true, attributeFilter: ['aria-label'] });
+
+    // Same race state for another frame: the live region and the canvas aria
+    // label must not be rewritten (~60 times a second would re-announce).
+    api.step(1);
+    expect(observer.takeRecords()).toHaveLength(0);
+
+    // A real state change still updates the same two places exactly once.
+    api.input('block');
+    api.step(1);
+    expect(api.getState().ghost.display).toMatchObject({ state: 'ghost-overtaken' });
+    expect(text('ghost-status')).toBe('你已反超幽灵');
+    expect(view.canvas.getAttribute('aria-label')).toContain('你已反超幽灵');
+    expect(observer.takeRecords().length).toBeGreaterThan(0);
+    observer.disconnect();
+  });
+
+  it('settles a replay with the time difference and never offers a copy action', () => {
+    const view = mountDebugSeed(7, ghostStart(recordGhostRun(SLOWER_GHOST_INPUTS)));
+    const api = requiredApi();
+    playWin(api);
+
+    expect(api.getState().status).toBe('won');
+    expect(text('ghost-compare')).toBe('你比他快 0.5 秒');
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-compare"]').hidden).toBe(
+      false,
+    );
+    expect(api.getState().ghost.comparison).toMatchObject({
+      outcome: 'faster',
+      label: '你比他快 0.5 秒',
+    });
+    // Replay mode is single-mode: it compares but records no local run.
+    expect(ghostActions(view.root)).toHaveLength(0);
+    expect(view.root.querySelector('[data-testid="ghost-button"]')).toBeNull();
+  });
+
+  it('reports the fallen comparison when the ghost lasted a shorter time', () => {
+    // The ghost records no inputs and falls on its third hit; the local player
+    // parries once and survives longer, so the ghost fell first.
+    const run = recordGhostRun([]);
+    mountDebugSeed(7, ghostStart(run));
+    const api = requiredApi();
+
+    api.step(190);
+    api.input('block');
+    api.step(1);
+    api.step(1000);
+
+    expect(api.getState().status).toBe('lost');
+    expect(text('ghost-compare')).toBe('他先倒下');
+    expect(api.getState().ghost.comparison).toMatchObject({ outcome: 'ghost-down' });
+  });
+
+  it('replays the recorded opening instead of a tutorial-stretched one', () => {
+    // A ghost recorded with the first-visit 270-tick opening must replay at
+    // 270 even when this viewer is a first visitor with the tutorial pending.
+    const run = recordGhostRun(
+      [
+        { action: 'block', tick: 270 },
+        { action: 'block', tick: 450 },
+        { action: 'block', tick: 630 },
+        { action: 'charge', tick: 650 },
+        { action: 'strike', tick: 650 },
+      ],
+      270,
+    );
+    const services = createServices(false, false);
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView(undefined, services, ghostStart(run));
+    const api = requiredApi();
+
+    api.step(270);
+    api.input('block');
+    api.step(1);
+    const state = api.getState();
+    expect(state.ghost.snapshot?.perfects).toBe(1);
+    expect(state.perfects).toBe(1);
+    expect(state.ghost.display).toMatchObject({ state: 'level', visible: true });
+    // The tutorial overlay still owns the hint, but the opening came from the
+    // run so both engines hit their first impact together.
+    expect(api.getState().ghost.snapshot?.step).toBe(271);
+    expect(required<HTMLElement>(view.root, '[data-testid="status"]').textContent).toBe(
+      '进行中',
+    );
+  });
+
+  it('resets the replay to tick 0 on restart', () => {
+    const view = mountDebugSeed(7, ghostStart(recordGhostRun(GHOST_WIN_INPUTS)));
+    const api = requiredApi();
+    api.step(181);
+    expect(api.getState().ghost.snapshot?.step).toBe(181);
+    expect(api.getState().ghost.display).toMatchObject({ state: 'ghost-ahead' });
+    expect(text('ghost-status')).toBe('幽灵领先，你在追');
+    expect(view.canvas.getAttribute('aria-label')).toContain('幽灵领先，你在追');
+
+    api.restart();
+    const state = api.getState();
+    expect(state.step).toBe(0);
+    expect(state.ghost.mode).toBe('replay');
+    expect(state.ghost.snapshot?.step).toBe(0);
+    expect(state.ghost.display).toMatchObject({ state: 'level', visible: true });
+    // Restart must also refresh the live region and the canvas aria label.
+    expect(text('ghost-status')).toBe('与幽灵并驾齐驱');
+    expect(view.canvas.getAttribute('aria-label')).toContain('与幽灵并驾齐驱');
+  });
+
+  it('removes the ghost action and resets the session on restart and destroy', () => {
+    const view = mountDebugSeed(7);
+    const api = requiredApi();
+    playWin(api);
+    const firstAction = ghostActions(view.root)[0];
+    expect(firstAction).toBeDefined();
+    expect(validateGhostRun(decodeGhostAction(view.root)).ok).toBe(true);
+
+    required<HTMLButtonElement>(view.root, '[data-testid="overlay-restart"]').click();
+    expect(firstAction?.isConnected).toBe(false);
+    expect(ghostActions(view.root)).toHaveLength(0);
+    expect(api.getState().ghost).toEqual({
+      mode: 'recording',
+      snapshot: null,
+      display: null,
+      comparison: null,
+    });
+
+    playWin(api);
+    const secondAction = ghostActions(view.root)[0];
+    expect(secondAction).toBeDefined();
+    expect(secondAction).not.toBe(firstAction);
+    expect(validateGhostRun(decodeGhostAction(view.root)).ok).toBe(true);
+
+    view.handle.destroy();
+    expect(secondAction?.isConnected).toBe(false);
+    expect(ghostActions(view.root)).toHaveLength(0);
+  });
+
+  it('removes the ghost action when the mount aborts', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const controller = new AbortController();
+    const view = mountView(controller.signal);
+    const api = requiredApi();
+    playWin(api);
+    const action = ghostActions(view.root)[0];
+    expect(action).toBeDefined();
+
+    controller.abort();
+
+    expect(action?.isConnected).toBe(false);
+    expect(ghostActions(view.root)).toHaveLength(0);
+  });
+
+  it('paints the reduced-motion ghost staff only while the race shows it', () => {
+    const services = createServices(true);
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView(
+      undefined,
+      services,
+      ghostStart(recordGhostRun([{ action: 'block', tick: 190 }])),
+    );
+    const api = requiredApi();
+
+    const ghostStrokes = (): number =>
+      view.context.strokeStyles.filter((style) => style === 'rgba(255, 233, 168, 0.72)')
+        .length;
+    const ghostArcs = (): number =>
+      view.context.quadraticCurves.filter(
+        (curve) => curve.controlX === 178 && curve.x === 306,
+      ).length;
+
+    const strokesBefore = ghostStrokes();
+    const arcsBefore = ghostArcs();
+    api.step(180);
+    expect(api.getState().ghost.display).toMatchObject({
+      state: 'level',
+      visible: true,
+    });
+    expect(text('ghost-status')).toBe('与幽灵并驾齐驱');
+    // Reduced motion keeps the static body: exactly one ghost staff stroke and
+    // one ghost arc must appear in this visible frame.
+    expect(ghostStrokes() - strokesBefore).toBe(1);
+    expect(ghostArcs() - arcsBefore).toBe(1);
+
+    // A local perfect on 180 overtakes a ghost that only scores on 190, so the
+    // overtaken display must stop painting the second staff entirely.
+    api.input('block');
+    api.step(1);
+    expect(api.getState().ghost.display).toMatchObject({
+      state: 'ghost-overtaken',
+      visible: false,
+    });
+    expect(ghostStrokes()).toBe(strokesBefore + 1);
+    expect(ghostArcs()).toBe(arcsBefore + 1);
+    expect(text('ghost-status')).toBe('你已反超幽灵');
+  });
+
+  it('keeps the duel playable and hides the copy action past the recorder limit', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView();
+    const api = requiredApi();
+
+    // One tick can apply many queued actions; the recorder rejects the input
+    // past its contract limit with a RangeError.
+    for (let index = 0; index < GHOST_MAX_INPUTS + 1; index += 1) {
+      api.input('block', 180);
+    }
+    expect(() => api.step(181)).not.toThrow();
+    expect(api.getState().status).toBe('playing');
+
+    // The duel still settles normally; only the shareable run is dropped.
+    api.step(900);
+    expect(api.getState().status).toBe('lost');
+    expect(overlay().hidden).toBe(false);
+    expect(ghostActions(view.root)).toHaveLength(0);
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-row"]').hidden).toBe(true);
+    expect(
+      required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
+        .disabled,
+    ).toBe(false);
+  });
+
+  it('keeps the result page when the finished run is too large to encode', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView();
+    const api = requiredApi();
+
+    // 1500 inputs stay under GHOST_MAX_INPUTS, so frozen recording succeeds,
+    // but the encoded ghost link exceeds GHOST_LINK_MAX_CODE_LENGTH: only the
+    // copy action must fail, not the settlement.
+    for (let index = 0; index < 1500; index += 1) {
+      api.input('block', 180);
+    }
+    api.step(181);
+    api.step(900);
+
+    expect(api.getState().status).toBe('lost');
+    expect(overlay().hidden).toBe(false);
+    expect(ghostActions(view.root)).toHaveLength(0);
+    expect(
+      required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
+        .disabled,
+    ).toBe(false);
+  });
+
+  it('keeps the result page but hides the race when a carried ghost cannot be verified', () => {
+    const run = recordGhostRun(GHOST_WIN_INPUTS);
+    // Shape-valid but unreproducible: a replay settles to a different elapsed
+    // time than the recording claims, so finishLocal throws a GhostReplayError.
+    const unverifiable: GhostRun = {
+      ...run,
+      result: { ...run.result, elapsedMs: run.result.elapsedMs + 1000 },
+    };
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView(undefined, createServices(), ghostStart(unverifiable));
+    const api = requiredApi();
+
+    expect(() => playWin(api)).not.toThrow();
+    expect(api.getState().status).toBe('won');
+    expect(overlay().hidden).toBe(false);
+    // `compareLocal()` alone would happily render a comparison from the
+    // unreproducible run; the hidden row proves finishLocal ran and rejected it.
+    expect(api.getState().ghost.comparison).toBeNull();
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-compare"]').hidden).toBe(
+      true,
+    );
+    expect(ghostActions(view.root)).toHaveLength(0);
   });
 });

@@ -2,11 +2,13 @@ import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
+import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { formatReportTimeLabel } from '../../share/report-time';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
 } from '../challenge-settlement';
+import { createGhostLinkAction, type GhostLinkAction } from '../ghost-link-action';
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import {
@@ -16,12 +18,20 @@ import {
   TELEGRAPH_TICKS,
   TICKS_PER_SECOND,
   ZhenShaEngine,
+  type ZhenShaAction,
   type ZhenShaEvent,
   type ZhenShaEventType,
   type ZhenShaSnapshot,
   type ZhenShaStatus,
   type ZhenShaTimingOverride,
 } from './engine';
+import {
+  GhostReplayError,
+  type GhostComparison,
+  type GhostRaceDisplay,
+  type GhostRaceState,
+} from './ghost';
+import { createGhostSession, type GhostSession } from './ghost-session';
 import {
   markTutorialDone,
   readTutorialState,
@@ -69,6 +79,21 @@ const STATUS_LABELS: Readonly<Record<ZhenShaStatus, string>> = {
   lost: '失败',
 };
 
+/**
+ * Colour-independent live race copy. The ghost is only drawn as a translucent
+ * second staff, so the same lead/behind state is always spelled out in the HUD
+ * and the canvas aria label.
+ */
+const GHOST_STATE_LABELS: Readonly<Record<GhostRaceState, string>> = {
+  level: '与幽灵并驾齐驱',
+  'ghost-ahead': '幽灵领先，你在追',
+  'ghost-overtaken': '你已反超幽灵',
+  'ghost-finished': '幽灵已完赛',
+  'player-finished': '本局已结束',
+};
+
+const CANVAS_LABEL = '黑宣纸上的黑煞首领与金棍';
+
 const SOUND_BY_EVENT: Readonly<Record<ZhenShaEventType, SoundEvent | null>> = {
   perfect: 'blip',
   normal: 'flag',
@@ -115,7 +140,7 @@ aria-label="势 0 / 3">
 <div class="zhen-sha-main">
 <div class="zhen-sha-stage" data-testid="zhen-sha-stage">
 <canvas class="zhen-sha-canvas" data-testid="zhen-sha-canvas"
-role="img" aria-label="黑宣纸上的黑煞首领与金棍"></canvas>
+role="img" aria-label="${CANVAS_LABEL}"></canvas>
 <div class="zhen-sha-tutorial" data-testid="tutorial-hint"
 data-motion="animated" hidden>
 <span class="zhen-sha-tutorial-ring" data-testid="tutorial-ring" aria-hidden="true"></span>
@@ -137,6 +162,8 @@ aria-label="战绩符：朱印、完美数、用时、首领阶段与弹回刀�
 <div><dt>刀光</dt><dd data-testid="settlement-slashes">0 道</dd></div>
 <div><dt>首领</dt><dd data-testid="settlement-boss">—</dd></div>
 </dl>
+<p class="zhen-sha-ghost-compare" data-testid="ghost-compare" role="status"
+aria-live="polite" hidden></p>
 <div class="zhen-sha-overlay-actions">
 <button class="button button--primary" type="button" data-action="restart"
 data-testid="overlay-restart">再来一局</button>
@@ -172,6 +199,8 @@ data-testid="overlay-save-seal">保存战绩符</button>
 <p class="zhen-sha-row"><span>判定</span><strong data-testid="judgement">等待出手</strong></p>
 <p class="zhen-sha-row"><span>得分</span><strong data-testid="score">0</strong></p>
 <p class="zhen-sha-row"><span>状态</span><strong data-testid="status">进行中</strong></p>
+<p class="zhen-sha-row" data-testid="ghost-row" hidden><span>幽灵</span><strong
+data-testid="ghost-status" role="status" aria-live="polite">—</strong></p>
 <div class="panel-actions">
 <button class="button button--ghost" type="button" data-action="restart"
 data-testid="restart-button">重开</button>
@@ -303,6 +332,9 @@ export function mountZhenSha(
   const settlementElapsed = query<HTMLElement>(root, '[data-testid="settlement-elapsed"]');
   const settlementSlashes = query<HTMLElement>(root, '[data-testid="settlement-slashes"]');
   const settlementBoss = query<HTMLElement>(root, '[data-testid="settlement-boss"]');
+  const ghostCompare = query<HTMLElement>(root, '[data-testid="ghost-compare"]');
+  const ghostRow = query<HTMLElement>(root, '[data-testid="ghost-row"]');
+  const ghostStatusValue = query<HTMLElement>(root, '[data-testid="ghost-status"]');
 
   canvas.width = CANVAS_WIDTH;
   canvas.height = CANVAS_HEIGHT;
@@ -338,10 +370,35 @@ export function mountZhenSha(
   // The debug seam promises `seed + inputs` fully describes a run. Absolute
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
+  const ghostRun = start?.ghost;
   let tutorial = debugOptions.enabled
     ? TUTORIAL_DONE_STATE
     : readTutorialState(services.storage);
-  const engine = new ZhenShaEngine(undefined, tutorialTiming(tutorial));
+  /**
+   * Opening shared by both engines. A recorded ghost fixes it for the local
+   * duel too, so the tutorial's stretched first wind-up cannot desynchronise a
+   * replay; without a ghost the first-visit tutorial keeps its own opening.
+   */
+  function roundTiming(state: TutorialState): ZhenShaTimingOverride {
+    if (ghostRun !== undefined) {
+      return { firstTelegraphTicks: ghostRun.firstTelegraphTicks };
+    }
+    return tutorialTiming(state);
+  }
+  const engine = new ZhenShaEngine(undefined, roundTiming(tutorial));
+  /**
+   * One session for the whole mount: recording without `start.ghost`, replaying
+   * the carried run with it. Restart rebuilds it from the (possibly re-read)
+   * tutorial state so a replay always starts at tick 0.
+   */
+  function makeGhostSession(): GhostSession {
+    return ghostRun === undefined
+      ? createGhostSession({
+          firstTelegraphTicks: roundTiming(tutorial).firstTelegraphTicks,
+        })
+      : createGhostSession({ run: ghostRun });
+  }
+  let ghostSession = makeGhostSession();
   const audio = services.audio;
   tutorialHint.dataset.motion = services.reduceMotion ? 'static' : 'animated';
   // The pulse is applied from the view, not declared in the stylesheet:
@@ -362,13 +419,9 @@ export function mountZhenSha(
       return;
     }
     for (const input of debugOptions.inputs) {
-      engine.input(input.action, input.tick);
+      applyInput(input.action, input.tick);
     }
   }
-
-  // Pre-schedule the URL's absolute-tick replay before the first snapshot, so
-  // `step(n)` alone reproduces the whole run.
-  scheduleDebugInputs();
 
   let lastStatus: ZhenShaStatus = engine.currentStatus;
   let pointerDown = false;
@@ -388,13 +441,145 @@ export function mountZhenSha(
    * removed when the round leaves its result (restart, leaving, destroy).
    */
   let challengeSettlement: ChallengeSettlement | null = null;
+  /**
+   * The "复制幽灵链接" action for the current recorded duel. Like the challenge
+   * action it is built once per settlement and removed when the round leaves
+   * its result; a replay never creates one because it records no local run.
+   */
+  let ghostSettlement: GhostLinkAction | null = null;
+  /** Latest local-versus-ghost comparison; null while recording or playing. */
+  let ghostComparison: GhostComparison | null = null;
+  /** Latest ghost visibility decision, null while recording or without a body. */
+  let ghostDisplay: GhostRaceDisplay | null = null;
+  /** Latest replayed ghost snapshot, null while recording. */
+  let ghostSnapshot: ZhenShaSnapshot | null = null;
+  /**
+   * True after the recorder rejected an input (its contract limit) or the
+   * recording failed to freeze. The duel keeps playing; only the shareable
+   * ghost run is dropped, so the result page never offers a truncated link.
+   */
+  let ghostRecordingStopped = false;
+  /**
+   * Last ghost label written to the HUD live region and the canvas aria label.
+   * The view refreshes the ghost every frame, so writing unconditionally would
+   * replace the text node ~60 times a second and make screen readers re-announce
+   * an unchanged race state.
+   */
+  let ghostLabel: string | null = null;
+  /**
+   * Recorded inputs whose absolute tick has not been reached yet. They are
+   * flushed in engine application order, so a pre-scheduled URL run and live
+   * gestures produce the same schedule the engine actually applied.
+   */
+  let pendingRecordings: { action: ZhenShaAction; tick: number }[] = [];
   /** Guards the async export so a double tap cannot start two downloads. */
   let savingSeal = false;
   /** Bumped on restart so an in-flight save cannot announce over the new duel. */
   let duelGeneration = 0;
 
+  /**
+   * Queue one logical action and remember its effective absolute tick for the
+   * recording. `Engine.input()` clamps a past tick to the current one and
+   * ignores input after the duel ends; mirroring that here keeps the recording
+   * equal to the schedule the engine actually applies.
+   */
+  function applyInput(action: ZhenShaAction, atStep?: number): void {
+    if (engine.currentStatus !== 'playing') {
+      return;
+    }
+    const effective =
+      atStep === undefined || !Number.isFinite(atStep)
+        ? engine.state.step
+        : Math.max(engine.state.step, Math.floor(atStep));
+    engine.input(action, atStep);
+    if (ghostSession.mode === 'recording' && !ghostRecordingStopped) {
+      pendingRecordings.push({ action, tick: effective });
+      // The engine sorts equal-tick inputs by call order; a stable sort keeps
+      // that order while a pre-scheduled URL schedule lands on its real ticks.
+      pendingRecordings.sort((left, right) => left.tick - right.tick);
+    }
+  }
+
+  /**
+   * Move every input the engine has already applied into the recorder, in
+   * application order. A step at tick T leaves `step === T + 1`, so an input is
+   * applied exactly when its tick is below the current step; inputs scheduled
+   * past a terminal tick stay out because the engine dropped them. Inputs
+   * queued at the terminal tick behind the action that ended the round are
+   * still recorded; a replay applies the same prefix and drops the same tail on
+   * that tick, so the frozen run is still bit-for-bit reproducible.
+   */
+  function flushRecordedInputs(): void {
+    if (ghostSession.mode !== 'recording' || ghostRecordingStopped) {
+      return;
+    }
+    const appliedThrough = engine.state.step;
+    try {
+      while (pendingRecordings.length > 0) {
+        const next = pendingRecordings[0];
+        if (next === undefined || next.tick >= appliedThrough) {
+          break;
+        }
+        ghostSession.recordInput(next.action, next.tick);
+        pendingRecordings.shift();
+      }
+    } catch (error) {
+      // The recorder's contract limit (input count, tick or duration) is a
+      // RangeError. A long or pathological duel must not lose its frame loop
+      // or result page because the recording cannot be shared, so stop
+      // recording and let the game keep running without a copy action. Any
+      // other error is a programming error and must stay visible.
+      if (!(error instanceof RangeError)) {
+        throw error;
+      }
+      pendingRecordings = [];
+      ghostRecordingStopped = true;
+    }
+  }
+
+  /** Advance the replayed ghost by the fixed ticks the local engine consumed. */
+  function advanceGhost(ticks: number): void {
+    if (ticks <= 0 || ghostSession.mode !== 'replay') {
+      return;
+    }
+    ghostSession.advanceTicks(ticks);
+  }
+
+  /** Read the ghost's latest snapshot and visibility decision for this frame. */
+  function refreshGhost(state: ZhenShaSnapshot): void {
+    if (ghostSession.mode === 'recording') {
+      ghostSnapshot = null;
+      ghostDisplay = null;
+      if (!ghostRow.hidden) {
+        ghostRow.hidden = true;
+      }
+      return;
+    }
+    ghostSnapshot = ghostSession.ghostSnapshot();
+    ghostDisplay = ghostSession.displayFor(state);
+    if (ghostRow.hidden) {
+      ghostRow.hidden = false;
+    }
+    const label = ghostDisplay === null ? '—' : GHOST_STATE_LABELS[ghostDisplay.state];
+    if (label === ghostLabel) {
+      return;
+    }
+    ghostLabel = label;
+    setText(ghostStatusValue, label);
+    canvas.setAttribute(
+      'aria-label',
+      ghostDisplay === null ? CANVAS_LABEL : `${CANVAS_LABEL}；${label}`,
+    );
+  }
+
+  // Pre-schedule the URL's absolute-tick replay before the first snapshot, so
+  // `step(n)` alone reproduces the whole run. The pending recording buffer is
+  // ready by now, so those inputs enter the recorder at their real ticks too.
+  scheduleDebugInputs();
+
   function sync(): void {
     const state = engine.snapshot();
+    refreshGhost(state);
 
     gameRoot.dataset.status = state.status;
     setText(perfectsElement, String(state.perfects));
@@ -419,6 +604,9 @@ export function mountZhenSha(
     if (state.status === 'playing') {
       closeSettlement();
       clearChallengeSettlement();
+      clearGhostSettlement();
+      ghostComparison = null;
+      ghostCompare.hidden = true;
       overlay.hidden = true;
     } else {
       overlay.hidden = false;
@@ -451,6 +639,59 @@ export function mountZhenSha(
           friendCard,
         });
         overlayActions.append(challengeSettlement.element);
+
+        // Freeze the race at the same instant. Recording builds the shareable
+        // run and its copy action; replay only verifies the replayed ghost and
+        // compares it, so it never offers to record this duel.
+        const result: GhostRunResult = {
+          status: state.status,
+          elapsedMs: state.elapsedMs,
+          perfects: state.perfects,
+        };
+        // Freezing the recording can fail at the contract limit (RangeError)
+        // and verifying a replayed ghost can fail when it does not reproduce
+        // (GhostReplayError). Neither may take down the local result page: the
+        // seal, report and challenge action are already settled, so drop only
+        // the ghost run. An unverified replay also hides the comparison, since
+        // that comparison would describe a run this device could not reproduce.
+        let finishedRun: GhostRun | null = null;
+        let ghostVerified = true;
+        if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
+          try {
+            finishedRun = ghostSession.finishLocal(result);
+          } catch (error) {
+            if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
+              throw error;
+            }
+            ghostVerified = false;
+            pendingRecordings = [];
+            if (ghostSession.mode === 'recording') {
+              ghostRecordingStopped = true;
+            }
+          }
+        }
+        ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
+        if (ghostComparison !== null) {
+          setText(ghostCompare, ghostComparison.label);
+          ghostCompare.hidden = false;
+        } else {
+          setText(ghostCompare, '');
+          ghostCompare.hidden = true;
+        }
+        if (ghostSession.mode === 'recording' && finishedRun !== null) {
+          try {
+            ghostSettlement = createGhostLinkAction(finishedRun);
+            overlayActions.append(ghostSettlement.element);
+          } catch (error) {
+            // The link codec throws a TypeError when the run exceeds its code
+            // length. That recording is valid in the duel but not shareable;
+            // the result page still stands without the copy action.
+            if (!(error instanceof TypeError)) {
+              throw error;
+            }
+            ghostRecordingStopped = true;
+          }
+        }
       }
       if (state.status === 'won') {
         setText(overlayKicker, 'VICTORY');
@@ -518,6 +759,51 @@ export function mountZhenSha(
   }
 
   /**
+   * Remove the recorded duel's "复制幽灵链接" action, if any, so the next
+   * terminal state builds a fresh run instead of appending a second button.
+   * Safe to call on every playing frame and on restart, leave and destroy.
+   */
+  function clearGhostSettlement(): void {
+    if (ghostSettlement === null) {
+      return;
+    }
+    ghostSettlement.element.remove();
+    ghostSettlement = null;
+  }
+
+  /**
+   * Rebuild the ghost session for a fresh duel. A replay starts from tick 0 at
+   * the recording's opening again; a recording drops the finished buffer so the
+   * new duel is recorded from its own first input.
+   */
+  function resetGhostSession(): void {
+    pendingRecordings = [];
+    ghostComparison = null;
+    ghostDisplay = null;
+    ghostSnapshot = null;
+    ghostRecordingStopped = false;
+    ghostLabel = null;
+    ghostSession = makeGhostSession();
+  }
+
+  /**
+   * Drop every ghost observation on teardown without building a new session:
+   * nothing will read it again, and rebuilding a replay would re-validate the
+   * carried run. Restore the race UI to its non-ghost baseline too.
+   */
+  function teardownGhost(): void {
+    pendingRecordings = [];
+    ghostComparison = null;
+    ghostDisplay = null;
+    ghostSnapshot = null;
+    ghostRecordingStopped = true;
+    ghostLabel = null;
+    ghostRow.hidden = true;
+    setText(ghostStatusValue, '—');
+    canvas.setAttribute('aria-label', CANVAS_LABEL);
+  }
+
+  /**
    * Save this duel's battle seal as a 1080x1440 PNG. The settlement module
    * draws a detached canvas and downloads it through a blob URL and synthetic
    * `<a download>`, so the whole path works offline and needs no fetch/XHR.
@@ -570,7 +856,14 @@ export function mountZhenSha(
 
   function render(): void {
     sync();
-    draw(context, engine.snapshot(), flash, services.reduceMotion);
+    draw(
+      context,
+      engine.snapshot(),
+      flash,
+      services.reduceMotion,
+      ghostSnapshot,
+      ghostDisplay,
+    );
   }
 
   function frame(time: number): void {
@@ -586,11 +879,16 @@ export function mountZhenSha(
       holdMs += delta;
       if (holdMs >= HOLD_TO_CHARGE_MS) {
         charged = true;
-        engine.input('charge');
+        applyInput('charge');
       }
     }
 
+    const stepBefore = engine.state.step;
     engine.update(delta);
+    // The replayed ghost consumes exactly the fixed ticks the local engine did
+    // in this frame, so both stay on one progress line.
+    advanceGhost(engine.state.step - stepBefore);
+    flushRecordedInputs();
 
     const events = engine.drainEvents();
     if (events.length > 0) {
@@ -674,7 +972,7 @@ export function mountZhenSha(
       // Synthetic events have no active pointer to capture.
     }
     audio.unlock();
-    engine.input('block');
+    applyInput('block');
     render();
   }
 
@@ -696,7 +994,7 @@ export function mountZhenSha(
       // The capture may already be gone.
     }
     if (wasCharged) {
-      engine.input('strike');
+      applyInput('strike');
     }
     render();
   }
@@ -725,13 +1023,17 @@ export function mountZhenSha(
     tutorial = debugOptions.enabled
       ? TUTORIAL_DONE_STATE
       : readTutorialState(services.storage);
-    engine.restart(tutorialTiming(tutorial));
+    engine.restart(roundTiming(tutorial));
+    resetGhostSession();
     scheduleDebugInputs();
     resetPointer();
     flash = null;
     duelEvents = [];
     settlement = null;
     clearChallengeSettlement();
+    clearGhostSettlement();
+    ghostCompare.hidden = true;
+    ghostCompare.textContent = '';
     duelGeneration += 1;
     savingSeal = false;
     saveSealButton.removeAttribute('aria-busy');
@@ -760,7 +1062,7 @@ export function mountZhenSha(
         holdMs += FIXED_STEP_MS;
         if (holdMs >= HOLD_TO_CHARGE_MS) {
           charged = true;
-          engine.input('charge');
+          applyInput('charge');
         }
       }
       engine.step();
@@ -769,6 +1071,10 @@ export function mountZhenSha(
       }
     }
     const finalStep = engine.state.step;
+    // The replayed ghost takes exactly the ticks this call actually consumed
+    // (a terminal local step breaks early), keeping both engines aligned.
+    advanceGhost(finalStep - startStep);
+    flushRecordedInputs();
 
     const events = engine.drainEvents();
     if (events.length > 0) {
@@ -841,6 +1147,8 @@ export function mountZhenSha(
     running = false;
     closeSettlement();
     clearChallengeSettlement();
+    clearGhostSettlement();
+    teardownGhost();
     resetPointer();
     stopLoop();
     detachListeners();
@@ -854,12 +1162,18 @@ export function mountZhenSha(
         ...engine.snapshot(),
         seed: roundSeed,
         settlement,
+        ghost: {
+          mode: ghostSession.mode,
+          snapshot: ghostSession.ghostSnapshot(),
+          display: ghostSession.displayFor(engine.snapshot()),
+          comparison: ghostComparison,
+        },
       }),
       input: (action, atStep) => {
         if (!running) {
           return;
         }
-        engine.input(action, atStep);
+        applyInput(action, atStep);
       },
       step: stepTicks,
       restart,
@@ -905,6 +1219,8 @@ function draw(
   state: ZhenShaSnapshot,
   flash: Flash | null,
   reduceMotion: boolean,
+  ghost: ZhenShaSnapshot | null,
+  ghostDisplay: GhostRaceDisplay | null,
 ): void {
   if (context === null) {
     return;
@@ -937,8 +1253,64 @@ function draw(
 
   drawBoss(ctx, state);
   drawStaff(ctx, state, flash);
+  drawGhost(ctx, ghost, ghostDisplay, reduceMotion);
   drawMomentum(ctx, state);
   drawFlash(ctx, flash, flashAlpha);
+}
+
+/**
+ * Overlay the replayed ghost as a translucent second gold staff and ink
+ * silhouette. The visibility/opacity come from `ghost.ts`'s contract, so a
+ * ghost you have overtaken disappears while one that is still ahead stays
+ * visible. A reduced-motion mount drops the extra static stance circle but
+ * keeps the body and staff, so the state never depends on animation alone.
+ */
+function drawGhost(
+  ctx: CanvasRenderingContext2D,
+  ghost: ZhenShaSnapshot | null,
+  display: GhostRaceDisplay | null,
+  reduceMotion: boolean,
+): void {
+  if (ghost === null || display === null || !display.visible || display.opacity === 0) {
+    return;
+  }
+  const lift = staffArcLift(ghost, null);
+  ctx.save();
+  ctx.globalAlpha = (reduceMotion ? 0.34 : 0.46) * display.opacity;
+
+  // A second, slightly higher staff arc: the same shape the player wields.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 233, 168, 0.72)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(54, 462);
+  ctx.quadraticCurveTo(178, 394 - lift, 306, 432 - lift * 0.4);
+  ctx.stroke();
+
+  // Faint rival silhouette painted over the arc so the ghost reads as a fighter.
+  ctx.fillStyle = 'rgba(233, 223, 204, 0.24)';
+  ctx.beginPath();
+  ctx.arc(86, 418, 20, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(86, 436);
+  ctx.quadraticCurveTo(58, 472, 62, 512);
+  ctx.lineTo(116, 512);
+  ctx.quadraticCurveTo(118, 472, 86, 436);
+  ctx.closePath();
+  ctx.fill();
+
+  if (!reduceMotion) {
+    // Static outline of the rival's stance; present only in the animated
+    // branch, so reduced motion never depends on a moving element.
+    ctx.strokeStyle = 'rgba(246, 196, 83, 0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(86, 418, 30, 0, TAU);
+    ctx.stroke();
+  }
+
+  ctx.restore();
 }
 
 const INK_BLOOMS: readonly (readonly [number, number, number, number])[] = [

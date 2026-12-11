@@ -698,6 +698,14 @@
   max-width: 100%;
 }
 
+/* The ghost share action also wraps onto its own full-width row so a recorded
+   run's copy button never squeezes the three fixed result actions. */
+.zhen-sha-overlay-actions .ghost-link-action {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .zhen-sha-overlay-actions .button {
   flex: 1 1 0;
   min-width: 0;
@@ -765,6 +773,33 @@
   font-size: 0.82rem;
   font-weight: 600;
   text-align: right;
+}
+
+/* The ghost row only exists while replaying a friend's run; the author
+   display rule above would otherwise defeat the `hidden` attribute. */
+.zhen-sha-row[hidden] {
+  display: none;
+}
+
+/*
+ * One settlement line comparing this round with the replayed ghost. Gold is
+ * only decoration: the label itself spells out "faster/slower/fallen/level",
+ * so the result never depends on colour.
+ */
+.zhen-sha-ghost-compare {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px dashed color-mix(in srgb, var(--zhen-gold) 44%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--zhen-gold) 8%, transparent);
+  color: color-mix(in srgb, var(--zhen-gold) 76%, var(--zhen-paper));
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.zhen-sha-ghost-compare[hidden] {
+  display: none;
 }
 
 .zhen-sha-note {
@@ -862,13 +897,14 @@
 /*
  * The challenge action always owns a second row, so a short phone viewport has
  * no spare height: at 320x640 the 260px-wide 3:4 seal pushes the action row and
- * the card's bottom edge past the first screen. Shrink the seal a little on
- * short phones so the card and all three fixed actions stay scroll-free; taller
- * phones keep the full 260px seal.
+ * the card's bottom edge past the first screen. The fixed actions, the
+ * challenge row and (for a recorded duel) the ghost share row all have to fit,
+ * so shrink the seal further on short phones; taller phones keep the full
+ * 260px seal.
  */
 @media (max-width: 560px) and (max-height: 680px) {
   .zhen-sha-settlement-canvas {
-    max-width: 240px;
+    max-width: 200px;
   }
 }
 
