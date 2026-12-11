@@ -10,6 +10,11 @@ import {
   parseDailyRoute,
   type DailyRouteInvalidReason,
 } from '../games/daily-start';
+import {
+  GHOST_ROUTE_DEFAULT_START,
+  parseGhostRoute,
+  type GhostRouteInvalidReason,
+} from '../games/ghost-start';
 import { findGame, games } from '../games/registry';
 import { readAchievementProgress } from '../share/achievements';
 import { formatDailyDateKey } from '../share/daily';
@@ -549,8 +554,14 @@ export class App {
     // wins even when it cannot open, so the daily parameter is ignored as a
     // whole and the shell says so. This keeps the two deterministic routes
     // from silently fighting over the opening.
+    //
+    // The ghost parameter is parsed after both and is orthogonal to them: a
+    // valid ghost is appended to whichever local opening they selected (or to
+    // the game's default opening when it is the only parameter), while an
+    // unusable ghost leaves that opening untouched.
     const challengeRoute = parseChallengeRoute(hash, game.meta.id);
     const dailyRoute = parseDailyRoute(hash, game.meta.id);
+    const ghostRoute = parseGhostRoute(hash, game.meta.id);
     const hasChallenge = challengeRoute.status !== 'none';
     const hasDaily = dailyRoute.status !== 'none';
 
@@ -584,6 +595,21 @@ export class App {
       } else {
         notices.push(renderDailyNotice(dailyRoute.reason));
       }
+    }
+
+    if (ghostRoute.status === 'valid') {
+      // The recording replays beside this round, so append it instead of
+      // replacing the local seed/config. A ghost-only link still needs a
+      // `GameStart`, which uses the game's ordinary opening defaults.
+      start =
+        start === undefined
+          ? { ...GHOST_ROUTE_DEFAULT_START, ghost: ghostRoute.run }
+          : { ...start, ghost: ghostRoute.run };
+    } else if (ghostRoute.status === 'invalid') {
+      // The ghost notice only explains the ghost: stating the opening outcome
+      // here as well would announce the same random/daily/challenge round a
+      // second time beside the notice that already owns it.
+      notices.push(renderGhostNotice(ghostRoute.reason));
     }
 
     this.view.className = 'view view--game';
@@ -786,6 +812,38 @@ function renderDailyNotice(reason: DailyNoticeReason): HTMLElement {
     title.textContent = '每日一局不可用';
     detail.textContent = `${DAILY_INVALID_REASON[reason]}，已按普通随机开局。`;
   }
+  notice.append(title, detail);
+  return notice;
+}
+
+/** Player-facing explanation for each unusable ghost route. */
+const GHOST_INVALID_REASON: Readonly<
+  Record<GhostRouteInvalidReason, string>
+> = {
+  'unsupported-game': '这款游戏不支持幽灵同场',
+  'empty-code': '链接里没有幽灵记录',
+  'malformed-code': '幽灵记录已损坏',
+};
+
+/**
+ * Visible, polite notice shown beside a game opened from an unusable ghost
+ * link. The game still mounts with the local opening the other parameters (or
+ * defaults) select; the notice only explains why the recording was not
+ * replayed. Its copy deliberately omits "已按普通随机开局": when a challenge
+ * or daily notice is also present, that notice already states the opening, and
+ * repeating it here would announce the same outcome twice. It reuses the
+ * challenge notice styling so every route hint stays visually consistent.
+ */
+function renderGhostNotice(reason: GhostRouteInvalidReason): HTMLElement {
+  const notice = document.createElement('p');
+  notice.className = 'challenge-notice';
+  notice.dataset.testid = 'ghost-notice';
+  notice.setAttribute('role', 'status');
+
+  const title = document.createElement('strong');
+  title.textContent = '幽灵链接不可用';
+  const detail = document.createElement('span');
+  detail.textContent = `${GHOST_INVALID_REASON[reason]}，本局未加载幽灵。`;
   notice.append(title, detail);
   return notice;
 }

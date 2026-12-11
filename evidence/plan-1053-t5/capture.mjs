@@ -1,0 +1,554 @@
+#!/usr/bin/env node
+/**
+ * Before / After evidence for Issue #1053 work0-t5 ("幽灵链接路由").
+ *
+ * A `#/games/zhen-sha?ghost=<code>` link with a corrupt code must be explained
+ * beside the game instead of silently ignored. Before is the product commit of
+ * `origin/main` (`a8986d5e…`) that this work item starts from; After is the
+ * product commit the shell's ghost route adds, recorded in
+ * `capture-report.json`. Both phases are built from their own pinned source
+ * tree and previewed from `dist/` in the fixed Playwright container.
+ *
+ * The captured route is `#/games/zhen-sha?debug=1&ghost=not-a-ghost-code`.
+ * `?debug=1` pins the duel's frame loop so the canvas is identical in both
+ * builds; it also proves the ghost route leaves `?debug=` alone. The Before
+ * page shows the game with no notice, the After page shows the same game with
+ * the polite ghost notice above it.
+ *
+ * Prepare the baseline tree on the host first (the container cannot run git
+ * against this worktree's `.git` file):
+ *
+ *   mkdir -p .plan/plan-1053-t5-before
+ *   git archive a8986d5e655649961e290e0fbe4beae8a82d4cf7 \
+ *     | tar -x -C .plan/plan-1053-t5-before
+ *   npm run deps:worktree
+ *   npm run screenshots:container -- evidence/plan-1053-t5/capture.mjs \
+ *     --after-commit <product-commit>
+ *
+ * The script validates both trees for their expected source markers before
+ * building, so a drifted archive fails instead of being labelled with the
+ * wrong commit. It writes every PNG as `<name>.png.tmp` and renames only after
+ * all assertions pass, so a failed run cannot replace committed evidence.
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  COMMIT_SHA_PATTERN,
+  parseCommitFlagValue,
+} from '../../scripts/lib/capture-flags.mjs';
+import {
+  CAPTURE_IMAGE_DIGEST_VAR,
+  CAPTURE_REPO_ROOT,
+} from '../../scripts/lib/capture-env.mjs';
+import {
+  CAPTURE_TARGET_IDS,
+  isPrintCaptureTargetsRequested,
+  printCaptureTargets,
+} from '../../scripts/lib/capture-targets.mjs';
+import {
+  CHROMIUM_ENGINE,
+  assertAllDeclaredCaptureTargets,
+  closeCaptureBrowser,
+  createDesktopContext,
+  engineLabel,
+  launchCaptureBrowser,
+  parseCaptureEngine,
+} from '../../scripts/lib/capture-runtime.mjs';
+import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
+import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+
+const SCRIPT_NAME = 'evidence/plan-1053-t5/capture.mjs';
+const EVIDENCE_DIR = 'evidence/plan-1053-t5';
+const REPORT_NAME = 'capture-report.json';
+const DEFAULT_PREVIEW_PORT = 4362;
+const BEFORE_ROOT = '.plan/plan-1053-t5-before';
+const AFTER_COMMIT_MARKER = '.plan/plan-1053-t5-after-commit';
+/** Product commit on `origin/main` before this work item. */
+const BASELINE_COMMIT = 'a8986d5e655649961e290e0fbe4beae8a82d4cf7';
+const BASELINE_SHORT = 'a8986d5e';
+/** A present but undecodable ghost code; the route reports malformed-code. */
+const INVALID_GHOST_CODE = 'not-a-ghost-code';
+const GHOST_HASH = `#/games/zhen-sha?debug=1&ghost=${INVALID_GHOST_CODE}`;
+const GHOST_NOTICE_TEXT = '幽灵链接不可用幽灵记录已损坏，本局未加载幽灵。';
+const GAME_MARKER = '[data-testid="zhen-sha-game"]';
+const SETTLE_MS = 300;
+
+const VIEWPORTS = Object.freeze([
+  { label: '1440x1000', width: 1440, height: 1000 },
+  { label: '320x640', width: 320, height: 640 },
+]);
+
+const ARGS = process.argv.slice(2);
+const DECLARED_CAPTURE_TARGETS = [CAPTURE_TARGET_IDS.DESKTOP];
+
+if (isPrintCaptureTargetsRequested(ARGS)) {
+  printCaptureTargets(SCRIPT_NAME, DECLARED_CAPTURE_TARGETS, DEFAULT_PREVIEW_PORT);
+}
+
+const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
+const ENGINE = parseCaptureEngine(ARGS);
+if (ENGINE !== CHROMIUM_ENGINE) {
+  throw new Error(
+    `${SCRIPT_NAME} is a Chromium-only evidence capture; its committed PNGs ` +
+      'and desktop target fingerprint must stay a Chromium capture.',
+  );
+}
+
+const REPO_ROOT = CAPTURE_REPO_ROOT;
+const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+const AFTER_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
+const BEFORE_PORT = AFTER_PORT + 1;
+const AFTER_ORIGIN = `http://127.0.0.1:${AFTER_PORT}`;
+const BEFORE_ORIGIN = `http://127.0.0.1:${BEFORE_PORT}`;
+
+/** The product commit the After screenshots describe. */
+function afterCommit() {
+  if (AFTER_COMMIT_ARG !== null) {
+    return AFTER_COMMIT_ARG;
+  }
+  const marker = resolve(REPO_ROOT, AFTER_COMMIT_MARKER);
+  if (existsSync(marker)) {
+    const value = readFileSync(marker, 'utf8').trim();
+    if (!COMMIT_SHA_PATTERN.test(value)) {
+      throw new Error(`${AFTER_COMMIT_MARKER} does not hold a 40-character sha`);
+    }
+    return value;
+  }
+  const value = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  }).trim();
+  if (!COMMIT_SHA_PATTERN.test(value)) {
+    throw new Error(`git rev-parse HEAD returned an unexpected commit "${value}"`);
+  }
+  return value;
+}
+
+/** Pin the baseline tree's source, so a drifted archive fails here. */
+function assertBeforeTree(root) {
+  const app = readFileSync(join(root, 'src', 'app', 'app.ts'), 'utf8');
+  if (app.includes('ghost-start')) {
+    throw new Error(
+      `before tree ${root} already imports ghost-start; expected the ${BASELINE_SHORT} baseline`,
+    );
+  }
+  if (existsSync(join(root, 'src', 'games', 'ghost-start.ts'))) {
+    throw new Error(
+      `before tree ${root} already contains src/games/ghost-start.ts; ` +
+        `expected the ${BASELINE_SHORT} baseline`,
+    );
+  }
+}
+
+/** Pin the After tree's source, so the evidence describes the route change. */
+function assertAfterTree(root) {
+  const app = readFileSync(join(root, 'src', 'app', 'app.ts'), 'utf8');
+  if (!app.includes('parseGhostRoute') || !app.includes('ghost-notice')) {
+    throw new Error(
+      `after tree ${root} does not contain the ghost route wiring; ` +
+        'check out the After product commit before capturing',
+    );
+  }
+  if (!existsSync(join(root, 'src', 'games', 'ghost-start.ts'))) {
+    throw new Error(
+      `after tree ${root} is missing src/games/ghost-start.ts`,
+    );
+  }
+}
+
+/** Point the baseline tree at this checkout's node_modules (same lockfile). */
+function linkSharedDependencies(root) {
+  const link = join(root, 'node_modules');
+  const target = join(REPO_ROOT, 'node_modules');
+  try {
+    const stats = lstatSync(link);
+    if (!stats.isSymbolicLink()) {
+      return;
+    }
+    if (readlinkSync(link) === target) {
+      return;
+    }
+    unlinkSync(link);
+  } catch {
+    // Missing link: create it below.
+  }
+  symlinkSync(target, link, 'dir');
+}
+
+function prepareBeforeRoot(root) {
+  if (!existsSync(join(root, 'package.json'))) {
+    throw new Error(
+      `Before worktree ${root} is missing. Prepare the task baseline first:\n` +
+        `  mkdir -p ${BEFORE_ROOT}\n` +
+        `  git archive ${BASELINE_COMMIT} | tar -x -C ${BEFORE_ROOT}`,
+    );
+  }
+  linkSharedDependencies(root);
+}
+
+function buildTree(root, label) {
+  if (!existsSync(VITE_ENTRY)) {
+    throw new Error(`Missing ${VITE_ENTRY}; run npm run deps:worktree.`);
+  }
+  console.log(`building ${label}: ${root}`);
+  execFileSync(process.execPath, [VITE_ENTRY, 'build'], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+}
+
+function startPreview(root, port) {
+  return spawn(
+    process.execPath,
+    [
+      VITE_ENTRY,
+      'preview',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(port),
+      '--strictPort',
+    ],
+    { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+}
+
+async function stopServer(child) {
+  if (child === null || child.exitCode !== null) {
+    return;
+  }
+  child.kill('SIGTERM');
+  await new Promise((resolvePromise) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolvePromise();
+    }, 5_000);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolvePromise();
+    });
+  });
+}
+
+/** Read the page state every capture asserts, from inside the page. */
+function readState(page) {
+  return page.evaluate(() => {
+    const notice = document.querySelector('[data-testid="ghost-notice"]');
+    const box = notice?.getBoundingClientRect() ?? null;
+    return {
+      title: document.title,
+      h1: document.querySelector('#view h1')?.textContent ?? null,
+      h1Count: document.querySelectorAll('#view h1').length,
+      ghostNoticeCount: document.querySelectorAll(
+        '[data-testid="ghost-notice"]',
+      ).length,
+      ghostNotice:
+        notice === null
+          ? null
+          : {
+              tag: notice.tagName,
+              role: notice.getAttribute('role'),
+              text: notice.textContent,
+              insideGameMount:
+                notice.closest('.game-mount') !== null,
+              box:
+                box === null
+                  ? null
+                  : {
+                      x: box.x,
+                      y: box.y,
+                      width: box.width,
+                      height: box.height,
+                      right: box.right,
+                      bottom: box.bottom,
+                    },
+            },
+      debugSeam:
+        typeof window.__playground?.gameId === 'string'
+          ? window.__playground.gameId
+          : null,
+      prefersReducedMotion: window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches,
+      colorSchemeDark: window.matchMedia('(prefers-color-scheme: dark)')
+        .matches,
+      scrollY: window.scrollY,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    };
+  });
+}
+
+async function capture(browser, origin, phase, viewport) {
+  const context = await createDesktopContext(browser, {
+    viewport: { width: viewport.width, height: viewport.height },
+    screen: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: 1,
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+    locale: 'zh-CN',
+  });
+  const pageErrors = [];
+  const name = `${phase}-invalid-ghost-${viewport.label}.png`;
+  const path = join(EVIDENCE_DIR, name);
+  const tempPath = `${path}.tmp`;
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', (error) => pageErrors.push(String(error)));
+    await page.goto(`${origin}/${GHOST_HASH}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector(GAME_MARKER, { timeout: 20_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(SETTLE_MS);
+    const state = await readState(page);
+
+    const bytes = await page.screenshot({
+      path: tempPath,
+      type: 'png',
+      fullPage: false,
+      animations: 'disabled',
+    });
+    return {
+      name,
+      path,
+      tempPath,
+      phase,
+      viewport,
+      url: `${origin}/${GHOST_HASH}`,
+      state,
+      pageErrors,
+      png: {
+        width: bytes.readUInt32BE(16),
+        height: bytes.readUInt32BE(20),
+      },
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
+  } catch (error) {
+    try {
+      unlinkSync(tempPath);
+    } catch {
+      // The screenshot may not have been written yet.
+    }
+    throw error;
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+/** Assert the state every screenshot shares in both phases. */
+function assertCommon(record) {
+  const { name, state, viewport } = record;
+  if (record.pageErrors.length > 0) {
+    throw new Error(`${name}: page errors: ${record.pageErrors.join(' | ')}`);
+  }
+  if (!state.prefersReducedMotion) {
+    throw new Error(`${name}: the reduced-motion context was not applied`);
+  }
+  if (!state.colorSchemeDark) {
+    throw new Error(`${name}: the dark colour scheme was not applied`);
+  }
+  if (state.scrollY !== 0) {
+    throw new Error(`${name}: expected scrollY 0, got ${state.scrollY}`);
+  }
+  if (state.h1Count !== 1 || !state.h1?.includes('镇煞')) {
+    throw new Error(
+      `${name}: expected the one Zhen Sha h1, got ${JSON.stringify(state.h1)}`,
+    );
+  }
+  if (state.title !== '镇煞 · Playground Arcade') {
+    throw new Error(`${name}: unexpected document.title ${state.title}`);
+  }
+  if (state.debugSeam !== 'zhen-sha') {
+    throw new Error(
+      `${name}: ?debug=1 no longer installs the Zhen Sha seam ` +
+        `(got ${JSON.stringify(state.debugSeam)})`,
+    );
+  }
+  if (state.scrollWidth !== state.clientWidth) {
+    throw new Error(
+      `${name}: the page scrolls horizontally: ` +
+        `scrollWidth ${state.scrollWidth} != clientWidth ${state.clientWidth}`,
+    );
+  }
+  if (record.png.width !== viewport.width || record.png.height !== viewport.height) {
+    throw new Error(
+      `${name}: PNG ${record.png.width}x${record.png.height} does not match ` +
+        `viewport ${viewport.label}`,
+    );
+  }
+}
+
+/** Assert the phase-specific ghost notice presence and copy. */
+function assertGhostNotice(record) {
+  const { name, phase, state, viewport } = record;
+  if (phase === 'before') {
+    if (state.ghostNoticeCount !== 0) {
+      throw new Error(
+        `${name}: the baseline must ignore ?ghost=, ` +
+          `got ${state.ghostNoticeCount} ghost notices`,
+      );
+    }
+    return;
+  }
+
+  if (state.ghostNoticeCount !== 1) {
+    throw new Error(
+      `${name}: expected exactly one ghost notice, got ${state.ghostNoticeCount}`,
+    );
+  }
+  const notice = state.ghostNotice;
+  if (notice === null || notice.tag !== 'P' || notice.role !== 'status') {
+    throw new Error(
+      `${name}: expected a polite <p role="status"> notice, got ` +
+        `${JSON.stringify(notice)}`,
+    );
+  }
+  if (notice.text !== GHOST_NOTICE_TEXT) {
+    throw new Error(
+      `${name}: unexpected notice copy ${JSON.stringify(notice.text)}`,
+    );
+  }
+  if (notice.insideGameMount) {
+    throw new Error(`${name}: the notice must sit outside the game mount`);
+  }
+  const box = notice.box;
+  if (box === null || box.width <= 0 || box.height <= 0) {
+    throw new Error(`${name}: the notice has an empty box ${JSON.stringify(box)}`);
+  }
+  if (box.x < -0.5 || box.y < -0.5) {
+    throw new Error(`${name}: the notice starts outside the viewport ${JSON.stringify(box)}`);
+  }
+  if (box.right > viewport.width + 0.5 || box.bottom > viewport.height + 0.5) {
+    throw new Error(
+      `${name}: the notice is clipped by the ${viewport.label} viewport ` +
+        `${JSON.stringify(box)}`,
+    );
+  }
+}
+
+function assertRecord(record) {
+  assertCommon(record);
+  assertGhostNotice(record);
+}
+
+async function capturePhase(browser, origin, phase) {
+  const records = [];
+  for (const viewport of VIEWPORTS) {
+    const record = await capture(browser, origin, phase, viewport);
+    assertRecord(record);
+    records.push(record);
+    console.log(
+      JSON.stringify({
+        name: record.name,
+        phase,
+        viewport: viewport.label,
+        png: record.png,
+        sha256: record.sha256,
+        ghostNotice: record.state.ghostNotice,
+      }),
+    );
+  }
+  return records;
+}
+
+mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
+
+const productCommit = afterCommit();
+const beforeRoot = resolve(REPO_ROOT, process.env.BEFORE_ROOT ?? BEFORE_ROOT);
+prepareBeforeRoot(beforeRoot);
+assertBeforeTree(beforeRoot);
+assertAfterTree(REPO_ROOT);
+buildTree(beforeRoot, `before (${BASELINE_SHORT})`);
+buildTree(REPO_ROOT, `after (${productCommit.slice(0, 8)})`);
+
+let beforeServer = null;
+let afterServer = null;
+let browser = null;
+const records = [];
+let published = false;
+try {
+  await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
+  await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
+
+  beforeServer = startPreview(beforeRoot, BEFORE_PORT);
+  await waitForPreviewServer(beforeServer, {
+    origin: BEFORE_ORIGIN,
+    port: BEFORE_PORT,
+    timeoutMs: 60_000,
+  });
+  browser = await launchCaptureBrowser(ENGINE);
+  records.push(...(await capturePhase(browser, BEFORE_ORIGIN, 'before')));
+  await stopServer(beforeServer);
+  beforeServer = null;
+
+  afterServer = startPreview(REPO_ROOT, AFTER_PORT);
+  await waitForPreviewServer(afterServer, {
+    origin: AFTER_ORIGIN,
+    port: AFTER_PORT,
+    timeoutMs: 60_000,
+  });
+  records.push(...(await capturePhase(browser, AFTER_ORIGIN, 'after')));
+
+  assertAllDeclaredCaptureTargets(DECLARED_CAPTURE_TARGETS, {
+    source: SCRIPT_NAME,
+  });
+
+  // Publish only after every assertion passed, so a failed run cannot replace
+  // the committed evidence.
+  for (const record of records) {
+    renameSync(record.tempPath, record.path);
+  }
+
+  const report = {
+    engine: engineLabel(ENGINE),
+    imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
+    previewPort: AFTER_PORT,
+    beforePort: BEFORE_PORT,
+    beforeCommit: BASELINE_COMMIT,
+    afterCommit: productCommit,
+    page: GHOST_HASH,
+    invalidGhostCode: INVALID_GHOST_CODE,
+    noticeText: GHOST_NOTICE_TEXT,
+    viewports: VIEWPORTS,
+    rows: records.map((record) => ({
+      file: record.name,
+      phase: record.phase,
+      viewport: record.viewport,
+      url: record.url,
+      png: record.png,
+      sha256: record.sha256,
+      pageErrors: record.pageErrors,
+      state: record.state,
+    })),
+  };
+  writeFileSync(
+    join(REPO_ROOT, EVIDENCE_DIR, REPORT_NAME),
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+  published = true;
+  console.log(`Captured ${records.length} files into ${EVIDENCE_DIR}`);
+} finally {
+  if (!published) {
+    for (const record of records) {
+      try {
+        unlinkSync(record.tempPath);
+      } catch {
+        // The record may already have been renamed or never written.
+      }
+    }
+  }
+  await closeCaptureBrowser(browser);
+  await stopServer(beforeServer);
+  await stopServer(afterServer);
+}
