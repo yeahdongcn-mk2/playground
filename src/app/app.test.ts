@@ -167,6 +167,14 @@ function seedAchievementProgress(): void {
   );
 }
 
+/**
+ * Budget for a lazily imported page, or an async game mount, to finish its
+ * first frame. Vitest's 1s `vi.waitFor` default is too tight: the dynamic
+ * import plus the page's first render can exceed it while another full suite
+ * runs on the same machine. The assertions themselves stay unchanged.
+ */
+const ASYNC_FIRST_FRAME_TIMEOUT_MS = 5_000;
+
 const apps: App[] = [];
 
 /**
@@ -256,9 +264,12 @@ async function startWithFakeGame(
   try {
     const { App: MockedApp } = await import('./app');
     const { root } = await startWithApp(MockedApp, hash);
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(1);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     return { root, calls };
   } finally {
     vi.doUnmock('../games/registry');
@@ -301,9 +312,12 @@ async function waitForReportTitle(
   root: HTMLElement,
   title: string,
 ): Promise<void> {
-  await vi.waitFor(() => {
-    expect(routeTitle(root)).toBe(title);
-  });
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
 }
 
 /** Let the lazily imported records page finish its first render. */
@@ -311,9 +325,12 @@ async function waitForRecordsTitle(
   root: HTMLElement,
   title = '战绩册',
 ): Promise<void> {
-  await vi.waitFor(() => {
-    expect(routeTitle(root)).toBe(title);
-  });
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
 }
 
 /** Let the lazily imported achievements wall finish its first render. */
@@ -321,9 +338,12 @@ async function waitForAchievementsTitle(
   root: HTMLElement,
   title = '成就墙',
 ): Promise<void> {
-  await vi.waitFor(() => {
-    expect(routeTitle(root)).toBe(title);
-  });
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
 }
 
 /**
@@ -394,9 +414,12 @@ async function waitForDailyTitle(
   root: HTMLElement,
   title = '每日一局',
 ): Promise<void> {
-  await vi.waitFor(() => {
-    expect(routeTitle(root)).toBe(title);
-  });
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
 }
 
 interface FakeCanvas {
@@ -1118,9 +1141,12 @@ describe('App challenge game route', () => {
     expect(challengeNotice(root)).not.toBeNull();
 
     navigate('#/games/tetris');
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(2);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(root.dataset.route).toBe('game');
     expect(challengeNotice(root)).toBeNull();
     expect(calls[1]?.start).toBeUndefined();
@@ -1143,9 +1169,12 @@ describe('App challenge game route', () => {
     });
 
     navigate('#/games/snake');
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(2);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(calls[1]?.start).toBeUndefined();
   });
 });
@@ -1334,17 +1363,23 @@ describe('App daily game route', () => {
     expect(dailyNotice(root)).not.toBeNull();
 
     navigate('#/games/snake');
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(2);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(root.dataset.route).toBe('game');
     expect(dailyNotice(root)).toBeNull();
     expect(calls[1]?.start).toBeUndefined();
 
     navigate('#/games/snake?daily=');
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(3);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(3);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(dailyNotice(root)).not.toBeNull();
   });
 });
@@ -1545,17 +1580,23 @@ describe('App ghost game route', () => {
     expect(ghostNotice(root)).not.toBeNull();
 
     navigate('#/games/zhen-sha');
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(2);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(root.dataset.route).toBe('game');
     expect(ghostNotice(root)).toBeNull();
     expect(calls[1]?.start).toBeUndefined();
 
     navigate(`#/games/zhen-sha?ghost=${GHOST_CODE}`);
-    await vi.waitFor(() => {
-      expect(calls).toHaveLength(3);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls).toHaveLength(3);
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(ghostNotice(root)).toBeNull();
     expect(calls[2]?.start?.ghost).toEqual(GHOST_RUN);
   });
@@ -1896,9 +1937,12 @@ describe('App records route', () => {
 
       // Re-entering creates a fresh controller instead of reusing the dead one.
       navigate('#/records');
-      await vi.waitFor(() => {
-        expect(signals).toHaveLength(2);
-      });
+      await vi.waitFor(
+        () => {
+          expect(signals).toHaveLength(2);
+        },
+        { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+      );
       const second = signals[1];
       expect(second).toBeDefined();
       if (second === undefined) return;
@@ -1907,9 +1951,12 @@ describe('App records route', () => {
 
       // Rendering the same route again aborts the current signal too.
       navigate('#/records');
-      await vi.waitFor(() => {
-        expect(signals).toHaveLength(3);
-      });
+      await vi.waitFor(
+        () => {
+          expect(signals).toHaveLength(3);
+        },
+        { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+      );
       expect(second.aborted).toBe(true);
       expect(signals[2]?.aborted).toBe(false);
     } finally {
@@ -2411,10 +2458,13 @@ describe('App report route', () => {
     const debugWindow = window as unknown as {
       __playground?: { gameId?: string };
     };
-    await vi.waitFor(() => {
-      expect(root.querySelector('[data-testid="minesweeper-game"]')).not.toBeNull();
-      expect(debugWindow.__playground?.gameId).toBe('minesweeper');
-    });
+    await vi.waitFor(
+      () => {
+        expect(root.querySelector('[data-testid="minesweeper-game"]')).not.toBeNull();
+        expect(debugWindow.__playground?.gameId).toBe('minesweeper');
+      },
+      { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+    );
     expect(root.dataset.route).toBe('game');
 
     let release!: () => void;
