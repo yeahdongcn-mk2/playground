@@ -1,0 +1,610 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  PAGES_BASE_PATH,
+  PAGES_SITE_URL,
+  PagesDeployError,
+  checkPagesDist,
+  resolvePagesBasePath,
+} from '../../scripts/lib/pages-deploy.mjs';
+
+/**
+ * Contract tests for the `/playground/` deployment base (Issue #1049,
+ * work0-t1). The fixtures live in `os.tmpdir()` so the cases never touch the
+ * repository's own `dist/`. Every `checkPagesDist` case runs the library
+ * directly; the CLI cases spawn `scripts/check-pages-build.mjs` to pin the
+ * 0 / 1 / 2 exit codes.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CLI = join(ROOT, 'scripts', 'check-pages-build.mjs');
+
+const BASE = '/playground/';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'pages-deploy-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir !== undefined) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+function writeFixtureFile(baseDir: string, relativePath: string, contents: string): void {
+  const path = join(baseDir, ...relativePath.split('/'));
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, contents);
+}
+
+/**
+ * A build fixture whose index, precache and manifest all live under
+ * `<base>/…`. `overrides` replaces files by dist-relative path; a test that
+ * needs a missing file removes it with `rmSync`.
+ */
+const DEFAULT_INDEX_HTML = `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/playground/favicon.svg" />
+    <link rel="stylesheet" href="assets/index-abc.css" />
+    <title>Playground Arcade</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="assets/index-abc.js"></script>
+  </body>
+</html>
+`;
+
+const DEFAULT_MANIFEST = {
+  name: 'Playground Arcade',
+  short_name: 'Playground',
+  start_url: '/playground/',
+  scope: '/playground/',
+  icons: [
+    { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/playground/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+  ],
+};
+
+const DEFAULT_PWA_BUILD = {
+  version: 1,
+  cacheName: 'playground-arcade-abc123def456',
+  precache: [
+    '/playground/assets/index-abc.css',
+    '/playground/assets/index-abc.js',
+    '/playground/index.html',
+    '/playground/manifest.webmanifest',
+  ],
+  fileCount: 4,
+};
+
+function manifestText(overrides: Record<string, unknown> = {}): string {
+  return `${JSON.stringify({ ...DEFAULT_MANIFEST, ...overrides }, null, 2)}\n`;
+}
+
+function pwaBuildText(overrides: Record<string, unknown> = {}): string {
+  return `${JSON.stringify({ ...DEFAULT_PWA_BUILD, ...overrides }, null, 2)}\n`;
+}
+
+function createBuildFixture(overrides: Record<string, string> = {}): string {
+  const root = makeTempDir();
+  const dist = join(root, 'dist');
+  const files: Record<string, string> = {
+    'index.html': DEFAULT_INDEX_HTML,
+    'manifest.webmanifest': manifestText(),
+    'pwa-build.json': pwaBuildText(),
+    'sw.js': "const CACHE_NAME = 'playground-arcade-abc123def456';\n",
+    'assets/index-abc.js': 'console.log("shell");\n',
+    'assets/index-abc.css': 'body { color: #fff; }\n',
+    'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
+    'icons/icon-192.png': 'fixture icon\n',
+    'icons/icon-512.png': 'fixture icon\n',
+    ...overrides,
+  };
+  for (const [relativePath, contents] of Object.entries(files)) {
+    writeFixtureFile(dist, relativePath, contents);
+  }
+  return dist;
+}
+
+/** A fixture using the domain root as its base, for `basePath: '/'` cases. */
+function createRootBaseFixture(): string {
+  return createBuildFixture({
+    'index.html': `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/assets/index-abc.css" />
+  </head>
+  <body>
+    <script type="module" src="/assets/index-abc.js"></script>
+  </body>
+</html>
+`,
+    'manifest.webmanifest': manifestText({
+      start_url: '/',
+      scope: '/',
+      icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    }),
+    'pwa-build.json': pwaBuildText({
+      precache: ['/assets/index-abc.css', '/assets/index-abc.js', '/index.html'],
+      fileCount: 3,
+    }),
+  });
+}
+
+interface CliResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function runCli(
+  args: readonly string[],
+  { cwd = ROOT, env = process.env }: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): CliResult {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+    env,
+  });
+  expect(result.error, String(result.error)).toBeUndefined();
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+/** Failures are reported on stderr with exit code 1 and no stdout. */
+function expectCliValidationFailure(result: CliResult): void {
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe('');
+  expect(result.stderr).toContain('Pages build check failed');
+}
+
+describe('Pages deployment constants', () => {
+  it('publishes under the /playground/ base and the matching site URL', () => {
+    expect(PAGES_BASE_PATH).toBe('/playground/');
+    expect(PAGES_SITE_URL).toBe('https://yeahdongcn-mk2.github.io/playground/');
+    expect(PAGES_SITE_URL.endsWith(PAGES_BASE_PATH)).toBe(true);
+  });
+});
+
+describe('resolvePagesBasePath', () => {
+  it('falls back to / when PAGES_BASE_PATH is missing or blank', () => {
+    expect(resolvePagesBasePath({})).toBe('/');
+    expect(resolvePagesBasePath({ PAGES_BASE_PATH: '' })).toBe('/');
+    expect(resolvePagesBasePath({ PAGES_BASE_PATH: '   ' })).toBe('/');
+  });
+
+  it('adds the leading and trailing slash and trims the value', () => {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['/playground/', '/playground/'],
+      ['/playground', '/playground/'],
+      ['playground', '/playground/'],
+      ['playground/', '/playground/'],
+      ['  /playground  ', '/playground/'],
+      ['/games/', '/games/'],
+      ['/', '/'],
+    ];
+    for (const [input, expected] of cases) {
+      expect(resolvePagesBasePath({ PAGES_BASE_PATH: input }), input).toBe(expected);
+    }
+  });
+
+  it('rejects absolute URLs, protocol-relative paths, queries, fragments and traversal', () => {
+    const invalid = [
+      'https://example.com/playground/',
+      'http://example.com/',
+      '//example.com/playground/',
+      '/playground?x=1',
+      '/playground#top',
+      '/../',
+      '../',
+      '/playground/../games/',
+      '/playground/%2e%2e/games/',
+      '/playground/%2E%2E/games/',
+      '/play ground/',
+      '/playground//',
+      '\\playground\\',
+      '/playground/%zz/',
+    ];
+    for (const input of invalid) {
+      expect(() => resolvePagesBasePath({ PAGES_BASE_PATH: input }), input).toThrow(
+        PagesDeployError,
+      );
+    }
+  });
+});
+
+describe('checkPagesDist valid builds', () => {
+  it('accepts a build whose index, precache and manifest stay under the base', () => {
+    const dist = createBuildFixture();
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(true);
+    expect(result.basePath).toBe(BASE);
+    expect(result.distPath).toBe(resolve(dist));
+    expect(result.failures).toEqual([]);
+  });
+
+  it('accepts an explicit base path and normalizes it', () => {
+    const dist = createBuildFixture();
+
+    const result = checkPagesDist(dist, { basePath: 'playground' });
+
+    expect(result.ok).toBe(true);
+    expect(result.basePath).toBe(BASE);
+  });
+
+  it('accepts a build for the domain root base', () => {
+    const dist = createRootBaseFixture();
+
+    const result = checkPagesDist(dist, { basePath: '/' });
+
+    expect(result.ok).toBe(true);
+    expect(result.failures).toEqual([]);
+  });
+
+  it('rejects a blank dist directory and an invalid base path', () => {
+    expect(() => checkPagesDist('')).toThrow(PagesDeployError);
+    expect(() => checkPagesDist(makeTempDir(), { basePath: 'https://example.com/' })).toThrow(
+      PagesDeployError,
+    );
+  });
+});
+
+describe('checkPagesDist index.html', () => {
+  it('reports a missing dist directory', () => {
+    const missing = join(makeTempDir(), 'dist');
+
+    const result = checkPagesDist(missing);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('dist directory is missing or unreadable');
+  });
+
+  it('reports a dist path that is a file', () => {
+    const root = makeTempDir();
+    const filePath = join(root, 'dist');
+    writeFileSync(filePath, 'not a directory\n');
+
+    const result = checkPagesDist(filePath);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('dist path is not a directory');
+  });
+
+  it('reports a missing index.html without hiding the other failures', () => {
+    const dist = createBuildFixture({ 'sw.js': "const CACHE_NAME = '__PWA_CACHE_NAME__';\n" });
+    rmSync(join(dist, 'index.html'));
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('index.html: missing or unreadable');
+    expect(failures).toContain('__PWA_CACHE_NAME__');
+  });
+
+  it('reports a module script URL outside the base', () => {
+    const dist = createBuildFixture({
+      'index.html': `<script type="module" src="/assets/index-abc.js"></script>\n`,
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('/assets/index-abc.js');
+    expect(failures).toContain('outside the Pages base "/playground/"');
+  });
+
+  it('reports a public asset URL outside the base', () => {
+    const dist = createBuildFixture({
+      'index.html': `<link rel="icon" href="/favicon.svg" />\n`,
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('/favicon.svg');
+  });
+
+  it('reports a relative URL that climbs out of the base', () => {
+    const dist = createBuildFixture({
+      'index.html': `<script type="module" src="../assets/index-abc.js"></script>\n`,
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('../assets/index-abc.js');
+    expect(failures).toContain('resolves to "/assets/index-abc.js"');
+  });
+
+  it('does not flag external resources or fragments', () => {
+    const dist = createBuildFixture({
+      'index.html': `<link rel="preconnect" href="https://fonts.example.com" />
+<link rel="icon" href="data:image/svg+xml,<svg/>" />
+<a href="#main">main</a>
+<script type="module" src="assets/index-abc.js"></script>
+`,
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(true);
+    expect(result.failures).toEqual([]);
+  });
+});
+
+describe('checkPagesDist pwa-build.json', () => {
+  it('reports a missing pwa-build.json', () => {
+    const dist = createBuildFixture();
+    rmSync(join(dist, 'pwa-build.json'));
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('pwa-build.json: missing or unreadable');
+  });
+
+  it('reports an invalid pwa-build.json', () => {
+    const dist = createBuildFixture({ 'pwa-build.json': '{"precache": [' });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('pwa-build.json: invalid JSON');
+  });
+
+  it('reports an empty precache list', () => {
+    const dist = createBuildFixture({ 'pwa-build.json': pwaBuildText({ precache: [] }) });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('precache must not be empty');
+  });
+
+  it('reports a precache URL outside the base', () => {
+    const dist = createBuildFixture({
+      'pwa-build.json': pwaBuildText({ precache: ['/assets/index-abc.js'] }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('precache entry "/assets/index-abc.js"');
+    expect(failures).toContain('outside the Pages base "/playground/"');
+  });
+
+  it('reports a precache URL that names no real file', () => {
+    const dist = createBuildFixture({
+      'pwa-build.json': pwaBuildText({ precache: ['/playground/assets/missing.js'] }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain(
+      'precache entry "/playground/assets/missing.js" has no file',
+    );
+  });
+
+  it('reports an encoded traversal precache URL as outside the base', () => {
+    const dist = createBuildFixture({
+      'pwa-build.json': pwaBuildText({ precache: ['/playground/%2e%2e/escape.js'] }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('/playground/%2e%2e/escape.js');
+    expect(failures).toContain('outside the Pages base');
+  });
+});
+
+describe('checkPagesDist manifest.webmanifest', () => {
+  it('reports a missing manifest', () => {
+    const dist = createBuildFixture();
+    rmSync(join(dist, 'manifest.webmanifest'));
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('manifest.webmanifest: missing or unreadable');
+  });
+
+  it('reports a start_url outside the base', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ start_url: '/' }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('start_url "/"');
+    expect(failures).toContain('outside the Pages base "/playground/"');
+  });
+
+  it('reports a scope outside the base', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({ scope: '/games/' }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('scope "/games/"');
+  });
+
+  it('reports an icon URL outside the base', () => {
+    const dist = createBuildFixture({
+      'manifest.webmanifest': manifestText({
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      }),
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('icons[0].src "/icons/icon-192.png"');
+    expect(failures).not.toContain('icons[1].src');
+  });
+});
+
+describe('checkPagesDist sw.js', () => {
+  it('reports a missing service worker', () => {
+    const dist = createBuildFixture();
+    rmSync(join(dist, 'sw.js'));
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    expect(result.failures.join('\n')).toContain('sw.js: missing or unreadable');
+  });
+
+  it('reports every unreplaced __PWA_ placeholder', () => {
+    const dist = createBuildFixture({
+      'sw.js': "const CACHE_NAME = '__PWA_CACHE_NAME__';\nconst PRECACHE = ['__PWA_PRECACHE__'];\n",
+    });
+
+    const result = checkPagesDist(dist);
+
+    expect(result.ok).toBe(false);
+    const failures = result.failures.join('\n');
+    expect(failures).toContain('sw.js: contains unreplaced placeholders');
+    expect(failures).toContain('__PWA_CACHE_NAME__');
+    expect(failures).toContain('__PWA_PRECACHE__');
+  });
+});
+
+describe('check-pages-build CLI', () => {
+  it('exits 0 and prints the resolved base for a deployable dist', () => {
+    const dist = createBuildFixture();
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(`Pages build check OK: base ${BASE} at ${resolve(dist)}\n`);
+    expect(result.stderr).toBe('');
+  });
+
+  it('reads the base from PAGES_BASE_PATH when --base is absent', () => {
+    const dist = createBuildFixture();
+
+    const result = runCli(['--dist', dist], {
+      env: { ...process.env, PAGES_BASE_PATH: BASE },
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`base ${BASE}`);
+  });
+
+  it('falls back to the / base when PAGES_BASE_PATH is absent', () => {
+    const dist = createRootBaseFixture();
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.PAGES_BASE_PATH;
+
+    const result = runCli(['--dist', dist], { env });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('base / at');
+  });
+
+  it('checks ./dist relative to the working directory by default', () => {
+    const dist = createBuildFixture();
+
+    const result = runCli([], {
+      cwd: dirname(dist),
+      env: { ...process.env, PAGES_BASE_PATH: BASE },
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`at ${resolve(dist)}`);
+  });
+
+  it('exits 1 and lists failures for an invalid build', () => {
+    const dist = createBuildFixture();
+    rmSync(join(dist, 'index.html'));
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain('index.html: missing or unreadable');
+  });
+
+  it('exits 1 when the dist directory is missing', () => {
+    const missing = join(makeTempDir(), 'missing');
+
+    const result = runCli(['--dist', missing, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain('dist directory is missing or unreadable');
+  });
+
+  it('exits 2 for an invalid --base value', () => {
+    const dist = createBuildFixture();
+
+    const result = runCli(['--dist', dist, '--base', 'https://example.com/playground/']);
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('PAGES_BASE_PATH must be a path');
+    expect(result.stderr).toContain('Usage:');
+  });
+
+  it('exits 2 for unknown options and missing values', () => {
+    for (const args of [
+      ['--bogus'],
+      ['--dist'],
+      ['--dist', '--help'],
+      ['--base'],
+      ['--base', '--help'],
+    ]) {
+      const result = runCli(args);
+      expect(result.status, args.join(' ')).toBe(2);
+      expect(result.stderr, args.join(' ')).toContain('Usage:');
+    }
+  });
+
+  it('supports --dist= and --base= and prints help', () => {
+    const dist = createBuildFixture();
+
+    const success = runCli([`--dist=${dist}`, `--base=${BASE}`]);
+    expect(success.status).toBe(0);
+
+    const help = runCli(['--help']);
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain('Usage:');
+    expect(help.stdout).toContain('--base');
+    expect(help.stderr).toBe('');
+  });
+});
