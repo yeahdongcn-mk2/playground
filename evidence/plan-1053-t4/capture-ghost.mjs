@@ -56,7 +56,7 @@ const BEFORE_ROOT = join(REPO_ROOT, '.plan', 'plan-1053-t4-before');
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
 /** `origin/main` at the t4 rebase base: the pre-t4 view without the ghost UI. */
-const BEFORE_COMMIT = 'd9efbcffc4d91ba9e6b487b6625b9a71d300916b';
+const BEFORE_COMMIT = '0b280697e40dc3542f92bd34554f6edaa34a6eb4';
 
 const PHASES = ['before', 'after'];
 const VIEWPORTS = [

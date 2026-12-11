@@ -1,7 +1,7 @@
 # #1053 t4 幽灵同场视图证据
 
-- **Before**：`d9efbcffc4d91ba9e6b487b6625b9a71d300916b`（本分支 rebase 到的 `origin/main`，t4 视图改动前）
-- **After**：`2e9f117f75041e244c4eae7f5d5350b14558779d`（本 PR 的产品提交）
+- **Before**：`0b280697e40dc3542f92bd34554f6edaa34a6eb4`（本分支 rebase 到的 `origin/main`，t4 视图改动前）
+- **After**：`f0c5e77c2347d7eae3dc1dee19cf66edf4e1b604`（本 PR 的产品提交）
 - 两棵树的 `src/` 直接由上述 commit 构建，同一份 harness、同一条幽灵战绩、同样的
   固定 tick 输入；Before 的视图忽略 `start.ghost`，差异只来自 t4 的产品代码。本目录
   的 8 张 PNG 已用最终 After 产品树重跑 `capture-ghost.mjs` 覆盖，断言（After 幽灵
@@ -38,7 +38,7 @@
 
 ```bash
 mkdir -p .plan/plan-1053-t4-before
-git archive d9efbcff | tar -x -C .plan/plan-1053-t4-before
+git archive 0b280697 | tar -x -C .plan/plan-1053-t4-before
 npm run screenshots:container -- evidence/plan-1053-t4/capture-ghost.mjs
 ```
 
