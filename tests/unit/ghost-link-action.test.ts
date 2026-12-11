@@ -3,14 +3,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GhostRun } from '../../src/share/ghost-contract';
-import { decodeGhostLink, type GhostLinkDecodeResult } from '../../src/share/ghost-link';
+import {
+  GHOST_LINK_MAX_CODE_LENGTH,
+  decodeGhostLink,
+  type GhostLinkDecodeResult,
+} from '../../src/share/ghost-link';
 import {
   GHOST_ACTION_ARIA_LABEL,
   GHOST_ACTION_LABEL,
   GHOST_COPIED_MESSAGE,
   GHOST_FALLBACK_MESSAGE,
-  GHOST_LINK_FAILURE_MESSAGE,
+  GHOST_LINK_INVALID_RUN_MESSAGE,
   GHOST_LINK_INPUT_ARIA_LABEL,
+  GHOST_LINK_TOO_LONG_MESSAGE,
   createGhostLinkAction,
   type GhostLinkAction,
   type GhostLinkClipboard,
@@ -112,6 +117,19 @@ function expectNoNetwork(): void {
   expect(webSocketSpy).not.toHaveBeenCalled();
 }
 
+/**
+ * Encoded bytes whose base64url code is two characters past the ceiling.
+ *
+ * A legal run cannot reach the ceiling, so the too-long tests stub
+ * `TextEncoder.prototype.encode` with these bytes to exercise the capacity
+ * branch. base64url is four characters per three bytes, so one byte past
+ * three quarters of the ceiling encodes to the smallest overflow past it.
+ */
+function oversizedEncodedBytes(): Uint8Array<ArrayBuffer> {
+  const length = Math.floor((GHOST_LINK_MAX_CODE_LENGTH * 3) / 4) + 1;
+  return new Uint8Array(new ArrayBuffer(length));
+}
+
 function expectFallbackShown(action: GhostLinkAction): void {
   expect(action.linkInput.hidden).toBe(false);
   expect(action.linkInput.readOnly).toBe(true);
@@ -132,7 +150,8 @@ describe('ghost link action constants', () => {
     expect(GHOST_FALLBACK_MESSAGE).toBe(
       '剪贴板不可用，已为你选中幽灵链接，请手动复制',
     );
-    expect(GHOST_LINK_FAILURE_MESSAGE).toBe('本局录制过长，无法生成链接');
+    expect(GHOST_LINK_INVALID_RUN_MESSAGE).toBe('本局录制无效，无法生成链接');
+    expect(GHOST_LINK_TOO_LONG_MESSAGE).toBe('本局录制过长，无法生成链接');
   });
 });
 
@@ -171,6 +190,13 @@ describe('createGhostLinkAction', () => {
       /\.ghost-link-action__button\s*\{[^}]*min-width:\s*44px/,
     );
     expect(CSS).toMatch(/\.ghost-link-action__fallback\[hidden\]\s*\{\s*display:\s*none;/);
+    // `.button` sets `display: inline-flex`, which beats the UA `[hidden]`
+    // rule; only this author rule actually hides a failed action's button in
+    // a real browser. jsdom force-applies `[hidden]`, so pin the source rule
+    // here instead of relying on a computed-style assertion.
+    expect(CSS.replace(/\/\*[\s\S]*?\*\//g, '')).toMatch(
+      /(?:^|[},])\s*\.ghost-link-action__button\[hidden\]\s*\{[^}]*display:\s*none/,
+    );
     expect(CSS).toContain('max-width: 100%');
     expect(CSS).toContain('var(--bg-deep)');
     // No hard-coded colour literals: the block inherits the shell palette.
@@ -354,7 +380,7 @@ describe('createGhostLinkAction', () => {
     expect(action.button.hidden).toBe(true);
     expect(action.linkInput.hidden).toBe(true);
     expect(action.linkInput.value).toBe('');
-    expect(action.status.textContent).toBe(GHOST_LINK_FAILURE_MESSAGE);
+    expect(action.status.textContent).toBe(GHOST_LINK_INVALID_RUN_MESSAGE);
     // The failure notice is player-facing, so it must not stay screen-reader
     // only like the success and manual-copy announcements.
     expect(action.status.classList.contains('sr-only')).toBe(false);
@@ -380,5 +406,30 @@ describe('createGhostLinkAction', () => {
     expect(writeText).not.toHaveBeenCalled();
     expect(action.linkInput.hidden).toBe(true);
     expectNoNetwork();
+  });
+
+  it('too-long 编码失败返回可判别的失败态并显示超长文案', () => {
+    // The worst legal run encodes below the ceiling, so force the codec's
+    // encoded bytes past it; this keeps the capacity branch load-bearing.
+    const encodeSpy = vi
+      .spyOn(TextEncoder.prototype, 'encode')
+      .mockReturnValue(oversizedEncodedBytes());
+    try {
+      const action = mount(null);
+
+      expect(action.failure).toEqual({
+        code: 'too-long',
+        message: `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
+      });
+      expect(action.link).toBe('');
+      expect(action.button.hidden).toBe(true);
+      expect(action.linkInput.hidden).toBe(true);
+      expect(action.linkInput.value).toBe('');
+      expect(action.status.textContent).toBe(GHOST_LINK_TOO_LONG_MESSAGE);
+      expect(action.status.classList.contains('sr-only')).toBe(false);
+      expectNoNetwork();
+    } finally {
+      encodeSpy.mockRestore();
+    }
   });
 });

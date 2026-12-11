@@ -45,8 +45,19 @@ export const GHOST_COPIED_MESSAGE = '幽灵链接已复制';
 export const GHOST_FALLBACK_MESSAGE =
   '剪贴板不可用，已为你选中幽灵链接，请手动复制';
 
-/** Visible status when the codec rejects the finished recording. */
-export const GHOST_LINK_FAILURE_MESSAGE = '本局录制过长，无法生成链接';
+/** Visible status when the finished recording fails validation. */
+export const GHOST_LINK_INVALID_RUN_MESSAGE = '本局录制无效，无法生成链接';
+
+/** Visible status when the encoded link would exceed the share-link ceiling. */
+export const GHOST_LINK_TOO_LONG_MESSAGE = '本局录制过长，无法生成链接';
+
+/** Player-facing status text for each stable codec rejection code. */
+const GHOST_LINK_FAILURE_MESSAGES: Readonly<
+  Record<GhostLinkEncodeErrorCode, string>
+> = {
+  'invalid-run': GHOST_LINK_INVALID_RUN_MESSAGE,
+  'too-long': GHOST_LINK_TOO_LONG_MESSAGE,
+};
 
 /** Minimal Clipboard seam so unit tests need no real browser permission. */
 export interface GhostLinkClipboard {
@@ -82,7 +93,10 @@ export interface GhostLinkAction {
   readonly button: HTMLButtonElement;
   /** Read-only link field, hidden until the clipboard is unavailable. */
   readonly linkInput: HTMLInputElement;
-  /** Polite live region that announces success and fallback. */
+  /**
+   * Polite live region that announces success and fallback; in the failure
+   * state it also carries the visible explanation.
+   */
   readonly status: HTMLElement;
   /** The absolute ghost URL this action copies, or `''` when encoding failed. */
   readonly link: string;
@@ -212,7 +226,7 @@ export function createGhostLinkAction(
   } else {
     // No copy target exists, so the control must not look or behave usable.
     button.hidden = true;
-    announce(GHOST_LINK_FAILURE_MESSAGE);
+    announce(GHOST_LINK_FAILURE_MESSAGES[failure.code]);
   }
 
   element.append(button, linkInput, status);

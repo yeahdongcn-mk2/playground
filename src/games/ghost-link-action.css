@@ -2,10 +2,10 @@
  * Shared "copy ghost link" action.
  *
  * The button keeps the global `.button` look; this file only adds the action
- * layout, the 44px touch target and the read-only manual-copy field that
- * appears when the Clipboard API is unavailable. The block follows the shell's
- * palette from `src/styles/app.css` and reuses its deep background for the
- * fallback field instead of defining a new colour.
+ * layout, the 44px touch target, the read-only manual-copy field that appears
+ * when the Clipboard API is unavailable, and the failure-state hidden rule.
+ * The block follows the shell's palette from `src/styles/app.css` and reuses
+ * its deep background for the fallback field instead of defining a new colour.
  */
 
 .ghost-link-action {
@@ -21,6 +21,16 @@
   min-width: 44px;
   min-height: 44px;
   touch-action: manipulation;
+}
+
+/*
+ * `.button` sets `display: inline-flex`, and an author rule outranks the
+ * browser's `[hidden] { display: none }`. The failed-encoding action hides the
+ * button with the `hidden` attribute, so this rule keeps it out of view, the
+ * tab order and pointer hit-testing in a real browser.
+ */
+.ghost-link-action__button[hidden] {
+  display: none;
 }
 
 .ghost-link-action__fallback {
