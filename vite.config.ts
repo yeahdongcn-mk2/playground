@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
+import { resolvePagesBasePath } from './scripts/lib/pages-deploy.mjs';
 
 /**
  * Room-service origin the e2e preview proxy keeps using when the demo does
@@ -52,7 +53,23 @@ export function resolveRoomProxyTarget(
   return configured === '' ? DEFAULT_ROOM_PROXY_TARGET : configured;
 }
 
+/**
+ * Resolve the Vite `base` from the Pages deployment contract.
+ *
+ * `PAGES_BASE_PATH` is the single source of truth for the published sub-path:
+ * a missing or blank value keeps the site at `/`, while
+ * `PAGES_BASE_PATH=/playground/` makes Vite emit `/playground/…` URLs. Invalid
+ * values throw `PagesDeployError` before any file is written, so a bad base can
+ * never produce a half-published build.
+ */
+export function resolveViteBase(env: NodeJS.ProcessEnv = process.env): string {
+  return resolvePagesBasePath(env);
+}
+
 export default defineConfig({
+  // GitHub Pages publishes below /playground/; PAGES_BASE_PATH switches the
+  // emitted asset URLs without changing the default local build.
+  base: resolveViteBase(),
   resolve: {
     alias: [PHASER_ALIAS],
   },
