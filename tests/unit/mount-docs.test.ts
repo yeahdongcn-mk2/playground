@@ -198,6 +198,7 @@ describe('GameModule.mount source contract', () => {
       { name: 'config', type: 'ChallengeStartConfig', optional: false },
       { name: 'challenge', type: 'GameStartChallenge', optional: true },
       { name: 'daily', type: 'string', optional: true },
+      { name: 'ghost', type: 'GhostRun', optional: true },
     ]);
   });
 
@@ -224,7 +225,7 @@ describe('docs/framework.md mount contract', () => {
     );
   });
 
-  it('defines GameStart with the same seed/config/challenge/daily fields as the source', () => {
+  it('defines GameStart with the same seed/config/challenge/daily/ghost fields as the source', () => {
     expect(FRAMEWORK_CONTRACT).toContain('export interface GameStart {');
     expect(FRAMEWORK_START).toEqual(SOURCE_START);
     expect(normalize(FRAMEWORK_CONTRACT)).toContain(
@@ -234,7 +235,9 @@ describe('docs/framework.md mount contract', () => {
       'challenge?: GameStartChallenge;',
     );
     expect(normalize(FRAMEWORK_CONTRACT)).toContain('daily?: string;');
+    expect(normalize(FRAMEWORK_CONTRACT)).toContain('ghost?: GhostRun;');
     expect(FRAMEWORK).toMatch(/ChallengeStartConfig[^。\n]*import type/);
+    expect(FRAMEWORK).toMatch(/`ghost`[^。\n]*并行回放/);
   });
 
   it('states the default random opening and the deterministic start semantics', () => {
@@ -256,12 +259,13 @@ describe('docs/tech-stack-decision.md mount contract', () => {
     expect(TECH_STACK).toContain(`GameModule.${MOUNT_SIGNATURE}`);
   });
 
-  it('lists the optional GameStart daily and challenge contract lines', () => {
+  it('lists the optional GameStart daily, challenge and ghost contract lines', () => {
     expect(TECH_STACK).toContain('`GameStart{seed,config}`');
     expect(TECH_STACK).toContain('`daily?: string`');
     expect(TECH_STACK).toContain('`?daily=`');
     expect(TECH_STACK).toContain('`challenge?: GameStartChallenge`');
     expect(TECH_STACK).toContain('`GameStartChallenge{card: ReportCard}`');
+    expect(TECH_STACK).toContain('`ghost?: GhostRun`');
     expect(TECH_STACK).toMatch(/缺省[^。\n]*随机开局/);
     expect(TECH_STACK).toMatch(/传入[^。\n]*确定性开局/);
   });

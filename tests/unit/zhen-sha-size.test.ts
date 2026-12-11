@@ -172,7 +172,13 @@ describe('zhen-sha production size snapshot', () => {
   it('reports files that exist only in a tampered snapshot', () => {
     const measurement = measureProductionSize(ROOT);
     const tampered = parseSizeSnapshot(readSnapshotText());
-    tampered.files.push({ file: 'ghost.ts', lines: 4 });
+    // A name that no production source uses; using a real source file would
+    // turn the tampered snapshot into a duplicate-entry error instead.
+    const phantomFile = 'removed-from-tree.ts';
+    expect(measurement.files.some((entry) => entry.file === phantomFile)).toBe(
+      false,
+    );
+    tampered.files.push({ file: phantomFile, lines: 4 });
     tampered.total += 4;
 
     const verification = verifySizeSnapshot({
@@ -182,7 +188,7 @@ describe('zhen-sha production size snapshot', () => {
 
     expect(verification.ok).toBe(false);
     const problems = verification.problems.join('\n');
-    expect(problems).toContain('快照多出 ghost.ts');
+    expect(problems).toContain(`快照多出 ${phantomFile}`);
     expect(problems).toContain('当前树中不存在');
     expect(problems).toContain(SYNC_COMMAND);
   });

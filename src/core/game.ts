@@ -1,6 +1,7 @@
 import type { AudioService } from './audio';
 import type { StorageService } from './storage';
 import type { ChallengeStartConfig } from '../share/challenge-link';
+import type { GhostRun } from '../share/ghost-contract';
 import type { ReportCard } from '../share/report-card';
 
 /**
@@ -56,16 +57,21 @@ export interface GameStartChallenge {
  * When it was opened from a daily link, `daily` carries that round's local
  * `YYYY-MM-DD` date key so the settlement screen knows which day it belongs
  * to; the field never changes the deterministic seed or config.
+ * When `ghost` is present, the round also replays a friend's recorded inputs in
+ * parallel; the recording's own seed, opening rhythm and result are carried
+ * inside it, so the local `seed`/`config` still describe this player's round.
  *
- * The config and card types are imported with `import type` on purpose: the
- * mount contract stays a declaration and never pulls the challenge-link codec
- * or the report-card renderer into a game chunk.
+ * The config, card and ghost types are imported with `import type` on purpose:
+ * the mount contract stays a declaration and never pulls the challenge-link
+ * codec, the report-card renderer or the ghost contract into a game chunk.
  */
 export interface GameStart {
   readonly seed: number;
   readonly config: ChallengeStartConfig;
   readonly challenge?: GameStartChallenge;
   readonly daily?: string;
+  /** Optional recorded ghost to replay alongside this round. */
+  readonly ghost?: GhostRun;
 }
 
 export interface GameModule {
