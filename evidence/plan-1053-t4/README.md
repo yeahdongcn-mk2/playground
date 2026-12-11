@@ -1,9 +1,11 @@
 # #1053 t4 幽灵同场视图证据
 
 - **Before**：`a8986d5e655649961e290e0fbe4beae8a82d4cf7`（t4 改动前的 `origin/main`）
-- **After**：`12fb9620`（本分支的 t4 实现提交）
+- **After**：`32608333`（本分支的 t4 评审修复提交；重采时的工作树即该产品提交）
 - 两棵树的 `src/` 直接由上述 commit 构建，同一份 harness、同一条幽灵战绩、同样的
-  固定 tick 输入；差异只来自产品代码。
+  固定 tick 输入；差异只来自产品代码。本目录的 8 张 PNG 已用最终 After 提交重跑
+  `capture-ghost.mjs` 覆盖，断言（After 幽灵 HUD / 结算对比 / replay 无复制动作，
+  Before 无幽灵 UI）在覆盖前全部通过。
 
 ## 场景
 
