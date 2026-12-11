@@ -1517,7 +1517,8 @@ describe('App ghost game route', () => {
     expect(ghostNotice(root)).not.toBeNull();
   });
 
-  it('adds the ghost notice beside the daily notice without repeating it', async () => {    const { root, calls } = await startWithFakeGame(
+  it('adds the ghost notice beside the daily notice without repeating it', async () => {
+    const { root, calls } = await startWithFakeGame(
       '#/games/zhen-sha?daily=&ghost=not-a-ghost-code',
       'zhen-sha',
     );
