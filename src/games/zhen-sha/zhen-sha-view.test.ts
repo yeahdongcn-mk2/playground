@@ -2766,10 +2766,12 @@ describe('zhen-sha ghost race wiring', () => {
 
   it('records the pre-scheduled ?inputs= schedule at its absolute ticks', () => {
     window.location.hash =
-      '#/games/zhen-sha?debug=1&seed=7&inputs=block@180,block@360,block@540,charge@541,strike@542';
+      '#/games/zhen-sha?debug=1&seed=7&inputs=block@180,block@360,block@540,charge@541,strike@542,block@700';
     const view = mountView();
     const api = requiredApi();
 
+    // The trailing `block@700` is scheduled past the winning tick 542; the
+    // engine never applies it and the frozen run must not carry it.
     api.step(543);
     expect(api.getState()).toMatchObject({ status: 'won', perfects: 3, step: 543 });
 
@@ -3016,10 +3018,13 @@ describe('zhen-sha ghost race wiring', () => {
   });
 
   it('resets the replay to tick 0 on restart', () => {
-    mountDebugSeed(7, ghostStart(recordGhostRun(GHOST_WIN_INPUTS)));
+    const view = mountDebugSeed(7, ghostStart(recordGhostRun(GHOST_WIN_INPUTS)));
     const api = requiredApi();
     api.step(181);
     expect(api.getState().ghost.snapshot?.step).toBe(181);
+    expect(api.getState().ghost.display).toMatchObject({ state: 'ghost-ahead' });
+    expect(text('ghost-status')).toBe('幽灵领先，你在追');
+    expect(view.canvas.getAttribute('aria-label')).toContain('幽灵领先，你在追');
 
     api.restart();
     const state = api.getState();
@@ -3027,6 +3032,9 @@ describe('zhen-sha ghost race wiring', () => {
     expect(state.ghost.mode).toBe('replay');
     expect(state.ghost.snapshot?.step).toBe(0);
     expect(state.ghost.display).toMatchObject({ state: 'level', visible: true });
+    // Restart must also refresh the live region and the canvas aria label.
+    expect(text('ghost-status')).toBe('与幽灵并驾齐驱');
+    expect(view.canvas.getAttribute('aria-label')).toContain('与幽灵并驾齐驱');
   });
 
   it('removes the ghost action and resets the session on restart and destroy', () => {
@@ -3135,10 +3143,37 @@ describe('zhen-sha ghost race wiring', () => {
     expect(api.getState().status).toBe('lost');
     expect(overlay().hidden).toBe(false);
     expect(ghostActions(view.root)).toHaveLength(0);
-    expect(text('ghost-status')).toBe('—');
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-row"]').hidden).toBe(true);
+    expect(
+      required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
+        .disabled,
+    ).toBe(false);
   });
 
-  it('keeps the result page when a carried ghost cannot be verified', () => {
+  it('keeps the result page when the finished run is too large to encode', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const view = mountView();
+    const api = requiredApi();
+
+    // 1500 inputs stay under GHOST_MAX_INPUTS, so frozen recording succeeds,
+    // but the encoded ghost link exceeds GHOST_LINK_MAX_CODE_LENGTH: only the
+    // copy action must fail, not the settlement.
+    for (let index = 0; index < 1500; index += 1) {
+      api.input('block', 180);
+    }
+    api.step(181);
+    api.step(900);
+
+    expect(api.getState().status).toBe('lost');
+    expect(overlay().hidden).toBe(false);
+    expect(ghostActions(view.root)).toHaveLength(0);
+    expect(
+      required<HTMLButtonElement>(view.root, '[data-testid="overlay-save-seal"]')
+        .disabled,
+    ).toBe(false);
+  });
+
+  it('keeps the result page but hides the race when a carried ghost cannot be verified', () => {
     const run = recordGhostRun(GHOST_WIN_INPUTS);
     // Shape-valid but unreproducible: a replay settles to a different elapsed
     // time than the recording claims, so finishLocal throws a GhostReplayError.
@@ -3153,7 +3188,12 @@ describe('zhen-sha ghost race wiring', () => {
     expect(() => playWin(api)).not.toThrow();
     expect(api.getState().status).toBe('won');
     expect(overlay().hidden).toBe(false);
-    expect(text('ghost-compare')).toBe('你比他快 1.0 秒');
+    // `compareLocal()` alone would happily render a comparison from the
+    // unreproducible run; the hidden row proves finishLocal ran and rejected it.
+    expect(api.getState().ghost.comparison).toBeNull();
+    expect(required<HTMLElement>(view.root, '[data-testid="ghost-compare"]').hidden).toBe(
+      true,
+    );
     expect(ghostActions(view.root)).toHaveLength(0);
   });
 });

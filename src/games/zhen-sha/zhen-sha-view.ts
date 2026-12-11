@@ -25,7 +25,12 @@ import {
   type ZhenShaStatus,
   type ZhenShaTimingOverride,
 } from './engine';
-import type { GhostComparison, GhostRaceDisplay, GhostRaceState } from './ghost';
+import {
+  GhostReplayError,
+  type GhostComparison,
+  type GhostRaceDisplay,
+  type GhostRaceState,
+} from './ghost';
 import { createGhostSession, type GhostSession } from './ghost-session';
 import {
   markTutorialDone,
@@ -499,7 +504,10 @@ export function mountZhenSha(
    * Move every input the engine has already applied into the recorder, in
    * application order. A step at tick T leaves `step === T + 1`, so an input is
    * applied exactly when its tick is below the current step; inputs scheduled
-   * past a terminal tick stay out because the engine dropped them.
+   * past a terminal tick stay out because the engine dropped them. Inputs
+   * queued at the terminal tick behind the action that ended the round are
+   * still recorded; a replay applies the same prefix and drops the same tail on
+   * that tick, so the frozen run is still bit-for-bit reproducible.
    */
   function flushRecordedInputs(): void {
     if (ghostSession.mode !== 'recording' || ghostRecordingStopped) {
@@ -515,11 +523,15 @@ export function mountZhenSha(
         ghostSession.recordInput(next.action, next.tick);
         pendingRecordings.shift();
       }
-    } catch {
+    } catch (error) {
       // The recorder's contract limit (input count, tick or duration) is a
       // RangeError. A long or pathological duel must not lose its frame loop
       // or result page because the recording cannot be shared, so stop
-      // recording and let the game keep running without a copy action.
+      // recording and let the game keep running without a copy action. Any
+      // other error is a programming error and must stay visible.
+      if (!(error instanceof RangeError)) {
+        throw error;
+      }
       pendingRecordings = [];
       ghostRecordingStopped = true;
     }
@@ -637,22 +649,28 @@ export function mountZhenSha(
           perfects: state.perfects,
         };
         // Freezing the recording can fail at the contract limit (RangeError)
-        // and verifying a replayed ghost can fail when it does not reproduce.
-        // Neither may take down the local result page: the seal, report and
-        // challenge action are already settled, so drop only the ghost run and
-        // keep the comparison that the recorded result can still answer.
+        // and verifying a replayed ghost can fail when it does not reproduce
+        // (GhostReplayError). Neither may take down the local result page: the
+        // seal, report and challenge action are already settled, so drop only
+        // the ghost run. An unverified replay also hides the comparison, since
+        // that comparison would describe a run this device could not reproduce.
         let finishedRun: GhostRun | null = null;
+        let ghostVerified = true;
         if (ghostSession.mode !== 'recording' || !ghostRecordingStopped) {
           try {
             finishedRun = ghostSession.finishLocal(result);
-          } catch {
+          } catch (error) {
+            if (!(error instanceof RangeError) && !(error instanceof GhostReplayError)) {
+              throw error;
+            }
+            ghostVerified = false;
             pendingRecordings = [];
             if (ghostSession.mode === 'recording') {
               ghostRecordingStopped = true;
             }
           }
         }
-        ghostComparison = ghostSession.compareLocal(result);
+        ghostComparison = ghostVerified ? ghostSession.compareLocal(result) : null;
         if (ghostComparison !== null) {
           setText(ghostCompare, ghostComparison.label);
           ghostCompare.hidden = false;
@@ -664,9 +682,13 @@ export function mountZhenSha(
           try {
             ghostSettlement = createGhostLinkAction(finishedRun);
             overlayActions.append(ghostSettlement.element);
-          } catch {
-            // A recording too large for the link codec is valid in the duel
-            // but not shareable; the result page still stands without it.
+          } catch (error) {
+            // The link codec throws a TypeError when the run exceeds its code
+            // length. That recording is valid in the duel but not shareable;
+            // the result page still stands without the copy action.
+            if (!(error instanceof TypeError)) {
+              throw error;
+            }
             ghostRecordingStopped = true;
           }
         }
@@ -762,6 +784,23 @@ export function mountZhenSha(
     ghostRecordingStopped = false;
     ghostLabel = null;
     ghostSession = makeGhostSession();
+  }
+
+  /**
+   * Drop every ghost observation on teardown without building a new session:
+   * nothing will read it again, and rebuilding a replay would re-validate the
+   * carried run. Restore the race UI to its non-ghost baseline too.
+   */
+  function teardownGhost(): void {
+    pendingRecordings = [];
+    ghostComparison = null;
+    ghostDisplay = null;
+    ghostSnapshot = null;
+    ghostRecordingStopped = true;
+    ghostLabel = null;
+    ghostRow.hidden = true;
+    setText(ghostStatusValue, '—');
+    canvas.setAttribute('aria-label', CANVAS_LABEL);
   }
 
   /**
@@ -1109,8 +1148,7 @@ export function mountZhenSha(
     closeSettlement();
     clearChallengeSettlement();
     clearGhostSettlement();
-    resetGhostSession();
-    ghostRow.hidden = true;
+    teardownGhost();
     resetPointer();
     stopLoop();
     detachListeners();
@@ -1224,8 +1262,8 @@ function draw(
  * Overlay the replayed ghost as a translucent second gold staff and ink
  * silhouette. The visibility/opacity come from `ghost.ts`'s contract, so a
  * ghost you have overtaken disappears while one that is still ahead stays
- * visible. A reduced-motion mount drops the trailing aura but keeps the
- * static body, so the state never depends on animation alone.
+ * visible. A reduced-motion mount drops the extra static stance circle but
+ * keeps the body and staff, so the state never depends on animation alone.
  */
 function drawGhost(
   ctx: CanvasRenderingContext2D,
@@ -1249,7 +1287,7 @@ function drawGhost(
   ctx.quadraticCurveTo(178, 394 - lift, 306, 432 - lift * 0.4);
   ctx.stroke();
 
-  // Faint rival silhouette behind the arc so the ghost reads as a fighter.
+  // Faint rival silhouette painted over the arc so the ghost reads as a fighter.
   ctx.fillStyle = 'rgba(233, 223, 204, 0.24)';
   ctx.beginPath();
   ctx.arc(86, 418, 20, 0, TAU);
