@@ -23,6 +23,10 @@
       "lines": 712
     },
     {
+      "file": "ghost-session.ts",
+      "lines": 237
+    },
+    {
       "file": "ghost.ts",
       "lines": 461
     },
@@ -59,5 +63,5 @@
       "lines": 891
     }
   ],
-  "total": 4733
+  "total": 4970
 }
