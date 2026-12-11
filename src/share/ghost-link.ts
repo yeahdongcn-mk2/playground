@@ -19,6 +19,9 @@
  * stable code that is either a transport problem of this codec or one of the
  * ghost contract's own validation codes. The decoded run is rebuilt through
  * `validateGhostRun`, so unknown wire fields never reach a replayed run.
+ * Encoding offers the same discriminated shape through
+ * {@link tryEncodeGhostLink}; {@link encodeGhostLink} remains a throwing
+ * wrapper for call sites that treat a bad run as a programming error.
  */
 
 /*
@@ -45,12 +48,22 @@ export const GHOST_LINK_VERSION = GHOST_RUN_VERSION;
 /**
  * Hard ceiling on one encoded ghost code, applied before any decoding work.
  *
- * A typical 100-input duel encodes to well under two kilobytes, so the
- * ceiling covers ordinary recordings with room to spare. A recording near
- * `GHOST_MAX_INPUTS` would encode past this ceiling, so `encodeGhostLink`
- * throws `TypeError` for it rather than producing a code decoding rejects.
+ * The ceiling must cover the worst legal run the ghost contract accepts, so
+ * every recording the ghost contract accepts stays shareable. Derivation from
+ * the contract's maxima: 2048 inputs (`GHOST_MAX_INPUTS`) as compact
+ * `[actionIndex, tick]` pairs with `tick=72000` (`GHOST_MAX_TICK`), the most
+ * negative safe integer seed `-9007199254740991`, `firstTelegraphTicks=72000`,
+ * `elapsedMs=600000` (`GHOST_MAX_ELAPSED_MS`; a fractional legal value adds
+ * only a few characters) and `perfects=2048` produce roughly 20.6 KB of JSON,
+ * i.e. about 27.5 KB once base64url-encoded. A power of two at 32768 leaves
+ * headroom without dropping the bound.
+ *
+ * The cap stays finite on purpose: `decodeGhostLink` still rejects an oversized
+ * code before spending work on base64url or JSON parsing. Raising it is
+ * coupled to the contract's input and tick limits, and
+ * `tests/unit/ghost-link.test.ts` pins this contract-maxima run below it.
  */
-export const GHOST_LINK_MAX_CODE_LENGTH = 8192;
+export const GHOST_LINK_MAX_CODE_LENGTH = 32768;
 
 /** The only game a ghost link may open. */
 export const GHOST_LINK_GAME_ID = 'zhen-sha';
@@ -85,6 +98,34 @@ export interface GhostLinkSuccess {
 /** Discriminated outcome of {@link decodeGhostLink}. */
 export type GhostLinkDecodeResult = GhostLinkSuccess | GhostLinkError;
 
+/** Every stable reason {@link tryEncodeGhostLink} can reject a run. */
+export const GHOST_LINK_ENCODE_ERROR_CODES = [
+  'invalid-run',
+  'too-long',
+] as const;
+
+/** Stable rejection code returned by {@link tryEncodeGhostLink}. */
+export type GhostLinkEncodeErrorCode =
+  (typeof GHOST_LINK_ENCODE_ERROR_CODES)[number];
+
+/** A rejected encoding; the code is stable and the message is fixed. */
+export interface GhostLinkEncodeError {
+  readonly ok: false;
+  readonly code: GhostLinkEncodeErrorCode;
+  readonly message: string;
+}
+
+/** A successfully encoded ghost code. */
+export interface GhostLinkEncodeSuccess {
+  readonly ok: true;
+  readonly code: string;
+}
+
+/** Discriminated outcome of {@link tryEncodeGhostLink}. */
+export type GhostLinkEncodeResult =
+  | GhostLinkEncodeSuccess
+  | GhostLinkEncodeError;
+
 /** Options for {@link ghostSettlementUrl}. */
 export interface GhostSettlementUrlOptions {
   /** Document whose page path is used. Defaults to the global document. */
@@ -95,6 +136,18 @@ export interface GhostSettlementUrlOptions {
    */
   readonly baseUrl?: string;
 }
+
+/** A successfully built settlement URL and the code it carries. */
+export interface GhostSettlementUrlSuccess {
+  readonly ok: true;
+  readonly url: string;
+  readonly code: string;
+}
+
+/** Discriminated outcome of {@link ghostSettlementUrl}. */
+export type GhostSettlementUrlResult =
+  | GhostSettlementUrlSuccess
+  | GhostLinkEncodeError;
 
 /** The exact wire shape, in a fixed field order. */
 interface GhostWirePayload {
@@ -237,25 +290,49 @@ function wireFromRun(run: GhostRun): GhostWirePayload {
 }
 
 /**
- * Encode one ghost run into a shareable base64url code.
+ * Encode one ghost run into a shareable base64url code without throwing.
  *
- * The run is validated first, so a malformed recording is a programming error
- * and throws `TypeError` instead of producing a code decoding would reject.
- * The result is deterministic for the same run.
+ * The run is validated first, so an untrusted or malformed recording reports
+ * the stable `invalid-run` code and a fixed message instead of producing a code
+ * decoding would reject. A validated run whose code would still exceed
+ * {@link GHOST_LINK_MAX_CODE_LENGTH} reports `too-long`. The result is
+ * deterministic for the same run.
  */
-export function encodeGhostLink(run: GhostRun): string {
+export function tryEncodeGhostLink(run: GhostRun): GhostLinkEncodeResult {
   const validation = validateGhostRun(run);
   if (!validation.ok) {
-    throw new TypeError(`无法编码幽灵链接：${validation.message}`);
+    return {
+      ok: false,
+      code: 'invalid-run',
+      message: `无法编码幽灵链接：${validation.message}`,
+    };
   }
 
   const code = encodeJson(wireFromRun(validation.run));
   if (code.length > GHOST_LINK_MAX_CODE_LENGTH) {
-    throw new TypeError(
-      `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
-    );
+    return {
+      ok: false,
+      code: 'too-long',
+      message: `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
+    };
   }
-  return code;
+  return { ok: true, code };
+}
+
+/**
+ * Encode one ghost run into a shareable base64url code.
+ *
+ * The throwing wrapper around {@link tryEncodeGhostLink}: a malformed
+ * recording or a code past {@link GHOST_LINK_MAX_CODE_LENGTH} throws
+ * `TypeError`. New UI code should prefer the result-shaped helper so a long or
+ * invalid recording can degrade instead of crashing the result page.
+ */
+export function encodeGhostLink(run: GhostRun): string {
+  const encoded = tryEncodeGhostLink(run);
+  if (!encoded.ok) {
+    throw new TypeError(encoded.message);
+  }
+  return encoded.code;
 }
 
 /**
@@ -337,17 +414,33 @@ function requireDocument(candidate?: Document): Document {
  * `document.baseURI`) and appends the canonical
  * `#/games/zhen-sha?ghost=<code>` hash. The current query and hash are dropped
  * so a copied link never carries a game's transient `?debug=` state or its old
- * route. The payload is encoded immediately, so an invalid run fails fast at
- * the call site instead of producing a link the route would reject.
+ * route.
+ *
+ * The payload is encoded immediately and the outcome is discriminated: an
+ * invalid run reports `invalid-run` and a code past the ceiling reports
+ * `too-long`, each with a stable message. A settlement page can therefore keep
+ * rendering with a visible notice instead of catching an unclassified
+ * `TypeError`. The options' `baseUrl`/document must still be usable, since a
+ * broken page URL is a caller programming error rather than a recording
+ * problem.
  */
 export function ghostSettlementUrl(
   run: GhostRun,
   options: GhostSettlementUrlOptions = {},
-): string {
+): GhostSettlementUrlResult {
+  const encoded = tryEncodeGhostLink(run);
+  if (!encoded.ok) {
+    return encoded;
+  }
+
   const base = new URL(
     options.baseUrl ?? requireDocument(options.document).baseURI,
   );
   base.search = '';
   base.hash = '';
-  return `${base.href}${ghostHref(encodeGhostLink(run))}`;
+  return {
+    ok: true,
+    url: `${base.href}${ghostHref(encoded.code)}`,
+    code: encoded.code,
+  };
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>幽灵链接失败态：Before / After 证据</title>
+  </head>
+  <body>
+    <!--
+      This page mounts the production `createGhostLinkAction` action with an
+      invalid run. A legal recording no longer reaches the failure state, so the
+      page supplies the same `.zhen-sha-overlay-actions` group the settlement
+      view uses and appends the action directly. Both the Before and After trees
+      load this exact file; only their product code differs.
+    -->
+    <main class="view view--game">
+      <section class="zhen-sha-game" data-status="won" data-testid="evidence-game">
+        <div class="zhen-sha-stage">
+          <div class="zhen-sha-overlay" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
+            <div class="zhen-sha-overlay-card zhen-sha-settlement">
+              <p class="panel-kicker">RESULT</p>
+              <h2 id="evidence-title">对决结束</h2>
+              <p class="zhen-sha-row"><span>本局</span><strong>录制无法分享</strong></p>
+              <div class="zhen-sha-overlay-actions" data-testid="evidence-actions">
+                <button class="button button--primary" type="button">再来一局</button>
+                <button class="button button--ghost" type="button">保存战绩符</button>
+                <a class="button button--ghost" href="#/">返回大厅</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./harness.ts"></script>
+  </body>
+</html>

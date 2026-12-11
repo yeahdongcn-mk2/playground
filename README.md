@@ -302,7 +302,7 @@ npm run demo
 
 镇煞打完一局后可以把这局录成「幽灵」发给朋友：结算页的「复制幽灵链接」把本局的开局节奏、每个动作的绝对固定 tick 与结果编码成 `#/games/zhen-sha?ghost=<code>`。朋友打开后，页面在自己的这一局旁边用第二个引擎并行回放你的影子；`?ghost=` 与每日一局的 `?daily=`、挑战链接的 `?challenge=` 正交，可以同时出现，幽灵不会替换本地的 seed / 难度配置；回放双方共用录制局的开局节奏（`firstTelegraphTicks`）。同一每日种子下打完的一局同样可以这样录制：幽灵自带录制局的开局节奏，朋友的第一下与你同谱面对齐。
 
-`?ghost=` 链接只属于镇煞，且只在桌面 / 手机浏览器内本地回放，不读账号；回放与普通一局一样在结算时写本机战绩，全程零 fetch / XHR / WebSocket。观战时画布上多一柄半透明金棍与剪影，`data-testid="ghost-row"` 与 `data-testid="ghost-status"` 实时给出不依赖颜色的文案：落后时显示「幽灵领先，你在追」，反超后显示「你已反超幽灵」并且幽灵消失，比分持平时显示「与幽灵并驾齐驱」，幽灵完赛或本地结束后显示「幽灵已完赛」「本局已结束」。结算时 `ghost-compare` 显示具体差值，例如「你比他快 0.5 秒」「慢 0.5 秒」「他先倒下」或「并列」；录制模式的结算仍保留「复制幽灵链接」，回放模式只比较、不提供复制，分享动作与挑战按钮、保存战绩符并排在结算动作组里。
+`?ghost=` 链接只属于镇煞，且只在桌面 / 手机浏览器内本地回放，不读账号；回放与普通一局一样在结算时写本机战绩，全程零 fetch / XHR / WebSocket。观战时画布上多一柄半透明金棍与剪影，`data-testid="ghost-row"` 与 `data-testid="ghost-status"` 实时给出不依赖颜色的文案：落后时显示「幽灵领先，你在追」，反超后显示「你已反超幽灵」并且幽灵消失，比分持平时显示「与幽灵并驾齐驱」，幽灵完赛或本地结束后显示「幽灵已完赛」「本局已结束」。结算时 `ghost-compare` 显示具体差值，例如「你比他快 0.5 秒」「慢 0.5 秒」「他先倒下」或「并列」；录制模式的结算仍保留「复制幽灵链接」，回放模式只比较、不提供复制，分享动作与挑战按钮、保存战绩符并排在结算动作组里。仍在录制上限内的长局同样能生成链接；万一编码失败，结算页会隐藏复制按钮并显示稳定的「本局录制无效，无法生成链接」或「本局录制过长，无法生成链接」，结算与保存战绩符照常可用。
 
 空 code、损坏 code 与跨游戏 code 都不会阻止开局：页面用 `ghost-notice` 说明原因（例如「链接里没有幽灵记录」「幽灵记录已损坏」「这款游戏不支持幽灵同场」），本地按普通 / 每日 / 挑战开局照常进行，幽灵不参与回放，主游戏与结算不受影响。桌面 Chromium 的录制 → 复制 → 新上下文回放 → 差值闭环由 `tests/e2e/zhen-sha-ghost.spec.ts` 覆盖，并在同一份用例里断言全程零 fetch / XHR / WebSocket 且无 console error；契约、路由三态、回放会话、对比文案与分享动作见 [docs/framework.md](docs/framework.md) 的「幽灵同场」小节。
 
@@ -517,11 +517,11 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 5401 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 67.60 KB (20.25 KB gzip)
-# All JS chunks: 438.22 KB gzip (2D game budget 480 KB)
+# Entry JS: 67.70 KB (20.29 KB gzip)
+# All JS chunks: 438.37 KB gzip (2D game budget 480 KB)
 # CSS: 23.31 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-r7CfF227.js 13.52 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-CgTqAYyQ.js 13.62 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）

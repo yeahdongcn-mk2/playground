@@ -2,16 +2,19 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GHOST_ACTIONS,
+  GHOST_MAX_ELAPSED_MS,
   GHOST_MAX_INPUTS,
+  GHOST_MAX_TICK,
   GHOST_VALIDATION_ERROR_CODES,
   validateGhostRun,
   type GhostAction,
   type GhostRun,
 } from '../../src/share/ghost-contract';
 import {
+  GHOST_LINK_ENCODE_ERROR_CODES,
   GHOST_LINK_ERROR_CODES,
   GHOST_LINK_GAME_ID,
   GHOST_LINK_MAX_CODE_LENGTH,
@@ -20,6 +23,7 @@ import {
   encodeGhostLink,
   ghostHref,
   ghostSettlementUrl,
+  tryEncodeGhostLink,
 } from '../../src/share/ghost-link';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -30,11 +34,20 @@ const GHOST_LINK_SOURCE = readFileSync(
   'utf8',
 );
 
+afterEach(() => {
+  // The too-long tests stub `TextEncoder.prototype.encode`; restore it even
+  // when a test fails before its own `finally` can run.
+  vi.restoreAllMocks();
+});
+
 const ACTION_INDEX: Readonly<Record<GhostAction, number>> = {
   block: 0,
   charge: 1,
   strike: 2,
 };
+
+const BASE_URL =
+  'https://arcade.test/playground/index.html?debug=1#/games/zhen-sha';
 
 const WON_RUN: GhostRun = {
   version: GHOST_LINK_VERSION,
@@ -93,16 +106,25 @@ const HUNDRED_INPUT_RUN: GhostRun = {
   result: { status: 'won', elapsedMs: 13_700, perfects: 33 },
 };
 
-/** A recording at the contract's input ceiling, far past the code ceiling. */
-const OVERSIZED_RUN: GhostRun = {
+/**
+ * The contract's maximum-size legal recording: every input/tick/seed/perfect
+ * limit at its maximum and `elapsedMs` at the integral top of its range. A
+ * fractional legal `elapsedMs` only adds a few encoded characters, so this
+ * fixture is within a handful of characters of the true worst case.
+ */
+const WORST_CASE_RUN: GhostRun = {
   version: GHOST_LINK_VERSION,
-  seed: 1,
-  firstTelegraphTicks: 180,
-  inputs: Array.from({ length: GHOST_MAX_INPUTS }, (_, index) => ({
+  seed: Number.MIN_SAFE_INTEGER,
+  firstTelegraphTicks: GHOST_MAX_TICK,
+  inputs: Array.from({ length: GHOST_MAX_INPUTS }, () => ({
     action: 'block' as const,
-    tick: index,
+    tick: GHOST_MAX_TICK,
   })),
-  result: { status: 'lost', elapsedMs: 1_000, perfects: 0 },
+  result: {
+    status: 'lost',
+    elapsedMs: GHOST_MAX_ELAPSED_MS,
+    perfects: GHOST_MAX_INPUTS,
+  },
 };
 
 function codeOfText(text: string): string {
@@ -111,6 +133,19 @@ function codeOfText(text: string): string {
 
 function codeOfBytes(bytes: readonly number[]): string {
   return Buffer.from(Uint8Array.from(bytes)).toString('base64url');
+}
+
+/**
+ * Encoded bytes whose base64url code is two characters past the ceiling.
+ *
+ * A legal run cannot reach the ceiling, so the too-long tests stub
+ * `TextEncoder.prototype.encode` with these bytes to exercise the capacity
+ * branch. base64url is four characters per three bytes, so one byte past
+ * three quarters of the ceiling encodes to the smallest overflow past it.
+ */
+function oversizedEncodedBytes(): Uint8Array<ArrayBuffer> {
+  const length = Math.floor((GHOST_LINK_MAX_CODE_LENGTH * 3) / 4) + 1;
+  return new Uint8Array(new ArrayBuffer(length));
 }
 
 /** The canonical wire object; error cases start from a copy of this. */
@@ -146,7 +181,9 @@ describe('ghost link constants', () => {
   it('pins the version, game and code ceiling', () => {
     expect(GHOST_LINK_VERSION).toBe(1);
     expect(GHOST_LINK_GAME_ID).toBe('zhen-sha');
-    expect(GHOST_LINK_MAX_CODE_LENGTH).toBe(8192);
+    expect(GHOST_LINK_MAX_CODE_LENGTH).toBe(32768);
+    // The ceiling is a decoding defence, not a recording limit: every run the
+    // contract accepts must encode below it (asserted in the worst-case test).
   });
 
   it('lists the transport and contract rejection codes', () => {
@@ -244,6 +281,37 @@ describe('ghost link round trip', () => {
     const code = encodeGhostLink(HUNDRED_INPUT_RUN);
     expect(code.length).toBeLessThanOrEqual(GHOST_LINK_MAX_CODE_LENGTH);
     expect(decodeGhostLink(code).ok).toBe(true);
+  });
+
+  it('encodes, round-trips and links the maximum-size legal recording under the ceiling', () => {
+    expect(validateGhostRun(WORST_CASE_RUN).ok).toBe(true);
+
+    const code = encodeGhostLink(WORST_CASE_RUN);
+    // The old 8192 ceiling rejected this legal run; the raised ceiling covers
+    // it with headroom while staying finite.
+    expect(code.length).toBeGreaterThan(8192);
+    expect(code.length).toBeLessThanOrEqual(GHOST_LINK_MAX_CODE_LENGTH);
+
+    const decoded = decodeGhostLink(code);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(decoded.run).toEqual(WORST_CASE_RUN);
+
+    // The same legal run must also build a settlement URL whose long code
+    // concatenates and decodes back, not just pass the encoder directly.
+    const settlement = ghostSettlementUrl(WORST_CASE_RUN, { baseUrl: BASE_URL });
+    expect(settlement.ok).toBe(true);
+    if (!settlement.ok) {
+      throw new Error(settlement.message);
+    }
+    expect(settlement.code).toBe(code);
+    const hash = new URL(settlement.url).hash;
+    const carried =
+      new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('ghost') ?? '';
+    expect(carried).toBe(code);
+    expect(decodeGhostLink(carried)).toEqual({ ok: true, run: WORST_CASE_RUN });
   });
 
   it('drops unknown wire fields instead of replaying them', () => {
@@ -435,6 +503,88 @@ describe('ghost link decode errors', () => {
   });
 });
 
+describe('tryEncodeGhostLink', () => {
+  it('returns the same deterministic code as encodeGhostLink for a valid run', () => {
+    const encoded = tryEncodeGhostLink(WON_RUN);
+    expect(encoded).toEqual({ ok: true, code: encodeGhostLink(WON_RUN) });
+    expect(tryEncodeGhostLink(WON_RUN)).toEqual(encoded);
+    expect(encoded.ok ? decodeGhostLink(encoded.code).ok : false).toBe(true);
+  });
+
+  it('returns a stable invalid-run failure instead of throwing', () => {
+    const invalidRuns: readonly GhostRun[] = [
+      { ...WON_RUN, seed: 1.5 },
+      {
+        ...WON_RUN,
+        inputs: [
+          { action: 'block', tick: 200 },
+          { action: 'block', tick: 100 },
+        ],
+      },
+      { ...WON_RUN, version: 2 } as unknown as GhostRun,
+    ];
+
+    for (const run of invalidRuns) {
+      expect(() => tryEncodeGhostLink(run)).not.toThrow();
+      const encoded = tryEncodeGhostLink(run);
+      expect(encoded).toMatchObject({ ok: false, code: 'invalid-run' });
+      expect(encoded.ok ? '' : encoded.message).toContain('无法编码幽灵链接');
+    }
+
+    expect(tryEncodeGhostLink({ ...WON_RUN, seed: 1.5 } as GhostRun)).toEqual({
+      ok: false,
+      code: 'invalid-run',
+      message: '无法编码幽灵链接：幽灵记录的 seed 必须是安全整数',
+    });
+  });
+
+  it('lists the stable encoding rejection codes', () => {
+    expect(GHOST_LINK_ENCODE_ERROR_CODES).toEqual([
+      'invalid-run',
+      'too-long',
+    ]);
+  });
+
+  it('accepts a code that is exactly at the ceiling', () => {
+    // Exactly 32768 base64url characters from 24576 zero bytes; the capacity
+    // check must accept the ceiling itself, not just reject past it.
+    const atCeiling = new Uint8Array(
+      new ArrayBuffer((GHOST_LINK_MAX_CODE_LENGTH / 4) * 3),
+    );
+    const encodeSpy = vi
+      .spyOn(TextEncoder.prototype, 'encode')
+      .mockReturnValue(atCeiling);
+    try {
+      const encoded = tryEncodeGhostLink(WON_RUN);
+      expect(encoded.ok).toBe(true);
+      if (encoded.ok) {
+        expect(encoded.code).toHaveLength(GHOST_LINK_MAX_CODE_LENGTH);
+      }
+    } finally {
+      encodeSpy.mockRestore();
+    }
+  });
+
+  it('reports a stable too-long failure for a validated run past the ceiling', () => {
+    // No legal run reaches the ceiling, so force the encoded bytes past it;
+    // the capacity branch is the only thing that can turn this into too-long.
+    const encodeSpy = vi
+      .spyOn(TextEncoder.prototype, 'encode')
+      .mockReturnValue(oversizedEncodedBytes());
+    try {
+      const expected = {
+        ok: false as const,
+        code: 'too-long' as const,
+        message: `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
+      };
+      expect(tryEncodeGhostLink(WON_RUN)).toEqual(expected);
+      expect(() => encodeGhostLink(WON_RUN)).toThrow(expected.message);
+    } finally {
+      encodeSpy.mockRestore();
+    }
+  });
+});
+
 describe('encodeGhostLink', () => {
   it('throws TypeError for an invalid run', () => {
     expect(() =>
@@ -453,29 +603,24 @@ describe('encodeGhostLink', () => {
       encodeGhostLink({ ...WON_RUN, version: 2 } as unknown as GhostRun),
     ).toThrow(TypeError);
   });
-
-  it('throws TypeError when the encoded code exceeds the ceiling', () => {
-    expect(() => encodeGhostLink(OVERSIZED_RUN)).toThrow(TypeError);
-    expect(() => encodeGhostLink(OVERSIZED_RUN)).toThrow(
-      new RegExp(String(GHOST_LINK_MAX_CODE_LENGTH)),
-    );
-  });
 });
 
 describe('ghostSettlementUrl', () => {
-  const BASE_URL =
-    'https://arcade.test/playground/index.html?debug=1#/games/zhen-sha';
-
   it('keeps the /playground/ page path and drops query and hash', () => {
     const code = encodeGhostLink(WON_RUN);
-    const url = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
+    const settlement = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
+    expect(settlement.ok).toBe(true);
+    if (!settlement.ok) {
+      throw new Error(settlement.message);
+    }
 
-    expect(url).toBe(
+    expect(settlement.url).toBe(
       `https://arcade.test/playground/index.html${ghostHref(code)}`,
     );
-    expect(url).not.toContain('debug=1');
-    expect(new URL(url).hash).toBe(ghostHref(code));
-    expect(new URL(url).pathname).toBe('/playground/index.html');
+    expect(settlement.code).toBe(code);
+    expect(settlement.url).not.toContain('debug=1');
+    expect(new URL(settlement.url).hash).toBe(ghostHref(code));
+    expect(new URL(settlement.url).pathname).toBe('/playground/index.html');
   });
 
   it('derives the page path from document.baseURI', () => {
@@ -485,9 +630,13 @@ describe('ghostSettlementUrl', () => {
       '/playground/index.html?debug=1#/games/zhen-sha',
     );
     const code = encodeGhostLink(WON_RUN);
-    const url = ghostSettlementUrl(WON_RUN, { document });
+    const settlement = ghostSettlementUrl(WON_RUN, { document });
+    expect(settlement.ok).toBe(true);
+    if (!settlement.ok) {
+      throw new Error(settlement.message);
+    }
 
-    expect(url).toBe(
+    expect(settlement.url).toBe(
       `${window.location.origin}/playground/index.html${ghostHref(code)}`,
     );
   });
@@ -495,7 +644,39 @@ describe('ghostSettlementUrl', () => {
   it('is deterministic for the same run', () => {
     const first = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
     const second = ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL });
-    expect(second).toBe(first);
+    expect(second).toEqual(first);
+  });
+
+  it('propagates a too-long encode failure unchanged', () => {
+    const encodeSpy = vi
+      .spyOn(TextEncoder.prototype, 'encode')
+      .mockReturnValue(oversizedEncodedBytes());
+    try {
+      expect(ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL })).toEqual({
+        ok: false,
+        code: 'too-long',
+        message: `无法编码幽灵链接：编码后超过 ${GHOST_LINK_MAX_CODE_LENGTH} 个字符`,
+      });
+    } finally {
+      encodeSpy.mockRestore();
+    }
+  });
+
+  it('returns a stable invalid-run failure instead of throwing', () => {
+    expect(() =>
+      ghostSettlementUrl({ ...WON_RUN, seed: 1.5 } as GhostRun, {
+        baseUrl: BASE_URL,
+      }),
+    ).not.toThrow();
+    expect(
+      ghostSettlementUrl({ ...WON_RUN, seed: 1.5 } as GhostRun, {
+        baseUrl: BASE_URL,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'invalid-run',
+      message: '无法编码幽灵链接：幽灵记录的 seed 必须是安全整数',
+    });
   });
 });
 
