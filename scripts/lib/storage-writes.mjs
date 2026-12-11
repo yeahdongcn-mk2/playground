@@ -18,8 +18,11 @@ export const PLAYGROUND_KEY_PREFIX = 'playground:v1:';
  * Whether one recorded `Storage` write touched a `playground:v1:` key.
  *
  * `clear()` removes every key, including the seeded `playground:v1:` state, so
- * its `null` key counts as a matching write instead of being skipped. Set /
- * remove writes are matched by key prefix.
+ * its `null` key counts as a matching write instead of being skipped. The probe
+ * records no Storage area, so any `clear()` (for example
+ * `sessionStorage.clear()`) is conservatively reported too; the read-only
+ * capture must not clear storage at all. Set / remove writes are matched by key
+ * prefix.
  *
  * @param {{ op: string, key: string | null }} write
  * @returns {boolean}

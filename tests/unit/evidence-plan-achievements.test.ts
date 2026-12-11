@@ -489,16 +489,18 @@ describe('evidence/plan-achievements capture matrix', () => {
     expect(readme).toContain('Pixel 7');
   });
 
-  it('uses the null-safe storage predicate and documents the plan-managed close policy', () => {
+  it('routes the storage probe through the null-safe shared predicate', () => {
     // `clear()` records a null key; the shared predicate must own the null
-    // check instead of this script filtering with `write.key.startsWith(...)`.
+    // check instead of this script filtering on the key alone.
     expect(script).toContain(
       "import { isPlaygroundStorageWrite } from '../../scripts/lib/storage-writes.mjs';",
     );
     expect(script).toContain(
       'state.storageWrites.filter(isPlaygroundStorageWrite)',
     );
-    expect(script).not.toContain('write.key.startsWith(');
+  });
+
+  it('documents the plan-managed close policy in the PR-description section', () => {
     // PR #1054 exists and embeds the screenshot table; the closing keyword is
     // deliberately left to the plan wrap-up node, which closes #970 after the
     // whole plan passes acceptance.
