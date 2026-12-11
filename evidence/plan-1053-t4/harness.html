@@ -11,11 +11,12 @@
       /*
        * Evidence harness for #1053 t4.
        *
-       * The `?ghost=` route wiring is a separate subtask (t5), so this page
-       * stands in for it: it builds the real App shell (without starting the
-       * router) and mounts the production `mountZhenSha` view with a real
-       * GhostRun. The Before tree ignores `start.ghost`, so the same page and
-       * the same run show the actual pre-change behaviour.
+       * The `?ghost=` route wiring already landed in main (t5), but the
+       * captures need deterministic fixed-tick driving, so this page skips the
+       * router: it builds the real App shell (without starting the router) and
+       * mounts the production `mountZhenSha` view with a real GhostRun. The
+       * Before tree ignores `start.ghost`, so the same page and the same run
+       * show the actual pre-change behaviour.
        *
        * Add `?debug=1` to the URL: the view then installs its read-only debug
        * seam and stops the wall-clock loop, letting the capture script drive

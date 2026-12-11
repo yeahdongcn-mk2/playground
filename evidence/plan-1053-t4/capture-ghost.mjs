@@ -34,7 +34,6 @@ import {
   existsSync,
   mkdirSync,
   renameSync,
-  rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,8 +55,8 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const BEFORE_ROOT = join(REPO_ROOT, '.plan', 'plan-1053-t4-before');
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
-/** `origin/main` at ticket start: the pre-t4 product sources. */
-const BEFORE_COMMIT = 'a8986d5e655649961e290e0fbe4beae8a82d4cf7';
+/** `origin/main` at the t4 rebase base: the pre-t4 view without the ghost UI. */
+const BEFORE_COMMIT = 'd9efbcffc4d91ba9e6b487b6625b9a71d300916b';
 
 const PHASES = ['before', 'after'];
 const VIEWPORTS = [
@@ -258,7 +257,8 @@ async function assertSettlement(page, phase) {
 async function capture(page, name) {
   const path = join(REPO_ROOT, EVIDENCE_DIR, `plan-1053-t4-${name}`);
   const temporary = `${path}.tmp.png`;
-  rmSync(path, { force: true });
+  // Screenshot into a temporary file first: a throw must leave the committed
+  // PNG untouched, and the rename only replaces it after a successful capture.
   await page.screenshot({ path: temporary, fullPage: false });
   renameSync(temporary, path);
   console.log(`wrote ${path}`);

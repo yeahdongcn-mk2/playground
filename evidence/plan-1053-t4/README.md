@@ -1,11 +1,11 @@
 # #1053 t4 幽灵同场视图证据
 
-- **Before**：`a8986d5e655649961e290e0fbe4beae8a82d4cf7`（t4 改动前的 `origin/main`）
-- **After**：`32608333`（本分支的 t4 评审修复提交；重采时的工作树即该产品提交）
+- **Before**：`d9efbcffc4d91ba9e6b487b6625b9a71d300916b`（本分支 rebase 到的 `origin/main`，t4 视图改动前）
+- **After**：`2e9f117f75041e244c4eae7f5d5350b14558779d`（本 PR 的产品提交）
 - 两棵树的 `src/` 直接由上述 commit 构建，同一份 harness、同一条幽灵战绩、同样的
-  固定 tick 输入；差异只来自产品代码。本目录的 8 张 PNG 已用最终 After 提交重跑
-  `capture-ghost.mjs` 覆盖，断言（After 幽灵 HUD / 结算对比 / replay 无复制动作，
-  Before 无幽灵 UI）在覆盖前全部通过。
+  固定 tick 输入；Before 的视图忽略 `start.ghost`，差异只来自 t4 的产品代码。本目录
+  的 8 张 PNG 已用最终 After 产品树重跑 `capture-ghost.mjs` 覆盖，断言（After 幽灵
+  HUD / 结算对比 / replay 无复制动作，Before 无幽灵 UI）在覆盖前全部通过。
 
 ## 场景
 
@@ -25,10 +25,11 @@
 
 ## 为什么用 harness
 
-`?ghost=` 的路由接线属于 t5，本分支不包含；因此 `harness.html` 只替代“路由把
-GhostRun 交给游戏”这一步：它构造真实 `App` 外壳（不启动路由），再用真实的
-`mountZhenSha` 与真实的 `GhostRun` 挂载游戏。Before 树上的 `mountZhenSha` 会忽略
-`start.ghost`，所以 Before 截图是改动前的真实行为，不是手绘 mockup。
+`?ghost=` 的路由接线已由 t5 合入 `main`，但截图需要确定性的固定 tick 驱动，因此
+`harness.html` 不启动路由，只构造真实 `App` 外壳后直接用真实的 `mountZhenSha` 与
+真实的 `GhostRun` 挂载游戏；它替代的只是「路由把 run 交给游戏」这一步。Before 树上
+的 `mountZhenSha` 会忽略 `start.ghost`，所以 Before 截图是改动前的真实行为，不是
+手绘 mockup。
 
 截图里的游戏是生产构建（`vite build`）产物；`?debug=1` 只用来按固定 tick 驱动，
 不改变结算、录制或绘制路径。
@@ -37,12 +38,13 @@ GhostRun 交给游戏”这一步：它构造真实 `App` 外壳（不启动路�
 
 ```bash
 mkdir -p .plan/plan-1053-t4-before
-git archive a8986d5e | tar -x -C .plan/plan-1053-t4-before
+git archive d9efbcff | tar -x -C .plan/plan-1053-t4-before
 npm run screenshots:container -- evidence/plan-1053-t4/capture-ghost.mjs
 ```
 
 脚本会断言 After 的幽灵 HUD、结算文案和 replay 模式不出现复制动作，Before
-没有幽灵 UI；断言通过后才把 PNG 覆盖到本目录，失败不会替换已提交的截图。
+没有幽灵 UI；每张图先截到临时文件，断言通过后才覆盖本目录的 PNG，失败不会替换
+已提交的截图。
 
 ## 文件
 
