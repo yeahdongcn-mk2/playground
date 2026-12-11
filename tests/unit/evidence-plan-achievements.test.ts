@@ -489,6 +489,25 @@ describe('evidence/plan-achievements capture matrix', () => {
     expect(readme).toContain('Pixel 7');
   });
 
+  it('uses the null-safe storage predicate and documents the plan-managed close policy', () => {
+    // `clear()` records a null key; the shared predicate must own the null
+    // check instead of this script filtering with `write.key.startsWith(...)`.
+    expect(script).toContain(
+      "import { isPlaygroundStorageWrite } from '../../scripts/lib/storage-writes.mjs';",
+    );
+    expect(script).toContain(
+      'state.storageWrites.filter(isPlaygroundStorageWrite)',
+    );
+    expect(script).not.toContain('write.key.startsWith(');
+    // PR #1054 exists and embeds the screenshot table; the closing keyword is
+    // deliberately left to the plan wrap-up node, which closes #970 after the
+    // whole plan passes acceptance.
+    expect(readme).toContain('PR（#1054）');
+    expect(readme).toContain('不使用 `Closes #970`');
+    expect(readme).toContain('关单由计划收口节点');
+    expect(readme).not.toContain('不创建 PR');
+  });
+
   it('records the complete 3 scenes x 2 viewports x 2 phases matrix with real bytes', () => {
     const expectedFiles = PHASES.flatMap((phase) =>
       SCENES.flatMap((scene) =>
