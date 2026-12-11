@@ -18,6 +18,16 @@
  * bad entry is skipped while the rest of the ledger stays readable. Every
  * public method stays silent when storage is missing, full or throwing.
  *
+ * Two independent retention rules bound what the key holds: at most
+ * {@link GHOST_LEDGER_LIMIT} entries, and at most
+ * {@link GHOST_LEDGER_MAX_BYTES} UTF-8 bytes for the whole
+ * `{ version, entries }` payload. The byte budget keeps the ledger a small,
+ * fixed fraction of the save-file ceiling even when every retained run is
+ * close to the ghost contract's own size limit, so the rest of the save file
+ * (reports, daily records, achievements) still exports. The entry count alone
+ * cannot guarantee that, because a single legal 2048-input run serializes to
+ * roughly 74 KiB.
+ *
  * The only storage key this module reads or writes is
  * {@link GHOST_LEDGER_STORAGE_KEY}; the report history, daily records and
  * achievement progress keep their own keys and shapes untouched.
@@ -34,6 +44,18 @@ export const GHOST_LEDGER_VERSION = 1;
 
 /** Maximum number of runs kept; appending drops the oldest beyond this. */
 export const GHOST_LEDGER_LIMIT = 20;
+
+/**
+ * Maximum UTF-8 byte size of the whole `{ version, entries }` payload.
+ *
+ * {@link GHOST_LEDGER_LIMIT} alone cannot bound storage: the ghost contract
+ * accepts 2048 inputs per run, so 20 maximal runs would serialize to over
+ * 1 MiB and make the 512 KiB save file unexportable. Both `append` and `read`
+ * therefore drop the oldest entries until the serialized payload fits this
+ * budget, while always keeping at least the newest valid run even when that
+ * single run is larger than the budget.
+ */
+export const GHOST_LEDGER_MAX_BYTES = 32_768;
 
 /** The only game whose runs the ledger stores. */
 export const GHOST_LEDGER_GAME_ID = 'zhen-sha';
@@ -175,6 +197,43 @@ function sortNewestFirst(
   return [...entries].sort((left, right) => right.at - left.at);
 }
 
+/** Serialize a ledger exactly as it is written to storage. */
+function serializeLedger(entries: readonly GhostLedgerEntry[]): string {
+  const payload: StoredGhostLedger = {
+    version: GHOST_LEDGER_VERSION,
+    entries,
+  };
+  return JSON.stringify(payload);
+}
+
+/** UTF-8 byte length of a string, matching the bytes storage and export see. */
+function utf8ByteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/**
+ * Drop the oldest entries until the serialized payload fits
+ * {@link GHOST_LEDGER_MAX_BYTES}.
+ *
+ * `entries` must already be newest-first. The newest entry is never dropped:
+ * one individually valid run can be larger than the whole budget, and that
+ * single run is still better than an empty ledger. `pop` therefore only runs
+ * while at least two entries remain, so the ledger shrinks from the oldest
+ * end and keeps the payload's at-descending order.
+ */
+function trimToByteBudget(
+  entries: readonly GhostLedgerEntry[],
+): GhostLedgerEntry[] {
+  const retained = [...entries];
+  while (
+    retained.length > 1 &&
+    utf8ByteLength(serializeLedger(retained)) > GHOST_LEDGER_MAX_BYTES
+  ) {
+    retained.pop();
+  }
+  return retained;
+}
+
 /**
  * Local, versioned ghost ledger backed by one `StorageService` key.
  *
@@ -192,8 +251,9 @@ export class GhostLedger {
   }
 
   /**
-   * Append one finished run and keep only the newest
-   * {@link GHOST_LEDGER_LIMIT} entries.
+   * Append one finished run and apply both retention rules: keep only the
+   * newest {@link GHOST_LEDGER_LIMIT} entries, then drop the oldest until the
+   * serialized payload fits {@link GHOST_LEDGER_MAX_BYTES}.
    *
    * `at` is the caller-injected save time; the module never consults a global
    * clock. The run is validated with the shared ghost contract before it is
@@ -202,7 +262,9 @@ export class GhostLedger {
    * even when `at` differs, and its original save time is kept. Returns true
    * only when the run is one of the retained entries: a run whose injected
    * time is older than every entry of an already full ledger is rejected
-   * instead of rewriting the same list.
+   * instead of rewriting the same list. The just-appended run is the newest,
+   * so the byte budget can never evict it; it is kept even when it exceeds the
+   * budget on its own.
    */
   append(run: GhostRun, at: number): boolean {
     if (!isUsableTime(at)) {
@@ -226,10 +288,11 @@ export class GhostLedger {
       at,
       run: validation.run,
     };
-    const retained = sortNewestFirst([newest, ...entries]).slice(
+    const limited = sortNewestFirst([newest, ...entries]).slice(
       0,
       GHOST_LEDGER_LIMIT,
     );
+    const retained = trimToByteBudget(limited);
     if (!retained.includes(newest)) {
       return false;
     }
@@ -277,16 +340,24 @@ export class GhostLedger {
       this.clear();
       return [];
     }
-    return sortNewestFirst(decoded).slice(0, GHOST_LEDGER_LIMIT);
+    const limited = sortNewestFirst(decoded).slice(0, GHOST_LEDGER_LIMIT);
+    const retained = trimToByteBudget(limited);
+    // An oversized ledger written by an older/hand-edited client must not stay
+    // oversized: persist the trimmed payload so the next save export fits.
+    // `raw` is only rewritten when it is over budget and the retained payload
+    // differs, so an ordinary read never writes.
+    if (
+      utf8ByteLength(raw) > GHOST_LEDGER_MAX_BYTES &&
+      serializeLedger(retained) !== raw
+    ) {
+      this.write(retained);
+    }
+    return retained;
   }
 
   private write(entries: readonly GhostLedgerEntry[]): void {
-    const payload: StoredGhostLedger = {
-      version: GHOST_LEDGER_VERSION,
-      entries,
-    };
     try {
-      this.storage.set(GHOST_LEDGER_STORAGE_KEY, JSON.stringify(payload));
+      this.storage.set(GHOST_LEDGER_STORAGE_KEY, serializeLedger(entries));
     } catch {
       // A full or unavailable store silently skips the write.
     }
