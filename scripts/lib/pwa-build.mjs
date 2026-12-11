@@ -11,15 +11,19 @@
  *
  * Contract:
  *
- * - `collectPrecacheEntries(distDir)` scans only `/index.html`, `/favicon.svg`,
- *   `/manifest.webmanifest`, `/assets/**`, `/games/**` and `/icons/**`, skips
- *   generated `sw.js` / `pwa-build.json`, every `*.map` and every dotfile, and
- *   returns the surviving files sorted by URL with their content hash and byte
- *   size. Duplicate URLs collapse to the first entry.
+ * - `collectPrecacheEntries(distDir, { basePath })` scans only `/index.html`,
+ *   `/favicon.svg`, `/manifest.webmanifest`, `/assets/**`, `/games/**` and
+ *   `/icons/**`, skips generated `sw.js` / `pwa-build.json`, every `*.map` and
+ *   every dotfile, and returns the surviving files sorted by URL with their
+ *   content hash and byte size. Each URL is prefixed with the deployment base
+ *   (`/` by default, `/playground/` for the GitHub Pages project site), so the
+ *   manifest and the service worker agree with the published path. Duplicate
+ *   URLs collapse to the first entry.
  * - `computeCacheName(entries)` hashes the canonical manifest built from each
- *   entry's dist-relative URL and content sha256. Absolute paths and mtimes are
+ *   entry's URL and content sha256. Absolute filesystem paths and mtimes are
  *   never part of the input, so relocating the checkout or touching a file
- *   cannot rename the cache.
+ *   cannot rename the cache; the deployment base is part of the URL, so the
+ *   same files published under a different base get their own cache.
  * - `renderPwaBuildInfo({ cacheName, precache })` returns the byte-stable
  *   `{ version: 1, cacheName, precache, fileCount }` JSON payload. The payload
  *   has no timestamp and a fixed key order.
@@ -28,6 +32,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { resolvePagesBasePath } from './pages-deploy.mjs';
 
 /** Cache name prefix fixed by the offline build contract. */
 export const CACHE_NAME_PREFIX = 'playground-arcade-';
@@ -159,14 +164,22 @@ export function normalizePrecacheEntries(entries) {
  * still surfaces the filesystem error because no build output means there is
  * nothing to inspect.
  *
+ * `basePath` is normalized by the Pages deployment contract, so `/playground`
+ * and `/playground/` produce the same URLs and an absolute URL or a `..`
+ * segment is rejected before any file is read. Every returned URL stays inside
+ * the base and is prefixed with it, matching the location the published site
+ * serves the file from.
+ *
  * @param {string} distDir absolute or relative path to the built dist directory
+ * @param {{ basePath?: string }} [options]
  * @returns {Array<{ url: string, sha256: string, bytes: number }>}
  */
-export function collectPrecacheEntries(distDir) {
+export function collectPrecacheEntries(distDir, options = {}) {
+  const basePath = resolvePagesBasePath({ PAGES_BASE_PATH: options.basePath ?? '/' });
   const entries = listPrecachePaths(distDir).map((relativePath) => {
     const contents = readFileSync(join(distDir, ...relativePath.split('/')));
     return {
-      url: `/${relativePath}`,
+      url: `${basePath}${relativePath}`,
       sha256: sha256Hex(contents),
       bytes: contents.byteLength,
     };

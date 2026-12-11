@@ -82,13 +82,13 @@ describe('shouldRegisterPwa', () => {
 });
 
 describe('registerPwa', () => {
-  it('registers /sw.js exactly once in a production secure context', async () => {
+  it('registers ./sw.js exactly once in a production secure context', async () => {
     const register = stubBrowser();
 
     await registerPwa();
 
     expect(register).toHaveBeenCalledTimes(1);
-    expect(register).toHaveBeenCalledWith('/sw.js');
+    expect(register).toHaveBeenCalledWith('./sw.js');
   });
 
   it('resolves without throwing when registration rejects', async () => {

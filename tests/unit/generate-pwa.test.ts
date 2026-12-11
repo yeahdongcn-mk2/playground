@@ -18,6 +18,7 @@ const CLI = join(ROOT, 'scripts', 'generate-pwa.mjs');
 const SHIPPED_TEMPLATE = join(ROOT, 'scripts', 'pwa', 'sw-template.js');
 const CACHE_NAME_PLACEHOLDER = '__PWA_CACHE_NAME__';
 const PRECACHE_PLACEHOLDER = '__PWA_PRECACHE__';
+const SHELL_URL_PLACEHOLDER = '__PWA_SHELL_URL__';
 
 /** Existing artifacts a failed run must leave byte-for-byte untouched. */
 const SENTINEL_SW = '/* sentinel service worker */\n';
@@ -28,6 +29,7 @@ const DEFAULT_TEMPLATE_FIXTURE = [
   `  cacheName: ${CACHE_NAME_PLACEHOLDER},`,
   `  precache: ${PRECACHE_PLACEHOLDER},`,
   '};',
+  `const shellUrl = ${SHELL_URL_PLACEHOLDER};`,
   '',
 ].join('\n');
 
@@ -72,8 +74,12 @@ function makeTemplate(contents: string = DEFAULT_TEMPLATE_FIXTURE): string {
   return template;
 }
 
-function runGenerator(args: string[], cwd: string = ROOT) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
+function runGenerator(
+  args: string[],
+  cwd: string = ROOT,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env });
 }
 
 interface BuildInfo {
@@ -222,6 +228,70 @@ describe('generate-pwa', () => {
     expect(secondBuildInfo.equals(firstBuildInfo)).toBe(true);
   });
 
+  it('prefixes the precache and shell URL with the Pages deployment base', () => {
+    const dist = makeDist(DIST_FILES);
+    const template = makeTemplate();
+
+    const { cacheName, fileCount } = expectBuildOk(
+      runGenerator(['--dist', dist, '--template', template], ROOT, {
+        ...process.env,
+        PAGES_BASE_PATH: '/playground/',
+      }),
+    );
+
+    const expected = EXPECTED_PRECACHE.map((url) => `/playground${url}`);
+    const buildInfo = readBuildInfo(dist);
+    expect(buildInfo.precache).toEqual(expected);
+    expect(fileCount).toBe(expected.length);
+    for (const url of buildInfo.precache) {
+      expect(url.startsWith('/playground/')).toBe(true);
+      const relative = url.slice('/playground/'.length);
+      expect(existsSync(join(dist, ...relative.split('/')))).toBe(true);
+    }
+    expect(buildInfo.precache).toEqual([...new Set(buildInfo.precache)].sort());
+
+    const swText = readServiceWorkerText(dist);
+    expect(swText).not.toContain('__PWA_');
+    expect(swText).toContain(JSON.stringify('/playground/index.html'));
+    expectServiceWorkerParses(dist);
+
+    const swBuild = readServiceWorkerBuild(swText);
+    expect(swBuild.cacheName).toBe(cacheName);
+    expect(swBuild.precache).toEqual(expected);
+  });
+
+  it('accepts --base as an explicit override for PAGES_BASE_PATH', () => {
+    const dist = makeDist(DIST_FILES);
+    const template = makeTemplate();
+
+    const { cacheName } = expectBuildOk(
+      runGenerator(['--dist', dist, '--template', template, '--base', '/playground/'], ROOT, {
+        ...process.env,
+        PAGES_BASE_PATH: '/',
+      }),
+    );
+
+    expect(readBuildInfo(dist).precache).toEqual(
+      EXPECTED_PRECACHE.map((url) => `/playground${url}`),
+    );
+    expect(readServiceWorkerBuild(readServiceWorkerText(dist)).cacheName).toBe(cacheName);
+  });
+
+  it('rejects an invalid deployment base without touching artifacts', () => {
+    const dist = makeDist(DIST_FILES);
+    const template = makeTemplate();
+
+    const result = runGenerator(
+      ['--dist', dist, '--template', template, '--base', 'https://example.com/'],
+      ROOT,
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(/base/i);
+    expect(existsSync(join(dist, 'sw.js'))).toBe(false);
+    expect(existsSync(join(dist, 'pwa-build.json'))).toBe(false);
+  });
+
   it('changes the cache name when one precached byte changes', () => {
     const dist = makeDist(DIST_FILES);
     const template = makeTemplate();
@@ -258,12 +328,17 @@ describe('generate-pwa', () => {
 
   it('fails without touching artifacts when the template is missing a placeholder', () => {
     const cacheNameMissing = makeTemplate(
-      ['self.pwaBuild = {', "  cacheName: 'not-a-placeholder',", `  precache: ${PRECACHE_PLACEHOLDER},`, '};', ''].join(
+      ['self.pwaBuild = {', "  cacheName: 'not-a-placeholder',", `  precache: ${PRECACHE_PLACEHOLDER},`, '};', `const shellUrl = ${SHELL_URL_PLACEHOLDER};`, ''].join(
         '\n',
       ),
     );
     const precacheMissing = makeTemplate(
-      ['self.pwaBuild = {', `  cacheName: ${CACHE_NAME_PLACEHOLDER},`, '  precache: [],', '};', ''].join(
+      ['self.pwaBuild = {', `  cacheName: ${CACHE_NAME_PLACEHOLDER},`, '  precache: [],', '};', `const shellUrl = ${SHELL_URL_PLACEHOLDER};`, ''].join(
+        '\n',
+      ),
+    );
+    const shellUrlMissing = makeTemplate(
+      ['self.pwaBuild = {', `  cacheName: ${CACHE_NAME_PLACEHOLDER},`, `  precache: ${PRECACHE_PLACEHOLDER},`, '};', ''].join(
         '\n',
       ),
     );
@@ -271,6 +346,7 @@ describe('generate-pwa', () => {
     for (const [template, missing] of [
       [cacheNameMissing, CACHE_NAME_PLACEHOLDER],
       [precacheMissing, PRECACHE_PLACEHOLDER],
+      [shellUrlMissing, SHELL_URL_PLACEHOLDER],
     ] as const) {
       const dist = makeDist([{ path: 'index.html', contents: '<!doctype html>\n' }]);
       expectFailure(dist, template, new RegExp(missing));
@@ -292,5 +368,6 @@ describe('generate-pwa', () => {
     const shippedTemplate = readFileSync(SHIPPED_TEMPLATE, 'utf8');
     expect(shippedTemplate).toContain(CACHE_NAME_PLACEHOLDER);
     expect(shippedTemplate).toContain(PRECACHE_PLACEHOLDER);
+    expect(shippedTemplate).toContain(SHELL_URL_PLACEHOLDER);
   });
 });

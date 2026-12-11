@@ -17,30 +17,35 @@
  * The same pass pins the installable shell:
  *
  * - `dist/manifest.webmanifest` is legal JSON with the name fields, fixed
- *   zh-CN / standalone / `#070b14` values and the 192, 512 and maskable 512
- *   PNG icons;
+ *   zh-CN / standalone / `#070b14` values, `start_url` and `scope` resolving to
+ *   the deployment base, and the 192, 512 and maskable 512 PNG icons resolving
+ *   inside that base;
  * - `dist/icons/icon-192.png`, `icon-512.png` and `icon-512-maskable.png` are
  *   PNGs whose signature and IHDR dimensions match their names;
  * - `dist/index.html` links the manifest and the apple touch icon and carries
  *   both apple-mobile-web-app meta tags;
- * - `src/app/pwa.ts`, read from the current working directory, registers
- *   `/sw.js`.
+ * - `src/app/pwa.ts`, read from the current working directory, registers a
+ *   relative service worker path that resolves to `<base>sw.js`.
  *
- * The checker only reads files: it never rewrites the build output. It is
- * wired into `npm run check:pwa` by the follow-up task, so the options stay
- * limited to `--dist` for fixture-driven tests.
+ * The deployment base defaults to `PAGES_BASE_PATH` (the GitHub Pages build
+ * passes `/playground/`) and falls back to `/`. The checker only reads files:
+ * it never rewrites the build output. It is wired into `npm run check:pwa` by
+ * the follow-up task, so the options stay limited to `--dist` and `--base` for
+ * fixture-driven tests.
  *
- * Usage: node scripts/check-pwa.mjs [--dist <dir>]
+ * Usage: node scripts/check-pwa.mjs [--dist <dir>] [--base <path>]
  *
  * Exit codes: 0 artifacts agree, 1 drift / missing artifact, 2 usage error.
  */
 
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { resolvePagesBasePath, PagesDeployError } from './lib/pages-deploy.mjs';
 import { collectPrecacheEntries, computeCacheName } from './lib/pwa-build.mjs';
 
 const DEFAULT_DIST = 'dist';
 const PLACEHOLDER_PATTERN = /__PWA_[A-Za-z0-9_]*/g;
+const RESOLUTION_ORIGIN = 'https://pages.invalid';
 
 /** Built shell files and the source file that owns the registration path. */
 const SHELL_MANIFEST_FILE = 'manifest.webmanifest';
@@ -53,18 +58,19 @@ const SHELL_MANIFEST_NAME_FIELDS = ['name', 'short_name', 'description'];
 /** Fixed install fields of the manifest and the values the shell ships. */
 const SHELL_MANIFEST_FIELDS = [
   ['lang', 'zh-CN'],
-  ['start_url', '/'],
-  ['scope', '/'],
   ['display', 'standalone'],
   ['background_color', '#070b14'],
   ['theme_color', '#070b14'],
 ];
 
+/** Manifest fields that must resolve to the deployment base itself. */
+const SHELL_MANIFEST_BASE_FIELDS = ['start_url', 'scope'];
+
 /** Icons the manifest must declare and `dist/icons/` must contain. */
 const SHELL_ICONS = [
-  { src: '/icons/icon-192.png', sizes: '192x192', purpose: 'any', size: 192 },
-  { src: '/icons/icon-512.png', sizes: '512x512', purpose: 'any', size: 512 },
-  { src: '/icons/icon-512-maskable.png', sizes: '512x512', purpose: 'maskable', size: 512 },
+  { src: 'icons/icon-192.png', sizes: '192x192', purpose: 'any', size: 192 },
+  { src: 'icons/icon-512.png', sizes: '512x512', purpose: 'any', size: 512 },
+  { src: 'icons/icon-512-maskable.png', sizes: '512x512', purpose: 'maskable', size: 512 },
 ];
 
 /** First eight bytes of every PNG file. */
@@ -96,7 +102,7 @@ const SERVICE_WORKER_REGISTER_PATTERN = /serviceWorker\s*\.\s*register\s*\(/g;
 /** The string literal that must immediately start the `register` argument. */
 const SERVICE_WORKER_PATH_PATTERN = /^\s*(['"])([^'"]*)\1/;
 
-const USAGE = `Usage: node scripts/check-pwa.mjs [--dist <dir>]
+const USAGE = `Usage: node scripts/check-pwa.mjs [--dist <dir>] [--base <path>]
 
 Verify that <dir>/pwa-build.json matches a fresh scan of <dir>, that
 <dir>/sw.js contains no unreplaced __PWA_ placeholders, and that the
@@ -104,8 +110,9 @@ installable shell (manifest, icons, index wiring and src/app/pwa.ts
 registration) is complete.
 
 Options:
-  --dist <dir>  built output directory to check (default: ./dist)
-  -h, --help    show this help
+  --dist <dir>   built output directory to check (default: ./dist)
+  --base <path>  deployment base path (default: PAGES_BASE_PATH or /)
+  -h, --help     show this help
 
 Exit codes: 0 artifacts agree, 1 drift / missing artifact, 2 usage error.`;
 
@@ -116,13 +123,32 @@ class UsageError extends Error {}
 class CheckError extends Error {}
 
 /**
- * Parse `--dist <dir>` / `--dist=<dir>` and `-h` / `--help`.
+ * Normalize one `--base` value through the Pages deployment contract, turning a
+ * contract rejection into a usage error.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function parseBase(value) {
+  try {
+    return resolvePagesBasePath({ PAGES_BASE_PATH: value });
+  } catch (error) {
+    throw new UsageError(`--base ${describeError(error)}`);
+  }
+}
+
+/**
+ * Parse `--dist <dir>` / `--dist=<dir>`, `--base <path>` / `--base=<path>` and
+ * `-h` / `--help`.
+ *
+ * `base` stays `null` when `--base` is absent so the checker can fall back to
+ * `PAGES_BASE_PATH` in `main`.
  *
  * @param {string[]} argv
- * @returns {{ help: boolean, dist: string }}
+ * @returns {{ help: boolean, dist: string, base: string | null }}
  */
 function parseArgs(argv) {
-  const options = { help: false, dist: DEFAULT_DIST };
+  const options = { help: false, dist: DEFAULT_DIST, base: null };
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -145,6 +171,23 @@ function parseArgs(argv) {
         throw new UsageError('--dist needs a directory path');
       }
       options.dist = value;
+      continue;
+    }
+    if (argument === '--base') {
+      const value = argv[index + 1];
+      if (value === undefined || value === '' || value.startsWith('-')) {
+        throw new UsageError('--base needs a deployment path');
+      }
+      options.base = parseBase(value);
+      index += 1;
+      continue;
+    }
+    if (argument.startsWith('--base=')) {
+      const value = argument.slice('--base='.length);
+      if (value === '' || value.startsWith('-')) {
+        throw new UsageError('--base needs a deployment path');
+      }
+      options.base = parseBase(value);
       continue;
     }
     throw new UsageError(`unknown option: ${argument}`);
@@ -192,6 +235,45 @@ function readBinary(path) {
 /** One-line description of an unknown thrown value. */
 function describeError(error) {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Resolve a URL reference (`./`, a relative path or an absolute path) against
+ * the deployment base.
+ *
+ * The base itself is normalized by the Pages deployment contract, so this only
+ * applies standard WHATWG resolution. Only the resolved pathname is returned:
+ * an absolute URL keeps its own pathname but contributes no origin, so a
+ * root-absolute reference outside the base is reported, while a cross-origin
+ * URL whose pathname matches the base is not distinguished from a same-origin
+ * one. The shared contract in scripts/lib/pages-deploy.mjs has the same
+ * limitation (follow-up #1072).
+ *
+ * @param {string} basePath
+ * @param {string} value
+ * @returns {string} the resolved pathname
+ */
+function resolveAgainstBase(basePath, value) {
+  return new URL(value, `${RESOLUTION_ORIGIN}${basePath}`).pathname;
+}
+
+/**
+ * Whether one resolved pathname stays inside the deployment base.
+ *
+ * The base itself, with or without its trailing slash, counts as inside.
+ *
+ * @param {string} basePath
+ * @param {string} pathname
+ * @returns {boolean}
+ */
+function isUnderBase(basePath, pathname) {
+  if (pathname === basePath) {
+    return true;
+  }
+  if (basePath !== '/' && pathname === basePath.slice(0, -1)) {
+    return true;
+  }
+  return pathname.startsWith(basePath);
 }
 
 /**
@@ -314,23 +396,36 @@ function checkServiceWorker(source, label) {
 /**
  * Whether one manifest icon entry satisfies an expected shell icon.
  *
- * `purpose` may be omitted because the web app manifest defaults it to
+ * The icon `src` is resolved against the deployment base, so the shipped
+ * relative `icons/icon-192.png` and an explicit `/playground/icons/icon-192.png`
+ * both match the same shell icon while a root-absolute icon falls outside the
+ * base. `purpose` may be omitted because the web app manifest defaults it to
  * `any`; a maskable icon must name the `maskable` token explicitly.
  *
  * @param {unknown} icon
  * @param {{ src: string, sizes: string, purpose: string }} spec
+ * @param {string} basePath
  * @returns {boolean}
  */
-function isShellIcon(icon, spec) {
+function isShellIcon(icon, spec, basePath) {
   if (icon === null || typeof icon !== 'object' || Array.isArray(icon)) {
     return false;
   }
   const candidate = /** @type {Record<string, unknown>} */ (icon);
   if (
-    candidate.src !== spec.src ||
+    typeof candidate.src !== 'string' ||
     candidate.sizes !== spec.sizes ||
     candidate.type !== 'image/png'
   ) {
+    return false;
+  }
+  let resolved;
+  try {
+    resolved = resolveAgainstBase(basePath, candidate.src.trim());
+  } catch {
+    return false;
+  }
+  if (resolved !== `${basePath}${spec.src}`) {
     return false;
   }
   const purposes =
@@ -342,13 +437,53 @@ function isShellIcon(icon, spec) {
 }
 
 /**
+ * Validate one base-relative manifest URL field.
+ *
+ * `start_url` and `scope` must resolve to the deployment base itself; a URL
+ * that escapes the base or points at a different directory is reported.
+ *
+ * @param {Record<string, unknown>} manifest
+ * @param {string} field
+ * @param {string} basePath
+ * @param {string} label
+ * @param {string[]} failures
+ */
+function checkManifestBaseField(manifest, field, basePath, label, failures) {
+  const value = manifest[field];
+  if (typeof value !== 'string' || value.trim() === '') {
+    failures.push(`${label}: ${field} must be a non-empty string`);
+    return;
+  }
+
+  let pathname;
+  try {
+    pathname = resolveAgainstBase(basePath, value.trim());
+  } catch {
+    failures.push(`${label}: ${field} "${value}" is not a valid URL`);
+    return;
+  }
+  if (!isUnderBase(basePath, pathname)) {
+    failures.push(
+      `${label}: ${field} "${value}" resolves to "${pathname}", outside the Pages base "${basePath}"`,
+    );
+    return;
+  }
+  if (pathname !== basePath && `${pathname}/` !== basePath) {
+    failures.push(
+      `${label}: ${field} "${value}" resolves to "${pathname}", expected the Pages base "${basePath}"`,
+    );
+  }
+}
+
+/**
  * Validate the install fields and icon list of a parsed manifest.
  *
  * @param {unknown} payload
  * @param {string} label
+ * @param {string} basePath
  * @returns {string[]}
  */
-function checkWebManifest(payload, label) {
+function checkWebManifest(payload, label, basePath) {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     return [`${label}: expected a JSON object`];
   }
@@ -371,13 +506,17 @@ function checkWebManifest(payload, label) {
     }
   }
 
+  for (const field of SHELL_MANIFEST_BASE_FIELDS) {
+    checkManifestBaseField(manifest, field, basePath, label, failures);
+  }
+
   if (!Array.isArray(manifest.icons)) {
     failures.push(`${label}: icons must be an array`);
     return failures;
   }
 
   for (const spec of SHELL_ICONS) {
-    if (!manifest.icons.some((icon) => isShellIcon(icon, spec))) {
+    if (!manifest.icons.some((icon) => isShellIcon(icon, spec, basePath))) {
       failures.push(`${label}: missing the ${spec.sizes} "${spec.purpose}" icon ${spec.src}`);
     }
   }
@@ -389,9 +528,10 @@ function checkWebManifest(payload, label) {
  * Read and validate `dist/manifest.webmanifest`.
  *
  * @param {string} distPath
+ * @param {string} basePath
  * @returns {string[]}
  */
-function checkShellManifest(distPath) {
+function checkShellManifest(distPath, basePath) {
   const label = SHELL_MANIFEST_FILE;
   let payload;
   try {
@@ -402,11 +542,14 @@ function checkShellManifest(distPath) {
     }
     return [`${label}: invalid JSON (${describeError(error)})`];
   }
-  return checkWebManifest(payload, label);
+  return checkWebManifest(payload, label, basePath);
 }
 
 /**
  * Validate one shell icon file: existence, PNG signature and IHDR dimensions.
+ *
+ * `spec.src` is base-relative, so the file lives at the same dist path for
+ * every deployment base.
  *
  * @param {string} distPath
  * @param {{ src: string, size: number }} spec
@@ -466,17 +609,22 @@ function checkShellIndexHtml(distPath) {
 }
 
 /**
- * Validate that `src/app/pwa.ts` registers `/sw.js`.
+ * Validate that `src/app/pwa.ts` registers the service worker inside the base.
  *
- * The registration path is the only thing this checker knows about the
- * module; the source is read from the current working directory, so a
- * fixture can exercise it with a temporary checkout.
+ * The registration must pass a string literal; a relative literal such as
+ * `./sw.js` resolves against the page URL, which is the base directory under
+ * hash routing, so the shipped source works for `/` and `/playground/` alike.
+ * The registration path is the only thing this checker knows about the module;
+ * the source is read from the current working directory, so a fixture can
+ * exercise it with a temporary checkout.
  *
  * @param {string} shellSourcePath absolute path to `src/app/pwa.ts`
+ * @param {string} basePath
  * @returns {string[]}
  */
-function checkPwaRegistration(shellSourcePath) {
+function checkPwaRegistration(shellSourcePath, basePath) {
   const label = SHELL_SOURCE_FILE;
+  const expected = `${basePath}sw.js`;
   let source;
   try {
     source = readText(shellSourcePath);
@@ -486,7 +634,7 @@ function checkPwaRegistration(shellSourcePath) {
 
   const matches = [...source.matchAll(SERVICE_WORKER_REGISTER_PATTERN)];
   if (matches.length === 0) {
-    return [`${label}: does not call navigator.serviceWorker.register('/sw.js')`];
+    return [`${label}: does not call navigator.serviceWorker.register() for the service worker`];
   }
 
   const failures = [];
@@ -496,8 +644,21 @@ function checkPwaRegistration(shellSourcePath) {
     );
     if (argument === null) {
       failures.push(`${label}: service worker registration must pass a string literal path`);
-    } else if (argument[2] !== '/sw.js') {
-      failures.push(`${label}: registers "${argument[2]}", expected "/sw.js"`);
+      continue;
+    }
+
+    const literal = argument[2];
+    let pathname;
+    try {
+      pathname = resolveAgainstBase(basePath, literal);
+    } catch {
+      failures.push(`${label}: registration path "${literal}" is not a valid URL`);
+      continue;
+    }
+    if (pathname !== expected) {
+      failures.push(
+        `${label}: registers "${literal}" (resolves to "${pathname}"), expected "${expected}"`,
+      );
     }
   }
   return failures;
@@ -508,13 +669,14 @@ function checkPwaRegistration(shellSourcePath) {
  *
  * @param {string} distDir
  * @param {string} shellSourcePath absolute path to `src/app/pwa.ts`
+ * @param {string} basePath normalized deployment base
  * @returns {string[]} failures; an empty list means the artifacts agree
  */
-function verifyDist(distDir, shellSourcePath) {
+function verifyDist(distDir, shellSourcePath, basePath) {
   const distPath = resolve(distDir);
   let entries;
   try {
-    entries = collectPrecacheEntries(distPath);
+    entries = collectPrecacheEntries(distPath, { basePath });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new CheckError(`cannot scan ${distPath}: ${detail}`);
@@ -547,12 +709,12 @@ function verifyDist(distDir, shellSourcePath) {
     failures.push(error instanceof Error ? error.message : String(error));
   }
 
-  failures.push(...checkShellManifest(distPath));
+  failures.push(...checkShellManifest(distPath, basePath));
   for (const spec of SHELL_ICONS) {
     failures.push(...checkShellIcon(distPath, spec));
   }
   failures.push(...checkShellIndexHtml(distPath));
-  failures.push(...checkPwaRegistration(shellSourcePath));
+  failures.push(...checkPwaRegistration(shellSourcePath, basePath));
 
   return failures;
 }
@@ -575,9 +737,20 @@ function main(argv) {
     return 0;
   }
 
+  let basePath;
+  try {
+    basePath = options.base ?? resolvePagesBasePath();
+  } catch (error) {
+    if (error instanceof PagesDeployError) {
+      console.error(`PWA check failed: ${error.message}`);
+      return 1;
+    }
+    throw error;
+  }
+
   let failures;
   try {
-    failures = verifyDist(options.dist, resolve(SHELL_SOURCE_FILE));
+    failures = verifyDist(options.dist, resolve(SHELL_SOURCE_FILE), basePath);
   } catch (error) {
     if (error instanceof CheckError) {
       console.error('PWA check failed:');

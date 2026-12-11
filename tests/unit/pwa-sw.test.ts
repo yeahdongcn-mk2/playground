@@ -217,19 +217,26 @@ function createFakeCacheStore(): FakeCacheStore {
   };
 }
 
+/** Build-time values used to render the shipped template in this test file. */
+interface RenderOptions {
+  /** Precache URLs injected into the template. */
+  readonly precache?: readonly string[];
+  /** Shell URL injected into the template. */
+  readonly shellUrl?: string;
+}
+
 /** Render the shipped template with this test's fixed build-time values. */
-function renderTemplate(): string {
-  return TEMPLATE.replaceAll('__PWA_CACHE_NAME__', JSON.stringify(CACHE_NAME)).replaceAll(
-    '__PWA_PRECACHE__',
-    JSON.stringify(PRECACHE),
-  );
+function renderTemplate(options: RenderOptions = {}): string {
+  return TEMPLATE.replaceAll('__PWA_CACHE_NAME__', JSON.stringify(CACHE_NAME))
+    .replaceAll('__PWA_PRECACHE__', JSON.stringify(options.precache ?? PRECACHE))
+    .replaceAll('__PWA_SHELL_URL__', JSON.stringify(options.shellUrl ?? '/index.html'));
 }
 
 /**
  * Execute the template in a `node:vm` sandbox with fake worker globals, the
  * same way `tests/unit/generate-pwa.test.ts` executes the generated worker.
  */
-function loadWorker(): WorkerHarness {
+function loadWorker(options: RenderOptions = {}): WorkerHarness {
   const errorResponse = makeResponse({ ok: false, status: 0, type: 'error' });
   const store = createFakeCacheStore();
   const addAll: AddAllMock = vi.fn(async (urls: string[]) => store.addAll(urls));
@@ -253,7 +260,7 @@ function loadWorker(): WorkerHarness {
     clients: { claim },
   };
 
-  runInNewContext(renderTemplate(), {
+  runInNewContext(renderTemplate(options), {
     self: scope,
     caches: { open, keys, delete: deleteCache, match },
     fetch: fetchMock,
@@ -510,6 +517,31 @@ describe('service worker template', () => {
 
     await expect(fetchEvent.response()).resolves.toBe(harness.errorResponse);
     expect(harness.match).toHaveBeenCalledWith('/index.html');
+    expect(harness.put).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the injected /playground/ shell URL under a subpath base', async () => {
+    const precache = ['/playground/index.html', '/playground/assets/app-abc123.js'];
+    const harness = loadWorker({
+      precache,
+      shellUrl: '/playground/index.html',
+    });
+    expect(harness.scope.pwaBuild).toEqual({ cacheName: CACHE_NAME, precache });
+
+    await installPrecache(harness);
+    expect(harness.addAll).toHaveBeenCalledWith(precache);
+    harness.fetchMock.mockRejectedValue(new Error('offline'));
+
+    const fetchEvent = createFetchEvent(
+      makeRequest({ url: `${ORIGIN}/playground/#/snake`, mode: 'navigate' }),
+    );
+    harness.scope.onfetch?.(fetchEvent.event);
+    await fetchEvent.settle();
+
+    const response = await fetchEvent.response();
+    expect(response.url).toBe(`${ORIGIN}/playground/index.html`);
+    expect(harness.match).toHaveBeenCalledTimes(1);
+    expect(harness.match).toHaveBeenCalledWith('/playground/index.html');
     expect(harness.put).not.toHaveBeenCalled();
   });
 

@@ -49,7 +49,13 @@ function readEnvironment(): PwaRegistrationEnvironment {
 }
 
 /**
- * Register the generated `/sw.js` when the current environment allows it.
+ * Register the generated service worker next to the current document.
+ *
+ * The path is deliberately relative: the site runs from `/` locally and from
+ * `/playground/` on GitHub Pages, the router is hash-based so the document
+ * pathname never moves, and a root-absolute `/sw.js` would escape the deployed
+ * base. `./sw.js` resolves to `<base>sw.js` in both cases and keeps the worker
+ * scope at the deployment base.
  *
  * The returned promise always resolves: a rejected or synchronously throwing
  * `register` is caught and logged, and a non-matching environment returns
@@ -62,7 +68,7 @@ export async function registerPwa(): Promise<void> {
   }
 
   try {
-    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.register('./sw.js');
   } catch (error) {
     console.warn('[pwa] service worker registration failed; continuing without it.', error);
   }

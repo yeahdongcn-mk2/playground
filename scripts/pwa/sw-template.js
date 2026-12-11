@@ -1,11 +1,11 @@
 /*
  * Playground Arcade service worker template (Issues #869 and #870).
  *
- * scripts/generate-pwa.mjs replaces the two placeholder values with the
- * computed cache name and the sorted precache URL list, then writes the result
- * to dist/sw.js. The install / activate / fetch runtime lives here next to the
- * generated build metadata so one artifact owns both the manifest and the
- * strategies that consume it.
+ * scripts/generate-pwa.mjs replaces the placeholder values with the computed
+ * cache name, the sorted precache URL list and the deployment-aware shell URL,
+ * then writes the result to dist/sw.js. The install / activate / fetch runtime
+ * lives here next to the generated build metadata so one artifact owns both the
+ * manifest and the strategies that consume it.
  *
  * Runtime contract:
  *
@@ -15,9 +15,9 @@
  *   clients. The worker never takes over early: a new worker activates once
  *   the old pages are gone, and the cache name changing is the version signal.
  * - fetch handles same-origin GET requests only: navigations are network first
- *   with a cached `/index.html` fallback, manifest entries are cache first, and
- *   other same-origin statics are network first with a cache fallback. `/ws`,
- *   range requests and cross-origin traffic pass through untouched.
+ *   with a cached shell fallback, manifest entries are cache first, and other
+ *   same-origin statics are network first with a cache fallback. `/ws`, range
+ *   requests and cross-origin traffic pass through untouched.
  * - only manifest lookups ignore `Vary`. The install step stores every
  *   manifest URL with `cache.addAll`, whose requests carry no `Origin`, while a
  *   module-script fetch does. Hosts commonly answer those files with
@@ -25,20 +25,21 @@
  *   very code it was installed for. The manifest is keyed by content-hashed
  *   URL and versioned by cache name, so its entries are origin-independent.
  *   The non-precache static fallback keeps strict matching so a stored entry
- *   still has to honour the response's `Vary` contract. The `/index.html`
- *   navigation fallback also stays strict: it looks up the URL string, whose
- *   request has no `Origin`, exactly like the install entry it is compared
- *   against.
+ *   still has to honour the response's `Vary` contract. The shell navigation
+ *   fallback also stays strict: it looks up the URL string, whose request has
+ *   no `Origin`, exactly like the install entry it is compared against.
  *
- * The cache name and precache list come exclusively from the build; nothing
- * here reads the clock, random numbers or local storage.
+ * The cache name, precache list and shell URL come exclusively from the build;
+ * nothing here reads the clock, random numbers or local storage. The shell URL
+ * is injected instead of hard-coded so the same template serves `/` and the
+ * `/playground/` GitHub Pages base.
  */
 
 const CACHE_NAME = __PWA_CACHE_NAME__;
 const PRECACHE = __PWA_PRECACHE__;
 
 const CACHE_NAME_PREFIX = 'playground-arcade-';
-const SHELL_URL = '/index.html';
+const SHELL_URL = __PWA_SHELL_URL__;
 const PRECACHE_URLS = new Set(PRECACHE);
 
 self.pwaBuild = {

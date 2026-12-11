@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -51,6 +51,29 @@ function readPngHeader(buffer: Buffer): PngHeader {
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, unknown>;
 const indexHtml = readFileSync(INDEX_PATH, 'utf8');
 
+/** GitHub Pages sub-path the installable shell must also work below. */
+const PAGES_BASE = '/playground/';
+
+/** Deployment bases the same static manifest must work from unchanged. */
+const DEPLOYMENT_BASES = ['/', PAGES_BASE] as const;
+
+/**
+ * Resolve a manifest URL against the manifest's URL at one deployment base
+ * (WHATWG rules).
+ *
+ * The shipped manifest is static, so it is served unchanged from `/` and from
+ * `/playground/`. A relative value resolves below both; a root-absolute value
+ * (`/`, `/icons/...`) resolves to the site root at `/playground/` and fails,
+ * which makes the sub-path check falsifiable instead of passing at the root
+ * only.
+ */
+function resolveAgainstManifestString(value: unknown, basePath: string): string {
+  if (typeof value !== 'string') {
+    throw new Error('manifest URL must be a string');
+  }
+  return new URL(value, `https://pages.invalid${basePath}manifest.webmanifest`).pathname;
+}
+
 describe('manifest.webmanifest', () => {
   it('is valid JSON with the install fields a browser reads', () => {
     expect(manifest.name).toBe('Playground Arcade');
@@ -59,8 +82,21 @@ describe('manifest.webmanifest', () => {
     expect(typeof manifest.description).toBe('string');
     expect((manifest.description as string).length).toBeGreaterThan(0);
     expect(manifest.lang).toBe('zh-CN');
-    expect(manifest.start_url).toBe('/');
-    expect(manifest.scope).toBe('/');
+    // The static manifest ships to any base, so it must stay relative: the
+    // browser resolves these against `/manifest.webmanifest` or
+    // `/playground/manifest.webmanifest` without a build-time rewrite.
+    expect(typeof manifest.start_url).toBe('string');
+    expect(typeof manifest.scope).toBe('string');
+    for (const basePath of DEPLOYMENT_BASES) {
+      expect(
+        resolveAgainstManifestString(manifest.start_url, basePath),
+        `start_url at ${basePath}`,
+      ).toBe(basePath);
+      expect(
+        resolveAgainstManifestString(manifest.scope, basePath),
+        `scope at ${basePath}`,
+      ).toBe(basePath);
+    }
     expect(manifest.display).toBe('standalone');
     expect(manifest.background_color).toBe('#070b14');
     expect(manifest.theme_color).toBe('#070b14');
@@ -82,8 +118,20 @@ describe('manifest.webmanifest', () => {
 
       const src = icon?.src;
       expect(typeof src).toBe('string');
+      // Relative to the manifest URL, so the icon resolves below both bases.
+      // A root-absolute `/icons/...` resolves to the site root and fails here.
+      const iconName = basename(spec.path);
+      for (const basePath of DEPLOYMENT_BASES) {
+        expect(
+          resolveAgainstManifestString(src, basePath),
+          `${iconName} at ${basePath}`,
+        ).toBe(`${basePath}icons/${iconName}`);
+      }
 
-      const header = readPngHeader(readFileSync(join(ROOT, 'public', String(src))));
+      const resolved = resolveAgainstManifestString(src, PAGES_BASE);
+      const header = readPngHeader(
+        readFileSync(join(ROOT, 'public', ...resolved.slice(PAGES_BASE.length).split('/'))),
+      );
       expect(header).toEqual({ width: spec.size, height: spec.size });
     }
   });
