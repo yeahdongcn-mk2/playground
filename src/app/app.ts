@@ -831,7 +831,8 @@ const GHOST_INVALID_REASON: Readonly<
  * defaults) select; the notice only explains why the recording was not
  * replayed. Its copy deliberately omits "已按普通随机开局": when a challenge
  * or daily notice is also present, that notice already states the opening, and
- * repeating it here would announce the same outcome twice.
+ * repeating it here would announce the same outcome twice. It reuses the
+ * challenge notice styling so every route hint stays visually consistent.
  */
 function renderGhostNotice(reason: GhostRouteInvalidReason): HTMLElement {
   const notice = document.createElement('p');

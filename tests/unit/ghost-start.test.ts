@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { GameStart } from '../../src/core/game';
+import { DEFAULT_DEBUG_SEED } from '../../src/games/zhen-sha/debug';
 import {
   GHOST_QUERY_PARAM,
   GHOST_ROUTE_DEFAULT_START,
@@ -76,7 +77,7 @@ function decodedRun(code: string): GhostRun {
 }
 
 function hashFor(gameId: string, code: string): string {
-  return `#/games/${gameId}?ghost=${code}`;
+  return `#/games/${gameId}?${GHOST_QUERY_PARAM}=${code}`;
 }
 
 describe('ghost route three states', () => {
@@ -247,6 +248,9 @@ describe('ghost route contract', () => {
       seed: 1,
       config: { difficulty: 'normal' },
     });
+    // Zhen Sha's ordinary round falls back to DEFAULT_DEBUG_SEED when no link
+    // supplies a seed; the ghost-only default must stay aligned with it.
+    expect(GHOST_ROUTE_DEFAULT_START.seed).toBe(DEFAULT_DEBUG_SEED);
   });
 
   it('composes a valid route into the mount start contract', () => {

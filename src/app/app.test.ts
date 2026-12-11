@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule, GameStart } from '../core/game';
-import { GHOST_ROUTE_DEFAULT_START } from '../games/ghost-start';
 import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
@@ -1365,8 +1364,8 @@ describe('App ghost game route', () => {
     // A ghost-only link still needs a `GameStart`: the local opening keeps the
     // game's ordinary defaults while the recording rides along.
     expect(calls[0]?.start).toEqual({
-      seed: GHOST_ROUTE_DEFAULT_START.seed,
-      config: GHOST_ROUTE_DEFAULT_START.config,
+      seed: 1,
+      config: { difficulty: 'normal' },
       ghost: GHOST_RUN,
     });
     expect(ghostNotice(root)).toBeNull();
@@ -1472,8 +1471,53 @@ describe('App ghost game route', () => {
     expect(ghostNotice(root)).toBeNull();
   });
 
-  it('adds the ghost notice beside the daily notice without repeating it', async () => {
+  it('keeps a valid daily opening when only the ghost is unusable', async () => {
+    const plan = dailyPlanFor(DAILY_TODAY);
+    if (!plan.ok) {
+      throw new Error(`expected a valid daily plan for ${DAILY_TODAY}`);
+    }
+
     const { root, calls } = await startWithFakeGame(
+      `#/games/zhen-sha?daily=${DAILY_TODAY}&ghost=not-a-ghost-code`,
+      'zhen-sha',
+    );
+
+    // The unusable ghost must not take the daily round down with it: the daily
+    // start is handed to mount unchanged, with no daily notice to explain.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({
+      seed: plan.seed,
+      config: plan.config,
+      daily: DAILY_TODAY,
+    });
+    expect(root.querySelector('[data-testid="daily-notice"]')).toBeNull();
+    expect(ghostNotice(root)).not.toBeNull();
+  });
+
+  it('keeps a valid challenge opening when only the ghost is unusable', async () => {
+    const challengeCode = encodeChallengeLink({
+      gameId: 'zhen-sha',
+      seed: 11,
+      config: { difficulty: 'normal' },
+      card: DAILY_CARD,
+    });
+
+    const { root, calls } = await startWithFakeGame(
+      `#/games/zhen-sha?challenge=${challengeCode}&ghost=not-a-ghost-code`,
+      'zhen-sha',
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.start).toEqual({
+      seed: 11,
+      config: { difficulty: 'normal' },
+      challenge: { card: DAILY_CARD },
+    });
+    expect(challengeNotice(root)).toBeNull();
+    expect(ghostNotice(root)).not.toBeNull();
+  });
+
+  it('adds the ghost notice beside the daily notice without repeating it', async () => {    const { root, calls } = await startWithFakeGame(
       '#/games/zhen-sha?daily=&ghost=not-a-ghost-code',
       'zhen-sha',
     );

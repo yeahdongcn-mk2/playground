@@ -42,7 +42,10 @@ export const GHOST_QUERY_PARAM = 'ghost';
  * so the shell has to supply the opening `GameStart` requires. These values
  * mirror Zhen Sha's ordinary round: it records seed 1 and the codec-required
  * normal difficulty when no challenge/daily link supplies them, and the duel
- * has no randomness, so the default changes no visible behaviour.
+ * has no randomness, so the default changes no visible behaviour. Because the
+ * route layer supplies the whole `GameStart` for a ghost-only link, a
+ * game-owned debug `?seed=` is not consulted for that round; the duel has no
+ * randomness, so this only changes recorded bookkeeping, not play.
  */
 export const GHOST_ROUTE_DEFAULT_START: Omit<GameStart, 'ghost'> = {
   seed: 1,
