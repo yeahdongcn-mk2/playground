@@ -58,7 +58,7 @@ const EMPTY_RUN: GhostRun = {
   result: { status: 'lost', elapsedMs: 600_000, perfects: 0 },
 };
 
-/** The action spelling only exists so the fixtures stay typed; index helper. */
+/** Engine action spelling, used to prove the decoded run stays readable. */
 const ACTIONS: readonly GhostAction[] = ['block', 'charge', 'strike'];
 
 /** Encode one fixture and decode it through the same codec the route uses. */
@@ -227,12 +227,10 @@ describe('ghost route three states', () => {
 
     for (const hash of hashes) {
       for (const gameId of ['zhen-sha', 'snake', '']) {
-        let first: GhostRoute | undefined;
-        expect(() => {
-          first = parseGhostRoute(hash, gameId);
-        }).not.toThrow();
+        const first = parseGhostRoute(hash, gameId);
         // The same input always yields the same verdict object value.
         expect(parseGhostRoute(hash, gameId)).toEqual(first);
+        expect(() => parseGhostRoute(hash, gameId)).not.toThrow();
       }
     }
   });
