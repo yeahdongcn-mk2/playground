@@ -3,16 +3,21 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveViteBase } from '../../vite.config';
 import {
   PAGES_BASE_PATH,
   PAGES_BASE_PATH_ENV,
+  PAGES_SITE_URL,
   PagesDeployError,
+  checkSocialPreviewHtml,
+  resolveSocialPreviewUrl,
 } from '../../scripts/lib/pages-deploy.mjs';
 
 /**
- * Build-side half of the Pages deployment contract (Issue #1049, work0-t2).
+ * Build-side half of the Pages deployment contract (Issue #1049, work0-t2),
+ * extended by the absolute social preview contract (Issue #1060, work0-t2).
  *
  * `vite.config.ts` delegates the `PAGES_BASE_PATH` parsing to
  * `scripts/lib/pages-deploy.mjs`; these cases pin the observed behavior instead
@@ -22,14 +27,49 @@ import {
  * The config cases import `vite.config.ts` again after stubbing the environment,
  * so they observe the `base` the module really exports instead of comparing it
  * with the same resolver it is built from (a comparison that stays true even
- * when `base` ignores the environment). The build case then runs the real Vite
- * build into a throw-away outDir and reads the emitted `index.html`, proving
- * that the asset attributes and the preview-image meta tags stay below the
- * sub-path.
+ * when `base` ignores the environment). The dev case runs one real Vite
+ * `transformIndexHtml` pass, and the build case runs the real Vite build into a
+ * throw-away outDir and reads the emitted `index.html`, proving that the asset
+ * attributes stay below the sub-path and the social preview tags become the
+ * absolute deployment URLs.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VITE_BIN = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+
+/** The absolute site and preview URLs every emitted document must carry. */
+const SITE_URL = PAGES_SITE_URL;
+const SOCIAL_PREVIEW_URL = resolveSocialPreviewUrl(SITE_URL);
+
+/** Placeholders that a crawler would read literally if they survived. */
+const SOCIAL_PREVIEW_PLACEHOLDERS = [
+  '%BASE_URL%',
+  '%SITE_URL%',
+  '%SOCIAL_PREVIEW_URL%',
+] as const;
+
+/**
+ * Run Vite's dev HTML transform over the source `index.html`.
+ *
+ * `middlewareMode` starts the dev transform pipeline without opening a port,
+ * and `transformIndexHtml` applies the same plugin chain `vite` serves from, so
+ * this covers the dev half of the contract cheaply.
+ */
+async function transformIndexHtmlInDev(): Promise<string> {
+  const server = await createServer({
+    configFile: join(ROOT, 'vite.config.ts'),
+    logLevel: 'silent',
+    server: { middlewareMode: true },
+  });
+  try {
+    return await server.transformIndexHtml(
+      '/index.html',
+      readFileSync(join(ROOT, 'index.html'), 'utf8'),
+    );
+  } finally {
+    await server.close();
+  }
+}
 
 /**
  * Import a fresh copy of `vite.config.ts` with `env` installed over
@@ -120,14 +160,33 @@ describe('vite base from PAGES_BASE_PATH', () => {
   });
 });
 
+describe('Vite dev HTML output', () => {
+  it(
+    'replaces the social preview placeholders without a running server',
+    async () => {
+      const html = await transformIndexHtmlInDev();
+
+      for (const placeholder of SOCIAL_PREVIEW_PLACEHOLDERS) {
+        expect(html, `unreplaced placeholder ${placeholder}`).not.toContain(placeholder);
+      }
+      expect(
+        checkSocialPreviewHtml(html, SITE_URL),
+        'dev index.html must satisfy the absolute social preview contract',
+      ).toEqual([]);
+    },
+    60_000,
+  );
+});
+
 describe('Vite build output under the Pages base', () => {
   it(
     'prefixes every built URL with /playground/',
     () => {
       // A real production build verifies the emitted document: the base from
-      // the config prefixes Vite's asset attributes, and the preview-image meta
-      // tags stay inside it. A fresh outDir needs no emptying, but
-      // `--emptyOutDir` keeps Vite from warning about an outDir outside root.
+      // the config prefixes Vite's asset attributes, while the social preview
+      // tags keep the absolute deployment URLs. A fresh outDir needs no
+      // emptying, but `--emptyOutDir` keeps Vite from warning about an outDir
+      // outside root.
       const outDir = mkdtempSync(join(tmpdir(), 'pages-build-'));
       try {
         const result = spawnSync(
@@ -157,15 +216,25 @@ describe('Vite build output under the Pages base', () => {
         const html = readFileSync(join(outDir, 'index.html'), 'utf8');
 
         // An unreplaced placeholder would be served literally by Pages, so the
-        // preview card would silently lose its image. `content` is not an asset
-        // attribute for the generic scan below; og:image and twitter:image both
-        // use this URL. The source-level `%BASE_URL%` form is pinned by
-        // `tests/unit/social-preview-meta.test.ts`.
-        expect(html).not.toContain('%BASE_URL%');
+        // preview card would silently lose its image. The source-level
+        // placeholders are pinned by `tests/unit/social-preview-meta.test.ts`.
+        for (const placeholder of SOCIAL_PREVIEW_PLACEHOLDERS) {
+          expect(html, `unreplaced placeholder ${placeholder}`).not.toContain(placeholder);
+        }
+
+        // Open Graph and Twitter Card crawlers do not resolve relative image
+        // URLs, so the emitted tags must carry the absolute deployment URLs:
+        // exactly `<site>/social-preview.png` for both images and the
+        // normalized site URL for `og:url`.
         expect(
-          html.match(/content="\/playground\/social-preview\.png"/g) ?? [],
-          'og:image and twitter:image both use the sub-path preview image',
-        ).toHaveLength(2);
+          checkSocialPreviewHtml(html, SITE_URL),
+          'dist/index.html must satisfy the absolute social preview contract',
+        ).toEqual([]);
+        expect(
+          html.split(`content="${SOCIAL_PREVIEW_URL}"`).length - 1,
+          'og:image and twitter:image both use the absolute preview URL',
+        ).toBe(2);
+        expect(html).toContain(`content="${SITE_URL}"`);
 
         const rootRelativeUrls = [
           ...html.matchAll(/\s(?:src|href)=(?:"(\/[^"]*)"|'(\/[^']*)')/g),
