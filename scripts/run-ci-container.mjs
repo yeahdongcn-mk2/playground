@@ -23,6 +23,7 @@
  *   -> npm run lint
  *   -> npm run test:unit
  *   -> npm run build
+ *   -> npm run check:pages-build
  *   -> npm run check:pwa
  *   -> npm run check:budget
  *   -> npm run check:budget-docs
@@ -64,6 +65,7 @@ export const CI_STEPS = Object.freeze({
   lint: 'lint',
   'test:unit': 'test:unit',
   build: 'build',
+  'check:pages-build': 'check:pages-build',
   'check:pwa': 'check:pwa',
   'check:budget': 'check:budget',
   'check:budget-docs': 'check:budget-docs',
@@ -81,6 +83,7 @@ export const CI_DEFAULT_STEP_NAMES = Object.freeze([
   'lint',
   'test:unit',
   'build',
+  'check:pages-build',
   'check:pwa',
   'check:budget',
   'check:budget-docs',
