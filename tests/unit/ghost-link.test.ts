@@ -22,6 +22,7 @@ import {
   decodeGhostLink,
   encodeGhostLink,
   ghostHref,
+  ghostReplayHref,
   ghostSettlementUrl,
   tryEncodeGhostLink,
 } from '../../src/share/ghost-link';
@@ -38,6 +39,7 @@ afterEach(() => {
   // The too-long tests stub `TextEncoder.prototype.encode`; restore it even
   // when a test fails before its own `finally` can run.
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const ACTION_INDEX: Readonly<Record<GhostAction, number>> = {
@@ -677,6 +679,148 @@ describe('ghostSettlementUrl', () => {
       code: 'invalid-run',
       message: '无法编码幽灵链接：幽灵记录的 seed 必须是安全整数',
     });
+  });
+});
+
+describe('ghostReplayHref', () => {
+  /** The `ghost` query value carried by one replay href. */
+  function codeFromHref(href: string): string | null {
+    return new URLSearchParams(href.slice(href.indexOf('?') + 1)).get('ghost');
+  }
+
+  it('builds the canonical replay href for a valid run', () => {
+    const code = encodeGhostLink(WON_RUN);
+    const href = ghostReplayHref(WON_RUN);
+
+    expect(href).toBe(`#/games/${GHOST_LINK_GAME_ID}?ghost=${code}`);
+    expect(href).toBe(ghostHref(code));
+    expect(href?.startsWith('#/games/zhen-sha?ghost=')).toBe(true);
+  });
+
+  it.each([
+    ['won', WON_RUN],
+    ['lost', LOST_RUN],
+    ['empty', EMPTY_RUN],
+    ['same tick', SAME_TICK_RUN],
+    ['one hundred inputs', HUNDRED_INPUT_RUN],
+  ] as const)('decodes the %s href back to the same run', (_label, run) => {
+    const href = ghostReplayHref(run);
+    expect(href).not.toBeNull();
+
+    const decoded = decodeGhostLink(codeFromHref(href ?? ''));
+    expect(decoded).toEqual({ ok: true, run });
+  });
+
+  it('links the maximum-size legal recording under the code ceiling', () => {
+    const href = ghostReplayHref(WORST_CASE_RUN);
+    expect(href).not.toBeNull();
+
+    const code = codeFromHref(href ?? '');
+    expect(code).toBe(encodeGhostLink(WORST_CASE_RUN));
+    expect(code?.length ?? Infinity).toBeLessThanOrEqual(
+      GHOST_LINK_MAX_CODE_LENGTH,
+    );
+    expect(decodeGhostLink(code)).toEqual({ ok: true, run: WORST_CASE_RUN });
+  });
+
+  it('returns null for invalid runs instead of throwing', () => {
+    const invalidRuns: readonly unknown[] = [
+      null,
+      undefined,
+      { ...WON_RUN, seed: 1.5 },
+      { ...WON_RUN, version: 2 },
+      { ...WON_RUN, firstTelegraphTicks: 0 },
+      {
+        ...WON_RUN,
+        inputs: [
+          { action: 'charge', tick: 560 },
+          { action: 'block', tick: 180 },
+        ],
+      },
+      {
+        ...WON_RUN,
+        result: { status: 'draw', elapsedMs: 1, perfects: 0 },
+      },
+    ];
+
+    for (const run of invalidRuns) {
+      const label = JSON.stringify(run) ?? String(run);
+      expect(() => ghostReplayHref(run as GhostRun), label).not.toThrow();
+      expect(ghostReplayHref(run as GhostRun), label).toBeNull();
+    }
+  });
+
+  it('returns null for a code past the ceiling instead of throwing', () => {
+    // No legal run reaches the ceiling, so force the encoded bytes past it;
+    // the helper must degrade the same way the result-shaped encoder does.
+    const encodeSpy = vi
+      .spyOn(TextEncoder.prototype, 'encode')
+      .mockReturnValue(oversizedEncodedBytes());
+    try {
+      expect(() => ghostReplayHref(WON_RUN)).not.toThrow();
+      expect(ghostReplayHref(WON_RUN)).toBeNull();
+    } finally {
+      encodeSpy.mockRestore();
+    }
+  });
+
+  it('is deterministic and does not mutate the run', () => {
+    // A deep-frozen copy catches any write to the run or its nested inputs.
+    const run = JSON.parse(JSON.stringify(WON_RUN)) as GhostRun;
+    for (const value of Object.values(run)) {
+      if (value !== null && typeof value === 'object') {
+        for (const child of Object.values(value)) {
+          if (child !== null && typeof child === 'object') {
+            Object.freeze(child);
+          }
+        }
+        Object.freeze(value);
+      }
+    }
+    Object.freeze(run);
+
+    const first = ghostReplayHref(run);
+    const second = ghostReplayHref(run);
+    expect(second).toBe(first);
+    expect(run).toEqual(WON_RUN);
+  });
+
+  it('does not read the clock, the DOM or the network', () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('network used')));
+    vi.stubGlobal('fetch', fetchSpy);
+    const nowSpy = vi.spyOn(Date, 'now');
+    // The settlement helper needs a document; the replay helper must not.
+    // Removing it proves the href is built from the run and constants alone.
+    vi.stubGlobal('document', undefined);
+    try {
+      expect(ghostReplayHref(WON_RUN)).toBe(ghostHref(encodeGhostLink(WON_RUN)));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(nowSpy).not.toHaveBeenCalled();
+  });
+
+  it('leaves the existing encoder, decoder, href and settlement helpers unchanged', () => {
+    const code = encodeGhostLink(WON_RUN);
+    const before = {
+      code,
+      encoded: tryEncodeGhostLink(WON_RUN),
+      decoded: decodeGhostLink(code),
+      href: ghostHref(code),
+      settlement: ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL }),
+    };
+
+    expect(ghostReplayHref(WON_RUN)).toBe(before.href);
+
+    expect(encodeGhostLink(WON_RUN)).toBe(before.code);
+    expect(tryEncodeGhostLink(WON_RUN)).toEqual(before.encoded);
+    expect(decodeGhostLink(before.code)).toEqual(before.decoded);
+    expect(ghostHref(before.code)).toBe(before.href);
+    expect(ghostSettlementUrl(WON_RUN, { baseUrl: BASE_URL })).toEqual(
+      before.settlement,
+    );
   });
 });
 

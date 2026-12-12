@@ -396,6 +396,26 @@ export function ghostHref(code: string): string {
   return `#/games/${GHOST_LINK_GAME_ID}?ghost=${code}`;
 }
 
+/**
+ * Build the canonical in-app replay href for one ghost run, or `null`.
+ *
+ * This is the single link entry point for replay actions (the hub's "play
+ * again" and the settlement's "replay this ghost"): it validates through
+ * {@link tryEncodeGhostLink} and formats through {@link ghostHref}, so no
+ * caller re-implements the encoding or the route. An invalid or over-long
+ * recording is an expected outcome rather than a programming error, so it
+ * reports `null` instead of throwing and a stale local ledger entry cannot
+ * crash the page that offers the link.
+ *
+ * The helper is read-only and pure: it never mutates the run, never reads a
+ * clock, storage or the network, and touches no DOM, so the same run always
+ * yields the same href.
+ */
+export function ghostReplayHref(run: GhostRun): string | null {
+  const encoded = tryEncodeGhostLink(run);
+  return encoded.ok ? ghostHref(encoded.code) : null;
+}
+
 /** The document the settlement URL helper uses when none is injected. */
 function requireDocument(candidate?: Document): Document {
   if (candidate !== undefined) {
