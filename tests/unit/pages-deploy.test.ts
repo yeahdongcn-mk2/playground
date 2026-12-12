@@ -1,5 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +30,10 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-pages-build.mjs');
+const MODULE_PATH = join(ROOT, 'scripts', 'lib', 'pages-deploy.mjs');
+const MODULE_SOURCE = readFileSync(MODULE_PATH, 'utf8');
+/** The leading module JSDoc block, which ends before the first import. */
+const MODULE_HEADER = MODULE_SOURCE.slice(0, MODULE_SOURCE.indexOf('*/') + 2);
 
 const BASE = '/playground/';
 const SOCIAL_PREVIEW_IMAGE_URL = `${PAGES_SITE_URL}social-preview.png`;
@@ -1071,5 +1081,36 @@ describe('check-pages-build CLI social preview', () => {
     expect(unusable.stderr).toContain(
       '--site-url: siteUrl must be an absolute http(s) URL: relative/path',
     );
+  });
+});
+
+describe('pages-deploy module header', () => {
+  it('does not describe the wiring as a future task any more', () => {
+    for (const stale of [
+      'These functions are pure additions',
+      'does not wire them into',
+      'not wire them into',
+      'not wired into the default build',
+      'belongs to the follow-up tasks',
+    ]) {
+      expect(MODULE_SOURCE, stale).not.toContain(stale);
+    }
+  });
+
+  it('describes the placeholders and the real index.html / Vite / checker wiring', () => {
+    for (const term of [
+      'index.html',
+      'SITE_URL_PLACEHOLDER',
+      'SOCIAL_PREVIEW_URL_PLACEHOLDER',
+      'vite.config.ts',
+      'transformIndexHtml',
+      'checkPagesDist',
+      'checkSocialPreviewDist',
+      'check-pages-build.mjs',
+      '.github/workflows/deploy-pages.yml',
+      'PAGES_BASE_PATH=/playground/',
+    ]) {
+      expect(MODULE_HEADER, term).toContain(term);
+    }
   });
 });
