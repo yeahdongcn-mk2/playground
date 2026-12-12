@@ -1662,6 +1662,17 @@ describe('zhen-sha challenge settlement', () => {
   });
 });
 
+/**
+ * Rank a flat selector by id / class / type count, e.g. `(0,2,0)` -> 200.
+ * Enough to compare the two class-only overlay rules pinned below.
+ */
+function specificity(selector: string): number {
+  const ids = selector.match(/#[\w-]+/g)?.length ?? 0;
+  const classes = selector.match(/\.[\w-]+/g)?.length ?? 0;
+  const types = selector.match(/(?:^|[\s>+~])[a-z][\w-]*/gi)?.length ?? 0;
+  return ids * 10_000 + classes * 100 + types;
+}
+
 describe('zhen-sha challenge action layout', () => {
   it('wraps the action group and gives the challenge action its own row', () => {
     const css = readFileSync(
@@ -1676,6 +1687,28 @@ describe('zhen-sha challenge action layout', () => {
     expect(css).toMatch(
       /\.zhen-sha-overlay-actions \.challenge-settlement\s*\{[^}]*flex:\s*1 1 100%[^}]*min-width:\s*0[^}]*max-width:\s*100%/,
     );
+  });
+
+  it('keeps both ghost settlement actions at a 44px tap target at 320px', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    // Both ghost actions carry `.button` (see ghost-link-action.ts), so the
+    // shared overlay rule would drop them to `min-width: 0` and let a 320px
+    // viewport shrink either tap target. This more specific rule is the only
+    // thing that restores 44px, so deleting it must fail here.
+    const shared = /\.zhen-sha-overlay-actions \.button\s*\{([^}]*)\}/.exec(css);
+    const ghost =
+      /\.zhen-sha-overlay-actions \.ghost-link-action \.button\s*\{([^}]*)\}/.exec(css);
+    expect(shared?.[1]).toMatch(/min-width:\s*0\s*;/);
+    expect(ghost?.[1]).toMatch(/min-width:\s*44px\s*;/);
+    // The 44px declaration only wins because its selector outranks the shared
+    // `.button` rule (0,3,0 vs 0,2,0); weakening the selector would silently
+    // bring the tap targets back below 44px at 320px.
+    expect(
+      specificity('.zhen-sha-overlay-actions .ghost-link-action .button'),
+    ).toBeGreaterThan(specificity('.zhen-sha-overlay-actions .button'));
   });
 
   it('shrinks the seal on short phone viewports so the extra rows still fit', () => {
