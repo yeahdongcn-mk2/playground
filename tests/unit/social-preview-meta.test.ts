@@ -109,7 +109,7 @@ describe('index.html social preview meta tags', () => {
     expect(metaContent('property', 'og:url')).toBe(SITE_URL_PLACEHOLDER);
   });
 
-  it('no longer relies on the Vite base URL placeholder', () => {
+  it('keeps no Vite %BASE_URL% placeholder', () => {
     expect(HTML).not.toContain('%BASE_URL%');
   });
 

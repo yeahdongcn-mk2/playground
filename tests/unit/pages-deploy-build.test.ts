@@ -9,10 +9,10 @@ import { resolveViteBase } from '../../vite.config';
 import {
   PAGES_BASE_PATH,
   PAGES_BASE_PATH_ENV,
-  PAGES_SITE_URL,
   PagesDeployError,
+  SITE_URL_PLACEHOLDER,
+  SOCIAL_PREVIEW_URL_PLACEHOLDER,
   checkSocialPreviewHtml,
-  resolveSocialPreviewUrl,
 } from '../../scripts/lib/pages-deploy.mjs';
 
 /**
@@ -28,24 +28,28 @@ import {
  * so they observe the `base` the module really exports instead of comparing it
  * with the same resolver it is built from (a comparison that stays true even
  * when `base` ignores the environment). The dev case runs one real Vite
- * `transformIndexHtml` pass, and the build case runs the real Vite build into a
- * throw-away outDir and reads the emitted `index.html`, proving that the asset
- * attributes stay below the sub-path and the social preview tags become the
- * absolute deployment URLs.
+ * `transformIndexHtml` pass and checks the social preview tags; the build case
+ * then runs the real Vite build into a throw-away outDir and reads the emitted
+ * `index.html`, proving that the asset attributes stay below the sub-path while
+ * the social preview tags become the absolute deployment URLs.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VITE_BIN = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
-/** The absolute site and preview URLs every emitted document must carry. */
-const SITE_URL = PAGES_SITE_URL;
-const SOCIAL_PREVIEW_URL = resolveSocialPreviewUrl(SITE_URL);
+/**
+ * The deployment URLs the acceptance criteria require, hard-coded on purpose:
+ * deriving them from `PAGES_SITE_URL` would let the assertion follow a changed
+ * contract instead of pinning the published URLs.
+ */
+const SITE_URL = 'https://yeahdongcn-mk2.github.io/playground/';
+const SOCIAL_PREVIEW_URL = 'https://yeahdongcn-mk2.github.io/playground/social-preview.png';
 
 /** Placeholders that a crawler would read literally if they survived. */
 const SOCIAL_PREVIEW_PLACEHOLDERS = [
   '%BASE_URL%',
-  '%SITE_URL%',
-  '%SOCIAL_PREVIEW_URL%',
+  SITE_URL_PLACEHOLDER,
+  SOCIAL_PREVIEW_URL_PLACEHOLDER,
 ] as const;
 
 /**
@@ -180,7 +184,7 @@ describe('Vite dev HTML output', () => {
 
 describe('Vite build output under the Pages base', () => {
   it(
-    'prefixes every built URL with /playground/',
+    'prefixes asset URLs with /playground/ and emits absolute social preview URLs',
     () => {
       // A real production build verifies the emitted document: the base from
       // the config prefixes Vite's asset attributes, while the social preview
@@ -215,9 +219,9 @@ describe('Vite build output under the Pages base', () => {
 
         const html = readFileSync(join(outDir, 'index.html'), 'utf8');
 
-        // An unreplaced placeholder would be served literally by Pages, so the
-        // preview card would silently lose its image. The source-level
-        // placeholders are pinned by `tests/unit/social-preview-meta.test.ts`.
+        // A surviving placeholder would be served literally by Pages and break
+        // the preview. The source-level placeholders are pinned by
+        // `tests/unit/social-preview-meta.test.ts`.
         for (const placeholder of SOCIAL_PREVIEW_PLACEHOLDERS) {
           expect(html, `unreplaced placeholder ${placeholder}`).not.toContain(placeholder);
         }
@@ -225,15 +229,14 @@ describe('Vite build output under the Pages base', () => {
         // Open Graph and Twitter Card crawlers do not resolve relative image
         // URLs, so the emitted tags must carry the absolute deployment URLs:
         // exactly `<site>/social-preview.png` for both images and the
-        // normalized site URL for `og:url`.
+        // normalized site URL for `og:url`. The checker enforces one tag of
+        // each kind, while the literal assertions below make a drift name the
+        // expected URLs.
         expect(
           checkSocialPreviewHtml(html, SITE_URL),
           'dist/index.html must satisfy the absolute social preview contract',
         ).toEqual([]);
-        expect(
-          html.split(`content="${SOCIAL_PREVIEW_URL}"`).length - 1,
-          'og:image and twitter:image both use the absolute preview URL',
-        ).toBe(2);
+        expect(html).toContain(`content="${SOCIAL_PREVIEW_URL}"`);
         expect(html).toContain(`content="${SITE_URL}"`);
 
         const rootRelativeUrls = [
