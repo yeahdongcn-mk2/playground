@@ -368,6 +368,27 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1102.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 大厅本机幽灵与镇煞结算双动作 Before/After 来源（Issue #1103）
+
+本节只索引 [`evidence/plan-1103/`](../../evidence/plan-1103/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `b206908e6d83cda787e1ec3e7962c97434c6ac1e`（`b206908e`，#1122 / #1121 合入前的 main；大厅没有「本机幽灵」区块，镇煞录制结算只有「复制幽灵链接」）；After 为 `5e3d38d3b6af667f572501649d95783c9e74e230`（`5e3d38d3`，含大厅「本机幽灵」区块与结算「再打这个影子」，两处均已合入）。两版分别从 `git archive b206908e` / `git archive 5e3d38d3` 展开的固定产品树构建，不构建当前 checkout；8 张 PNG 来自固定 Playwright 容器内真实 Chromium headless，视口 1440×1000（DPR 1）与 320×640（DPR 2），深色主题、`reducedMotion: reduce`、`zh-CN`、UTC 与固定时钟 `2026-12-12T12:00:00Z`，不是 mockup。
+- 场景：`hub` 在 `playground:v1:ghost.history` 预置两条真实记录（较旧的失败局用时 3.2 秒、较新的胜利局用时 4.76 秒，存储顺序旧在前）后打开 `#/`，两版都滚动到 `#games` 距视口顶部 400 / 420 CSS px 的同一锚点，After 在该位置显示最新一条的「本机幽灵」「胜利」「用时 4.76 秒」与「再打一局」，Before 没有这个区块（区块插在 hero 与大厅之间，为保持锚点一致，After 的页面滚动量更大、hero 随之上移，所以 hub 的整图差异覆盖 hero 与区块带）；`settlement` 在 `#/games/zhen-sha?debug=1&seed=7` 用固定 180 / 360 / 540 三次完美格挡加 charge + strike 打完一局录制，After 的结算在「复制幽灵链接」旁多出「再打这个影子」，Before 只有复制按钮。桌面结算卡高于 9:14 游戏舞台，两版都把 overlay 向下滚动相同的 74 CSS px 让 44px 幽灵动作行完整入镜（卡片顶部同时上移出画面）；手机 overlay 固定铺满视口，无需滚动。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1103/before-product-tree.json) 的 digest 为 `37cd6d38c238ac18bcd92c4ccf74e65209c564126ae8becfad9391ef049bd199`（145 个文件），After 清单 [after-product-tree.json](../../evidence/plan-1103/after-product-tree.json) 的 digest 为 `69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0`（145 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1103-before .plan/plan-1103-after`、`git archive b206908e | tar -x -C .plan/plan-1103-before`、`git archive 5e3d38d3 | tar -x -C .plan/plan-1103-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1103/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档，必须显式 `--after-commit`）：`npm run screenshots:container -- evidence/plan-1103/capture.mjs --after-commit 5e3d38d3b6af667f572501649d95783c9e74e230`
+- 文件与 sha256（文件均在 `evidence/plan-1103/`）：
+  - `before-hub-ghost-1440x1000.png` — `8cc6a283f3f262f3f70ff1230863060c75c5ed94da46cc759d6833a68bf95012`
+  - `after-hub-ghost-1440x1000.png` — `dc4147549c305c20a6b3ec244d2a82550855b709f2073d9abb8c31ee811ac43e`
+  - `before-zhen-sha-settlement-1440x1000.png` — `6fe433ab6c82a9c6c188afa2f5f6fb873101401ce5fcfd711a1b9e342d98cb04`
+  - `after-zhen-sha-settlement-1440x1000.png` — `6177cbdd62b678cfe4d6cc65ff6b408cf384880d8f3c664f123b7efe3d0b6078`
+  - `before-hub-ghost-320x640.png` — `d7bc232c3118d093b44e30a8d894f5c3dfccef29eaad2f37d30588f7aca5a6ae`
+  - `after-hub-ghost-320x640.png` — `97f9ef975d1effef6acf89c235b912679ba4307d0a995cd0564d45c621c7bcc0`
+  - `before-zhen-sha-settlement-320x640.png` — `fd90bfbbae7d06f77455853f2e34339cd2a57b5f06305188f228c36d5b716acc`
+  - `after-zhen-sha-settlement-320x640.png` — `93682c2e44f685ed19c9d70a0793c9134bf95b4e95d7352e7a38024d45d18437`
+
+结构守卫是 `tests/unit/evidence-plan-1103.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。

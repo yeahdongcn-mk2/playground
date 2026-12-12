@@ -1,0 +1,878 @@
+{
+  "baselineCommit": "b206908e6d83cda787e1ec3e7962c97434c6ac1e",
+  "baselineShort": "b206908e",
+  "afterCommit": "5e3d38d3b6af667f572501649d95783c9e74e230",
+  "afterShort": "5e3d38d3",
+  "provenance": {
+    "before": {
+      "commit": "b206908e6d83cda787e1ec3e7962c97434c6ac1e",
+      "productTreeSha256": "37cd6d38c238ac18bcd92c4ccf74e65209c564126ae8becfad9391ef049bd199",
+      "fileCount": 145
+    },
+    "after": {
+      "commit": "5e3d38d3b6af667f572501649d95783c9e74e230",
+      "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
+      "fileCount": 145
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1103-after",
+    "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
+    "fileCount": 145
+  },
+  "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1103/capture.mjs --after-commit 5e3d38d3b6af667f572501649d95783c9e74e230",
+  "capturedAt": "2026-12-12T07:35:23.831Z",
+  "previewPort": 4218,
+  "beforePort": 4219,
+  "pages": {
+    "hub": "#/",
+    "settlement": "#/games/zhen-sha?debug=1&seed=7"
+  },
+  "phases": [
+    "before",
+    "after"
+  ],
+  "scenarios": [
+    "hub",
+    "settlement"
+  ],
+  "context": {
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezoneId": "UTC",
+    "fixedClock": "2026-12-12T12:00:00Z",
+    "desktop": {
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1
+    },
+    "mobile": {
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "isMobile": true,
+      "hasTouch": true
+    }
+  },
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 2
+    }
+  ],
+  "hubAnchor": {
+    "desktop": 400,
+    "mobile": 420
+  },
+  "fixtures": {
+    "ledger": {
+      "key": "playground:v1:ghost.history",
+      "version": 1,
+      "entries": [
+        {
+          "game": "zhen-sha",
+          "at": 1796904000000,
+          "run": {
+            "version": 1,
+            "seed": 8,
+            "firstTelegraphTicks": 180,
+            "inputs": [
+              {
+                "action": "block",
+                "tick": 180
+              },
+              {
+                "action": "block",
+                "tick": 360
+              },
+              {
+                "action": "block",
+                "tick": 540
+              },
+              {
+                "action": "charge",
+                "tick": 560
+              },
+              {
+                "action": "strike",
+                "tick": 570
+              }
+            ],
+            "result": {
+              "status": "lost",
+              "elapsedMs": 3200,
+              "perfects": 0
+            }
+          }
+        },
+        {
+          "game": "zhen-sha",
+          "at": 1797076800000,
+          "run": {
+            "version": 1,
+            "seed": 7,
+            "firstTelegraphTicks": 180,
+            "inputs": [
+              {
+                "action": "block",
+                "tick": 180
+              },
+              {
+                "action": "block",
+                "tick": 360
+              },
+              {
+                "action": "block",
+                "tick": 540
+              },
+              {
+                "action": "charge",
+                "tick": 560
+              },
+              {
+                "action": "strike",
+                "tick": 570
+              }
+            ],
+            "result": {
+              "status": "won",
+              "elapsedMs": 4758.333333333333,
+              "perfects": 3
+            }
+          }
+        }
+      ],
+      "expectedLatest": {
+        "result": "won",
+        "resultText": "胜利",
+        "durationText": "用时 4.76 秒",
+        "elapsedMs": "4758.333333333333"
+      }
+    },
+    "settlement": {
+      "url": "#/games/zhen-sha?debug=1&seed=7",
+      "seed": 7,
+      "openingTicks": 180,
+      "inputs": [
+        "step:180",
+        "block",
+        "step:1",
+        "step:179",
+        "block",
+        "step:1",
+        "step:179",
+        "block",
+        "step:1",
+        "charge",
+        "step:1",
+        "strike",
+        "step:1"
+      ],
+      "expectedStatus": "won",
+      "expectedPerfects": 3
+    }
+  },
+  "rows": [
+    {
+      "file": "before-hub-ghost-1440x1000.png",
+      "phase": "before",
+      "scenario": "hub",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4219#/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "8cc6a283f3f262f3f70ff1230863060c75c5ed94da46cc759d6833a68bf95012",
+      "state": {
+        "pageTop": 808.640625,
+        "scrollY": 409,
+        "gamesTop": 399.640625,
+        "scenario": "hub",
+        "route": "home",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 → 今日一局 打砖块 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "blockCount": 0,
+        "replayCount": 0,
+        "block": null,
+        "expectedGamesTop": 400,
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":3200,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-hub-ghost-320x640.png",
+      "phase": "before",
+      "scenario": "hub",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4219#/",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "d7bc232c3118d093b44e30a8d894f5c3dfccef29eaad2f37d30588f7aca5a6ae",
+      "state": {
+        "pageTop": 1356.65625,
+        "scrollY": 937,
+        "gamesTop": 419.65625,
+        "scenario": "hub",
+        "route": "home",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 → 今日一局 打砖块 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "blockCount": 0,
+        "replayCount": 0,
+        "block": null,
+        "expectedGamesTop": 420,
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":3200,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-zhen-sha-settlement-1440x1000.png",
+      "phase": "before",
+      "scenario": "settlement",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4219#/games/zhen-sha?debug=1&seed=7",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "6fe433ab6c82a9c6c188afa2f5f6fb873101401ce5fcfd711a1b9e342d98cb04",
+      "state": {
+        "overlayBeforeScrollTop": 0,
+        "overlayScrollTop": 74,
+        "overlayScrollHeight": 738,
+        "overlayClientHeight": 651,
+        "scenario": "settlement",
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 DOM · 动作 · 弹反 镇煞 Zhen Sha 势 完美 3 中招 0 / 3 镇煞 镇煞 VICTORY 一棍定魂 完美 3 用时 4.5s 刀光 6 道 首领 黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战 复制幽灵链接 轻点 格挡 长按 蓄势 松手 棍击 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。 CONTROLS 三种手势 轻点 格挡杀招 长按 蓄起金棍 松手 一棍击出 STATUS 本局 判定 一棍定魂 得分 1900 状态 胜利 重开 首领只有一招：长枪突刺。看准枪尖亮起的时机轻点，三次完美便破防。 你赢了，一棍定魂 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "gameStatus": "won",
+        "overlayHidden": false,
+        "settlementCount": 1,
+        "settlement": {
+          "group": {
+            "tag": "DIV",
+            "text": "VICTORY 一棍定魂 完美3 用时4.5s 刀光6 道 首领黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战复制幽灵链接",
+            "href": null,
+            "hidden": false,
+            "display": "flex",
+            "box": {
+              "x": 391,
+              "y": 133.140625,
+              "width": 340,
+              "height": 709.890625,
+              "right": 731,
+              "bottom": 843.03125
+            }
+          },
+          "title": "一棍定魂",
+          "perfects": "3",
+          "elapsed": "4.5s",
+          "box": {
+            "x": 391,
+            "y": 133.140625,
+            "width": 340,
+            "height": 709.890625,
+            "right": 731,
+            "bottom": 843.03125
+          }
+        },
+        "overlayBox": {
+          "x": 352,
+          "y": 193.140625,
+          "width": 418,
+          "height": 651.328125,
+          "right": 770,
+          "bottom": 844.46875
+        },
+        "stageBox": {
+          "x": 351,
+          "y": 192.140625,
+          "width": 420,
+          "height": 653.328125,
+          "right": 771,
+          "bottom": 845.46875
+        },
+        "ghostActionBox": {
+          "x": 404,
+          "y": 786.03125,
+          "width": 314,
+          "height": 44,
+          "right": 718,
+          "bottom": 830.03125
+        },
+        "hitTest": {
+          "replay": null,
+          "button": true
+        },
+        "ghostActionCount": 1,
+        "ghostReplayCount": 0,
+        "ghostButtonCount": 1,
+        "replay": null,
+        "button": {
+          "tag": "BUTTON",
+          "text": "复制幽灵链接",
+          "href": null,
+          "hidden": false,
+          "display": "flex",
+          "box": {
+            "x": 404,
+            "y": 786.03125,
+            "width": 314,
+            "height": 44,
+            "right": 718,
+            "bottom": 830.03125
+          }
+        },
+        "debug": {
+          "status": "won",
+          "perfects": 3,
+          "elapsedMs": 4525,
+          "seed": 7,
+          "ghostMode": "recording",
+          "settlementOpen": true
+        },
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-zhen-sha-settlement-320x640.png",
+      "phase": "before",
+      "scenario": "settlement",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4219#/games/zhen-sha?debug=1&seed=7",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "fd90bfbbae7d06f77455853f2e34339cd2a57b5f06305188f228c36d5b716acc",
+      "state": {
+        "overlayBeforeScrollTop": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 640,
+        "overlayClientHeight": 640,
+        "scenario": "settlement",
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 DOM · 动作 · 弹反 镇煞 Zhen Sha 势 完美 3 中招 0 / 3 镇煞 镇煞 VICTORY 一棍定魂 完美 3 用时 4.5s 刀光 6 道 首领 黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战 复制幽灵链接 轻点 格挡 长按 蓄势 松手 棍击 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。 CONTROLS 三种手势 轻点 格挡杀招 长按 蓄起金棍 松手 一棍击出 STATUS 本局 判定 一棍定魂 得分 1900 状态 胜利 重开 首领只有一招：长枪突刺。看准枪尖亮起的时机轻点，三次完美便破防。 你赢了，一棍定魂 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "gameStatus": "won",
+        "overlayHidden": false,
+        "settlementCount": 1,
+        "settlement": {
+          "group": {
+            "tag": "DIV",
+            "text": "VICTORY 一棍定魂 完美3 用时4.5s 刀光6 道 首领黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战复制幽灵链接",
+            "href": null,
+            "hidden": false,
+            "display": "flex",
+            "box": {
+              "x": 10,
+              "y": 13.0625,
+              "width": 300,
+              "height": 613.890625,
+              "right": 310,
+              "bottom": 626.953125
+            }
+          },
+          "title": "一棍定魂",
+          "perfects": "3",
+          "elapsed": "4.5s",
+          "box": {
+            "x": 10,
+            "y": 13.0625,
+            "width": 300,
+            "height": 613.890625,
+            "right": 310,
+            "bottom": 626.953125
+          }
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640
+        },
+        "stageBox": {
+          "x": 12,
+          "y": 304.359375,
+          "width": 296,
+          "height": 460.4375,
+          "right": 308,
+          "bottom": 764.796875
+        },
+        "ghostActionBox": {
+          "x": 21,
+          "y": 571.953125,
+          "width": 278,
+          "height": 44,
+          "right": 299,
+          "bottom": 615.953125
+        },
+        "hitTest": {
+          "replay": null,
+          "button": true
+        },
+        "ghostActionCount": 1,
+        "ghostReplayCount": 0,
+        "ghostButtonCount": 1,
+        "replay": null,
+        "button": {
+          "tag": "BUTTON",
+          "text": "复制幽灵链接",
+          "href": null,
+          "hidden": false,
+          "display": "flex",
+          "box": {
+            "x": 21,
+            "y": 571.953125,
+            "width": 278,
+            "height": 44,
+            "right": 299,
+            "bottom": 615.953125
+          }
+        },
+        "debug": {
+          "status": "won",
+          "perfects": 3,
+          "elapsedMs": 4525,
+          "seed": 7,
+          "ghostMode": "recording",
+          "settlementOpen": true
+        },
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-hub-ghost-1440x1000.png",
+      "phase": "after",
+      "scenario": "hub",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4218#/",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "dc4147549c305c20a6b3ec244d2a82550855b709f2073d9abb8c31ee811ac43e",
+      "state": {
+        "pageTop": 946.25,
+        "scrollY": 546,
+        "gamesTop": 400.25,
+        "scenario": "hub",
+        "route": "home",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 → 今日一局 打砖块 战绩册 → REPLAY 本机幽灵 最近一局 胜利 用时 4.76 秒 再打一局 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "blockCount": 1,
+        "replayCount": 1,
+        "block": {
+          "result": "won",
+          "text": "REPLAY 本机幽灵 最近一局 胜利 用时 4.76 秒 再打一局 →",
+          "resultText": "胜利",
+          "durationText": "用时 4.76 秒",
+          "elapsedMs": "4758.333333333333",
+          "replay": {
+            "tag": "A",
+            "text": "再打一局 →",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+            "hidden": false,
+            "display": "flex",
+            "box": {
+              "x": 1273.40625,
+              "y": 298.671875,
+              "width": 119.59375,
+              "height": 45.546875,
+              "right": 1393,
+              "bottom": 344.21875
+            }
+          },
+          "box": {
+            "x": 24,
+            "y": 262.640625,
+            "width": 1392,
+            "height": 117.609375,
+            "right": 1416,
+            "bottom": 380.25
+          }
+        },
+        "expectedGamesTop": 400,
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":3200,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-hub-ghost-320x640.png",
+      "phase": "after",
+      "scenario": "hub",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4218#/",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "97f9ef975d1effef6acf89c235b912679ba4307d0a995cd0564d45c621c7bcc0",
+      "state": {
+        "pageTop": 1543.8125,
+        "scrollY": 1124,
+        "gamesTop": 419.8125,
+        "scenario": "hub",
+        "route": "home",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 → 今日一局 打砖块 战绩册 → REPLAY 本机幽灵 最近一局 胜利 用时 4.76 秒 再打一局 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "blockCount": 1,
+        "replayCount": 1,
+        "block": {
+          "result": "won",
+          "text": "REPLAY 本机幽灵 最近一局 胜利 用时 4.76 秒 再打一局 →",
+          "resultText": "胜利",
+          "durationText": "用时 4.76 秒",
+          "elapsedMs": "4758.333333333333",
+          "replay": {
+            "tag": "A",
+            "text": "再打一局 →",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+            "hidden": false,
+            "display": "flex",
+            "box": {
+              "x": 35,
+              "y": 347.265625,
+              "width": 119.59375,
+              "height": 45.546875,
+              "right": 154.59375,
+              "bottom": 392.8125
+            }
+          },
+          "box": {
+            "x": 12,
+            "y": 232.65625,
+            "width": 296,
+            "height": 179.15625,
+            "right": 308,
+            "bottom": 411.8125
+          }
+        },
+        "expectedGamesTop": 420,
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":3200,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-zhen-sha-settlement-1440x1000.png",
+      "phase": "after",
+      "scenario": "settlement",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4218#/games/zhen-sha?debug=1&seed=7",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "6177cbdd62b678cfe4d6cc65ff6b408cf384880d8f3c664f123b7efe3d0b6078",
+      "state": {
+        "overlayBeforeScrollTop": 0,
+        "overlayScrollTop": 74,
+        "overlayScrollHeight": 738,
+        "overlayClientHeight": 651,
+        "scenario": "settlement",
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 DOM · 动作 · 弹反 镇煞 Zhen Sha 势 完美 3 中招 0 / 3 镇煞 镇煞 VICTORY 一棍定魂 完美 3 用时 4.5s 刀光 6 道 首领 黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战 再打这个影子 复制幽灵链接 轻点 格挡 长按 蓄势 松手 棍击 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。 CONTROLS 三种手势 轻点 格挡杀招 长按 蓄起金棍 松手 一棍击出 STATUS 本局 判定 一棍定魂 得分 1900 状态 胜利 重开 首领只有一招：长枪突刺。看准枪尖亮起的时机轻点，三次完美便破防。 你赢了，一棍定魂 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "gameStatus": "won",
+        "overlayHidden": false,
+        "settlementCount": 1,
+        "settlement": {
+          "group": {
+            "tag": "DIV",
+            "text": "VICTORY 一棍定魂 完美3 用时4.5s 刀光6 道 首领黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战再打这个影子复制幽灵链接",
+            "href": null,
+            "hidden": false,
+            "display": "flex",
+            "box": {
+              "x": 391,
+              "y": 133.140625,
+              "width": 340,
+              "height": 709.890625,
+              "right": 731,
+              "bottom": 843.03125
+            }
+          },
+          "title": "一棍定魂",
+          "perfects": "3",
+          "elapsed": "4.5s",
+          "box": {
+            "x": 391,
+            "y": 133.140625,
+            "width": 340,
+            "height": 709.890625,
+            "right": 731,
+            "bottom": 843.03125
+          }
+        },
+        "overlayBox": {
+          "x": 352,
+          "y": 193.140625,
+          "width": 418,
+          "height": 651.328125,
+          "right": 770,
+          "bottom": 844.46875
+        },
+        "stageBox": {
+          "x": 351,
+          "y": 192.140625,
+          "width": 420,
+          "height": 653.328125,
+          "right": 771,
+          "bottom": 845.46875
+        },
+        "ghostActionBox": {
+          "x": 404,
+          "y": 786.03125,
+          "width": 314,
+          "height": 44,
+          "right": 718,
+          "bottom": 830.03125
+        },
+        "hitTest": {
+          "replay": true,
+          "button": true
+        },
+        "ghostActionCount": 1,
+        "ghostReplayCount": 1,
+        "ghostButtonCount": 1,
+        "replay": {
+          "tag": "A",
+          "text": "再打这个影子",
+          "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjoxLCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU0MV0sWzIsNTQyXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ1MjUsInBlcmZlY3RzIjozfX0",
+          "hidden": false,
+          "display": "flex",
+          "box": {
+            "x": 404,
+            "y": 786.03125,
+            "width": 153,
+            "height": 44,
+            "right": 557,
+            "bottom": 830.03125
+          }
+        },
+        "button": {
+          "tag": "BUTTON",
+          "text": "复制幽灵链接",
+          "href": null,
+          "hidden": false,
+          "display": "flex",
+          "box": {
+            "x": 565,
+            "y": 786.03125,
+            "width": 153,
+            "height": 44,
+            "right": 718,
+            "bottom": 830.03125
+          }
+        },
+        "debug": {
+          "status": "won",
+          "perfects": 3,
+          "elapsedMs": 4525,
+          "seed": 7,
+          "ghostMode": "recording",
+          "settlementOpen": true
+        },
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-zhen-sha-settlement-320x640.png",
+      "phase": "after",
+      "scenario": "settlement",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4218#/games/zhen-sha?debug=1&seed=7",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "93682c2e44f685ed19c9d70a0793c9134bf95b4e95d7352e7a38024d45d18437",
+      "state": {
+        "overlayBeforeScrollTop": 0,
+        "overlayScrollTop": 0,
+        "overlayScrollHeight": 640,
+        "overlayClientHeight": 640,
+        "scenario": "settlement",
+        "title": "镇煞 · Playground Arcade",
+        "h1": "镇煞 Zhen Sha",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 DOM · 动作 · 弹反 镇煞 Zhen Sha 势 完美 3 中招 0 / 3 镇煞 镇煞 VICTORY 一棍定魂 完美 3 用时 4.5s 刀光 6 道 首领 黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战 再打这个影子 复制幽灵链接 轻点 格挡 长按 蓄势 松手 棍击 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。 CONTROLS 三种手势 轻点 格挡杀招 长按 蓄起金棍 松手 一棍击出 STATUS 本局 判定 一棍定魂 得分 1900 状态 胜利 重开 首领只有一招：长枪突刺。看准枪尖亮起的时机轻点，三次完美便破防。 你赢了，一棍定魂 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "gameStatus": "won",
+        "overlayHidden": false,
+        "settlementCount": 1,
+        "settlement": {
+          "group": {
+            "tag": "DIV",
+            "text": "VICTORY 一棍定魂 完美3 用时4.5s 刀光6 道 首领黑煞 · 第 1 阶段 再来一局 保存战绩符 返回大厅 发起挑战再打这个影子复制幽灵链接",
+            "href": null,
+            "hidden": false,
+            "display": "flex",
+            "box": {
+              "x": 10,
+              "y": 13.0625,
+              "width": 300,
+              "height": 613.890625,
+              "right": 310,
+              "bottom": 626.953125
+            }
+          },
+          "title": "一棍定魂",
+          "perfects": "3",
+          "elapsed": "4.5s",
+          "box": {
+            "x": 10,
+            "y": 13.0625,
+            "width": 300,
+            "height": 613.890625,
+            "right": 310,
+            "bottom": 626.953125
+          }
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "right": 320,
+          "bottom": 640
+        },
+        "stageBox": {
+          "x": 12,
+          "y": 304.359375,
+          "width": 296,
+          "height": 460.4375,
+          "right": 308,
+          "bottom": 764.796875
+        },
+        "ghostActionBox": {
+          "x": 21,
+          "y": 571.953125,
+          "width": 278,
+          "height": 44,
+          "right": 299,
+          "bottom": 615.953125
+        },
+        "hitTest": {
+          "replay": true,
+          "button": true
+        },
+        "ghostActionCount": 1,
+        "ghostReplayCount": 1,
+        "ghostButtonCount": 1,
+        "replay": {
+          "tag": "A",
+          "text": "再打这个影子",
+          "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjoxLCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU0MV0sWzIsNTQyXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ1MjUsInBlcmZlY3RzIjozfX0",
+          "hidden": false,
+          "display": "flex",
+          "box": {
+            "x": 21,
+            "y": 571.953125,
+            "width": 135,
+            "height": 44,
+            "right": 156,
+            "bottom": 615.953125
+          }
+        },
+        "button": {
+          "tag": "BUTTON",
+          "text": "复制幽灵链接",
+          "href": null,
+          "hidden": false,
+          "display": "flex",
+          "box": {
+            "x": 164,
+            "y": 571.953125,
+            "width": 135,
+            "height": 44,
+            "right": 299,
+            "bottom": 615.953125
+          }
+        },
+        "debug": {
+          "status": "won",
+          "perfects": 3,
+          "elapsedMs": 4525,
+          "seed": 7,
+          "ghostMode": "recording",
+          "settlementOpen": true
+        },
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    }
+  ]
+}
