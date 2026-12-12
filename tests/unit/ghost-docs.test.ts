@@ -64,6 +64,14 @@ const README_KEYWORDS = [
   '零 fetch / XHR / WebSocket',
   'console error',
   'tests/e2e/zhen-sha-ghost.spec.ts',
+  'tests/e2e/ghosts-cases.ts',
+  '本机幽灵',
+  '再打一局',
+  'hub-ghost',
+  'hub-ghost-replay',
+  '再打这个影子',
+  'data-testid="ghost-replay"',
+  'ghostReplayHref',
   'docs/framework.md',
 ] as const;
 
@@ -131,6 +139,21 @@ const FRAMEWORK_KEYWORDS = [
   'createGhostLinkAction',
   'ghost-link-input',
   'Clipboard',
+  'GhostLedger.latest()',
+  'lastGhost',
+  'renderGhostEntry',
+  '本机幽灵',
+  'hub-ghost',
+  'hub-ghost-result',
+  'hub-ghost-duration',
+  'hub-ghost-replay',
+  'ghost-action',
+  '`ghost-replay`',
+  '再打这个影子',
+  'GHOST_REPLAY_LABEL',
+  'ghostReplayHref',
+  'clearGhostSettlement',
+  'tests/e2e/ghosts-cases.ts',
   'tests/e2e/zhen-sha-ghost.spec.ts',
   'tests/unit/ghost-docs.test.ts',
   '[README.md](../README.md)',
@@ -198,6 +221,16 @@ function replaceSectionBody(
     replace(body),
     ...lines.slice(end),
   ].join('\n');
+}
+
+/** Remove every blank-line-delimited paragraph that mentions `needle`. */
+function removeParagraphContaining(text: string, needle: string): string {
+  const paragraphs = text.replace(/\r\n?/gu, '\n').split('\n\n');
+  const kept = paragraphs.filter((paragraph) => !paragraph.includes(needle));
+  if (kept.length === paragraphs.length) {
+    throw new Error(`找不到包含「${needle}」的段落`);
+  }
+  return kept.join('\n\n');
 }
 
 /** Remove one section (heading and body) from a document. */
@@ -501,6 +534,41 @@ describe('幽灵同场文档结构守卫', () => {
         ),
         expect.stringContaining(
           'docs/framework.md「幽灵同场」小节缺少必需内容：non-standard-opening',
+        ),
+      ]),
+    );
+  });
+
+  it('删掉 README 大厅「本机幽灵」说明时守卫失败', () => {
+    const mutated = removeParagraphContaining(README_TEXT, '本机幽灵');
+    const problems = collectProblems(mutated, FRAMEWORK_TEXT);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('README.md「幽灵同场」小节缺少必需内容：本机幽灵'),
+        expect.stringContaining('README.md「幽灵同场」小节缺少必需内容：再打一局'),
+        expect.stringContaining(
+          'README.md「幽灵同场」小节缺少必需内容：hub-ghost-replay',
+        ),
+      ]),
+    );
+    // Exact match: `stringContaining('hub-ghost')` would also accept the
+    // `hub-ghost-replay` problem, so the shorter keyword needs its own pin.
+    expect(problems).toContain('README.md「幽灵同场」小节缺少必需内容：hub-ghost');
+  });
+
+  it('删掉 framework 结算「再打这个影子」说明时守卫失败', () => {
+    const mutated = removeParagraphContaining(FRAMEWORK_TEXT, 'GHOST_REPLAY_LABEL');
+    const problems = collectProblems(README_TEXT, mutated);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md「幽灵同场」小节缺少必需内容：GHOST_REPLAY_LABEL',
+        ),
+        expect.stringContaining(
+          'docs/framework.md「幽灵同场」小节缺少必需内容：再打这个影子',
+        ),
+        expect.stringContaining(
+          'docs/framework.md「幽灵同场」小节缺少必需内容：src/games/ghost-link-action.ts',
         ),
       ]),
     );
