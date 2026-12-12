@@ -110,11 +110,18 @@ describe('current game copy', () => {
 
   it('keeps the index.html title and description on the six games plus blank canvas', () => {
     const title = extract(INDEX, /<title>([^<]+)<\/title>/, '<title>');
+    // The browser-tab copy is the product voice: six games, ready to play.
+    // The retired "共享游戏框架" wording must not return to the tab title.
+    expect(title).toContain('Playground Arcade');
     expect(title).toContain(`${countLabel}游戏`);
-    expect(title).toContain('共享游戏框架');
-    // The browser-tab copy names the two most recent games.
-    expect(title).toContain('扫雷');
-    expect(title).toContain('镇煞');
+    expect(title).toContain('打开就玩');
+    expect(title).not.toContain('框架');
+    const ogTitle = extract(
+      INDEX,
+      /<meta\s+property="og:title"\s+content="([^"]+)"/,
+      'og:title',
+    );
+    expect(ogTitle).toBe(title);
 
     const description = extract(
       INDEX,
@@ -135,19 +142,31 @@ describe('current game copy', () => {
   it('keeps the app shell footer and document title on the six games', () => {
     expect(APP).toContain(`共享游戏框架 · ${countLabel}游戏已上线`);
     expect(APP).toContain(
-      `document.title = 'Playground Arcade · 共享游戏框架与${countLabel}游戏';`,
+      `document.title = 'Playground Arcade · ${countLabel}游戏，打开就玩';`,
     );
   });
 
   it('keeps the hub eyebrow and lede on the current six-game story', () => {
     const eyebrow = extract(HUB, /<p class="eyebrow">([\s\S]*?)<\/p>/, 'hub eyebrow');
     expect(eyebrow).not.toContain('ISSUE #11');
-    expect(eyebrow).toContain(`${countLabel}可玩游戏`);
+    expect(eyebrow).toContain(`${countLabel}游戏`);
+    expect(eyebrow).toContain('今天这一局');
 
     const lede = extract(HUB, /<p class="lede">([\s\S]*?)<\/p>/, 'hub lede');
-    expect(lede).toContain(`${countLabel}可玩游戏`);
+    expect(lede).toContain(`${countLabel}游戏`);
     for (const title of shippedTitles) {
       expect(lede).toContain(title);
+    }
+    // The arcade opening explains the games, not the framework behind them.
+    for (const retired of [
+      'Vite',
+      'TypeScript',
+      'Phaser',
+      'Three.js',
+      '共享游戏底座',
+      '框架能力',
+    ]) {
+      expect(lede, `hub lede should not mention ${retired}`).not.toContain(retired);
     }
   });
 

@@ -158,7 +158,15 @@ describe('hub card art', () => {
     );
     expect(hero).toContain('data-testid="enter-blank"');
     expect(hero).toContain('href="#/games/blank"');
-    expect(hero).toContain('看看框架能力');
+    // The arcade opening drops the framework-capabilities button and keeps
+    // the pipeline credit as one small source link instead of a hero CTA.
+    expect(hero).not.toContain('看看框架能力');
+    expect(hero).not.toContain('data-action="scroll-features"');
+    expect(hero).toContain('data-testid="enter-daily"');
+    expect(hero).toMatch(
+      /<p class="hero-made">\s*<a href="https:\/\/github\.com\/yeahdongcn-mk2\/playground"[^>]*>这是流水线做的/,
+    );
+    expect(hero.match(/class="hero-made"/g) ?? []).toHaveLength(1);
   });
 
   it('keeps five games plus blank in the grid and removes the duplicate zhen-sha entry', () => {
