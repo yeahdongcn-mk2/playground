@@ -1,0 +1,572 @@
+{
+  "script": "evidence/plan-1140/capture.mjs",
+  "issue": 1140,
+  "scene": "#/",
+  "beforeCommit": "e22d5879fe730a645f54751f886fe5ebd8a0e9d2",
+  "afterCommit": "729331be10876f7f83facafca8a413ed3c273c53",
+  "beforeProductTreeSha256": "fe4859ba9da29bfd3c4f034f1ebb781250772db48154b6951cbeb45b626a3bd4",
+  "afterProductTreeSha256": "0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77",
+  "fixedClock": "2026-12-12T12:00:00Z",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "image": {
+      "repository": "mcr.microsoft.com/playwright",
+      "tag": "v1.64.1-noble",
+      "digest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+    },
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "fonts": [
+      {
+        "name": "fonts-freefont-ttf",
+        "version": "20211204+svn4273-2"
+      },
+      {
+        "name": "fonts-ipafont-gothic",
+        "version": "00303-21ubuntu1"
+      },
+      {
+        "name": "fonts-liberation",
+        "version": "1:2.1.5-3"
+      },
+      {
+        "name": "fonts-noto-color-emoji",
+        "version": "2.047-0ubuntu0.24.04.1"
+      },
+      {
+        "name": "fonts-tlwg-loma-otf",
+        "version": "1:0.7.3-1"
+      },
+      {
+        "name": "fonts-unifont",
+        "version": "1:15.1.01-1build1"
+      },
+      {
+        "name": "fonts-wqy-zenhei",
+        "version": "0.9.45-8"
+      }
+    ],
+    "env": {
+      "EGL_PLATFORM": "surfaceless",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    }
+  },
+  "captures": [
+    {
+      "file": "evidence/plan-1140/before-hero-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "sha256": "86deb801e6429670fdfa7866e93eb3787c334cc4e86fba8a648f7ac1a556155f",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "starts unscrolled",
+          "value": true
+        },
+        {
+          "name": "retired hero copy present",
+          "value": true
+        },
+        {
+          "name": "retired stack terminology present",
+          "value": true
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "heroText": "SHARED GAME SHELL · 六款可玩游戏已上线\n\n一块画布，\n无限种玩法。\n\n用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。\n\n开始《镇煞》\n→\n联机扫雷\n→\n进入空白画布\n看看框架能力\n2D 引擎\nPhaser 4\n外壳\n原生 TS\n3D\nThree.js 预留\n首屏\n按需加载\nDOM / Canvas\n\n动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击\n\n镇煞 Zhen Sha\n\n一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。\n\n成就 0/2\n\n最近游玩\n还没玩过\n\n打开 →\n\n今日一局\n打砖块\n 战绩册\n→",
+        "primaryCount": 1,
+        "primaryTestId": "enter-zhen-sha",
+        "primaryHref": "#/games/zhen-sha",
+        "cta": {
+          "x": 24,
+          "y": 567.65625,
+          "width": 149.03125,
+          "height": 45.546875
+        },
+        "daily": {
+          "x": 1012.90625,
+          "y": 653.046875,
+          "width": 141.625,
+          "height": 45.546875
+        },
+        "onlineRoom": {
+          "x": 185.03125,
+          "y": 567.65625,
+          "width": 119.59375,
+          "height": 45.546875
+        },
+        "blank": {
+          "x": 316.625,
+          "y": 567.65625,
+          "width": 126.3125,
+          "height": 45.546875
+        },
+        "madeText": "",
+        "buttons": [
+          {
+            "testId": "enter-zhen-sha",
+            "text": "开始《镇煞》 →",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "text": "联机扫雷 →",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-blank",
+            "text": "进入空白画布",
+            "height": 45.546875
+          },
+          {
+            "testId": null,
+            "text": "看看框架能力",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-daily",
+            "text": "今日一局 打砖块",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-records",
+            "text": "战绩册 →",
+            "height": 45.546875
+          }
+        ],
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "file": "evidence/plan-1140/before-hero-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "sha256": "67c3350999cde6509204e906e5121dcb4b9512dc10108f9b2135d650e624c866",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "starts unscrolled",
+          "value": true
+        },
+        {
+          "name": "retired hero copy present",
+          "value": true
+        },
+        {
+          "name": "retired stack terminology present",
+          "value": true
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "heroText": "SHARED GAME SHELL · 六款可玩游戏已上线\n\n一块画布，\n无限种玩法。\n\n用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。\n\n开始《镇煞》\n→\n联机扫雷\n→\n进入空白画布\n看看框架能力\n2D 引擎\nPhaser 4\n外壳\n原生 TS\n3D\nThree.js 预留\n首屏\n按需加载\nDOM / Canvas\n\n动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击\n\n镇煞 Zhen Sha\n\n一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。\n\n成就 0/2\n\n最近游玩\n还没玩过\n\n打开 →\n\n今日一局\n打砖块\n 战绩册\n→",
+        "primaryCount": 1,
+        "primaryTestId": "enter-zhen-sha",
+        "primaryHref": "#/games/zhen-sha",
+        "cta": {
+          "x": 12,
+          "y": 988.59375,
+          "width": 90.65625,
+          "height": 92.640625
+        },
+        "daily": {
+          "x": 34.34375,
+          "y": 592.046875,
+          "width": 141.625,
+          "height": 45.546875
+        },
+        "onlineRoom": {
+          "x": 114.65625,
+          "y": 988.59375,
+          "width": 90.671875,
+          "height": 92.640625
+        },
+        "blank": {
+          "x": 217.328125,
+          "y": 988.59375,
+          "width": 90.671875,
+          "height": 92.640625
+        },
+        "madeText": "",
+        "buttons": [
+          {
+            "testId": "enter-zhen-sha",
+            "text": "开始《镇煞》 →",
+            "height": 92.640625
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "text": "联机扫雷 →",
+            "height": 92.640625
+          },
+          {
+            "testId": "enter-blank",
+            "text": "进入空白画布",
+            "height": 92.640625
+          },
+          {
+            "testId": null,
+            "text": "看看框架能力",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-daily",
+            "text": "今日一局 打砖块",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-records",
+            "text": "战绩册 →",
+            "height": 45.546875
+          }
+        ],
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "scrollY": 0
+      }
+    },
+    {
+      "file": "evidence/plan-1140/after-hero-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "sha256": "d81651689820aed801484991da3bbdcdb79d42a09ff803ba9fc01839a6ed458c",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "starts unscrolled",
+          "value": true
+        },
+        {
+          "name": "single primary CTA",
+          "value": "enter-zhen-sha"
+        },
+        {
+          "name": "primary CTA href",
+          "value": "#/games/zhen-sha"
+        },
+        {
+          "name": "daily entry present",
+          "value": true
+        },
+        {
+          "name": "online room entry present",
+          "value": true
+        },
+        {
+          "name": "blank canvas entry present",
+          "value": true
+        },
+        {
+          "name": "primary CTA fully on first screen",
+          "value": "{\"x\":24,\"y\":549.15625,\"width\":149.03125,\"height\":45.546875}"
+        },
+        {
+          "name": "primary CTA height",
+          "value": 45.546875
+        },
+        {
+          "name": "all hero CTA heights",
+          "value": [
+            "enter-zhen-sha:45.546875",
+            "enter-online-minesweeper:45.546875",
+            "enter-blank:45.546875",
+            "enter-daily:45.546875",
+            "enter-records:45.546875"
+          ]
+        },
+        {
+          "name": "no retired stack terminology",
+          "value": true
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "pipeline credit line",
+          "value": "这是流水线做的 · GitHub 源码"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "heroText": "ARCADE OPEN · 六款游戏 · 今天这一局\n\n街机厅开场，\n今天这一局。\n\n贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》，六款游戏都已摆上机台； 今天这一局也排好了，推门就开打。\n\n开始《镇煞》\n→\n联机扫雷\n→\n进入空白画布\n\n这是流水线做的 · GitHub 源码\n\nDOM / Canvas\n\n动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击\n\n镇煞 Zhen Sha\n\n一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。\n\n成就 0/2\n\n最近游玩\n还没玩过\n\n打开 →\n\n今日一局\n打砖块\n 战绩册\n→",
+        "primaryCount": 1,
+        "primaryTestId": "enter-zhen-sha",
+        "primaryHref": "#/games/zhen-sha",
+        "cta": {
+          "x": 24,
+          "y": 549.15625,
+          "width": 149.03125,
+          "height": 45.546875
+        },
+        "daily": {
+          "x": 1012.90625,
+          "y": 631,
+          "width": 141.625,
+          "height": 45.546875
+        },
+        "onlineRoom": {
+          "x": 185.03125,
+          "y": 549.15625,
+          "width": 119.59375,
+          "height": 45.546875
+        },
+        "blank": {
+          "x": 316.625,
+          "y": 549.15625,
+          "width": 126.3125,
+          "height": 45.546875
+        },
+        "madeText": "这是流水线做的 · GitHub 源码",
+        "buttons": [
+          {
+            "testId": "enter-zhen-sha",
+            "text": "开始《镇煞》 →",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "text": "联机扫雷 →",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-blank",
+            "text": "进入空白画布",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-daily",
+            "text": "今日一局 打砖块",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-records",
+            "text": "战绩册 →",
+            "height": 45.546875
+          }
+        ],
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollY": 0
+      }
+    },
+    {
+      "file": "evidence/plan-1140/after-hero-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "sha256": "59174a4306aaf27198d4b504d316b3161b44160b6757ca5a5ee9df543c1de5b2",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "starts unscrolled",
+          "value": true
+        },
+        {
+          "name": "single primary CTA",
+          "value": "enter-zhen-sha"
+        },
+        {
+          "name": "primary CTA href",
+          "value": "#/games/zhen-sha"
+        },
+        {
+          "name": "daily entry present",
+          "value": true
+        },
+        {
+          "name": "online room entry present",
+          "value": true
+        },
+        {
+          "name": "blank canvas entry present",
+          "value": true
+        },
+        {
+          "name": "primary CTA fully on first screen",
+          "value": "{\"x\":12,\"y\":338.390625,\"width\":296,\"height\":45.546875}"
+        },
+        {
+          "name": "primary CTA height",
+          "value": 45.546875
+        },
+        {
+          "name": "all hero CTA heights",
+          "value": [
+            "enter-zhen-sha:45.546875",
+            "enter-online-minesweeper:45.546875",
+            "enter-blank:45.546875",
+            "enter-daily:45.546875",
+            "enter-records:45.546875"
+          ]
+        },
+        {
+          "name": "no retired stack terminology",
+          "value": true
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "pipeline credit line",
+          "value": "这是流水线做的 · GitHub 源码"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "heroText": "ARCADE OPEN · 六款游戏 · 今天这一局\n\n街机厅开场，\n今天这一局。\n\n贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》，六款游戏都已摆上机台； 今天这一局也排好了，推门就开打。\n\n开始《镇煞》\n→\n联机扫雷\n→\n进入空白画布\n\n这是流水线做的 · GitHub 源码\n\nDOM / Canvas\n\n动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击\n\n镇煞 Zhen Sha\n\n一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。\n\n成就 0/2\n\n最近游玩\n还没玩过\n\n打开 →\n\n今日一局\n打砖块\n 战绩册\n→",
+        "primaryCount": 1,
+        "primaryTestId": "enter-zhen-sha",
+        "primaryHref": "#/games/zhen-sha",
+        "cta": {
+          "x": 12,
+          "y": 338.390625,
+          "width": 296,
+          "height": 45.546875
+        },
+        "daily": {
+          "x": 34.34375,
+          "y": 989.53125,
+          "width": 141.625,
+          "height": 45.546875
+        },
+        "onlineRoom": {
+          "x": 12,
+          "y": 395.9375,
+          "width": 142,
+          "height": 45.546875
+        },
+        "blank": {
+          "x": 166,
+          "y": 395.9375,
+          "width": 142,
+          "height": 45.546875
+        },
+        "madeText": "这是流水线做的 · GitHub 源码",
+        "buttons": [
+          {
+            "testId": "enter-zhen-sha",
+            "text": "开始《镇煞》 →",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "text": "联机扫雷 →",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-blank",
+            "text": "进入空白画布",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-daily",
+            "text": "今日一局 打砖块",
+            "height": 45.546875
+          },
+          {
+            "testId": "enter-records",
+            "text": "战绩册 →",
+            "height": 45.546875
+          }
+        ],
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "scrollY": 0
+      }
+    }
+  ]
+}

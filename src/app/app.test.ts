@@ -886,7 +886,7 @@ describe('App achievements route', () => {
     });
     expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
     expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
-    expect(document.title).toBe('Playground Arcade · 共享游戏框架与六款游戏');
+    expect(document.title).toBe('Playground Arcade · 六款游戏，打开就玩');
   });
 
   it('does not let a late achievements import overwrite a newer route', async () => {
@@ -924,7 +924,7 @@ describe('App achievements route', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(root.dataset.route).toBe('home');
-      expect(routeTitle(root)).toContain('一块画布');
+      expect(routeTitle(root)).toContain('街机厅开场');
       expect(root.querySelector('#view [data-testid="achievements-page"]')).toBeNull();
       expect(root.querySelector('#view .route-error')).toBeNull();
     } finally {
@@ -973,7 +973,7 @@ describe('App achievements route', () => {
 });
 
 describe('App hub route', () => {
-  it('feeds the injected clock into the hub daily entry instead of the global clock', async () => {
+  it('feeds the injected clock into the hub daily entry and renders the arcade opening', async () => {
     // Pin the whole Date global (not only Date.now) to a different rotation day
     // (2026-12-08 -> zhen-sha) so this case fails if the home route falls back
     // to either `Date.now()` or `new Date()`. The injected clock picks
@@ -1002,6 +1002,42 @@ describe('App hub route', () => {
       const entryText = entry?.textContent ?? '';
       expect(entryText).toContain(injectedTitle);
       expect(entryText).not.toContain(decoyTitle);
+
+      // The arcade opening sells the six games and today's round only, keeps
+      // zhen-sha as the single primary CTA, and carries no framework jargon.
+      expect(document.title).toBe('Playground Arcade · 六款游戏，打开就玩');
+      expect(document.title).not.toContain('框架');
+      const hero = root.querySelector<HTMLElement>('#view .hero');
+      expect(hero).not.toBeNull();
+      const heroText = hero?.textContent ?? '';
+      for (const retired of [
+        'Vite',
+        'TypeScript',
+        'Phaser',
+        'Three.js',
+        '共享游戏底座',
+        '框架能力',
+        '框架',
+      ]) {
+        expect(heroText, `hero copy should not mention ${retired}`).not.toContain(retired);
+      }
+      expect(heroText).toContain('六款游戏');
+      expect(heroText).toContain(injectedTitle);
+
+      const primary = hero?.querySelectorAll<HTMLElement>('.button--primary') ?? [];
+      expect(primary).toHaveLength(1);
+      expect(primary[0]?.tagName, 'the primary CTA stays a real anchor').toBe('A');
+      expect(primary[0]?.getAttribute('data-testid')).toBe('enter-zhen-sha');
+      expect(primary[0]?.getAttribute('href')).toBe('#/games/zhen-sha');
+      expect(hero?.querySelector('[data-testid="enter-daily"]')).not.toBeNull();
+      expect(hero?.querySelector('[data-testid="enter-blank"]')).not.toBeNull();
+      expect(hero?.querySelector('[data-testid="enter-online-minesweeper"]')).not.toBeNull();
+      const made = hero?.querySelector<HTMLAnchorElement>('.hero-made a');
+      expect(made?.getAttribute('href')).toBe(
+        'https://github.com/yeahdongcn-mk2/playground',
+      );
+      expect(made?.textContent).toContain('这是流水线做的');
+      expect(hero?.querySelector('[data-action="scroll-features"]')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -1986,7 +2022,7 @@ describe('App daily page route', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(root.dataset.route).toBe('home');
-      expect(routeTitle(root)).toContain('一块画布');
+      expect(routeTitle(root)).toContain('街机厅开场');
       expect(root.querySelector('#view [data-testid="daily-page"]')).toBeNull();
       expect(root.querySelector('#view .route-error')).toBeNull();
     } finally {
@@ -2057,7 +2093,7 @@ describe('App records route', () => {
       expect(root.querySelector('#view #hero-title')).not.toBeNull();
     });
     expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
-    expect(document.title).toBe('Playground Arcade · 共享游戏框架与六款游戏');
+    expect(document.title).toBe('Playground Arcade · 六款游戏，打开就玩');
   });
 
   it('passes a fresh abort signal to the records page and aborts it on every route leave', async () => {
@@ -2432,7 +2468,7 @@ describe('App records route', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(root.dataset.route).toBe('home');
-      expect(routeTitle(root)).toContain('一块画布');
+      expect(routeTitle(root)).toContain('街机厅开场');
       expect(root.querySelector('#view [data-testid="records-page"]')).toBeNull();
       expect(root.querySelector('#view .route-error')).toBeNull();
     } finally {
@@ -2953,7 +2989,7 @@ describe('App ghosts route', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(root.dataset.route).toBe('home');
-      expect(routeTitle(root)).toContain('一块画布');
+      expect(routeTitle(root)).toContain('街机厅开场');
       expect(
         root.querySelector('#view [data-testid="ghosts-page"]'),
       ).toBeNull();
@@ -3334,7 +3370,7 @@ describe('App report route', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(root.dataset.route).toBe('home');
-      expect(routeTitle(root)).toContain('一块画布');
+      expect(routeTitle(root)).toContain('街机厅开场');
       expect(root.querySelector('#view .route-error')).toBeNull();
     } finally {
       reportModuleGate.pending = null;

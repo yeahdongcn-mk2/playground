@@ -101,13 +101,14 @@ async function expectInsideViewport(
   selector: string,
   width: number,
   height: number,
+  tolerance = 0,
 ): Promise<void> {
   const box = await page.locator(selector).boundingBox();
   expect(box, `${selector} should render a box`).not.toBeNull();
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.y).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-  expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+  expect(box!.x).toBeGreaterThanOrEqual(-tolerance);
+  expect(box!.y).toBeGreaterThanOrEqual(-tolerance);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width + tolerance);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(height + tolerance);
 }
 
 /** The CTA is in normal flow, not collapsed and not covered by a sibling. */
@@ -190,11 +191,20 @@ test.describe('zhen-sha hero feature card at 1440x1000', () => {
 test.describe('zhen-sha hero feature card at 320x640', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  test('keeps the feature card in the first screen without horizontal scroll', async ({
+  test('keeps the primary CTA on the first screen while the feature card follows', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page.getByTestId('game-card-zhen-sha')).toBeVisible();
+
+    // Issue #1140 reverses the narrow order: the arcade copy and the single
+    // primary CTA are the first screen, so the 435px feature card no longer
+    // starts there. The CTA must be fully visible without scrolling.
+    await expectInsideViewport(page, HERO_CTA, 320, 640);
+    const ctaBox = await page.locator(HERO_CTA).boundingBox();
+    expect(ctaBox).not.toBeNull();
+    expect(ctaBox!.height).toBeGreaterThanOrEqual(44);
+    await expectCtaReachable(page);
 
     const art = await readFeatureArt(page);
     expectInlineInkAndGold(art);
@@ -203,8 +213,11 @@ test.describe('zhen-sha hero feature card at 320x640', () => {
     expect(artBox).not.toBeNull();
     expect(artBox!.height).toBe(156);
 
-    await expectInsideViewport(page, FEATURE_CARD, 320, 640);
-    await expectCtaReachable(page);
+    // The feature card follows the copy and is still reachable by scrolling.
+    // Chromium can leave a sub-pixel scroll remainder at the bottom edge, so
+    // this scrolled check allows the same 1px rounding tolerance as overflow.
+    await page.getByTestId('game-card-zhen-sha').scrollIntoViewIfNeeded();
+    await expectInsideViewport(page, FEATURE_CARD, 320, 640, 1);
 
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

@@ -110,11 +110,18 @@ describe('current game copy', () => {
 
   it('keeps the index.html title and description on the six games plus blank canvas', () => {
     const title = extract(INDEX, /<title>([^<]+)<\/title>/, '<title>');
+    // The browser-tab copy is the product voice: six games, ready to play.
+    // The retired "共享游戏框架" wording must not return to the tab title.
+    expect(title).toContain('Playground Arcade');
     expect(title).toContain(`${countLabel}游戏`);
-    expect(title).toContain('共享游戏框架');
-    // The browser-tab copy names the two most recent games.
-    expect(title).toContain('扫雷');
-    expect(title).toContain('镇煞');
+    expect(title).toContain('打开就玩');
+    expect(title).not.toContain('框架');
+    const ogTitle = extract(
+      INDEX,
+      /<meta\s+property="og:title"\s+content="([^"]+)"/,
+      'og:title',
+    );
+    expect(ogTitle).toBe(title);
 
     const description = extract(
       INDEX,
@@ -127,6 +134,26 @@ describe('current game copy', () => {
     expect(description).toContain('空白画布');
     expect(description).toContain('扫雷');
     expect(description).toContain('镇煞');
+    // Pin the product-voice description itself, not just the game names: the
+    // retired Vite/TypeScript/Phaser wording also lists all six games, so the
+    // assertions below are what make reverting the preview copy red.
+    expect(description).toContain(`${countLabel}游戏`);
+    expect(description).toContain('打开就玩');
+    for (const retired of [
+      'Vite',
+      'TypeScript',
+      'Phaser',
+      'Three.js',
+      '共享游戏框架',
+      '共享游戏底座',
+      '框架能力',
+      '框架',
+    ]) {
+      expect(
+        description,
+        `the meta description should not mention ${retired}`,
+      ).not.toContain(retired);
+    }
     // The retired four-game copy must not come back in the static document.
     expect(INDEX).not.toMatch(STALE_FOUR_GAME_COUNT);
     expect(INDEX).not.toContain('贪食蛇、俄罗斯方块、2048、打砖块与空白画布');
@@ -135,19 +162,40 @@ describe('current game copy', () => {
   it('keeps the app shell footer and document title on the six games', () => {
     expect(APP).toContain(`共享游戏框架 · ${countLabel}游戏已上线`);
     expect(APP).toContain(
-      `document.title = 'Playground Arcade · 共享游戏框架与${countLabel}游戏';`,
+      `document.title = 'Playground Arcade · ${countLabel}游戏，打开就玩';`,
     );
   });
 
-  it('keeps the hub eyebrow and lede on the current six-game story', () => {
+  it('keeps the hub eyebrow, title and lede on the current six-game story', () => {
     const eyebrow = extract(HUB, /<p class="eyebrow">([\s\S]*?)<\/p>/, 'hub eyebrow');
     expect(eyebrow).not.toContain('ISSUE #11');
-    expect(eyebrow).toContain(`${countLabel}可玩游戏`);
+    expect(eyebrow).toContain(`${countLabel}游戏`);
+    expect(eyebrow).toContain('今天这一局');
+
+    const title = extract(HUB, /<h1 id="hero-title">([\s\S]*?)<\/h1>/, 'hub title');
+    expect(title).toContain('街机厅开场');
+    expect(title).toContain('今天这一局');
 
     const lede = extract(HUB, /<p class="lede">([\s\S]*?)<\/p>/, 'hub lede');
-    expect(lede).toContain(`${countLabel}可玩游戏`);
-    for (const title of shippedTitles) {
-      expect(lede).toContain(title);
+    expect(lede).toContain(`${countLabel}游戏`);
+    for (const shipped of shippedTitles) {
+      expect(lede).toContain(shipped);
+    }
+    // The arcade opening explains the games and today's round, not the
+    // framework behind them; "框架" itself must not return anywhere in the
+    // opening copy.
+    for (const text of [eyebrow, title, lede]) {
+      for (const retired of [
+        'Vite',
+        'TypeScript',
+        'Phaser',
+        'Three.js',
+        '共享游戏底座',
+        '框架能力',
+        '框架',
+      ]) {
+        expect(text, `hub opening should not mention ${retired}`).not.toContain(retired);
+      }
     }
   });
 
