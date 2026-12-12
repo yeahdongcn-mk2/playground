@@ -154,6 +154,12 @@ describe('resolveSocialPreviewUrl', () => {
     );
   });
 
+  it('accepts surrounding whitespace around the site URL', () => {
+    // Leading and trailing whitespace is trimmed; interior whitespace is
+    // rejected by the whitespace guard.
+    expect(resolveSocialPreviewUrl(`  ${SITE}  `)).toBe(IMAGE);
+  });
+
   it('keeps a custom origin and sub-path', () => {
     expect(resolveSocialPreviewUrl('https://example.com')).toBe(
       'https://example.com/social-preview.png',
@@ -200,6 +206,13 @@ describe('resolveSocialPreviewUrl', () => {
     expect(() => resolveSocialPreviewUrl('https://example.com/play\u0001ground/')).toThrow(
       /control characters/,
     );
+  });
+
+  it('rejects an http(s) URL that WHATWG parsing cannot resolve', () => {
+    // `https://` passes the prefix and character checks but has no host, so
+    // only the `new URL` guard turns the parser TypeError into a
+    // PagesDeployError.
+    expect(() => resolveSocialPreviewUrl('https://')).toThrow(PagesDeployError);
   });
 
   it('rejects a non-string site URL', () => {
@@ -285,6 +298,21 @@ describe('checkSocialPreviewHtml', () => {
     );
   });
 
+  it('accepts a head-only document with no closing head or body', () => {
+    // Both `</head>` and `<body>` may be omitted, in which case the head
+    // fragment runs to the end of the document. Without HEAD_PATTERN's `$`
+    // branch this document reports `missing <head> element`.
+    const html = `<!doctype html>
+<html>
+  <head>
+    <meta property="og:image" content="${IMAGE}">
+    <meta property="og:url" content="${SITE}">
+    <meta name="twitter:image" content="${IMAGE}">
+    <meta name="twitter:card" content="summary_large_image">
+`;
+    expect(checkSocialPreviewHtml(html)).toEqual([]);
+  });
+
   it('does not count body-level meta tags when </head> is omitted', () => {
     const html = `<!doctype html>
 <html>
@@ -330,6 +358,21 @@ describe('checkSocialPreviewHtml', () => {
     ]) {
       expect(message).toContain(`missing ${tag}`);
     }
+  });
+
+  it('reports a meta tag without a content attribute instead of throwing', () => {
+    const html = htmlWith().replace(
+      `<meta property="og:image" content="${IMAGE}" />`,
+      '<meta property="og:image" />',
+    );
+    // Guard the fixture: if htmlWith ever changes its tag serialization the
+    // replacement stops matching, and this must fail here rather than as a
+    // confusing "expected 1 failure, got 0".
+    expect(html).toContain('<meta property="og:image" />');
+    const failures = checkSocialPreviewHtml(html);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('og:image');
+    expect(failures[0]).toContain('got ""');
   });
 
   it('reads og:* only from property and twitter:* only from name', () => {
