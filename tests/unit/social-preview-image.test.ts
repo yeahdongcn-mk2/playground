@@ -11,22 +11,36 @@ import {
   WEBKIT_NARROW_FLAG,
 } from '../../scripts/lib/capture-targets.mjs';
 import { DEFAULT_PREVIEW_PORT } from '../../scripts/lib/preview-port.mjs';
+import {
+  ARCADE_HERO_PHRASES,
+  RETIRED_HERO_TERMS,
+  assertArcadeHero,
+} from '../../scripts/lib/social-preview-content.mjs';
 
 /**
- * Guards the committed social preview image (#1051 work0-t2).
+ * Guards the committed social preview image (#1051 work0-t2, re-shot by #1150).
  *
  * `public/social-preview.png` must be the real 1200x630 hub capture that the
  * evidence script writes, not a hand-made mockup or an image of another size.
  * The PNG's IHDR is read directly (signature + width/height, no decoder), and
  * the script's own `--print-capture-targets` declaration is spawned exactly as
- * the container entry reads it. The evidence README must keep naming the real
- * capture source, the retake command and the missing-before situation.
+ * the container entry reads it. #1150 also keeps the #1051 capture as the real
+ * Before image and makes the script fail on the retired first screen before it
+ * writes the PNG; both are covered here. The evidence README must record the
+ * Before/After hashes, the capture commit, the product tree digest and the
+ * hero content guard.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCRIPT_NAME = 'evidence/plan-1051/capture-social-preview.mjs';
 const SCRIPT_PATH = join(ROOT, SCRIPT_NAME);
 const IMAGE_PATH = join(ROOT, 'public', 'social-preview.png');
+const BEFORE_IMAGE_PATH = join(
+  ROOT,
+  'evidence',
+  'plan-1051',
+  'before-social-preview.png',
+);
 const README_PATH = join(ROOT, 'evidence', 'plan-1051', 'README.md');
 
 /** The link-preview size the social metadata expects. */
@@ -37,16 +51,28 @@ const PREVIEW_HEIGHT = 630;
 const SCRIPT_PREVIEW_PORT = 4360;
 
 /**
- * Provenance pin for the committed capture.
+ * Provenance pins for the committed captures.
  *
- * The fixed container reproduced this hash twice, so a hand-made mockup that
+ * The fixed container reproduced each hash twice, so a hand-made mockup that
  * happens to be 1200x630 cannot satisfy the suite: the committed bytes, the
- * evidence README and this constant must all agree. A deliberate re-capture
+ * evidence README and these constants must all agree. A deliberate re-capture
  * updates all three together.
+ *
+ * `PREVIEW_*` is the #1150 After image; `BEFORE_*` is the #1051 image kept as
+ * the real Before baseline.
  */
 const PREVIEW_SHA256 =
+  'cd90bc55d731585bdbdd8c9d6b1fbb47eac0236adae0ea5a1baa7470e2ff3dec';
+const PREVIEW_BYTES = 265_980;
+const BEFORE_SHA256 =
   'd02dcaa104db29dc6e5e2b5cb8c1af04c08e2fd0f1d1845befee0249147d0072';
-const PREVIEW_BYTES = 276_189;
+const BEFORE_BYTES = 276_189;
+
+/** Product commit the #1150 capture was built from (#1151 merged to main). */
+const CAPTURE_COMMIT = '977777c26c31bcb76b10c51e399ff5fab42a66f4';
+/** Aggregate digest of that commit's product tree (145 product files). */
+const CAPTURE_TREE_SHA256 =
+  '0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77';
 
 /** Shared flags `parseCaptureEngine` maps to WebKit; this script rejects them. */
 const WEBKIT_FLAGS = [
@@ -105,19 +131,64 @@ function declaredTargets(): Declaration {
   return JSON.parse(result.stdout) as Declaration;
 }
 
+/** Read the PNG IHDR dimensions without decoding the pixel data. */
+function pngSize(bytes: Buffer): { width: number; height: number } {
+  expect(bytes.subarray(0, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE);
+  expect(bytes.readUInt32BE(IHDR_LENGTH_OFFSET), 'IHDR 数据长度').toBe(13);
+  expect(bytes.toString('ascii', IHDR_TYPE_OFFSET, IHDR_WIDTH_OFFSET)).toBe(
+    'IHDR',
+  );
+  return {
+    width: bytes.readUInt32BE(IHDR_WIDTH_OFFSET),
+    height: bytes.readUInt32BE(IHDR_HEIGHT_OFFSET),
+  };
+}
+
+/** One labeled SHA-256 / byte-size record from the evidence README. */
+function readmePngRecord(
+  readme: string,
+  label: 'After' | 'Before',
+): { sha256: string; bytes: number } {
+  const pattern = new RegExp(
+    `${label}[^\\n]*SHA-256[：:]\\s*\`([0-9a-f]{64})\`\\s*[（(](\\d+)\\s*(?:字节|bytes)[）)]`,
+    'i',
+  );
+  const record = pattern.exec(readme);
+  expect(
+    record?.[1],
+    `README 必须记录 ${label} PNG 的 SHA-256`,
+  ).toBeDefined();
+  return {
+    sha256: record?.[1] ?? '',
+    bytes: Number(record?.[2]),
+  };
+}
+
+const CURRENT_HERO_TEXT = [
+  'ARCADE OPEN · 六款游戏 · 今天这一局',
+  '街机厅开场，',
+  '今天这一局。',
+  '贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》，六款游戏都已摆上机台；',
+  '今天这一局也排好了，推门就开打。',
+  '开始《镇煞》 → 联机扫雷 → 进入空白画布',
+].join('\n');
+
+const RETIRED_HERO_TEXT = [
+  '街机厅开场，今天这一局。',
+  'SHARED GAME SHELL · 六款可玩游戏已上线',
+  '一块画布，',
+  '无限种玩法。',
+  '用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座',
+  '进入空白画布',
+  '看看框架能力',
+  'Phaser 4 / 原生 TS / Three.js 预留',
+].join('\n');
+
 describe('public/social-preview.png', () => {
   it('is the recorded 1200x630 Chromium capture, not a same-size mockup', () => {
     const bytes = readFileSync(IMAGE_PATH);
 
-    expect(bytes.subarray(0, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE);
-    expect(bytes.readUInt32BE(IHDR_LENGTH_OFFSET), 'IHDR 数据长度').toBe(13);
-    expect(bytes.toString('ascii', IHDR_TYPE_OFFSET, IHDR_WIDTH_OFFSET)).toBe(
-      'IHDR',
-    );
-
-    const width = bytes.readUInt32BE(IHDR_WIDTH_OFFSET);
-    const height = bytes.readUInt32BE(IHDR_HEIGHT_OFFSET);
-    expect({ width, height }, '社交预览图的 IHDR 尺寸').toEqual({
+    expect(pngSize(bytes), '社交预览图的 IHDR 尺寸').toEqual({
       width: PREVIEW_WIDTH,
       height: PREVIEW_HEIGHT,
     });
@@ -129,17 +200,59 @@ describe('public/social-preview.png', () => {
     expect(digest, '提交 PNG 的 SHA-256').toBe(PREVIEW_SHA256);
   });
 
+  it('keeps the #1051 capture as the real Before image', () => {
+    const bytes = readFileSync(BEFORE_IMAGE_PATH);
+
+    expect(pngSize(bytes), 'Before 图的 IHDR 尺寸').toEqual({
+      width: PREVIEW_WIDTH,
+      height: PREVIEW_HEIGHT,
+    });
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(bytes.length, 'Before PNG 的字节数').toBe(BEFORE_BYTES);
+    expect(digest, 'Before PNG 的 SHA-256').toBe(BEFORE_SHA256);
+  });
+
   it('matches the sha256 and byte size recorded in the evidence README', () => {
     const readme = readFileSync(README_PATH, 'utf8');
-    // One record, so an unrelated byte-count elsewhere cannot satisfy it.
-    const record =
-      /SHA-256[：:]\s*`([0-9a-f]{64})`\s*[（(](\d+)\s*(?:字节|bytes)[）)]/i.exec(
-        readme,
+    expect(readmePngRecord(readme, 'After')).toEqual({
+      sha256: PREVIEW_SHA256,
+      bytes: PREVIEW_BYTES,
+    });
+    expect(readmePngRecord(readme, 'Before')).toEqual({
+      sha256: BEFORE_SHA256,
+      bytes: BEFORE_BYTES,
+    });
+  });
+
+  it('records the capture commit and the product tree digest', () => {
+    const readme = readFileSync(README_PATH, 'utf8');
+    const compactReadme = readme.replace(/\s+/g, ' ');
+    expect(
+      /捕获所用产品提交[：:]\s*`([0-9a-f]{40})`/.exec(readme)?.[1],
+      'README 必须记录捕获所用产品提交',
+    ).toBe(CAPTURE_COMMIT);
+    expect(
+      /产品树摘要[^\n]*`([0-9a-f]{64})`/.exec(readme)?.[1],
+      'README 必须记录捕获提交的产品树摘要',
+    ).toBe(CAPTURE_TREE_SHA256);
+    // The digest must be verifiable from the recorded commit, not from the
+    // working tree whose re-shot PNG bytes have already changed.
+    expect(compactReadme).toContain(`git archive ${CAPTURE_COMMIT}`);
+    expect(compactReadme).toContain('product-tree-provenance.mjs');
+  });
+
+  it('documents the hero content guard it applies', () => {
+    const readme = readFileSync(README_PATH, 'utf8');
+    const compactReadme = readme.replace(/\s+/g, ' ');
+    expect(compactReadme, 'README 必须说明守卫检查 .hero').toContain('.hero');
+    for (const phrase of ARCADE_HERO_PHRASES) {
+      expect(compactReadme, `README 必须记录必含文案 ${phrase}`).toContain(
+        phrase,
       );
-    expect(record?.[1], 'README 必须记录 PNG 的 SHA-256').toBe(PREVIEW_SHA256);
-    expect(Number(record?.[2]), 'README 必须记录 PNG 的字节数').toBe(
-      PREVIEW_BYTES,
-    );
+    }
+    for (const term of RETIRED_HERO_TERMS) {
+      expect(compactReadme, `README 必须记录退役文案 ${term}`).toContain(term);
+    }
   });
 
   it('pins the capture configuration that makes the PNG a real hub capture', () => {
@@ -159,6 +272,18 @@ describe('public/social-preview.png', () => {
     for (const [label, pattern] of pins) {
       expect(scriptSource, `脚本必须固定：${label}`).toMatch(pattern);
     }
+  });
+
+  it('checks the arcade hero before it can write the PNG', () => {
+    const scriptSource = readFileSync(SCRIPT_PATH, 'utf8');
+    expect(scriptSource).toContain("const HERO_CONTENT_SELECTOR = '.hero';");
+    const guardIndex = scriptSource.indexOf('assertArcadeHero(');
+    const captureIndex = scriptSource.indexOf('captureScreenshot(');
+    expect(guardIndex, '脚本必须调用首屏守卫').toBeGreaterThan(-1);
+    expect(
+      captureIndex,
+      '守卫必须在 captureScreenshot 之前执行',
+    ).toBeGreaterThan(guardIndex);
   });
 
   it(
@@ -245,11 +370,19 @@ describe('public/social-preview.png', () => {
     expect(compactReadme, 'README 必须记录 1200×630 尺寸').toContain(
       '1200×630',
     );
-    // There was no preview image before this ticket, so the evidence must say
-    // that honestly instead of inventing a Before screenshot.
-    expect(compactReadme, 'README 必须说明变更前没有预览图').toMatch(
-      /没有[^。]*预览图|此前不存在/,
+    // #1150 turned the old "no image existed" note into a real Before: the
+    // #1051 PNG is preserved and linked, and the README must not claim there
+    // was no preview image before this ticket.
+    expect(compactReadme, 'README 必须保留 #1051 旧图作为 Before').toContain(
+      'before-social-preview.png',
     );
+    expect(compactReadme, 'README 必须写 Before → After').toMatch(
+      /Before[^。]*After/s,
+    );
+    expect(
+      compactReadme,
+      'README 不能再声称此前没有预览图',
+    ).not.toMatch(/没有[^。]*预览图|此前不存在/);
     // The shared WebKit flags must be documented as rejected, so the
     // declaration can never silently disagree with the engine again.
     expect(compactReadme, 'README 必须说明脚本拒绝 WebKit 标志').toMatch(
@@ -259,5 +392,41 @@ describe('public/social-preview.png', () => {
     expect(compactReadme, 'README 必须声明这不是 mockup').toMatch(
       /不是[^。]*mockup|不是示意图|not a mockup/i,
     );
+  });
+});
+
+describe('arcade-hall hero content guard (#1150)', () => {
+  it('accepts the current arcade-opening hero', () => {
+    expect(assertArcadeHero(CURRENT_HERO_TEXT)).toContain('街机厅开场');
+  });
+
+  it('normalizes block breaks so a wrapped headline still matches', () => {
+    expect(assertArcadeHero('街机厅开场，\n今天这一局。')).toBe(
+      '街机厅开场， 今天这一局。',
+    );
+  });
+
+  it('rejects the retired first screen and names its old copy', () => {
+    expect(() => assertArcadeHero(RETIRED_HERO_TEXT)).toThrow('一块画布');
+  });
+
+  it('rejects every retired stack term next to the current copy', () => {
+    for (const term of RETIRED_HERO_TERMS) {
+      const text = `街机厅开场，今天这一局。 ${term}`;
+      expect(() => assertArcadeHero(text), term).toThrow(term);
+    }
+  });
+
+  it('rejects an empty hero instead of treating it as a match', () => {
+    expect(() => assertArcadeHero(' \n ')).toThrow('empty');
+  });
+
+  it('names each missing arcade phrase', () => {
+    for (const phrase of ARCADE_HERO_PHRASES) {
+      const text = ARCADE_HERO_PHRASES.filter(
+        (candidate) => candidate !== phrase,
+      ).join('，');
+      expect(() => assertArcadeHero(text), phrase).toThrow(phrase);
+    }
   });
 });
