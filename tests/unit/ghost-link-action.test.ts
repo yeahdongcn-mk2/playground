@@ -6,6 +6,7 @@ import type { GhostRun } from '../../src/share/ghost-contract';
 import {
   GHOST_LINK_MAX_CODE_LENGTH,
   decodeGhostLink,
+  ghostReplayHref,
   type GhostLinkDecodeResult,
 } from '../../src/share/ghost-link';
 import {
@@ -16,6 +17,8 @@ import {
   GHOST_LINK_INVALID_RUN_MESSAGE,
   GHOST_LINK_INPUT_ARIA_LABEL,
   GHOST_LINK_TOO_LONG_MESSAGE,
+  GHOST_REPLAY_ARIA_LABEL,
+  GHOST_REPLAY_LABEL,
   createGhostLinkAction,
   type GhostLinkAction,
   type GhostLinkClipboard,
@@ -45,6 +48,13 @@ const PAGE_URL =
 /** Decode the ghost code the action's copied URL carries. */
 function decodeFromLink(link: string): GhostLinkDecodeResult {
   const hash = new URL(link).hash;
+  const query = hash.slice(hash.indexOf('?') + 1);
+  return decodeGhostLink(new URLSearchParams(query).get('ghost') ?? '');
+}
+
+/** Decode the ghost code one in-app replay href (`#/games/zhen-sha?ghost=`) carries. */
+function decodeFromReplayHref(href: string): GhostLinkDecodeResult {
+  const hash = new URL(href, PAGE_URL).hash;
   const query = hash.slice(hash.indexOf('?') + 1);
   return decodeGhostLink(new URLSearchParams(query).get('ghost') ?? '');
 }
@@ -145,6 +155,8 @@ describe('ghost link action constants', () => {
     expect(GHOST_ACTION_ARIA_LABEL).toBe(
       '复制本局幽灵链接，让朋友在同一局里和你比',
     );
+    expect(GHOST_REPLAY_LABEL).toBe('再打这个影子');
+    expect(GHOST_REPLAY_ARIA_LABEL).toBe('打开本局幽灵回放，再打这个影子');
     expect(GHOST_LINK_INPUT_ARIA_LABEL).toBe('幽灵链接，可全选后复制');
     expect(GHOST_COPIED_MESSAGE).toBe('幽灵链接已复制');
     expect(GHOST_FALLBACK_MESSAGE).toBe(
@@ -156,7 +168,7 @@ describe('ghost link action constants', () => {
 });
 
 describe('createGhostLinkAction', () => {
-  it('按钮复用 .button、可键盘聚焦并用 aria-label 说明复制链接', () => {
+  it('复制按钮与再打链接同属一个结算动作元素，且都可键盘聚焦', () => {
     const action = mount({ writeText: vi.fn(() => Promise.resolve()) });
 
     expect(action.failure).toBeNull();
@@ -172,6 +184,21 @@ describe('createGhostLinkAction', () => {
     expect(action.linkInput.dataset.testid).toBe('ghost-link-input');
     expect(action.status.dataset.testid).toBe('ghost-link-status');
 
+    expect(action.replay.tagName).toBe('A');
+    expect(action.replay.classList.contains('button')).toBe(true);
+    expect(action.replay.classList.contains('ghost-link-action__replay')).toBe(true);
+    expect(action.replay.textContent).toBe('再打这个影子');
+    expect(action.replay.getAttribute('aria-label')).toBe(
+      '打开本局幽灵回放，再打这个影子',
+    );
+    expect(action.replay.dataset.testid).toBe('ghost-replay');
+    expect(action.element.contains(action.replay)).toBe(true);
+    expect(action.element.contains(action.button)).toBe(true);
+    // A real anchor with an href, not a scripted button: it stays focusable
+    // and keyboard/middle-click follow the in-app route.
+    action.replay.focus();
+    expect(document.activeElement).toBe(action.replay);
+
     expect(action.linkInput.hidden).toBe(true);
     expect(action.linkInput.readOnly).toBe(true);
     expect(action.linkInput.getAttribute('aria-label')).toBe(
@@ -182,6 +209,33 @@ describe('createGhostLinkAction', () => {
     expect(action.status.getAttribute('aria-atomic')).toBe('true');
   });
 
+  it('再打这个影子复用 ghostReplayHref，与复制链接指向同一局回放', () => {
+    const action = mount(null);
+
+    const replayHref = action.replay.getAttribute('href');
+    expect(replayHref).toBe(ghostReplayHref(RUN));
+    expect(replayHref).toMatch(/^#\/games\/zhen-sha\?ghost=[A-Za-z0-9_-]+$/);
+
+    const decoded = decodeFromReplayHref(replayHref ?? '');
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(decoded.run).toEqual(RUN);
+
+    // The absolute copy URL and the in-app replay href carry the same code,
+    // so a replayed duel is exactly the one this settlement recorded.
+    const replayCode = new URLSearchParams(
+      new URL(replayHref ?? '', PAGE_URL).hash.split('?').at(1) ?? '',
+    ).get('ghost');
+    const copyCode = new URLSearchParams(
+      new URL(action.link).hash.split('?').at(1) ?? '',
+    ).get('ghost');
+    expect(replayCode).not.toBeNull();
+    expect(copyCode).toBe(replayCode);
+    expectNoNetwork();
+  });
+
   it('CSS 给按钮 44px 触控目标并隐藏降级字段', () => {
     expect(CSS).toMatch(
       /\.ghost-link-action__button\s*\{[^}]*min-height:\s*44px/,
@@ -189,14 +243,31 @@ describe('createGhostLinkAction', () => {
     expect(CSS).toMatch(
       /\.ghost-link-action__button\s*\{[^}]*min-width:\s*44px/,
     );
+    // The replay link is a second tap target on the same row and keeps the
+    // same 44px minimum at 320px.
+    expect(CSS).toMatch(
+      /\.ghost-link-action__replay\s*\{[^}]*min-height:\s*44px/,
+    );
+    expect(CSS).toMatch(
+      /\.ghost-link-action__replay\s*\{[^}]*min-width:\s*44px/,
+    );
     expect(CSS).toMatch(/\.ghost-link-action__fallback\[hidden\]\s*\{\s*display:\s*none;/);
     // `.button` sets `display: inline-flex`, which beats the UA `[hidden]`
-    // rule; only this author rule actually hides a failed action's button in
-    // a real browser. jsdom force-applies `[hidden]`, so pin the source rule
-    // here instead of relying on a computed-style assertion.
-    expect(CSS.replace(/\/\*[\s\S]*?\*\//g, '')).toMatch(
-      /(?:^|[},])\s*\.ghost-link-action__button\[hidden\]\s*\{[^}]*display:\s*none/,
-    );
+    // rule; only these author rules actually hide a failed action's controls
+    // in a real browser. jsdom force-applies `[hidden]`, so pin the source
+    // rules here instead of relying on a computed-style assertion.
+    const withoutComments = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const selector of [
+      '.ghost-link-action__button[hidden]',
+      '.ghost-link-action__replay[hidden]',
+    ]) {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // The two selectors share one rule, so allow the other selector (and
+      // its comma) between this selector and the rule's opening brace.
+      expect(withoutComments).toMatch(
+        new RegExp(`${escaped}[^{}]*\\{[^}]*display:\\s*none`),
+      );
+    }
     expect(CSS).toContain('max-width: 100%');
     expect(CSS).toContain('var(--bg-deep)');
     // No hard-coded colour literals: the block inherits the shell palette.
@@ -378,6 +449,11 @@ describe('createGhostLinkAction', () => {
     });
     expect(action.link).toBe('');
     expect(action.button.hidden).toBe(true);
+    // Degraded action: the replay link is hidden and has no href, so it is
+    // neither a dead link nor a focus target.
+    expect(action.replay.hidden).toBe(true);
+    expect(action.replay.hasAttribute('href')).toBe(false);
+    expect(() => action.replay.click()).not.toThrow();
     expect(action.linkInput.hidden).toBe(true);
     expect(action.linkInput.value).toBe('');
     expect(action.status.textContent).toBe(GHOST_LINK_INVALID_RUN_MESSAGE);
@@ -423,6 +499,8 @@ describe('createGhostLinkAction', () => {
       });
       expect(action.link).toBe('');
       expect(action.button.hidden).toBe(true);
+      expect(action.replay.hidden).toBe(true);
+      expect(action.replay.hasAttribute('href')).toBe(false);
       expect(action.linkInput.hidden).toBe(true);
       expect(action.linkInput.value).toBe('');
       expect(action.status.textContent).toBe(GHOST_LINK_TOO_LONG_MESSAGE);

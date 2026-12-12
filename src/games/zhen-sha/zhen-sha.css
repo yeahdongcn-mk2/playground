@@ -698,8 +698,9 @@
   max-width: 100%;
 }
 
-/* The ghost share action also wraps onto its own full-width row so a recorded
-   run's copy button never squeezes the three fixed result actions. */
+/* The ghost settlement actions ("再打这个影子" + "复制幽灵链接") also wrap onto
+   their own full-width row so a recorded run never squeezes the three fixed
+   result actions. */
 .zhen-sha-overlay-actions .ghost-link-action {
   flex: 1 1 100%;
   min-width: 0;
@@ -712,6 +713,18 @@
   min-height: 44px;
   padding: 8px 10px;
   font-size: 0.84rem;
+}
+
+/*
+ * Both ghost actions share the one ghost row. The shared `.button` rule above
+ * drops `min-width` to 0 so the three fixed result actions can share their
+ * row; the ghost pair must not inherit that, or a 320px viewport could shrink
+ * either tap target below 44px. Let them share the row evenly and wrap rather
+ * than overflow when the card is narrower than two comfortable buttons.
+ */
+.zhen-sha-overlay-actions .ghost-link-action .button {
+  flex: 1 1 7rem;
+  min-width: 44px;
 }
 
 .zhen-sha-hints {

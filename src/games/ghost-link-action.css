@@ -1,11 +1,12 @@
 /*
- * Shared "copy ghost link" action.
+ * Shared ghost settlement actions: "复制幽灵链接" and "再打这个影子".
  *
- * The button keeps the global `.button` look; this file only adds the action
- * layout, the 44px touch target, the read-only manual-copy field that appears
- * when the Clipboard API is unavailable, and the failure-state hidden rule.
- * The block follows the shell's palette from `src/styles/app.css` and reuses
- * its deep background for the fallback field instead of defining a new colour.
+ * The copy button and the replay link keep the global `.button` look; this
+ * file only adds the action layout, the 44px touch targets, the read-only
+ * manual-copy field that appears when the Clipboard API is unavailable, and
+ * the failure-state hidden rules. The block follows the shell's palette from
+ * `src/styles/app.css` and reuses its deep background for the fallback field
+ * instead of defining a new colour.
  */
 
 .ghost-link-action {
@@ -24,12 +25,25 @@
 }
 
 /*
- * `.button` sets `display: inline-flex`, and an author rule outranks the
- * browser's `[hidden] { display: none }`. The failed-encoding action hides the
- * button with the `hidden` attribute, so this rule keeps it out of view, the
- * tab order and pointer hit-testing in a real browser.
+ * The replay link is an `<a>` styled as the same ghost button, so it shares
+ * the 44px touch target. Keeping the two actions side by side on the ghost row
+ * must not push either below a usable tap size at 320px; the row wraps instead.
  */
-.ghost-link-action__button[hidden] {
+.ghost-link-action__replay {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+/*
+ * `.button` sets `display: inline-flex`, and an author rule outranks the
+ * browser's `[hidden] { display: none }`. The failed-encoding action hides both
+ * actions with the `hidden` attribute, so these rules keep them out of view,
+ * the tab order and pointer hit-testing in a real browser. jsdom force-applies
+ * `[hidden]`, so the unit tests also pin the source rules.
+ */
+.ghost-link-action__button[hidden],
+.ghost-link-action__replay[hidden] {
   display: none;
 }
 

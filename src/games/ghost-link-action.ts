@@ -1,27 +1,32 @@
 /**
- * Shared, degradable "copy ghost link" action ("复制幽灵链接").
+ * Shared, degradable ghost settlement actions: "复制幽灵链接" and
+ * "再打这个影子".
  *
  * One finished Zhen Sha run becomes a canonical
  * `#/games/zhen-sha?ghost=<code>` deep link (see `src/share/ghost-link.ts`),
- * made absolute against the current page path. Clicking prefers the Clipboard
- * API; when `navigator.clipboard.writeText` is missing or rejects, the action
- * reveals a read-only input holding the whole link and selects it, so the
- * player can copy manually. Neither path throws and neither reaches the
- * network or reads a clock.
+ * made absolute against the current page path for the copy action. Clicking
+ * copy prefers the Clipboard API; when `navigator.clipboard.writeText` is
+ * missing or rejects, it reveals a read-only input holding the whole link and
+ * selects it, so the player can copy manually. The replay link reuses
+ * `ghostReplayHref` for the same codec and route, so both actions always point
+ * at the same ghost. Neither path throws and neither reaches the network or
+ * reads a clock.
  *
  * Encoding a run never throws either: when the codec rejects the recording
  * (invalid or past the share-link ceiling) the action still returns an
- * appendable element, hides the copy button and shows a visible status line
- * instead. A settlement view only needs to append the returned element;
- * encoding failures need no try/catch at the call site.
+ * appendable element, hides both actions and shows a visible status line
+ * instead. The replay link gets no href in that state, so a degraded action is
+ * never a dead link. A settlement view only needs to append the returned
+ * element; encoding failures need no try/catch at the call site.
  *
- * This is the only place a game obtains the action: a game hands in its
+ * This is the only place a game obtains the actions: a game hands in its
  * finished recording and appends the returned element to its existing result
  * action group. The URL encoding itself is never copied into a game module.
  */
 
 import type { GhostRun } from '../share/ghost-contract';
 import {
+  ghostReplayHref,
   ghostSettlementUrl,
   type GhostLinkEncodeErrorCode,
 } from '../share/ghost-link';
@@ -34,6 +39,12 @@ export const GHOST_ACTION_LABEL = '复制幽灵链接';
 /** Accessible name explaining what the button does. */
 export const GHOST_ACTION_ARIA_LABEL =
   '复制本局幽灵链接，让朋友在同一局里和你比';
+
+/** Visible text on the replay link. */
+export const GHOST_REPLAY_LABEL = '再打这个影子';
+
+/** Accessible name explaining what the replay link does. */
+export const GHOST_REPLAY_ARIA_LABEL = '打开本局幽灵回放，再打这个影子';
 
 /** Accessible name for the manual-copy fallback field. */
 export const GHOST_LINK_INPUT_ARIA_LABEL = '幽灵链接，可全选后复制';
@@ -87,13 +98,20 @@ export interface GhostLinkActionFailure {
 
 /** The created action, ready to append to a result action group. */
 export interface GhostLinkAction {
-  /** Wrapper holding the button, the fallback field and the live region. */
+  /** Wrapper holding both actions, the fallback field and the live region. */
   readonly element: HTMLElement;
   /**
    * Keyboard-focusable copy button on success; `display:none` and unfocusable
    * in the failure state, where no copy target exists.
    */
   readonly button: HTMLButtonElement;
+  /**
+   * In-app replay link ("再打这个影子") beside the copy button. It carries the
+   * canonical `#/games/zhen-sha?ghost=<code>` href, so it is a real link that
+   * keyboard and middle-click can follow. In the failure state it keeps no
+   * href and is hidden, so a degraded settlement never offers a dead link.
+   */
+  readonly replay: HTMLAnchorElement;
   /**
    * Read-only link field, hidden until the clipboard is unavailable; empty and
    * permanently hidden in the failure state.
@@ -132,17 +150,19 @@ function documentClipboard(document: Document): GhostLinkClipboard | null {
 }
 
 /**
- * Create the copy action for one finished run.
+ * Create the settlement actions for one finished run.
  *
  * The run is encoded immediately through the result-shaped codec, so an
- * invalid or oversized recording never throws here. On success the action
- * keeps the usual button, manual-copy fallback and live region. On failure it
- * still returns a DOM element that is safe to append: the copy button is
- * hidden, the link field stays empty and hidden, and a visible `role=status`
- * paragraph explains that this recording cannot become a link. The structured
- * `failure` is exposed so a caller can log or test the exact reason, while the
- * settlement view only needs to append the element and read `failure` when it
- * wants to change its own copy.
+ * invalid or oversized recording never throws here. On success the element
+ * holds the replay link ("再打这个影子"), the copy button ("复制幽灵链接"), the
+ * manual-copy fallback and the live region; both actions share this one
+ * wrapper so a settlement view appends and removes them together. On failure
+ * it still returns a DOM element that is safe to append: both actions are
+ * hidden, the replay link carries no href, the link field stays empty and
+ * hidden, and a visible `role=status` paragraph explains that this recording
+ * cannot become a link. The structured `failure` is exposed so a caller can
+ * log or test the exact reason, while the settlement view only needs to append
+ * the element and read `failure` when it wants to change its own copy.
  *
  * The click handler is the shared clipboard handler, so a late result from an
  * older click never overwrites the newest click's announcement. Clipboard
@@ -158,6 +178,10 @@ export function createGhostLinkAction(
     document,
     baseUrl: dependencies.baseUrl,
   });
+  // The replay href comes from the shared codec helper, which reports `null`
+  // for exactly the runs `ghostSettlementUrl` rejects; the action never
+  // re-implements the encoding or builds a dead link from the failure text.
+  const replayHref = ghostReplayHref(run);
   const failure: GhostLinkActionFailure | null = settlement.ok
     ? null
     : { code: settlement.code, message: settlement.message };
@@ -166,6 +190,12 @@ export function createGhostLinkAction(
   const element = document.createElement('div');
   element.className = 'ghost-link-action';
   element.dataset.testid = 'ghost-action';
+
+  const replay = document.createElement('a');
+  replay.className = 'button button--ghost ghost-link-action__replay';
+  replay.textContent = GHOST_REPLAY_LABEL;
+  replay.setAttribute('aria-label', GHOST_REPLAY_ARIA_LABEL);
+  replay.dataset.testid = 'ghost-replay';
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -219,6 +249,16 @@ export function createGhostLinkAction(
     return documentClipboard(document);
   }
 
+  if (failure === null && replayHref !== null) {
+    // A hash-only href keeps the canonical `#/games/zhen-sha?ghost=<code>`
+    // route in the attribute while still navigating in the same document.
+    replay.setAttribute('href', replayHref);
+  } else {
+    // A rejected recording has no code, so hide the replay link and leave it
+    // without an href; a placeholder href would be a dead link.
+    replay.hidden = true;
+  }
+
   if (failure === null) {
     button.addEventListener(
       'click',
@@ -235,7 +275,10 @@ export function createGhostLinkAction(
     announce(GHOST_LINK_FAILURE_MESSAGES[failure.code]);
   }
 
-  element.append(button, linkInput, status);
+  // The replay link comes first: "再打这个影子" is the primary follow-up, and
+  // both actions share this wrapper so a settlement appends and removes them
+  // as one element.
+  element.append(replay, button, linkInput, status);
 
-  return { element, button, linkInput, status, link, failure };
+  return { element, button, replay, linkInput, status, link, failure };
 }
