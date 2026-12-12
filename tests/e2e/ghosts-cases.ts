@@ -294,6 +294,25 @@ async function openGhosts(page: Page): Promise<void> {
   await expect(page).toHaveTitle(GHOSTS_TITLE);
 }
 
+/** Open the lobby and wait until its hub projection has painted. */
+async function openHub(page: Page): Promise<void> {
+  await page.goto('/#/');
+  await expect(page.locator('#app')).toHaveAttribute('data-route', 'home');
+  await expect(page.getByTestId('enter-zhen-sha')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /一块画布/ }),
+  ).toBeVisible();
+}
+
+/** The canonical replay href the newest seeded run must open. */
+function newestGhostHref(): string {
+  const encoded = tryEncodeGhostLink(NEWEST_ROW.run);
+  if (!encoded.ok) {
+    throw new Error(`seeded run could not be encoded: ${encoded.code}`);
+  }
+  return ghostHref(encoded.code);
+}
+
 /** `scrollWidth - innerWidth` / `scrollWidth - clientWidth` at the viewport. */
 function readHorizontalOverflow(page: Page): Promise<{
   byInnerWidth: number;
@@ -532,5 +551,116 @@ export function defineGhostsCases(): void {
 
     await expectZeroNetwork(page, 'the 320x640 ghost wall');
     expect(errors, '320x640 ghost wall console errors').toEqual([]);
+  });
+
+  test('omits the lobby ghost entry when the local ledger is empty', async ({
+    page,
+  }) => {
+    const errors = watchConsole(page);
+
+    // A fresh Playwright context starts with empty storage, so this is the
+    // real first-open lobby with no saved ghost.
+    await openHub(page);
+
+    await expect(page.getByTestId('hub-ghost')).toHaveCount(0);
+    await expect(page.getByTestId('hub-ghost-replay')).toHaveCount(0);
+    await expect(page.getByTestId('game-card-zhen-sha')).toBeVisible();
+    expect(errors, 'empty lobby console errors').toEqual([]);
+  });
+
+  test('shows only the newest local ghost and replays it by click and Enter', async ({
+    page,
+  }) => {
+    await seedLedger(page);
+    const errors = watchConsole(page);
+
+    await openHub(page);
+
+    const blocks = page.getByTestId('hub-ghost');
+    await expect(blocks, 'the lobby must render exactly one ghost block').toHaveCount(
+      1,
+    );
+    const block = blocks.first();
+    await expect(block).toContainText('本机幽灵');
+    await expect(block.getByTestId('hub-ghost-result')).toHaveText(
+      NEWEST_ROW.result,
+    );
+    await expect(block.getByTestId('hub-ghost-duration')).toHaveText(
+      NEWEST_ROW.duration,
+    );
+    // Only the newest entry is projected: the older lost run must not paint a
+    // second result line in the same block.
+    await expect(block).not.toContainText('失败');
+
+    const expectedHref = newestGhostHref();
+    const replay = page.getByTestId('hub-ghost-replay');
+    await expect(replay, 'the block must offer exactly one replay link').toHaveCount(
+      1,
+    );
+    await expect(replay).toHaveAttribute('href', expectedHref);
+
+    // Pointer path: the native anchor follows the canonical replay href.
+    await replay.click();
+    await expect
+      .poll(() => page.evaluate(() => window.location.hash), {
+        message: 'clicking the lobby replay must open the newest ghost route',
+      })
+      .toBe(expectedHref);
+    await expect(page.getByTestId('zhen-sha-game')).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(
+      page.getByTestId('ghost-row'),
+      'the lobby replay must mount the ghost race row',
+    ).toBeVisible({ timeout: 20_000 });
+
+    // Keyboard path: the same native anchor must follow Enter on focus.
+    await openHub(page);
+    const keyboardReplay = page.getByTestId('hub-ghost-replay');
+    await keyboardReplay.focus();
+    await expect(keyboardReplay).toBeFocused();
+    await keyboardReplay.press('Enter');
+    await expect
+      .poll(() => page.evaluate(() => window.location.hash), {
+        message: 'Enter on the lobby replay must open the newest ghost route',
+      })
+      .toBe(expectedHref);
+    await expect(page.getByTestId('zhen-sha-game')).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(
+      page.getByTestId('ghost-row'),
+      'the keyboard lobby replay must mount the ghost race row',
+    ).toBeVisible({ timeout: 20_000 });
+
+    expect(errors, 'lobby ghost entry console errors').toEqual([]);
+  });
+
+  test('fits the 320x640 lobby without horizontal scroll and keeps the replay target at 44px', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await seedLedger(page);
+    const errors = watchConsole(page);
+
+    await openHub(page);
+    await expect
+      .poll(() => page.evaluate(() => window.innerWidth))
+      .toBe(NARROW_VIEWPORT.width);
+    await expect(page.getByTestId('hub-ghost')).toHaveCount(1);
+    await expectNoHorizontalScroll(page, 'the 320x640 lobby ghost entry');
+
+    const replay = page.getByTestId('hub-ghost-replay');
+    await expect(replay).toBeVisible();
+    expectTouchTarget(
+      await replay.boundingBox(),
+      'the「再打一局」lobby replay link',
+    );
+    await expectNoHorizontalScroll(
+      page,
+      'the 320x640 lobby ghost entry after measuring its target',
+    );
+
+    expect(errors, '320x640 lobby ghost entry console errors').toEqual([]);
   });
 }
