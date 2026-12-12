@@ -7,6 +7,8 @@ import {
   type AchievementProgress,
 } from '../share/achievements';
 import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
+import type { GhostLedgerEntry } from '../share/ghost-ledger';
+import { ghostReplayHref } from '../share/ghost-link';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
 import { dailyHref, gameHref, onlineRoomHref, recordsHref } from './router';
 
@@ -94,11 +96,20 @@ function summarizeGameAchievements(
   return summary;
 }
 
+/**
+ * Render the whole lobby.
+ *
+ * `lastGhost` is the entry the shell got from the local ghost ledger
+ * (`GhostLedger.latest()`); this renderer only consumes the value and never
+ * touches storage itself. It stays an optional trailing argument so the older
+ * call shapes keep rendering, and an empty ledger simply paints no ghost block.
+ */
 export function renderHub(
   games: readonly GameModule[],
   playHistory: PlayHistoryReader,
   now = Date.now(),
   progress?: AchievementProgress,
+  lastGhost?: GhostLedgerEntry | null,
 ): string {
   const featureGame = games.find((game) => game.meta.id === FEATURE_GAME_ID);
   const gridGames = games.filter((game) => game.meta.id !== FEATURE_GAME_ID);
@@ -145,6 +156,7 @@ export function renderHub(
           ${renderSecondaryEntries(games, now)}
         </div>
       </section>
+      ${renderGhostEntry(lastGhost)}
 
       <section class="section" id="games" aria-labelledby="games-title">
         <div class="section-heading">
@@ -222,6 +234,72 @@ npm run build</code></pre>
       </section>
     </section>
   `;
+}
+
+/**
+ * Side-effect-free "本机幽灵" strip: the newest saved Zhen Sha run and a replay
+ * link. The shell reads the ledger (including its self-heal write); this helper
+ * only formats the entry it is handed.
+ *
+ * The shell passes `GhostLedger.latest()`, so this helper never reads storage,
+ * a clock or a route. An absent entry (empty ledger) or a run the shared replay
+ * codec cannot encode omits the whole block, because that state must not paint
+ * a dead "play again" control. The anchor reuses `ghostReplayHref`, so the hub
+ * never owns a second codec and the replay route keeps its one spelling.
+ */
+function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
+  if (entry === null || entry === undefined) {
+    return '';
+  }
+  const href = ghostReplayHref(entry.run);
+  if (href === null) {
+    return '';
+  }
+
+  const won = entry.run.result.status === 'won';
+  const resultKind = won ? 'won' : 'lost';
+  const resultLabel = won ? '胜利' : '失败';
+  const elapsedMs = entry.run.result.elapsedMs;
+  return `
+      <section class="hub-ghost" aria-labelledby="hub-ghost-title"
+        data-testid="hub-ghost" data-result="${resultKind}">
+        <div class="hub-ghost__copy">
+          <p class="panel-kicker">REPLAY</p>
+          <h2 id="hub-ghost-title">本机幽灵</h2>
+          <p class="hub-ghost__meta">
+            <span>最近一局</span>
+            <span class="hub-ghost__result hub-ghost__result--${resultKind}"
+              data-testid="hub-ghost-result">${resultLabel}</span>
+            <span class="hub-ghost__duration" data-testid="hub-ghost-duration"
+              data-elapsed-ms="${escapeHtml(String(elapsedMs))}">${escapeHtml(
+                formatGhostDuration(elapsedMs),
+              )}</span>
+          </p>
+        </div>
+        <a class="button button--ghost hub-ghost__replay" href="${escapeHtml(href)}"
+          data-testid="hub-ghost-replay">再打一局 <span aria-hidden="true">→</span></a>
+      </section>
+    `;
+}
+
+/**
+ * Format one recorded duration as `用时 n 秒`, matching the ghost wall.
+ *
+ * Intentionally duplicated from `ghosts-page.ts`'s `formatDuration`: the hub is
+ * part of the initial shell, so importing the lazy ghost wall would pull that
+ * chunk into the entry bundle. Production passes only ledger-validated entries,
+ * so `elapsedMs` is finite and non-negative and the wall's `用时未知` guard has
+ * no input to catch here.
+ */
+function formatGhostDuration(elapsedMs: number): string {
+  const seconds = Math.round(elapsedMs / 10) / 100;
+  const text = Number.isInteger(seconds)
+    ? String(seconds)
+    : seconds
+        .toFixed(2)
+        .replace(/0+$/, '')
+        .replace(/\.$/, '');
+  return `用时 ${text} 秒`;
 }
 
 function renderGameCard(

@@ -8,7 +8,7 @@ import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
 import type { GhostRun } from '../share/ghost-contract';
-import { encodeGhostLink, ghostHref } from '../share/ghost-link';
+import { encodeGhostLink, ghostHref, ghostReplayHref } from '../share/ghost-link';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { ACHIEVEMENT_PROGRESS_VERSION } from '../share/achievements';
@@ -1039,13 +1039,71 @@ describe('App hub route', () => {
     // The blank canvas is a placeholder entry with no achievement pair.
     expect(line('blank')).toBeNull();
 
-    // Rendering the hub is read-only: no playground:v1: key is written.
+    // For this valid in-budget ledger, rendering the hub writes no
+    // playground:v1: key. Corrupt/oversized self-heal writes are pinned by the
+    // hub-ghost entry tests.
     const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
       ([key]) => String(key),
     );
     expect(
       touchedKeys.filter((key) => key.startsWith('playground:v1:')),
     ).toEqual([]);
+  });
+
+  it('projects the newest local ghost into the lobby replay entry', async () => {
+    // Seed two valid runs: the older one is lost, the newer one is won. The
+    // lobby must show only the newest, and rendering this in-budget ledger must
+    // not write storage.
+    seedGhostLedger();
+    // Spy after seeding so only the home render's storage calls are observed.
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { root } = await startAt('#/');
+
+    expect(root.dataset.route).toBe('home');
+    const entry = root.querySelector<HTMLElement>(
+      '#view [data-testid="hub-ghost"]',
+    );
+    expect(entry).not.toBeNull();
+    expect(entry?.dataset.result).toBe('won');
+    expect(
+      entry?.querySelector('[data-testid="hub-ghost-result"]')?.textContent,
+    ).toBe('胜利');
+    expect(
+      entry?.querySelector('[data-testid="hub-ghost-duration"]')?.textContent,
+    ).toBe('用时 4.76 秒');
+    // The older lost run must not leak into the block.
+    expect(entry?.textContent).not.toContain('失败');
+
+    const replay = entry?.querySelector<HTMLAnchorElement>(
+      '[data-testid="hub-ghost-replay"]',
+    );
+    // The renderer-level anchor assertions live in the hub-ghost unit test;
+    // this route test pins the storage → DOM wiring, including the href.
+    expect(replay?.getAttribute('href')).toBe(ghostReplayHref(GHOST_RUN));
+
+    const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
+      ([key]) => String(key),
+    );
+    expect(
+      touchedKeys.filter((key) => key.startsWith('playground:v1:')),
+    ).toEqual([]);
+  });
+
+  it('clears a corrupt local ghost ledger on the home render and hides the block', async () => {
+    // The ledger repairs unusable data during the read the home route performs;
+    // this route-level case pins that the repair happens there and that no dead
+    // replay block is painted afterwards.
+    window.localStorage.setItem(GHOST_LEDGER_KEY, '{not json');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { root } = await startAt('#/');
+
+    expect(root.dataset.route).toBe('home');
+    expect(root.querySelector('#view [data-testid="hub-ghost"]')).toBeNull();
+    expect(removeItem).toHaveBeenCalledWith(GHOST_LEDGER_KEY);
+    expect(window.localStorage.getItem(GHOST_LEDGER_KEY)).toBeNull();
   });
 });
 

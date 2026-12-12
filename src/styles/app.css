@@ -473,6 +473,59 @@ ol {
   max-width: 100%;
 }
 
+/* 本机幽灵（Issue #1103）：账本里最新一条影子，放在 hero 与游戏网格之间，
+   不改变六张卡和每日 / 战绩入口的顺序；按钮复用 .button--ghost。 */
+.hub-ghost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin: 0 0 clamp(8px, 2vw, 20px);
+  padding: 18px 22px;
+  border: 1px solid rgba(246, 196, 83, 0.22);
+  border-radius: var(--radius);
+  background: rgba(11, 18, 32, 0.68);
+}
+
+.hub-ghost__copy {
+  min-width: 0;
+}
+
+.hub-ghost h2 {
+  margin: 4px 0 6px;
+  font-size: 1.1rem;
+}
+
+.hub-ghost__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.hub-ghost__result {
+  font-weight: 700;
+}
+
+.hub-ghost__result--won {
+  color: var(--lime);
+}
+
+.hub-ghost__result--lost {
+  color: var(--pink);
+}
+
+.hub-ghost__duration {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-ghost__replay {
+  flex: none;
+}
+
 /* 镇煞 hero 特色卡（Issue #252）：它从大厅网格提升到首屏视觉区，仍是完整
    可点击的 game-card 链接；装饰卡面由 hub.ts 的内联 SVG 绘制。 */
 .game-card--feature {
