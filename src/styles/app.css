@@ -461,8 +461,8 @@ ol {
   place-items: center;
 }
 
-/* Lobby entry to #/records, placed under the featured card so it shares the
-   320x640 first screen with it instead of following the hero copy's CTA. */
+/* Lobby entry to #/records, placed under the featured card. At 320x640 the
+   hero copy and primary CTA take the first screen, so this row follows them. */
 .hero-records-entry {
   max-width: 100%;
 }
@@ -1470,12 +1470,6 @@ kbd {
     grid-template-columns: 1fr;
     min-height: 0;
     padding: 36px 0 48px;
-  }
-
-  /* 窄屏先给开场文案和主 CTA：视觉卡与今日入口跟在其后，320x640
-     首屏因此能看见《镇煞》主按钮，而不是先被 435px 的特色卡占满。 */
-  .hero-copy {
-    order: -1;
   }
 
   .hero-copy h1 {

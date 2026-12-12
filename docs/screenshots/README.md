@@ -182,7 +182,7 @@
 - 状态一致性：Before 两张 PNG 与既有的 `after-hub-copy-desktop.png` / `after-hub-copy-320x640.png` 逐字节一致（sha256 相同），说明 Before 就是当前 main 的大厅首屏；After 只含本任务改动。
 - 视口 / 主题：桌面 1440×1000 CSS px、DPR 1；手机 320×640 CSS px、DPR 2、`isMobile: true`、`hasTouch: true`。四张均为深色主题、`reducedMotion: reduce`。
 - 首屏 / 布局断言：在 Before / After 两个生产产物上、两个视口都通过（一次性 Playwright 脚本复核；等价断言已固化在 `tests/e2e/hub-card-art.spec.ts`）：After 的 hero 特色卡完整落在视口内（桌面 879,238→1399,655；手机 12,115→308,550），桌面卡面高 184 px、手机卡面高 156 px，320 下 `scrollWidth == clientWidth`（无横向滚动）；`.hero` 内只有一个 `.button--primary` 且为 `[data-testid="enter-zhen-sha"]`、链接为 `#/games/zhen-sha`；镇煞特色卡不在 `aria-hidden` 子树、卡面为内联 SVG（无 CSS data URI / `::before`）；网格恰好是贪食蛇、俄罗斯方块、2048、打砖块、扫雷与空白画布各一次，不再重复镇煞。
-- 说明：手机 320×640 首屏先显示 hero 特色卡与 eyebrow / 标题，主 CTA 位于首屏下方但没有被折叠或遮挡；`#/games/zhen-sha` 路由由 e2e 覆盖点击到达。
+- 说明（#430 历史布局；#1140 已把主 CTA 放到 320×640 首屏内）：手机 320×640 首屏先显示 hero 特色卡与 eyebrow / 标题，主 CTA 位于首屏下方但没有被折叠或遮挡；`#/games/zhen-sha` 路由由 e2e 覆盖点击到达。
 - 预算（`npm run check:budget`，评审修复后的源码提交实测）：入口 35.66 KB / 11.61 KB gzip（上限 50 KB）；全部 JS 411.03 KB gzip（上限 450 KB）；CSS 14.00 KB gzip；`zhen-sha-view-CkhNnHlr.js` 5.22 KB gzip。
 
 | 文件 | 场景 | CSS 视口 / PNG 尺寸 | sha256 |
@@ -190,7 +190,7 @@
 | `before-hub-hero-1440x1000.png` | 大厅首屏（Before：orb 视觉区 + 「开始贪食蛇」主 CTA） | 1440×1000 / 1440×1000 | `72b976e5a9ff2f39a89a5d192a417c595d6bb202df8c441d29b257b52e7e77a8` |
 | `after-hub-hero-1440x1000.png` | 大厅首屏（After：镇煞 hero 特色卡 + 「开始《镇煞》」主 CTA） | 1440×1000 / 1440×1000 | `e2f9e762db3a1fe286f38a2f6d4543623e4994df5f3da475100c6e8ed2651ccb` |
 | `before-hub-hero-320x640.png` | 大厅首屏（Before：orb 视觉区 + 「开始贪食蛇」主 CTA） | 320×640 / 640×1280 | `d01ee645cf07577a2abdea391fef8546b1d196de20711bf09f2a5c12601cb660` |
-| `after-hub-hero-320x640.png` | 大厅首屏（After：镇煞 hero 特色卡；主 CTA 位于首屏下方） | 320×640 / 640×1280 | `9b36cb06ad7584110f241ab36939caf1b4daa3de29043b394efe3beed727ffc4` |
+| `after-hub-hero-320x640.png` | 大厅首屏（#430 历史布局：镇煞 hero 特色卡；主 CTA 位于首屏下方） | 320×640 / 640×1280 | `9b36cb06ad7584110f241ab36939caf1b4daa3de29043b394efe3beed727ffc4` |
 
 ## #633–#636 战报保存 Before/After 来源（Issue #632 / 子任务 3）
 
@@ -405,25 +405,27 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 - 各图的历史证据说明仍以对应小节为准：2048 见「t4：2048（PR #26）」的「生成」与「证据限制」，打砖块见「t5：打砖块（Issue #27 / 子任务 1）」的「生成」与「证据限制」，贪食蛇见「t3：贪食蛇（PR #14）」的「生成」与「证据限制」，扫雷桌面见「t6：扫雷（Issue #33 / 子任务 1）」、手机见「t7：扫雷触屏与手机布局（Issue #33 / 子任务 2）」。
 - WebKit 部分另有独立口径：窄屏的漂移产物、2048 ready 的单页稳定捕获与清单外口径、扫雷四态的稳定接缝、EGL 与官方 Playwright 容器环境事实、`webkit-narrow` 以 CI 清单而非 sha256 校验，统一记录在「webkit-phone」的「WebKit 历史证据（Issue #137 / #120）」；哈希级复现见 #199。
 
-## README 产品页首屏主视觉（Issue #1050 / 子任务 0）
+## README 产品页首屏主视觉（Issue #1050 / 子任务 0，Issue #1140 重采）
 
-- 目的：为 README 产品页提供首屏主视觉。画面是当前大厅的真实首屏：镇煞主推区（hero 特色卡 + 「开始《镇煞》」主 CTA）完整落在视口内，hero 文案列出贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏，游戏大厅入口区标题也从 y≈809 进入首屏；六款游戏的入口卡片均已渲染，截图不滚动（`fullPage: false`），不拼接旧图、不做 mockup。
-- 捕获来源：固定产品提交 `84a5b936b6a2fa5576d59a39907af5856fa982b2`（`main`，2026-12-11）。采集脚本在构建前用 `computeProductTreeDigest` 校验当前 checkout 的产品树摘要必须等于 `8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c`（133 个文件）；产品源漂移时在 `vite build` 之前失败，不会把另一棵树标成这个提交。
-- 捕获环境 / 命令：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内执行 `npm run screenshots:container -- evidence/plan-1050/capture-hero.mjs`。脚本自行执行 `npm run build` 产出生产 `dist/`，再用 `vite preview`（端口 4216）提供产物，最后在 Chromium headless 中截图；脚本只接受容器入口注入的 `CAPTURE_CONTAINER=1`，宿主直接 `node` 运行会在构建前拒绝。
-- 等待条件：`page.goto(..., { waitUntil: 'networkidle' })`、`document.fonts.ready`、唯一 `h1` 可见，再等 400 ms；随后连续两帧逐字节一致才写出 PNG。页面 `Date` 固定在 `2026-12-11T04:00:00.000Z`（只冻结墙钟、不动定时器），使「今日一局」入口在跨日期重跑时仍选择同一款游戏。
-- 视口 / 主题：1440×1000 CSS px、DPR 1、深色主题、`reducedMotion: reduce`、`locale: zh-CN`、`fullPage: false`；PNG 为 1440×1000。
-- 两跑一致性：同一构建、端口 4216 空闲时在固定容器内用最终脚本连跑两次，两次 sha256 都是 `1d2212f4230183f5ca4dc4c0a0c3bbf292d40591395e42a5a9f6f793d761fcd6`，与已提交 PNG 逐字节一致；两次运行都通过 hero / CTA / 六款游戏入口 / 无横向滚动 / 无 `pageerror` / reduced-motion 断言。
-- 重拍命令：
+- 目的：为 README 产品页提供首屏主视觉。画面是当前大厅的真实首屏：街机厅开场文案、`开始《镇煞》` 唯一主 CTA、镇煞主推区和六款游戏入口都已渲染，截图不滚动（`fullPage: false`），不拼接旧图、不做 mockup。
+- 历史说明：本图最初由 #1050 的 `evidence/plan-1050/capture-hero.mjs` 在 `84a5b936` 捕获；#1140 改版首屏后，该脚本仍固定旧产品树摘要，**不再用于生成本文件**。当前文件来自 #1140 的 After 1440×1000 捕获。
+- 捕获来源（#1140）：固定产品提交 `3aec883fb1b813fbb5a291268a374dfc1245c187`，由 `evidence/plan-1140/capture.mjs` 在固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内独立构建并捕获；脚本校验 hero 标记、唯一主 CTA、标题、无横向滚动与 44px 触控高度，完整断言见 `evidence/plan-1140/capture-report.json`。
+- 等待条件：`networkidle`、`#hero-title` 可见、`document.fonts.ready`、300 ms 落定；页面时钟固定在 `2026-12-12T12:00:00Z`，使「今日一局」入口跨日期重跑仍稳定。
+- 视口 / 主题：1440×1000 CSS px、DPR 1、深色主题、`reducedMotion: reduce`、`locale: zh-CN`、`timezoneId: UTC`、`fullPage: false`；PNG 为 1440×1000。
+- 两跑一致性：同一 After 构建、同一容器内重复运行 `capture.mjs` 两次，`after-hero-1440x1000.png` 的 sha256 都是 `d81651689820aed801484991da3bbdcdb79d42a09ff803ba9fc01839a6ed458c`；两次都通过 hero / 唯一主 CTA / 无横向滚动 / 无 `pageerror` 断言。
+- 重拍命令（重采 #1140 证据后，把 After 桌面首屏复制为 README 主视觉）：
 
 ```sh
-npm run screenshots:container -- evidence/plan-1050/capture-hero.mjs
+npm run screenshots:container -- evidence/plan-1140/capture.mjs \
+  --after-commit 3aec883fb1b813fbb5a291268a374dfc1245c187
+cp evidence/plan-1140/after-hero-1440x1000.png docs/screenshots/readme-hero-1440x1000.png
 ```
 
-- 局限：这是当前构建的首屏快照，不是跨构建像素基准；脚本用产品树摘要固定住该提交的源码，在产品源已变化的后续 `main` 上重拍会预期失败。本节只覆盖 1440×1000 桌面首屏，手机、WebKit 与交互流程由 e2e 覆盖。
+- 局限：这是 #1140 产品提交的首屏快照，不是跨构建像素基准；`evidence/plan-1050/capture-hero.mjs` 与其 `84a5b936` 产品树摘要作为历史脚本保留。本节只覆盖 1440×1000 桌面首屏，手机、WebKit 与交互流程由 e2e 覆盖。
 
 | 文件 | 场景 | CSS 视口 / PNG 尺寸 | sha256 |
 | --- | --- | --- | --- |
-| `readme-hero-1440x1000.png` | README 产品页首屏主视觉（大厅：镇煞主推区 + 游戏大厅入口） | 1440×1000 / 1440×1000 | `1d2212f4230183f5ca4dc4c0a0c3bbf292d40591395e42a5a9f6f793d761fcd6` |
+| `readme-hero-1440x1000.png` | README 产品页首屏主视觉（#1140 街机厅开场 + 镇煞主推区 + 游戏大厅入口） | 1440×1000 / 1440×1000 | `d81651689820aed801484991da3bbdcdb79d42a09ff803ba9fc01839a6ed458c` |
 
 ## CI：截图文档整页尺寸校验（Issue #134）
 

@@ -176,14 +176,11 @@ describe('hub daily entry', () => {
     expect(visualChildren[1]).toBe(row);
 
     // At the <=860px breakpoint the arcade copy and its single primary CTA come
-    // first; the visual column (featured card plus this row) follows. That is
-    // what puts the zhen-sha CTA on the 320x640 first screen instead of the
-    // 435px card. The reverse order would hide the CTA below the fold.
-    expect(APP_CSS).toMatch(
-      /@media \(max-width: 860px\)\s*\{[\s\S]*?\.hero-copy\s*\{\s*order:\s*-1;/,
-    );
+    // first because the copy is first in the DOM; the visual column (featured
+    // card plus this row) follows. No `order` override may put the 435px card
+    // above the copy and hide the CTA below the 320x640 fold again.
     expect(APP_CSS).not.toMatch(
-      /@media \(max-width: 860px\)\s*\{[\s\S]*?\.hero-visual\s*\{\s*order:\s*-1;/,
+      /\.hero-(?:copy|visual)\s*\{[^}]*order:\s*-?\d/,
     );
     expect(APP_CSS).toMatch(/html\s*\{[^}]*min-width:\s*320px/);
   });

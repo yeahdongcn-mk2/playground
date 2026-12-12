@@ -25,8 +25,8 @@ import {
  * isolation; these cases play the whole path in a real document: seed the
  * versioned local history before the first navigation, list it newest first
  * across a reload, follow a saved card into its `#/report/<game>/<code>` deep
- * link, replay the same game, clear only the history key, and keep the page
- * inside a 320 x 640 first screen with no fetch / XMLHttpRequest traffic.
+ * link, replay the same game, clear only the history key, and keep the records
+ * page inside a 320 x 640 viewport with no fetch / XMLHttpRequest traffic.
  *
  * `records.spec.ts`, `records.mobile.spec.ts` and
  * `records.mobile.webkit.spec.ts` only wire this function in, so the three
@@ -121,8 +121,15 @@ export function defineRecordsCases(): void {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     // Issue #1140 puts the arcade copy and the zhen-sha CTA on the first
-    // screen; the records entry follows the featured card, so scroll it in
-    // before checking its box. It must still be a native, focusable anchor.
+    // screen; the records entry follows the featured card. Prove it starts
+    // below the 320x640 opening screen, then scroll it in before checking its
+    // box. It must still be a native, focusable anchor.
+    const initialBox = await entry.boundingBox();
+    expect(initialBox, 'the hub records entry should render a box').not.toBeNull();
+    expect(
+      initialBox!.y,
+      'the hub records entry should start below the 320x640 opening screen',
+    ).toBeGreaterThanOrEqual(640);
     await entry.scrollIntoViewIfNeeded();
     const box = await entry.boundingBox();
     if (box === null) {

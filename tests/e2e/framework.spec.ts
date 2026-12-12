@@ -33,6 +33,7 @@ test.describe('hub and routing', () => {
       'Three.js',
       '共享游戏底座',
       '框架能力',
+      '框架',
     ]) {
       expect(heroText, `hero copy should not mention ${retired}`).not.toContain(retired);
     }

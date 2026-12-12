@@ -350,10 +350,10 @@ function renderFeaturedCard(
  *
  * `.button` is `display: inline-flex`, so one wrapper keeps the daily and
  * records anchors side by side instead of letting them become two
- * `.hero-visual` grid rows. At 320x640 that saves a second row (a 14px gap plus
- * a 45.5px button): the featured card ends around y=550 and the pair ends
- * around y=609, inside the first screen. The wrapper adds no CSS; the shared
- * button styles still own the controls.
+ * `.hero-visual` grid rows. That saves a second row (a 14px gap plus a 45.5px
+ * button) after the featured card. At 320x640 the copy and primary CTA occupy
+ * the first screen and this row follows them below it. The wrapper adds no CSS;
+ * the shared button styles still own the controls.
  */
 function renderSecondaryEntries(games: readonly GameModule[], now: number): string {
   return `<div>${renderDailyEntry(games, now)}
@@ -392,10 +392,11 @@ function renderDailyEntry(games: readonly GameModule[], now: number): string {
  *
  * It shares the single inline row under the featured card with the daily entry
  * (see {@link renderSecondaryEntries}); the row is the same 45.5px band the
- * records link occupied alone, so the featured card and both entries still fit
- * inside a 320x640 first screen without pushing the card out. It stays a real
- * anchor, so it is keyboard focusable and can be opened in a new tab, and it
- * reuses the shared button vocabulary instead of adding a one-off control.
+ * records link occupied alone, so both entries stay at the shared touch height.
+ * At 320x640 the row follows the featured card below the first screen. It stays
+ * a real anchor, so it is keyboard focusable and can be opened in a new tab,
+ * and it reuses the shared button vocabulary instead of adding a one-off
+ * control.
  */
 function renderRecordsEntry(): string {
   return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"

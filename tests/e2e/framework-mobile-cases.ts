@@ -175,7 +175,8 @@ export function defineFrameworkMobileCases(): void {
       // of the shared case, not a separate test, so the documented Playwright
       // manifest counts do not move when the narrow lobby assertions change.
       // The case title stays because the flake guard matches it by name. The
-      // hub under test is the production lobby built from #430.
+      // hub under test is the production lobby built from #1140, which
+      // reverses the #430 narrow ordering so the copy and CTA come first.
       await test.step('zhen-sha lobby at 320x640', async () => {
         await page.setViewportSize({ width: 320, height: 640 });
         expect(page.viewportSize()).toEqual({ width: 320, height: 640 });

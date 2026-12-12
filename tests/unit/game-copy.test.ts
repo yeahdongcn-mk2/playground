@@ -146,27 +146,36 @@ describe('current game copy', () => {
     );
   });
 
-  it('keeps the hub eyebrow and lede on the current six-game story', () => {
+  it('keeps the hub eyebrow, title and lede on the current six-game story', () => {
     const eyebrow = extract(HUB, /<p class="eyebrow">([\s\S]*?)<\/p>/, 'hub eyebrow');
     expect(eyebrow).not.toContain('ISSUE #11');
     expect(eyebrow).toContain(`${countLabel}游戏`);
     expect(eyebrow).toContain('今天这一局');
 
+    const title = extract(HUB, /<h1 id="hero-title">([\s\S]*?)<\/h1>/, 'hub title');
+    expect(title).toContain('街机厅开场');
+    expect(title).toContain('今天这一局');
+
     const lede = extract(HUB, /<p class="lede">([\s\S]*?)<\/p>/, 'hub lede');
     expect(lede).toContain(`${countLabel}游戏`);
-    for (const title of shippedTitles) {
-      expect(lede).toContain(title);
+    for (const shipped of shippedTitles) {
+      expect(lede).toContain(shipped);
     }
-    // The arcade opening explains the games, not the framework behind them.
-    for (const retired of [
-      'Vite',
-      'TypeScript',
-      'Phaser',
-      'Three.js',
-      '共享游戏底座',
-      '框架能力',
-    ]) {
-      expect(lede, `hub lede should not mention ${retired}`).not.toContain(retired);
+    // The arcade opening explains the games and today's round, not the
+    // framework behind them; "框架" itself must not return anywhere in the
+    // opening copy.
+    for (const text of [eyebrow, title, lede]) {
+      for (const retired of [
+        'Vite',
+        'TypeScript',
+        'Phaser',
+        'Three.js',
+        '共享游戏底座',
+        '框架能力',
+        '框架',
+      ]) {
+        expect(text, `hub opening should not mention ${retired}`).not.toContain(retired);
+      }
     }
   });
 
