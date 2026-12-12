@@ -32,6 +32,9 @@ const RECORDS_HREF = '#/records';
 /** Canonical daily-page entry; the hub and the shell share this spelling. */
 const DAILY_HREF = '#/daily';
 
+/** Canonical ghost-wall entry; the hub and the shell share this spelling. */
+const GHOSTS_HREF = '#/ghosts';
+
 /** Canonical achievements-page entry; the hub and the shell share this spelling. */
 const ACHIEVEMENTS_HREF = '#/achievements';
 
@@ -178,6 +181,16 @@ export function recordsHref(): string {
  */
 export function dailyHref(): string {
   return DAILY_HREF;
+}
+
+/**
+ * Build the ghost-wall href for shell links.
+ *
+ * The hub entry and the shell route share this one spelling so a rename cannot
+ * leave one side pointing at an unknown route.
+ */
+export function ghostsHref(): string {
+  return GHOSTS_HREF;
 }
 
 /**

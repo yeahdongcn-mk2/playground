@@ -9,6 +9,7 @@ import {
   achievementsHref,
   dailyHref,
   gameHref,
+  ghostsHref,
   onlineRoomHref,
   parseReportRoute,
   parseRoute,
@@ -103,6 +104,11 @@ describe('parseRoute', () => {
     for (const [hash, path] of lookalikes) {
       expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
     }
+  });
+
+  it('exposes one canonical ghosts href', () => {
+    expect(ghostsHref()).toBe('#/ghosts');
+    expect(parseRoute(ghostsHref())).toEqual({ kind: 'ghosts' });
   });
 
   it('parses the daily page entry', () => {

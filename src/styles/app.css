@@ -467,8 +467,10 @@ ol {
   place-items: center;
 }
 
-/* Lobby entry to #/records, placed under the featured card so it shares the
-   320x640 first screen with it instead of following the hero copy's CTA. */
+/* Shared class of the secondary lobby entry anchors (daily, records and ghost
+   wall), placed under the featured card so they share the 320x640 first screen
+   with it instead of following the hero copy's CTA. The name predates the third
+   entry and is kept because the daily / records entry tests pin the class. */
 .hero-records-entry {
   max-width: 100%;
 }
@@ -1607,6 +1609,27 @@ kbd {
   .footer-links {
     flex-wrap: wrap;
     gap: 10px;
+  }
+}
+
+/* The daily / records / ghost-wall entries share one inline row under the
+   featured card. On phones the row becomes a nowrap flex line with tighter
+   padding and gaps: below 420px that keeps all three entries on one line on
+   390px-wide phones even when the daily title is the widest (俄罗斯方块), and
+   the 4px inline padding keeps the row inside the 320x640 first screen.
+   Desktop keeps the shared button spacing. */
+@media (max-width: 420px) {
+  .hero-secondary-entries {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .hero-secondary-entries .hero-records-entry {
+    padding-inline: 4px;
+    gap: 4px;
+    white-space: nowrap;
   }
 }
 
