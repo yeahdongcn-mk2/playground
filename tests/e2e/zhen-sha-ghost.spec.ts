@@ -388,6 +388,57 @@ test('records a ghost, copies the link and replays it with the settlement differ
   }
 });
 
+test('offers replay and copy together on a recording settlement, and neither in replay mode', async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize(DESKTOP_VIEWPORT);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await installProbes(page);
+  const recordingErrors = watchConsole(page);
+
+  const ghostLink = await recordGhost(page, playFixedWin);
+  const action = page.getByTestId('ghost-action');
+  await expect(action).toBeVisible();
+  const replayLink = page.getByTestId('ghost-replay');
+  const copyButton = page.getByTestId('ghost-button');
+  await expect(replayLink, 'the recording settlement must show the replay link').toBeVisible();
+  await expect(copyButton, 'the recording settlement must keep the copy action').toBeVisible();
+  await expect(replayLink).toHaveText('再打这个影子');
+  await expect(copyButton).toHaveText('复制幽灵链接');
+
+  // Both actions share one wrapper and point at this exact recording: the
+  // replay link is the hash part of the canonical absolute copy URL.
+  await expect(action.getByTestId('ghost-replay')).toHaveCount(1);
+  await expect(action.getByTestId('ghost-button')).toHaveCount(1);
+  const copiedHash = new URL(ghostLink).hash;
+  expect(copiedHash).toMatch(/^#\/games\/zhen-sha\?ghost=[A-Za-z0-9_-]+$/u);
+  await expect(replayLink).toHaveAttribute('href', copiedHash);
+  await expect(page.getByTestId('ghost-link-input')).toHaveValue(ghostLink);
+
+  const recordingState = await readDebugState(page);
+  expect(recordingState.ghost.mode).toBe('recording');
+  await expectNoNetwork(page, 'recording settlement');
+  expect(recordingErrors, 'recording settlement console errors').toEqual([]);
+
+  // Replay mode compares only: its settlement must not offer either action.
+  const { context, replay, errors } = await openGhostInFreshContext(browser, ghostLink);
+  try {
+    await verifyNetworkProbe(replay);
+    const win = await playFixedWin(replay);
+    expect(win.status).toBe('won');
+    await expect(replay.getByTestId('settlement')).toBeVisible();
+    await expect(replay.getByTestId('ghost-compare')).toBeVisible();
+    await expect(replay.getByTestId('ghost-action')).toHaveCount(0);
+    await expect(replay.getByTestId('ghost-replay')).toHaveCount(0);
+    await expect(replay.getByTestId('ghost-button')).toHaveCount(0);
+    await expectNoNetwork(replay, 'replay settlement');
+    expect(errors, 'replay settlement console / page errors').toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
 test('hides an overtaken ghost and reports the fallen comparison', async ({ page, browser }) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
