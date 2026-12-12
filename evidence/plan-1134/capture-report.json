@@ -6,7 +6,7 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1134/capture.mjs --after-commit e939a3603bc11fd27965c6751ffffaa9a4f8b2e7",
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",
-  "capturedAt": "2026-12-12T14:27:15.820Z",
+  "capturedAt": "2026-12-12T14:54:01.494Z",
   "port": 4226,
   "url": "http://127.0.0.1:4226/#/",
   "phaseOrder": [
@@ -27,7 +27,8 @@
       "dailyTitle": "打砖块",
       "viewports": [
         "1440x1000",
-        "320x640"
+        "320x640",
+        "390x844"
       ]
     },
     {
@@ -50,6 +51,12 @@
       "label": "320x640",
       "width": 320,
       "height": 640,
+      "deviceScaleFactor": 2
+    },
+    {
+      "label": "390x844",
+      "width": 390,
+      "height": 844,
       "deviceScaleFactor": 2
     }
   ],
@@ -243,6 +250,102 @@
         "prefersReducedMotion": true,
         "scrollWidth": 320,
         "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-hub-ghosts-entry-breakout-390x844.png",
+      "phase": "before",
+      "scene": "breakout",
+      "dailyTitle": "打砖块",
+      "viewport": "390x844",
+      "deviceScaleFactor": 2,
+      "png": {
+        "width": 780,
+        "height": 1688
+      },
+      "sha256": "491f16f7b8209976a77e14dcf7f8bf8feae95acabf63d00a7a92f89fdd9bfcb4",
+      "state": {
+        "route": "home",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 → 今日一局 打砖块 战绩册 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostEntryCount": 0,
+        "ghostBlockCount": 0,
+        "wrapperCount": 0,
+        "wrapperIsVisualChild": false,
+        "wrapperChildCount": 2,
+        "rowIds": [
+          "enter-daily",
+          "enter-records"
+        ],
+        "controls": {
+          "daily": {
+            "id": "enter-daily",
+            "tag": "A",
+            "text": "今日一局 打砖块",
+            "href": "#/daily",
+            "tabindex": null,
+            "ariaDisabled": null,
+            "display": "inline-flex",
+            "box": {
+              "x": 69.34375,
+              "y": 592.046875,
+              "width": 141.625,
+              "height": 45.546875,
+              "right": 210.96875,
+              "bottom": 637.59375
+            }
+          },
+          "records": {
+            "id": "enter-records",
+            "tag": "A",
+            "text": "战绩册 →",
+            "href": "#/records",
+            "tabindex": null,
+            "ariaDisabled": null,
+            "display": "inline-flex",
+            "box": {
+              "x": 215.765625,
+              "y": 592.046875,
+              "width": 104.875,
+              "height": 45.546875,
+              "right": 320.640625,
+              "bottom": 637.59375
+            }
+          },
+          "ghosts": null
+        },
+        "expectedGhostsHref": "#/ghosts",
+        "featureBox": {
+          "x": 12,
+          "y": 115,
+          "width": 366,
+          "height": 463.046875,
+          "right": 378,
+          "bottom": 578.046875
+        },
+        "visualBox": {
+          "x": 12,
+          "y": 115,
+          "width": 366,
+          "height": 522.59375,
+          "right": 378,
+          "bottom": 637.59375
+        },
+        "rowBox": {
+          "x": 69.34375,
+          "y": 592.046875,
+          "width": 251.296875,
+          "height": 45.546875,
+          "right": 320.640625,
+          "bottom": 637.59375
+        },
+        "storedLedger": null,
+        "prefersReducedMotion": true,
+        "scrollWidth": 390,
+        "clientWidth": 390
       },
       "pageErrors": []
     },
@@ -565,6 +668,119 @@
         "prefersReducedMotion": true,
         "scrollWidth": 320,
         "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-hub-ghosts-entry-breakout-390x844.png",
+      "phase": "after",
+      "scene": "breakout",
+      "dailyTitle": "打砖块",
+      "viewport": "390x844",
+      "deviceScaleFactor": 2,
+      "png": {
+        "width": 780,
+        "height": 1688
+      },
+      "sha256": "cf0bff9c7ca4ba3ccbed28b0ab1db043768920b5e4dd9abd1cd903443afb1a21",
+      "state": {
+        "route": "home",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1": "一块画布，无限种玩法。",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE SHARED GAME SHELL · 六款可玩游戏已上线 一块画布， 无限种玩法。 用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座： 页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。 开始《镇煞》 → 联机扫雷 → 进入空白画布 看看框架能力 2D 引擎 Phaser 4 外壳 原生 TS 3D Three.js 预留 首屏 按需加载 DOM / Canvas 动作 · 弹反 · 轻点：格挡 · 长按：蓄势 · 松手：棍击 镇煞 Zhen Sha 一柄金棍，一位黑煞首领。轻点格挡杀招，长按蓄势，破防后松手一棍定胜负。三种手势就能试玩六十秒。 成就 0/2 最近游玩 还没玩过 打开 → 今日一局 打砖块 战绩册 → 幽灵墙 → PLAY 游戏大厅 每个游戏一个动态 import；引擎随游戏 chunk 加载，大厅首屏不为未启动的游戏买单。 Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / ESC 暂停 · 触屏滑动或 D-PAD 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 → DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 → Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 → + 下一款 你的游戏 Your Game 实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。 等待接入 FRAMEWORK 共享框架做了什么 引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。 01 主循环与场景 Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。 02 资源加载 资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。 03 输入统一 方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。 04 渲染适配 容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。 05 页面壳 Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。 06 2D / 3D 扩展 契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。 QUICK START 三步跑起来 安装 需要 Node.js 22.12+、24+ 或 26+。 启动 Vite 开发服务器默认在 5173 端口。 构建 先跑类型检查，再产出静态 dist/。 接入新游戏的契约、目录约定与 3D 扩展路径见 框架使用说明。 # 安装依赖 npm install # 本地开发 npm run dev # 类型检查 + 生产构建 npm run build Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostEntryCount": 1,
+        "ghostBlockCount": 0,
+        "wrapperCount": 1,
+        "wrapperIsVisualChild": true,
+        "wrapperChildCount": 3,
+        "rowIds": [
+          "enter-daily",
+          "enter-records",
+          "enter-ghosts"
+        ],
+        "controls": {
+          "daily": {
+            "id": "enter-daily",
+            "tag": "A",
+            "text": "今日一局 打砖块",
+            "href": "#/daily",
+            "tabindex": null,
+            "ariaDisabled": null,
+            "display": "flex",
+            "box": {
+              "x": 63.3125,
+              "y": 592.046875,
+              "width": 109.625,
+              "height": 45.546875,
+              "right": 172.9375,
+              "bottom": 637.59375
+            }
+          },
+          "records": {
+            "id": "enter-records",
+            "tag": "A",
+            "text": "战绩册 →",
+            "href": "#/records",
+            "tabindex": null,
+            "ariaDisabled": null,
+            "display": "flex",
+            "box": {
+              "x": 176.9375,
+              "y": 592.046875,
+              "width": 72.875,
+              "height": 45.546875,
+              "right": 249.8125,
+              "bottom": 637.59375
+            }
+          },
+          "ghosts": {
+            "id": "enter-ghosts",
+            "tag": "A",
+            "text": "幽灵墙 →",
+            "href": "#/ghosts",
+            "tabindex": null,
+            "ariaDisabled": null,
+            "display": "flex",
+            "box": {
+              "x": 253.8125,
+              "y": 592.046875,
+              "width": 72.875,
+              "height": 45.546875,
+              "right": 326.6875,
+              "bottom": 637.59375
+            }
+          }
+        },
+        "expectedGhostsHref": "#/ghosts",
+        "featureBox": {
+          "x": 12,
+          "y": 115,
+          "width": 366,
+          "height": 463.046875,
+          "right": 378,
+          "bottom": 578.046875
+        },
+        "visualBox": {
+          "x": 12,
+          "y": 115,
+          "width": 366,
+          "height": 522.59375,
+          "right": 378,
+          "bottom": 637.59375
+        },
+        "rowBox": {
+          "x": 63.3125,
+          "y": 592.046875,
+          "width": 263.375,
+          "height": 45.546875,
+          "right": 326.6875,
+          "bottom": 637.59375
+        },
+        "storedLedger": null,
+        "prefersReducedMotion": true,
+        "scrollWidth": 390,
+        "clientWidth": 390
       },
       "pageErrors": []
     },

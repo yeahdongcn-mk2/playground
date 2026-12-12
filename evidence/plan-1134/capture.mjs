@@ -14,14 +14,16 @@
  * The lobby is captured with a fresh (empty) ghost ledger, so the entry is the
  * only difference in the scene. Every capture uses the same dark colour scheme,
  * `reducedMotion: reduce`, `locale: zh-CN`, `timezoneId: UTC` and fixed clock,
- * at 1440×1000 (DPR 1) and 320×640 (DPR 2, mobile / touch).
+ * at 1440×1000 (DPR 1), 320×640 (DPR 2, mobile / touch) and 390×844 (DPR 2,
+ * mobile / touch, the 381–420px band where the compact row rule applies).
  *
  * Before writing a PNG the script asserts the product state it claims: Before
  * has no `enter-ghosts` and no「幽灵墙」text; After has exactly one native
  * `enter-ghosts` anchor with `href="#/ghosts"` in the shared secondary row,
- * sharing the row with「今日一局」and「战绩册」. It also proves the 320×640
- * contract (entry inside the first screen, 44px touch target, no horizontal
- * scroll) and that the desktop featured card keeps the same width as Before.
+ * sharing the row with「今日一局」and「战绩册」. It also proves the phone
+ * contract at both 320×640 and 390×844 (entry inside the first screen, 44px
+ * touch target, no horizontal scroll) and that the featured card keeps the
+ * same width as Before.
  * PNGs are staged as `.tmp` and published only after both phases pass, so a
  * failed run cannot replace committed evidence.
  *
@@ -89,7 +91,13 @@ const GHOSTS_HREF = '#/ghosts';
 /** Empty-ledger storage key every lane must avoid writing. */
 const LEDGER_KEY = 'playground:v1:ghost.history';
 
-/** The two capture targets and their committed PNG dimensions. */
+/**
+ * The three capture targets and their committed PNG dimensions.
+ *
+ * 390×844 is the 381–420px band where the compact `max-width: 420px` row rule
+ * applies but the 320×640 worst case does not; it proves the wider breakpoint
+ * keeps the three entries on one line on a common phone width.
+ */
 const VIEWPORTS = [
   {
     kind: 'desktop',
@@ -105,22 +113,29 @@ const VIEWPORTS = [
     height: 640,
     deviceScaleFactor: 2,
   },
+  {
+    kind: 'mobile',
+    label: '390x844',
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 2,
+  },
 ];
 
 /**
  * The captured scenes.
  *
- * `breakout` is the main empty-lobby pair on both viewports: the fixed clock
- * rotates the daily entry to 打砖块. `tetris` adds the 320x640 worst case where
- * the daily title is the widest in the six-game rotation (俄罗斯方块), the state
- * that puts the most intrinsic width on the three-entry row.
+ * `breakout` is the main empty-lobby pair on all three viewports: the fixed
+ * clock rotates the daily entry to 打砖块. `tetris` adds the 320x640 worst case
+ * where the daily title is the widest in the six-game rotation (俄罗斯方块), the
+ * state that puts the most intrinsic width on the three-entry row.
  */
 const SCENES = [
   {
     id: 'breakout',
     clock: '2026-12-12T12:00:00Z',
     dailyTitle: '打砖块',
-    viewports: [VIEWPORTS[0], VIEWPORTS[1]],
+    viewports: [VIEWPORTS[0], VIEWPORTS[1], VIEWPORTS[2]],
   },
   {
     id: 'tetris',
