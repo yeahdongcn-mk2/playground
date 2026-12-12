@@ -67,6 +67,54 @@ async function expectNotObstructed(target: Locator, label: string): Promise<void
 }
 
 /**
+ * Assert the daily / records / ghosts links still paint on one row.
+ *
+ * The compact `.hero-secondary-entries` rules only show up in a real browser:
+ * a wrapped row adds no horizontal overflow, so the viewport checks alone
+ * would not catch a removed or narrowed media query.
+ */
+async function expectSecondaryEntriesOnOneRow(page: Page): Promise<void> {
+  const row = page.locator('.hero-secondary-entries');
+  await expect(row, 'the secondary lobby row exists').toHaveCount(1);
+  const entries = row.locator(
+    '[data-testid="enter-daily"], [data-testid="enter-records"], [data-testid="enter-ghosts"]',
+  );
+  await expect(entries, 'the row holds the three secondary entries').toHaveCount(3);
+  await row.scrollIntoViewIfNeeded();
+
+  const boxes = await entries.evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { top: rect.top, left: rect.left, right: rect.right };
+    }),
+  );
+  const [first] = boxes;
+  expect(first, 'the daily entry renders a box').toBeDefined();
+  if (first === undefined) {
+    return;
+  }
+  for (const box of boxes) {
+    expect(
+      Math.abs(box.top - first.top),
+      'all three secondary entries share one row',
+    ).toBeLessThanOrEqual(0.5);
+  }
+
+  const rowBox = await row.boundingBox();
+  expect(rowBox, 'the secondary row renders a box').not.toBeNull();
+  const viewport = page.viewportSize();
+  expect(viewport, 'viewport size should be available').not.toBeNull();
+  if (rowBox === null || viewport === null) {
+    return;
+  }
+  expect(rowBox.x, 'the row starts inside the viewport').toBeGreaterThanOrEqual(-0.5);
+  expect(
+    rowBox.x + rowBox.width,
+    'the row ends inside the viewport width',
+  ).toBeLessThanOrEqual(viewport.width + 0.5);
+}
+
+/**
  * Shared framework mobile case for the Chromium `mobile` project and the
  * WebKit `mobile-webkit` project. Keeping the assertions here means the touch
  * interaction is verified once and executed by both engines instead of being
@@ -221,15 +269,31 @@ export function defineFrameworkMobileCases(): void {
         // assertions above, so no separate numeric assertion tracks them.
 
         // Every CTA in the opening keeps the shared 44px touch target. Pin the
-        // expected five entries (primary, online room, blank, daily, records)
-        // so a vanished hero button cannot make this loop pass vacuously.
+        // expected six entries (primary, online room, blank, daily, records,
+        // ghosts; #1134 adds the third secondary link) so a vanished hero
+        // button cannot make this loop pass vacuously.
         const heroButtons = page.locator('.hero .button');
-        await expect(heroButtons).toHaveCount(5);
+        await expect(heroButtons).toHaveCount(6);
         for (let index = 0; index < (await heroButtons.count()); index += 1) {
           const button = heroButtons.nth(index);
           const box = await button.boundingBox();
           expect(box, `hero CTA ${index} should render a box`).not.toBeNull();
           expect(box!.height, `hero CTA ${index} touch height`).toBeGreaterThanOrEqual(44);
+        }
+
+        // One row at the phone viewport, and at 900px where the two-column
+        // hero keeps its visual track narrow (#1134).
+        await expectSecondaryEntriesOnOneRow(page);
+        const phoneViewport = page.viewportSize();
+        await page.setViewportSize({ width: 900, height: 900 });
+        await page.waitForFunction(() => window.innerWidth === 900);
+        await expectSecondaryEntriesOnOneRow(page);
+        if (phoneViewport !== null) {
+          await page.setViewportSize(phoneViewport);
+          await page.waitForFunction(
+            (width) => window.innerWidth === width,
+            phoneViewport.width,
+          );
         }
 
         const card = page.getByTestId('game-card-zhen-sha');
