@@ -46,6 +46,7 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import { assertRenderedArcadeHero } from './social-preview-content.mjs';
 import {
   HUB_HERO_SELECTOR,
   settleHubHeroCompositing,
@@ -54,6 +55,9 @@ import {
 
 /** Repository-relative name of this script, used in its target declaration. */
 const SCRIPT_NAME = 'evidence/plan-1051/capture-social-preview.mjs';
+
+/** Rendered first-screen block the content guard reads (#1150). */
+const HERO_CONTENT_SELECTOR = '.hero';
 
 /** Script-owned preview port; `PREVIEW_PORT` overrides it at runtime. */
 const DEFAULT_PREVIEW_PORT = 4360;
@@ -159,6 +163,15 @@ async function captureSocialPreview(browser) {
   // The hub hero is part of the first screen; its presence proves the hub
   // route rendered instead of an empty shell or an error page.
   await page.waitForSelector(HUB_HERO_SELECTOR);
+
+  // #1150: refuse to replace the committed PNG when the build still renders
+  // the retired first screen. The guard reads the rendered `.hero` itself (and
+  // a unit test proves it passes that text, not a constant), so a stale
+  // `dist/` (old headline / Vite + TypeScript + Phaser pitch) fails here,
+  // before `captureScreenshot` can write the new image.
+  await assertRenderedArcadeHero(page, HERO_CONTENT_SELECTOR, {
+    source: `${SCRIPT_NAME} ${HERO_CONTENT_SELECTOR}`,
+  });
 
   // Pin the shared header's blurred backdrop snapshot and the hero's
   // reduced-motion animation state before the screenshot (Issue #326 / #341).
