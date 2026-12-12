@@ -15,18 +15,48 @@ import {
 
 /**
  * Contract tests for the `/playground/` deployment base (Issue #1049,
- * work0-t1). The fixtures live in `os.tmpdir()` so the cases never touch the
- * repository's own `dist/`. Every `checkPagesDist` case runs the library
- * directly; the CLI cases spawn `scripts/check-pages-build.mjs` to pin the
- * 0 / 1 / 2 exit codes.
+ * work0-t1) and the social preview deployment check (Issue #1060, work1-t3).
+ * The fixtures live in `os.tmpdir()` so the cases never touch the repository's
+ * own `dist/`. Every `checkPagesDist` case runs the library directly; the CLI
+ * cases spawn `scripts/check-pages-build.mjs` to pin the 0 / 1 / 2 exit codes
+ * for both the Pages base and the absolute social preview contract.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'scripts', 'check-pages-build.mjs');
 
 const BASE = '/playground/';
+const SOCIAL_PREVIEW_IMAGE_URL = `${PAGES_SITE_URL}social-preview.png`;
 
 const tempDirs: string[] = [];
+
+/**
+ * A minimal PNG: the 8-byte signature, a 13-byte IHDR chunk header with the
+ * given size and the five IHDR tail bytes. The CRC is left zero because the
+ * deployment checker never validates it.
+ */
+function pngBytes(width: number, height: number): Buffer {
+  const bytes = Buffer.alloc(8 + 8 + 13 + 4);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes, 0);
+  bytes.writeUInt32BE(13, 8);
+  bytes.write('IHDR', 12, 'ascii');
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  bytes[24] = 8; // bit depth
+  bytes[25] = 6; // RGBA color type
+  bytes[26] = 0; // compression
+  bytes[27] = 0; // filter
+  bytes[28] = 0; // interlace
+  return bytes;
+}
+
+/** The head tags the absolute social preview contract requires. */
+function socialMetaTags(): string {
+  return `    <meta property="og:image" content="${SOCIAL_PREVIEW_IMAGE_URL}" />
+    <meta property="og:url" content="${PAGES_SITE_URL}" />
+    <meta name="twitter:image" content="${SOCIAL_PREVIEW_IMAGE_URL}" />
+    <meta name="twitter:card" content="summary_large_image" />`;
+}
 
 function makeTempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'pages-deploy-'));
@@ -43,7 +73,11 @@ afterEach(() => {
   }
 });
 
-function writeFixtureFile(baseDir: string, relativePath: string, contents: string): void {
+function writeFixtureFile(
+  baseDir: string,
+  relativePath: string,
+  contents: string | Buffer,
+): void {
   const path = join(baseDir, ...relativePath.split('/'));
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, contents);
@@ -51,13 +85,15 @@ function writeFixtureFile(baseDir: string, relativePath: string, contents: strin
 
 /**
  * A build fixture whose index, precache and manifest all live under
- * `<base>/…`. `overrides` replaces files by dist-relative path; a test that
+ * `<base>/…` and whose social preview tags and PNG satisfy the absolute URL
+ * contract. `overrides` replaces files by dist-relative path; a test that
  * needs a missing file removes it with `rmSync`.
  */
 const DEFAULT_INDEX_HTML = `<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+${socialMetaTags()}
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/playground/favicon.svg" />
     <link rel="stylesheet" href="assets/index-abc.css" />
@@ -101,10 +137,12 @@ function pwaBuildText(overrides: Record<string, unknown> = {}): string {
   return `${JSON.stringify({ ...DEFAULT_PWA_BUILD, ...overrides }, null, 2)}\n`;
 }
 
-function createBuildFixture(overrides: Record<string, string> = {}): string {
+function createBuildFixture(
+  overrides: Record<string, string | Buffer> = {},
+): string {
   const root = makeTempDir();
   const dist = join(root, 'dist');
-  const files: Record<string, string> = {
+  const files: Record<string, string | Buffer> = {
     'index.html': DEFAULT_INDEX_HTML,
     'manifest.webmanifest': manifestText(),
     'pwa-build.json': pwaBuildText(),
@@ -114,6 +152,7 @@ function createBuildFixture(overrides: Record<string, string> = {}): string {
     'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
     'icons/icon-192.png': 'fixture icon\n',
     'icons/icon-512.png': 'fixture icon\n',
+    'social-preview.png': pngBytes(1200, 630),
     ...overrides,
   };
   for (const [relativePath, contents] of Object.entries(files)) {
@@ -128,6 +167,7 @@ function createRootBaseFixture(): string {
     'index.html': `<!doctype html>
 <html lang="zh-CN">
   <head>
+${socialMetaTags()}
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="stylesheet" href="/assets/index-abc.css" />
   </head>
@@ -754,7 +794,10 @@ describe('check-pages-build CLI', () => {
     const result = runCli(['--dist', dist, '--base', BASE]);
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toBe(`Pages build check OK: base ${BASE} at ${resolve(dist)}\n`);
+    expect(result.stdout).toBe(
+      `Pages build check OK: base ${BASE} at ${resolve(dist)} ` +
+        `(social preview ${SOCIAL_PREVIEW_IMAGE_URL})\n`,
+    );
     expect(result.stderr).toBe('');
   });
 
@@ -839,6 +882,21 @@ describe('check-pages-build CLI', () => {
 
     expectCliValidationFailure(result);
     expect(result.stderr).toContain('dist directory is missing or unreadable');
+    // checkPagesDist and checkSocialPreviewDist report the same missing dist
+    // directory; the combined output must not print it twice.
+    expect(
+      result.stderr.match(/dist directory is missing or unreadable/g),
+    ).toHaveLength(1);
+  });
+
+  it('exits 1 and reports a non-directory dist once', () => {
+    const distFile = join(makeTempDir(), 'dist');
+    writeFileSync(distFile, 'not a directory\n');
+
+    const result = runCli(['--dist', distFile, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr.match(/dist path is not a directory/g)).toHaveLength(1);
   });
 
   it('exits 2 for an invalid --base value', () => {
@@ -859,6 +917,8 @@ describe('check-pages-build CLI', () => {
       ['--dist', '--help'],
       ['--base'],
       ['--base', '--help'],
+      ['--site-url'],
+      ['--site-url', '--help'],
     ]) {
       const result = runCli(args);
       expect(result.status, args.join(' ')).toBe(2);
@@ -866,16 +926,150 @@ describe('check-pages-build CLI', () => {
     }
   });
 
-  it('supports --dist= and --base= and prints help', () => {
+  it('supports --dist=, --base= and --site-url= and prints help', () => {
     const dist = createBuildFixture();
 
-    const success = runCli([`--dist=${dist}`, `--base=${BASE}`]);
+    const success = runCli([
+      `--dist=${dist}`,
+      `--base=${BASE}`,
+      `--site-url=${PAGES_SITE_URL}`,
+    ]);
     expect(success.status).toBe(0);
 
     const help = runCli(['--help']);
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('Usage:');
     expect(help.stdout).toContain('--base');
+    expect(help.stdout).toContain('--site-url');
+    expect(help.stdout).toContain(PAGES_SITE_URL);
     expect(help.stderr).toBe('');
+  });
+});
+
+describe('check-pages-build CLI social preview', () => {
+  it('exits 1 when og:image stays a relative URL', () => {
+    const dist = createBuildFixture({
+      'index.html': DEFAULT_INDEX_HTML.replace(
+        `content="${SOCIAL_PREVIEW_IMAGE_URL}"`,
+        'content="/playground/social-preview.png"',
+      ),
+    });
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain(
+      `<meta property="og:image"> must be the absolute social preview URL ` +
+        `"${SOCIAL_PREVIEW_IMAGE_URL}"`,
+    );
+    expect(result.stderr).toContain('got "/playground/social-preview.png"');
+  });
+
+  it('reports social preview and existing failures together', () => {
+    const dist = createBuildFixture({
+      'index.html': DEFAULT_INDEX_HTML.replace(
+        `content="${SOCIAL_PREVIEW_IMAGE_URL}"`,
+        'content="/playground/social-preview.png"',
+      ),
+      'manifest.webmanifest': manifestText({
+        start_url: 'https://evil.example/playground/',
+      }),
+    });
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain('start_url "https://evil.example/playground/"');
+    expect(result.stderr).toContain('<meta property="og:image">');
+  });
+
+  it('exits 1 when dist/social-preview.png is missing', () => {
+    const dist = createBuildFixture();
+    rmSync(join(dist, 'social-preview.png'));
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain('social-preview.png: missing or unreadable');
+  });
+
+  it('exits 1 when the preview image is not 1200x630', () => {
+    const dist = createBuildFixture({
+      'social-preview.png': pngBytes(640, 480),
+    });
+
+    const result = runCli(['--dist', dist, '--base', BASE]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain(
+      'social-preview.png: expected 1200x630 pixels, found 640x480',
+    );
+  });
+
+  it('checks a custom --site-url through both flag forms', () => {
+    const siteUrl = 'https://example.com/arcade/';
+    const imageUrl = `${siteUrl}social-preview.png`;
+    const dist = createBuildFixture({
+      'index.html': DEFAULT_INDEX_HTML.replaceAll(
+        `content="${SOCIAL_PREVIEW_IMAGE_URL}"`,
+        `content="${imageUrl}"`,
+      ).replace(`content="${PAGES_SITE_URL}"`, `content="${siteUrl}"`),
+    });
+
+    for (const args of [
+      ['--dist', dist, '--base', BASE, '--site-url', siteUrl],
+      ['--dist', dist, '--base', BASE, `--site-url=${siteUrl}`],
+      // A site URL without the trailing slash is normalized to the same image.
+      ['--dist', dist, '--base', BASE, '--site-url', siteUrl.slice(0, -1)],
+    ]) {
+      const result = runCli(args);
+      expect(result.status, args.join(' ')).toBe(0);
+      expect(result.stdout, args.join(' ')).toContain(
+        `(social preview ${imageUrl})`,
+      );
+      expect(result.stderr, args.join(' ')).toBe('');
+    }
+  });
+
+  it('exits 1 when the tags do not match a custom --site-url', () => {
+    const dist = createBuildFixture();
+
+    const result = runCli([
+      '--dist',
+      dist,
+      '--base',
+      BASE,
+      '--site-url',
+      'https://example.com/arcade/',
+    ]);
+
+    expectCliValidationFailure(result);
+    expect(result.stderr).toContain(
+      'https://example.com/arcade/social-preview.png',
+    );
+    expect(result.stderr).toContain(SOCIAL_PREVIEW_IMAGE_URL);
+  });
+
+  it('exits 2 for an invalid or blank --site-url', () => {
+    const dist = createBuildFixture();
+
+    for (const args of [
+      ['--dist', dist, '--site-url='],
+      ['--dist', dist, '--site-url=relative/path'],
+      ['--dist', dist, '--site-url', 'ftp://example.com/arcade/'],
+    ]) {
+      const result = runCli(args);
+      expect(result.status, args.join(' ')).toBe(2);
+      expect(result.stdout, args.join(' ')).toBe('');
+      expect(result.stderr, args.join(' ')).toContain('--site-url');
+      expect(result.stderr, args.join(' ')).toContain('Usage:');
+    }
+
+    // A parsed but unusable value is named as the failing option, not just the
+    // library parameter.
+    const unusable = runCli(['--dist', dist, '--site-url', 'relative/path']);
+    expect(unusable.stderr).toContain(
+      '--site-url: siteUrl must be an absolute http(s) URL: relative/path',
+    );
   });
 });
