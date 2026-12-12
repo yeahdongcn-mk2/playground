@@ -3,7 +3,7 @@
  * Before / After evidence for Issue #1140 (work0-t1): the lobby first screen
  * becomes an arcade-hall opening.
  *
- * Before is the `main` tip this branch starts from (`26ef8265`): the hero still
+ * Before is current `main` at capture time (`e22d5879`): the hero still
  * reads "一块画布，无限种玩法。", promotes the Vite / TypeScript / Phaser stack and
  * owns a "看看框架能力" jump button. After is the product commit recorded in
  * `capture-report.json`, which renders the arcade copy and keeps zhen-sha as the
@@ -19,7 +19,7 @@
  * prepare the two pinned source trees on the host first:
  *
  *   mkdir -p .plan/plan-1140-before .plan/plan-1140-after
- *   git archive 26ef826543091e90e0e52f4a2b05e317994c26f7 | tar -x -C .plan/plan-1140-before
+ *   git archive e22d5879fe730a645f54751f886fe5ebd8a0e9d2 | tar -x -C .plan/plan-1140-before
  *   git archive <product-commit> | tar -x -C .plan/plan-1140-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-1140/capture.mjs \
@@ -59,6 +59,7 @@ import {
   isPrintCaptureTargetsRequested,
   printCaptureTargets,
 } from '../../scripts/lib/capture-targets.mjs';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import { parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 
@@ -68,8 +69,15 @@ const REPORT_NAME = 'capture-report.json';
 const DEFAULT_PREVIEW_PORT = 4352;
 const BEFORE_ROOT = '.plan/plan-1140-before';
 const AFTER_ROOT = '.plan/plan-1140-after';
-const BEFORE_COMMIT = '26ef826543091e90e0e52f4a2b05e317994c26f7';
-const PINNED_AFTER_COMMIT = 'd82a304e11ea218d00772567263031d12fad19d4';
+const BEFORE_COMMIT = 'e22d5879fe730a645f54751f886fe5ebd8a0e9d2';
+const PINNED_AFTER_COMMIT = '729331be10876f7f83facafca8a413ed3c273c53';
+// Aggregate digests of each pinned product tree (src/, index.html, package
+// files, vite config, public/; test files excluded). They stop a stale
+// `.plan` extraction from being built and recorded under a new commit.
+const BEFORE_TREE_SHA256 =
+  'fe4859ba9da29bfd3c4f034f1ebb781250772db48154b6951cbeb45b626a3bd4';
+const AFTER_TREE_SHA256 =
+  '0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77';
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const SETTLE_MS = 300;
 const HERO_TIMEOUT_MS = 20_000;
@@ -193,6 +201,15 @@ function prepareRoot(root, phase) {
   check(
     existsSync(join(root, 'package.json')),
     `${displayRoot(root)} is missing. Prepare it first with ` +
+      `"git archive ${commit} | tar -x -C ${displayRoot(root)}".`,
+  );
+
+  const expectedTree = phase === 'before' ? BEFORE_TREE_SHA256 : AFTER_TREE_SHA256;
+  const tree = computeProductTreeDigest(root);
+  check(
+    tree.sha256 === expectedTree,
+    `${phase}: ${displayRoot(root)} product tree digest ${tree.sha256} != ` +
+      `expected ${expectedTree}; remove the stale tree and re-extract ` +
       `"git archive ${commit} | tar -x -C ${displayRoot(root)}".`,
   );
 
@@ -380,6 +397,8 @@ async function capturePhase(page, phase, viewport, screenshotPath) {
             ?.getAttribute('href') ?? null,
         cta: rect('.hero [data-testid="enter-zhen-sha"]'),
         daily: rect('.hero [data-testid="enter-daily"]'),
+        onlineRoom: rect('.hero [data-testid="enter-online-minesweeper"]'),
+        blank: rect('.hero [data-testid="enter-blank"]'),
         madeLink: rect('.hero-made a'),
         madeText: (document.querySelector('.hero-made')?.textContent ?? '').trim(),
         heroH1: rect('#hero-title'),
@@ -433,6 +452,14 @@ async function capturePhase(page, phase, viewport, screenshotPath) {
       `after ${viewport.label}: the daily entry is missing`,
     );
     check(
+      state.onlineRoom !== null,
+      `after ${viewport.label}: the online room entry is missing`,
+    );
+    check(
+      state.blank !== null,
+      `after ${viewport.label}: the blank-canvas entry is missing`,
+    );
+    check(
       state.heroText.includes('六款游戏') && state.heroText.includes('今天这一局'),
       `after ${viewport.label}: the arcade copy is missing`,
     );
@@ -469,6 +496,8 @@ async function capturePhase(page, phase, viewport, screenshotPath) {
     record('single primary CTA', String(state.primaryTestId));
     record('primary CTA href', String(state.primaryHref));
     record('daily entry present', true);
+    record('online room entry present', true);
+    record('blank canvas entry present', true);
     record(
       'primary CTA fully on first screen',
       JSON.stringify(state.cta),
@@ -508,6 +537,8 @@ async function capturePhase(page, phase, viewport, screenshotPath) {
       primaryHref: state.primaryHref,
       cta: state.cta,
       daily: state.daily,
+      onlineRoom: state.onlineRoom,
+      blank: state.blank,
       madeText: state.madeText,
       buttons: state.buttons,
       scrollWidth: state.scrollWidth,
@@ -584,6 +615,8 @@ async function run() {
       scene: '#/',
       beforeCommit: BEFORE_COMMIT,
       afterCommit: AFTER_COMMIT,
+      beforeProductTreeSha256: BEFORE_TREE_SHA256,
+      afterProductTreeSha256: AFTER_TREE_SHA256,
       fixedClock: FIXED_CLOCK,
       theme: 'dark',
       reducedMotion: 'reduce',

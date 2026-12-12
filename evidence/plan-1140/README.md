@@ -12,14 +12,16 @@
 
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
-| Before | `26ef826543091e90e0e52f4a2b05e317994c26f7`（`26ef8265`） | 改版前的 main：hero 是「一块画布，无限种玩法。」，带 `Vite 8 + TypeScript 7 + Phaser 4` 底座说明、`hero-stats` 术语栏和「看看框架能力」按钮。 |
-| After | `d82a304e11ea218d00772567263031d12fad19d4`（`d82a304e`） | 本 ticket 的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。 |
+| Before | `e22d5879fe730a645f54751f886fe5ebd8a0e9d2`（`e22d5879`） | 改版前的 main：hero 是「一块画布，无限种玩法。」，带 `Vite 8 + TypeScript 7 + Phaser 4` 底座说明、`hero-stats` 术语栏和「看看框架能力」按钮。 |
+| After | `729331be10876f7f83facafca8a413ed3c273c53`（`729331be`） | 本 ticket 的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。 |
 
-Before 树由 `git archive 26ef8265` 展开，After 树由 `git archive d82a304e`
+Before 树由 `git archive e22d5879` 展开，After 树由 `git archive 729331be`
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**，也不读取
 `git rev-parse HEAD` 冒充 After 标签。`--after-commit` 必填且必须等于固定的
-After 提交；两棵树在构建前都会检查产品标记，标记不符即失败，不会覆盖已提交
-证据。
+After 提交；两棵树在构建前都会用 `computeProductTreeDigest` 校验 `src/`、
+`index.html`、`package*.json`、`vite.config.ts` 与 `public/` 的聚合摘要（Before
+`fe4859ba…`、After `0a551725…`，各 145 个产品文件），并检查产品标记，树漂移
+或复用旧 `.plan` 树即在构建前失败，不会覆盖已提交证据。
 
 ## 场景与断言
 
@@ -79,11 +81,11 @@ Before 的同一组检查记录了旧状态：`h1` 为「一块画布，无限�
 
 ```sh
 mkdir -p .plan/plan-1140-before .plan/plan-1140-after
-git archive 26ef826543091e90e0e52f4a2b05e317994c26f7 | tar -x -C .plan/plan-1140-before
-git archive d82a304e11ea218d00772567263031d12fad19d4 | tar -x -C .plan/plan-1140-after
+git archive e22d5879fe730a645f54751f886fe5ebd8a0e9d2 | tar -x -C .plan/plan-1140-before
+git archive 729331be10876f7f83facafca8a413ed3c273c53 | tar -x -C .plan/plan-1140-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1140/capture.mjs \
-  --after-commit d82a304e11ea218d00772567263031d12fad19d4
+  --after-commit 729331be10876f7f83facafca8a413ed3c273c53
 ```
 
 容器内 `.git` 不在挂载范围内，所以两棵产品树必须在宿主先展开；脚本对缺失的

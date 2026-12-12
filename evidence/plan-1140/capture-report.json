@@ -2,8 +2,10 @@
   "script": "evidence/plan-1140/capture.mjs",
   "issue": 1140,
   "scene": "#/",
-  "beforeCommit": "26ef826543091e90e0e52f4a2b05e317994c26f7",
-  "afterCommit": "d82a304e11ea218d00772567263031d12fad19d4",
+  "beforeCommit": "e22d5879fe730a645f54751f886fe5ebd8a0e9d2",
+  "afterCommit": "729331be10876f7f83facafca8a413ed3c273c53",
+  "beforeProductTreeSha256": "fe4859ba9da29bfd3c4f034f1ebb781250772db48154b6951cbeb45b626a3bd4",
+  "afterProductTreeSha256": "0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77",
   "fixedClock": "2026-12-12T12:00:00Z",
   "theme": "dark",
   "reducedMotion": "reduce",
@@ -118,6 +120,18 @@
           "width": 141.625,
           "height": 45.546875
         },
+        "onlineRoom": {
+          "x": 185.03125,
+          "y": 567.65625,
+          "width": 119.59375,
+          "height": 45.546875
+        },
+        "blank": {
+          "x": 316.625,
+          "y": 567.65625,
+          "width": 126.3125,
+          "height": 45.546875
+        },
         "madeText": "",
         "buttons": [
           {
@@ -214,6 +228,18 @@
           "width": 141.625,
           "height": 45.546875
         },
+        "onlineRoom": {
+          "x": 114.65625,
+          "y": 988.59375,
+          "width": 90.671875,
+          "height": 92.640625
+        },
+        "blank": {
+          "x": 217.328125,
+          "y": 988.59375,
+          "width": 90.671875,
+          "height": 92.640625
+        },
         "madeText": "",
         "buttons": [
           {
@@ -291,6 +317,14 @@
           "value": true
         },
         {
+          "name": "online room entry present",
+          "value": true
+        },
+        {
+          "name": "blank canvas entry present",
+          "value": true
+        },
+        {
           "name": "primary CTA fully on first screen",
           "value": "{\"x\":24,\"y\":549.15625,\"width\":149.03125,\"height\":45.546875}"
         },
@@ -342,6 +376,18 @@
           "x": 1012.90625,
           "y": 631,
           "width": 141.625,
+          "height": 45.546875
+        },
+        "onlineRoom": {
+          "x": 185.03125,
+          "y": 549.15625,
+          "width": 119.59375,
+          "height": 45.546875
+        },
+        "blank": {
+          "x": 316.625,
+          "y": 549.15625,
+          "width": 126.3125,
           "height": 45.546875
         },
         "madeText": "这是流水线做的 · GitHub 源码",
@@ -416,6 +462,14 @@
           "value": true
         },
         {
+          "name": "online room entry present",
+          "value": true
+        },
+        {
+          "name": "blank canvas entry present",
+          "value": true
+        },
+        {
           "name": "primary CTA fully on first screen",
           "value": "{\"x\":12,\"y\":338.390625,\"width\":296,\"height\":45.546875}"
         },
@@ -467,6 +521,18 @@
           "x": 34.34375,
           "y": 989.53125,
           "width": 141.625,
+          "height": 45.546875
+        },
+        "onlineRoom": {
+          "x": 12,
+          "y": 395.9375,
+          "width": 142,
+          "height": 45.546875
+        },
+        "blank": {
+          "x": 166,
+          "y": 395.9375,
+          "width": 142,
           "height": 45.546875
         },
         "madeText": "这是流水线做的 · GitHub 源码",
