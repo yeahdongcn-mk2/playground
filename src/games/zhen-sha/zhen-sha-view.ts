@@ -450,9 +450,10 @@ export function mountZhenSha(
    */
   let challengeSettlement: ChallengeSettlement | null = null;
   /**
-   * The "复制幽灵链接" action for the current recorded duel. Like the challenge
-   * action it is built once per settlement and removed when the round leaves
-   * its result; a replay never creates one because it records no local run.
+   * The recording settlement's ghost actions ("再打这个影子" + "复制幽灵链接")
+   * for the current recorded duel. Like the challenge action it is built once
+   * per settlement and removed when the round leaves its result; a replay never
+   * creates one because it records no local run.
    */
   let ghostSettlement: GhostLinkAction | null = null;
   /** Latest local-versus-ghost comparison; null while recording or playing. */
@@ -766,9 +767,10 @@ export function mountZhenSha(
   }
 
   /**
-   * Remove the recorded duel's "复制幽灵链接" action, if any, so the next
-   * terminal state builds a fresh run instead of appending a second button.
-   * Safe to call on every playing frame and on restart, leave and destroy.
+   * Remove the recorded duel's ghost actions ("再打这个影子" +
+   * "复制幽灵链接"), if any, so the next terminal state builds a fresh run
+   * instead of appending a second pair. Safe to call on every playing frame and
+   * on restart, leave and destroy.
    */
   function clearGhostSettlement(): void {
     if (ghostSettlement === null) {

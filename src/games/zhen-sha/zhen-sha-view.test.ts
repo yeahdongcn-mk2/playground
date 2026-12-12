@@ -1753,20 +1753,38 @@ describe('zhen-sha settlement modal', () => {
       view.root,
       '[data-testid="challenge-button"]',
     );
-    // The settled recording also offers the ghost link right after the
-    // challenge action, so it joins the trapped tab cycle.
+    // The settled recording also offers the ghost actions right after the
+    // challenge action, so both join the trapped tab cycle.
+    const ghostReplay = required<HTMLAnchorElement>(
+      view.root,
+      '[data-testid="ghost-replay"]',
+    );
     const ghostButton = required<HTMLButtonElement>(
       view.root,
       '[data-testid="ghost-button"]',
     );
     expect(document.activeElement).toBe(overlayRestart);
 
-    for (const expected of [saveSeal, lobby, challengeButton, ghostButton, overlayRestart]) {
+    for (const expected of [
+      saveSeal,
+      lobby,
+      challengeButton,
+      ghostReplay,
+      ghostButton,
+      overlayRestart,
+    ]) {
       const event = pressTab();
       expect(event.defaultPrevented, 'Tab is trapped').toBe(true);
       expect(document.activeElement).toBe(expected);
     }
-    for (const expected of [ghostButton, challengeButton, lobby, saveSeal, overlayRestart]) {
+    for (const expected of [
+      ghostButton,
+      ghostReplay,
+      challengeButton,
+      lobby,
+      saveSeal,
+      overlayRestart,
+    ]) {
       const event = pressTab(true);
       expect(event.defaultPrevented, 'Shift+Tab is trapped').toBe(true);
       expect(document.activeElement).toBe(expected);
@@ -2702,6 +2720,13 @@ describe('zhen-sha ghost race wiring', () => {
     return [...root.querySelectorAll<HTMLElement>('[data-testid="ghost-action"]')];
   }
 
+  /** The "再打这个影子" replay links of the current settlement. */
+  function ghostReplays(root: HTMLElement): HTMLAnchorElement[] {
+    return [
+      ...root.querySelectorAll<HTMLAnchorElement>('[data-testid="ghost-replay"]'),
+    ];
+  }
+
   function requiredApi(): ZhenShaDebugApiWithSettlement {
     const api = debugApi();
     if (api === undefined) {
@@ -2774,6 +2799,51 @@ describe('zhen-sha ghost race wiring', () => {
     expect(
       required<HTMLElement>(view.root, '[data-testid="ghost-button"]').textContent,
     ).toBe('复制幽灵链接');
+  });
+
+  it('offers 再打这个影子 beside 复制幽灵链接, linked to this run, exactly once', () => {
+    const view = mountDebugSeed(7);
+    const api = requiredApi();
+    playWin(api);
+
+    const actions = ghostActions(view.root);
+    const replays = ghostReplays(view.root);
+    expect(actions).toHaveLength(1);
+    expect(replays).toHaveLength(1);
+    const action = actions[0];
+    const replay = replays[0];
+    if (action === undefined || replay === undefined) {
+      throw new Error('the settlement should offer both ghost actions');
+    }
+    // Both actions belong to the one settlement element the view appends and
+    // clears through its existing slot.
+    expect(action.contains(replay)).toBe(true);
+    expect(
+      required<HTMLElement>(action, '[data-testid="ghost-button"]').textContent,
+    ).toBe('复制幽灵链接');
+    expect(replay.textContent).toBe('再打这个影子');
+    expect(replay.getAttribute('href')).toMatch(
+      /^#\/games\/zhen-sha\?ghost=[A-Za-z0-9_-]+$/,
+    );
+
+    // The href is the canonical ghost route for the very run the copy action
+    // carries, so "再打这个影子" replays this settlement rather than another.
+    const recorded = decodeGhostAction(view.root);
+    const href = replay.getAttribute('href') ?? '';
+    const code = new URLSearchParams(href.split('?').at(1) ?? '').get('ghost');
+    const decoded = decodeGhostLink(code ?? '');
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    expect(decoded.run).toEqual(recorded);
+
+    // Later terminal syncs reuse the frozen settlement instead of appending a
+    // second pair of actions.
+    api.step(1);
+    api.step(1);
+    expect(ghostActions(view.root)).toEqual([action]);
+    expect(ghostReplays(view.root)).toEqual([replay]);
   });
 
   it('records the pre-scheduled ?inputs= schedule at its absolute ticks', () => {
@@ -2976,7 +3046,9 @@ describe('zhen-sha ghost race wiring', () => {
     });
     // Replay mode is single-mode: it compares but records no local run.
     expect(ghostActions(view.root)).toHaveLength(0);
+    expect(ghostReplays(view.root)).toHaveLength(0);
     expect(view.root.querySelector('[data-testid="ghost-button"]')).toBeNull();
+    expect(view.root.querySelector('[data-testid="ghost-replay"]')).toBeNull();
   });
 
   it('reports the fallen comparison when the ghost lasted a shorter time', () => {
@@ -3054,12 +3126,16 @@ describe('zhen-sha ghost race wiring', () => {
     const api = requiredApi();
     playWin(api);
     const firstAction = ghostActions(view.root)[0];
+    const firstReplay = ghostReplays(view.root)[0];
     expect(firstAction).toBeDefined();
+    expect(firstReplay).toBeDefined();
     expect(validateGhostRun(decodeGhostAction(view.root)).ok).toBe(true);
 
     required<HTMLButtonElement>(view.root, '[data-testid="overlay-restart"]').click();
     expect(firstAction?.isConnected).toBe(false);
+    expect(firstReplay?.isConnected).toBe(false);
     expect(ghostActions(view.root)).toHaveLength(0);
+    expect(ghostReplays(view.root)).toHaveLength(0);
     expect(api.getState().ghost).toEqual({
       mode: 'recording',
       snapshot: null,
@@ -3069,13 +3145,19 @@ describe('zhen-sha ghost race wiring', () => {
 
     playWin(api);
     const secondAction = ghostActions(view.root)[0];
+    const secondReplay = ghostReplays(view.root)[0];
     expect(secondAction).toBeDefined();
+    expect(secondReplay).toBeDefined();
     expect(secondAction).not.toBe(firstAction);
+    expect(secondReplay).not.toBe(firstReplay);
+    expect(secondAction?.contains(secondReplay ?? null)).toBe(true);
     expect(validateGhostRun(decodeGhostAction(view.root)).ok).toBe(true);
 
     view.handle.destroy();
     expect(secondAction?.isConnected).toBe(false);
+    expect(secondReplay?.isConnected).toBe(false);
     expect(ghostActions(view.root)).toHaveLength(0);
+    expect(ghostReplays(view.root)).toHaveLength(0);
   });
 
   it('removes the ghost action when the mount aborts', () => {
@@ -3085,12 +3167,16 @@ describe('zhen-sha ghost race wiring', () => {
     const api = requiredApi();
     playWin(api);
     const action = ghostActions(view.root)[0];
+    const replay = ghostReplays(view.root)[0];
     expect(action).toBeDefined();
+    expect(replay).toBeDefined();
 
     controller.abort();
 
     expect(action?.isConnected).toBe(false);
+    expect(replay?.isConnected).toBe(false);
     expect(ghostActions(view.root)).toHaveLength(0);
+    expect(ghostReplays(view.root)).toHaveLength(0);
   });
 
   it('paints the reduced-motion ghost staff only while the race shows it', () => {
