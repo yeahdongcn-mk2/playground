@@ -27,8 +27,15 @@ import { expect, test } from './fixtures';
  * also asserts the whole flow made no fetch / XHR / WebSocket call and logged
  * no console error.
  *
+ * The lobby entry cases live in `defineHubGhostEntryCases()`: an empty ledger
+ * renders no `hub-ghost`, a seeded ledger shows only the newest result /
+ * duration and opens that run's `?ghost=` replay by both click and Enter, and
+ * the 320 x 640 lobby has no horizontal scroll with a 44px replay target.
+ * Those cases install the same network probe and console listener, so the
+ * documented zero-network claim covers them too.
+ *
  * `ghosts.spec.ts` (desktop Chromium) and `ghosts.mobile.spec.ts` (Pixel 7)
- * only wire this module in, so the two projects cannot drift into separately
+ * only wire both functions in, so the two projects cannot drift into separately
  * maintained copies.
  */
 
@@ -552,7 +559,18 @@ export function defineGhostsCases(): void {
     await expectZeroNetwork(page, 'the 320x640 ghost wall');
     expect(errors, '320x640 ghost wall console errors').toEqual([]);
   });
+}
 
+/**
+ * Browser-level acceptance for the lobby's「本机幽灵」entry.
+ *
+ * These cases share the seeding and measurement helpers with the ghost wall,
+ * but they are exported separately so both Playwright entries can wire the
+ * lobby assertions in explicitly. Each case installs the network probe before
+ * its first navigation and asserts the whole flow stayed offline, matching the
+ * ghost wall cases and the zero-network claim in README / docs/framework.md.
+ */
+export function defineHubGhostEntryCases(): void {
   test('omits the lobby ghost entry when the local ledger is empty', async ({
     page,
   }) => {
@@ -566,6 +584,7 @@ export function defineGhostsCases(): void {
     await expect(page.getByTestId('hub-ghost')).toHaveCount(0);
     await expect(page.getByTestId('hub-ghost-replay')).toHaveCount(0);
     await expect(page.getByTestId('game-card-zhen-sha')).toBeVisible();
+
     await expectZeroNetwork(page, 'the empty lobby ghost entry');
     expect(errors, 'empty lobby console errors').toEqual([]);
   });
@@ -636,7 +655,7 @@ export function defineGhostsCases(): void {
       'the keyboard lobby replay must mount the ghost race row',
     ).toBeVisible({ timeout: 20_000 });
 
-    await expectZeroNetwork(page, 'the lobby ghost entry → replay');
+    await expectZeroNetwork(page, 'lobby ghost entry click and Enter replay');
     expect(errors, 'lobby ghost entry console errors').toEqual([]);
     await expectNetworkProbeAlive(page);
   });
