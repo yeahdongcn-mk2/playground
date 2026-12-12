@@ -11,9 +11,8 @@
  * The page is a pure projection of {@link GhostLedger.list()}: storage is read
  * through the shared ledger, every recorded run is validated and rebuilt there,
  * so corrupt JSON, an invalid entry or another game's run never reaches the
- * page. Encoding a row's replay link also reuses
- * {@link tryEncodeGhostLink} and {@link ghostHref}; this module never grows a
- * second codec and never decodes a ghost link.
+ * page. Encoding a row's replay link reuses {@link ghostReplayHref}; this
+ * module never grows a second codec and never decodes a ghost link.
  *
  * Clearing is a two-step, in-page confirmation. The first click opens a
  * confirmation panel, and only the confirm action calls `ledger.clear()`, which
@@ -37,7 +36,7 @@ import {
   type GhostLedger,
   type GhostLedgerEntry,
 } from '../share/ghost-ledger';
-import { ghostHref, tryEncodeGhostLink } from '../share/ghost-link';
+import { ghostReplayHref } from '../share/ghost-link';
 import { formatReportTimeLabel } from '../share/report-time';
 import './ghosts-page.css';
 
@@ -243,9 +242,9 @@ function viewOf(entry: GhostLedgerEntry): GhostView {
     typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed >= 0
       ? elapsed
       : null;
-  // Encoding reuses the shared codec; an injected seam may hand the page a run
-  // the codec rejects, which becomes a non-clickable row instead of a throw.
-  const encoded = tryEncodeGhostLink(entry.run);
+  // Encoding reuses the shared replay-link entry point; an injected seam may
+  // hand the page a run the codec rejects, which becomes a non-clickable row
+  // instead of a throw.
   return {
     at: entry.at,
     time: escapeHtml(formatReportTimeLabel(new Date(entry.at))),
@@ -253,7 +252,7 @@ function viewOf(entry: GhostLedgerEntry): GhostView {
     resultLabel: escapeHtml(result.label),
     duration: escapeHtml(formatDuration(elapsed)),
     elapsedMs,
-    href: encoded.ok ? ghostHref(encoded.code) : null,
+    href: ghostReplayHref(entry.run),
   };
 }
 
