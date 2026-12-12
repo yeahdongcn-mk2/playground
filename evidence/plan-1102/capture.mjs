@@ -1000,7 +1000,10 @@ async function captureBeforeAndAfter() {
       engine: engineLabel(ENGINE),
       browserVersion: browser.version(),
       imageDigest: process.env[CAPTURE_IMAGE_DIGEST_VAR] ?? 'host',
-      captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
+      // Record the exact command including the mandatory --after-commit flag,
+      // so copying `captureCommand` reproduces the flag-valid invocation
+      // instead of failing the guard.
+      captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${afterCommit}`,
       capturedAt: new Date().toISOString(),
       previewPort: AFTER_PORT,
       beforePort: BEFORE_PORT,

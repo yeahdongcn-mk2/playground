@@ -72,9 +72,9 @@ const AFTER_COMMIT = 'c6d7f7b866e21728b248e671409e81269d4b9079';
 const AFTER_SHORT = 'c6d7f7b8';
 const BEFORE_FILE_COUNT = 143;
 const AFTER_FILE_COUNT = 145;
-const CAPTURE_COMMAND =
-  'npm run screenshots:container -- evidence/plan-1102/capture.mjs';
 const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
+const CAPTURE_COMMAND =
+  `npm run screenshots:container -- evidence/plan-1102/capture.mjs ${AFTER_COMMIT_FLAG}`;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 const BASE_AT = Date.UTC(2026, 11, 10, 12, 0, 0);
 const DAY = 86_400_000;
@@ -1214,6 +1214,12 @@ describe('evidence/plan-1102/capture provenance', () => {
     expect(source).toContain('productTreeSha256: afterTree.sha256');
     expect(source).toContain('fileCount: afterTreeFileCount');
     expect(source).toContain('afterCommit,');
+    // The recorded command must stay the flag-valid invocation even before a
+    // recapture rewrites capture-report.json; pinning only the report would let
+    // the script drift back to the base command until the next capture.
+    expect(source, 'captureCommand 必须记录必需的 --after-commit').toContain(
+      'captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${afterCommit}`',
+    );
     expect(source).toContain('provenance: {');
     expect(source).toContain('productTreeSha256: BEFORE_PRODUCT_TREE_SHA256');
     expect(source).toContain('productTreeSha256: AFTER_PRODUCT_TREE_SHA256');
