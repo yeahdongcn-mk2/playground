@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import {
   CAPTURE_PLATFORM,
   PLAYWRIGHT_IMAGE_PIN,
@@ -21,6 +22,7 @@ import { pinnedImageReference } from '../../scripts/lib/container-run.mjs';
 import {
   CI_DEFAULT_STEP_NAMES,
   CI_E2E_STEP,
+  CI_STEPS,
   CI_STEP_NAMES,
   buildCiDockerArgs,
   ciInnerScript,
@@ -48,6 +50,10 @@ const PROJECT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CLI_SCRIPT = fileURLToPath(
   new URL('../../scripts/run-ci-container.mjs', import.meta.url),
 );
+const CI_WORKFLOW_PATH = join(PROJECT_ROOT, '.github', 'workflows', 'ci.yml');
+const PACKAGE_JSON_PATH = join(PROJECT_ROOT, 'package.json');
+/** The exact CLI the remote verify job's "Pages build check" step runs. */
+const PAGES_BUILD_CHECK_COMMAND = 'node scripts/check-pages-build.mjs --dist dist';
 const UID = 1000;
 const GID = 1000;
 const LOCK_HASH = 'a'.repeat(64);
@@ -215,6 +221,29 @@ function commandScript(args: readonly string[]): string {
   const command = args.slice(imageIndex + 1);
   expect(command.slice(0, -1)).toEqual(['bash', '-e', '-u', '-o', 'pipefail', '-c']);
   return command.at(-1) ?? '';
+}
+
+interface CiWorkflowStep {
+  readonly name?: string;
+  readonly run?: string;
+}
+
+/** The ordered `run` commands of the tracked `verify` job in ci.yml. */
+function verifyRunCommands(): string[] {
+  const workflow = parseYaml(readFileSync(CI_WORKFLOW_PATH, 'utf8')) as {
+    jobs?: { verify?: { steps?: readonly CiWorkflowStep[] } };
+  };
+  return (workflow.jobs?.verify?.steps ?? [])
+    .map((step) => (step.run ?? '').trim())
+    .filter((command) => command !== '');
+}
+
+/** The npm scripts package.json declares. */
+function packageScripts(): Record<string, string> {
+  const manifest = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8')) as {
+    scripts?: Record<string, string>;
+  };
+  return manifest.scripts ?? {};
 }
 
 interface RunCiWithStubOptions {
@@ -389,6 +418,7 @@ describe('resolveCiSteps', () => {
       'lint',
       'test:unit',
       'build',
+      'check:pages-build',
       'check:pwa',
       'check:budget',
       'check:budget-docs',
@@ -430,7 +460,7 @@ describe('resolveCiSteps', () => {
 
   it('rejects an unknown step name with the valid list', () => {
     expect(() => resolveCiSteps({ steps: ['deploy'] })).toThrow(
-      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, build, check:pwa, check:budget, check:budget-docs, check:score-baseline, test:e2e/,
+      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, test:e2e/,
     );
   });
 });
@@ -780,11 +810,12 @@ describe('buildCiDockerArgs', () => {
     expect(script).toContain(`/work/${LOCK_MARKER}`);
 
     const order = [
-      'npm ci',
+      'npm ci --no-audit --no-fund',
       'npm run typecheck',
       'npm run lint',
       'npm run test:unit',
       'npm run build',
+      'npm run check:pages-build',
       'npm run check:pwa',
       'npm run check:budget',
       'npm run check:budget-docs',
@@ -796,6 +827,62 @@ describe('buildCiDockerArgs', () => {
       expect(at).toBeGreaterThan(previous);
       previous = at;
     }
+
+    // Every npm command is exactly the script's name: no `|| true` / `|| :`
+    // may swallow a failing gate such as check:pages-build.
+    const npmCommandLines = script
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('npm '));
+    expect(npmCommandLines).toEqual(order);
+    expect(script).not.toMatch(/\|\|\s*(?:true|:)(?:\s|$)/);
+  });
+
+  it('runs check:pages-build between build and check:pwa for an explicit selection', () => {
+    const steps = resolveCiSteps({
+      steps: ['check:pwa', 'check:pages-build', 'build'],
+    });
+    expect(steps).toEqual(['build', 'check:pages-build', 'check:pwa']);
+
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps,
+        uid: UID,
+        gid: GID,
+      }),
+    );
+
+    const buildAt = script.indexOf('npm run build');
+    const pagesAt = script.indexOf('npm run check:pages-build');
+    const pwaAt = script.indexOf('npm run check:pwa');
+    expect(buildAt).toBeGreaterThan(-1);
+    expect(pagesAt).toBeGreaterThan(buildAt);
+    expect(pwaAt).toBeGreaterThan(pagesAt);
+  });
+
+  it('keeps the local dist gate order consistent with the verify job', () => {
+    const remote = verifyRunCommands();
+    const remoteBuild = remote.indexOf('npm run build');
+    const remotePages = remote.indexOf(PAGES_BUILD_CHECK_COMMAND);
+    const remotePwa = remote.indexOf('npm run check:pwa');
+    expect(remoteBuild).toBeGreaterThan(-1);
+    expect(remotePages).toBeGreaterThan(-1);
+    expect(remotePwa).toBeGreaterThan(-1);
+    expect(remoteBuild).toBeLessThan(remotePages);
+    expect(remotePages).toBeLessThan(remotePwa);
+
+    // The local step runs the same npm script, and that script runs the same
+    // CLI as the verify job's "Pages build check" step.
+    expect(packageScripts()['check:pages-build']).toBe(PAGES_BUILD_CHECK_COMMAND);
+    expect(CI_STEPS['check:pages-build']).toBe('check:pages-build');
+
+    const local = [...CI_DEFAULT_STEP_NAMES];
+    const localBuild = local.indexOf('build');
+    const localPages = local.indexOf('check:pages-build');
+    const localPwa = local.indexOf('check:pwa');
+    expect(localPages).toBe(localBuild + 1);
+    expect(localPwa).toBeGreaterThan(localPages);
   });
 
   it('runs check:pwa after build for an explicit build,check:pwa selection', () => {
@@ -962,6 +1049,22 @@ describe('runCiContainer', () => {
     );
   });
 
+  it('fails the container run when check:pages-build fails', async () => {
+    const spawn = createSpawnStub(5);
+    const sync = createSpawnSyncStub();
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'build,check:pages-build,check:pwa'],
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).resolves.toBe(5);
+
+    const args = spawn.calls[0]?.args ?? [];
+    expect(commandScript(args)).toContain('npm run check:pages-build');
+  });
+
   it('returns 0 for a successful run', async () => {
     const spawn = createSpawnStub(0);
     const sync = createSpawnSyncStub();
@@ -1008,6 +1111,7 @@ describe('runCiContainer', () => {
     expect(command).toContain(`-v ${REPO_ROOT}:/work`);
     expect(command).toContain(`-v ${linkedCommonDir}:${linkedCommonDir}:ro`);
     expect(command).toContain(PINNED_IMAGE);
+    expect(command).toContain('npm run check:pages-build');
   });
 
   it('mounts a linked worktree git common dir read-only in the run argv', async () => {

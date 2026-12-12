@@ -60,6 +60,7 @@
     "lint": "oxlint --deny-warnings src tests scripts server evidence && node scripts/check-boundaries.mjs",
     "check:budget": "node scripts/check-budget.mjs",
     "check:budget-docs": "node scripts/check-budget-docs.mjs",
+    "check:pages-build": "node scripts/check-pages-build.mjs --dist dist",
     "check:pwa": "node scripts/check-pwa.mjs",
     "check:score-baseline": "node scripts/check-score-baseline.mjs",
     "verify:screenshots:webkit": "node scripts/verify-screenshot-artifacts.mjs",
