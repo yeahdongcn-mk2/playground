@@ -73,8 +73,7 @@ mkdir -p .plan/plan-1102-before .plan/plan-1102-after
 git archive 55ade083 | tar -x -C .plan/plan-1102-before
 git archive c6d7f7b8 | tar -x -C .plan/plan-1102-after
 npm run deps:worktree
-npm run screenshots:container -- evidence/plan-1102/capture.mjs \
-  --after-commit c6d7f7b866e21728b248e671409e81269d4b9079
+npm run screenshots:container -- evidence/plan-1102/capture.mjs --after-commit c6d7f7b866e21728b248e671409e81269d4b9079
 ```
 
 脚本对缺失的本地归档会在宿主机尝试 `git archive` 展开；容器内 `.git` 不在挂载范围内，
