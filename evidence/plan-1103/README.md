@@ -112,8 +112,10 @@ node evidence/plan-1103/provenance.mjs .plan/plan-1103-after --lane after
 | `before-zhen-sha-settlement-320x640.png` | Before | settlement | 320×640 / 640×1280 | 2 | 复制幽灵链接 | `fd90bfbbae7d06f77455853f2e34339cd2a57b5f06305188f228c36d5b716acc` |
 | `after-zhen-sha-settlement-320x640.png` | After | settlement | 320×640 / 640×1280 | 2 | 再打这个影子 + 复制幽灵链接 | `93682c2e44f685ed19c9d70a0793c9134bf95b4e95d7352e7a38024d45d18437` |
 
-Before 的 hub 两张 PNG 只在两个版本各自的滚动位置上显示「游戏大厅」标题；After
-在同一锚点上方多出「本机幽灵」区块，这是本组证据要展示的差异。
+hub 的两版都把「游戏大厅」标题固定在同一视口高度；After 在该标题上方多出
+「本机幽灵」区块，Before 的同一位置是 hero 底部。因为区块插在 hero 与大厅之间，
+为保持锚点一致，After 的页面滚动量比 Before 大，hero 在画面中被上移；所以 hub 的
+整图 diff 覆盖 hero 与区块带，而结算的 diff 只落在幽灵动作行。
 
 ![Before（b206908e）：大厅没有本机幽灵区块，1440×1000](before-hub-ghost-1440x1000.png)
 
