@@ -63,6 +63,8 @@ const README_KEYWORDS = [
   '保存战绩符',
   '零 fetch / XHR / WebSocket',
   'console error',
+  'installNetworkProbe',
+  'expectZeroNetwork',
   'tests/e2e/zhen-sha-ghost.spec.ts',
   'tests/e2e/ghosts-cases.ts',
   '本机幽灵',
@@ -153,6 +155,8 @@ const FRAMEWORK_KEYWORDS = [
   'GHOST_REPLAY_LABEL',
   'ghostReplayHref',
   'clearGhostSettlement',
+  'installNetworkProbe',
+  'expectZeroNetwork',
   'tests/e2e/ghosts-cases.ts',
   'tests/e2e/zhen-sha-ghost.spec.ts',
   'tests/unit/ghost-docs.test.ts',
@@ -495,6 +499,36 @@ describe('幽灵同场文档结构守卫', () => {
         expect.stringContaining('缺少必需内容：零 fetch / XHR / WebSocket'),
       ]),
     );
+  });
+
+  it('删掉网络探针措辞时两份文档的守卫都失败', () => {
+    const stripProbeWording = (body: string): string =>
+      body
+        .replaceAll('installNetworkProbe', '')
+        .replaceAll('expectZeroNetwork', '');
+    const readme = replaceSectionBody(
+      README_TEXT,
+      README_HEADING,
+      stripProbeWording,
+    );
+    const framework = replaceSectionBody(
+      FRAMEWORK_TEXT,
+      FRAMEWORK_HEADING,
+      stripProbeWording,
+    );
+    const problems = collectProblems(readme, framework);
+    for (const keyword of ['installNetworkProbe', 'expectZeroNetwork'] as const) {
+      expect(problems).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(
+            `README.md「幽灵同场」小节缺少必需内容：${keyword}`,
+          ),
+          expect.stringContaining(
+            `docs/framework.md「幽灵同场」小节缺少必需内容：${keyword}`,
+          ),
+        ]),
+      );
+    }
   });
 
   it('删掉标准开局集合时两份文档的守卫都失败', () => {
