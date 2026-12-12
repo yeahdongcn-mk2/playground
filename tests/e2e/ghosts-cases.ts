@@ -14,7 +14,7 @@ import { expect, test } from './fixtures';
 
 /**
  * Browser-level acceptance for the local ghost wall (`#/ghosts`), shared by the
- * desktop Chromium and Pixel 7 projects.
+ * desktop Chromium, Pixel 7 and mobile-webkit (iPhone SE (3rd gen)) projects.
  *
  * `tests/unit/ghosts-page.test.ts` already pins the page module, the ledger
  * projection and the route teardown in isolation. These cases are the
@@ -34,9 +34,10 @@ import { expect, test } from './fixtures';
  * Those cases install the same network probe and console listener, so the
  * documented zero-network claim covers them too.
  *
- * `ghosts.spec.ts` (desktop Chromium) and `ghosts.mobile.spec.ts` (Pixel 7)
- * only wire both functions in, so the two projects cannot drift into separately
- * maintained copies.
+ * `ghosts.spec.ts` (desktop Chromium), `ghosts.mobile.spec.ts` (Pixel 7) and
+ * `ghosts.mobile.webkit.spec.ts` (mobile-webkit / iPhone SE (3rd gen)) only
+ * wire both functions in; every case and assertion stays in this shared module,
+ * so the three projects cannot drift into separately maintained copies.
  */
 
 /** Canonical ghost wall route. */
