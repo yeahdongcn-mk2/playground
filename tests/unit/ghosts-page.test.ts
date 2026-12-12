@@ -19,7 +19,7 @@ import {
   GHOST_LEDGER_VERSION,
   type GhostLedgerEntry,
 } from '../../src/share/ghost-ledger';
-import { ghostHref, tryEncodeGhostLink } from '../../src/share/ghost-link';
+import { ghostReplayHref } from '../../src/share/ghost-link';
 import { formatReportTimeLabel } from '../../src/share/report-time';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
@@ -305,7 +305,7 @@ describe('ghost wall list', () => {
     );
   });
 
-  it('builds every replay href from the run through tryEncodeGhostLink and ghostHref', () => {
+  it('builds every replay href from the run through ghostReplayHref', () => {
     const runs = [
       makeRun({ seed: 11 }),
       makeRun({
@@ -343,17 +343,24 @@ describe('ghost wall list', () => {
       if (row === undefined || run === undefined) {
         throw new Error('fixture row/run mismatch');
       }
-      const encoded = tryEncodeGhostLink(run);
-      expect(encoded.ok).toBe(true);
-      if (!encoded.ok) continue;
+      const href = ghostReplayHref(run);
+      expect(href).not.toBeNull();
+      if (href === null) continue;
       expect(row.tagName).toBe('A');
-      expect(row.getAttribute('href')).toBe(ghostHref(encoded.code));
-      expect(row.getAttribute('href')).toBe(
-        `#/games/zhen-sha?ghost=${encoded.code}`,
-      );
+      expect(row.getAttribute('href')).toBe(href);
+      expect(row.getAttribute('href')).toMatch(/^#\/games\/zhen-sha\?ghost=/);
       expect(row.textContent).toContain('再打一局');
       expect(queryTestId(row, 'ghosts-replay')).not.toBeNull();
     }
+
+    // The page must not re-compose the codec or the route itself: the row href
+    // comes from the one shared replay-link entry point.
+    expect(PAGE_SOURCE).toMatch(
+      /import\s*\{[^}]*\bghostReplayHref\b[^}]*\}\s*from\s*'\.\.\/share\/ghost-link'/,
+    );
+    expect(PAGE_SOURCE).toMatch(/href:\s*ghostReplayHref\(entry\.run\),/);
+    expect(PAGE_SOURCE).not.toContain('tryEncodeGhostLink');
+    expect(PAGE_SOURCE).not.toMatch(/\bghostHref\b/);
   });
 
   it('skips corrupt entries at the ledger layer and still lists readable runs', () => {
@@ -458,23 +465,29 @@ describe('ghost wall list', () => {
   });
 
   it('renders an unencodable injected run as a non-clickable row', () => {
+    const hostileRun = {
+      ...makeRun({ seed: 31 }),
+      result: {
+        status: '<img src=x onerror="alert(1)">',
+        elapsedMs: '<script>alert(2)</script>',
+        perfects: 0,
+      },
+    } as unknown as GhostRun;
     const hostile = {
       game: 'zhen-sha',
       at: NOW,
-      run: {
-        ...makeRun({ seed: 31 }),
-        result: {
-          status: '<img src=x onerror="alert(1)">',
-          elapsedMs: '<script>alert(2)</script>',
-          perfects: 0,
-        },
-      },
+      run: hostileRun,
     } as unknown as GhostLedgerEntry;
     const page = renderGhostsPage({
       document,
       signal: testSignal(),
       ledger: { list: () => [hostile], clear: vi.fn() },
     });
+
+    // The shared replay-link helper reports null instead of throwing, so the
+    // page can keep the row visible without a dead replay anchor.
+    expect(() => ghostReplayHref(hostileRun)).not.toThrow();
+    expect(ghostReplayHref(hostileRun)).toBeNull();
 
     const row = rowsOf(page.element)[0];
     expect(row).toBeDefined();
