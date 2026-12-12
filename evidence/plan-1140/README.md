@@ -13,9 +13,9 @@
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
 | Before | `26ef826543091e90e0e52f4a2b05e317994c26f7`（`26ef8265`） | 改版前的 main：hero 是「一块画布，无限种玩法。」，带 `Vite 8 + TypeScript 7 + Phaser 4` 底座说明、`hero-stats` 术语栏和「看看框架能力」按钮。 |
-| After | `3aec883fb1b813fbb5a291268a374dfc1245c187`（`3aec883f`） | 本 ticket 的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。 |
+| After | `d82a304e11ea218d00772567263031d12fad19d4`（`d82a304e`） | 本 ticket 的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。 |
 
-Before 树由 `git archive 26ef8265` 展开，After 树由 `git archive 3aec883f`
+Before 树由 `git archive 26ef8265` 展开，After 树由 `git archive d82a304e`
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**，也不读取
 `git rev-parse HEAD` 冒充 After 标签。`--after-commit` 必填且必须等于固定的
 After 提交；两棵树在构建前都会检查产品标记，标记不符即失败，不会覆盖已提交
@@ -32,7 +32,7 @@ After 的断言（`capture-report.json` 逐条记录）：
 - hero 只有 1 个 `.button--primary`，`data-testid=enter-zhen-sha`，`href=#/games/zhen-sha`。
 - 今日入口（`enter-daily`）、联机扫雷入口、空白画布入口都仍在 hero 内。
 - hero 文本不含 `Vite` / `TypeScript` / `Phaser` / `Three.js` / `共享游戏底座` /
-  `框架能力`；「这是流水线做的 · GitHub 源码」是一行链接。
+  `框架能力` / `框架`；「这是流水线做的 · GitHub 源码」是一行链接。
 - 1440×1000：主 CTA 完整在第一屏，高 45.55 CSS px。
 - 320×640：主 CTA 完整在第一屏（`x=12, y=338.39, w=296, h=45.55`），
   hero 内 5 个 `.button` 高度全部 ≥44px；`scrollWidth === clientWidth`，无横向滚动。
@@ -80,10 +80,10 @@ Before 的同一组检查记录了旧状态：`h1` 为「一块画布，无限�
 ```sh
 mkdir -p .plan/plan-1140-before .plan/plan-1140-after
 git archive 26ef826543091e90e0e52f4a2b05e317994c26f7 | tar -x -C .plan/plan-1140-before
-git archive 3aec883fb1b813fbb5a291268a374dfc1245c187 | tar -x -C .plan/plan-1140-after
+git archive d82a304e11ea218d00772567263031d12fad19d4 | tar -x -C .plan/plan-1140-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1140/capture.mjs \
-  --after-commit 3aec883fb1b813fbb5a291268a374dfc1245c187
+  --after-commit d82a304e11ea218d00772567263031d12fad19d4
 ```
 
 容器内 `.git` 不在挂载范围内，所以两棵产品树必须在宿主先展开；脚本对缺失的

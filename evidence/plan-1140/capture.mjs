@@ -69,6 +69,7 @@ const DEFAULT_PREVIEW_PORT = 4352;
 const BEFORE_ROOT = '.plan/plan-1140-before';
 const AFTER_ROOT = '.plan/plan-1140-after';
 const BEFORE_COMMIT = '26ef826543091e90e0e52f4a2b05e317994c26f7';
+const PINNED_AFTER_COMMIT = 'd82a304e11ea218d00772567263031d12fad19d4';
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const SETTLE_MS = 300;
 const HERO_TIMEOUT_MS = 20_000;
@@ -83,6 +84,7 @@ const RETIRED_HERO_COPY = Object.freeze([
   'Three.js',
   '共享游戏底座',
   '框架能力',
+  '框架',
 ]);
 const ARGS = process.argv.slice(2);
 
@@ -139,6 +141,11 @@ function resolveAfterCommit() {
 }
 
 const AFTER_COMMIT = resolveAfterCommit();
+check(
+  AFTER_COMMIT === PINNED_AFTER_COMMIT,
+  `--after-commit must equal the pinned After commit ${PINNED_AFTER_COMMIT}; ` +
+    `received ${AFTER_COMMIT}.`,
+);
 
 /** Point one prepared source tree at this checkout's node_modules. */
 function linkSharedDependencies(root) {
@@ -523,7 +530,7 @@ async function run() {
 
   const beforeServer = startPreview(beforeRoot, BEFORE_PORT);
   const afterServer = startPreview(afterRoot, AFTER_PORT);
-  const browser = await chromium.launch();
+  let browser = null;
   const captures = [];
   const temporary = [];
 
@@ -536,6 +543,7 @@ async function run() {
       origin: `http://127.0.0.1:${AFTER_PORT}/`,
       port: AFTER_PORT,
     });
+    browser = await chromium.launch();
 
     const fingerprint = captureEnvironmentFingerprint({
       target: CAPTURE_TARGET_IDS.DESKTOP,
@@ -600,7 +608,9 @@ async function run() {
         // Already renamed or never written.
       }
     }
-    await browser.close();
+    if (browser !== null) {
+      await browser.close();
+    }
     await stopServer(beforeServer);
     await stopServer(afterServer);
   }

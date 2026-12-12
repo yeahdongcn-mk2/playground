@@ -409,7 +409,7 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 - 目的：为 README 产品页提供首屏主视觉。画面是当前大厅的真实首屏：街机厅开场文案、`开始《镇煞》` 唯一主 CTA、镇煞主推区和六款游戏入口都已渲染，截图不滚动（`fullPage: false`），不拼接旧图、不做 mockup。
 - 历史说明：本图最初由 #1050 的 `evidence/plan-1050/capture-hero.mjs` 在 `84a5b936` 捕获；#1140 改版首屏后，该脚本仍固定旧产品树摘要，**不再用于生成本文件**。当前文件来自 #1140 的 After 1440×1000 捕获。
-- 捕获来源（#1140）：固定产品提交 `3aec883fb1b813fbb5a291268a374dfc1245c187`，由 `evidence/plan-1140/capture.mjs` 在固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内独立构建并捕获；脚本校验 hero 标记、唯一主 CTA、标题、无横向滚动与 44px 触控高度，完整断言见 `evidence/plan-1140/capture-report.json`。
+- 捕获来源（#1140）：固定产品提交 `d82a304e11ea218d00772567263031d12fad19d4`，由 `evidence/plan-1140/capture.mjs` 在固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内独立构建并捕获；脚本校验 hero 标记、唯一主 CTA、标题、无横向滚动与 44px 触控高度，完整断言见 `evidence/plan-1140/capture-report.json`。
 - 等待条件：`networkidle`、`#hero-title` 可见、`document.fonts.ready`、300 ms 落定；页面时钟固定在 `2026-12-12T12:00:00Z`，使「今日一局」入口跨日期重跑仍稳定。
 - 视口 / 主题：1440×1000 CSS px、DPR 1、深色主题、`reducedMotion: reduce`、`locale: zh-CN`、`timezoneId: UTC`、`fullPage: false`；PNG 为 1440×1000。
 - 两跑一致性：同一 After 构建、同一容器内重复运行 `capture.mjs` 两次，`after-hero-1440x1000.png` 的 sha256 都是 `d81651689820aed801484991da3bbdcdb79d42a09ff803ba9fc01839a6ed458c`；两次都通过 hero / 唯一主 CTA / 无横向滚动 / 无 `pageerror` 断言。
@@ -417,7 +417,7 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 ```sh
 npm run screenshots:container -- evidence/plan-1140/capture.mjs \
-  --after-commit 3aec883fb1b813fbb5a291268a374dfc1245c187
+  --after-commit d82a304e11ea218d00772567263031d12fad19d4
 cp evidence/plan-1140/after-hero-1440x1000.png docs/screenshots/readme-hero-1440x1000.png
 ```
 
