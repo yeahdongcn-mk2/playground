@@ -5,9 +5,9 @@
  * The site is published below `https://yeahdongcn-mk2.github.io/playground/`,
  * so every URL that the built shell, the offline precache and the web app
  * manifest emit must stay inside that one base path. This module owns the
- * contract and the read-only validation; it does not change the Vite base, the
- * PWA generator or the Pages workflow. Later tasks reuse the constants and
- * helper through the sibling `pages-deploy.d.mts` declarations.
+ * contract and the read-only validation; its constants and helpers are
+ * imported by `vite.config.ts` and `scripts/check-pages-build.mjs`, and
+ * `pages-deploy.d.mts` types the public surface.
  *
  * Contract:
  *
@@ -31,23 +31,31 @@
  * - `checkPagesDist(distDir, { basePath })` validates a built directory and
  *   returns `{ ok, basePath, distPath, failures }`. It never writes files.
  * - The social preview contract (Issue #1060, work0-t1) keeps the Open Graph
- *   and Twitter Card image URL absolute. `SITE_URL_PLACEHOLDER` and
- *   `SOCIAL_PREVIEW_URL_PLACEHOLDER` are the build-time placeholders,
+ *   and Twitter Card image URL absolute. `index.html` carries
+ *   `SITE_URL_PLACEHOLDER` and `SOCIAL_PREVIEW_URL_PLACEHOLDER` in its
+ *   `og:url`, `og:image` and `twitter:image` tags, and `vite.config.ts`
+ *   replaces both in its `transformIndexHtml` hook for `vite` and `vite build`
+ *   with `PAGES_SITE_URL` and `resolveSocialPreviewUrl(siteUrl)`.
  *   `resolveSocialPreviewUrl(siteUrl)` resolves `<site>/social-preview.png`
  *   from an absolute http(s) site URL, and `checkSocialPreviewHtml(html)` /
  *   `checkSocialPreviewDist(distDir)` validate the meta tags and the built
- *   1200x630 PNG. These functions are pure additions: this task does not wire
- *   them into `index.html`, Vite or the Pages checker yet.
+ *   1200x630 PNG. `scripts/check-pages-build.mjs` runs `checkPagesDist` and
+ *   then `checkSocialPreviewDist` in one invocation and reports the failures of
+ *   both.
  *
  * The manifest and precache checks only accept relative or root-relative URLs
- * and report an off-site reference as its own failure. `index.html` keeps the
- * older contract: absolute URLs, protocol-relative URLs and `data:` URIs are
- * external resources that are not part of the deployed tree, so they are
- * ignored rather than resolved.
+ * and report an off-site reference as its own failure. For `index.html`,
+ * absolute URLs, protocol-relative URLs and `data:` URIs are external
+ * resources that are not part of the deployed tree, so they are ignored rather
+ * than resolved.
  *
- * The checker is deliberately not wired into the default build in this task:
- * the current Vite/PWA output still uses a `/` base, and changing it belongs to
- * the follow-up tasks that consume this contract.
+ * `.github/workflows/deploy-pages.yml` builds with
+ * `PAGES_BASE_PATH=/playground/` and then runs the checker with the same
+ * variable before uploading `dist/`. Vite also takes its `base` from
+ * `resolvePagesBasePath`, so the variable controls both the emitted asset URLs
+ * and the base the checker validates. The default `npm run build` only runs
+ * the type check, the Vite build and the PWA generator; the deploy workflow
+ * runs the checker as a separate step.
  */
 
 import { readFileSync, statSync } from 'node:fs';
