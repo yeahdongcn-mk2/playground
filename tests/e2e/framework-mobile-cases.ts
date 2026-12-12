@@ -220,8 +220,11 @@ export function defineFrameworkMobileCases(): void {
         // already pinned by the in-viewport, touch-height and no-overflow
         // assertions above, so no separate numeric assertion tracks them.
 
-        // Every CTA in the opening keeps the shared 44px touch target.
+        // Every CTA in the opening keeps the shared 44px touch target. Pin the
+        // expected five entries (primary, online room, blank, daily, records)
+        // so a vanished hero button cannot make this loop pass vacuously.
         const heroButtons = page.locator('.hero .button');
+        await expect(heroButtons).toHaveCount(5);
         for (let index = 0; index < (await heroButtons.count()); index += 1) {
           const button = heroButtons.nth(index);
           const box = await button.boundingBox();

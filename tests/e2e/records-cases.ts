@@ -110,7 +110,7 @@ export function defineRecordsCases(): void {
     ).toBe(0);
   });
 
-  test('keeps the hub records entry as a focusable anchor below the opening screen', async ({
+  test('keeps the hub records entry as a focusable anchor when scrolled into view', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
@@ -121,15 +121,8 @@ export function defineRecordsCases(): void {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     // Issue #1140 puts the arcade copy and the zhen-sha CTA on the first
-    // screen; the records entry follows the featured card. Prove it starts
-    // below the 320x640 opening screen, then scroll it in before checking its
-    // box. It must still be a native, focusable anchor.
-    const initialBox = await entry.boundingBox();
-    expect(initialBox, 'the hub records entry should render a box').not.toBeNull();
-    expect(
-      initialBox!.y,
-      'the hub records entry should start below the 320x640 opening screen',
-    ).toBeGreaterThanOrEqual(640);
+    // screen; the records entry follows the featured card, so scroll it in
+    // before checking its box. It must still be a native, focusable anchor.
     await entry.scrollIntoViewIfNeeded();
     const box = await entry.boundingBox();
     if (box === null) {

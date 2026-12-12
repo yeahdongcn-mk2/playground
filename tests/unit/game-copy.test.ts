@@ -134,6 +134,26 @@ describe('current game copy', () => {
     expect(description).toContain('空白画布');
     expect(description).toContain('扫雷');
     expect(description).toContain('镇煞');
+    // Pin the product-voice description itself, not just the game names: the
+    // retired Vite/TypeScript/Phaser wording also lists all six games, so the
+    // assertions below are what make reverting the preview copy red.
+    expect(description).toContain(`${countLabel}游戏`);
+    expect(description).toContain('打开就玩');
+    for (const retired of [
+      'Vite',
+      'TypeScript',
+      'Phaser',
+      'Three.js',
+      '共享游戏框架',
+      '共享游戏底座',
+      '框架能力',
+      '框架',
+    ]) {
+      expect(
+        description,
+        `the meta description should not mention ${retired}`,
+      ).not.toContain(retired);
+    }
     // The retired four-game copy must not come back in the static document.
     expect(INDEX).not.toMatch(STALE_FOUR_GAME_COUNT);
     expect(INDEX).not.toContain('贪食蛇、俄罗斯方块、2048、打砖块与空白画布');

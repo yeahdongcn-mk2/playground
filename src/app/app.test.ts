@@ -973,7 +973,7 @@ describe('App achievements route', () => {
 });
 
 describe('App hub route', () => {
-  it('feeds the injected clock into the hub daily entry instead of the global clock', async () => {
+  it('feeds the injected clock into the hub daily entry and renders the arcade opening', async () => {
     // Pin the whole Date global (not only Date.now) to a different rotation day
     // (2026-12-08 -> zhen-sha) so this case fails if the home route falls back
     // to either `Date.now()` or `new Date()`. The injected clock picks
@@ -1024,8 +1024,9 @@ describe('App hub route', () => {
       expect(heroText).toContain('六款游戏');
       expect(heroText).toContain(injectedTitle);
 
-      const primary = hero?.querySelectorAll<HTMLAnchorElement>('a.button--primary') ?? [];
+      const primary = hero?.querySelectorAll<HTMLElement>('.button--primary') ?? [];
       expect(primary).toHaveLength(1);
+      expect(primary[0]?.tagName, 'the primary CTA stays a real anchor').toBe('A');
       expect(primary[0]?.getAttribute('data-testid')).toBe('enter-zhen-sha');
       expect(primary[0]?.getAttribute('href')).toBe('#/games/zhen-sha');
       expect(hero?.querySelector('[data-testid="enter-daily"]')).not.toBeNull();
