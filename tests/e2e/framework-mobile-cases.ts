@@ -200,6 +200,26 @@ export function defineFrameworkMobileCases(): void {
         expect(ctaBox, 'the hero CTA should render a box').not.toBeNull();
         expect(ctaBox!.height, 'the hero CTA touch height').toBeGreaterThanOrEqual(44);
 
+        // Pin the narrow-layout rule that gives the single primary CTA its own
+        // full-width row (`.hero-actions .button--primary { flex: 1 1 100% }`).
+        // Without it the CTA drops into the three-column row at ~91px wide and
+        // its label wraps to a ~92.64px-tall button, which still passes the
+        // first-screen, >=44px and no-overflow checks above. The width and
+        // single-line height assertions are what make that regression red.
+        expect(
+          ctaBox!.width,
+          'the primary CTA should span the hero actions row at 320px',
+        ).toBeGreaterThan(250);
+        expect(
+          ctaBox!.height,
+          'the primary CTA label should stay on one line at 320px',
+        ).toBeLessThan(60);
+
+        // The hero padding and hero-actions margin are first-screen rhythm
+        // tweaks, not acceptance requirements: whether the opening fits is
+        // already pinned by the in-viewport, touch-height and no-overflow
+        // assertions above, so no separate numeric assertion tracks them.
+
         // Every CTA in the opening keeps the shared 44px touch target.
         const heroButtons = page.locator('.hero .button');
         for (let index = 0; index < (await heroButtons.count()); index += 1) {
