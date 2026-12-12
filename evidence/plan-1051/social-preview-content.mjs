@@ -13,10 +13,12 @@
  *   `SHARED GAME SHELL`, `Vite`, `TypeScript`, `Phaser`, `Three.js`,
  *   `共享游戏底座`, `框架能力`).
  *
- * The functions are pure so the guard can be unit-tested with the current and
- * the retired hero text without starting a browser. The capture script runs
- * the same assertion against the real DOM before taking the screenshot, so an
- * old build fails before it can replace the committed PNG.
+ * The assertion is pure so it can be unit-tested with the current and the
+ * retired hero text without starting a browser. `assertRenderedArcadeHero`
+ * reads the live `.hero` and feeds that exact text to the assertion; the
+ * capture script calls it before taking the screenshot, so an old build fails
+ * before it can replace the committed PNG. Keeping the read and the assertion
+ * together means a unit test can prove the guard never runs on a constant.
  */
 
 /** Copy the current arcade-opening hero must show. */
@@ -99,4 +101,18 @@ export function assertArcadeHero(text, options = {}) {
   }
 
   return hero;
+}
+
+/**
+ * Read the rendered hero at `selector` and assert it is the arcade opening.
+ *
+ * This is the only production path: the capture script passes its live
+ * Playwright `page`, so the guard receives `page.locator(selector).innerText()`
+ * instead of a hard-coded copy string. Returns the normalized text so the
+ * caller can log what it captured; throws before any screenshot write through
+ * `assertArcadeHero`.
+ */
+export async function assertRenderedArcadeHero(page, selector, options = {}) {
+  const heroText = await page.locator(selector).innerText();
+  return assertArcadeHero(heroText, options);
 }

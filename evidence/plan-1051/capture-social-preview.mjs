@@ -46,7 +46,7 @@ import {
 } from '../../scripts/lib/capture-runtime.mjs';
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
-import { assertArcadeHero } from '../../scripts/lib/social-preview-content.mjs';
+import { assertRenderedArcadeHero } from './social-preview-content.mjs';
 import {
   HUB_HERO_SELECTOR,
   settleHubHeroCompositing,
@@ -165,11 +165,11 @@ async function captureSocialPreview(browser) {
   await page.waitForSelector(HUB_HERO_SELECTOR);
 
   // #1150: refuse to replace the committed PNG when the build still renders
-  // the retired first screen. The guard reads the rendered `.hero`, so a stale
+  // the retired first screen. The guard reads the rendered `.hero` itself (and
+  // a unit test proves it passes that text, not a constant), so a stale
   // `dist/` (old headline / Vite + TypeScript + Phaser pitch) fails here,
   // before `captureScreenshot` can write the new image.
-  const heroText = await page.locator(HERO_CONTENT_SELECTOR).innerText();
-  assertArcadeHero(heroText, {
+  await assertRenderedArcadeHero(page, HERO_CONTENT_SELECTOR, {
     source: `${SCRIPT_NAME} ${HERO_CONTENT_SELECTOR}`,
   });
 

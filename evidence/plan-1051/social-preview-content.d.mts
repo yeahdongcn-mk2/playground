@@ -21,3 +21,19 @@ export function assertArcadeHero(
   text: string | null | undefined,
   options?: ArcadeHeroOptions,
 ): string;
+
+/** The slice of a Playwright `page` the content guard reads. */
+export interface HeroPage {
+  locator(selector: string): { innerText(): Promise<string> };
+}
+
+/**
+ * Read the rendered hero at `selector` and assert it is the arcade-hall
+ * opening. Throws before any screenshot write when the rendered text fails
+ * `assertArcadeHero`; resolves with the normalized text on success.
+ */
+export function assertRenderedArcadeHero(
+  page: HeroPage,
+  selector: string,
+  options?: ArcadeHeroOptions,
+): Promise<string>;

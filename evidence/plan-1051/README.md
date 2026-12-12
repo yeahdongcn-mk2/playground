@@ -42,7 +42,7 @@ After 是街机厅开场。
 | 截图范围 | 视口截图（`fullPage: false`），只取大厅首屏 |
 | 稳定化 | 等待字体、共享页眉 `.site-header` 合成与大厅 hero 动画状态稳定，再用两帧一致门截取 |
 | 首屏守卫 | 写 PNG 前断言渲染后的 `.hero` 含「街机厅开场」「今天这一局」，且不含「一块画布」「SHARED GAME SHELL」「Vite」「TypeScript」「Phaser」「Three.js」「共享游戏底座」「框架能力」 |
-| 复现性 | 同一固定容器内连续重拍两次，SHA-256 与字节数完全一致 |
+| 复现性 | 同一固定容器内连续重拍两次，SHA-256 与字节数完全一致（见「连续重拍（确定性）」） |
 | 输出 | `public/social-preview.png` |
 
 捕获环境（容器日志中的指纹）：
@@ -51,6 +51,21 @@ After 是街机厅开场。
 - Playwright 1.64.1 / Chromium 156.0.8078.80 / Node v26.13.0
 - `capture-env: source=container target=desktop dpr=1 platform=linux/amd64`
   （完整字体与 EGL 指纹见容器捕获日志 `test-results/capture-container/`）
+
+## 连续重拍（确定性）
+
+同一固定容器、同一份生产构建连续重拍两次，每次覆盖
+`public/social-preview.png` 后立即取 `sha256sum` 与字节数：
+
+| 次数 | 容器日志时间戳（`test-results/capture-container/`） | SHA-256 | 字节数 |
+| --- | --- | --- | --- |
+| 第 1 次 | `2026-12-12T22-53-14-999Z` | `cd90bc55d731585bdbdd8c9d6b1fbb47eac0236adae0ea5a1baa7470e2ff3dec` | 265980 字节 |
+| 第 2 次 | `2026-12-12T22-53-30-007Z` | `cd90bc55d731585bdbdd8c9d6b1fbb47eac0236adae0ea5a1baa7470e2ff3dec` | 265980 字节 |
+
+两次的 SHA-256 与字节数完全一致，才把该字节作为提交的 After 图。
+`tests/unit/social-preview-image.test.ts` 会解析本表，要求两次记录都等于
+提交 PNG 的 `PREVIEW_SHA256` / `PREVIEW_BYTES`，所以「两跑一致」不再是口头声明。
+容器日志本身留在本地 `test-results/capture-container/`（不提交）。
 
 脚本路径：`evidence/plan-1051/capture-social-preview.mjs`。它通过
 `--print-capture-targets` 声明 `desktop` 目标和自带的默认预览端口 4360，
@@ -97,7 +112,7 @@ rm -rf "$tmp"
 | `public/social-preview.png` | After（#1150） | 1200×630 | 当前街机厅开场首屏捕获 |
 | `evidence/plan-1051/before-social-preview.png` | Before（#1051） | 1200×630 | 重拍前保留的旧大厅首屏捕获 |
 | `evidence/plan-1051/capture-social-preview.mjs` | — | — | 捕获脚本（含首屏产品守卫） |
-| `scripts/lib/social-preview-content.mjs` | — | — | 守卫的纯函数实现，供单测直接覆盖 |
+| `evidence/plan-1051/social-preview-content.mjs` | — | — | 守卫的纯函数实现与 DOM 读取入口，供单测直接覆盖 |
 
 After（#1150 重拍）PNG SHA-256：`cd90bc55d731585bdbdd8c9d6b1fbb47eac0236adae0ea5a1baa7470e2ff3dec`（265980 字节）。
 Before（#1051 首次捕获）PNG SHA-256：`d02dcaa104db29dc6e5e2b5cb8c1af04c08e2fd0f1d1845befee0249147d0072`（276189 字节）。
@@ -111,16 +126,21 @@ Before（#1051 首次捕获）PNG SHA-256：`d02dcaa104db29dc6e5e2b5cb8c1af04c08
 
 ## 首屏产品守卫
 
-捕获脚本在 `captureScreenshot` 之前读取浏览器里真实渲染的 `.hero` 文本，交给
-`scripts/lib/social-preview-content.mjs` 的 `assertArcadeHero` 断言：
+捕获脚本在 `captureScreenshot` 之前调用
+`evidence/plan-1051/social-preview-content.mjs` 的
+`assertRenderedArcadeHero(page, '.hero')`：helper 先读取浏览器里真实渲染的
+`.hero` 文本（`page.locator(selector).innerText()`），再把这段文本交给
+`assertArcadeHero` 断言：
 
 - 必含「街机厅开场」「今天这一局」；
 - 不含「一块画布」「SHARED GAME SHELL」「Vite」「TypeScript」「Phaser」
   「Three.js」「共享游戏底座」「框架能力」。
 
 旧首屏或旧构建会在这里失败，不会写出或覆盖 `public/social-preview.png`。
-守卫是纯函数，单测覆盖当前首屏、块级换行、空首屏、缺词和每个退役旧栈词；
-脚本源码测试还固定了「守卫必须在 `captureScreenshot` 之前调用」。
+`assertArcadeHero` 是纯函数，单测覆盖当前首屏、块级换行、空首屏、缺词和每个
+退役旧栈词；`assertRenderedArcadeHero` 另有一个假 page 单测，证明守卫收到的就是
+`locator(selector).innerText()` 的返回值，而不是常量。脚本源码测试还固定了
+「读取 `.hero` 的守卫必须在 `captureScreenshot` 之前调用」。
 
 ## 为什么不是 mockup
 

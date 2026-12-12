@@ -15,7 +15,8 @@ import {
   ARCADE_HERO_PHRASES,
   RETIRED_HERO_TERMS,
   assertArcadeHero,
-} from '../../scripts/lib/social-preview-content.mjs';
+  assertRenderedArcadeHero,
+} from '../../evidence/plan-1051/social-preview-content.mjs';
 
 /**
  * Guards the committed social preview image (#1051 work0-t2, re-shot by #1150).
@@ -224,6 +225,27 @@ describe('public/social-preview.png', () => {
     });
   });
 
+  it('records both consecutive capture runs with identical bytes', () => {
+    const readme = readFileSync(README_PATH, 'utf8');
+    const runRows = [
+      ...readme.matchAll(
+        /^\|\s*第\s*([12])\s*次\s*\|[^|\n]*\|\s*`([0-9a-f]{64})`\s*\|\s*([\d_]+)\s*字节\s*\|$/gm,
+      ),
+    ];
+
+    expect(
+      runRows.map((row) => row[1]),
+      'README 必须记录连续两次容器重拍',
+    ).toEqual(['1', '2']);
+    for (const row of runRows) {
+      expect(row[2], `第 ${row[1]} 次重拍的 SHA-256`).toBe(PREVIEW_SHA256);
+      expect(
+        Number((row[3] ?? '').replace(/_/g, '')),
+        `第 ${row[1]} 次重拍的字节数`,
+      ).toBe(PREVIEW_BYTES);
+    }
+  });
+
   it('records the capture commit and the product tree digest', () => {
     const readme = readFileSync(README_PATH, 'utf8');
     const compactReadme = readme.replace(/\s+/g, ' ');
@@ -274,10 +296,25 @@ describe('public/social-preview.png', () => {
     }
   });
 
-  it('checks the arcade hero before it can write the PNG', () => {
+  it('reads the rendered arcade hero and guards it before it can write the PNG', () => {
     const scriptSource = readFileSync(SCRIPT_PATH, 'utf8');
     expect(scriptSource).toContain("const HERO_CONTENT_SELECTOR = '.hero';");
-    const guardIndex = scriptSource.indexOf('assertArcadeHero(');
+    // The guard must be handed the live Playwright page and the rendered hero
+    // selector. A constant hero string would satisfy a naive source check but
+    // could no longer catch a stale build, so pin the DOM-reading call shape.
+    expect(
+      scriptSource,
+      '脚本必须把 Playwright page 与 .hero 选择器交给守卫',
+    ).toMatch(
+      /await assertRenderedArcadeHero\(\s*page,\s*HERO_CONTENT_SELECTOR\s*,/,
+    );
+    expect(
+      scriptSource,
+      '脚本不能再绕过 DOM 读取直接调用纯断言',
+    ).not.toMatch(/\bassertArcadeHero\s*\(/);
+    const guardIndex = scriptSource.search(
+      /await assertRenderedArcadeHero\(\s*page,\s*HERO_CONTENT_SELECTOR/,
+    );
     const captureIndex = scriptSource.indexOf('captureScreenshot(');
     expect(guardIndex, '脚本必须调用首屏守卫').toBeGreaterThan(-1);
     expect(
@@ -403,6 +440,31 @@ describe('arcade-hall hero content guard (#1150)', () => {
   it('normalizes block breaks so a wrapped headline still matches', () => {
     expect(assertArcadeHero('街机厅开场，\n今天这一局。')).toBe(
       '街机厅开场， 今天这一局。',
+    );
+  });
+
+  it('reads the rendered .hero and guards exactly the text it read', async () => {
+    const selectors: string[] = [];
+    const fakePage = {
+      locator(selector: string) {
+        selectors.push(selector);
+        return { innerText: async () => CURRENT_HERO_TEXT };
+      },
+    };
+
+    await expect(assertRenderedArcadeHero(fakePage, '.hero')).resolves.toBe(
+      assertArcadeHero(CURRENT_HERO_TEXT),
+    );
+    expect(selectors, '守卫必须读取传入的选择器').toEqual(['.hero']);
+  });
+
+  it('rejects the retired first screen through the rendered DOM read', async () => {
+    const fakePage = {
+      locator: () => ({ innerText: async () => RETIRED_HERO_TEXT }),
+    };
+
+    await expect(assertRenderedArcadeHero(fakePage, '.hero')).rejects.toThrow(
+      '一块画布',
     );
   });
 
