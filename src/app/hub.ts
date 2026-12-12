@@ -10,7 +10,7 @@ import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import type { GhostLedgerEntry } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
-import { dailyHref, gameHref, onlineRoomHref, recordsHref } from './router';
+import { dailyHref, gameHref, ghostsHref, onlineRoomHref, recordsHref } from './router';
 
 const GITHUB_URL = 'https://github.com/yeahdongcn-mk2/playground';
 
@@ -351,19 +351,22 @@ function renderFeaturedCard(
 }
 
 /**
- * The two secondary lobby entries under the featured card, kept in one grid
+ * The three secondary lobby entries under the featured card, kept in one grid
  * row of the hero visual.
  *
- * `.button` is `display: inline-flex`, so one wrapper keeps the daily and
- * records anchors side by side instead of letting them become two
- * `.hero-visual` grid rows. At 320x640 that saves a second row (a 14px gap plus
- * a 45.5px button): the featured card ends around y=550 and the pair ends
- * around y=609, inside the first screen. The wrapper adds no CSS; the shared
- * button styles still own the controls.
+ * `.button` is `display: inline-flex`, so one wrapper keeps the daily, records
+ * and ghost-wall anchors side by side instead of letting them become three
+ * `.hero-visual` grid rows. At 320x640 that saves two extra rows: the featured
+ * card ends around y=578 and the row ends around y=638, inside the 640px first
+ * screen even when the daily title is the widest (俄罗斯方块). The wrapper
+ * carries the `hero-secondary-entries` hook the shared stylesheet uses to
+ * tighten the row's horizontal spacing on phones; the shared button styles
+ * still own the controls.
  */
 function renderSecondaryEntries(games: readonly GameModule[], now: number): string {
-  return `<div>${renderDailyEntry(games, now)}
-            ${renderRecordsEntry()}</div>`;
+  return `<div class="hero-secondary-entries">${renderDailyEntry(games, now)}
+            ${renderRecordsEntry()}
+            ${renderGhostsEntry()}</div>`;
 }
 
 /**
@@ -396,16 +399,34 @@ function renderDailyEntry(games: readonly GameModule[], now: number): string {
 /**
  * Lobby entry to the local records page (`#/records`).
  *
- * It shares the single inline row under the featured card with the daily entry
- * (see {@link renderSecondaryEntries}); the row is the same 45.5px band the
- * records link occupied alone, so the featured card and both entries still fit
- * inside a 320x640 first screen without pushing the card out. It stays a real
- * anchor, so it is keyboard focusable and can be opened in a new tab, and it
- * reuses the shared button vocabulary instead of adding a one-off control.
+ * It shares the single inline row under the featured card with the daily and
+ * ghost-wall entries (see {@link renderSecondaryEntries}); the row is the same
+ * 45.5px band the records link occupied alone, so the featured card and all
+ * three entries still fit inside a 320x640 first screen without pushing the
+ * card out. It stays a real anchor, so it is keyboard focusable and can be
+ * opened in a new tab, and it reuses the shared button vocabulary instead of
+ * adding a one-off control.
  */
 function renderRecordsEntry(): string {
   return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
             data-testid="enter-records">战绩册 <span aria-hidden="true">→</span></a>`;
+}
+
+/**
+ * Lobby entry to the local ghost wall (`#/ghosts`).
+ *
+ * It joins the same row as the daily and records entries (see
+ * {@link renderSecondaryEntries}). The ghost wall itself stays a lazy-loaded
+ * page: the hub only builds the canonical `ghostsHref()`, so the entry chunk
+ * never pulls in the wall's ledger projection or styles. The "本机幽灵" strip
+ * is conditional on a saved run, but this link is not, so a player with an
+ * empty ledger can still reach the wall's empty state. It stays a real anchor,
+ * so it is keyboard focusable and can be opened in a new tab, and it reuses
+ * the shared ghost button vocabulary instead of adding a one-off control.
+ */
+function renderGhostsEntry(): string {
+  return `<a class="button button--ghost hero-records-entry" href="${ghostsHref()}"
+            data-testid="enter-ghosts">幽灵墙 <span aria-hidden="true">→</span></a>`;
 }
 
 function renderCardBody(
