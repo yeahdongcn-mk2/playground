@@ -347,6 +347,27 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-938.test.ts`：它校验 24 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、三份 provenance 清单、报告字段与本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## #/ghosts 幽灵墙 Before/After 来源（Issue #1102）
+
+本节只索引 [`evidence/plan-1102/`](../../evidence/plan-1102/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json`。
+
+- 构建：Before 为 `55ade0831744afcdbf97c94ab7ff87fb48eca8e9`（`55ade083`，#1112 合入前的 main；没有 `src/app/ghosts-page.ts`，路由不识别 `#/ghosts`，同一 URL 落入「没有找到这个页面」路由错误页）；After 为 `c6d7f7b866e21728b248e671409e81269d4b9079`（`c6d7f7b8`，含页面、路由与 e2e）。两版分别从 `git archive 55ade083` / `git archive c6d7f7b8` 展开的固定产品树构建，不构建当前 checkout；8 张 PNG 来自固定 Playwright 容器内真实 Chromium headless，视口 1440×1000（DPR 1）与 320×640（DPR 2），深色主题、`reducedMotion: reduce`、`zh-CN`、UTC 与固定时钟 `2026-12-12T12:00:00Z`，不是 mockup。
+- 场景：同一份确定性 fixture（`playground:v1:ghost.history` 预置 3 条胜利 / 失败、不同用时、按 `at` 乱序的记录）下打开 `#/ghosts` 的列表，以及账本为空、含「怎么留下第一道影子」说明的空态。After 列表按时间倒序渲染并给出 `#/games/zhen-sha?ghost=<code>` 回放入口；Before 两种状态都显示未知路由页。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1102/before-product-tree.json) 的 digest 为 `ac072861de4cc51d9aa5e2036c51a4ec3b8e1e705ec7b7508d83806bd8d22ba3`（143 个文件），After 清单 [after-product-tree.json](../../evidence/plan-1102/after-product-tree.json) 的 digest 为 `bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e`（145 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1102-before .plan/plan-1102-after`、`git archive 55ade083 | tar -x -C .plan/plan-1102-before`、`git archive c6d7f7b8 | tar -x -C .plan/plan-1102-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1102/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档，必须显式 `--after-commit`）：`npm run screenshots:container -- evidence/plan-1102/capture.mjs --after-commit c6d7f7b866e21728b248e671409e81269d4b9079`
+- 文件与 sha256（文件均在 `evidence/plan-1102/`）：
+  - `before-ghosts-list-1440x1000.png` — `8a0c71e3e97671cb703d4d2ad3c2a144ef37a23870069096f5c6a00b43e9cdc8`
+  - `after-ghosts-list-1440x1000.png` — `7595e6d4400da80e465c7b7a07147df215c92e1c37ffd55a8fdba5808a92beb6`
+  - `before-ghosts-empty-1440x1000.png` — `8a0c71e3e97671cb703d4d2ad3c2a144ef37a23870069096f5c6a00b43e9cdc8`
+  - `after-ghosts-empty-1440x1000.png` — `30c83b187faf5c8ac0c9480baadfff2097f08e46e3a52e0d3f4510b5b43224f9`
+  - `before-ghosts-list-320x640.png` — `d5bc21ec9ea37adff9c0aac6f2c6b4ad6b6dbf0ce019fe65fcbbf1f11adf9dcd`
+  - `after-ghosts-list-320x640.png` — `48df2d2dde0490e1498b34dfa1c6c10fd561b5cac3aab635157390c0be8ac173`
+  - `before-ghosts-empty-320x640.png` — `d5bc21ec9ea37adff9c0aac6f2c6b4ad6b6dbf0ce019fe65fcbbf1f11adf9dcd`
+  - `after-ghosts-empty-320x640.png` — `7099870affdbeff957e9dc04aa2faff384ffaab1f0b83666d2dc18dc37f7f6ab`
+
+结构守卫是 `tests/unit/evidence-plan-1102.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 历史 After 证据与当前构建不一致（Issue #137）
 
 - 权威对照口径：逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要与历史提交对照时，用同一脚本在父提交（或该图的历史捕获 commit）的干净 worktree 里重拍，再与同一次重拍的另一次运行比较；不要求重跑结果等于已提交的历史 `fullPage` PNG。历史 After 图只代表各自 PR 时点的 UI 快照，不是当前构建的确定性基准。

@@ -1,0 +1,780 @@
+{
+  "baselineCommit": "55ade0831744afcdbf97c94ab7ff87fb48eca8e9",
+  "baselineShort": "55ade083",
+  "afterCommit": "c6d7f7b866e21728b248e671409e81269d4b9079",
+  "afterShort": "c6d7f7b8",
+  "provenance": {
+    "before": {
+      "commit": "55ade0831744afcdbf97c94ab7ff87fb48eca8e9",
+      "productTreeSha256": "ac072861de4cc51d9aa5e2036c51a4ec3b8e1e705ec7b7508d83806bd8d22ba3",
+      "fileCount": 143
+    },
+    "after": {
+      "commit": "c6d7f7b866e21728b248e671409e81269d4b9079",
+      "productTreeSha256": "bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e",
+      "fileCount": 145
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1102-after",
+    "productTreeSha256": "bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e",
+    "fileCount": 145
+  },
+  "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1102/capture.mjs",
+  "capturedAt": "2026-12-12T01:41:07.191Z",
+  "previewPort": 4212,
+  "beforePort": 4213,
+  "page": "#/ghosts",
+  "phases": [
+    "before",
+    "after"
+  ],
+  "scenarios": [
+    "list",
+    "empty"
+  ],
+  "context": {
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezoneId": "UTC",
+    "fixedClock": "2026-12-12T12:00:00Z",
+    "desktop": {
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1
+    },
+    "mobile": {
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "isMobile": true,
+      "hasTouch": true
+    }
+  },
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 2
+    }
+  ],
+  "seededLedgerKey": "playground:v1:ghost.history",
+  "seededLedgerVersion": 1,
+  "seededEntries": [
+    {
+      "game": "zhen-sha",
+      "at": 1796990400000,
+      "run": {
+        "version": 1,
+        "seed": 8,
+        "firstTelegraphTicks": 180,
+        "inputs": [
+          {
+            "action": "block",
+            "tick": 180
+          },
+          {
+            "action": "block",
+            "tick": 360
+          },
+          {
+            "action": "block",
+            "tick": 540
+          },
+          {
+            "action": "charge",
+            "tick": 560
+          },
+          {
+            "action": "strike",
+            "tick": 570
+          }
+        ],
+        "result": {
+          "status": "lost",
+          "elapsedMs": 12500,
+          "perfects": 0
+        }
+      }
+    },
+    {
+      "game": "zhen-sha",
+      "at": 1796904000000,
+      "run": {
+        "version": 1,
+        "seed": 9,
+        "firstTelegraphTicks": 180,
+        "inputs": [
+          {
+            "action": "block",
+            "tick": 180
+          },
+          {
+            "action": "block",
+            "tick": 360
+          },
+          {
+            "action": "block",
+            "tick": 540
+          },
+          {
+            "action": "charge",
+            "tick": 560
+          },
+          {
+            "action": "strike",
+            "tick": 570
+          }
+        ],
+        "result": {
+          "status": "won",
+          "elapsedMs": 9000,
+          "perfects": 2
+        }
+      }
+    },
+    {
+      "game": "zhen-sha",
+      "at": 1797076800000,
+      "run": {
+        "version": 1,
+        "seed": 7,
+        "firstTelegraphTicks": 180,
+        "inputs": [
+          {
+            "action": "block",
+            "tick": 180
+          },
+          {
+            "action": "block",
+            "tick": 360
+          },
+          {
+            "action": "block",
+            "tick": 540
+          },
+          {
+            "action": "charge",
+            "tick": 560
+          },
+          {
+            "action": "strike",
+            "tick": 570
+          }
+        ],
+        "result": {
+          "status": "won",
+          "elapsedMs": 4758.333333333333,
+          "perfects": 3
+        }
+      }
+    }
+  ],
+  "expectedSortedAt": [
+    1797076800000,
+    1796990400000,
+    1796904000000
+  ],
+  "rows": [
+    {
+      "file": "before-ghosts-list-1440x1000.png",
+      "phase": "before",
+      "scenario": "list",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4213/#/ghosts",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "8a0c71e3e97671cb703d4d2ad3c2a144ef37a23870069096f5c6a00b43e9cdc8",
+      "state": {
+        "scenario": "list",
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1": "没有找到这个页面",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ROUTE ERROR 没有找到这个页面 路由 #ghosts 不存在。 返回大厅 可用入口：#/games/blank Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 0,
+        "ghostsListCount": 0,
+        "ghostsEmptyCount": 0,
+        "ghostsClearCount": 0,
+        "rowCount": 0,
+        "rows": [],
+        "empty": null,
+        "clear": null,
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796990400000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":12500,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":9,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":9000,\"perfects\":2}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-ghosts-list-320x640.png",
+      "phase": "before",
+      "scenario": "list",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4213/#/ghosts",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "d5bc21ec9ea37adff9c0aac6f2c6b4ad6b6dbf0ce019fe65fcbbf1f11adf9dcd",
+      "state": {
+        "scenario": "list",
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1": "没有找到这个页面",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ROUTE ERROR 没有找到这个页面 路由 #ghosts 不存在。 返回大厅 可用入口：#/games/blank Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 0,
+        "ghostsListCount": 0,
+        "ghostsEmptyCount": 0,
+        "ghostsClearCount": 0,
+        "rowCount": 0,
+        "rows": [],
+        "empty": null,
+        "clear": null,
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796990400000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":12500,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":9,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":9000,\"perfects\":2}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-ghosts-empty-1440x1000.png",
+      "phase": "before",
+      "scenario": "empty",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4213/#/ghosts",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "8a0c71e3e97671cb703d4d2ad3c2a144ef37a23870069096f5c6a00b43e9cdc8",
+      "state": {
+        "scenario": "empty",
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1": "没有找到这个页面",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ROUTE ERROR 没有找到这个页面 路由 #ghosts 不存在。 返回大厅 可用入口：#/games/blank Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 0,
+        "ghostsListCount": 0,
+        "ghostsEmptyCount": 0,
+        "ghostsClearCount": 0,
+        "rowCount": 0,
+        "rows": [],
+        "empty": null,
+        "clear": null,
+        "storedLedger": null,
+        "prefersReducedMotion": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "before-ghosts-empty-320x640.png",
+      "phase": "before",
+      "scenario": "empty",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4213/#/ghosts",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "d5bc21ec9ea37adff9c0aac6f2c6b4ad6b6dbf0ce019fe65fcbbf1f11adf9dcd",
+      "state": {
+        "scenario": "empty",
+        "title": "没有找到这个页面 · Playground Arcade",
+        "h1": "没有找到这个页面",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ROUTE ERROR 没有找到这个页面 路由 #ghosts 不存在。 返回大厅 可用入口：#/games/blank Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 0,
+        "ghostsListCount": 0,
+        "ghostsEmptyCount": 0,
+        "ghostsClearCount": 0,
+        "rowCount": 0,
+        "rows": [],
+        "empty": null,
+        "clear": null,
+        "storedLedger": null,
+        "prefersReducedMotion": true,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-ghosts-list-1440x1000.png",
+      "phase": "after",
+      "scenario": "list",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4212/#/ghosts",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "7595e6d4400da80e465c7b7a07147df215c92e1c37ffd55a8fdba5808a92beb6",
+      "state": {
+        "scenario": "list",
+        "title": "幽灵墙 · Playground Arcade",
+        "h1": "幽灵墙",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ECHOES · 幽灵墙 幽灵墙 本机保存的镇煞幽灵，最新在前。点一条即可再打一局。 2026-12-12 12:00 胜利 用时 4.76 秒 再打一局 → 2026-12-11 12:00 失败 用时 12.5 秒 再打一局 → 2026-12-10 12:00 胜利 用时 9 秒 再打一局 → 清空幽灵墙 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 1,
+        "ghostsListCount": 1,
+        "ghostsEmptyCount": 0,
+        "ghostsClearCount": 1,
+        "rowCount": 3,
+        "rows": [
+          {
+            "tag": "A",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+            "at": "1797076800000",
+            "dataResult": "won",
+            "time": "2026-12-12 12:00",
+            "result": "胜利",
+            "duration": "用时 4.76 秒",
+            "elapsedMs": "4758.333333333333",
+            "replay": {
+              "tag": "SPAN",
+              "text": "再打一局 →",
+              "href": null,
+              "box": {
+                "x": 1008.125,
+                "y": 277.6875,
+                "width": 72.875,
+                "height": 22.015625,
+                "right": 1081,
+                "bottom": 299.703125
+              }
+            },
+            "entryBox": {
+              "x": 340,
+              "y": 257.921875,
+              "width": 760,
+              "height": 61.546875,
+              "right": 1100,
+              "bottom": 319.46875
+            },
+            "box": {
+              "x": 340,
+              "y": 257.921875,
+              "width": 760,
+              "height": 61.546875,
+              "right": 1100,
+              "bottom": 319.46875
+            }
+          },
+          {
+            "tag": "A",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo4LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJsb3N0IiwiZWxhcHNlZE1zIjoxMjUwMCwicGVyZmVjdHMiOjB9fQ",
+            "at": "1796990400000",
+            "dataResult": "lost",
+            "time": "2026-12-11 12:00",
+            "result": "失败",
+            "duration": "用时 12.5 秒",
+            "elapsedMs": "12500",
+            "replay": {
+              "tag": "SPAN",
+              "text": "再打一局 →",
+              "href": null,
+              "box": {
+                "x": 1008.125,
+                "y": 349.234375,
+                "width": 72.875,
+                "height": 22.015625,
+                "right": 1081,
+                "bottom": 371.25
+              }
+            },
+            "entryBox": {
+              "x": 340,
+              "y": 329.46875,
+              "width": 760,
+              "height": 61.546875,
+              "right": 1100,
+              "bottom": 391.015625
+            },
+            "box": {
+              "x": 340,
+              "y": 329.46875,
+              "width": 760,
+              "height": 61.546875,
+              "right": 1100,
+              "bottom": 391.015625
+            }
+          },
+          {
+            "tag": "A",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo5LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjkwMDAsInBlcmZlY3RzIjoyfX0",
+            "at": "1796904000000",
+            "dataResult": "won",
+            "time": "2026-12-10 12:00",
+            "result": "胜利",
+            "duration": "用时 9 秒",
+            "elapsedMs": "9000",
+            "replay": {
+              "tag": "SPAN",
+              "text": "再打一局 →",
+              "href": null,
+              "box": {
+                "x": 1008.125,
+                "y": 420.78125,
+                "width": 72.875,
+                "height": 22.015625,
+                "right": 1081,
+                "bottom": 442.796875
+              }
+            },
+            "entryBox": {
+              "x": 340,
+              "y": 401.015625,
+              "width": 760,
+              "height": 61.546875,
+              "right": 1100,
+              "bottom": 462.5625
+            },
+            "box": {
+              "x": 340,
+              "y": 401.015625,
+              "width": 760,
+              "height": 61.546875,
+              "right": 1100,
+              "bottom": 462.5625
+            }
+          }
+        ],
+        "empty": null,
+        "clear": {
+          "tag": "BUTTON",
+          "text": "清空幽灵墙",
+          "href": null,
+          "box": {
+            "x": 340,
+            "y": 476.5625,
+            "width": 111.59375,
+            "height": 45.546875,
+            "right": 451.59375,
+            "bottom": 522.109375
+          }
+        },
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796990400000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":12500,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":9,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":9000,\"perfects\":2}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-ghosts-list-320x640.png",
+      "phase": "after",
+      "scenario": "list",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4212/#/ghosts",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "48df2d2dde0490e1498b34dfa1c6c10fd561b5cac3aab635157390c0be8ac173",
+      "state": {
+        "scenario": "list",
+        "title": "幽灵墙 · Playground Arcade",
+        "h1": "幽灵墙",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ECHOES · 幽灵墙 幽灵墙 本机保存的镇煞幽灵，最新在前。点一条即可再打一局。 2026-12-12 12:00 胜利 用时 4.76 秒 再打一局 → 2026-12-11 12:00 失败 用时 12.5 秒 再打一局 → 2026-12-10 12:00 胜利 用时 9 秒 再打一局 → 清空幽灵墙 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 1,
+        "ghostsListCount": 1,
+        "ghostsEmptyCount": 0,
+        "ghostsClearCount": 1,
+        "rowCount": 3,
+        "rows": [
+          {
+            "tag": "A",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+            "at": "1797076800000",
+            "dataResult": "won",
+            "time": "2026-12-12 12:00",
+            "result": "胜利",
+            "duration": "用时 4.76 秒",
+            "elapsedMs": "4758.333333333333",
+            "replay": {
+              "tag": "SPAN",
+              "text": "再打一局 →",
+              "href": null,
+              "box": {
+                "x": 25,
+                "y": 285.21875,
+                "width": 72.875,
+                "height": 22.015625,
+                "right": 97.875,
+                "bottom": 307.234375
+              }
+            },
+            "entryBox": {
+              "x": 12,
+              "y": 212.5,
+              "width": 296,
+              "height": 107.734375,
+              "right": 308,
+              "bottom": 320.234375
+            },
+            "box": {
+              "x": 12,
+              "y": 212.5,
+              "width": 296,
+              "height": 107.734375,
+              "right": 308,
+              "bottom": 320.234375
+            }
+          },
+          {
+            "tag": "A",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo4LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJsb3N0IiwiZWxhcHNlZE1zIjoxMjUwMCwicGVyZmVjdHMiOjB9fQ",
+            "at": "1796990400000",
+            "dataResult": "lost",
+            "time": "2026-12-11 12:00",
+            "result": "失败",
+            "duration": "用时 12.5 秒",
+            "elapsedMs": "12500",
+            "replay": {
+              "tag": "SPAN",
+              "text": "再打一局 →",
+              "href": null,
+              "box": {
+                "x": 25,
+                "y": 402.953125,
+                "width": 72.875,
+                "height": 22.015625,
+                "right": 97.875,
+                "bottom": 424.96875
+              }
+            },
+            "entryBox": {
+              "x": 12,
+              "y": 330.234375,
+              "width": 296,
+              "height": 107.734375,
+              "right": 308,
+              "bottom": 437.96875
+            },
+            "box": {
+              "x": 12,
+              "y": 330.234375,
+              "width": 296,
+              "height": 107.734375,
+              "right": 308,
+              "bottom": 437.96875
+            }
+          },
+          {
+            "tag": "A",
+            "href": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo5LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjkwMDAsInBlcmZlY3RzIjoyfX0",
+            "at": "1796904000000",
+            "dataResult": "won",
+            "time": "2026-12-10 12:00",
+            "result": "胜利",
+            "duration": "用时 9 秒",
+            "elapsedMs": "9000",
+            "replay": {
+              "tag": "SPAN",
+              "text": "再打一局 →",
+              "href": null,
+              "box": {
+                "x": 25,
+                "y": 493.6875,
+                "width": 72.875,
+                "height": 22.015625,
+                "right": 97.875,
+                "bottom": 515.703125
+              }
+            },
+            "entryBox": {
+              "x": 12,
+              "y": 447.96875,
+              "width": 296,
+              "height": 80.734375,
+              "right": 308,
+              "bottom": 528.703125
+            },
+            "box": {
+              "x": 12,
+              "y": 447.96875,
+              "width": 296,
+              "height": 80.734375,
+              "right": 308,
+              "bottom": 528.703125
+            }
+          }
+        ],
+        "empty": null,
+        "clear": {
+          "tag": "BUTTON",
+          "text": "清空幽灵墙",
+          "href": null,
+          "box": {
+            "x": 12,
+            "y": 542.703125,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 588.25
+          }
+        },
+        "storedLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1796990400000,\"run\":{\"version\":1,\"seed\":8,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"lost\",\"elapsedMs\":12500,\"perfects\":0}}},{\"game\":\"zhen-sha\",\"at\":1796904000000,\"run\":{\"version\":1,\"seed\":9,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":9000,\"perfects\":2}}},{\"game\":\"zhen-sha\",\"at\":1797076800000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+        "prefersReducedMotion": true,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-ghosts-empty-1440x1000.png",
+      "phase": "after",
+      "scenario": "empty",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4212/#/ghosts",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "30c83b187faf5c8ac0c9480baadfff2097f08e46e3a52e0d3f4510b5b43224f9",
+      "state": {
+        "scenario": "empty",
+        "title": "幽灵墙 · Playground Arcade",
+        "h1": "幽灵墙",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ECHOES · 幽灵墙 幽灵墙 本机保存的镇煞幽灵，最新在前。点一条即可再打一局。 还没有幽灵 在镇煞里打完一局，结算时会把这一局冻结成本机幽灵；之后回到这里，就能再打一局。 去镇煞打一局 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 1,
+        "ghostsListCount": 0,
+        "ghostsEmptyCount": 1,
+        "ghostsClearCount": 0,
+        "rowCount": 0,
+        "rows": [],
+        "empty": {
+          "title": "还没有幽灵",
+          "text": "在镇煞里打完一局，结算时会把这一局冻结成本机幽灵；之后回到这里，就能再打一局。",
+          "start": {
+            "tag": "A",
+            "text": "去镇煞打一局",
+            "href": "#/games/zhen-sha",
+            "box": {
+              "x": 369,
+              "y": 386.25,
+              "width": 126.3125,
+              "height": 45.546875,
+              "right": 495.3125,
+              "bottom": 431.796875
+            }
+          },
+          "home": {
+            "tag": "A",
+            "text": "返回大厅",
+            "href": "#/",
+            "box": {
+              "x": 505.3125,
+              "y": 386.25,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 602.1875,
+              "bottom": 431.796875
+            }
+          }
+        },
+        "clear": null,
+        "storedLedger": null,
+        "prefersReducedMotion": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "pageErrors": []
+    },
+    {
+      "file": "after-ghosts-empty-320x640.png",
+      "phase": "after",
+      "scenario": "empty",
+      "viewport": "320x640",
+      "deviceScaleFactor": 2,
+      "url": "http://127.0.0.1:4212/#/ghosts",
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "7099870affdbeff957e9dc04aa2faff384ffaab1f0b83666d2dc18dc37f7f6ab",
+      "state": {
+        "scenario": "empty",
+        "title": "幽灵墙 · Playground Arcade",
+        "h1": "幽灵墙",
+        "h1Count": 1,
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ECHOES · 幽灵墙 幽灵墙 本机保存的镇煞幽灵，最新在前。点一条即可再打一局。 还没有幽灵 在镇煞里打完一局，结算时会把这一局冻结成本机幽灵；之后回到这里，就能再打一局。 去镇煞打一局 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Phaser 4",
+        "ghostsPageCount": 1,
+        "ghostsListCount": 0,
+        "ghostsEmptyCount": 1,
+        "ghostsClearCount": 0,
+        "rowCount": 0,
+        "rows": [],
+        "empty": {
+          "title": "还没有幽灵",
+          "text": "在镇煞里打完一局，结算时会把这一局冻结成本机幽灵；之后回到这里，就能再打一局。",
+          "start": {
+            "tag": "A",
+            "text": "去镇煞打一局",
+            "href": "#/games/zhen-sha",
+            "box": {
+              "x": 31,
+              "y": 356.421875,
+              "width": 258,
+              "height": 45.546875,
+              "right": 289,
+              "bottom": 401.96875
+            }
+          },
+          "home": {
+            "tag": "A",
+            "text": "返回大厅",
+            "href": "#/",
+            "box": {
+              "x": 31,
+              "y": 411.96875,
+              "width": 258,
+              "height": 45.546875,
+              "right": 289,
+              "bottom": 457.515625
+            }
+          }
+        },
+        "clear": null,
+        "storedLedger": null,
+        "prefersReducedMotion": true,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      },
+      "pageErrors": []
+    }
+  ]
+}

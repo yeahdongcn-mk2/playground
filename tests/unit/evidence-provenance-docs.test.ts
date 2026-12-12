@@ -33,6 +33,7 @@ const SECTIONS = {
     '## 战绩册导出存档 Before/After 来源（Issue #903 / 子任务 1）',
   import938:
     '## 战绩册导入焦点与路由 teardown Before/After 来源（Issue #938 / 子任务 1）',
+  ghosts1102: '## #/ghosts 幽灵墙 Before/After 来源（Issue #1102）',
 } as const;
 
 /** The text of one level-2 section, up to the next level-2 heading. */
@@ -230,6 +231,39 @@ describe('docs/screenshots evidence provenance index', () => {
       '../../evidence/plan-938/after-product-tree.json',
     );
     expectLinksResolve('#938 章节', text);
+  });
+
+  it('documents the #/ghosts ghost wall lane Before/After provenance', () => {
+    const text = section(SECTIONS.ghosts1102);
+    expectMarkers(text, '#1102 章节', [
+      '55ade0831744afcdbf97c94ab7ff87fb48eca8e9',
+      'c6d7f7b866e21728b248e671409e81269d4b9079',
+      'ac072861de4cc51d9aa5e2036c51a4ec3b8e1e705ec7b7508d83806bd8d22ba3',
+      'bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e',
+      'node evidence/plan-1102/provenance.mjs',
+      'before-product-tree.json',
+      'after-product-tree.json',
+      'npm run deps:worktree',
+      'npm run screenshots:container -- evidence/plan-1102/capture.mjs',
+      '--after-commit c6d7f7b866e21728b248e671409e81269d4b9079',
+      '1440×1000',
+      '320×640',
+      'DPR 1',
+      'DPR 2',
+      '真实 Chromium',
+      '不是 mockup',
+      '不是冻结',
+    ]);
+    expect(text, '#1102 章节必须链接证据 README').toContain(
+      '../../evidence/plan-1102/README.md',
+    );
+    expect(text, '#1102 章节必须链接 Before 产品树清单').toContain(
+      '../../evidence/plan-1102/before-product-tree.json',
+    );
+    expect(text, '#1102 章节必须链接 After 产品树清单').toContain(
+      '../../evidence/plan-1102/after-product-tree.json',
+    );
+    expectLinksResolve('#1102 章节', text);
   });
 
   it('keeps every guarded lane section free of new PNG size table rows', () => {
