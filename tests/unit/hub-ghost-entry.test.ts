@@ -9,6 +9,7 @@ import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import { games } from '../../src/games/registry';
 import type { GhostRun } from '../../src/share/ghost-contract';
 import {
+  GHOST_LEDGER_MAX_BYTES,
   GHOST_LEDGER_STORAGE_KEY,
   GHOST_LEDGER_VERSION,
   createGhostLedger,
@@ -99,6 +100,25 @@ function storeWith(entries: readonly GhostLedgerEntry[]): MemoryStore {
 /** The newest entry through the same ledger seam the shell uses. */
 function latestOf(store: MemoryStore): GhostLedgerEntry | null {
   return createGhostLedger(new StorageService(store, NAMESPACE)).latest();
+}
+
+/** One legal run large enough that three of them exceed the ledger byte budget. */
+function bigRun(seed: number): GhostRun {
+  const inputs = Array.from({ length: 700 }, (_, tick) => ({
+    action: 'block' as const,
+    tick,
+  }));
+  return {
+    version: 1,
+    seed,
+    firstTelegraphTicks: 180,
+    inputs,
+    result: { status: 'won', elapsedMs: 5_000, perfects: 0 },
+  };
+}
+
+function utf8Bytes(text: string): number {
+  return new TextEncoder().encode(text).length;
 }
 
 function renderWith(entry: GhostLedgerEntry | null): string {
@@ -199,14 +219,19 @@ describe('hub local ghost entry', () => {
     expect(replay?.tagName).toBe('A');
     const expected = ghostReplayHref(NEWER_RUN);
     expect(expected).toMatch(/^#\/games\/zhen-sha\?ghost=/);
-    // The anchor is the navigation target a click or Enter follows: it carries
-    // the canonical replay hash and the shared codec decodes back to this run.
+    // A native anchor is the navigation target for click and Enter. jsdom does
+    // not perform that navigation here, so assert the canonical href plus an
+    // untrapped click (the default action is not prevented) and keyboard focus;
+    // in a browser the native anchor follows the href.
     expect(replay?.getAttribute('href')).toBe(expected);
     expect(replay?.getAttribute('href')).not.toContain('#/ghosts');
     expect(decodeGhostLink(expected?.split('?ghost=')[1] ?? '')).toEqual({
       ok: true,
       run: NEWER_RUN,
     });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    replay?.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
 
     // A native anchor is in the tab order and focuses without a tabindex hack.
     expect(replay?.className).toBe('button button--ghost hub-ghost__replay');
@@ -273,14 +298,60 @@ describe('hub local ghost entry', () => {
     expect(ghostBlock()).toBeNull();
   });
 
-  it('renders the block without reading or writing storage', () => {
+  it('pins the removeItem self-heal a corrupt payload triggers on the home read', () => {
+    const store = new MemoryStore();
+    store.values.set(STORAGE_KEY, '{not json');
+
+    // `latest()` is not a pure read for unusable data: the ledger clears the
+    // corrupt key as its documented repair path. The hub must still omit the
+    // block, and rendering the projection must not add another write.
+    const latest = latestOf(store);
+    expect(latest).toBeNull();
+    expect(store.writes).toEqual([STORAGE_KEY]);
+    expect(store.values.has(STORAGE_KEY)).toBe(false);
+
+    mount(renderWith(latest));
+    expect(ghostBlock()).toBeNull();
+    expect(store.writes).toEqual([STORAGE_KEY]);
+  });
+
+  it('pins the ledger self-heal rewrite an oversized payload triggers on the home read', () => {
+    const entries: GhostLedgerEntry[] = [
+      { game: 'zhen-sha', at: 3_000, run: bigRun(101) },
+      { game: 'zhen-sha', at: 2_000, run: bigRun(102) },
+      { game: 'zhen-sha', at: 1_000, run: bigRun(103) },
+    ];
+    const store = storeWith(entries);
+    expect(utf8Bytes(store.values.get(STORAGE_KEY) ?? '')).toBeGreaterThan(
+      GHOST_LEDGER_MAX_BYTES,
+    );
+
+    // The reader trims an over-budget payload down to the newest entry/entries
+    // and writes the trimmed list back, so this home read also mutates storage.
+    const latest = latestOf(store);
+    expect(latest).toEqual(entries[0]);
+    expect(store.writes).toEqual([STORAGE_KEY]);
+    const repaired = JSON.parse(store.values.get(STORAGE_KEY) ?? '');
+    expect(repaired.entries.length).toBeLessThan(entries.length);
+    expect(repaired.entries[0].at).toBe(3_000);
+    expect(utf8Bytes(store.values.get(STORAGE_KEY) ?? '')).toBeLessThanOrEqual(
+      GHOST_LEDGER_MAX_BYTES,
+    );
+
+    mount(renderWith(latest));
+    expect(ghostBlock()).not.toBeNull();
+    expect(store.writes).toEqual([STORAGE_KEY]);
+  });
+
+  it('projects a valid ledger without touching storage again while rendering', () => {
     const store = storeWith([OLDER_ENTRY, NEWER_ENTRY]);
     const latest = latestOf(store);
     expect(latest).toEqual(NEWER_ENTRY);
-    // Reading the ledger through the shell's seam is one read; rendering the
-    // projected entry afterwards must not touch the store again.
+    // A valid, in-budget ledger takes only one read and performs no self-heal
+    // write; rendering the projected entry afterwards must not touch the store
+    // again either.
+    expect(store.writes).toEqual([]);
     const readsAfterLedger = store.reads.length;
-    store.writes.length = 0;
 
     mount(renderWith(latest));
 

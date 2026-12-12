@@ -289,9 +289,10 @@ export class App {
     this.root.dataset.route = route.kind;
 
     if (route.kind === 'home') {
-      // The hub is a read-only projection of stored progress and the newest
-      // local ghost: read both once per render and hand them to the renderer.
-      // The shell never writes either value here.
+      // The hub projects stored progress and the newest local ghost: read both
+      // once per render and hand them to the renderer. Rendering adds no write
+      // of its own; `latest()` keeps the ledger's documented self-heal write
+      // for a corrupt or oversized payload (pinned in the hub-ghost tests).
       const progress = readAchievementProgress(this.storage);
       const lastGhost = createGhostLedger(this.storage).latest();
       this.view.className = 'view';

@@ -99,8 +99,9 @@ function summarizeGameAchievements(
 /**
  * Render the whole lobby.
  *
- * `lastGhost` is the shell's read-only projection of the local ghost ledger
- * (`GhostLedger.latest()`). It stays an optional trailing argument so the older
+ * `lastGhost` is the entry the shell got from the local ghost ledger
+ * (`GhostLedger.latest()`); this renderer only consumes the value and never
+ * touches storage itself. It stays an optional trailing argument so the older
  * call shapes keep rendering, and an empty ledger simply paints no ghost block.
  */
 export function renderHub(
@@ -282,9 +283,11 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
 /**
  * Format one recorded duration as `用时 n 秒`, matching the ghost wall.
  *
- * The hub only renders entries the shared codec accepted, so the value is a
- * finite, non-negative millisecond count; this helper still keeps the display
- * deterministic instead of painting a raw float.
+ * Intentionally duplicated from `ghosts-page.ts`'s `formatDuration`: the hub is
+ * part of the initial shell, so importing the lazy ghost wall would pull that
+ * chunk into the entry bundle. The hub only receives entries the ledger
+ * validated, so `elapsedMs` is always a finite, non-negative number and the
+ * wall's `用时未知` guard has no input to catch here.
  */
 function formatGhostDuration(elapsedMs: number): string {
   const seconds = Math.round(elapsedMs / 10) / 100;
