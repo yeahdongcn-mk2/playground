@@ -18,6 +18,7 @@ import {
 import { findGame, games } from '../games/registry';
 import { readAchievementProgress } from '../share/achievements';
 import { formatDailyDateKey } from '../share/daily';
+import { createGhostLedger } from '../share/ghost-ledger';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -288,16 +289,18 @@ export class App {
     this.root.dataset.route = route.kind;
 
     if (route.kind === 'home') {
-      // The hub is a read-only projection of the stored achievement progress:
-      // read it once per render and hand the value to the card renderer, which
-      // evaluates the catalogue itself. The shell never writes progress here.
+      // The hub is a read-only projection of stored progress and the newest
+      // local ghost: read both once per render and hand them to the renderer.
+      // The shell never writes either value here.
       const progress = readAchievementProgress(this.storage);
+      const lastGhost = createGhostLedger(this.storage).latest();
       this.view.className = 'view';
       this.view.innerHTML = renderHub(
         games,
         this.playHistory,
         this.now().getTime(),
         progress,
+        lastGhost,
       );
       document.title = 'Playground Arcade · 共享游戏框架与六款游戏';
       this.bindHubActions();

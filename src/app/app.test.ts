@@ -8,7 +8,7 @@ import { findGame } from '../games/registry';
 import { encodeChallengeLink } from '../share/challenge-link';
 import { dailyPlanFor, formatDailyDateKey, type DailyGameId } from '../share/daily';
 import type { GhostRun } from '../share/ghost-contract';
-import { encodeGhostLink, ghostHref } from '../share/ghost-link';
+import { encodeGhostLink, ghostHref, ghostReplayHref } from '../share/ghost-link';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
 import { ACHIEVEMENT_PROGRESS_VERSION } from '../share/achievements';
@@ -1040,6 +1040,49 @@ describe('App hub route', () => {
     expect(line('blank')).toBeNull();
 
     // Rendering the hub is read-only: no playground:v1: key is written.
+    const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
+      ([key]) => String(key),
+    );
+    expect(
+      touchedKeys.filter((key) => key.startsWith('playground:v1:')),
+    ).toEqual([]);
+  });
+
+  it('projects the newest local ghost into the lobby replay entry', async () => {
+    // Seed two valid runs: the older one is lost, the newer one is won. The
+    // lobby must show only the newest, and it must never write storage.
+    seedGhostLedger();
+    // Spy after seeding so only the home render's storage calls are observed.
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+
+    const { root } = await startAt('#/');
+
+    expect(root.dataset.route).toBe('home');
+    const entry = root.querySelector<HTMLElement>(
+      '#view [data-testid="hub-ghost"]',
+    );
+    expect(entry).not.toBeNull();
+    expect(entry?.dataset.result).toBe('won');
+    expect(
+      entry?.querySelector('[data-testid="hub-ghost-result"]')?.textContent,
+    ).toBe('胜利');
+    expect(
+      entry?.querySelector('[data-testid="hub-ghost-duration"]')?.textContent,
+    ).toBe('用时 4.76 秒');
+    // The older lost run must not leak into the block.
+    expect(entry?.textContent).not.toContain('失败');
+
+    const replay = entry?.querySelector<HTMLAnchorElement>(
+      '[data-testid="hub-ghost-replay"]',
+    );
+    expect(replay?.tagName).toBe('A');
+    expect(replay?.className).toBe('button button--ghost hub-ghost__replay');
+    expect(replay?.getAttribute('href')).toBe(ghostReplayHref(GHOST_RUN));
+    expect(ghostReplayHref(GHOST_RUN)).toMatch(
+      /^#\/games\/zhen-sha\?ghost=/,
+    );
+
     const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
       ([key]) => String(key),
     );
