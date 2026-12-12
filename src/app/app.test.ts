@@ -1079,12 +1079,9 @@ describe('App hub route', () => {
     const replay = entry?.querySelector<HTMLAnchorElement>(
       '[data-testid="hub-ghost-replay"]',
     );
-    expect(replay?.tagName).toBe('A');
-    expect(replay?.className).toBe('button button--ghost hub-ghost__replay');
+    // The renderer-level anchor assertions live in the hub-ghost unit test;
+    // this route test pins the storage → DOM wiring, including the href.
     expect(replay?.getAttribute('href')).toBe(ghostReplayHref(GHOST_RUN));
-    expect(ghostReplayHref(GHOST_RUN)).toMatch(
-      /^#\/games\/zhen-sha\?ghost=/,
-    );
 
     const touchedKeys = [...setItem.mock.calls, ...removeItem.mock.calls].map(
       ([key]) => String(key),

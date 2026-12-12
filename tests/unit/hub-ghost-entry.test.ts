@@ -298,7 +298,7 @@ describe('hub local ghost entry', () => {
     expect(ghostBlock()).toBeNull();
   });
 
-  it('pins the removeItem self-heal a corrupt payload triggers on the home read', () => {
+  it('pins the removeItem self-heal a corrupt payload triggers through the home-route ledger seam', () => {
     const store = new MemoryStore();
     store.values.set(STORAGE_KEY, '{not json');
 
@@ -315,7 +315,7 @@ describe('hub local ghost entry', () => {
     expect(store.writes).toEqual([STORAGE_KEY]);
   });
 
-  it('pins the ledger self-heal rewrite an oversized payload triggers on the home read', () => {
+  it('pins the setItem self-heal an oversized payload triggers through the home-route ledger seam', () => {
     const entries: GhostLedgerEntry[] = [
       { game: 'zhen-sha', at: 3_000, run: bigRun(101) },
       { game: 'zhen-sha', at: 2_000, run: bigRun(102) },

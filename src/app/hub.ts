@@ -237,7 +237,9 @@ npm run build</code></pre>
 }
 
 /**
- * Read-only "本机幽灵" strip: the newest saved Zhen Sha run and a replay link.
+ * Side-effect-free "本机幽灵" strip: the newest saved Zhen Sha run and a replay
+ * link. The shell reads the ledger (including its self-heal write); this helper
+ * only formats the entry it is handed.
  *
  * The shell passes `GhostLedger.latest()`, so this helper never reads storage,
  * a clock or a route. An absent entry (empty ledger) or a run the shared replay
@@ -285,9 +287,9 @@ function renderGhostEntry(entry: GhostLedgerEntry | null | undefined): string {
  *
  * Intentionally duplicated from `ghosts-page.ts`'s `formatDuration`: the hub is
  * part of the initial shell, so importing the lazy ghost wall would pull that
- * chunk into the entry bundle. The hub only receives entries the ledger
- * validated, so `elapsedMs` is always a finite, non-negative number and the
- * wall's `用时未知` guard has no input to catch here.
+ * chunk into the entry bundle. Production passes only ledger-validated entries,
+ * so `elapsedMs` is finite and non-negative and the wall's `用时未知` guard has
+ * no input to catch here.
  */
 function formatGhostDuration(elapsedMs: number): string {
   const seconds = Math.round(elapsedMs / 10) / 100;
