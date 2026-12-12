@@ -40,6 +40,24 @@ export interface PagesDistCheckOptions {
   basePath?: string;
 }
 
+/** Pixel size read from a PNG signature and the first IHDR chunk. */
+export interface PngDimensions {
+  /** Image width in pixels. */
+  width: number;
+  /** Image height in pixels. */
+  height: number;
+}
+
+/** Result of one `checkSocialPreviewDist` run. */
+export interface SocialPreviewDistCheckResult {
+  /** Whether every social preview check passed. */
+  ok: boolean;
+  /** Absolute path of the checked dist directory. */
+  distPath: string;
+  /** One human-readable message per failed check; empty when `ok`. */
+  failures: string[];
+}
+
 /** Base path of the published GitHub Pages site. */
 export const PAGES_BASE_PATH: '/playground/';
 
@@ -48,6 +66,15 @@ export const PAGES_SITE_URL: 'https://yeahdongcn-mk2.github.io/playground/';
 
 /** Environment variable that overrides the deployment base path. */
 export const PAGES_BASE_PATH_ENV: 'PAGES_BASE_PATH';
+
+/** Build-time placeholder replaced with the absolute deployment site URL. */
+export const SITE_URL_PLACEHOLDER: '%SITE_URL%';
+
+/** Build-time placeholder replaced with the absolute social preview image URL. */
+export const SOCIAL_PREVIEW_URL_PLACEHOLDER: '%SOCIAL_PREVIEW_URL%';
+
+/** Dist-relative path of the committed social preview image. */
+export const SOCIAL_PREVIEW_IMAGE_PATH: 'social-preview.png';
 
 /** Thrown for an invalid deployment base or an unusable checker argument. */
 export class PagesDeployError extends Error {
@@ -93,3 +120,58 @@ export function checkPagesDist(
   distDir: string,
   options?: PagesDistCheckOptions,
 ): PagesDistCheckResult;
+
+/**
+ * Resolve the absolute URL of the published social preview image.
+ *
+ * The image lives at `<site>/social-preview.png`; the site URL defaults to
+ * `PAGES_SITE_URL`. A missing or repeated trailing slash is normalized before
+ * the WHATWG resolution. Throws `PagesDeployError` for anything that is not an
+ * absolute `http(s)://` URL without credentials, query string or fragment, or
+ * that contains embedded whitespace, control characters or backslashes.
+ */
+export function resolveSocialPreviewUrl(siteUrl?: string): string;
+
+/**
+ * Validate the Open Graph and Twitter Card tags of one built HTML document.
+ *
+ * Requires exactly one `og:image` and one `twitter:image` equal to the
+ * absolute preview URL, one `og:url` equal to the normalized site URL, and
+ * `twitter:card=summary_large_image`; rejects any leftover `%SITE_URL%`,
+ * `%SOCIAL_PREVIEW_URL%` or `%BASE_URL%` placeholder. Only meta tags inside
+ * `<head>` count, and commented-out tags are ignored.
+ *
+ * Returns one human-readable message per failed requirement, or an empty array
+ * when the document satisfies the contract. Throws `PagesDeployError` for a
+ * non-string `html` or an invalid `siteUrl`.
+ */
+export function checkSocialPreviewHtml(
+  html: string,
+  siteUrl?: string,
+): string[];
+
+/**
+ * Read the pixel size from raw PNG bytes by parsing the 8-byte signature and
+ * the first IHDR chunk; no image decoder is involved.
+ *
+ * Throws `PagesDeployError` for a non-PNG, a file truncated before the IHDR
+ * width/height, or a first chunk that is not a 13-byte IHDR.
+ */
+export function readPngDimensions(
+  bytes: Uint8Array | ArrayBuffer,
+): PngDimensions;
+
+/**
+ * Validate the social preview contract of one built `dist/` directory:
+ * `dist/index.html` must satisfy `checkSocialPreviewHtml`, and
+ * `dist/social-preview.png` must exist as a 1200x630 PNG.
+ *
+ * Throws `PagesDeployError` for an empty `distDir` or an invalid `siteUrl`.
+ * A missing or non-directory dist directory is reported as one failure, like
+ * `checkPagesDist`; missing files, tag failures and a wrong image size are
+ * reported in `failures`.
+ */
+export function checkSocialPreviewDist(
+  distDir: string,
+  siteUrl?: string,
+): SocialPreviewDistCheckResult;

@@ -30,6 +30,14 @@
  *   resolution origin.
  * - `checkPagesDist(distDir, { basePath })` validates a built directory and
  *   returns `{ ok, basePath, distPath, failures }`. It never writes files.
+ * - The social preview contract (Issue #1060, work0-t1) keeps the Open Graph
+ *   and Twitter Card image URL absolute. `SITE_URL_PLACEHOLDER` and
+ *   `SOCIAL_PREVIEW_URL_PLACEHOLDER` are the build-time placeholders,
+ *   `resolveSocialPreviewUrl(siteUrl)` resolves `<site>/social-preview.png`
+ *   from an absolute http(s) site URL, and `checkSocialPreviewHtml(html)` /
+ *   `checkSocialPreviewDist(distDir)` validate the meta tags and the built
+ *   1200x630 PNG. These functions are pure additions: this task does not wire
+ *   them into `index.html`, Vite or the Pages checker yet.
  *
  * The manifest and precache checks only accept relative or root-relative URLs
  * and report an off-site reference as its own failure. `index.html` keeps the
@@ -54,6 +62,42 @@ export const PAGES_SITE_URL = 'https://yeahdongcn-mk2.github.io/playground/';
 /** Environment variable that overrides the deployment base path. */
 export const PAGES_BASE_PATH_ENV = 'PAGES_BASE_PATH';
 
+/** Build-time placeholder replaced with the absolute deployment site URL. */
+export const SITE_URL_PLACEHOLDER = '%SITE_URL%';
+
+/** Build-time placeholder replaced with the absolute social preview image URL. */
+export const SOCIAL_PREVIEW_URL_PLACEHOLDER = '%SOCIAL_PREVIEW_URL%';
+
+/** Dist-relative path of the committed social preview image. */
+export const SOCIAL_PREVIEW_IMAGE_PATH = 'social-preview.png';
+
+/**
+ * Vite placeholder that must never survive into a built document next to the
+ * social preview tags: a crawler would read it literally.
+ */
+const BASE_URL_PLACEHOLDER = '%BASE_URL%';
+
+/** Pixel width every published social preview image must have. */
+const SOCIAL_PREVIEW_WIDTH = 1200;
+
+/** Pixel height every published social preview image must have. */
+const SOCIAL_PREVIEW_HEIGHT = 630;
+
+/** Twitter Card type that renders a large preview image. */
+const SOCIAL_PREVIEW_TWITTER_CARD = 'summary_large_image';
+
+/** The 8-byte signature every PNG file starts with. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Byte length of the IHDR chunk data (width, height, bit depth, ...). */
+const PNG_IHDR_CHUNK_LENGTH = 13;
+
+/** Offset of the IHDR data: 8-byte signature + 4-byte length + 4-byte type. */
+const PNG_IHDR_DATA_OFFSET = PNG_SIGNATURE.length + 8;
+
+/** Shortest buffer that still contains the IHDR width and height. */
+const PNG_IHDR_MIN_BYTES = PNG_IHDR_DATA_OFFSET + 8;
+
 /** Synthetic origin used only to resolve URLs; never fetched or printed. */
 const RESOLUTION_ORIGIN = 'https://pages.invalid';
 
@@ -70,6 +114,29 @@ const ATTRIBUTE_PATTERN = /\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<
 
 /** A URI scheme such as `https:`, `data:` or `mailto:`. */
 const SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+/**
+ * One `<meta>` tag; the tag pattern only ends at a `>` outside a quoted
+ * attribute value, so copy such as `A > B` stays inside `content`.
+ */
+const META_TAG_PATTERN = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+
+/**
+ * One quoted or unquoted attribute of a `<meta>` tag, keyed case-insensitively
+ * later.
+ */
+const META_ATTRIBUTE_PATTERN =
+  /\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+
+/**
+ * The comment-free `<head>` fragment of a document. HTML allows the optional
+ * `</head>` end tag to be omitted, so the fragment also ends at `<body>` (or
+ * the end of the document).
+ */
+const HEAD_PATTERN = /<head\b[^>]*>([\s\S]*?)(?:<\/head\s*>|<\/?body\b|$)/i;
+
+/** HTML comments; a commented-out `<meta>` never satisfies the contract. */
+const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g;
 
 /** Thrown for an invalid deployment base or an unusable checker argument. */
 export class PagesDeployError extends Error {
@@ -560,6 +627,383 @@ function checkServiceWorker(distPath, failures) {
       `${label}: contains unreplaced placeholder${placeholders.length === 1 ? '' : 's'} ${placeholders.join(', ')}`,
     );
   }
+}
+
+/**
+ * Whether a string contains an ASCII control character.
+ *
+ * A code-point loop is used instead of a character-class regex because linting
+ * rejects control characters written inside a regular expression.
+ *
+ * @param {string} value
+ * @returns {boolean}
+ */
+function hasControlCharacter(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validate and normalize one public site URL.
+ *
+ * Only an absolute http(s) URL is accepted. A protocol-relative reference, a
+ * relative path, credentials, a query string (even a bare `?`), a fragment
+ * (even a bare `#`), embedded whitespace / control characters and backslashes
+ * are rejected instead of being silently dropped or normalized away, and the
+ * pathname is normalized to end with exactly one `/` so the preview image URL
+ * is deterministic.
+ *
+ * @param {string} siteUrl
+ * @returns {string} normalized absolute URL, always ending with `/`
+ */
+function normalizeSiteUrl(siteUrl) {
+  if (typeof siteUrl !== 'string') {
+    throw new PagesDeployError('siteUrl must be a string');
+  }
+  const value = siteUrl.trim();
+  if (value === '') {
+    throw new PagesDeployError('siteUrl must be a non-empty URL');
+  }
+  if (value.startsWith('//')) {
+    throw new PagesDeployError(
+      `siteUrl must be an absolute URL, not a protocol-relative one: ${siteUrl}`,
+    );
+  }
+  if (!/^https?:\/\//i.test(value)) {
+    throw new PagesDeployError(`siteUrl must be an absolute http(s) URL: ${siteUrl}`);
+  }
+  if (value.includes('\\') || /\s/.test(value) || hasControlCharacter(value)) {
+    throw new PagesDeployError(
+      `siteUrl must not contain whitespace, control characters or backslashes: ${siteUrl}`,
+    );
+  }
+
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new PagesDeployError(`siteUrl must be an absolute http(s) URL: ${siteUrl}`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new PagesDeployError(`siteUrl must use http or https: ${siteUrl}`);
+  }
+  if (url.username !== '' || url.password !== '') {
+    throw new PagesDeployError(`siteUrl must not carry credentials: ${siteUrl}`);
+  }
+  // WHATWG parses a bare `?` / `#` into an empty `search` / `hash`, so the
+  // href is what distinguishes "no query or fragment" from an empty one.
+  if (url.href.includes('?') || url.href.includes('#')) {
+    throw new PagesDeployError(
+      `siteUrl must not carry a query string or fragment: ${siteUrl}`,
+    );
+  }
+
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/`;
+  return url.href;
+}
+
+/**
+ * Resolve the absolute URL of the published social preview image.
+ *
+ * The image lives at `<site>/social-preview.png`; the site URL defaults to
+ * `PAGES_SITE_URL`, and a missing trailing slash is added before the WHATWG
+ * resolution. Throws `PagesDeployError` for anything that is not an absolute
+ * http(s) site URL without credentials, query or fragment.
+ *
+ * @param {string} [siteUrl]
+ * @returns {string} absolute URL of the social preview image
+ */
+export function resolveSocialPreviewUrl(siteUrl = PAGES_SITE_URL) {
+  const normalizedSiteUrl = normalizeSiteUrl(siteUrl);
+  return new URL(SOCIAL_PREVIEW_IMAGE_PATH, normalizedSiteUrl).href;
+}
+
+/**
+ * Extract the attributes of every `<meta>` tag in one HTML fragment.
+ *
+ * Attribute names are lowercased; values are kept as written because callers
+ * compare or trim them.
+ *
+ * @param {string} html
+ * @returns {Array<Record<string, string>>}
+ */
+function extractMetaTags(html) {
+  const tags = [];
+  for (const match of html.matchAll(META_TAG_PATTERN)) {
+    /** @type {Record<string, string>} */
+    const attributes = {};
+    for (const attribute of match[0].matchAll(META_ATTRIBUTE_PATTERN)) {
+      const key = attribute[1]?.toLowerCase();
+      if (key === undefined) {
+        continue;
+      }
+      // HTML parsers keep the first of two duplicate attributes; matching that
+      // behavior keeps a checker and a crawler reading the same content.
+      if (!Object.hasOwn(attributes, key)) {
+        attributes[key] = attribute[2] ?? attribute[3] ?? attribute[4] ?? '';
+      }
+    }
+    tags.push(attributes);
+  }
+  return tags;
+}
+
+/** Trimmed content values of every meta tag addressed by `attribute`/`key`. */
+function metaContents(tags, attribute, key) {
+  return tags
+    .filter((tag) => tag[attribute] === key)
+    .map((tag) => (tag.content ?? '').trim());
+}
+
+/**
+ * Normalize one `og:url` value, turning an unusable URL into `null`.
+ *
+ * A trailing slash is optional in the document: both
+ * `https://host/playground` and `https://host/playground/` name the site root.
+ */
+function tryNormalizeSiteUrl(value) {
+  try {
+    return normalizeSiteUrl(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validate the Open Graph and Twitter Card tags of one HTML document.
+ *
+ * The contract requires exactly one `og:image` and one `twitter:image`, both
+ * equal to `resolveSocialPreviewUrl(siteUrl)`; one `og:url` equal to the
+ * normalized `siteUrl`; and `twitter:card=summary_large_image`. A leftover
+ * `%SITE_URL%`, `%SOCIAL_PREVIEW_URL%` or `%BASE_URL%` placeholder is reported
+ * because a crawler would read it literally. Only meta tags inside `<head>`
+ * count, and commented-out tags are ignored.
+ *
+ * The function is pure and returns one human-readable message per failed
+ * requirement for any string document, an empty array when the document
+ * satisfies the contract. A non-string `html` or an invalid `siteUrl` is a
+ * caller error and throws `PagesDeployError`.
+ *
+ * Canonical attribute placement is part of the contract: `og:*` tags are read
+ * from `property` and `twitter:*` tags from `name`.
+ *
+ * @param {string} html built document to check
+ * @param {string} [siteUrl] absolute public site URL
+ * @returns {string[]} human-readable failures, empty when valid
+ */
+export function checkSocialPreviewHtml(html, siteUrl = PAGES_SITE_URL) {
+  if (typeof html !== 'string') {
+    throw new PagesDeployError('html must be a string');
+  }
+  const normalizedSiteUrl = normalizeSiteUrl(siteUrl);
+  const imageUrl = resolveSocialPreviewUrl(normalizedSiteUrl);
+  const failures = [];
+
+  for (const placeholder of [
+    SITE_URL_PLACEHOLDER,
+    SOCIAL_PREVIEW_URL_PLACEHOLDER,
+    BASE_URL_PLACEHOLDER,
+  ]) {
+    if (html.includes(placeholder)) {
+      failures.push(`unreplaced placeholder ${placeholder} remains in the document`);
+    }
+  }
+
+  const head = HEAD_PATTERN.exec(html.replace(HTML_COMMENT_PATTERN, ''))?.[1];
+  if (head === undefined) {
+    failures.push('missing <head> element');
+    return failures;
+  }
+
+  const tags = extractMetaTags(head);
+  /** @type {Array<{
+   *   key: string,
+   *   attribute: string,
+   *   label: string,
+   *   matches: (value: string) => boolean,
+   * }>} */
+  const requiredTags = [
+    {
+      key: 'og:image',
+      attribute: 'property',
+      label: `the absolute social preview URL "${imageUrl}"`,
+      matches: (value) => value === imageUrl,
+    },
+    {
+      key: 'twitter:image',
+      attribute: 'name',
+      label: `the absolute social preview URL "${imageUrl}"`,
+      matches: (value) => value === imageUrl,
+    },
+    {
+      key: 'og:url',
+      attribute: 'property',
+      label: `the normalized site URL "${normalizedSiteUrl}"`,
+      matches: (value) => tryNormalizeSiteUrl(value) === normalizedSiteUrl,
+    },
+    {
+      key: 'twitter:card',
+      attribute: 'name',
+      label: `"${SOCIAL_PREVIEW_TWITTER_CARD}"`,
+      matches: (value) => value === SOCIAL_PREVIEW_TWITTER_CARD,
+    },
+  ];
+
+  for (const required of requiredTags) {
+    const tagLabel = `<meta ${required.attribute}="${required.key}">`;
+    const contents = metaContents(tags, required.attribute, required.key);
+    if (contents.length === 0) {
+      failures.push(`missing ${tagLabel}`);
+      continue;
+    }
+    if (contents.length > 1) {
+      failures.push(`duplicate ${tagLabel} (${contents.length} occurrences)`);
+      continue;
+    }
+    const actual = contents[0] ?? '';
+    if (!required.matches(actual)) {
+      failures.push(`${tagLabel} must be ${required.label} (got "${actual}")`);
+    }
+  }
+
+  return failures;
+}
+
+/**
+ * Read the pixel size from raw PNG bytes.
+ *
+ * Only the 8-byte signature and the first IHDR chunk are inspected, so the
+ * check needs no image decoder. A file truncated before the IHDR width and
+ * height are complete is rejected, while later chunks are never loaded.
+ *
+ * @param {Uint8Array | ArrayBuffer} bytes
+ * @returns {{ width: number, height: number }}
+ */
+export function readPngDimensions(bytes) {
+  let buffer;
+  if (Buffer.isBuffer(bytes)) {
+    buffer = bytes;
+  } else if (bytes instanceof Uint8Array) {
+    buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  } else if (bytes instanceof ArrayBuffer) {
+    buffer = Buffer.from(bytes);
+  } else {
+    throw new PagesDeployError('PNG bytes must be a Buffer, Uint8Array or ArrayBuffer');
+  }
+
+  if (
+    buffer.length < PNG_SIGNATURE.length ||
+    !buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
+  ) {
+    throw new PagesDeployError('not a PNG file (missing the 8-byte PNG signature)');
+  }
+  if (buffer.length < PNG_IHDR_MIN_BYTES) {
+    throw new PagesDeployError(
+      `truncated PNG file (${buffer.length} bytes cannot hold the IHDR width and height)`,
+    );
+  }
+
+  const chunkLength = buffer.readUInt32BE(PNG_SIGNATURE.length);
+  const chunkType = buffer.toString(
+    'ascii',
+    PNG_SIGNATURE.length + 4,
+    PNG_SIGNATURE.length + 8,
+  );
+  if (chunkLength !== PNG_IHDR_CHUNK_LENGTH || chunkType !== 'IHDR') {
+    throw new PagesDeployError(
+      'invalid PNG file (the first chunk is not a 13-byte IHDR)',
+    );
+  }
+
+  return {
+    width: buffer.readUInt32BE(PNG_IHDR_DATA_OFFSET),
+    height: buffer.readUInt32BE(PNG_IHDR_DATA_OFFSET + 4),
+  };
+}
+
+/**
+ * Validate the social preview contract of one built `dist/` directory.
+ *
+ * `dist/index.html` must satisfy `checkSocialPreviewHtml`, and
+ * `dist/social-preview.png` must exist as a 1200x630 PNG whose signature and
+ * IHDR are readable. The check only reads files; `siteUrl` defaults to
+ * `PAGES_SITE_URL`. A missing or non-directory `distDir` is reported as one
+ * failure, matching `checkPagesDist`.
+ *
+ * @param {string} distDir
+ * @param {string} [siteUrl]
+ * @returns {{ ok: boolean, distPath: string, failures: string[] }}
+ */
+export function checkSocialPreviewDist(distDir, siteUrl = PAGES_SITE_URL) {
+  if (typeof distDir !== 'string' || distDir.trim() === '') {
+    throw new PagesDeployError('distDir must be a non-empty path');
+  }
+  const normalizedSiteUrl = normalizeSiteUrl(siteUrl);
+  const distPath = resolve(distDir);
+  const failures = [];
+
+  let stats;
+  try {
+    stats = statSync(distPath);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      distPath,
+      failures: [`dist directory is missing or unreadable: ${distPath} (${detail})`],
+    };
+  }
+  if (!stats.isDirectory()) {
+    return {
+      ok: false,
+      distPath,
+      failures: [`dist path is not a directory: ${distPath}`],
+    };
+  }
+
+  let indexSource;
+  try {
+    indexSource = readFileSync(join(distPath, 'index.html'), 'utf8');
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    failures.push(`index.html: missing or unreadable (${detail})`);
+  }
+  if (indexSource !== undefined) {
+    failures.push(...checkSocialPreviewHtml(indexSource, normalizedSiteUrl));
+  }
+
+  let imageBytes;
+  try {
+    imageBytes = readFileSync(join(distPath, SOCIAL_PREVIEW_IMAGE_PATH));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    failures.push(`${SOCIAL_PREVIEW_IMAGE_PATH}: missing or unreadable (${detail})`);
+  }
+  if (imageBytes !== undefined) {
+    let dimensions;
+    try {
+      dimensions = readPngDimensions(imageBytes);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      failures.push(`${SOCIAL_PREVIEW_IMAGE_PATH}: ${detail}`);
+    }
+    if (
+      dimensions !== undefined &&
+      (dimensions.width !== SOCIAL_PREVIEW_WIDTH ||
+        dimensions.height !== SOCIAL_PREVIEW_HEIGHT)
+    ) {
+      failures.push(
+        `${SOCIAL_PREVIEW_IMAGE_PATH}: expected ${SOCIAL_PREVIEW_WIDTH}x${SOCIAL_PREVIEW_HEIGHT} pixels, found ${dimensions.width}x${dimensions.height}`,
+      );
+    }
+  }
+
+  return { ok: failures.length === 0, distPath, failures };
 }
 
 /**
