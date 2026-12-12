@@ -556,6 +556,7 @@ export function defineGhostsCases(): void {
   test('omits the lobby ghost entry when the local ledger is empty', async ({
     page,
   }) => {
+    await installNetworkProbe(page);
     const errors = watchConsole(page);
 
     // A fresh Playwright context starts with empty storage, so this is the
@@ -565,6 +566,7 @@ export function defineGhostsCases(): void {
     await expect(page.getByTestId('hub-ghost')).toHaveCount(0);
     await expect(page.getByTestId('hub-ghost-replay')).toHaveCount(0);
     await expect(page.getByTestId('game-card-zhen-sha')).toBeVisible();
+    await expectZeroNetwork(page, 'the empty lobby ghost entry');
     expect(errors, 'empty lobby console errors').toEqual([]);
   });
 
@@ -572,6 +574,7 @@ export function defineGhostsCases(): void {
     page,
   }) => {
     await seedLedger(page);
+    await installNetworkProbe(page);
     const errors = watchConsole(page);
 
     await openHub(page);
@@ -633,7 +636,9 @@ export function defineGhostsCases(): void {
       'the keyboard lobby replay must mount the ghost race row',
     ).toBeVisible({ timeout: 20_000 });
 
+    await expectZeroNetwork(page, 'the lobby ghost entry → replay');
     expect(errors, 'lobby ghost entry console errors').toEqual([]);
+    await expectNetworkProbeAlive(page);
   });
 
   test('fits the 320x640 lobby without horizontal scroll and keeps the replay target at 44px', async ({
@@ -641,6 +646,7 @@ export function defineGhostsCases(): void {
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await seedLedger(page);
+    await installNetworkProbe(page);
     const errors = watchConsole(page);
 
     await openHub(page);
@@ -661,6 +667,7 @@ export function defineGhostsCases(): void {
       'the 320x640 lobby ghost entry after measuring its target',
     );
 
+    await expectZeroNetwork(page, 'the 320x640 lobby ghost entry');
     expect(errors, '320x640 lobby ghost entry console errors').toEqual([]);
   });
 }
