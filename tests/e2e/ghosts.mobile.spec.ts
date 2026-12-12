@@ -5,8 +5,9 @@ import { defineGhostsCases, defineHubGhostEntryCases } from './ghosts-cases';
  *
  * This file only wires `defineGhostsCases()` (ghost wall) and
  * `defineHubGhostEntryCases()` (lobby「本机幽灵」entry) in, exactly like the
- * desktop `ghosts.spec.ts`; no test or assertion may be copied here, so the two
- * Playwright projects cannot drift into separately maintained copies.
+ * desktop `ghosts.spec.ts` and the WebKit `ghosts.mobile.webkit.spec.ts`; no
+ * test or assertion may be copied here, so the three Playwright projects cannot
+ * drift into separately maintained copies.
  */
 defineGhostsCases();
 defineHubGhostEntryCases();

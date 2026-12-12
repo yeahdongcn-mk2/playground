@@ -9,9 +9,9 @@ import { defineGhostsCases, defineHubGhostEntryCases } from './ghosts-cases';
  * result / duration, click and Enter replay, 320 x 640 / 44px target) live in
  * the same module under `defineHubGhostEntryCases()`. This file only wires both
  * functions in, so the assertions stay in one place and are not copied here.
- * The Pixel 7 entry is `ghosts.mobile.spec.ts` and calls the same two
- * functions, so the two projects cannot drift into separately maintained
- * copies.
+ * The Pixel 7 entry is `ghosts.mobile.spec.ts`, the WebKit entry is
+ * `ghosts.mobile.webkit.spec.ts`, and both call the same two functions, so the
+ * three projects cannot drift into separately maintained copies.
  */
 defineGhostsCases();
 defineHubGhostEntryCases();
