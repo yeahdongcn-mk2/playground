@@ -559,16 +559,17 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 6. `Screenshot doc dimensions`
 7. `Screenshot evidence sha256 manifest`
 8. `Production build`
-9. `PWA artifacts`
-10. `Bundle budget`
-11. `Budget docs`
-12. `Score baseline bytes`
-13. `Score baseline`
-14. `End-to-end tests`
-15. `Check target e2e flakes`
-16. `WebKit narrow screenshot smoke test`
+9. `Pages build check`
+10. `PWA artifacts`
+11. `Bundle budget`
+12. `Budget docs`
+13. `Score baseline bytes`
+14. `Score baseline`
+15. `End-to-end tests`
+16. `Check target e2e flakes`
+17. `WebKit narrow screenshot smoke test`
 
-检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Production build` 之后先校验 PWA 产物：`PWA artifacts` 运行 `npm run check:pwa`，要求 `dist/sw.js` 与 `dist/pwa-build.json` 同当前 `dist/` 扫描一致、`sw.js` 没有未替换的 `__PWA_` 占位符，再进入预算与基线检查。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
+检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Production build` 之后先运行 `Pages build check`（`node scripts/check-pages-build.mjs --dist dist`）：它直接校验这次默认 base `/` 的 PR 构建产物（index 资源、precache、manifest、`sw.js` 占位符与绝对社交预览契约），因此合并前就能暴露部署期才会出现的失败；`deploy-pages.yml` 仍以 `PAGES_BASE_PATH=/playground/` 构建、并在上传前运行同一条 CLI，作为合并后的真实发布验证。随后校验 PWA 产物：`PWA artifacts` 运行 `npm run check:pwa`，要求 `dist/sw.js` 与 `dist/pwa-build.json` 同当前 `dist/` 扫描一致、`sw.js` 没有未替换的 `__PWA_` 占位符，再进入预算与基线检查。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
 
 ### 浏览器覆盖范围
 

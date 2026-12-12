@@ -47,6 +47,7 @@ const VERIFY_CHECK_ORDER = [
   'Screenshot doc dimensions',
   'Screenshot evidence sha256 manifest',
   'Production build',
+  'Pages build check',
   'PWA artifacts',
   'Bundle budget',
   'Budget docs',
@@ -64,6 +65,7 @@ interface WorkflowStep {
   shell?: string;
   with?: Record<string, string>;
   env?: Record<string, string>;
+  if?: string;
   'continue-on-error'?: boolean;
   'timeout-minutes'?: number;
 }
@@ -198,6 +200,10 @@ const isDocCountsGenerate = (step: WorkflowStep): boolean =>
   (step.run ?? '').trim() === DOC_COUNTS_GENERATE_COMMAND;
 const BUILD_COMMAND = 'npm run build';
 const isBuild = (step: WorkflowStep): boolean => (step.run ?? '').trim() === BUILD_COMMAND;
+/** The deploy checker run on the default base `/` PR build (Issue #1149). */
+const PAGES_BUILD_CHECK_COMMAND = 'node scripts/check-pages-build.mjs --dist dist';
+const isPagesBuildCheck = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === PAGES_BUILD_CHECK_COMMAND;
 /** The generated `dist/` PWA artifacts this step must validate on a fresh build. */
 const PWA_COMMAND = 'npm run check:pwa';
 const isPwaArtifacts = (step: WorkflowStep): boolean => (step.run ?? '').trim() === PWA_COMMAND;
@@ -433,6 +439,33 @@ describe('CI workflow', () => {
     expect(buildIndex).toBeGreaterThanOrEqual(0);
     expect(stepIndex(isScreenshotSha256)).toBeGreaterThan(docDimsIndex);
     expect(stepIndex(isScreenshotSha256)).toBeLessThan(buildIndex);
+    expect(verify?.['timeout-minutes']).toBe(20);
+  });
+
+  it('runs the Pages build check on the default-base build before the PWA artifacts check', () => {
+    const step = requireStep(isPagesBuildCheck, 'a Pages build check step');
+    expect(step.name).toBe('Pages build check');
+    expect((step.run ?? '').trim()).toBe(PAGES_BUILD_CHECK_COMMAND);
+    // It consumes this PR build's default base `/` output, so it must fail the
+    // job instead of warning, and must not override the base the build used:
+    // deploy-pages.yml owns the `/playground/` release check (Issue #1065).
+    expect(step['continue-on-error']).toBeUndefined();
+    expect(step.if).toBeUndefined();
+    expect((step.run ?? '').trim()).not.toContain('--base');
+    expect((step.run ?? '').trim()).not.toContain('PAGES_BASE_PATH');
+
+    const buildIndex = stepIndex(isBuild);
+    const checkIndex = stepIndex(isPagesBuildCheck);
+    const pwaIndex = stepIndex(isPwaArtifacts);
+    const budgetIndex = stepIndex(isBudget);
+    expect(buildIndex, 'verify job should still run "npm run build"').toBeGreaterThanOrEqual(0);
+    expect(pwaIndex, 'verify job should still run "npm run check:pwa"').toBeGreaterThanOrEqual(0);
+    expect(budgetIndex, 'verify job should still run "npm run check:budget"').toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(checkIndex).toBeGreaterThan(buildIndex);
+    expect(checkIndex).toBeLessThan(pwaIndex);
+    expect(checkIndex).toBeLessThan(budgetIndex);
     expect(verify?.['timeout-minutes']).toBe(20);
   });
 

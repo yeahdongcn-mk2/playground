@@ -122,6 +122,14 @@ jobs:
       - name: Production build
         run: npm run build
 
+      # Issue #1149: run the Pages deploy checker on this PR build's default
+      # base `/` output so base-path and #1060 absolute social-preview failures
+      # surface before merge. Do not pass --base or PAGES_BASE_PATH here:
+      # deploy-pages.yml still builds with /playground/ and runs the same CLI
+      # before upload. Never downgrade a mismatch to a warning or skip it.
+      - name: Pages build check
+        run: node scripts/check-pages-build.mjs --dist dist
+
       # The build writes dist/sw.js and dist/pwa-build.json, so check them on
       # the fresh output before the budget and baseline gates take their
       # measurements. Never downgrade a mismatch to a warning.
