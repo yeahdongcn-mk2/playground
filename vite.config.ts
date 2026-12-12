@@ -1,7 +1,13 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { defineConfig } from 'vite';
-import { resolvePagesBasePath } from './scripts/lib/pages-deploy.mjs';
+import { defineConfig, type Plugin } from 'vite';
+import {
+  PAGES_SITE_URL,
+  resolvePagesBasePath,
+  resolveSocialPreviewUrl,
+  SITE_URL_PLACEHOLDER,
+  SOCIAL_PREVIEW_URL_PLACEHOLDER,
+} from './scripts/lib/pages-deploy.mjs';
 
 /**
  * Room-service origin the e2e preview proxy keeps using when the demo does
@@ -66,7 +72,35 @@ export function resolveViteBase(env: NodeJS.ProcessEnv = process.env): string {
   return resolvePagesBasePath(env);
 }
 
+/**
+ * Replace the social preview placeholders of `index.html` in dev and build.
+ *
+ * Open Graph and Twitter Card crawlers do not resolve relative image URLs, so
+ * the source document keeps `%SITE_URL%` / `%SOCIAL_PREVIEW_URL%` placeholders
+ * and this plugin fills both with the absolute deployment URLs. It runs at the
+ * start of Vite's HTML pipeline (`order: 'pre'`), which covers `vite` and
+ * `vite build` alike, and the values come from the Pages deployment contract
+ * instead of the served base path: a crawler reads the public site, not the
+ * local origins Vite uses in dev.
+ */
+export function socialPreviewHtmlPlugin(): Plugin {
+  const siteUrl = PAGES_SITE_URL;
+  const previewUrl = resolveSocialPreviewUrl(siteUrl);
+  return {
+    name: 'playground:social-preview-meta',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html
+          .replaceAll(SITE_URL_PLACEHOLDER, siteUrl)
+          .replaceAll(SOCIAL_PREVIEW_URL_PLACEHOLDER, previewUrl);
+      },
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [socialPreviewHtmlPlugin()],
   // GitHub Pages publishes below /playground/; PAGES_BASE_PATH switches the
   // emitted asset URLs without changing the default local build.
   base: resolveViteBase(),

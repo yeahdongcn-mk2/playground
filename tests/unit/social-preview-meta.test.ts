@@ -2,44 +2,35 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  SOCIAL_PREVIEW_URL_PLACEHOLDER,
+  SITE_URL_PLACEHOLDER,
+} from '../../scripts/lib/pages-deploy.mjs';
 
 /**
- * Social preview contract (Issue #1051): chat clients read the Open Graph and
- * Twitter Card meta tags from the static `index.html` shell, so they are
- * checked straight from the repository instead of a built `dist/`.
+ * Social preview contract (Issue #1051, extended by Issue #1060): chat clients
+ * read the Open Graph and Twitter Card meta tags from the static `index.html`
+ * shell, so they are checked straight from the repository instead of a built
+ * `dist/`.
  *
- * Vite builds `dist/index.html` from this document and substitutes the
- * `%BASE_URL%` placeholder with the configured deployment base, so the source
- * keeps working both at `/` and below `/playground/`. The test parses the tags
- * inside `<head>` rather than matching raw strings so attribute order, quote
- * style and line wrapping in the HTML remain irrelevant. The preview image
- * itself is not asserted here: this contract covers the tag wiring.
+ * Open Graph and Twitter Card crawlers do not resolve relative image URLs, so
+ * the source document keeps `%SITE_URL%` / `%SOCIAL_PREVIEW_URL%` placeholders
+ * and Vite's `socialPreviewHtmlPlugin` fills in the absolute deployment URLs in
+ * both dev and build. The emitted document is pinned by
+ * `tests/unit/pages-deploy-build.test.ts`; this test only checks the source
+ * wiring. It parses the tags inside `<head>` rather than matching raw strings
+ * so attribute order, quote style and line wrapping remain irrelevant.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const INDEX_PATH = join(ROOT, 'index.html');
 const HTML = readFileSync(INDEX_PATH, 'utf8');
 
-const SOCIAL_PREVIEW_IMAGE = '/social-preview.png';
-
-/**
- * Vite replaces `%BASE_URL%` with the configured deployment base in both dev
- * and build, so the source tag follows `/playground/` without hard-coding it.
- * The root-base expansion is the historical URL this test pinned before the
- * GitHub Pages sub-path work (Issue #1049).
- */
-const BASE_URL_PLACEHOLDER = '%BASE_URL%';
-
-function resolveIndexUrl(value: string): string {
-  const hasBasePlaceholder = value.startsWith(BASE_URL_PLACEHOLDER);
-  expect(hasBasePlaceholder, value).toBe(true);
-  return value.replace(BASE_URL_PLACEHOLDER, '/');
-}
-
-/** The four tags a link preview needs before a chat client shows a card. */
+/** The five tags a link preview needs before a chat client shows a card. */
 const REQUIRED_TAGS = [
   ['property', 'og:title'],
   ['property', 'og:description'],
+  ['property', 'og:url'],
   ['property', 'og:image'],
   ['name', 'twitter:card'],
 ] as const;
@@ -104,14 +95,22 @@ function documentTitle(html: string): string {
 }
 
 describe('index.html social preview meta tags', () => {
-  it('declares the four required tags with non-empty content', () => {
+  it('declares the five required tags with non-empty content', () => {
     for (const [attribute, key] of REQUIRED_TAGS) {
       metaContent(attribute, key);
     }
   });
 
-  it('points og:image at the committed social preview image', () => {
-    expect(resolveIndexUrl(metaContent('property', 'og:image'))).toBe(SOCIAL_PREVIEW_IMAGE);
+  it('points og:image at the build-time absolute preview URL placeholder', () => {
+    expect(metaContent('property', 'og:image')).toBe(SOCIAL_PREVIEW_URL_PLACEHOLDER);
+  });
+
+  it('points og:url at the build-time site URL placeholder', () => {
+    expect(metaContent('property', 'og:url')).toBe(SITE_URL_PLACEHOLDER);
+  });
+
+  it('keeps no Vite %BASE_URL% placeholder', () => {
+    expect(HTML).not.toContain('%BASE_URL%');
   });
 
   it('asks Twitter for the large summary card', () => {
@@ -125,7 +124,7 @@ describe('index.html social preview meta tags', () => {
     );
   });
 
-  it('keeps twitter:image on the same preview image', () => {
-    expect(resolveIndexUrl(metaContent('name', 'twitter:image'))).toBe(SOCIAL_PREVIEW_IMAGE);
+  it('keeps twitter:image on the same absolute preview URL placeholder', () => {
+    expect(metaContent('name', 'twitter:image')).toBe(SOCIAL_PREVIEW_URL_PLACEHOLDER);
   });
 });
