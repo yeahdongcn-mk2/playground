@@ -130,6 +130,28 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineAchievementCases',
   },
   {
+    name: 'ghost wall',
+    chromium: 'tests/e2e/ghosts.mobile.spec.ts',
+    webkit: 'tests/e2e/ghosts.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/ghosts.spec.ts',
+    // The Pixel 7 entry is a pure wiring point like the desktop and WebKit
+    // ones; every ghost wall assertion lives in the shared module.
+    chromiumWiring: true,
+    shared: 'tests/e2e/ghosts-cases.ts',
+    define: 'defineGhostsCases',
+  },
+  {
+    name: 'lobby ghost entry',
+    chromium: 'tests/e2e/ghosts.mobile.spec.ts',
+    webkit: 'tests/e2e/ghosts.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/ghosts.spec.ts',
+    // Same shared module as the ghost wall entry above; one registry row per
+    // define keeps the existing single-define schema and guards both functions.
+    chromiumWiring: true,
+    shared: 'tests/e2e/ghosts-cases.ts',
+    define: 'defineHubGhostEntryCases',
+  },
+  {
     name: 'snake phone cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -319,6 +341,7 @@ describe('browser coverage documentation', () => {
       'challenge.mobile.webkit.spec.ts',
       'daily.mobile.webkit.spec.ts',
       'framework.mobile.webkit.spec.ts',
+      'ghosts.mobile.webkit.spec.ts',
       'minesweeper.difficulty.mobile.webkit.spec.ts',
       'minesweeper.mobile.webkit.spec.ts',
       'minesweeper.narrow.webkit.spec.ts',
@@ -412,10 +435,12 @@ describe('browser coverage documentation', () => {
         );
       }
       for (const specPath of wiringEntries) {
+        // `test(` alone would miss `test.skip(` / `test.fixme(` / `test.only(`;
+        // wiring entries must both avoid copied cases and run every shared one.
         expect(
           read(specPath),
-          `${specPath} should not duplicate shared test cases`,
-        ).not.toContain('test(');
+          `${specPath} should not duplicate or skip shared test cases`,
+        ).not.toMatch(/\btest\s*[.(]/u);
       }
     }
   });
@@ -831,9 +856,10 @@ describe('browser coverage documentation', () => {
     // settlements / deep links / 320x640 layout, the records page /
     // record-settlement cases, the achievements wall cases, the save-transfer
     // export / import cases, the PWA offline shell cases, the 2048 READY
-    // two-run byte guard and the zhen-sha settlement / first-screen /
-    // seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(79);
+    // two-run byte guard, the ghost wall / lobby ghost entry cases and the
+    // zhen-sha settlement / first-screen / seal-download cases on top of the
+    // contract / smoke cases.
+    expect(webkit).toBe(86);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
