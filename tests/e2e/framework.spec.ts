@@ -11,15 +11,33 @@ import {
 } from './fixtures';
 
 test.describe('hub and routing', () => {
-  test('renders the shared-shell landing page with a working game card', async ({ page }) => {
+  test('renders the arcade lobby landing page with a working game card', async ({ page }) => {
     await page.goto('/');
 
     await expect(page).toHaveTitle(/Playground Arcade/);
-    await expect(page.getByRole('heading', { name: /一块画布/ })).toBeVisible();
+    expect(await page.title()).not.toContain('框架');
+    await expect(page.getByRole('heading', { name: /街机厅开场/ })).toBeVisible();
     await expect(page.getByTestId('game-card-blank')).toBeVisible();
     await expect(page.getByTestId('enter-blank')).toBeVisible();
+    await expect(page.getByTestId('enter-daily')).toBeVisible();
     await expect(page.getByRole('heading', { name: '共享框架做了什么' })).toBeVisible();
     await expect(page.locator('main')).toHaveCount(1);
+
+    // The opening screen sells the six games and today's round, not the stack
+    // behind them.
+    const heroText = await page.locator('.hero').innerText();
+    for (const retired of [
+      'Vite',
+      'TypeScript',
+      'Phaser',
+      'Three.js',
+      '共享游戏底座',
+      '框架能力',
+      '框架',
+    ]) {
+      expect(heroText, `hero copy should not mention ${retired}`).not.toContain(retired);
+    }
+    expect(heroText).toContain('六款游戏');
 
     // The hero promotes zhen-sha as its only primary call to action.
     const heroCta = page.locator('.hero [data-testid="enter-zhen-sha"]');
@@ -29,6 +47,20 @@ test.describe('hub and routing', () => {
     await expect(heroPrimary).toHaveCount(1);
     await expect(heroPrimary).toHaveAttribute('data-testid', 'enter-zhen-sha');
 
+    const viewport = page.viewportSize();
+    expect(viewport, 'the chromium project should set a viewport').not.toBeNull();
+    const ctaBox = await heroCta.boundingBox();
+    expect(ctaBox, 'the hero CTA should render a box').not.toBeNull();
+    expect(ctaBox!.height).toBeGreaterThanOrEqual(44);
+    expect(ctaBox!.y).toBeGreaterThanOrEqual(0);
+    expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(viewport!.height);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+      'the 1440x1000 lobby must not scroll horizontally',
+    ).toBe(true);
+
     // The featured card replaces the zhen-sha grid card and must sit fully
     // inside the desktop project's first screen (1440x1000) exactly once.
     const featureCard = page.getByTestId('game-card-zhen-sha');
@@ -36,8 +68,6 @@ test.describe('hub and routing', () => {
     await expect(featureCard).toBeVisible();
     await expect(featureCard).toHaveClass(/game-card--feature/);
     await expect(page.locator('.hero [data-testid="game-card-zhen-sha"]')).toHaveCount(1);
-    const viewport = page.viewportSize();
-    expect(viewport, 'the chromium project should set a viewport').not.toBeNull();
     const featureBox = await featureCard.boundingBox();
     expect(featureBox, 'the featured zhen-sha card should render a box').not.toBeNull();
     expect(featureBox!.x).toBeGreaterThanOrEqual(0);
@@ -60,13 +90,23 @@ test.describe('hub and routing', () => {
     });
   });
 
-  test('scrolls to framework features without leaving the hub', async ({ page }) => {
+  test('keeps the framework section after the arcade opening without a hero jump button', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: '看看框架能力' }).click();
+    // The arcade opening no longer promotes the framework as a hero action;
+    // the retired jump button and its handler hook are gone.
+    await expect(page.getByRole('button', { name: '看看框架能力' })).toHaveCount(0);
+    await expect(page.locator('.hero [data-action="scroll-features"]')).toHaveCount(0);
 
-    await expect(page.getByRole('heading', { name: '共享框架做了什么' })).toBeInViewport();
+    // The framework section itself stays on the page and remains reachable by
+    // normal scrolling, without the hub taking a #features route.
+    const features = page.getByRole('heading', { name: '共享框架做了什么' });
+    await expect(features).toHaveCount(1);
+    await features.scrollIntoViewIfNeeded();
+    await expect(features).toBeInViewport();
     await expect(page).not.toHaveURL(/#features/);
-    await expect(page.getByTestId('game-card-blank')).toBeVisible();
+    await expect(page.locator('main')).toHaveCount(1);
   });
 
   test('can go back to the hub and re-enter the game', async ({ page }) => {

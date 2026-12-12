@@ -25,6 +25,7 @@ async function expectFullyInViewport(
   page: Page,
   target: Locator,
   label: string,
+  tolerance = 0,
 ): Promise<void> {
   const viewport = page.viewportSize();
   expect(viewport, 'viewport size should be available').not.toBeNull();
@@ -38,13 +39,17 @@ async function expectFullyInViewport(
   }
   expect(box.width, `${label} should have a non-zero width`).toBeGreaterThan(0);
   expect(box.height, `${label} should have a non-zero height`).toBeGreaterThan(0);
-  expect(box.x, `${label} should start at or after the left edge`).toBeGreaterThanOrEqual(0);
-  expect(box.y, `${label} should start at or after the top edge`).toBeGreaterThanOrEqual(0);
+  expect(box.x, `${label} should start at or after the left edge`).toBeGreaterThanOrEqual(
+    -tolerance,
+  );
+  expect(box.y, `${label} should start at or after the top edge`).toBeGreaterThanOrEqual(
+    -tolerance,
+  );
   expect(box.x + box.width, `${label} should end inside the viewport width`).toBeLessThanOrEqual(
-    viewport.width,
+    viewport.width + tolerance,
   );
   expect(box.y + box.height, `${label} should end inside the viewport height`).toBeLessThanOrEqual(
-    viewport.height,
+    viewport.height + tolerance,
   );
 }
 
@@ -170,7 +175,8 @@ export function defineFrameworkMobileCases(): void {
       // of the shared case, not a separate test, so the documented Playwright
       // manifest counts do not move when the narrow lobby assertions change.
       // The case title stays because the flake guard matches it by name. The
-      // hub under test is the production lobby built from #430.
+      // hub under test is the production lobby built from #1140, which
+      // reverses the #430 narrow ordering so the copy and CTA come first.
       await test.step('zhen-sha lobby at 320x640', async () => {
         await page.setViewportSize({ width: 320, height: 640 });
         expect(page.viewportSize()).toEqual({ width: 320, height: 640 });
@@ -180,34 +186,65 @@ export function defineFrameworkMobileCases(): void {
           'the page should start unscrolled',
         ).toBe(0);
 
+        // Issue #1140 reverses the #430 narrow order: the arcade copy and its
+        // single primary CTA come first, so the zhen-sha CTA must be fully
+        // visible on the 320x640 first screen at scrollY=0. The 435px featured
+        // card follows the copy and is checked after scrolling.
+        const cta = page.getByTestId('enter-zhen-sha');
+        await expect(cta).toHaveCount(1);
+        await expect(cta).toBeVisible();
+        await expect(cta).toHaveAttribute('href', '#/games/zhen-sha');
+        await expectFullyInViewport(page, cta, 'the zhen-sha CTA on the first screen');
+        await expectNotObstructed(cta, 'the hero CTA');
+        const ctaBox = await cta.boundingBox();
+        expect(ctaBox, 'the hero CTA should render a box').not.toBeNull();
+        expect(ctaBox!.height, 'the hero CTA touch height').toBeGreaterThanOrEqual(44);
+
+        // Pin the narrow-layout rule that gives the single primary CTA its own
+        // full-width row (`.hero-actions .button--primary { flex: 1 1 100% }`).
+        // Without it the CTA drops into the three-column row at ~91px wide and
+        // its label wraps to a ~92.64px-tall button, which still passes the
+        // first-screen, >=44px and no-overflow checks above. The width and
+        // single-line height assertions are what make that regression red.
+        expect(
+          ctaBox!.width,
+          'the primary CTA should span the hero actions row at 320px',
+        ).toBeGreaterThan(250);
+        expect(
+          ctaBox!.height,
+          'the primary CTA label should stay on one line at 320px',
+        ).toBeLessThan(60);
+
+        // The hero padding and hero-actions margin are first-screen rhythm
+        // tweaks, not acceptance requirements: whether the opening fits is
+        // already pinned by the in-viewport, touch-height and no-overflow
+        // assertions above, so no separate numeric assertion tracks them.
+
+        // Every CTA in the opening keeps the shared 44px touch target. Pin the
+        // expected five entries (primary, online room, blank, daily, records)
+        // so a vanished hero button cannot make this loop pass vacuously.
+        const heroButtons = page.locator('.hero .button');
+        await expect(heroButtons).toHaveCount(5);
+        for (let index = 0; index < (await heroButtons.count()); index += 1) {
+          const button = heroButtons.nth(index);
+          const box = await button.boundingBox();
+          expect(box, `hero CTA ${index} should render a box`).not.toBeNull();
+          expect(box!.height, `hero CTA ${index} touch height`).toBeGreaterThanOrEqual(44);
+        }
+
         const card = page.getByTestId('game-card-zhen-sha');
         await expect(card).toHaveCount(1);
         await expect(card).toHaveClass(/game-card--feature/);
         await expect(card).toBeVisible();
+        await card.scrollIntoViewIfNeeded();
+        // 1px tolerance for Chromium's sub-pixel scroll remainder.
         await expectFullyInViewport(
           page,
           card,
-          'the zhen-sha featured card on the first screen',
+          'the zhen-sha featured card after scrolling',
+          1,
         );
         await expectNotObstructed(card, 'the zhen-sha featured card');
-
-        // At the <=860px breakpoint #430 orders the featured visual above the
-        // hero copy. On the current #430 layout at 320x640 the 435px card starts
-        // at y≈115 and ends at y≈549.9, inside the 640px first screen; the hero
-        // copy then follows, so the CTA starts at y≈900.9 and sits outside the
-        // first screen at scrollY=0. Both boxes cannot share the first screen
-        // without changing that layout. Issue #252's human acceptance asks for
-        // the featured card inside the first screen and a CTA that is visible,
-        // linked and unobstructed; the scroll below proves the CTA can be
-        // scrolled fully into view and is hit-testable, not that it starts in
-        // the first screen. Moving the CTA into the first screen is a #430
-        // narrow-layout change outside this test-only task.
-        const cta = page.getByTestId('enter-zhen-sha');
-        await expect(cta).toBeVisible();
-        await expect(cta).toHaveAttribute('href', '#/games/zhen-sha');
-        await cta.scrollIntoViewIfNeeded();
-        await expect(cta).toBeInViewport({ ratio: 1 });
-        await expectNotObstructed(cta, 'the hero CTA');
 
         // Only zhen-sha is promoted: the hero carries exactly one primary button.
         const primaryButtons = page.locator('.hero .button--primary');

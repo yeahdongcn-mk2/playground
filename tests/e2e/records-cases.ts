@@ -25,8 +25,8 @@ import {
  * isolation; these cases play the whole path in a real document: seed the
  * versioned local history before the first navigation, list it newest first
  * across a reload, follow a saved card into its `#/report/<game>/<code>` deep
- * link, replay the same game, clear only the history key, and keep the page
- * inside a 320 x 640 first screen with no fetch / XMLHttpRequest traffic.
+ * link, replay the same game, clear only the history key, and keep the records
+ * page inside a 320 x 640 viewport with no fetch / XMLHttpRequest traffic.
  *
  * `records.spec.ts`, `records.mobile.spec.ts` and
  * `records.mobile.webkit.spec.ts` only wire this function in, so the three
@@ -110,7 +110,7 @@ export function defineRecordsCases(): void {
     ).toBe(0);
   });
 
-  test('keeps the hub records entry fully on the 320x640 first screen as a focusable anchor', async ({
+  test('keeps the hub records entry as a focusable anchor when scrolled into view', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
@@ -120,13 +120,18 @@ export function defineRecordsCases(): void {
     await expect(entry).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
+    // Issue #1140 puts the arcade copy and the zhen-sha CTA on the first
+    // screen; the records entry follows the featured card, so scroll it in
+    // before checking its box. It must still be a native, focusable anchor.
+    await entry.scrollIntoViewIfNeeded();
     const box = await entry.boundingBox();
     if (box === null) {
       throw new Error('the hub records entry has no bounding box');
     }
-    expect(box.y, 'records entry top edge').toBeGreaterThanOrEqual(0);
+    // 1px tolerance: Chromium can leave a sub-pixel scroll remainder.
+    expect(box.y, 'records entry top edge').toBeGreaterThanOrEqual(-1);
     expect(box.y + box.height, 'records entry bottom edge').toBeLessThanOrEqual(
-      640,
+      641,
     );
     expect(box.x, 'records entry left edge').toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, 'records entry right edge').toBeLessThanOrEqual(

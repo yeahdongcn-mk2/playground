@@ -200,17 +200,6 @@ export class App {
     });
   }
 
-  private bindHubActions(): void {
-    const scrollButton = query<HTMLButtonElement>(this.view, '[data-action="scroll-features"]');
-    const features = query<HTMLElement>(this.view, '#features');
-    scrollButton.addEventListener('click', () => {
-      features.scrollIntoView({
-        behavior: this.reduceMotion ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    });
-  }
-
   private renderSoundState(): void {
     this.soundButton.setAttribute('aria-pressed', String(this.audio.enabled));
     const label = this.audio.enabled ? '关闭音效' : '开启音效';
@@ -303,8 +292,7 @@ export class App {
         progress,
         lastGhost,
       );
-      document.title = 'Playground Arcade · 共享游戏框架与六款游戏';
-      this.bindHubActions();
+      document.title = 'Playground Arcade · 六款游戏，打开就玩';
       return;
     }
 

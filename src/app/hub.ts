@@ -120,11 +120,11 @@ export function renderHub(
     <section class="hub">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> SHARED GAME SHELL · 六款可玩游戏已上线</p>
-          <h1 id="hero-title">一块画布，<br /><span>无限种玩法。</span></h1>
+          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> ARCADE OPEN · 六款游戏 · 今天这一局</p>
+          <h1 id="hero-title">街机厅开场，<br /><span>今天这一局。</span></h1>
           <p class="lede">
-            用 Vite 8 + TypeScript 7 + Phaser 4 搭起的共享游戏底座：
-            页面壳、按需引擎、输入、资源与自适应渲染已经接通，贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》六款可玩游戏都已跑通。
+            贪食蛇、俄罗斯方块、2048、打砖块、扫雷与《镇煞》，六款游戏都已摆上机台；
+            今天这一局也排好了，推门就开打。
           </p>
           <div class="hero-actions">
             <a class="button button--primary" href="${gameHref(FEATURE_GAME_ID)}" data-testid="enter-zhen-sha">
@@ -136,16 +136,10 @@ export function renderHub(
             <a class="button button--ghost" href="${gameHref('blank')}" data-testid="enter-blank">
               进入空白画布
             </a>
-            <button class="button button--ghost" type="button" data-action="scroll-features">
-              看看框架能力
-            </button>
           </div>
-          <dl class="hero-stats">
-            <div><dt>2D 引擎</dt><dd>Phaser 4</dd></div>
-            <div><dt>外壳</dt><dd>原生 TS</dd></div>
-            <div><dt>3D</dt><dd>Three.js 预留</dd></div>
-            <div><dt>首屏</dt><dd>按需加载</dd></div>
-          </dl>
+          <p class="hero-made">
+            <a href="${GITHUB_URL}" target="_blank" rel="noreferrer">这是流水线做的 · GitHub 源码</a>
+          </p>
         </div>
         <div class="hero-visual">
           ${
@@ -356,10 +350,10 @@ function renderFeaturedCard(
  *
  * `.button` is `display: inline-flex`, so one wrapper keeps the daily and
  * records anchors side by side instead of letting them become two
- * `.hero-visual` grid rows. At 320x640 that saves a second row (a 14px gap plus
- * a 45.5px button): the featured card ends around y=550 and the pair ends
- * around y=609, inside the first screen. The wrapper adds no CSS; the shared
- * button styles still own the controls.
+ * `.hero-visual` grid rows. That saves a second row (a 14px gap plus a 45.5px
+ * button) after the featured card. At 320x640 the copy and primary CTA occupy
+ * the first screen and this row follows them below it. The wrapper adds no CSS;
+ * the shared button styles still own the controls.
  */
 function renderSecondaryEntries(games: readonly GameModule[], now: number): string {
   return `<div>${renderDailyEntry(games, now)}
@@ -398,10 +392,11 @@ function renderDailyEntry(games: readonly GameModule[], now: number): string {
  *
  * It shares the single inline row under the featured card with the daily entry
  * (see {@link renderSecondaryEntries}); the row is the same 45.5px band the
- * records link occupied alone, so the featured card and both entries still fit
- * inside a 320x640 first screen without pushing the card out. It stays a real
- * anchor, so it is keyboard focusable and can be opened in a new tab, and it
- * reuses the shared button vocabulary instead of adding a one-off control.
+ * records link occupied alone, so both entries stay at the shared touch height.
+ * At 320x640 the row follows the featured card below the first screen. It stays
+ * a real anchor, so it is keyboard focusable and can be opened in a new tab,
+ * and it reuses the shared button vocabulary instead of adding a one-off
+ * control.
  */
 function renderRecordsEntry(): string {
   return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"

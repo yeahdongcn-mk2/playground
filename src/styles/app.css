@@ -434,30 +434,24 @@ ol {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 30px 0 40px;
+  margin: 26px 0 18px;
 }
 
-.hero-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  padding-top: 22px;
-  border-top: 1px solid var(--border);
-}
-
-.hero-stats dt {
+/* 首屏角落的一行署名链接：把「这是流水线做的」留在页面上，但不与
+   六款游戏和今天这一局的主叙事抢位置。 */
+.hero-made {
   color: var(--dim);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
 }
 
-.hero-stats dd {
-  margin-top: 4px;
-  color: var(--text);
-  font-size: 0.92rem;
-  font-weight: 700;
+.hero-made a {
+  color: var(--muted);
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.hero-made a:hover {
+  color: var(--cyan-bright);
 }
 
 .hero-visual {
@@ -467,8 +461,8 @@ ol {
   place-items: center;
 }
 
-/* Lobby entry to #/records, placed under the featured card so it shares the
-   320x640 first screen with it instead of following the hero copy's CTA. */
+/* Lobby entry to #/records, placed under the featured card. At 320x640 the
+   hero copy and primary CTA take the first screen, so this row follows them. */
 .hero-records-entry {
   max-width: 100%;
 }
@@ -1475,11 +1469,7 @@ kbd {
   .hero {
     grid-template-columns: 1fr;
     min-height: 0;
-    padding: 48px 0 56px;
-  }
-
-  .hero-visual {
-    order: -1;
+    padding: 36px 0 48px;
   }
 
   .hero-copy h1 {
@@ -1490,10 +1480,6 @@ kbd {
     display: grid;
     gap: 8px;
     align-items: start;
-  }
-
-  .hero-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .game-heading {
@@ -1545,6 +1531,10 @@ kbd {
     display: none;
   }
 
+  .hero {
+    padding: 26px 0 40px;
+  }
+
   .hero-copy h1 {
     font-size: clamp(2.7rem, 14vw, 4.4rem);
   }
@@ -1553,9 +1543,10 @@ kbd {
     flex: 1;
   }
 
-  .hero-stats {
-    gap: 14px;
-    padding-top: 18px;
+  /* Keep the single primary CTA on its own full-width row so its label does
+     not wrap in a three-column flex row at 320px. */
+  .hero-actions .button--primary {
+    flex: 1 1 100%;
   }
 
   .feature-card,

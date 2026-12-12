@@ -82,7 +82,7 @@ test.describe('PWA offline entry', () => {
       })
       .toBe(true);
 
-    const hubHeading = page.getByRole('heading', { level: 1, name: /一块画布/ });
+    const hubHeading = page.getByRole('heading', { level: 1, name: /街机厅开场/ });
     await expect(hubHeading).toBeVisible();
 
     try {

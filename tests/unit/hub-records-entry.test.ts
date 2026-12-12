@@ -71,10 +71,10 @@ describe('hub records entry', () => {
 
     expect(html.match(new RegExp(ENTRY_MARKER, 'g')) ?? []).toHaveLength(1);
     expect(heroBlock(html)).toContain(block);
-    // The entry follows the featured card in the same visual column, which is
-    // ordered above the hero copy at <=860px. The real 320x640 first-screen
-    // geometry is measured in the plan evidence and will be asserted
-    // in-browser by tests/e2e/records.spec.ts.
+    // The entry follows the featured card in the same visual column. At
+    // <=860px the hero copy and primary CTA come first, so this row sits below
+    // the 320x640 first screen; tests/e2e/records-cases.ts and
+    // framework-mobile-cases.ts assert the real geometry in the browser.
     const visual = heroVisualBlock(html);
     expect(visual).toContain('data-testid="game-card-zhen-sha"');
     expect(visual.indexOf('data-testid="game-card-zhen-sha"')).toBeLessThan(

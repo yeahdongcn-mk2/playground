@@ -144,7 +144,7 @@ describe('hub daily entry', () => {
     expect(APP_CSS).toMatch(/\.button\s*\{[^}]*min-height:\s*44px/);
   });
 
-  it('puts the daily and records entries in one hero row above the narrow-screen copy', () => {
+  it('keeps the daily and records entries in one hero row below the featured card', () => {
     document.body.innerHTML = renderHub(games, NO_HISTORY, DEC_8);
     const hero = document.querySelector<HTMLElement>('.hero');
     const visual = document.querySelector<HTMLElement>('.hero-visual');
@@ -160,11 +160,10 @@ describe('hub daily entry', () => {
 
     // Both entries share one inline row: a single `.hero-visual` grid child
     // directly after the featured card. That keeps the pair in the 45.5px band
-    // the records link used alone, so no extra row can push either entry past
-    // the 320x640 first screen. jsdom has no layout engine, so the real
-    // 320x640 geometry is checked in the browser; this test pins the structure
-    // and the width contract (inline-flex buttons, max-width: 100%) that make
-    // the pair fit.
+    // the records link used alone instead of adding a second row. jsdom has no
+    // layout engine, so the real 320x640 geometry is checked in the browser;
+    // this test pins the structure and the width contract (inline-flex
+    // buttons, max-width: 100%) that make the pair fit.
     const row = daily?.parentElement;
     expect(row).not.toBeNull();
     expect(row).toBe(records?.parentElement);
@@ -176,11 +175,12 @@ describe('hub daily entry', () => {
     );
     expect(visualChildren[1]).toBe(row);
 
-    // At the <=860px breakpoint the visual column (and therefore this row) is
-    // ordered above the hero copy, so the first screen starts with the card and
-    // the two entries rather than the below-the-fold hero CTA.
-    expect(APP_CSS).toMatch(
-      /@media \(max-width: 860px\)\s*\{[\s\S]*?\.hero-visual\s*\{\s*order:\s*-1;/,
+    // At the <=860px breakpoint the arcade copy and its single primary CTA come
+    // first because the copy is first in the DOM; the visual column (featured
+    // card plus this row) follows. No `order` override may put the 435px card
+    // above the copy and hide the CTA below the 320x640 fold again.
+    expect(APP_CSS).not.toMatch(
+      /\.hero-(?:copy|visual)\s*\{[^}]*order:\s*-?\d/,
     );
     expect(APP_CSS).toMatch(/html\s*\{[^}]*min-width:\s*320px/);
   });

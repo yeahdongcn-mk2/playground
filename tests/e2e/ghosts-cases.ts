@@ -308,7 +308,7 @@ async function openHub(page: Page): Promise<void> {
   await expect(page.locator('#app')).toHaveAttribute('data-route', 'home');
   await expect(page.getByTestId('enter-zhen-sha')).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 1, name: /一块画布/ }),
+    page.getByRole('heading', { level: 1, name: /街机厅开场/ }),
   ).toBeVisible();
 }
 
