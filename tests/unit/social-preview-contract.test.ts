@@ -193,6 +193,15 @@ describe('resolveSocialPreviewUrl', () => {
     expect(() => resolveSocialPreviewUrl(siteUrl), label).toThrow(PagesDeployError);
   });
 
+  it('rejects a control character embedded in the URL', () => {
+    // A leading NUL is already rejected by the absolute-URL prefix check, so
+    // the control-character guard is only exercised by a character inside the
+    // value: WHATWG parsing would otherwise percent-encode it silently.
+    expect(() => resolveSocialPreviewUrl('https://example.com/play\u0001ground/')).toThrow(
+      /control characters/,
+    );
+  });
+
   it('rejects a non-string site URL', () => {
     expect(() => resolveSocialPreviewUrl(null as unknown as string)).toThrow(
       PagesDeployError,
@@ -240,6 +249,14 @@ describe('checkSocialPreviewHtml', () => {
     expect(checkSocialPreviewHtml(html)).toEqual([]);
   });
 
+  it('keeps a quoted ">" inside a meta content value', () => {
+    // Truncating the tag pattern at the first `>` would drop the `content`
+    // attribute and report an empty value instead of `A > B`.
+    const failures = checkSocialPreviewHtml(htmlWith({ ogImage: 'A > B' }));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('got "A > B"');
+  });
+
   it('reads the first of two duplicate attributes like an HTML parser', () => {
     const html = htmlWith().replace(
       `<meta property="og:image" content="${IMAGE}" />`,
@@ -266,6 +283,32 @@ describe('checkSocialPreviewHtml', () => {
     expect(checkSocialPreviewHtml(omitted.replace('<body>', '</head ><body>'))).toEqual(
       [],
     );
+  });
+
+  it('does not count body-level meta tags when </head> is omitted', () => {
+    const html = `<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+  <body>
+    <meta property="og:image" content="${IMAGE}">
+    <meta property="og:url" content="${SITE}">
+    <meta name="twitter:image" content="${IMAGE}">
+    <meta name="twitter:card" content="summary_large_image">
+  </body>
+</html>
+`;
+    const failures = checkSocialPreviewHtml(html);
+    expect(failures).toHaveLength(4);
+    const message = failures.join('\n');
+    for (const tag of [
+      '<meta property="og:image">',
+      '<meta name="twitter:image">',
+      '<meta property="og:url">',
+      '<meta name="twitter:card">',
+    ]) {
+      expect(message).toContain(`missing ${tag}`);
+    }
   });
 
   it('reports every missing required tag', () => {
@@ -342,6 +385,10 @@ describe('checkSocialPreviewHtml', () => {
     } else {
       expect(message, label).toContain(image);
     }
+  });
+
+  it('trims leading and trailing whitespace in meta content values', () => {
+    expect(checkSocialPreviewHtml(htmlWith({ ogImage: ` ${IMAGE} ` }))).toEqual([]);
   });
 
   it('rejects a twitter:image that disagrees with og:image', () => {
@@ -478,6 +525,16 @@ describe('readPngDimensions', () => {
     bytes.write('IDAT', 12, 'ascii');
     expect(() => readPngDimensions(bytes)).toThrow(/IHDR/);
   });
+
+  it.each([0, 12, 14, 999])(
+    'rejects an IHDR chunk that declares a %i-byte length',
+    (chunkLength) => {
+      const bytes = pngBytes(1200, 630);
+      bytes.writeUInt32BE(chunkLength, 8);
+      expect(() => readPngDimensions(bytes)).toThrow(PagesDeployError);
+      expect(() => readPngDimensions(bytes)).toThrow(/13-byte IHDR/);
+    },
+  );
 
   it('rejects a non-byte value', () => {
     expect(() => readPngDimensions(null as unknown as Uint8Array)).toThrow(
