@@ -72,9 +72,9 @@ const AFTER_COMMIT = 'c6d7f7b866e21728b248e671409e81269d4b9079';
 const AFTER_SHORT = 'c6d7f7b8';
 const BEFORE_FILE_COUNT = 143;
 const AFTER_FILE_COUNT = 145;
-const CAPTURE_COMMAND =
-  'npm run screenshots:container -- evidence/plan-1102/capture.mjs';
 const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
+const CAPTURE_COMMAND =
+  `npm run screenshots:container -- evidence/plan-1102/capture.mjs ${AFTER_COMMIT_FLAG}`;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 const BASE_AT = Date.UTC(2026, 11, 10, 12, 0, 0);
 const DAY = 86_400_000;
