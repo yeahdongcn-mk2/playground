@@ -30,7 +30,7 @@ interface ToolingCommand {
 const TOOLING_COMMANDS: readonly ToolingCommand[] = [
   {
     name: 'ci:container',
-    purpose: ['typecheck', 'lint', 'test:unit', 'build', 'e2e', 'uid/gid'],
+    purpose: ['typecheck', 'lint', 'test:unit', 'build', 'check:pages-build', 'e2e', 'uid/gid'],
   },
   {
     name: 'deps:worktree',
@@ -110,6 +110,40 @@ function lineWithCommand(text: string, command: string): string {
   return line;
 }
 
+/** Gates the local `ci:container` entrypoint must run after `build`. */
+const LOCAL_CI_BUILD_GATES = [
+  'check:pages-build',
+  'check:pwa',
+  'check:budget',
+  'check:budget-docs',
+  'check:score-baseline',
+] as const;
+
+/** The arrow-separated step list on a document's `ci:container` line. */
+function localCiSequence(text: string, docName: string): string[] {
+  const line = lineWithCommand(text, 'ci:container').replaceAll('`', '');
+  const match = /再(?:跑)?\s*([a-z][a-z0-9:.-]*(?:\s*→\s*[a-z][a-z0-9:.-]*)+)/.exec(line);
+  const body = match?.[1];
+  if (body === undefined) {
+    throw new Error(`${docName} ci:container line should list its steps in arrow order`);
+  }
+  return body.split('→').map((step) => step.trim());
+}
+
+/** The arrow-separated step list describing the remote `verify` job. */
+function remoteCiSequence(frameworkText: string): string[] {
+  const match =
+    /CI（`\.github\/workflows\/ci\.yml`）按 (.+?)的顺序执行/.exec(frameworkText);
+  const body = match?.[1];
+  if (body === undefined) {
+    throw new Error('docs/framework.md should describe the remote CI order');
+  }
+  return body
+    .replaceAll('`', '')
+    .split('→')
+    .map((step) => step.trim());
+}
+
 function expectRootCauseAndBoundary(docName: string, scope: string): void {
   for (const term of ROOT_CAUSE_TERMS) {
     expect(scope, `${docName} should explain the root cause with "${term}"`).toContain(term);
@@ -162,6 +196,48 @@ describe('agent tooling documentation', () => {
         );
       }
     }
+  });
+
+  it('runs the Pages build check after build in both local ci:container descriptions', () => {
+    for (const [docName, scope] of [
+      ['README.md', commandSection],
+      ['docs/framework.md', frameworkSection],
+    ] as const) {
+      const steps = localCiSequence(scope, docName);
+      const build = steps.indexOf('build');
+      const pagesBuild = steps.indexOf('check:pages-build');
+      const pwa = steps.indexOf('check:pwa');
+      expect(build, `${docName} should run the build before any dist/ gate`).toBeGreaterThanOrEqual(
+        0,
+      );
+      expect(
+        pagesBuild,
+        `${docName} should run check:pages-build right after build`,
+      ).toBe(build + 1);
+      expect(
+        pwa,
+        `${docName} should run check:pwa after check:pages-build`,
+      ).toBe(pagesBuild + 1);
+    }
+  });
+
+  it('keeps the README "后 N 项" gate count in sync with the dist/ gates', () => {
+    const steps = localCiSequence(commandSection, 'README.md');
+    const build = steps.indexOf('build');
+    expect(steps.slice(build + 1)).toEqual([...LOCAL_CI_BUILD_GATES]);
+    expect(lineWithCommand(commandSection, 'ci:container')).toContain('后五项');
+  });
+
+  it('keeps the docs/framework.md remote CI order aligned with .github/workflows/ci.yml', () => {
+    const steps = remoteCiSequence(frameworkSection);
+    const build = steps.indexOf('build');
+    const pagesBuild = steps.indexOf('Pages build check');
+    const pwa = steps.indexOf('check:pwa');
+    expect(build, 'remote CI order should include build').toBeGreaterThanOrEqual(0);
+    expect(pagesBuild, 'remote CI order should include the Pages build check').toBe(build + 1);
+    expect(pwa, 'remote CI order should keep check:pwa after the Pages build check').toBe(
+      pagesBuild + 1,
+    );
   });
 
   it('explains the root cause and boundary in the README tooling note', () => {
