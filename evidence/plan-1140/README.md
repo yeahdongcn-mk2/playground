@@ -100,3 +100,57 @@ npm run screenshots:container -- evidence/plan-1140/capture.mjs \
   密度差异；首屏是否可见由 CSS 视口与 DOM 尺寸断言决定。
 - 本证据不替代单测 / e2e：`npm run ci:container -- --e2e` 的 370 个用例覆盖
   落地页、移动端、PWA 与各游戏回归。
+
+## 整单验收（2026-12-13，main `977777c2`）
+
+- 验收日期：2026-12-13（Asia/Shanghai，对应 UTC 2026-12-12）
+- 被测提交：`977777c26c31bcb76b10c51e399ff5fab42a66f4`（`977777c2`，PR #1151
+  合入后的 `origin/main`）
+- 范围：只按 Issue #1140「验收标准（机器可验）」复跑五项检查，不重写首屏、
+  不重拍截图、不改产品代码；本单没有新的 UI 变更，因此不新增 Before / After。
+- 环境：固定 Playwright 容器
+  `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
+  （`linux/amd64`，以宿主 uid/gid 运行），入口为 `npm run ci:container`。
+
+### 实际跑过的命令与结果
+
+| 命令 | 运行位置 | 结果 |
+| --- | --- | --- |
+| `npx vitest run src/app/app.test.ts` | 宿主 | 退出 0：`98 passed` |
+| `npm run ci:container -- --e2e` | 容器 | 退出 0：typecheck、lint、test:unit、build、check:pages-build、check:pwa、check:budget、check:budget-docs、check:score-baseline 全部通过；Playwright 三个 project 共 `370 passed`，没有 failed / skipped（见下表） |
+| `npm run verify:doc-counts` | 宿主 | 通过：`README.md` / `docs/framework.md` / `docs/snake-design.md` 的单测计数均为 `numTotalTests=5677`，与 Vitest 一致 |
+| `npm run check:budget` | 宿主 | 通过：全部 JS chunk `442.15 KB gzip`（2D 预算 480 KB），《镇煞》视图 `13.77 KB gzip`（预算 35 KB） |
+| `node scripts/check-screenshot-doc-dims.mjs` | 宿主 | 通过：检查了 31 个文件 / 31 行 README（整页 16 行 / 视口 15 行，sha256 17 个文件），尺寸与 sha256 全部一致 |
+| `node scripts/verify-screenshot-sha256.mjs` | 宿主 | 通过：16 条 sha256 条目、3 个清单全部一致 |
+
+`npm run ci:container -- --e2e` 的 `test:unit` 实测为：282 个测试文件、5675
+passed、2 skipped，`numTotalTests=5677`。本单新增
+`tests/unit/evidence-plan-1140.test.ts` 的 6 个守卫用例；该分支上
+`numTotalTests` 为 5683，单测计数文件由 CI 生成，PR 不提交计数碎片。
+
+### e2e 三个 project 的实测计数
+
+| Project | 设备 | 实测 | 结果 |
+| --- | --- | --- | --- |
+| `chromium` | 桌面 Chromium | 190 passed | 通过 |
+| `mobile` | Pixel 7 | 94 passed | 通过 |
+| `mobile-webkit` | WebKit | 86 passed | 通过 |
+
+三个 project 合计 `370 passed`，`0 failed`、`0 skipped`。
+
+### 五项验收结论
+
+1. `app.test.ts` 与 hub 级断言通过：`npx vitest run src/app/app.test.ts` 退出 0
+   （98 passed），`data-testid="enter-zhen-sha"` 仍是唯一 `.button--primary`
+   且 href 为 `#/games/zhen-sha`，`enter-daily` 存在；hero 文本不含 Vite /
+   TypeScript / Phaser / Three.js / 共享游戏底座 / 框架能力。
+2. e2e 通过：`npm run ci:container -- --e2e` 退出 0，桌面 Chromium、Pixel 7、
+   mobile-webkit 三个 project 全绿；1440×1000 与 320×640 首屏主 CTA 可见，
+   320×640 无横向滚动，CTA 触控高度 ≥44px。
+3. `document.title` 为 `Playground Arcade · 六款游戏，打开就玩`，不含「框架」，
+   `page.toHaveTitle(/Playground Arcade/)` 仍通过；After 捕获同样记录了该标题。
+4. `npm run typecheck`、`npm run lint`、`npm run verify:doc-counts`、
+   `npm run check:budget` 全部通过，客户端 JS 仍在 2D 下载预算内（见上）。
+5. Before / After 证据齐备且与 main 一致：4 张 PNG 的尺寸、sha256 与本 README、
+   `capture-report.json` 一致；Before `e22d5879` / After `729331be` 同场景、同
+   视口、同主题，本单未改 UI，不需要新的对比图。
