@@ -1,0 +1,534 @@
+{
+  "script": "evidence/plan-1141-about/capture.mjs",
+  "issue": 1141,
+  "scene": "#/about (direct hash entry)",
+  "beforeCommit": "95110869ddb63266dfbc99bae658b16263716492",
+  "afterCommit": "629239ab4062fc5520e90ea5c5190c605e0d5e9f",
+  "beforeProductTreeSha256": "329f335ac8f48a80444d13d844b1e0b5a68fec2ac2c904b2836f818d269bd651",
+  "afterProductTreeSha256": "fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395",
+  "beforeProductFileCount": 146,
+  "afterProductFileCount": 147,
+  "fixedClock": "2026-12-12T12:00:00Z",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "captureTarget": "desktop",
+  "deviceScaleFactor": 1,
+  "previewPorts": {
+    "before": 4372,
+    "after": 4373
+  },
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "image": {
+      "repository": "mcr.microsoft.com/playwright",
+      "tag": "v1.64.1-noble",
+      "digest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+    },
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "fonts": [
+      {
+        "name": "fonts-freefont-ttf",
+        "version": "20211204+svn4273-2"
+      },
+      {
+        "name": "fonts-ipafont-gothic",
+        "version": "00303-21ubuntu1"
+      },
+      {
+        "name": "fonts-liberation",
+        "version": "1:2.1.5-3"
+      },
+      {
+        "name": "fonts-noto-color-emoji",
+        "version": "2.047-0ubuntu0.24.04.1"
+      },
+      {
+        "name": "fonts-tlwg-loma-otf",
+        "version": "1:0.7.3-1"
+      },
+      {
+        "name": "fonts-unifont",
+        "version": "1:15.1.01-1build1"
+      },
+      {
+        "name": "fonts-wqy-zenhei",
+        "version": "0.9.45-8"
+      }
+    ],
+    "env": {
+      "EGL_PLATFORM": "surfaceless",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    }
+  },
+  "navigation": [
+    {
+      "viewport": "1440x1000",
+      "entry": {
+        "href": "#/about",
+        "height": 45.546875
+      },
+      "aboutHome": {
+        "href": "#/",
+        "height": 45.546875
+      },
+      "returnedToLobby": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "network": {
+        "fetch": 0,
+        "xhr": 0,
+        "websocket": 0
+      }
+    },
+    {
+      "viewport": "320x640",
+      "entry": {
+        "href": "#/about",
+        "height": 45.546875
+      },
+      "aboutHome": {
+        "href": "#/",
+        "height": 45.546875
+      },
+      "returnedToLobby": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "network": {
+        "fetch": 0,
+        "xhr": 0,
+        "websocket": 0
+      }
+    }
+  ],
+  "captures": [
+    {
+      "file": "evidence/plan-1141-about/before-about-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "sha256": "e652f2a14f17f102b3ccb82dabf318749b901c71f1157b9c386563d20ceb9605",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": "page top",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "about page rendered",
+          "value": true
+        },
+        {
+          "name": "document title",
+          "value": "这个街机厅是怎么造的 · Playground Arcade"
+        },
+        {
+          "name": "empty about skeleton",
+          "value": "children=0, h1=0"
+        },
+        {
+          "name": "three content blocks absent",
+          "value": "features, quickStart, next"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "state": {
+        "hash": "#/about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "aboutPagePresent": true,
+        "aboutPageChildCount": 0,
+        "h1Count": 0,
+        "h1Text": "",
+        "blocks": {
+          "features": {
+            "present": false,
+            "heading": "",
+            "cards": 0
+          },
+          "quickStart": {
+            "present": false,
+            "heading": "",
+            "steps": 0,
+            "codeCard": false,
+            "guideHref": null
+          },
+          "next": {
+            "present": false,
+            "heading": "",
+            "placeholder": false,
+            "placeholderText": ""
+          }
+        },
+        "aboutHome": null,
+        "guideHref": null,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1141-about/before-about-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "sha256": "2dc923f9894a87af334b37259e0911fb1fdce2302ac4bf8548a2b211a5bd12ba",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "scrollAnchor": "page top",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "about page rendered",
+          "value": true
+        },
+        {
+          "name": "document title",
+          "value": "这个街机厅是怎么造的 · Playground Arcade"
+        },
+        {
+          "name": "empty about skeleton",
+          "value": "children=0, h1=0"
+        },
+        {
+          "name": "three content blocks absent",
+          "value": "features, quickStart, next"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "state": {
+        "hash": "#/about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "aboutPagePresent": true,
+        "aboutPageChildCount": 0,
+        "h1Count": 0,
+        "h1Text": "",
+        "blocks": {
+          "features": {
+            "present": false,
+            "heading": "",
+            "cards": 0
+          },
+          "quickStart": {
+            "present": false,
+            "heading": "",
+            "steps": 0,
+            "codeCard": false,
+            "guideHref": null
+          },
+          "next": {
+            "present": false,
+            "heading": "",
+            "placeholder": false,
+            "placeholderText": ""
+          }
+        },
+        "aboutHome": null,
+        "guideHref": null,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1141-about/after-about-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "sha256": "d18283b8e19cadd28b9b944746c625afa80feda669387fc590d98185aeb84851",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": "page top",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "about page rendered",
+          "value": true
+        },
+        {
+          "name": "document title",
+          "value": "这个街机厅是怎么造的 · Playground Arcade"
+        },
+        {
+          "name": "three content blocks",
+          "value": "共享框架做了什么 (6 cards), 三步跑起来 (3 steps), 下一款 你的游戏 (placeholder)"
+        },
+        {
+          "name": "about-home href",
+          "value": "#/"
+        },
+        {
+          "name": "about-home touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "state": {
+        "hash": "#/about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "aboutPagePresent": true,
+        "aboutPageChildCount": 5,
+        "h1Count": 1,
+        "h1Text": "这个街机厅是怎么造的",
+        "blocks": {
+          "features": {
+            "present": true,
+            "heading": "共享框架做了什么",
+            "cards": 6
+          },
+          "quickStart": {
+            "present": true,
+            "heading": "三步跑起来",
+            "steps": 3,
+            "codeCard": true,
+            "guideHref": "https://github.com/yeahdongcn-mk2/playground/blob/main/docs/framework.md"
+          },
+          "next": {
+            "present": true,
+            "heading": "下一款 你的游戏",
+            "placeholder": true,
+            "placeholderText": "+\n          \n          \n            下一款\n            你的游戏 Your Game\n            实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。\n            等待接入"
+          }
+        },
+        "aboutHome": {
+          "href": "#/",
+          "text": "返回大厅",
+          "rect": {
+            "x": 160,
+            "y": 2192.734375,
+            "width": 96.875,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "guideHref": "https://github.com/yeahdongcn-mk2/playground/blob/main/docs/framework.md",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1141-about/after-about-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "sha256": "e97e88505ca5ea41fee2d4dd740d59571c89c048ed88975ab6cebc9a1b0a4b47",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "scrollAnchor": "page top",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "about page rendered",
+          "value": true
+        },
+        {
+          "name": "document title",
+          "value": "这个街机厅是怎么造的 · Playground Arcade"
+        },
+        {
+          "name": "three content blocks",
+          "value": "共享框架做了什么 (6 cards), 三步跑起来 (3 steps), 下一款 你的游戏 (placeholder)"
+        },
+        {
+          "name": "about-home href",
+          "value": "#/"
+        },
+        {
+          "name": "about-home touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "state": {
+        "hash": "#/about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "aboutPagePresent": true,
+        "aboutPageChildCount": 5,
+        "h1Count": 1,
+        "h1Text": "这个街机厅是怎么造的",
+        "blocks": {
+          "features": {
+            "present": true,
+            "heading": "共享框架做了什么",
+            "cards": 6
+          },
+          "quickStart": {
+            "present": true,
+            "heading": "三步跑起来",
+            "steps": 3,
+            "codeCard": true,
+            "guideHref": "https://github.com/yeahdongcn-mk2/playground/blob/main/docs/framework.md"
+          },
+          "next": {
+            "present": true,
+            "heading": "下一款 你的游戏",
+            "placeholder": true,
+            "placeholderText": "+\n          \n          \n            下一款\n            你的游戏 Your Game\n            实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。\n            等待接入"
+          }
+        },
+        "aboutHome": {
+          "href": "#/",
+          "text": "返回大厅",
+          "rect": {
+            "x": 12,
+            "y": 3058.015625,
+            "width": 296,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "guideHref": "https://github.com/yeahdongcn-mk2/playground/blob/main/docs/framework.md",
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    }
+  ]
+}
