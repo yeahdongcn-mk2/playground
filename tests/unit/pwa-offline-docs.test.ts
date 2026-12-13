@@ -28,6 +28,11 @@ const FRAMEWORK_HEADING = '### 12.1 浏览器覆盖与真实 iOS 限制';
 const FRAMEWORK_SECTION_ONE = '## 1. 目标与边界';
 const CLAUSE_INTRO = '**PWA 离线语义**';
 
+/** The game title must match `src/games/snake/index.ts` everywhere. */
+const CANONICAL_GAME_NAME = '贪食蛇';
+/** The old spelling the PWA block must no longer use. */
+const STALE_GAME_NAME = '贪吃蛇';
+
 /** The three Playwright entries and the shared module the docs must name. */
 const ENTRY_PATHS = [
   'tests/e2e/pwa-offline.spec.ts',
@@ -45,7 +50,7 @@ const SHARED_MODULE = 'tests/e2e/pwa-offline-cases.ts';
 const CLAUSE_TERMS: readonly (readonly string[])[] = [
   ['首次在线访问', 'Service Worker', '控制', '缓存', '首次就断网', '不可用'],
   [
-    '贪吃蛇',
+    CANONICAL_GAME_NAME,
     '俄罗斯方块',
     '2048',
     '打砖块',
@@ -202,6 +207,12 @@ function collectProblems(readme: string, framework: string): string[] {
       }
     }
 
+    if (section.includes(STALE_GAME_NAME)) {
+      problems.push(
+        `${document.name} 的 PWA 离线语义段落仍使用旧写法「${STALE_GAME_NAME}」，应统一为「${CANONICAL_GAME_NAME}」`,
+      );
+    }
+
     for (const entry of ENTRY_PATHS) {
       if (!section.includes(entry)) {
         problems.push(`${document.name} 的 PWA 离线语义缺少入口：${entry}`);
@@ -277,7 +288,7 @@ describe('PWA 离线语义文档守卫', () => {
     expect(sectionOne).not.toMatch(STALE_BOUNDARY);
   });
 
-  it('删除任一条语义或任一入口后守卫都会失败', () => {
+  it('删除任一条语义、删除任一入口或改回旧写法后守卫都会失败', () => {
     for (const [name, document, heading] of [
       ['README.md', README, README_HEADING],
       ['docs/framework.md', FRAMEWORK, FRAMEWORK_HEADING],
@@ -316,6 +327,22 @@ describe('PWA 离线语义文档守卫', () => {
           expect.arrayContaining([expect.stringContaining(`缺少入口：${entry}`)]),
         );
       }
+
+      const reverted = document
+        .split(CANONICAL_GAME_NAME)
+        .join(STALE_GAME_NAME);
+      const revertedProblems =
+        name === 'README.md'
+          ? collectProblems(reverted, FRAMEWORK)
+          : collectProblems(README, reverted);
+      expect(
+        revertedProblems,
+        `${name} 把「${CANONICAL_GAME_NAME}」改回旧写法「${STALE_GAME_NAME}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`仍使用旧写法「${STALE_GAME_NAME}」`),
+        ]),
+      );
     }
   });
 
