@@ -1005,7 +1005,7 @@ describe('App achievements route', () => {
 });
 
 describe('App about route', () => {
-  it('lazily dispatches #/about through the loading state into the placeholder page', async () => {
+  it('lazily dispatches #/about through the loading state into the rendered page', async () => {
     let release!: () => void;
     aboutModuleGate.resolved = 0;
     aboutModuleGate.pending = new Promise<void>((resolve) => {
