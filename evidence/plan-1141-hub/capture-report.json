@@ -1,0 +1,430 @@
+{
+  "script": "evidence/plan-1141-hub/capture.mjs",
+  "issue": 1141,
+  "scene": "#/ (lobby tail)",
+  "beforeCommit": "7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf",
+  "afterCommit": "9a95ce701b4464e49541040f03e4738663ee1f5f",
+  "beforeProductTreeSha256": "3883ec966166186a1a923e9a817af5b6b2130a661fc3bee3a31ecd7ff73db62a",
+  "afterProductTreeSha256": "fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395",
+  "fixedClock": "2026-12-12T12:00:00Z",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "image": {
+      "repository": "mcr.microsoft.com/playwright",
+      "tag": "v1.64.1-noble",
+      "digest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+    },
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "fonts": [
+      {
+        "name": "fonts-freefont-ttf",
+        "version": "20211204+svn4273-2"
+      },
+      {
+        "name": "fonts-ipafont-gothic",
+        "version": "00303-21ubuntu1"
+      },
+      {
+        "name": "fonts-liberation",
+        "version": "1:2.1.5-3"
+      },
+      {
+        "name": "fonts-noto-color-emoji",
+        "version": "2.047-0ubuntu0.24.04.1"
+      },
+      {
+        "name": "fonts-tlwg-loma-otf",
+        "version": "1:0.7.3-1"
+      },
+      {
+        "name": "fonts-unifont",
+        "version": "1:15.1.01-1build1"
+      },
+      {
+        "name": "fonts-wqy-zenhei",
+        "version": "0.9.45-8"
+      }
+    ],
+    "env": {
+      "EGL_PLATFORM": "surfaceless",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    }
+  },
+  "scrollAnchors": {
+    "before": "#features-title",
+    "after": "[data-testid=\"enter-about\"]"
+  },
+  "aboutNavigation": [
+    {
+      "viewport": "1440x1000",
+      "aboutUrl": "#/about",
+      "returnedToLobby": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": "320x640",
+      "aboutUrl": "#/about",
+      "returnedToLobby": true,
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "file": "evidence/plan-1141-hub/before-tail-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "sha256": "7849697a9d2b89b2215083ac042d4af04139847b6704c577261fb2f3af63984f",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "tail scrolled into view",
+          "value": 1759
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "pipeline credit line",
+          "value": "这是流水线做的 · GitHub 源码"
+        },
+        {
+          "name": "framework heading",
+          "value": "共享框架做了什么"
+        },
+        {
+          "name": "quick-start heading",
+          "value": "三步跑起来"
+        },
+        {
+          "name": "retired sections present",
+          "value": "#features, #start, .game-card--placeholder"
+        },
+        {
+          "name": "framework heading in viewport",
+          "value": "{\"x\":24,\"y\":478.34375,\"width\":322.78125,\"height\":43.671875}"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "pipelineCredit": "这是流水线做的 · GitHub 源码",
+        "featuresHeading": "共享框架做了什么",
+        "startHeading": "三步跑起来",
+        "aboutEntry": null,
+        "aboutEntryHref": null,
+        "aboutEntryText": "",
+        "retired": [
+          {
+            "selector": "#features",
+            "present": true
+          },
+          {
+            "selector": "#start",
+            "present": true
+          },
+          {
+            "selector": ".game-card--placeholder",
+            "present": true
+          }
+        ],
+        "scrollY": 1759,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      }
+    },
+    {
+      "file": "evidence/plan-1141-hub/before-tail-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "sha256": "14bac755fbccc3bfc5bfb8aa0acc56db611d8d5901d689548abb03732bb12b24",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "tail scrolled into view",
+          "value": 4582
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "pipeline credit line",
+          "value": "这是流水线做的 · GitHub 源码"
+        },
+        {
+          "name": "framework heading",
+          "value": "共享框架做了什么"
+        },
+        {
+          "name": "quick-start heading",
+          "value": "三步跑起来"
+        },
+        {
+          "name": "retired sections present",
+          "value": "#features, #start, .game-card--placeholder"
+        },
+        {
+          "name": "framework heading in viewport",
+          "value": "{\"x\":12,\"y\":305.109375,\"width\":296,\"height\":30.234375}"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "pipelineCredit": "这是流水线做的 · GitHub 源码",
+        "featuresHeading": "共享框架做了什么",
+        "startHeading": "三步跑起来",
+        "aboutEntry": null,
+        "aboutEntryHref": null,
+        "aboutEntryText": "",
+        "retired": [
+          {
+            "selector": "#features",
+            "present": true
+          },
+          {
+            "selector": "#start",
+            "present": true
+          },
+          {
+            "selector": ".game-card--placeholder",
+            "present": true
+          }
+        ],
+        "scrollY": 4582,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      }
+    },
+    {
+      "file": "evidence/plan-1141-hub/after-tail-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "sha256": "c26944bbc0e8dd1fc242a62da12c897ca867f4f31b46362ee41fa793eabd9570",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "tail scrolled into view",
+          "value": 1347
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "pipeline credit line",
+          "value": "这是流水线做的 · GitHub 源码"
+        },
+        {
+          "name": "retired sections absent",
+          "value": "#features, #start, .game-card--placeholder"
+        },
+        {
+          "name": "about entry href",
+          "value": "#/about"
+        },
+        {
+          "name": "about entry text",
+          "value": "这个街机厅是怎么造的 →"
+        },
+        {
+          "name": "about entry rect",
+          "value": "{\"x\":24,\"y\":716.921875,\"width\":207.90625,\"height\":45.546875}"
+        },
+        {
+          "name": "about entry height",
+          "value": 45.546875
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "pipelineCredit": "这是流水线做的 · GitHub 源码",
+        "featuresHeading": null,
+        "startHeading": null,
+        "aboutEntry": {
+          "x": 24,
+          "y": 716.921875,
+          "width": 207.90625,
+          "height": 45.546875
+        },
+        "aboutEntryHref": "#/about",
+        "aboutEntryText": "这个街机厅是怎么造的 →",
+        "retired": [
+          {
+            "selector": "#features",
+            "present": false
+          },
+          {
+            "selector": "#start",
+            "present": false
+          },
+          {
+            "selector": ".game-card--placeholder",
+            "present": false
+          }
+        ],
+        "scrollY": 1347,
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      }
+    },
+    {
+      "file": "evidence/plan-1141-hub/after-tail-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "sha256": "c30138d4ef2895e6ace0105d2c73a9cb7bfc0604ece6d12a258b2dffa92ccf59",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "assertions": [
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "tail scrolled into view",
+          "value": 4025
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "pipeline credit line",
+          "value": "这是流水线做的 · GitHub 源码"
+        },
+        {
+          "name": "retired sections absent",
+          "value": "#features, #start, .game-card--placeholder"
+        },
+        {
+          "name": "about entry href",
+          "value": "#/about"
+        },
+        {
+          "name": "about entry text",
+          "value": "这个街机厅是怎么造的 →"
+        },
+        {
+          "name": "about entry rect",
+          "value": "{\"x\":12,\"y\":359.265625,\"width\":207.90625,\"height\":45.546875}"
+        },
+        {
+          "name": "about entry height",
+          "value": 45.546875
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        }
+      ],
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "pipelineCredit": "这是流水线做的 · GitHub 源码",
+        "featuresHeading": null,
+        "startHeading": null,
+        "aboutEntry": {
+          "x": 12,
+          "y": 359.265625,
+          "width": 207.90625,
+          "height": 45.546875
+        },
+        "aboutEntryHref": "#/about",
+        "aboutEntryText": "这个街机厅是怎么造的 →",
+        "retired": [
+          {
+            "selector": "#features",
+            "present": false
+          },
+          {
+            "selector": "#start",
+            "present": false
+          },
+          {
+            "selector": ".game-card--placeholder",
+            "present": false
+          }
+        ],
+        "scrollY": 4025,
+        "scrollWidth": 320,
+        "clientWidth": 320
+      }
+    }
+  ]
+}
