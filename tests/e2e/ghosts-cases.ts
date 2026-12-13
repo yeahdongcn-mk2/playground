@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   GHOST_RUN_VERSION,
   validateGhostRun,
@@ -28,10 +28,14 @@ import { expect, test } from './fixtures';
  * no console error.
  *
  * The lobby entry cases live in `defineHubGhostEntryCases()`: an empty ledger
- * renders no `hub-ghost`, a seeded ledger shows only the newest result /
- * duration and opens that run's `?ghost=` replay by both click and Enter, and
- * the 320 x 640 lobby has no horizontal scroll with a 44px replay target.
- * Those cases install the same network probe and console listener, so the
+ * renders no `hub-ghost` but still renders the unconditional `enter-ghosts`
+ * anchor, a seeded ledger shows only the newest result / duration and opens
+ * that run's `?ghost=` replay by both click and Enter, and the 320 x 640 lobby
+ * keeps the four secondary entries in the first screen at scrollY = 0 with
+ * 44px targets and no horizontal scroll. Both the empty-ledger case and the
+ * seeded 320 x 640 case reach `#/ghosts` through `enter-ghosts`, and browser
+ * Back returns to a fresh `data-route="home"` lobby with the ghost wall DOM
+ * gone. Those cases install the same network probe and console listener, so the
  * documented zero-network claim covers them too.
  *
  * `ghosts.spec.ts` (desktop Chromium), `ghosts.mobile.spec.ts` (Pixel 7) and
@@ -378,6 +382,168 @@ function expectTouchTarget(
   ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
 }
 
+/** Every anchor the lobby's shared secondary row must render exactly once. */
+const SECONDARY_ENTRY_IDS = [
+  'enter-daily',
+  'enter-records',
+  'enter-achievements',
+  'enter-ghosts',
+] as const;
+
+/** Assert the document is still at the top of the page. */
+async function expectScrollAtTop(page: Page, label: string): Promise<void> {
+  expect(
+    await page.evaluate(() => window.scrollY),
+    `${label} must be measured at scrollY = 0`,
+  ).toBe(0);
+}
+
+/** Assert a locator's box is entirely inside the current viewport. */
+async function expectFullyInFirstScreen(
+  page: Page,
+  target: Locator,
+  label: string,
+): Promise<void> {
+  const viewport = page.viewportSize();
+  if (viewport === null) {
+    throw new Error('the viewport size is unavailable');
+  }
+  const box = await target.boundingBox();
+  if (box === null) {
+    throw new Error(`${label} has no bounding box`);
+  }
+  expect(box.width, `${label} must have a non-zero width`).toBeGreaterThan(0);
+  expect(box.height, `${label} must have a non-zero height`).toBeGreaterThan(0);
+  expect(
+    box.x,
+    `${label} must start at or after the left edge`,
+  ).toBeGreaterThanOrEqual(-0.5);
+  expect(
+    box.y,
+    `${label} must start at or after the top edge`,
+  ).toBeGreaterThanOrEqual(-0.5);
+  expect(
+    box.x + box.width,
+    `${label} must end inside the viewport width`,
+  ).toBeLessThanOrEqual(viewport.width + 0.5);
+  expect(
+    box.y + box.height,
+    `${label} must end inside the first screen`,
+  ).toBeLessThanOrEqual(viewport.height + 0.5);
+}
+
+/**
+ * Assert the element hit at the locator's centre is the locator or one of its
+ * descendants, i.e. no overlay covers the control.
+ */
+async function expectNotObstructed(
+  target: Locator,
+  label: string,
+): Promise<void> {
+  const obstructed = await target.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const top = document.elementFromPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
+    return top === null || !(top === element || element.contains(top));
+  });
+  expect(
+    obstructed,
+    `${label} must not be covered by another element`,
+  ).toBe(false);
+}
+
+/** Assert the lobby's shared secondary row and all four anchors render once. */
+async function expectSecondaryEntriesOnce(page: Page): Promise<void> {
+  await expect(
+    page.locator('.hero-secondary-entries'),
+    'the lobby secondary entry row must render exactly once',
+  ).toHaveCount(1);
+  for (const id of SECONDARY_ENTRY_IDS) {
+    await expect(
+      page.getByTestId(id),
+      `${id} must render exactly once`,
+    ).toHaveCount(1);
+  }
+}
+
+/**
+ * Assert the always-on lobby「幽灵墙」entry is one native anchor to the wall.
+ *
+ * The entry is unconditional, so it must render even when the ledger is empty
+ * and `hub-ghost` is absent; it is not the same element as the conditional
+ * `hub-ghost` replay block.
+ */
+async function expectGhostsLobbyEntry(page: Page): Promise<void> {
+  const entry = page.getByTestId('enter-ghosts');
+  await expect(
+    entry,
+    'the lobby must render exactly one ghost-wall entry',
+  ).toHaveCount(1);
+  await expect(entry).toBeVisible();
+  await expect(
+    entry,
+    'the ghost-wall entry must be a link to the wall',
+  ).toHaveAttribute('href', GHOSTS_HASH);
+  expect(
+    await entry.evaluate((element) => element.tagName),
+    'the ghost-wall entry must be a native anchor',
+  ).toBe('A');
+}
+
+/** Click the lobby ghost-wall entry and assert the wall replaced the lobby. */
+async function enterGhostsFromLobby(page: Page): Promise<void> {
+  await page.getByTestId('enter-ghosts').click();
+  await expect
+    .poll(() => page.evaluate(() => window.location.hash), {
+      message: 'the lobby ghost-wall entry must open #/ghosts',
+    })
+    .toBe(GHOSTS_HASH);
+  await expect(
+    page.getByTestId('ghosts-page'),
+    'the ghost wall must mount',
+  ).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute('data-route', 'ghosts');
+  // The shell replaces #view, so no lobby DOM may survive under the wall.
+  await expect(
+    page.locator('.hub'),
+    'the lobby root must not stay mounted under the wall',
+  ).toHaveCount(0);
+  await expect(
+    page.getByTestId('enter-ghosts'),
+    'the lobby entry must not stay mounted',
+  ).toHaveCount(0);
+  await expect(
+    page.locator('.hero-secondary-entries'),
+    'the lobby row must not stay mounted',
+  ).toHaveCount(0);
+}
+
+/** Go back in browser history and assert a clean lobby, not a stale route. */
+async function expectBrowserBackToLobby(page: Page): Promise<void> {
+  await page.goBack();
+  await expect
+    .poll(() => page.evaluate(() => window.location.hash), {
+      message: 'browser Back must return to the #/ lobby',
+    })
+    .toBe('#/');
+  await expect(page.locator('#app')).toHaveAttribute('data-route', 'home');
+  await expect(
+    page.locator('.hub'),
+    'the lobby must remount exactly one root',
+  ).toHaveCount(1);
+  await expect(
+    page.getByTestId('ghosts-page'),
+    'the ghost wall must unmount',
+  ).toHaveCount(0);
+  await expect(
+    page.getByTestId('ghosts-empty'),
+    'the ghost wall state must not leak into the lobby',
+  ).toHaveCount(0);
+  await expectSecondaryEntriesOnce(page);
+}
+
 export function defineGhostsCases(): void {
   test('lists seeded ghosts newest first with date, result and duration, then replays one', async ({
     page,
@@ -563,16 +729,18 @@ export function defineGhostsCases(): void {
 }
 
 /**
- * Browser-level acceptance for the lobby's「本机幽灵」entry.
+ * Browser-level acceptance for the lobby's two ghost affordances: the
+ * conditional「本机幽灵」replay block and the unconditional「幽灵墙」link.
  *
  * These cases share the seeding and measurement helpers with the ghost wall,
- * but they are exported separately so both Playwright entries can wire the
- * lobby assertions in explicitly. Each case installs the network probe before
- * its first navigation and asserts the whole flow stayed offline, matching the
- * ghost wall cases and the zero-network claim in README / docs/framework.md.
+ * but they are exported separately so the three Playwright entries (desktop
+ * Chromium, Pixel 7 and mobile-webkit) can wire the lobby assertions in
+ * explicitly. Each case installs the network probe before its first
+ * navigation and asserts the whole flow stayed offline, matching the ghost wall
+ * cases and the zero-network claim in README / docs/framework.md.
  */
 export function defineHubGhostEntryCases(): void {
-  test('omits the lobby ghost entry when the local ledger is empty', async ({
+  test('keeps the lobby ghost-wall entry while the replay block is empty', async ({
     page,
   }) => {
     await installNetworkProbe(page);
@@ -582,8 +750,25 @@ export function defineHubGhostEntryCases(): void {
     // real first-open lobby with no saved ghost.
     await openHub(page);
 
+    // The conditional「本机幽灵」replay block is absent, but the ghost-wall entry
+    // is unconditional and must still be one native anchor to the wall.
     await expect(page.getByTestId('hub-ghost')).toHaveCount(0);
     await expect(page.getByTestId('hub-ghost-replay')).toHaveCount(0);
+    await expectGhostsLobbyEntry(page);
+    await expect(page.getByTestId('game-card-zhen-sha')).toBeVisible();
+
+    // The entry opens the empty wall in place: the lobby DOM is gone and the
+    // empty state explains how to leave the first ghost.
+    await enterGhostsFromLobby(page);
+    await expect(page.getByTestId('ghosts-entry')).toHaveCount(0);
+    const empty = page.getByTestId('ghosts-empty');
+    await expect(empty).toBeVisible();
+    await expect(empty).toContainText('还没有幽灵');
+
+    // Browser Back must rebuild a clean lobby, not reuse the wall or a stale
+    // projection, and the secondary row must still render exactly once.
+    await expectBrowserBackToLobby(page);
+    await expect(page.getByTestId('hub-ghost')).toHaveCount(0);
     await expect(page.getByTestId('game-card-zhen-sha')).toBeVisible();
 
     await expectZeroNetwork(page, 'the empty lobby ghost entry');
@@ -661,7 +846,7 @@ export function defineHubGhostEntryCases(): void {
     await expectNetworkProbeAlive(page);
   });
 
-  test('fits the 320x640 lobby without horizontal scroll and keeps the replay target at 44px', async ({
+  test('fits the 320x640 lobby first screen with the secondary entries and replay usable', async ({
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
@@ -674,7 +859,24 @@ export function defineHubGhostEntryCases(): void {
       .poll(() => page.evaluate(() => window.innerWidth))
       .toBe(NARROW_VIEWPORT.width);
     await expect(page.getByTestId('hub-ghost')).toHaveCount(1);
+    await expectSecondaryEntriesOnce(page);
+    await expectScrollAtTop(page, 'the 320x640 lobby');
     await expectNoHorizontalScroll(page, 'the 320x640 lobby ghost entry');
+
+    // All four secondary entries must sit in the first screen at scrollY = 0.
+    // The row wraps instead of scrolling, every anchor keeps the shared 44px
+    // touch target and no overlay may cover it.
+    await expectGhostsLobbyEntry(page);
+    for (const id of SECONDARY_ENTRY_IDS) {
+      const entry = page.getByTestId(id);
+      await expectFullyInFirstScreen(page, entry, `the ${id} lobby entry`);
+      await expectNotObstructed(entry, `the ${id} lobby entry`);
+      expectTouchTarget(await entry.boundingBox(), `the ${id} lobby entry`);
+    }
+    await expectScrollAtTop(
+      page,
+      'the 320x640 lobby after measuring the secondary entries',
+    );
 
     const replay = page.getByTestId('hub-ghost-replay');
     await expect(replay).toBeVisible();
@@ -685,6 +887,20 @@ export function defineHubGhostEntryCases(): void {
     await expectNoHorizontalScroll(
       page,
       'the 320x640 lobby ghost entry after measuring its target',
+    );
+
+    // The seeded lobby opens the wall through `enter-ghosts`, and browser Back
+    // restores the same clean lobby: no wall DOM, no stale scroll position.
+    await enterGhostsFromLobby(page);
+    await expect(page.getByTestId('ghosts-entry')).toHaveCount(
+      SEEDED_ROWS.length,
+    );
+    await expectBrowserBackToLobby(page);
+    await expect(page.getByTestId('hub-ghost')).toHaveCount(1);
+    await expectScrollAtTop(page, 'the 320x640 lobby after browser Back');
+    await expectNoHorizontalScroll(
+      page,
+      'the 320x640 lobby after browser Back',
     );
 
     await expectZeroNetwork(page, 'the 320x640 lobby ghost entry');
