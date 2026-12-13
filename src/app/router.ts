@@ -9,6 +9,7 @@ export type Route =
   | { readonly kind: 'ghosts' }
   | { readonly kind: 'daily' }
   | { readonly kind: 'achievements' }
+  | { readonly kind: 'about' }
   | { readonly kind: 'game'; readonly id: string }
   | { readonly kind: 'online'; readonly roomId: string | null }
   | { readonly kind: 'unknown'; readonly path: string };
@@ -37,6 +38,9 @@ const GHOSTS_HREF = '#/ghosts';
 
 /** Canonical achievements-page entry; the hub and the shell share this spelling. */
 const ACHIEVEMENTS_HREF = '#/achievements';
+
+/** Canonical about-page entry; the hub and the shell share this spelling. */
+const ABOUT_HREF = '#/about';
 
 /** Canonical online Minesweeper entry; mirrors the online client contract. */
 const ONLINE_MINESWEEPER_HREF = '#/online/minesweeper';
@@ -83,6 +87,10 @@ function splitHash(hash: string): { path: string; query: string } {
  * the achievements page. Only that exact segment is recognized; lookalikes
  * such as `#/achievement` or `#/achievements/extra` stay unknown.
  *
+ * `#/about` (also `#about`, with a trailing slash or a query) is the about
+ * page. Only that exact segment is recognized; lookalikes such as `#/abouts`
+ * or `#/about/extra` stay unknown.
+ *
  * `#/online/minesweeper` is the online room entry. Its optional `room` query
  * is decoded into `roomId` (an empty value means the create/join screen);
  * every other `#/online/*` path stays unknown so the online client keeps
@@ -110,6 +118,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === 'achievements') {
     return { kind: 'achievements' };
+  }
+  if (path === 'about') {
+    return { kind: 'about' };
   }
   const match = /^games\/([^/]+)$/.exec(path);
   if (match?.[1] && GAME_ID_SEGMENT.test(match[1])) {
@@ -201,4 +212,14 @@ export function ghostsHref(): string {
  */
 export function achievementsHref(): string {
   return ACHIEVEMENTS_HREF;
+}
+
+/**
+ * Build the about-page href for shell links.
+ *
+ * The hub entry and the shell route share this one spelling so a rename cannot
+ * leave one side pointing at an unknown route.
+ */
+export function aboutHref(): string {
+  return ABOUT_HREF;
 }

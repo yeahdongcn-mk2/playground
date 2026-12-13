@@ -6,6 +6,7 @@ import {
 } from '../games/minesweeper/online/client/contracts';
 import { encodeReportLink } from '../share/report-link';
 import {
+  aboutHref,
   achievementsHref,
   dailyHref,
   gameHref,
@@ -182,6 +183,44 @@ describe('parseRoute', () => {
   it('exposes one canonical achievements href', () => {
     expect(achievementsHref()).toBe('#/achievements');
     expect(parseRoute(achievementsHref())).toEqual({ kind: 'achievements' });
+  });
+
+  it('parses the about page entry', () => {
+    for (const hash of [
+      '#/about',
+      '#about',
+      '#/about/',
+      '#about/',
+      '#//about',
+      '#/about//',
+      '#/about?from=hub',
+      '#/about/?from=hub',
+      '#about?from=hub',
+      '#/about?from=hub&utm=share',
+    ]) {
+      expect(parseRoute(hash)).toEqual({ kind: 'about' });
+    }
+  });
+
+  it('keeps about lookalikes and other casing unknown', () => {
+    const lookalikes: ReadonlyArray<readonly [hash: string, path: string]> = [
+      ['#/About', 'About'],
+      ['#/ABOUT', 'ABOUT'],
+      ['#/abouts', 'abouts'],
+      ['#/aboutx', 'aboutx'],
+      ['#/xabout', 'xabout'],
+      ['#/about/extra', 'about/extra'],
+      ['#/about/extra/', 'about/extra'],
+      ['#/about//extra', 'about//extra'],
+    ];
+    for (const [hash, path] of lookalikes) {
+      expect(parseRoute(hash)).toEqual({ kind: 'unknown', path });
+    }
+  });
+
+  it('exposes one canonical about href', () => {
+    expect(aboutHref()).toBe('#/about');
+    expect(parseRoute(aboutHref())).toEqual({ kind: 'about' });
   });
 
   it('rejects malformed and unknown game routes', () => {
