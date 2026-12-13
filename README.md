@@ -302,7 +302,7 @@ npm run demo
 
 镇煞打完一局后可以把这局录成「幽灵」发给朋友：结算页的「复制幽灵链接」把本局的开局节奏、每个动作的绝对固定 tick 与结果编码成 `#/games/zhen-sha?ghost=<code>`。朋友打开后，页面在自己的这一局旁边用第二个引擎并行回放你的影子；`?ghost=` 与每日一局的 `?daily=`、挑战链接的 `?challenge=` 正交，可以同时出现，幽灵不会替换本地的 seed / 难度配置；回放双方共用录制局的开局节奏（`firstTelegraphTicks`）。镇煞的标准开局集合是 180 / 270 tick；链接里的开局节奏不是这两个值（例如 1 或 240 tick）时，本局不会加载幽灵，页面按本地开局照常进行。同一每日种子下打完的一局同样可以这样录制：幽灵自带录制局的开局节奏，朋友的第一下与你同谱面对齐。
 
-大厅（`#/`）会把本机账本里最近留下的一道影子做成「本机幽灵」区块：账本非空时只显示最近一条的结果（胜利 / 失败）与用时，旁边的「再打一局」直接打开那局的 `?ghost=` 回放；账本为空，或最近一条无法被 `ghostReplayHref` 编码时整块不渲染，不会留下死链。区块本身是 `data-testid="hub-ghost"`，入口是普通的 `data-testid="hub-ghost-replay"` 链接，不自动聚焦，也不会与结算动作组里的挑战 / 保存控件抢焦点。
+大厅（`#/`）会把本机账本里最近留下的一道影子做成「本机幽灵」区块：账本非空时只显示最近一条的结果（胜利 / 失败）与用时，旁边的「再打一局」直接打开那局的 `?ghost=` 回放；账本为空，或最近一条无法被 `ghostReplayHref` 编码时整块不渲染，不会留下死链。区块本身是 `data-testid="hub-ghost"`，入口是普通的 `data-testid="hub-ghost-replay"` 链接，不自动聚焦，也不会与结算动作组里的挑战 / 保存控件抢焦点。大厅 hero 次入口行还有一个 `data-testid="enter-ghosts"` 的「幽灵墙」入口，href 由 `ghostsHref()` 生成 `#/ghosts`，空账本也渲染，`#/ghosts` 页面仍懒加载；该入口的 320×640 首屏断言由 `tests/e2e/ghosts-cases.ts` 的 `defineHubGhostEntryCases()` 在桌面 Chromium、Pixel 7 与 mobile-webkit 三端共享覆盖（#1195）。
 
 幽灵账本只有一个存储键：`playground:v1:ghost.history`。`GhostLedger` 把整份 `{ version: 1, entries }` 放在这个键里，只保留镇煞的录制（`game: 'zhen-sha'`），并且有两条上限：最多 20 条（`GHOST_LEDGER_LIMIT`），整份 payload 通常不超过 32768 个 UTF-8 字节（`GHOST_LEDGER_MAX_BYTES`）；超限时从最旧的一条开始淘汰，但至少保留最新一条——单条合法录制本身超过 32768 B 时，payload 会超过该预算。个别非法条目（非镇煞、时间字段不可用、超出录制契约、重复 fingerprint）在读回时被跳过；整份 JSON 损坏、版本不认识或 `entries` 不是数组时无法解析，退回空账本并清掉该键。`#/ghosts` 幽灵墙是这个账本的只读投影（除二次确认清空与账本自愈外不写存储）：按保存时间最新在前列出每条幽灵的日期、结果与用时，可编码的每行都用 `ghostReplayHref` 链回同一局的 `?ghost=` 回放，无法编码的条目降级为不可点并说明「这条幽灵无法生成回放链接」；空账本显示「还没有幽灵」并说明去镇煞结算留下第一道幽灵。清空是页内二次确认：第一次点击只展开确认，确认后只删除 `playground:v1:ghost.history`，战绩册、每日记录、成就与其它 `playground:v1:` 键都不受影响，页面原地回到空态并通过 `aria-live` 播报。幽灵墙（除清空外）与大厅「本机幽灵」都只读本机账本，不改路由、不读账号、不联网；回放入口是幽灵墙每行的「再打一局」、结算动作里的「再打这个影子」/「复制幽灵链接」与大厅区块的「再打一局」。
 
@@ -310,7 +310,7 @@ npm run demo
 
 空 code、损坏 code、跨游戏 code 与开局节奏不是 180 / 270 的 code 都不会阻止开局：页面用 `ghost-notice` 说明原因（例如「链接里没有幽灵记录」「幽灵记录已损坏」「这款游戏不支持幽灵同场」「这局幽灵的开局节奏不是镇煞标准开局」），本地按普通 / 每日 / 挑战开局照常进行，幽灵不参与回放，主游戏与结算不受影响。非标准开局在路由层以 `non-standard-opening` 拒绝，`validateGhostRun` 的线格式范围不变。桌面 Chromium 的录制 → 复制 → 新上下文回放 → 差值闭环由 `tests/e2e/zhen-sha-ghost.spec.ts` 覆盖，并在同一份用例里断言全程零 fetch / XHR / WebSocket 且无 console error；同一文件还覆盖录制结算「再打这个影子」与「复制幽灵链接」并存、回放模式两者都不出现。大厅空账本 / 非空账本、点击与键盘 Enter 进入最近一局，以及 320×640 无横向滚动且回放入口 ≥44px，由 `tests/e2e/ghosts-cases.ts` 覆盖，桌面 `tests/e2e/ghosts.spec.ts`、Pixel 7 `tests/e2e/ghosts.mobile.spec.ts` 与 WebKit `tests/e2e/ghosts.mobile.webkit.spec.ts` 三处都只接线；契约、路由三态、回放会话、对比文案与分享动作见 [docs/framework.md](docs/framework.md) 的「幽灵同场」小节。
 
-**已知限制**：幽灵同场只属于镇煞，标准开局只接受 180 / 270 tick，其它开局只显示 `ghost-notice`、按本地开局继续；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。录制 / 链接上限、单条录制超预算时仍保留最新一条、`#/ghosts` 目前只能直接输入地址访问，以及 WebKit 不等于 iOS Safari（iOS 渲染仍需人工验收）见下文「已知限制」。
+**已知限制**：幽灵同场只属于镇煞，标准开局只接受 180 / 270 tick，其它开局只显示 `ghost-notice`、按本地开局继续；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。录制 / 链接上限、单条录制超预算时仍保留最新一条，以及 WebKit 不等于 iOS Safari（iOS 渲染仍需人工验收）见下文「已知限制」。
 
 大厅的三条「本机幽灵」用例由 `defineHubGhostEntryCases()` 定义，桌面 `tests/e2e/ghosts.spec.ts`、Pixel 7 `tests/e2e/ghosts.mobile.spec.ts` 与 WebKit `tests/e2e/ghosts.mobile.webkit.spec.ts` 共同接线；三条用例都在首次导航前调用同一个 `installNetworkProbe(page)`，并在结尾用 `expectZeroNetwork` 断言全程零 fetch / XHR / WebSocket，同时保留原有的 console error 断言。
 
@@ -664,7 +664,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 2048 固定 4×4，没有撤销、存档读档或在线排行榜；最高分只保存在本机浏览器。
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度只来自砖块行数与球速。
 - 扫雷提供初级 / 中级 / 高级三档预设与 5–30 行、5–30 列的自定义棋盘，但没有撤销、问号标记、道具或在线排行榜；最高用时只在本地浏览器保存（不跨设备），手机端轻点翻开、长按插旗 / 取消旗，桌面右键行为保留。
-- 镇煞幽灵同场只属于镇煞：标准开局只接受 180 / 270 tick，非标准开局只显示 `ghost-notice` 并照常按本地开局进行；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。单局录制上限为 2048 个输入 / 72000 tick / 600000 ms，编码后的 code 最长 32768 字符；本机账本 `playground:v1:ghost.history` 最多保留 20 条，整份 payload 通常不超过 32768 B，但单条合法录制本身超预算时仍保留最新一条（此时 payload 会超过 32768 B）。`#/ghosts` 幽灵墙目前只能直接输入地址访问，应用内还没有入口。Playwright WebKit 是 Linux 上的模拟 WebKit，不等于 iOS Safari（不模拟动态地址栏与安全区），幽灵墙、大厅「本机幽灵」与回放的 iOS 渲染仍需人工验收。
+- 镇煞幽灵同场只属于镇煞：标准开局只接受 180 / 270 tick，非标准开局只显示 `ghost-notice` 并照常按本地开局进行；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。单局录制上限为 2048 个输入 / 72000 tick / 600000 ms，编码后的 code 最长 32768 字符；本机账本 `playground:v1:ghost.history` 最多保留 20 条，整份 payload 通常不超过 32768 B，但单条合法录制本身超预算时仍保留最新一条（此时 payload 会超过 32768 B）。Playwright WebKit 是 Linux 上的模拟 WebKit，不等于 iOS Safari（不模拟动态地址栏与安全区），幽灵墙、大厅「本机幽灵」与回放的 iOS 渲染仍需人工验收。
 - 3D（Three.js）只预留契约与目录路径，参考实现要等首个 3D 游戏接入。
 - 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏契约、framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048、打砖块、幽灵墙 / 大厅「本机幽灵」与战报保存 / 深链的手机端 spec 已覆盖两引擎，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。窄屏契约的边界是最低视口 320×640（高度 <640 不保证）、矩阵外组合（如 375×640、400×667）不承诺首屏重开，以及列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
 - 扫雷使用原生 DOM 网格，不进入 Phaser chunk；其余 2D 游戏仍共用 Phaser 适配层。

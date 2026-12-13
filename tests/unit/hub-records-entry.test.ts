@@ -100,7 +100,8 @@ describe('hub records entry', () => {
     // <=860px the hero copy and primary CTA still come first in the DOM, so
     // this row sits between the CTA and the card and stays inside the 320x640
     // first screen; evidence/plan-1134/ records the real geometry and the
-    // shared 320x640 first-screen e2e assertion is planned for t2.
+    // shared 320x640 first-screen e2e assertion is covered by
+    // `defineHubGhostEntryCases()` (#1195).
     const visual = heroVisualBlock(html);
     expect(visual).toContain('data-testid="game-card-zhen-sha"');
     expect(visual.indexOf(ENTRY_MARKER)).toBeLessThan(

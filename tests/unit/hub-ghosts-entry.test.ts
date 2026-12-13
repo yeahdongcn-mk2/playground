@@ -153,7 +153,8 @@ describe('hub ghosts entry', () => {
     // `scrollY = 0`. The arcade copy stays first in the DOM after #1140/#1151
     // (no `order: -1` override), so the row still follows the copy and primary
     // CTA on a phone; the committed geometry lives in evidence/plan-1134/, and
-    // the shared e2e first-screen assertion is planned for t2.
+    // the shared e2e 320x640 first-screen assertion is covered by
+    // `defineHubGhostEntryCases()` (#1195).
     expect(html.indexOf('<div class="hero-copy">')).toBeLessThan(
       html.indexOf('<div class="hero-visual">'),
     );

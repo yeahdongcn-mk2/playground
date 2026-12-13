@@ -145,7 +145,7 @@ npm run screenshots:container -- evidence/plan-1134/t0-first-screen/capture.mjs 
 - 截图是视口捕获，不是整页长图：只证明这三个视口在 `scrollY = 0` 的首屏状态，
   不覆盖 DPR 2 的手机像素密度差异，也不替代单测与 e2e。
 - 本 PR 的浏览器首屏验证以本目录的真实 Chromium 捕获为准；`tests/e2e/` 里
-  #1191 越界加入的 320×640 首屏断言已移除，共享 e2e 的同一断言计划由 t2 在
-  `tests/e2e/ghosts-cases.ts` 覆盖。
+  #1191 越界加入的 320×640 首屏断言已移除，共享 e2e 的同一断言已由 #1195 在
+  `tests/e2e/ghosts-cases.ts` 的 `defineHubGhostEntryCases()` 中覆盖。
 - 本目录只增加证据、文档与复采脚本，不改产品源码；Before 从已合入 main 重放，
   不是拿当前 checkout 冒充。
