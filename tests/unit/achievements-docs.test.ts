@@ -278,6 +278,13 @@ describe('docs/framework.md 成就文档', () => {
     expectPhrase(achievements, 'evaluateAchievements', 'framework 成就进度');
     expectPhrase(achievements, '只读投影', 'framework 成就进度');
     expectPhrase(achievements, '不读 storage', 'framework 成就进度');
+    // The placeholder card left the lobby in #1173, so the six-card projection
+    // sentence must only exclude `blank`, not a removed placeholder game.
+    expect(
+      achievements,
+      'framework 成就进度 不应把已移出大厅的占位卡或占位游戏与成就行关联',
+    ).not.toMatch(/占位(?:卡|游戏)[^。\n]{0,20}(?:不出现该行|不显示成就行)/u);
+    expectPhrase(achievements, '`blank` 不显示成就行', 'framework 成就进度');
   });
 
   it('documents the save export / import boundary', () => {
