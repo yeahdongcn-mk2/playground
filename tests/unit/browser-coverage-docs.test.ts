@@ -422,6 +422,47 @@ describe('browser coverage documentation', () => {
     ).toContain('`blank` 不出现该行');
   });
 
+  it('describes the lobby as the game cards plus the #/about entry', () => {
+    const hubLines = README.split('\n').filter((line) => /^ {4}hub\.ts\s/u.test(line));
+    expect(
+      hubLines,
+      'README should document src/app/hub.ts on exactly one tree line',
+    ).toHaveLength(1);
+    const hubLine = hubLines[0] ?? '';
+    expect(
+      hubLine,
+      'README should describe the lobby by its game cards',
+    ).toContain('游戏卡片');
+    expect(
+      hubLine,
+      'README should point the lobby description at the #/about entry',
+    ).toContain('#/about');
+    // #1173 moved the framework explanation and the quick start onto the about
+    // page, so the lobby line must not claim them any more.
+    for (const moved of ['能力说明', '快速开始']) {
+      expect(
+        hubLine,
+        `README hub.ts line should not claim the lobby has ${moved}`,
+      ).not.toContain(moved);
+    }
+
+    // The placeholder card moved to the about page in #1173, so the shared
+    // offline case keeps only the blank-canvas sample and six playable cards.
+    const pwaOffline = read('tests/e2e/pwa-offline-cases.ts');
+    expect(
+      pwaOffline,
+      'tests/e2e/pwa-offline-cases.ts should keep the blank-canvas sample wording',
+    ).toContain('blank-canvas sample');
+    expect(
+      pwaOffline,
+      'tests/e2e/pwa-offline-cases.ts should keep the six playable-card wording',
+    ).toContain('six playable cards');
+    expect(
+      pwaOffline,
+      'tests/e2e/pwa-offline-cases.ts should not claim the hub renders a placeholder article',
+    ).not.toMatch(/placeholder|占位/u);
+  });
+
   it('reuses one shared case module across the Chromium, WebKit and desktop entries', () => {
     for (const entry of SHARED_MOBILE_ENTRIES) {
       const shared = read(entry.shared);

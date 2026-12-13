@@ -351,8 +351,8 @@ export function definePwaOfflineCases(): void {
 
       await expect(page.getByRole('heading', { level: 1, name: /街机厅开场/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: '游戏大厅' })).toBeVisible();
-      // The hub also renders the blank-canvas sample and the placeholder
-      // article, so pin the six playable cards by id instead of every card.
+      // The hub also renders the blank-canvas sample, so pin the six playable cards
+      // by id instead of every card.
       for (const game of GAMES) {
         await expect(page.getByTestId(`game-card-${game.id}`)).toBeVisible();
       }
