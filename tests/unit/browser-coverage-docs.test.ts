@@ -45,6 +45,19 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineChallengeCases',
   },
   {
+    name: 'about page closed loop',
+    chromium: 'tests/e2e/about.mobile.spec.ts',
+    webkit: 'tests/e2e/about.mobile.webkit.spec.ts',
+    // The desktop project runs the same lobby → #/about → lobby cases, so its
+    // entry is a third wiring point that must not grow a copy of the assertions.
+    // The Chromium phone entry is a pure wiring point too, so the flag brings it
+    // under the same no-copy guard.
+    desktop: 'tests/e2e/about.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/about-cases.ts',
+    define: 'defineAboutCases',
+  },
+  {
     name: 'daily page closed loop',
     chromium: 'tests/e2e/daily.mobile.spec.ts',
     webkit: 'tests/e2e/daily.mobile.webkit.spec.ts',
@@ -336,6 +349,7 @@ describe('browser coverage documentation', () => {
     expect(webkitSpecs).toEqual([
       '2048-ready-determinism.webkit.spec.ts',
       '2048.mobile.webkit.spec.ts',
+      'about.mobile.webkit.spec.ts',
       'achievements.mobile.webkit.spec.ts',
       'breakout.mobile.webkit.spec.ts',
       'challenge.mobile.webkit.spec.ts',
@@ -864,14 +878,14 @@ describe('browser coverage documentation', () => {
     // (including the real tap pointerdown / click shape and the two long-press
     // flag cases), the touch difficulty form, the snake / tetris phone cases,
     // the 2048 / breakout phone cases, the challenge closed-loop phone cases,
-    // the daily round / next-day rotation phone cases, the report-card
-    // settlements / deep links / 320x640 layout, the records page /
-    // record-settlement cases, the achievements wall cases, the save-transfer
-    // export / import cases, the PWA offline shell cases, the 2048 READY
-    // two-run byte guard, the ghost wall / lobby ghost entry cases and the
-    // zhen-sha settlement / first-screen / seal-download cases on top of the
-    // contract / smoke cases.
-    expect(webkit).toBe(86);
+    // the daily round / next-day rotation phone cases, the about-page closed
+    // loop, the report-card settlements / deep links / 320x640 layout, the
+    // records page / record-settlement cases, the achievements wall cases, the
+    // save-transfer export / import cases, the PWA offline shell cases, the
+    // 2048 READY two-run byte guard, the ghost wall / lobby ghost entry cases
+    // and the zhen-sha settlement / first-screen / seal-download cases on top
+    // of the contract / smoke cases.
+    expect(webkit).toBe(87);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
