@@ -51,6 +51,33 @@ function readPngHeader(buffer: Buffer): PngHeader {
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, unknown>;
 const indexHtml = readFileSync(INDEX_PATH, 'utf8');
 
+/** Product-voice terms the install metadata must keep. */
+const PRODUCT_COPY_MARKERS = ['六款游戏', '打开就玩', '空白画布'] as const;
+
+/** Retired framework-stack wording that must not return to the install copy. */
+const RETIRED_STACK_TERMS = [
+  'Vite',
+  'TypeScript',
+  'Phaser',
+  'Three.js',
+  '共享网页游戏框架',
+  '框架',
+] as const;
+
+/**
+ * Read the `<meta name="description">` the manifest description must match.
+ *
+ * The tag spans several lines in `index.html`, so the pattern tolerates any
+ * whitespace between `meta`, `name` and `content` instead of assuming one line.
+ */
+function readIndexMetaDescription(): string {
+  const match = /<meta\s+name="description"\s+content="([^"]+)"/.exec(indexHtml);
+  if (match?.[1] === undefined) {
+    throw new Error('missing index.html meta description');
+  }
+  return match[1];
+}
+
 /** GitHub Pages sub-path the installable shell must also work below. */
 const PAGES_BASE = '/playground/';
 
@@ -100,6 +127,24 @@ describe('manifest.webmanifest', () => {
     expect(manifest.display).toBe('standalone');
     expect(manifest.background_color).toBe('#070b14');
     expect(manifest.theme_color).toBe('#070b14');
+  });
+
+  it('describes the product in the index.html product voice, not the retired stack', () => {
+    const description = manifest.description as string;
+
+    // Keep the install metadata and the page metadata as one copy source: if
+    // either drifts, this test fails instead of shipping two descriptions.
+    expect(description).toBe(readIndexMetaDescription());
+
+    for (const marker of PRODUCT_COPY_MARKERS) {
+      expect(description, `manifest description should mention ${marker}`).toContain(marker);
+    }
+    for (const retired of RETIRED_STACK_TERMS) {
+      expect(
+        description,
+        `manifest description should not mention ${retired}`,
+      ).not.toContain(retired);
+    }
   });
 
   it('declares the 192, 512 and maskable 512 PNG icons', () => {
