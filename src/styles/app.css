@@ -462,10 +462,11 @@ ol {
 }
 
 /* Shared class of the secondary lobby entry anchors (daily, records,
-   achievements and ghost wall), placed under the featured card. At 320x640 the
-   hero copy and primary CTA take the first screen, so this row follows them.
-   The name predates the extra entries and is kept because the daily / records
-   entry tests pin the class. */
+   achievements and ghost wall), placed above the featured card. At 320x640 the
+   hero copy and primary CTA take the top of the first screen and this row
+   follows them, still inside the 640px viewport at scrollY = 0. The name
+   predates the extra entries and is kept because the daily / records entry
+   tests pin the class. */
 .hero-records-entry {
   max-width: 100%;
 }
@@ -1617,7 +1618,7 @@ kbd {
   }
 }
 
-/* The daily / records / achievements / ghost-wall entries sit under the
+/* The daily / records / achievements / ghost-wall entries sit above the
    featured card and wrap. On phones the row keeps tighter padding and gaps so
    the wrap points stay balanced: each entry stays whole (`white-space:
    nowrap`) and the 4px inline padding keeps every individual anchor within the

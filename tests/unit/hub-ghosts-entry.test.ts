@@ -52,14 +52,31 @@ function heroBlock(html: string): string {
 
 /** The complete `<div class="hero-visual">` block of one hub render. */
 function heroVisualBlock(html: string): string {
-  const start = html.indexOf('<div class="hero-visual">');
-  const markerAt = html.indexOf(ENTRY_MARKER, start);
-  const entryEnd = markerAt < 0 ? -1 : html.indexOf('</a>', markerAt) + '</a>'.length;
-  const end = entryEnd < 0 ? -1 : html.indexOf('</div>', entryEnd);
-  if (start < 0 || markerAt < 0 || end < 0) {
+  const opening = '<div class="hero-visual">';
+  const start = html.indexOf(opening);
+  if (start < 0) {
     throw new Error('rendered hub is missing the hero visual column');
   }
-  return html.slice(start, end + '</div>'.length);
+  let depth = 1;
+  let cursor = start + opening.length;
+  while (depth > 0) {
+    const nextOpen = html.indexOf('<div', cursor);
+    const nextClose = html.indexOf('</div>', cursor);
+    if (nextClose < 0) {
+      throw new Error('rendered hub has an unclosed hero visual column');
+    }
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth += 1;
+      cursor = nextOpen + '<div'.length;
+    } else {
+      depth -= 1;
+      cursor = nextClose + '</div>'.length;
+      if (depth === 0) {
+        return html.slice(start, cursor);
+      }
+    }
+  }
+  throw new Error('rendered hub has a malformed hero visual column');
 }
 
 /** The complete `<a>` block of the ghosts entry. */
@@ -131,11 +148,12 @@ describe('hub ghosts entry', () => {
     expect(html.match(new RegExp(ENTRY_MARKER, 'g')) ?? []).toHaveLength(1);
     expect(heroBlock(html)).toContain(block);
 
-    // The entry follows the featured card in the same visual column. The
-    // arcade copy stays first in the DOM after #1140/#1151 (no `order: -1`
-    // override), so on a 320x640 phone this row follows the copy and card
-    // below the first screen; the real geometry is measured in
-    // evidence/plan-1134/ and tests/e2e/framework-mobile-cases.ts.
+    // The secondary row leads the visual column, ahead of the featured card,
+    // so the ghost-wall entry sits inside the 320x640 first screen at
+    // `scrollY = 0`. The arcade copy stays first in the DOM after #1140/#1151
+    // (no `order: -1` override), so the row still follows the copy and primary
+    // CTA on a phone; the real geometry is measured in evidence/plan-1134/ and
+    // tests/e2e/framework-mobile-cases.ts.
     expect(html.indexOf('<div class="hero-copy">')).toBeLessThan(
       html.indexOf('<div class="hero-visual">'),
     );
@@ -144,8 +162,8 @@ describe('hub ghosts entry', () => {
     );
     const visual = heroVisualBlock(html);
     expect(visual).toContain('data-testid="game-card-zhen-sha"');
-    expect(visual.indexOf('data-testid="game-card-zhen-sha"')).toBeLessThan(
-      visual.indexOf(ENTRY_MARKER),
+    expect(visual.indexOf(ENTRY_MARKER)).toBeLessThan(
+      visual.indexOf('data-testid="game-card-zhen-sha"'),
     );
     expect(tag).toContain('href="#/ghosts"');
     expect(ghostsHref()).toBe('#/ghosts');
@@ -164,14 +182,21 @@ describe('hub ghosts entry', () => {
     expect(achievements).not.toBeNull();
     expect(ghosts).not.toBeNull();
 
-    // The hero visual keeps its two-child shape: the featured card plus one
-    // secondary-row wrapper. Adding the fourth link must not add another grid
-    // row after the featured card.
+    // The hero visual keeps its two-child shape: one secondary-row wrapper
+    // followed by the featured card. Adding the fourth link must not add
+    // another grid row above the card.
     const wrapper = ghosts?.parentElement;
     expect(wrapper).not.toBeNull();
     expect(wrapper?.classList.contains('hero-secondary-entries')).toBe(true);
     expect(wrapper?.parentElement?.classList.contains('hero-visual')).toBe(true);
-    expect(document.querySelector('.hero-visual')?.children).toHaveLength(2);
+    const visualChildren = Array.from(
+      document.querySelector('.hero-visual')?.children ?? [],
+    );
+    expect(visualChildren).toHaveLength(2);
+    expect(visualChildren[0]).toBe(wrapper);
+    expect(visualChildren[1]).toBe(
+      document.querySelector('[data-testid="game-card-zhen-sha"]'),
+    );
     expect(wrapper?.querySelectorAll('a')).toHaveLength(4);
 
     // Appending the new links must not reorder the existing two; the

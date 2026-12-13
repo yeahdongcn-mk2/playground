@@ -37,14 +37,31 @@ function heroBlock(html: string): string {
 
 /** The complete `<div class="hero-visual">` block of one hub render. */
 function heroVisualBlock(html: string): string {
-  const start = html.indexOf('<div class="hero-visual">');
-  const markerAt = html.indexOf(ENTRY_MARKER, start);
-  const entryEnd = markerAt < 0 ? -1 : html.indexOf('</a>', markerAt) + '</a>'.length;
-  const end = entryEnd < 0 ? -1 : html.indexOf('</div>', entryEnd);
-  if (start < 0 || markerAt < 0 || end < 0) {
+  const opening = '<div class="hero-visual">';
+  const start = html.indexOf(opening);
+  if (start < 0) {
     throw new Error('rendered hub is missing the hero visual column');
   }
-  return html.slice(start, end + '</div>'.length);
+  let depth = 1;
+  let cursor = start + opening.length;
+  while (depth > 0) {
+    const nextOpen = html.indexOf('<div', cursor);
+    const nextClose = html.indexOf('</div>', cursor);
+    if (nextClose < 0) {
+      throw new Error('rendered hub has an unclosed hero visual column');
+    }
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth += 1;
+      cursor = nextOpen + '<div'.length;
+    } else {
+      depth -= 1;
+      cursor = nextClose + '</div>'.length;
+      if (depth === 0) {
+        return html.slice(start, cursor);
+      }
+    }
+  }
+  throw new Error('rendered hub has a malformed hero visual column');
 }
 
 /** The complete `<a>` block of the records entry. */
@@ -79,14 +96,15 @@ describe('hub records entry', () => {
 
     expect(html.match(new RegExp(ENTRY_MARKER, 'g')) ?? []).toHaveLength(1);
     expect(heroBlock(html)).toContain(block);
-    // The entry follows the featured card in the same visual column. At
-    // <=860px the hero copy and primary CTA come first, so this row sits below
-    // the 320x640 first screen; tests/e2e/records-cases.ts and
+    // The secondary row leads the visual column, before the featured card. At
+    // <=860px the hero copy and primary CTA still come first in the DOM, so
+    // this row sits between the CTA and the card and stays inside the 320x640
+    // first screen; tests/e2e/records-cases.ts and
     // framework-mobile-cases.ts assert the real geometry in the browser.
     const visual = heroVisualBlock(html);
     expect(visual).toContain('data-testid="game-card-zhen-sha"');
-    expect(visual.indexOf('data-testid="game-card-zhen-sha"')).toBeLessThan(
-      visual.indexOf(ENTRY_MARKER),
+    expect(visual.indexOf(ENTRY_MARKER)).toBeLessThan(
+      visual.indexOf('data-testid="game-card-zhen-sha"'),
     );
     expect(tag).toContain(`href="${recordsHref()}"`);
     // The router helper owns the spelling; parseRoute is the shell contract.

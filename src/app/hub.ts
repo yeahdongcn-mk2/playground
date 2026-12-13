@@ -157,12 +157,12 @@ export function renderHub(
           </p>
         </div>
         <div class="hero-visual">
+          ${renderSecondaryEntries(games, now, today)}
           ${
             featureGame === undefined
               ? ''
               : renderFeaturedCard(featureGame, playHistory, now, achievements)
           }
-          ${renderSecondaryEntries(games, now, today)}
         </div>
       </section>
       ${renderGhostEntry(lastGhost)}
@@ -305,20 +305,22 @@ function renderFeaturedCard(
 }
 
 /**
- * The four secondary lobby entries under the featured card, kept as one grid
+ * The four secondary lobby entries above the featured card, kept as one grid
  * child of the hero visual.
  *
  * `.button` is `display: inline-flex`, so one wrapper keeps the daily, records,
  * achievements and ghost-wall anchors together instead of letting them become
- * four separate `.hero-visual` children after the featured card. The four
+ * four separate `.hero-visual` children. The row leads the visual column, so
+ * after the hero copy and primary CTA it is the next content on a narrow
+ * screen: at 320x640 the whole row, ghost wall included, sits inside the first
+ * screen at `scrollY = 0` instead of waiting below the featured card. The four
  * labels are wider than the old three-link row, so the row wraps whenever its
  * max-content exceeds the available track, including phones and the narrow
  * two-column band (see `.hero-secondary-entries` in `app.css`): every entry
  * still reaches the 44px touch target, and the row wraps instead of scrolling
- * sideways at 320px. At 320x640 the copy and primary CTA occupy the first
- * screen and this row follows them below it. The wrapper carries the
- * `hero-secondary-entries` hook the shared stylesheet uses to tighten the row's
- * horizontal spacing; the shared button styles still own the controls.
+ * sideways at 320px. The wrapper carries the `hero-secondary-entries` hook the
+ * shared stylesheet uses to tighten the row's horizontal spacing; the shared
+ * button styles still own the controls.
  */
 function renderSecondaryEntries(
   games: readonly GameModule[],
@@ -384,13 +386,13 @@ function renderDailyEntry(
 /**
  * Lobby entry to the local records page (`#/records`) with its record count.
  *
- * It shares the single secondary row under the featured card with the daily,
+ * It shares the single secondary row above the featured card with the daily,
  * achievements and ghost-wall entries (see {@link renderSecondaryEntries}); the
  * row keeps the same 45.5px touch height the records link had alone. At 320x640
- * the row follows the featured card below the first screen and wraps instead of
- * scrolling. It stays a real anchor, so it is keyboard focusable and can be
- * opened in a new tab, and it reuses the shared button vocabulary instead of
- * adding a one-off control.
+ * the row sits inside the first screen, before the featured card, and wraps
+ * instead of scrolling. It stays a real anchor, so it is keyboard focusable and
+ * can be opened in a new tab, and it reuses the shared button vocabulary
+ * instead of adding a one-off control.
  */
 function renderRecordsEntry(recordCount: number): string {
   return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
