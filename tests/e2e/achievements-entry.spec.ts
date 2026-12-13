@@ -246,7 +246,8 @@ test('enters the achievements wall from records and projects the seeded progress
   await installNetworkProbe(page);
   await seedAchievementProgress(page);
 
-  // 1. The records action area owns the entry into the wall.
+  // 1. The records action area is one of two entries into the wall; the lobby
+  // hero holds the other one.
   await page.goto(`/${RECORDS_HASH}`);
   await expect(page.getByTestId('records-page')).toBeVisible();
   await expect(page.locator('#app')).toHaveAttribute('data-route', 'records');
