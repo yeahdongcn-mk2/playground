@@ -94,7 +94,7 @@ const README_KEYWORDS = [
   '只在本机浏览器内有效',
   '不写幽灵账本',
   '仍保留最新一条',
-  '目前只能直接输入地址访问',
+  'enter-ghosts',
   '不等于 iOS Safari',
   '人工验收',
   'docs/framework.md',
@@ -167,6 +167,7 @@ const FRAMEWORK_KEYWORDS = [
   'GhostLedger.latest()',
   'lastGhost',
   'renderGhostEntry',
+  'renderGhostsEntry',
   '本机幽灵',
   'hub-ghost',
   'hub-ghost-result',
@@ -203,7 +204,7 @@ const FRAMEWORK_KEYWORDS = [
   '只在本机浏览器内有效',
   '不写幽灵账本',
   '仍保留最新一条',
-  '目前只能直接输入地址访问',
+  'enter-ghosts',
   '不等于 iOS Safari',
   '人工验收',
   'tests/unit/ghost-docs.test.ts',
@@ -548,23 +549,28 @@ describe('幽灵同场文档结构守卫', () => {
     );
   });
 
-  it('删掉网络探针措辞时两份文档的守卫都失败', () => {
-    const stripProbeWording = (body: string): string =>
+  it('删掉入口描述或网络探针措辞时两份文档的守卫都失败', () => {
+    const stripSharedWording = (body: string): string =>
       body
+        .replaceAll('enter-ghosts', '')
         .replaceAll('installNetworkProbe', '')
         .replaceAll('expectZeroNetwork', '');
     const readme = replaceSectionBody(
       README_TEXT,
       README_HEADING,
-      stripProbeWording,
+      stripSharedWording,
     );
     const framework = replaceSectionBody(
       FRAMEWORK_TEXT,
       FRAMEWORK_HEADING,
-      stripProbeWording,
+      stripSharedWording,
     );
     const problems = collectProblems(readme, framework);
-    for (const keyword of ['installNetworkProbe', 'expectZeroNetwork'] as const) {
+    for (const keyword of [
+      'enter-ghosts',
+      'installNetworkProbe',
+      'expectZeroNetwork',
+    ] as const) {
       expect(problems).toEqual(
         expect.arrayContaining([
           expect.stringContaining(
