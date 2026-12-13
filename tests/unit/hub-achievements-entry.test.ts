@@ -86,6 +86,55 @@ function entryTag(html: string): string {
   return block.slice(0, block.indexOf('>') + 1);
 }
 
+/**
+ * The `{...}` body of the base stylesheet rule whose selector starts a line.
+ *
+ * Comments are dropped first, so a commented-out rule or declaration cannot
+ * satisfy an assertion that the live stylesheet still carries it. The selector
+ * must also sit at brace depth 0: the narrow-screen `@media` overrides are
+ * nested one level deeper, so deleting the base rule makes this helper throw
+ * instead of silently reading an override that happens to contain the same
+ * property.
+ */
+function baseCssBlock(css: string, selector: string): string {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^[ \\t]*${escaped}[ \\t]*\\{`, 'gm');
+  let depth = 0;
+  let cursor = 0;
+  for (
+    let match = pattern.exec(source);
+    match !== null;
+    match = pattern.exec(source)
+  ) {
+    while (cursor < match.index) {
+      if (source[cursor] === '{') {
+        depth += 1;
+      } else if (source[cursor] === '}') {
+        depth -= 1;
+      }
+      cursor += 1;
+    }
+    if (depth !== 0) {
+      continue;
+    }
+    const open = match.index + match[0].lastIndexOf('{');
+    let levels = 0;
+    for (let index = open; index < source.length; index += 1) {
+      if (source[index] === '{') {
+        levels += 1;
+      } else if (source[index] === '}') {
+        levels -= 1;
+        if (levels === 0) {
+          return source.slice(open + 1, index);
+        }
+      }
+    }
+    throw new Error(`stylesheet block ${selector} has no closing brace`);
+  }
+  throw new Error(`stylesheet is missing the base block ${selector}`);
+}
+
 /** Render the lobby with one unlocked-badge count injected by the shell. */
 function renderWithUnlocked(achievementUnlocked: number): string {
   return renderHub(games, NO_HISTORY, NOW, undefined, undefined, {
@@ -181,14 +230,16 @@ describe('hub achievements entry', () => {
     expect(tag).not.toContain('style=');
     expect(tag).not.toContain('button--primary');
     // The touch target and the base wrap rule live in the shared stylesheet,
-    // not in inline styles. The narrow-screen media overrides are pinned in
-    // hub-ghosts-entry.test.ts.
+    // not in inline styles. Read the base blocks themselves: whole-file regexes
+    // would also match the narrow-screen `@media` overrides and stay green
+    // even if the base rule disappeared. The phone-width overrides are pinned
+    // in hub-ghosts-entry.test.ts.
     expect(APP_CSS).toMatch(/\.button\s*\{[^}]*min-height:\s*44px/);
-    expect(APP_CSS).toMatch(
-      /\.hero-secondary-entries\s*\{[^}]*flex-wrap:\s*wrap/,
+    expect(baseCssBlock(APP_CSS, '.hero-secondary-entries')).toMatch(
+      /^\s*flex-wrap:\s*wrap/m,
     );
-    expect(APP_CSS).toMatch(
-      /\.hero-records-entry\s*\{[^}]*max-width:\s*100%/,
+    expect(baseCssBlock(APP_CSS, '.hero-records-entry')).toMatch(
+      /^\s*max-width:\s*100%/m,
     );
   });
 
