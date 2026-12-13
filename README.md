@@ -534,7 +534,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 372 passed（桌面 190 + 手机 95 + WebKit 87）
+npm run test:e2e     # 378 passed（桌面 192 + 手机 97 + WebKit 89）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -595,6 +595,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 - WebKit：`mobile-webkit` 项目（`iPhone SE (3rd gen)`，`webkit` 引擎）运行以下 spec：
   - `tests/e2e/framework.mobile.webkit.spec.ts`：框架手机端大厅与空白画布触屏用例，复用 `tests/e2e/framework-mobile-cases.ts`。
   - `tests/e2e/about.mobile.webkit.spec.ts`：`#/about` 闭环（大厅入口 → 关于页 → 返回大厅、入口与返回链接 44px、320×640 无横向滚动、零网络且无 console error），复用 `tests/e2e/about-cases.ts` 的 `defineAboutCases()`；桌面入口为 `tests/e2e/about.spec.ts`，Chromium 手机入口为 `tests/e2e/about.mobile.spec.ts`。
+  - `tests/e2e/hub-today.mobile.webkit.spec.ts`：大厅次入口的「今日」进度——固定 2026-12-08 的今天，在应用启动前用 `page.addInitScript` 预置 `playground:v1:daily.history` / `playground:v1:report.history` / `playground:v1:achievement.progress`，分别断言「今日一局 · 未打 / 战绩册 · 0 条 / 成就墙 · 0/18」（只另存别的日期）与「今日一局 · 已打 / 战绩册 · 2 条 / 成就墙 · 7/18」两种状态；三个入口都是普通 `<a>`（`#/daily` / `#/records` / `#/achievements`），320×640 无横向滚动且触控高度 ≥44px，复用 `tests/e2e/hub-today-cases.ts` 的 `defineHubTodayCases()`；桌面入口为 `tests/e2e/hub-today.spec.ts`，Chromium 手机入口为 `tests/e2e/hub-today.mobile.spec.ts`。
   - `tests/e2e/minesweeper.webkit.spec.ts`：WebKit 冒烟，确认默认棋盘可启动且无横向溢出。
   - `tests/e2e/minesweeper.mobile.webkit.spec.ts`：轻点翻开、长按插旗 / 取消、双指针抑制、取消长按、按住时重开 / destroy、重开后的焦点等触屏手势，以及对长按未插旗 / 已插旗格只切换一次旗标且不翻开的断言，复用 `tests/e2e/minesweeper-mobile-touch-cases.ts`；Chromium 的 8 视口矩阵与短窄查询边界仍只在该 spec 的 Chromium 入口。
   - `tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`：触屏难度预设、自定义表单校验与大棋盘提示，复用 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`。

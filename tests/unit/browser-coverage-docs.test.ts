@@ -68,6 +68,18 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineDailyCases',
   },
   {
+    name: 'lobby today progress',
+    chromium: 'tests/e2e/hub-today.mobile.spec.ts',
+    webkit: 'tests/e2e/hub-today.mobile.webkit.spec.ts',
+    // The desktop project runs the same two lobby states, so its entry is a
+    // third wiring point that must not grow a copy of the assertions. The
+    // flag brings the Pixel 7 entry under the same no-copy guard.
+    desktop: 'tests/e2e/hub-today.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/hub-today-cases.ts',
+    define: 'defineHubTodayCases',
+  },
+  {
     name: 'pwa offline shell',
     chromium: 'tests/e2e/pwa-offline.mobile.spec.ts',
     webkit: 'tests/e2e/pwa-offline.mobile.webkit.spec.ts',
@@ -356,6 +368,7 @@ describe('browser coverage documentation', () => {
       'daily.mobile.webkit.spec.ts',
       'framework.mobile.webkit.spec.ts',
       'ghosts.mobile.webkit.spec.ts',
+      'hub-today.mobile.webkit.spec.ts',
       'minesweeper.difficulty.mobile.webkit.spec.ts',
       'minesweeper.mobile.webkit.spec.ts',
       'minesweeper.narrow.webkit.spec.ts',
@@ -926,7 +939,7 @@ describe('browser coverage documentation', () => {
     // 2048 READY two-run byte guard, the ghost wall / lobby ghost entry cases
     // and the zhen-sha settlement / first-screen / seal-download cases on top
     // of the contract / smoke cases.
-    expect(webkit).toBe(87);
+    expect(webkit).toBe(89);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
