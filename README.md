@@ -45,18 +45,20 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 
 `#/` 是街机厅大厅。首屏（`scrollY = 0`）先给出「街机厅开场」标题「街机厅开场，今天这一局。」与说明六款游戏都已摆上机台的导语，然后是唯一主 CTA「开始《镇煞》」（`data-testid="enter-zhen-sha"`，指向 `#/games/zhen-sha`）；同一个主操作行里的「联机扫雷」与「进入空白画布」是次级链接，不再有第二个主按钮。
 
-hero 视觉列在 featured 卡之前有一行次入口 `.hero-secondary-entries`，四枚都是原生 `<a>`，顺序固定为：
+hero 视觉列在 featured 卡之前有一行次入口 `.hero-secondary-entries`，正常时钟且六款游戏都已注册时四枚都是原生 `<a>`，顺序固定为：
 
-- **今日一局**：`data-testid="enter-daily"`，指向 `#/daily`，文案是 `今日一局 · 未打` / `今日一局 · 已打`，并带上当天轮到的游戏名；已打 / 未打来自本机当天打卡，不是「历史是否为空」。
+- **今日一局**：`data-testid="enter-daily"`，指向 `#/daily`，文案是 `今日一局 · 未打` / `今日一局 · 已打`，并带上当天轮到的游戏名；已打 / 未打来自本机当天打卡，不是「历史是否为空」。时钟不可用或当天游戏不在注册表时这一枚省略，其余三枚照常渲染。
 - **战绩册**：`data-testid="enter-records"`，指向 `#/records`，文案为 `战绩册 · N 条`（N 是本机战绩条数）。
 - **成就墙**：`data-testid="enter-achievements"`，指向 `#/achievements`，文案为 `成就墙 · X/18`（X 是本机已解锁徽章数）。
 - **幽灵墙**：`data-testid="enter-ghosts"`，指向 `#/ghosts`，对应 Issue #1134 的入口；它不依赖本机幽灵账本，空账本也会渲染。
 
-次入口行因此同时给出「已打 / 未打」、战绩 N 条与成就 X/18。320×640 下，主 CTA 与这四枚次入口都完整落在首屏（`scrollY = 0`），次入口行排在 featured 卡之前；四枚标签在 320px 宽度换行成至少两行而不是横向滚动，每枚触控高度都不小于 44px。镇煞 featured 卡（`game-card--feature`）从次入口行之后开始，首屏只露出顶部，完整查看需要向下滚动；游戏大厅网格再列六张游戏卡（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与空白画布），每张卡都链到对应的 `#/games/<id>`。
+次入口行因此同时给出「已打 / 未打」、战绩 N 条与成就 X/18。320×640 下，主 CTA 与这四枚次入口都完整落在首屏（`scrollY = 0`），次入口行排在 featured 卡之前；四枚标签在 320px 宽度换行成至少两行而不是横向滚动，每枚触控高度都不小于 44px。
 
-`#games` 网格之后是「这个街机厅是怎么造的」入口（`data-testid="enter-about"`），指向公开路由 `#/about`；关于页的「返回大厅」回到 `#/`。
+镇煞 featured 卡（`game-card--feature`）排在次入口行之后，在桌面 1440×1000 首屏内完整可见；游戏大厅网格再列六张游戏卡（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与空白画布），每张卡都链到对应的 `#/games/<id>`。
 
-hero 与游戏大厅之间还有「本机幽灵」区块（`data-testid="hub-ghost"`）：只在 `playground:v1:ghost.history` 账本非空、且最近一条能被 `ghostReplayHref` 编码时渲染，显示最近一条的结果与用时，旁边的「再打一局」（`data-testid="hub-ghost-replay"`）直接打开那局的 `?ghost=` 回放；账本为空或最近一条无法编码时整块不渲染，不留死链。
+游戏大厅网格（`#games` 区块）之后是「这个街机厅是怎么造的」入口（`data-testid="enter-about"`），指向公开路由 `#/about`；关于页的「返回大厅」回到 `#/`。
+
+hero 与游戏大厅之间还有「本机幽灵」区块（`data-testid="hub-ghost"`）：只在幽灵账本非空、且最近一条能被 `ghostReplayHref` 编码时渲染，显示最近一条的结果与用时，旁边的「再打一局」（`data-testid="hub-ghost-replay"`）进入那局的回放；账本为空或最近一条无法编码时整块不渲染。渲染条件、存储键与回放行为见下文「幽灵同场」。
 
 这些位置已经有桌面 Chromium、Pixel 7 与 mobile-webkit 三套 Playwright 项目的用例覆盖，本次不新增也不复制 e2e 用例：
 
