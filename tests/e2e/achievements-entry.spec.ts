@@ -22,7 +22,7 @@ import { expect, test } from './fixtures';
  * `.webkit` marker.
  */
 
-/** First screen of the flow: the records page owns the entry. */
+/** First screen of the flow: the records entry; the lobby hero holds the other. */
 const RECORDS_HASH = '#/records';
 
 /** Canonical achievements wall hash from `src/app/router.ts`. */
