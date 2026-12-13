@@ -20,14 +20,20 @@
  * product build and the developer-content tail.
  *
  * The capture container cannot run git against this worktree's `.git` file, so
- * prepare the two pinned source trees on the host first:
+ * the two pinned source trees are expanded on the host. The container entry
+ * runs the script once on the host with `--print-capture-targets` before it
+ * starts Docker, and that declaration preflight expands any missing tree with
+ * `git archive` into a temporary tar (never buffered in memory) before running
+ * `tar -xf`. A clean worktree therefore needs only:
  *
- *   mkdir -p .plan/plan-1141-hub-before .plan/plan-1141-hub-after
- *   git archive 7e339863 | tar -x -C .plan/plan-1141-hub-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1141-hub-after
  *   npm run deps:worktree
  *   npm run screenshots:container -- evidence/plan-1141-hub/capture.mjs \
  *     --after-commit <after-commit>
+ *
+ * A pure `--print-capture-targets` query without `--after-commit` must not
+ * materialise the two ~137 MB product trees. Manual `mkdir -p` +
+ * `git archive | tar -x` stays available as an offline fallback when the host
+ * cannot run the preflight, but it is not a required first step.
  *
  * The script validates each prepared tree for the source markers of its phase,
  * symlinks this checkout's `node_modules`, builds both with the same Vite
@@ -50,14 +56,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { chromium } from '@playwright/test';
 import {
   CAPTURE_IMAGE_DIGEST_VAR,
   CAPTURE_REPO_ROOT,
   captureEnvironmentFingerprint,
   formatCaptureEnvironmentFingerprint,
 } from '../../scripts/lib/capture-env.mjs';
-import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
+import {
+  parseCommitFlagValue,
+  parseFlagValue,
+} from '../../scripts/lib/capture-flags.mjs';
 import {
   CAPTURE_TARGET_IDS,
   isPrintCaptureTargetsRequested,
@@ -95,13 +103,54 @@ const RETIRED_SECTIONS = ['#features', '#start', '.game-card--placeholder'];
 const PIPELINE_CREDIT = '这是流水线做的';
 const ABOUT_ENTRY_TEXT = '这个街机厅是怎么造的';
 const ARGS = process.argv.slice(2);
+const REPO_ROOT = CAPTURE_REPO_ROOT;
+const AFTER_COMMIT_PREFETCH = parseFlagValue(ARGS, '--after-commit');
+
+/** Reject every After commit except the literal merged-main pin. */
+function assertPinnedAfterCommit(commit) {
+  check(
+    commit === PINNED_AFTER_COMMIT,
+    `--after-commit must equal the pinned After commit ${PINNED_AFTER_COMMIT}; ` +
+      `received ${commit}.`,
+  );
+}
+
+/**
+ * Prepare a missing pinned tree during the host-side declaration preflight.
+ *
+ * The container entry always runs the script once on the host with
+ * `--print-capture-targets` before it starts Docker, so preparing there makes
+ * the documented `npm run screenshots:container -- ...` command work from a
+ * clean worktree. The container itself cannot run git against a linked
+ * worktree's `.git`, and the actual capture still fails readably when this
+ * best-effort preparation could not run.
+ */
+function prepareTreeIfMissing(commit, root) {
+  if (existsSync(join(root, 'package.json'))) {
+    return;
+  }
+  console.error(`preparing ${displayRoot(root)} from git archive ${commit.slice(0, 8)}`);
+  check(
+    expandArchive(commit, root),
+    `${displayRoot(root)} is missing and "git archive ${commit}" failed. ` +
+      `Prepare it first with "git archive ${commit} | tar -x -C ${displayRoot(root)}".`,
+  );
+}
 
 if (isPrintCaptureTargetsRequested(ARGS)) {
+  // The container entry passes the capture's own argv through this host-side
+  // declaration preflight. Only a real capture (one that names the After
+  // commit) needs the two ~137 MB product trees; a pure declaration query must
+  // not materialise them.
+  if (AFTER_COMMIT_PREFETCH !== null) {
+    assertPinnedAfterCommit(AFTER_COMMIT_PREFETCH);
+    prepareTreeIfMissing(BEFORE_COMMIT, join(REPO_ROOT, BEFORE_ROOT));
+    prepareTreeIfMissing(PINNED_AFTER_COMMIT, join(REPO_ROOT, AFTER_ROOT));
+  }
   printCaptureTargets(SCRIPT_NAME, [CAPTURE_TARGET_IDS.DESKTOP], DEFAULT_PREVIEW_PORT);
 }
 
 const AFTER_COMMIT_ARG = parseCommitFlagValue(ARGS);
-const REPO_ROOT = CAPTURE_REPO_ROOT;
 const VITE_ENTRY = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 const BEFORE_PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
 const AFTER_PORT = BEFORE_PORT + 1;
@@ -149,11 +198,7 @@ function resolveAfterCommit() {
 }
 
 const AFTER_COMMIT = resolveAfterCommit();
-check(
-  AFTER_COMMIT === PINNED_AFTER_COMMIT,
-  `--after-commit must equal the pinned After commit ${PINNED_AFTER_COMMIT}; ` +
-    `received ${AFTER_COMMIT}.`,
-);
+assertPinnedAfterCommit(AFTER_COMMIT);
 
 /** Point one prepared source tree at this checkout's node_modules. */
 function linkSharedDependencies(root) {
@@ -171,25 +216,37 @@ function linkSharedDependencies(root) {
   symlinkSync(target, link, 'dir');
 }
 
-/** Expand one pinned archive when the tree is not prepared yet (host only). */
+/**
+ * Expand one pinned archive when the tree is not prepared yet (host only).
+ *
+ * `git archive` is written to a temporary tar inside the target root and then
+ * extracted, instead of being buffered in `execFileSync`: the product tree is
+ * well over the default 1 MiB maxBuffer, and the old in-memory pipe silently
+ * failed with ENOBUFS. The temporary archive is removed on every path.
+ */
 function expandArchive(commit, root) {
   mkdirSync(root, { recursive: true });
-  let archive;
+  const archivePath = join(root, `.plan-1141-hub-${process.pid}.tar`);
   try {
-    archive = execFileSync('git', ['archive', commit], {
-      cwd: REPO_ROOT,
-      encoding: 'buffer',
-      stdio: ['ignore', 'pipe', 'ignore'],
+    const archived = spawnSync(
+      'git',
+      ['archive', '--format=tar', `--output=${archivePath}`, commit],
+      { cwd: REPO_ROOT, stdio: 'ignore' },
+    );
+    if (archived.status !== 0) {
+      return false;
+    }
+    const extracted = spawnSync('tar', ['-xf', archivePath, '-C', root], {
+      stdio: 'ignore',
     });
-  } catch {
-    return false;
+    return extracted.status === 0;
+  } finally {
+    try {
+      unlinkSync(archivePath);
+    } catch {
+      // Never written or already removed.
+    }
   }
-  return (
-    spawnSync('tar', ['-x', '-C', root], {
-      input: archive,
-      stdio: ['pipe', 'ignore', 'ignore'],
-    }).status === 0
-  );
 }
 
 /** Prepare one source tree and prove it is the phase it claims to be. */
@@ -601,6 +658,11 @@ async function verifyAboutEntry(browser, viewport) {
 }
 
 async function run() {
+  // Load Playwright only for the actual capture. The host-side
+  // `--print-capture-targets` preflight and the pin/argument guards must work
+  // before `node_modules` exists, so a clean worktree can reach Docker and let
+  // the container install dependencies.
+  const { chromium } = await import('@playwright/test');
   const evidenceDir = join(REPO_ROOT, EVIDENCE_DIR);
   mkdirSync(evidenceDir, { recursive: true });
 

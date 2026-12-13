@@ -89,17 +89,32 @@ After（`9a95ce70`）：
 ## 复采命令
 
 ```sh
-mkdir -p .plan/plan-1141-hub-before .plan/plan-1141-hub-after
-git archive 7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf | tar -x -C .plan/plan-1141-hub-before
-git archive 9a95ce701b4464e49541040f03e4738663ee1f5f | tar -x -C .plan/plan-1141-hub-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1141-hub/capture.mjs \
   --after-commit 9a95ce701b4464e49541040f03e4738663ee1f5f
 ```
 
-容器内 `.git` 不在挂载范围内，所以两棵产品树必须在宿主先展开；脚本对缺失的
-树会尝试 `git archive`，但容器内通常拿不到仓库。重复运行会重写
-`capture-report.json` 的截图与断言，4 张 PNG 在固定容器内逐字节可复现。
+容器内 `.git` 不在挂载范围内，但容器入口会在启动 Docker 前先在宿主运行一次
+带 passthrough 参数的 `--print-capture-targets` 声明预检。预检发现
+`.plan/plan-1141-hub-before` 或 `.plan/plan-1141-hub-after` 缺 `package.json`
+时，会用宿主侧 `git archive --format=tar --output=<临时 tar> <commit>` 再
+`tar -xf` 自动展开对应固定提交（137 MB 级 archive 写临时文件，不进内存，
+临时文件用完即删），因此上面这条命令可以直接从干净工作树运行，不再要求先
+手工 `mkdir` / `git archive`。纯 `--print-capture-targets` 声明查询不带
+`--after-commit`，不会材料化这两棵产品树。
+
+宿主无法运行预检时，可退回离线 fallback 手工展开：
+
+```sh
+mkdir -p .plan/plan-1141-hub-before .plan/plan-1141-hub-after
+git archive 7e3398631f3f5b58d0c909cd5cc618dd7f4d83bf | tar -x -C .plan/plan-1141-hub-before
+git archive 9a95ce701b4464e49541040f03e4738663ee1f5f | tar -x -C .plan/plan-1141-hub-after
+npm run screenshots:container -- evidence/plan-1141-hub/capture.mjs \
+  --after-commit 9a95ce701b4464e49541040f03e4738663ee1f5f
+```
+
+重复运行会重写 `capture-report.json` 的截图与断言，4 张 PNG 在固定容器内
+逐字节可复现。
 
 ## 验证边界
 
