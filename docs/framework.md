@@ -142,7 +142,7 @@ export interface GameModule {
 
 ```text
 hashchange / 首次加载
-  → 解析 #/ 或 #/games/:id
+  → 解析 #/、#/games/<id> 或其它公开路由
   → abort 上一个路由的 AbortController，销毁 GameHandle
   → 显示路由加载态
   → 动态 import 游戏视图（引擎随之加载）
@@ -151,10 +151,35 @@ hashchange / 首次加载
   → 路由变化 / beforeunload → abort signal → handle.destroy()
 ```
 
-- 规范路由是 `#/games/<id>`（t1 选型文档第 140 行约定），`#/` 是大厅，查询串会被忽略但留给游戏读取。
+- 规范路由是 `#/games/<id>`（t1 选型文档第 140 行约定），`#/` 是大厅，查询串不参与路径匹配但原样留给游戏读取。
 - 未注册的游戏和未知路由会显示可恢复的错误页，而不是白屏。
 - `App` 同时用 `AbortController` 和递增的 `renderToken` 处理快速切换：signal 在路由变化时立即 abort，晚到的异步 `mount()` 必须丢弃并自行销毁，不会覆盖新页面。
 - 游戏不要自行修改 URL；返回大厅使用 `<a href="#/">`。
+
+外壳解析的公开路由（查询串不参与路径匹配；`#/online/minesweeper` 的 `?room=` 由外壳解码为 `roomId`，其余路由的查询串原样留给页面读取）：
+
+- `#/`：大厅，结构与数据来源见 5.1。
+- `#/about`：关于页；#1141 新增的公开路由。
+- `#/games/<id>`：游戏视图；`<id>` 必须命中 registry 中已注册的游戏。
+- `#/daily`：每日一局。
+- `#/records`：本机战绩册。
+- `#/achievements`：成就墙。
+- `#/ghosts`：本机幽灵墙。
+- `#/report/<game>/<code>`：只读战报深链。
+- `#/online/minesweeper`：联机扫雷房间入口；可带 `?room=<id>`。
+
+### 5.1 大厅结构
+
+`#/` 的大厅由 `src/app/hub.ts` 的 `renderHub()` 一次渲染。`src/app/app.ts` 只在进入 home 路由时读一次本机状态，再把只读值交给渲染器：`games` registry、`PlayHistory`、`DailyRecords.find(today)`、`ReportHistory.list().length`、成就进度和 `GhostLedger.latest()`。`renderHub()` 本身不写存储（读取器保留各自文档化的损坏负载自愈删除），也不额外读时钟。渲染顺序与数据来源如下：
+
+1. **街机厅开场 hero**（`.hero`）：眉题、标题「街机厅开场，今天这一局。」与开场文案；动作区保留唯一主 CTA「开始《镇煞》」（`.button--primary`、`#/games/zhen-sha`），另有「联机扫雷」（`#/online/minesweeper`）与「进入空白画布」（`#/games/blank`）两枚次级 ghost 链接，末尾是 GitHub 源码链接。320×640 首屏（`scrollY = 0`）保证 hero 文案与这枚主 CTA 完整可见；首屏不展示框架能力说明，框架介绍只留在 `#/about`。
+2. **次入口行**（`.hero-secondary-entries`）：四枚入口按今日一局 `#/daily`、战绩册 `#/records`、成就墙 `#/achievements`、幽灵墙 `#/ghosts` 的顺序渲染，`data-testid` 分别是 `enter-daily` / `enter-records` / `enter-achievements` / `enter-ghosts`。今日一局显示当天轮到的游戏与 `未打 / 已打`（来自 `DailyRecords` 与 `share/daily.ts` 的轮换），战绩册显示 `ReportHistory` 的条数，成就墙显示 `X/18`（来自成就进度与 `ACHIEVEMENT_TOTAL`）；幽灵墙只是通往懒加载页面的普通链接，空账本也渲染。该行排在 hero 视觉列的 featured 卡之前，320×640 首屏可见，窄屏换行而不横向滚动。
+3. **镇煞 featured 卡**（`.game-card--feature`，`#/games/zhen-sha`）：registry 中的镇煞从网格提升到 hero 视觉列，仍是同一张可交互 `game-card`，带玩法、成就进度与最近游玩；网格里不再重复。
+4. **本机幽灵**（`data-testid="hub-ghost"`，hero 与游戏网格之间）：只有 `GhostLedger.latest()` 非空且该局能被 `ghostReplayHref` 编码时才渲染，显示最近一条的结果与用时，并给出 `?ghost=` 的「再打一局」；账本为空或无法编码时整块不渲染，不留死链。它是条件渲染的区块，与次入口行里始终存在的「幽灵墙」入口不是同一件事。
+5. **游戏网格**（`#games`）：按 registry 顺序渲染镇煞之外的六张卡：贪食蛇、俄罗斯方块、2048、打砖块、扫雷与空白画布，每张卡都链到自己的 `#/games/<id>`，并显示玩法 / 操作与最近游玩；有徽章的游戏还显示成就进度。
+6. **`#/about` 入口**：网格下方只有一条「这个街机厅是怎么造的」ghost 链接（`data-testid="enter-about"`）指向 `#/about`；关于页本身由外壳懒加载，entry chunk 不包含它。
+
+覆盖证据：`#/about` 闭环见 `tests/e2e/about-cases.ts`（桌面 `tests/e2e/about.spec.ts`、Pixel 7 `tests/e2e/about.mobile.spec.ts` 与 WebKit `tests/e2e/about.mobile.webkit.spec.ts` 只接线）；次入口的今日进度见 `tests/e2e/hub-today-cases.ts`（三个 `hub-today.*.spec.ts` 只接线）；幽灵墙入口与「本机幽灵」的空 / 非空账本见 `tests/e2e/ghosts-cases.ts` 的 `defineHubGhostEntryCases()`（三个 `ghosts.*.spec.ts` 只接线）；hero 主 CTA、featured 卡、六张网格卡与 320×640 首屏见 `tests/e2e/framework.spec.ts` 与 `tests/e2e/framework-mobile-cases.ts`（WebKit 入口 `tests/e2e/framework.mobile.webkit.spec.ts`）。单测覆盖见 `tests/unit/hub.test.ts`、`tests/unit/hub-daily-entry.test.ts`、`hub-records-entry.test.ts`、`hub-achievements-entry.test.ts`、`hub-ghosts-entry.test.ts`、`hub-ghost-entry.test.ts` 与 `hub-online-entry.test.ts`。
 
 ## 6. 主循环、场景与资源
 
