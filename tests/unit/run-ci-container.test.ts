@@ -63,6 +63,23 @@ const SHA256_COMMAND = 'npm run verify:screenshots:sha256';
 const SCORE_COMMAND = 'npm run score';
 const E2E_STEP_COMMAND = 'npm run test:e2e';
 const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
+/** The exact pre-commit version both the remote and local entries install. */
+const PRE_COMMIT_VERSION = '4.7.0';
+/** pip bootstrap + user-site install under the container's fixed HOME (/tmp). */
+const PRE_COMMIT_INSTALL_COMMAND = [
+  'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
+    'https://bootstrap.pypa.io/get-pip.py --output /tmp/get-pip.py',
+  '/usr/bin/python3 /tmp/get-pip.py --user --break-system-packages',
+  '/usr/bin/python3 -m pip install --user --break-system-packages ' +
+    `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
+  '/tmp/.local/bin/pre-commit --version',
+].join(' && ');
+/** The all-files run the remote "Run pre-commit checks" step performs. */
+const PRE_COMMIT_RUN_COMMAND =
+  '/tmp/.local/bin/pre-commit run --all-files --show-diff-on-failure';
+/** The remote step runs the bare binary because pip puts it on PATH. */
+const REMOTE_PRE_COMMIT_RUN_COMMAND =
+  'pre-commit run --all-files --show-diff-on-failure';
 /** The npm command lines the default inner script runs, in execution order. */
 const DEFAULT_NPM_COMMANDS = [
   'npm ci --no-audit --no-fund',
@@ -436,10 +453,12 @@ describe('parseCiArgs', () => {
 });
 
 describe('resolveCiSteps', () => {
-  it('runs typecheck, lint, unit tests, the report gates, build and the dist gates by default', () => {
+  it('runs pre-commit, typecheck, lint, unit tests, the report gates, build and the dist gates by default', () => {
     expect(resolveCiSteps()).toEqual([...CI_DEFAULT_STEP_NAMES]);
     expect(resolveCiSteps()).toEqual([
       'install',
+      'install:pre-commit',
+      'pre-commit',
       'typecheck',
       'lint',
       'test:unit',
@@ -493,6 +512,24 @@ describe('resolveCiSteps', () => {
     ]);
   });
 
+  it('adds the pre-commit installer when an explicit selection only names the run step', () => {
+    expect(resolveCiSteps({ steps: ['pre-commit'] })).toEqual([
+      'install:pre-commit',
+      'pre-commit',
+    ]);
+    // The installer can still be selected on its own.
+    expect(resolveCiSteps({ steps: ['install:pre-commit'] })).toEqual([
+      'install:pre-commit',
+    ]);
+    // Selecting the run step through the canonical order keeps the installer
+    // ahead of it even when another step is requested too.
+    expect(resolveCiSteps({ steps: ['typecheck', 'pre-commit'] })).toEqual([
+      'install:pre-commit',
+      'pre-commit',
+      'typecheck',
+    ]);
+  });
+
   it('accepts the e2e alias and emits the canonical e2e script', () => {
     expect(resolveCiSteps({ steps: ['e2e'] })).toEqual([CI_E2E_STEP]);
 
@@ -511,7 +548,7 @@ describe('resolveCiSteps', () => {
 
   it('rejects an unknown step name with the valid list', () => {
     expect(() => resolveCiSteps({ steps: ['deploy'] })).toThrow(
-      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
+      /Unknown CI step "deploy".*install, install:pre-commit, pre-commit, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
     );
   });
 });
@@ -870,6 +907,69 @@ describe('buildCiDockerArgs', () => {
     expect(script).not.toMatch(/\|\|\s*(?:true|:)(?:\s|$)/);
   });
 
+  it('installs pre-commit after npm ci and runs it before typecheck', () => {
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps: [...CI_DEFAULT_STEP_NAMES],
+        uid: UID,
+        gid: GID,
+        lockHash: LOCK_HASH,
+      }),
+    );
+
+    const npmCiAt = script.indexOf('npm ci --no-audit --no-fund');
+    const installAt = script.indexOf(PRE_COMMIT_INSTALL_COMMAND);
+    const runAt = script.indexOf(PRE_COMMIT_RUN_COMMAND);
+    const typecheckAt = script.indexOf('npm run typecheck');
+
+    expect(npmCiAt).toBeGreaterThan(-1);
+    expect(installAt).toBeGreaterThan(npmCiAt);
+    expect(runAt).toBeGreaterThan(installAt);
+    expect(typecheckAt).toBeGreaterThan(runAt);
+    expect(script).toContain(`pre-commit==${PRE_COMMIT_VERSION}`);
+
+    // The remote verify job installs the same pinned version and runs the same
+    // all-files command; the local entry only differs by using the absolute
+    // binary path because pip's user-site bin is not on PATH.
+    const remote = verifyRunCommands();
+    expect(
+      remote.some((command) => command.includes(`pre-commit==${PRE_COMMIT_VERSION}`)),
+    ).toBe(true);
+    expect(remote).toContain(REMOTE_PRE_COMMIT_RUN_COMMAND);
+  });
+
+  it('documents pre-commit as a local step and WebKit as the only remote-only gate', () => {
+    const source = readFileSync(CLI_SCRIPT, 'utf8');
+    const header = source.slice(0, source.indexOf('*/'));
+
+    expect(header).toContain('pre-commit run --all-files --show-diff-on-failure');
+    expect(header).not.toContain('leaves pre-commit out');
+    expect(header).toContain(
+      'The only remote-only gate left is the WebKit narrow smoke test',
+    );
+  });
+
+  it('installs pre-commit before running it when only pre-commit is selected', () => {
+    const steps = resolveCiSteps({ steps: ['pre-commit'] });
+    expect(steps).toEqual(['install:pre-commit', 'pre-commit']);
+
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps,
+        uid: UID,
+        gid: GID,
+      }),
+    );
+
+    const installAt = script.indexOf(PRE_COMMIT_INSTALL_COMMAND);
+    expect(installAt).toBeGreaterThan(-1);
+    expect(script.indexOf(PRE_COMMIT_RUN_COMMAND)).toBeGreaterThan(installAt);
+    expect(script).not.toContain('npm ci');
+    expect(script).not.toContain('npm run typecheck');
+  });
+
   it('writes the Vitest report once and reuses it from verify:doc-counts', () => {
     const script = commandScript(
       buildCiDockerArgs({
@@ -1151,6 +1251,8 @@ describe('runCiContainer', () => {
 
   it('propagates a non-zero container exit code from every added gate', async () => {
     const gates = [
+      ['install:pre-commit', 10, PRE_COMMIT_INSTALL_COMMAND],
+      ['pre-commit', 11, PRE_COMMIT_RUN_COMMAND],
       ['test:unit', 3, UNIT_TEST_COMMAND],
       ['verify:doc-counts', 4, DOC_COUNTS_COMMAND],
       ['verify:screenshots:doc-dims', 5, DOC_DIMS_COMMAND],
@@ -1227,8 +1329,17 @@ describe('runCiContainer', () => {
     expect(command).toContain(`-v ${linkedCommonDir}:${linkedCommonDir}:ro`);
     expect(command).toContain(PINNED_IMAGE);
     expect(command).toContain('npm run check:pages-build');
-    // The dry run lists every local gate: the report reuse, the two screenshot
-    // verifications and score, with e2e left for --e2e.
+    // The dry run lists every local gate: pre-commit and its installer, the
+    // report reuse, the two screenshot verifications and score, with e2e left
+    // for --e2e.
+    expect(command).toContain(PRE_COMMIT_INSTALL_COMMAND);
+    expect(command).toContain(PRE_COMMIT_RUN_COMMAND);
+    expect(command.indexOf(PRE_COMMIT_INSTALL_COMMAND)).toBeLessThan(
+      command.indexOf(PRE_COMMIT_RUN_COMMAND),
+    );
+    expect(command.indexOf(PRE_COMMIT_RUN_COMMAND)).toBeLessThan(
+      command.indexOf('npm run typecheck'),
+    );
     expect(command).toContain(UNIT_TEST_COMMAND);
     expect(command).toContain(DOC_COUNTS_COMMAND);
     expect(command).toContain(DOC_DIMS_COMMAND);

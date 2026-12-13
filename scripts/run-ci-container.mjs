@@ -19,6 +19,8 @@
  * that does not exist inside the container and git commands cannot run.
  *
  *   npm ci (only when node_modules is missing or the lock marker differs)
+ *   -> install pre-commit 4.7.0 into the caller-writable HOME
+ *   -> pre-commit run --all-files --show-diff-on-failure
  *   -> npm run typecheck
  *   -> npm run lint
  *   -> npm run test:unit (also writes test-results/vitest-report.json)
@@ -34,6 +36,19 @@
  *   -> npm run score
  *
  * The order mirrors the remote `verify` job in `.github/workflows/ci.yml`.
+ * The only remote-only gate left is the WebKit narrow smoke test: it needs the
+ * WebKit capture flow and is deliberately not part of this entry.
+ *
+ * The image's `/usr/bin/python3` has no pip, and the container runs as the
+ * calling host uid / gid rather than root, so it cannot write the system
+ * Python. The install step therefore bootstraps pip with `get-pip.py` into the
+ * caller-writable HOME (`/tmp/.local`) and installs the same pinned
+ * `pre-commit==4.7.0` as the remote job; the run step invokes that binary.
+ * The container is ephemeral, so both the pip bootstrap and the pre-commit
+ * hook environments are downloaded on every run instead of reusing the remote
+ * `actions/cache`: this entry needs network access to bootstrap.pypa.io, PyPI
+ * and the hook repository.
+ *
  * `test:unit` writes the Vitest JSON report under the gitignored
  * `test-results/`, and the `verify:doc-counts` step reuses that report with
  * `--report` instead of running the unit tests again there (the later `score`
@@ -47,14 +62,15 @@
  * `--e2e` appends `npm run test:e2e` and then
  * `node scripts/check-e2e-flakes.mjs`, which reads the
  * `test-results/e2e-report.json` Playwright writes because the container sets
- * `CI=true`. The remote-only screenshot gate is the WebKit narrow smoke test:
- * it needs the WebKit capture flow and is deliberately not part of this entry.
+ * `CI=true`.
  *
  * `--steps` runs only the listed steps, but an explicit `verify:doc-counts`
  * also adds the `test:unit` step that produces its report, so no generated
- * script can reference a report that was never written. `check:e2e-flakes` is
- * not widened into a full e2e run; selected alone it reads the report of an
- * existing run, and its CLI fails readably when that report is missing.
+ * script can reference a report that was never written. An explicit
+ * `pre-commit` adds its `install:pre-commit` step, so the run step never uses
+ * a binary the container did not install. `check:e2e-flakes` is not widened
+ * into a full e2e run; selected alone it reads the report of an existing run,
+ * and its CLI fails readably when that report is missing.
  * `--dry-run` prints the `docker run` argv without touching Docker. Docker
  * being unavailable, a locally cached image built for another platform, or an
  * unknown step name is reported as a readable error with a non-zero exit code.
@@ -74,6 +90,7 @@ import {
   CAPTURE_REPO_ROOT,
 } from './lib/capture-env.mjs';
 import {
+  CONTAINER_FIXED_ENV,
   CONTAINER_WORKDIR,
   assertCallerIdentity,
   buildContainerArgs,
@@ -82,11 +99,16 @@ import {
 import { CAPTURE_LOCK_HASH_FILE } from './run-container-capture.mjs';
 
 /**
- * npm script every named CI step runs. `install` has no npm script, and
- * `check:e2e-flakes` runs its Node CLI directly (the remote job does the same).
+ * npm script every named CI step runs. `install`, `install:pre-commit` and
+ * `pre-commit` have no npm script: the installer bootstraps pip and the run
+ * step invokes the installed binary, matching the remote "Install pre-commit"
+ * and "Run pre-commit checks" steps. `check:e2e-flakes` runs its Node CLI
+ * directly (the remote job does the same).
  */
 export const CI_STEPS = Object.freeze({
   install: null,
+  'install:pre-commit': null,
+  'pre-commit': null,
   typecheck: 'typecheck',
   lint: 'lint',
   'test:unit': 'test:unit',
@@ -110,6 +132,8 @@ export const CI_STEP_NAMES = Object.freeze(Object.keys(CI_STEPS));
 /** Steps a normal run executes, before the optional e2e steps. */
 export const CI_DEFAULT_STEP_NAMES = Object.freeze([
   'install',
+  'install:pre-commit',
+  'pre-commit',
   'typecheck',
   'lint',
   'test:unit',
@@ -131,13 +155,44 @@ export const CI_E2E_STEP = 'test:e2e';
 /** The flake gate `--e2e` appends after the e2e run. */
 const CI_E2E_FLAKES_STEP = 'check:e2e-flakes';
 
+/** The exact pre-commit version the remote verify job installs. */
+const PRE_COMMIT_VERSION = '4.7.0';
+
 /**
- * Steps whose command reads a report produced by an earlier step. An explicit
- * `--steps` selection adds the producer too, so the consumer never points at a
- * report that was never written.
+ * The container fixes `HOME` to `/tmp`, so the user site and scripts pip
+ * installs as the caller live under that writable directory.
+ */
+const PRE_COMMIT_USER_PREFIX = `${CONTAINER_FIXED_ENV.HOME}/.local`;
+const PRE_COMMIT_BIN = `${PRE_COMMIT_USER_PREFIX}/bin/pre-commit`;
+const PRE_COMMIT_GET_PIP = `${CONTAINER_FIXED_ENV.HOME}/get-pip.py`;
+
+/**
+ * Bootstrap pip for the image interpreter without touching the root-owned
+ * system Python, then install the pinned pre-commit into the caller's user
+ * site. The remote job uses the same interpreter and `--break-system-packages`
+ * because it runs as root; as the caller we add `--user` so the install lands
+ * in the writable HOME. `--version` proves the binary runs with that site.
+ */
+const PRE_COMMIT_INSTALL_COMMAND = [
+  'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
+    `https://bootstrap.pypa.io/get-pip.py --output ${PRE_COMMIT_GET_PIP}`,
+  `/usr/bin/python3 ${PRE_COMMIT_GET_PIP} --user --break-system-packages`,
+  '/usr/bin/python3 -m pip install --user --break-system-packages ' +
+    `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
+  `${PRE_COMMIT_BIN} --version`,
+].join(' && ');
+
+/** The same all-files run the remote "Run pre-commit checks" step uses. */
+const PRE_COMMIT_RUN_COMMAND = `${PRE_COMMIT_BIN} run --all-files --show-diff-on-failure`;
+
+/**
+ * Steps whose command needs an earlier producer. An explicit `--steps`
+ * selection adds it too, so the consumer never points at a report that was
+ * never written or a pre-commit binary that was never installed.
  */
 const CI_STEP_PREREQUISITES = Object.freeze({
   'verify:doc-counts': Object.freeze(['test:unit']),
+  'pre-commit': Object.freeze(['install:pre-commit']),
 });
 
 /** Vitest JSON report under the gitignored container `test-results/` dir. */
@@ -304,10 +359,17 @@ export function packageLockHash({
  *
  * Most steps are a plain npm script. `test:unit` also writes the Vitest JSON
  * report the doc-counts gate reuses, `verify:doc-counts` points at that report
- * instead of measuring the unit tests again, and `check:e2e-flakes` runs the
- * Node CLI the remote job runs because it has no npm script.
+ * instead of measuring the unit tests again, the two pre-commit steps bootstrap
+ * and invoke the pinned binary, and `check:e2e-flakes` runs the Node CLI the
+ * remote job runs because it has no npm script.
  */
 function ciStepCommand(name, workdir) {
+  if (name === 'install:pre-commit') {
+    return PRE_COMMIT_INSTALL_COMMAND;
+  }
+  if (name === 'pre-commit') {
+    return PRE_COMMIT_RUN_COMMAND;
+  }
   if (name === 'test:unit') {
     return (
       `npm run test:unit -- --reporter=default --reporter=json ` +
