@@ -112,9 +112,13 @@ describe('hub card art', () => {
     expect(card).toContain('data-testid="game-card-zhen-sha"');
     expect(hero).toContain(card);
     // The interactive wrapper is not hidden; only the decorative art inside it.
-    expect(html).toMatch(
-      /<div class="hero-visual">\s*<a class="game-card game-card--feature"/,
-    );
+    // The secondary-entry row now leads the visual column, so this checks the
+    // card still sits in `.hero-visual` rather than being its first child.
+    const visualStart = html.indexOf('<div class="hero-visual">');
+    expect(visualStart).toBeGreaterThanOrEqual(0);
+    expect(
+      html.indexOf('<a class="game-card game-card--feature"', visualStart),
+    ).toBeGreaterThan(visualStart);
     expect(card.slice(0, card.indexOf('>'))).not.toContain('aria-hidden');
 
     // The card face is inline SVG from hub.ts, not a CSS data URI or <image>.

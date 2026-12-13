@@ -162,12 +162,13 @@ describe('hub achievements entry', () => {
     expect(achievementsHref()).toBe('#/achievements');
     expect(parseRoute(achievementsHref())).toEqual({ kind: 'achievements' });
 
-    // The entry follows the featured card in the same visual column, after the
-    // existing daily / records links and before the ghost wall.
+    // The shared secondary row leads the visual column, ahead of the featured
+    // card, and this entry keeps its order after the existing daily / records
+    // links and before the ghost wall.
     const visual = heroVisualBlock(html);
     expect(visual).toContain('data-testid="game-card-zhen-sha"');
-    expect(visual.indexOf('data-testid="game-card-zhen-sha"')).toBeLessThan(
-      visual.indexOf(ENTRY_MARKER),
+    expect(visual.indexOf(ENTRY_MARKER)).toBeLessThan(
+      visual.indexOf('data-testid="game-card-zhen-sha"'),
     );
     expect(visual.indexOf('data-testid="enter-records"')).toBeLessThan(
       visual.indexOf(ENTRY_MARKER),
