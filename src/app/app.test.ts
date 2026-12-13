@@ -11,11 +11,12 @@ import type { GhostRun } from '../share/ghost-contract';
 import { encodeGhostLink, ghostHref, ghostReplayHref } from '../share/ghost-link';
 import type { ReportCard } from '../share/report-card';
 import { encodeReportLink } from '../share/report-link';
-import { ACHIEVEMENT_PROGRESS_VERSION } from '../share/achievements';
+import { ACHIEVEMENT_PROGRESS_VERSION, ACHIEVEMENT_TOTAL } from '../share/achievements';
 import { App, type AppOptions } from './app';
 import type { AchievementsPageOptions } from './achievements-page';
 import type { GhostsPageOptions } from './ghosts-page';
 import type { RecordsPageOptions } from './records-page';
+import { parseRoute } from './router';
 
 // App imports the report page dynamically, so the lazy-import failure and
 // pending-import race tests install a per-test `vi.doMock` and reset the module
@@ -1320,6 +1321,69 @@ describe('App hub route', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows the unplayed state when only another day is checked in, plus zero counts', async () => {
+    // Seed the 2026-12-08 check-in but inject 2026-12-10: a wrong date key or a
+    // "the daily history is non-empty" shortcut would paint 已打 here.
+    seedDailyRecord();
+    const { root } = await startAt('#/', {
+      now: () => new Date(2026, 11, 10, 12, 0, 0),
+    });
+
+    const daily = root.querySelector<HTMLAnchorElement>(
+      '#view [data-testid="enter-daily"]',
+    );
+    const records = root.querySelector<HTMLAnchorElement>(
+      '#view [data-testid="enter-records"]',
+    );
+    const achievements = root.querySelector<HTMLAnchorElement>(
+      '#view [data-testid="enter-achievements"]',
+    );
+
+    expect(root.dataset.route).toBe('home');
+    expect(daily?.getAttribute('href')).toBe('#/daily');
+    expect(daily?.textContent).toContain('今日一局 · 未打');
+    expect(daily?.textContent).not.toContain('今日一局 · 已打');
+    expect(records?.getAttribute('href')).toBe('#/records');
+    expect(records?.textContent).toBe('战绩册 · 0 条');
+    expect(achievements?.tagName).toBe('A');
+    expect(achievements?.getAttribute('href')).toBe('#/achievements');
+    expect(achievements?.textContent).toBe(`成就墙 · 0/${ACHIEVEMENT_TOTAL}`);
+    // The shared router resolves the new entry, not only the hub's spelling.
+    expect(parseRoute(achievements?.getAttribute('href') ?? '')).toEqual({
+      kind: 'achievements',
+    });
+  });
+
+  it('projects today\'s check-in, the record list and the unlocked badges onto the hub', async () => {
+    seedDailyRecord();
+    seedReportHistory();
+    seedAchievementProgress();
+    // Spy after seeding so only the home render's calls are observed. The
+    // constructor's `settings.sound` read is filtered out by key below.
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+
+    const { root } = await startAt('#/', {
+      now: () => new Date(2026, 11, 8, 12, 0, 0),
+    });
+
+    const text = (id: string) =>
+      root.querySelector<HTMLElement>(`#view [data-testid="${id}"]`)?.textContent;
+
+    expect(text('enter-daily')).toContain('今日一局 · 已打');
+    expect(text('enter-daily')).not.toContain('今日一局 · 未打');
+    expect(text('enter-records')).toBe('战绩册 · 2 条');
+    // The seeded progress unlocks exactly five of the eighteen badges.
+    expect(text('enter-achievements')).toBe(`成就墙 · 5/${ACHIEVEMENT_TOTAL}`);
+
+    // One read per source: the shell reads each store once per home render
+    // instead of letting the renderer query it per entry.
+    const reads = (key: string) =>
+      getItem.mock.calls.filter(([callKey]) => callKey === key).length;
+    expect(reads(DAILY_RECORD_KEY)).toBe(1);
+    expect(reads(REPORT_HISTORY_KEY)).toBe(1);
+    expect(reads(ACHIEVEMENT_PROGRESS_KEY)).toBe(1);
   });
 
   it('reads the achievement progress once and renders it on the lobby cards', async () => {

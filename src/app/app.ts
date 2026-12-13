@@ -16,9 +16,15 @@ import {
   type GhostRouteInvalidReason,
 } from '../games/ghost-start';
 import { findGame, games } from '../games/registry';
-import { readAchievementProgress } from '../share/achievements';
+import {
+  ACHIEVEMENT_TOTAL,
+  readAchievementProgress,
+  unlockedAchievementCount,
+} from '../share/achievements';
 import { formatDailyDateKey } from '../share/daily';
+import { DailyRecords } from '../share/daily-record';
 import { createGhostLedger } from '../share/ghost-ledger';
+import { ReportHistory } from '../share/report-history';
 import { renderHub } from './hub';
 import {
   loadOnlineRoomClient,
@@ -278,19 +284,36 @@ export class App {
     this.root.dataset.route = route.kind;
 
     if (route.kind === 'home') {
-      // The hub projects stored progress and the newest local ghost: read both
-      // once per render and hand them to the renderer. Rendering adds no write
-      // of its own; `latest()` keeps the ledger's documented self-heal write
-      // for a corrupt or oversized payload (pinned in the hub-ghost tests).
+      // The hub projects local state: stored progress, the newest local ghost,
+      // today's check-in and the record count. Read everything once per render
+      // here (the renderer never touches storage) and hand the already-read
+      // values to `renderHub`. The render path adds no write of its own; the
+      // readers keep their documented corrupt-payload self-heal removals
+      // (`readAchievementProgress`, `DailyRecords.find`, `ReportHistory.list`
+      // and the ghost ledger's `latest()`). One `now` call is shared by the
+      // status, the daily rotation and "last played", so a clock that crosses
+      // midnight between reads cannot mix two days.
+      const now = this.now();
       const progress = readAchievementProgress(this.storage);
       const lastGhost = createGhostLedger(this.storage).latest();
+      const todayKey = formatDailyDateKey(now);
+      const dailyPlayed =
+        typeof todayKey === 'string' &&
+        new DailyRecords(this.storage).find(todayKey) !== null;
+      const recordCount = new ReportHistory(this.storage).list().length;
       this.view.className = 'view';
       this.view.innerHTML = renderHub(
         games,
         this.playHistory,
-        this.now().getTime(),
+        now.getTime(),
         progress,
         lastGhost,
+        {
+          dailyPlayed,
+          recordCount,
+          achievementUnlocked: unlockedAchievementCount(progress),
+          achievementTotal: ACHIEVEMENT_TOTAL,
+        },
       );
       document.title = 'Playground Arcade · 六款游戏，打开就玩';
       return;

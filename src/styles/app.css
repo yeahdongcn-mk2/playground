@@ -461,12 +461,25 @@ ol {
   place-items: center;
 }
 
-/* Shared class of the secondary lobby entry anchors (daily, records and ghost
-   wall), placed under the featured card. At 320x640 the hero copy and primary
-   CTA take the first screen, so this row follows them. The name predates the
-   third entry and is kept because the daily / records entry tests pin the
-   class. */
+/* Shared class of the secondary lobby entry anchors (daily, records,
+   achievements and ghost wall), placed under the featured card. At 320x640 the
+   hero copy and primary CTA take the first screen, so this row follows them.
+   The name predates the extra entries and is kept because the daily / records
+   entry tests pin the class. */
 .hero-records-entry {
+  max-width: 100%;
+}
+
+/* The four secondary entries wrap inside the hero visual instead of forcing a
+   horizontal scrollbar: their labels (today's state, record count, badge
+   count and ghost wall) are wider than the old three-link row at the phone and
+   narrow two-column widths. Each anchor keeps the shared 44px touch height;
+   the row only grows vertically. */
+.hero-secondary-entries {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
   max-width: 100%;
 }
 
@@ -1604,16 +1617,15 @@ kbd {
   }
 }
 
-/* The daily / records / ghost-wall entries share one inline row under the
-   featured card. On phones the row becomes a nowrap flex line with tighter
-   padding and gaps: at ≤420px that keeps all three entries on one line on
-   390px-wide phones even when the daily title is the widest (俄罗斯方块), and
-   the 4px inline padding keeps the row within the 320px-wide viewport.
-   Desktop keeps the shared button spacing. */
+/* The daily / records / achievements / ghost-wall entries sit under the
+   featured card and wrap. On phones the row keeps tighter padding and gaps so
+   the wrap points stay balanced: each entry stays whole (`white-space:
+   nowrap`) and the 4px inline padding keeps every individual anchor within the
+   320px-wide viewport. Desktop keeps the shared button spacing. */
 @media (max-width: 420px) {
   .hero-secondary-entries {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 4px;
   }
@@ -1626,13 +1638,12 @@ kbd {
 }
 
 /* At 861-1080px the hero stays two-column but its visual track narrows to
-   roughly 351-450px, less than the row's ~390px max-content with the widest
-   daily title. Keep the same single row there with lighter padding than the
-   phone rule. */
+   roughly 351-450px, less than the four-entry row's max-content. Keep the same
+   wrapping row there with lighter padding than the phone rule. */
 @media (min-width: 861px) and (max-width: 1080px) {
   .hero-secondary-entries {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
   }

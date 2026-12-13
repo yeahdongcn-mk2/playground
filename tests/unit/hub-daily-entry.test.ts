@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { renderHub } from '../../src/app/hub';
+import { renderHub, type HubTodaySummary } from '../../src/app/hub';
 import type { PlayHistoryReader } from '../../src/app/play-history';
 import { dailyHref, parseRoute } from '../../src/app/router';
 import { dailyPlanFor, formatDailyDateKey } from '../../src/share/daily';
+import { ACHIEVEMENT_TOTAL } from '../../src/share/achievements';
 import { findGame, games } from '../../src/games/registry';
 
 const NO_HISTORY: PlayHistoryReader = { lastPlayed: () => null };
@@ -16,6 +17,13 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HUB_SOURCE = readFileSync(join(REPO_ROOT, 'src', 'app', 'hub.ts'), 'utf8');
 const APP_CSS = readFileSync(join(REPO_ROOT, 'src', 'styles', 'app.css'), 'utf8');
 const ENTRY_MARKER = 'data-testid="enter-daily"';
+/** The empty shell summary: today unplayed, no records, no badges. */
+const EMPTY_TODAY: HubTodaySummary = {
+  dailyPlayed: false,
+  recordCount: 0,
+  achievementUnlocked: 0,
+  achievementTotal: ACHIEVEMENT_TOTAL,
+};
 
 /**
  * Noon local time on one calendar day. The local date key is the same in every
@@ -92,8 +100,22 @@ describe('hub daily entry', () => {
     // The router helper owns the spelling; parseRoute is the shell contract.
     expect(dailyHref()).toBe('#/daily');
     expect(parseRoute(dailyHref())).toEqual({ kind: 'daily' });
-    expect(block).toContain('今日一局');
+    expect(block).toContain('今日一局 · 未打');
+    expect(block).not.toContain('今日一局 · 已打');
     expect(block).toContain(expectedTitle(DEC_8));
+  });
+
+  it('shows the played state from the shell summary', () => {
+    const html = renderHub(games, NO_HISTORY, DEC_8, undefined, undefined, {
+      ...EMPTY_TODAY,
+      dailyPlayed: true,
+    });
+    const block = entryBlock(html);
+
+    expect(block).toContain('今日一局 · 已打');
+    expect(block).not.toContain('今日一局 · 未打');
+    // The state is additive: the entry still names today's game.
+    expect(block).toContain(`<small>${expectedTitle(DEC_8)}</small>`);
   });
 
   it('shows the game share/daily rotates to for the injected clock', () => {
@@ -203,9 +225,10 @@ describe('hub daily entry', () => {
       /DAILY_GAME_IDS|DAILY_EPOCH_DATE_KEY|dailyGameId|dailySeed|dailyPlanFor\s*\(\s*['"]/,
     );
     // The lobby only builds the link: it never reads storage and never installs
-    // the game debug handle.
+    // the game debug handle. The shell owns the `DailyRecords` read.
     expect(HUB_SOURCE).not.toMatch(
       /localStorage|sessionStorage|createBrowserStorage|window\.__playground/,
     );
+    expect(HUB_SOURCE).not.toMatch(/daily-record|report-history/);
   });
 });

@@ -67,44 +67,77 @@ async function expectNotObstructed(target: Locator, label: string): Promise<void
 }
 
 /**
- * Assert the daily / records / ghosts links still paint on one row.
+ * Assert the four secondary links fit inside the viewport, keep the shared
+ * 44px touch height and never force a horizontal scroll.
  *
- * The compact `.hero-secondary-entries` rules only show up in a real browser:
- * a wrapped row adds no horizontal overflow, so the viewport checks alone
- * would not catch a removed or narrowed media query.
+ * The `.hero-secondary-entries` rules only show up in a real browser. The
+ * four labels are wider than the old three-link row, so on phones and in the
+ * narrow two-column band they wrap onto multiple lines. This helper therefore
+ * checks the whole group rather than insisting on one row: every anchor's box
+ * stays inside the viewport and the row's own box, each anchor is at least
+ * 44px tall, the group wraps onto at least `minRows` lines when the caller
+ * pins that, and the document has no sideways overflow. Sizing the group to
+ * its max-content instead of the available track would fail these checks.
  */
-async function expectSecondaryEntriesOnOneRow(page: Page): Promise<void> {
+async function expectSecondaryEntriesFitViewport(
+  page: Page,
+  minRows = 1,
+): Promise<void> {
   const row = page.locator('.hero-secondary-entries');
   await expect(row, 'the secondary lobby row exists').toHaveCount(1);
+  const entryIds = [
+    'enter-daily',
+    'enter-records',
+    'enter-achievements',
+    'enter-ghosts',
+  ] as const;
   const entries = row.locator(
-    '[data-testid="enter-daily"], [data-testid="enter-records"], [data-testid="enter-ghosts"]',
+    '[data-testid="enter-daily"], [data-testid="enter-records"], ' +
+      '[data-testid="enter-achievements"], [data-testid="enter-ghosts"]',
   );
-  await expect(entries, 'the row holds the three secondary entries').toHaveCount(3);
+  await expect(entries, 'the row holds the four secondary entries').toHaveCount(4);
+  for (const id of entryIds) {
+    await expect(page.getByTestId(id), `${id} renders once`).toHaveCount(1);
+  }
   await row.scrollIntoViewIfNeeded();
+
+  const viewport = page.viewportSize();
+  expect(viewport, 'viewport size should be available').not.toBeNull();
+  if (viewport === null) {
+    return;
+  }
 
   const boxes = await entries.evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect();
-      return { top: rect.top, left: rect.left, right: rect.right };
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        height: rect.height,
+      };
     }),
   );
-  const [first] = boxes;
-  expect(first, 'the daily entry renders a box').toBeDefined();
-  if (first === undefined) {
-    return;
-  }
-  for (const box of boxes) {
+  expect(boxes, 'the four secondary entries render a box').toHaveLength(4);
+  for (const [index, box] of boxes.entries()) {
     expect(
-      Math.abs(box.top - first.top),
-      'all three secondary entries share one row',
-    ).toBeLessThanOrEqual(0.5);
+      box.height,
+      `secondary entry ${index} touch height`,
+    ).toBeGreaterThanOrEqual(44);
+    expect(
+      box.left,
+      `secondary entry ${index} starts inside the viewport`,
+    ).toBeGreaterThanOrEqual(-0.5);
+    expect(
+      box.right,
+      `secondary entry ${index} ends inside the viewport width`,
+    ).toBeLessThanOrEqual(viewport.width + 0.5);
   }
 
   const rowBox = await row.boundingBox();
   expect(rowBox, 'the secondary row renders a box').not.toBeNull();
-  const viewport = page.viewportSize();
-  expect(viewport, 'viewport size should be available').not.toBeNull();
-  if (rowBox === null || viewport === null) {
+  if (rowBox === null) {
     return;
   }
   expect(rowBox.x, 'the row starts inside the viewport').toBeGreaterThanOrEqual(-0.5);
@@ -112,6 +145,53 @@ async function expectSecondaryEntriesOnOneRow(page: Page): Promise<void> {
     rowBox.x + rowBox.width,
     'the row ends inside the viewport width',
   ).toBeLessThanOrEqual(viewport.width + 0.5);
+  // Every anchor sits inside the row's own box, so a wrapped entry cannot spill
+  // sideways into the next visual section or below the section at 320px.
+  for (const [index, box] of boxes.entries()) {
+    expect(
+      box.left,
+      `secondary entry ${index} stays inside the row's left`,
+    ).toBeGreaterThanOrEqual(rowBox.x - 0.5);
+    expect(
+      box.right,
+      `secondary entry ${index} stays inside the row's right`,
+    ).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    expect(
+      box.top,
+      `secondary entry ${index} stays inside the row's top`,
+    ).toBeGreaterThanOrEqual(rowBox.y - 0.5);
+    expect(
+      box.bottom,
+      `secondary entry ${index} stays inside the row's bottom`,
+    ).toBeLessThanOrEqual(rowBox.y + rowBox.height + 0.5);
+  }
+
+  // Count separate visual lines by clustering tops that differ by more than a
+  // subpixel. At 320px the caller requires at least two lines, so a future
+  // change that squeezes the four labels back into one line cannot pass just
+  // because it still happens to fit.
+  const sortedTops = boxes.map((box) => box.top).sort((a, b) => a - b);
+  let rows = 0;
+  let previousTop: number | null = null;
+  for (const top of sortedTops) {
+    if (previousTop === null || top - previousTop > 1) {
+      rows += 1;
+    }
+    previousTop = top;
+  }
+  expect(
+    rows,
+    'the secondary entries wrap onto the expected number of lines',
+  ).toBeGreaterThanOrEqual(minRows);
+
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(
+    overflow.scrollWidth,
+    'the secondary entries must not force horizontal scrolling',
+  ).toBeLessThanOrEqual(overflow.clientWidth + 1);
 }
 
 /**
@@ -269,11 +349,11 @@ export function defineFrameworkMobileCases(): void {
         // assertions above, so no separate numeric assertion tracks them.
 
         // Every CTA in the opening keeps the shared 44px touch target. Pin the
-        // expected six entries (primary, online room, blank, daily, records,
-        // ghosts; #1134 adds the third secondary link) so a vanished hero
-        // button cannot make this loop pass vacuously.
+        // expected seven entries (primary, online room, blank, daily, records,
+        // achievements and ghosts) so a vanished hero button cannot make this
+        // loop pass vacuously.
         const heroButtons = page.locator('.hero .button');
-        await expect(heroButtons).toHaveCount(6);
+        await expect(heroButtons).toHaveCount(7);
         for (let index = 0; index < (await heroButtons.count()); index += 1) {
           const button = heroButtons.nth(index);
           const box = await button.boundingBox();
@@ -281,13 +361,14 @@ export function defineFrameworkMobileCases(): void {
           expect(box!.height, `hero CTA ${index} touch height`).toBeGreaterThanOrEqual(44);
         }
 
-        // One row at the phone viewport, and at 900px where the two-column
-        // hero keeps its visual track narrow (#1134).
-        await expectSecondaryEntriesOnOneRow(page);
+        // The secondary group fits the phone viewport and the 900px two-column
+        // hero where its visual track narrows (#1134). At 320px the four labels
+        // must wrap onto at least two lines instead of scrolling sideways.
+        await expectSecondaryEntriesFitViewport(page, 2);
         const phoneViewport = page.viewportSize();
         await page.setViewportSize({ width: 900, height: 900 });
         await page.waitForFunction(() => window.innerWidth === 900);
-        await expectSecondaryEntriesOnOneRow(page);
+        await expectSecondaryEntriesFitViewport(page);
         if (phoneViewport !== null) {
           await page.setViewportSize(phoneViewport);
           await page.waitForFunction(

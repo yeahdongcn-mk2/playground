@@ -377,12 +377,15 @@ describe('hub local ghost entry', () => {
       /localStorage|sessionStorage|createBrowserStorage|createGhostLedger/,
     );
     // Only the shell reads the newest entry and passes it into the renderer.
+    // The one shared clock now feeds the daily status and "last played" too,
+    // and the trailing `today` summary carries the other local counts.
     expect(APP_SOURCE).toMatch(
       /const lastGhost = createGhostLedger\(this\.storage\)\.latest\(\);/,
     );
     expect(APP_SOURCE).toMatch(
-      /renderHub\(\s*games,\s*this\.playHistory,\s*this\.now\(\)\.getTime\(\),\s*progress,\s*lastGhost,?\s*\)/,
+      /renderHub\(\s*games,\s*this\.playHistory,\s*now\.getTime\(\),\s*progress,\s*lastGhost,\s*\{/,
     );
+    expect(APP_SOURCE).toMatch(/achievementTotal:\s*ACHIEVEMENT_TOTAL/);
     // The new block reuses the shared button touch target and lives in the
     // shared stylesheet, not in inline styles.
     expect(APP_CSS).toContain('.hub-ghost');

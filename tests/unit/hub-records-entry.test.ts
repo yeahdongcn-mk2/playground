@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { renderHub } from '../../src/app/hub';
+import { renderHub, type HubTodaySummary } from '../../src/app/hub';
 import type { PlayHistoryReader } from '../../src/app/play-history';
-import { recordsHref } from '../../src/app/router';
+import { parseRoute, recordsHref } from '../../src/app/router';
+import { ACHIEVEMENT_TOTAL } from '../../src/share/achievements';
 import { games } from '../../src/games/registry';
 
 const NO_HISTORY: PlayHistoryReader = { lastPlayed: () => null };
@@ -16,6 +17,13 @@ const HUB_SOURCE = readFileSync(join(REPO_ROOT, 'src', 'app', 'hub.ts'), 'utf8')
 const APP_SOURCE = readFileSync(join(REPO_ROOT, 'src', 'app', 'app.ts'), 'utf8');
 const APP_CSS = readFileSync(join(REPO_ROOT, 'src', 'styles', 'app.css'), 'utf8');
 const ENTRY_MARKER = 'data-testid="enter-records"';
+/** The empty shell summary: today unplayed, no records, no badges. */
+const EMPTY_TODAY: HubTodaySummary = {
+  dailyPlayed: false,
+  recordCount: 0,
+  achievementUnlocked: 0,
+  achievementTotal: ACHIEVEMENT_TOTAL,
+};
 
 /** The complete `<section class="hero">` block of one hub render. */
 function heroBlock(html: string): string {
@@ -81,7 +89,46 @@ describe('hub records entry', () => {
       visual.indexOf(ENTRY_MARKER),
     );
     expect(tag).toContain(`href="${recordsHref()}"`);
-    expect(block).toContain('战绩册');
+    // The router helper owns the spelling; parseRoute is the shell contract.
+    expect(recordsHref()).toBe('#/records');
+    expect(parseRoute(recordsHref())).toEqual({ kind: 'records' });
+    expect(block).toContain('战绩册 · 0 条');
+  });
+
+  it('shows the record count from the shell summary', () => {
+    for (const recordCount of [1, 2, 30]) {
+      const block = entryBlock(
+        renderHub(games, NO_HISTORY, undefined, undefined, undefined, {
+          ...EMPTY_TODAY,
+          recordCount,
+        }),
+      );
+      expect(block).toContain(`战绩册 · ${recordCount} 条`);
+    }
+  });
+
+  it('degrades an unusable count to exactly zero and floors fractions', () => {
+    for (const recordCount of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const block = entryBlock(
+        renderHub(games, NO_HISTORY, undefined, undefined, undefined, {
+          ...EMPTY_TODAY,
+          recordCount,
+        }),
+      );
+      expect(block).toContain('战绩册 · 0 条');
+      expect(block).not.toContain('NaN');
+      expect(block).not.toContain('Infinity');
+    }
+
+    // A fractional count is still usable; the display floors it rather than
+    // painting "2.7 条".
+    const fractional = entryBlock(
+      renderHub(games, NO_HISTORY, undefined, undefined, undefined, {
+        ...EMPTY_TODAY,
+        recordCount: 2.7,
+      }),
+    );
+    expect(fractional).toContain('战绩册 · 2 条');
   });
 
   it('renders an anchor that keyboard focus can land on', () => {
@@ -124,5 +171,18 @@ describe('hub records entry', () => {
       /(?:^|\n)\s*import\s[^;\n]*['"][^'"]*records-page/,
     );
     expect(APP_SOURCE).toMatch(/view view--records/);
+  });
+
+  it('reads the record count in the shell, not the hub', () => {
+    expect(APP_SOURCE).toMatch(
+      /import\s*\{[^}]*\bReportHistory\b[^}]*\}\s*from\s*'\.\.\/share\/report-history'/,
+    );
+    expect(APP_SOURCE).toMatch(/new ReportHistory\(this\.storage\)\.list\(\)\.length/);
+    // The renderer only formats the count the shell hands it: it never imports
+    // or constructs the history reader (the type comment may name it).
+    expect(HUB_SOURCE).not.toMatch(
+      /(?:from|import\s*\()\s*['"][^'"]*report-history/,
+    );
+    expect(HUB_SOURCE).not.toMatch(/new ReportHistory/);
   });
 });
