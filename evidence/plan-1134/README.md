@@ -1,6 +1,12 @@
 # #1134 t1 大厅「幽灵墙」入口 Before / After 证据（rebase 到 #1151 大厅）
 
-本目录是 Issue #1134 第 0 条子任务（大厅次入口行的「幽灵墙」入口；#1151 之后在手机上
+> **t0 补充**：同一 Issue 的 t0「把次入口行移到 featured card 之前，让幽灵墙入口
+> 进入 320×640 首屏」的 Before / After 证据在
+> [`t0-first-screen/`](t0-first-screen/README.md)。那份证据在已合入 main 上把行
+> 从 card 之后移到之前，分别采 320×640、375×667 与 1440×1000 首屏；本文件保留下方
+> t1「新增幽灵墙入口」的原始对照，两者是同一 Issue 的不同子任务，不要互相覆盖。
+
+本目录是 Issue #1134 t1 子任务（大厅次入口行的「幽灵墙」入口；t0 之前该行在手机上
 位于首屏下方）的 Before / After 视觉证据。8 张 PNG 全部来自固定 Playwright 容器内真实 Chromium headless 的生产构建
 捕获，**不是 mockup**，没有裁切、拼接或手绘；Before 与 After 使用同一组上下文参数
 （深色、`reducedMotion: reduce`、`zh-CN`、UTC、固定时钟、空账本），唯一差别是产品
