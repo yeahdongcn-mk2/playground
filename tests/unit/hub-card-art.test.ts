@@ -89,6 +89,35 @@ function heroBlock(html: string): string {
   return html.slice(start, end + '</section>'.length);
 }
 
+/** The complete `<div class="hero-visual">` block of one hub render. */
+function heroVisualBlock(html: string): string {
+  const opening = '<div class="hero-visual">';
+  const start = html.indexOf(opening);
+  if (start < 0) {
+    throw new Error('rendered hub is missing the hero visual column');
+  }
+  let depth = 1;
+  let cursor = start + opening.length;
+  while (depth > 0) {
+    const nextOpen = html.indexOf('<div', cursor);
+    const nextClose = html.indexOf('</div>', cursor);
+    if (nextClose < 0) {
+      throw new Error('rendered hub has an unclosed hero visual column');
+    }
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth += 1;
+      cursor = nextOpen + '<div'.length;
+    } else {
+      depth -= 1;
+      cursor = nextClose + '</div>'.length;
+      if (depth === 0) {
+        return html.slice(start, cursor);
+      }
+    }
+  }
+  throw new Error('rendered hub has a malformed hero visual column');
+}
+
 /** The <div class="game-grid"> block of the hub. */
 function gridBlock(html: string): string {
   const start = html.indexOf('<div class="game-grid">');
@@ -112,13 +141,11 @@ describe('hub card art', () => {
     expect(card).toContain('data-testid="game-card-zhen-sha"');
     expect(hero).toContain(card);
     // The interactive wrapper is not hidden; only the decorative art inside it.
-    // The secondary-entry row now leads the visual column, so this checks the
-    // card still sits in `.hero-visual` rather than being its first child.
-    const visualStart = html.indexOf('<div class="hero-visual">');
-    expect(visualStart).toBeGreaterThanOrEqual(0);
-    expect(
-      html.indexOf('<a class="game-card game-card--feature"', visualStart),
-    ).toBeGreaterThan(visualStart);
+    // The secondary-entry row now leads the visual column, so assert the whole
+    // card is still inside the complete `.hero-visual` block rather than merely
+    // after its opening tag: a card moved past the closing `</div>` must fail.
+    const visual = heroVisualBlock(html);
+    expect(visual).toContain(card);
     expect(card.slice(0, card.indexOf('>'))).not.toContain('aria-hidden');
 
     // The card face is inline SVG from hub.ts, not a CSS data URI or <image>.
