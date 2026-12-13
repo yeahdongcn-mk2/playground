@@ -108,7 +108,7 @@ const SHELL_HTML = `
 export interface AppOptions {
   /**
    * Reload the whole document after a lazy chunk fails (report, records,
-   * ghost wall, daily page, achievements page or online room).
+   * ghost wall, daily page, achievements page, about page or online room).
    *
    * A failed dynamic `import()` stays cached in the module map, so re-running
    * the route cannot recover from a transient chunk failure. The default
@@ -411,6 +411,59 @@ export class App {
           this.root.dataset.route = 'achievements';
           this.renderRouteError(
             '成就墙加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+          );
+        }
+      }
+      return;
+    }
+
+    if (route.kind === 'about') {
+      // Mirror the achievements dispatch: paint the lazy page's loading state
+      // before awaiting the chunk, reload the document when the chunk itself
+      // fails (a failed dynamic import stays cached), and keep an in-place
+      // retry for a render failure so a deterministic bug cannot reload-loop.
+      // Every continuation re-checks the render token so a late import cannot
+      // overwrite a newer route or a stopped shell.
+      this.view.className = 'view view--about';
+      this.view.setAttribute('aria-busy', 'true');
+      this.view.innerHTML = renderAboutLoading();
+
+      let aboutModule: typeof import('./about-page') | null = null;
+      try {
+        aboutModule = await import('./about-page');
+      } catch (error) {
+        if (token === this.renderToken) {
+          console.error('Failed to load the about page', error);
+          this.root.dataset.route = 'about';
+          this.renderRouteError(
+            '关于页加载失败',
+            '请检查网络后重试，或先返回大厅。',
+            true,
+            () => this.reload(),
+          );
+        }
+        return;
+      }
+
+      if (aboutModule === null || token !== this.renderToken) {
+        return;
+      }
+
+      try {
+        const page = aboutModule.renderAboutPage();
+        this.view.className = 'view view--about';
+        this.view.replaceChildren(page.element);
+        this.view.removeAttribute('aria-busy');
+        document.title = `${page.title} · Playground Arcade`;
+      } catch (error) {
+        // A render-time failure is not a cached chunk failure: retry in place.
+        if (token === this.renderToken) {
+          console.error('Failed to render the about page', error);
+          this.root.dataset.route = 'about';
+          this.renderRouteError(
+            '关于页加载失败',
             '请检查网络后重试，或先返回大厅。',
             true,
           );
@@ -975,7 +1028,17 @@ function renderAchievementsLoading(): string {
   return renderLoadingStatus('正在加载成就墙…');
 }
 
-/** One Chinese status region shared by the game, report, records, ghost wall, daily and achievements loading states. */
+/**
+ * Loading placeholder for the lazily imported about page.
+ *
+ * The copy is static, so the status region never echoes the hash before the
+ * page renders its own sections.
+ */
+function renderAboutLoading(): string {
+  return renderLoadingStatus('正在加载关于页…');
+}
+
+/** One Chinese status region shared by the game, report, records, ghost wall, daily, achievements and about loading states. */
 function renderLoadingStatus(message: string): string {
   return `
     <div class="route-loading" role="status">

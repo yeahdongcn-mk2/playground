@@ -46,6 +46,13 @@ const achievementsModuleGate = vi.hoisted(() => ({
   resolved: 0,
 }));
 
+// The about page is the fifth lazy page; its loading, failure and route-race
+// cases gate the dynamic module the same way.
+const aboutModuleGate = vi.hoisted(() => ({
+  pending: null as Promise<void> | null,
+  resolved: 0,
+}));
+
 // The ghost wall reuses the same gated lazy import for its loading, failure
 // and route-race cases.
 const ghostsModuleGate = vi.hoisted(() => ({
@@ -382,6 +389,31 @@ async function waitForGhostsTitle(
 async function waitForAchievementsTitle(
   root: HTMLElement,
   title = '成就墙',
+): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(routeTitle(root)).toBe(title);
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
+}
+
+/** Let the lazily imported about page mount its placeholder section. */
+async function waitForAboutPage(root: HTMLElement): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(
+        root.querySelector('#view [data-testid="about-page"]'),
+      ).not.toBeNull();
+    },
+    { timeout: ASYNC_FIRST_FRAME_TIMEOUT_MS },
+  );
+}
+
+/** Let the about route finish rendering its failure page. */
+async function waitForAboutFailure(
+  root: HTMLElement,
+  title = '关于页加载失败',
 ): Promise<void> {
   await vi.waitFor(
     () => {
@@ -969,6 +1001,241 @@ describe('App achievements route', () => {
       vi.doUnmock('./achievements-page');
       vi.resetModules();
     }
+  });
+});
+
+describe('App about route', () => {
+  it('lazily dispatches #/about through the loading state into the placeholder page', async () => {
+    let release!: () => void;
+    aboutModuleGate.resolved = 0;
+    aboutModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./about-page', async (importOriginal) => {
+      await aboutModuleGate.pending;
+      const actual = await importOriginal();
+      aboutModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/about');
+      const loading = root.querySelector<HTMLElement>('#view .route-loading');
+
+      // The shell paints the lazy page's static Chinese loading state before
+      // awaiting the chunk, with the route's own view class and busy flag.
+      expect(loading).not.toBeNull();
+      expect(loading?.getAttribute('role')).toBe('status');
+      expect(loading?.textContent).toContain('正在加载关于页');
+      expect(root.dataset.route).toBe('about');
+      expect(root.querySelector('#view')?.className).toBe('view view--about');
+      expect(root.querySelector('#view')?.getAttribute('aria-busy')).toBe('true');
+      expect(
+        root.querySelector('#view [data-testid="about-page"]'),
+      ).toBeNull();
+
+      release();
+      await waitForAboutPage(root);
+
+      expect(root.dataset.route).toBe('about');
+      expect(document.title).toBe('这个街机厅是怎么造的 · Playground Arcade');
+      expect(root.querySelector('#view')?.className).toBe('view view--about');
+      expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+      expect(root.querySelector('#view .route-loading')).toBeNull();
+
+      // The skeleton is exactly one empty section: no page content lands
+      // before the later content task, and no other route markup is reused.
+      const page = root.querySelector<HTMLElement>(
+        '#view [data-testid="about-page"]',
+      );
+      expect(page).not.toBeNull();
+      expect(page?.tagName).toBe('SECTION');
+      expect(page?.className).toBe('about-page');
+      expect(page?.childElementCount).toBe(0);
+      expect(page?.textContent).toBe('');
+      expect(
+        root.querySelectorAll('#view [data-testid="about-page"]'),
+      ).toHaveLength(1);
+    } finally {
+      aboutModuleGate.pending = null;
+      vi.doUnmock('./about-page');
+      vi.resetModules();
+    }
+  });
+
+  it('reloads the page on an about chunk failure and recovers once the chunk is available', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./about-page', () => {
+      throw new Error('about page chunk failed to load');
+    });
+
+    try {
+      const { root } = await startAt('#/about', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForAboutFailure(root);
+
+      expect(root.dataset.route).toBe('about');
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+      expect(root.querySelector('#view .game-mount')).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load the about page',
+        expect.any(Error),
+      );
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A failed dynamic import stays cached, so retrying in place cannot
+      // recover: the action must reload the document instead.
+      expect(reloads).toBe(1);
+      expect(routeTitle(root)).toBe('关于页加载失败');
+      root.remove();
+    } finally {
+      vi.doUnmock('./about-page');
+      vi.resetModules();
+    }
+
+    // Simulate the reloaded document: the same deep link now loads the chunk.
+    const recovered = await startAt('#/about');
+    await waitForAboutPage(recovered.root);
+    expect(recovered.root.dataset.route).toBe('about');
+    expect(
+      recovered.root.querySelector('#view [data-testid="about-page"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps an in-place retry for an about render failure instead of reloading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    let reloads = 0;
+    vi.resetModules();
+    vi.doMock('./about-page', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./about-page')>();
+      return {
+        ...actual,
+        renderAboutPage: () => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error('about render failed');
+          }
+          return actual.renderAboutPage();
+        },
+      };
+    });
+
+    try {
+      const { root } = await startAt('#/about', {
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      await waitForAboutFailure(root);
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to render the about page',
+        expect.any(Error),
+      );
+      expect(root.querySelector('#view [data-action="retry"]')).not.toBeNull();
+
+      root
+        .querySelector<HTMLButtonElement>('#view [data-action="retry"]')
+        ?.click();
+      // A render bug is not a cached chunk failure: retry must re-render in
+      // place, so a deterministic exception cannot turn into a reload loop.
+      await waitForAboutPage(root);
+      expect(attempts).toBe(2);
+      expect(reloads).toBe(0);
+      expect(
+        root.querySelector('#view [data-testid="about-page"]'),
+      ).not.toBeNull();
+    } finally {
+      vi.doUnmock('./about-page');
+      vi.resetModules();
+    }
+  });
+
+  it('clears the mounted about page when switching routes', async () => {
+    const { root } = await startAt('#/about');
+    await waitForAboutPage(root);
+    expect(
+      root.querySelector('#view [data-testid="about-page"]'),
+    ).not.toBeNull();
+
+    navigate('#/');
+
+    await vi.waitFor(() => {
+      expect(root.dataset.route).toBe('home');
+      expect(root.querySelector('#view #hero-title')).not.toBeNull();
+    });
+    expect(root.querySelector('#view [data-testid="about-page"]')).toBeNull();
+    expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
+    expect(document.title).toBe('Playground Arcade · 六款游戏，打开就玩');
+  });
+
+  it('does not let a late about import overwrite a newer route', async () => {
+    let release!: () => void;
+    aboutModuleGate.resolved = 0;
+    aboutModuleGate.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.resetModules();
+    vi.doMock('./about-page', async (importOriginal) => {
+      await aboutModuleGate.pending;
+      const actual = await importOriginal();
+      aboutModuleGate.resolved += 1;
+      return actual;
+    });
+
+    try {
+      const { root } = await startAt('#/about');
+
+      navigate('#/');
+      await vi.waitFor(() => {
+        expect(root.dataset.route).toBe('home');
+      });
+
+      release();
+      // Wait for the gated module to actually load instead of a fixed delay:
+      // the token guard is only exercised once the import has resolved.
+      await vi.waitFor(
+        () => {
+          expect(aboutModuleGate.resolved).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.dataset.route).toBe('home');
+      expect(routeTitle(root)).toContain('街机厅开场');
+      expect(root.querySelector('#view [data-testid="about-page"]')).toBeNull();
+      expect(root.querySelector('#view .route-error')).toBeNull();
+    } finally {
+      aboutModuleGate.pending = null;
+      vi.doUnmock('./about-page');
+      vi.resetModules();
+    }
+  });
+});
+
+describe('App about page lazy loading contract', () => {
+  const APP_SOURCE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'app.ts'),
+    'utf8',
+  );
+
+  it('reaches the about page only through a dynamic import', () => {
+    // A static import would pull the page (and its later content/CSS) into the
+    // entry chunk, so the shell must keep the one dynamic form.
+    expect(APP_SOURCE).toMatch(/import\('\.\/about-page'\)/);
+    expect(APP_SOURCE).not.toMatch(
+      /(?:^|\n)\s*(?:import|export)\s[^;\n]*['"][^'"]*about-page/,
+    );
   });
 });
 
