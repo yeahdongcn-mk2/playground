@@ -513,7 +513,8 @@ export function defineAchievementCases(
       await page.goto(`/${ACHIEVEMENTS_HASH}`);
       await expectAchievementsWall(page, SEEDED_PROGRESS);
 
-      // The records action area owns the one entry into the wall.
+      // The records action area is one of two entries into the wall; the lobby
+      // hero holds the other one.
       await openRecords(page);
       const entry = page.getByTestId('enter-achievements');
       await expect(entry).toBeVisible();
