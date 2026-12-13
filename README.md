@@ -412,7 +412,7 @@ src/
   main.ts                  创建应用并挂载路由
   app/
     app.ts                 站点页头 / 页脚、Hash 路由、加载 / 错误态、音效开关
-    hub.ts                 大厅视图（游戏卡片、能力说明、快速开始）
+    hub.ts                 大厅视图（游戏卡片与 #/about 入口）
     router.ts              #/ 与 #/games/:id 的解析
   core/
     game.ts                GameModule / GameHandle / GameServices 契约
