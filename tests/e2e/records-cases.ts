@@ -120,9 +120,14 @@ export function defineRecordsCases(): void {
     await expect(entry).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    // Issue #1140 puts the arcade copy and the zhen-sha CTA on the first
-    // screen; the records entry follows the featured card, so scroll it in
-    // before checking its box. It must still be a native, focusable anchor.
+    // src/app/hub.ts renders `.hero-visual` in DOM order as
+    // `renderSecondaryEntries()` first — the `.hero-secondary-entries` row
+    // that holds this `enter-records` link — and the featured card after it.
+    // Issue #1134 moved that row ahead of the featured card, so at 320x640
+    // and scrollY=0 the whole row is already inside the first screen
+    // (records entry y ~= 512.48, bottom ~= 558.03 < 640). The
+    // scrollIntoViewIfNeeded() below is only a defensive scroll for layout
+    // drift; the entry must still be a native, focusable anchor.
     await entry.scrollIntoViewIfNeeded();
     const box = await entry.boundingBox();
     if (box === null) {
