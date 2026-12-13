@@ -497,7 +497,7 @@ npm run preview
 npm run docs:counts:write   # 生成单测计数：默认跑 test:unit，或用 --report 复用已有 Vitest JSON 报告
 npm run verify:doc-counts   # 校验三份文档记录的单测计数（基线 unitTests 由 npm run score 复核）
 npm run check:score-baseline # 构建后校验 docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist/ 实测完全相等
-npm run ci:container        # 固定 Playwright 镜像内按调用者 uid/gid 跑：缺依赖时先 npm ci，再 typecheck → lint → test:unit → build → check:pages-build → check:pwa → check:budget → check:budget-docs → check:score-baseline（构建后门禁都读取 dist/）；--e2e 追加 test:e2e，--steps 只跑列出步骤，--dry-run 只打印 docker 命令
+npm run ci:container        # 固定 Playwright 镜像内按调用者 uid/gid 跑 CI，默认顺序为 install → install:pre-commit → pre-commit → typecheck → lint → test:unit → verify:doc-counts → verify:screenshots:doc-dims → verify:screenshots:sha256 → build → check:pages-build → check:pwa → check:budget → check:budget-docs → check:score-baseline → score；install 只在依赖缺失或 lock 标记不一致时执行 npm ci；install:pre-commit 安装固定 pre-commit 4.7.0，pre-commit 跑 --all-files --show-diff-on-failure；test:unit 同时写 test-results/vitest-report.json，verify:doc-counts 用 --report 复用该报告；build 后的六项门禁（含 score）读取 dist/；--e2e 追加 test:e2e → check:e2e-flakes；WebKit 窄屏 smoke 为远端专属例外，不在本地入口；--steps 只跑列出步骤，--dry-run 只打印 docker 命令
 npm run deps:worktree       # 为生成的工作树建立/复用共享 node_modules 缓存（<workRoot>/.node_modules-cache/<lockHash>/node_modules），并硬链接进当前工作树；--status / --dry-run 只读，--prune 清理无引用缓存
 npm run reclaim:root-owned  # 回收工作树根下 root 拥有的产物（常见为 dist/、test-results/、node_modules/.vite/ 等全部命中路径）：先在宿主统计，再在固定容器内把命中路径 chown 给调用者；--root 指定根目录（默认 $HOME/dsh-3090/work），--dry-run 只统计
 npm run plan:check-scope    # 读取 .plan/tasks.json（可用第一个位置参数覆盖），按 scripts/lib/generated-artifacts.mjs 的生成产物清单校验 1..6 条子任务的 scope

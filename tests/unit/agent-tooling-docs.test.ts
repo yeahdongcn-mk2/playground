@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { CI_DEFAULT_STEP_NAMES, CI_E2E_STEP } from '../../scripts/run-ci-container.mjs';
 
 /**
  * Issue #520 added three host-side tooling commands. Their names alone do not
@@ -110,19 +111,15 @@ function lineWithCommand(text: string, command: string): string {
   return line;
 }
 
-/** Gates the local `ci:container` entrypoint must run after `build`. */
-const LOCAL_CI_BUILD_GATES = [
-  'check:pages-build',
-  'check:pwa',
-  'check:budget',
-  'check:budget-docs',
-  'check:score-baseline',
-] as const;
-
-/** The arrow-separated step list on a document's `ci:container` line. */
+/**
+ * The arrow-separated step list on a document's `ci:container` line. The
+ * first arrow run is the default sequence; callers pin it to the entrypoint's
+ * exported `CI_DEFAULT_STEP_NAMES` instead of a hand-copied list. A later
+ * `test:e2e` → `check:e2e-flakes` run under `--e2e` is ignored here.
+ */
 function localCiSequence(text: string, docName: string): string[] {
   const line = lineWithCommand(text, 'ci:container').replaceAll('`', '');
-  const match = /再(?:跑)?\s*([a-z][a-z0-9:.-]*(?:\s*→\s*[a-z][a-z0-9:.-]*)+)/.exec(line);
+  const match = /([a-z][a-z0-9:.-]*(?:\s*→\s*[a-z][a-z0-9:.-]*)+)/.exec(line);
   const body = match?.[1];
   if (body === undefined) {
     throw new Error(`${docName} ci:container line should list its steps in arrow order`);
@@ -198,12 +195,17 @@ describe('agent tooling documentation', () => {
     }
   });
 
-  it('runs the Pages build check after build in both local ci:container descriptions', () => {
+  it('lists the default ci:container steps in the entrypoint order in both documents', () => {
     for (const [docName, scope] of [
       ['README.md', commandSection],
       ['docs/framework.md', frameworkSection],
     ] as const) {
       const steps = localCiSequence(scope, docName);
+      expect(
+        steps,
+        `${docName} should list every default ci:container step in order`,
+      ).toEqual([...CI_DEFAULT_STEP_NAMES]);
+
       const build = steps.indexOf('build');
       const pagesBuild = steps.indexOf('check:pages-build');
       const pwa = steps.indexOf('check:pwa');
@@ -218,14 +220,27 @@ describe('agent tooling documentation', () => {
         pwa,
         `${docName} should run check:pwa after check:pages-build`,
       ).toBe(pagesBuild + 1);
+
+      const line = lineWithCommand(scope, 'ci:container');
+      expect(line, `${docName} should append ${CI_E2E_STEP} under --e2e`).toContain(CI_E2E_STEP);
+      expect(line, `${docName} should append check:e2e-flakes under --e2e`).toContain(
+        'check:e2e-flakes',
+      );
+      expect(line, `${docName} should keep the WebKit smoke remote-only`).toContain('WebKit');
+      expect(line, `${docName} should name the WebKit smoke remote-only`).toContain('远端专属例外');
     }
   });
 
-  it('keeps the README "后 N 项" gate count in sync with the dist/ gates', () => {
+  it('keeps the README six post-build gates in sync with the dist/ gates', () => {
     const steps = localCiSequence(commandSection, 'README.md');
     const build = steps.indexOf('build');
-    expect(steps.slice(build + 1)).toEqual([...LOCAL_CI_BUILD_GATES]);
-    expect(lineWithCommand(commandSection, 'ci:container')).toContain('后五项');
+    expect(build, 'README.md should run the build before any dist/ gate').toBeGreaterThanOrEqual(0);
+    const buildGates = CI_DEFAULT_STEP_NAMES.slice(
+      CI_DEFAULT_STEP_NAMES.indexOf('build') + 1,
+    );
+    expect(buildGates, 'the entrypoint should keep six gates after build').toHaveLength(6);
+    expect(steps.slice(build + 1)).toEqual([...buildGates]);
+    expect(lineWithCommand(commandSection, 'ci:container')).toContain('后的六项');
   });
 
   it('keeps the docs/framework.md remote CI order aligned with .github/workflows/ci.yml', () => {
