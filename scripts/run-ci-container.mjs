@@ -21,20 +21,43 @@
  *   npm ci (only when node_modules is missing or the lock marker differs)
  *   -> npm run typecheck
  *   -> npm run lint
- *   -> npm run test:unit
+ *   -> npm run test:unit (also writes test-results/vitest-report.json)
+ *   -> npm run verify:doc-counts -- --report test-results/vitest-report.json
+ *   -> npm run verify:screenshots:doc-dims
+ *   -> npm run verify:screenshots:sha256
  *   -> npm run build
  *   -> npm run check:pages-build
  *   -> npm run check:pwa
  *   -> npm run check:budget
  *   -> npm run check:budget-docs
  *   -> npm run check:score-baseline
+ *   -> npm run score
  *
- * The extra gates mirror the remote CI order; they all read the fresh `dist/`
- * written by the build. `--e2e` appends `npm run test:e2e`. `--steps` runs
- * only the listed steps, `--dry-run` prints the `docker run` argv without
- * touching Docker. Docker being unavailable, a locally cached image built for
- * another platform, or an unknown step name is reported as a readable error
- * with a non-zero exit code.
+ * The order mirrors the remote `verify` job in `.github/workflows/ci.yml`.
+ * `test:unit` writes the Vitest JSON report under the gitignored
+ * `test-results/`, and the `verify:doc-counts` step reuses that report with
+ * `--report` instead of running the unit tests again there (the later `score`
+ * step keeps its own measurement, matching the remote job). The screenshot
+ * dimensions / sha256 gates and `score` read committed evidence and the fresh
+ * `dist/` the build writes. Unlike the remote job, the local entry verifies the
+ * committed doc counts instead of first running `docs:counts:write`: after
+ * changing the unit-test count, sync the working tree with
+ * `npm run docs:counts:write` and do not commit the generated counts (the
+ * remote CI regenerates them).
+ * `--e2e` appends `npm run test:e2e` and then
+ * `node scripts/check-e2e-flakes.mjs`, which reads the
+ * `test-results/e2e-report.json` Playwright writes because the container sets
+ * `CI=true`. The remote-only screenshot gate is the WebKit narrow smoke test:
+ * it needs the WebKit capture flow and is deliberately not part of this entry.
+ *
+ * `--steps` runs only the listed steps, but an explicit `verify:doc-counts`
+ * also adds the `test:unit` step that produces its report, so no generated
+ * script can reference a report that was never written. `check:e2e-flakes` is
+ * not widened into a full e2e run; selected alone it reads the report of an
+ * existing run, and its CLI fails readably when that report is missing.
+ * `--dry-run` prints the `docker run` argv without touching Docker. Docker
+ * being unavailable, a locally cached image built for another platform, or an
+ * unknown step name is reported as a readable error with a non-zero exit code.
  *
  * The module exports its resolution and spawn seams so
  * `tests/unit/run-ci-container.test.ts` can assert the argv and exit-code
@@ -58,40 +81,69 @@ import {
 } from './lib/container-run.mjs';
 import { CAPTURE_LOCK_HASH_FILE } from './run-container-capture.mjs';
 
-/** npm script every named CI step runs; `install` has no npm script. */
+/**
+ * npm script every named CI step runs. `install` has no npm script, and
+ * `check:e2e-flakes` runs its Node CLI directly (the remote job does the same).
+ */
 export const CI_STEPS = Object.freeze({
   install: null,
   typecheck: 'typecheck',
   lint: 'lint',
   'test:unit': 'test:unit',
+  'verify:doc-counts': 'verify:doc-counts',
+  'verify:screenshots:doc-dims': 'verify:screenshots:doc-dims',
+  'verify:screenshots:sha256': 'verify:screenshots:sha256',
   build: 'build',
   'check:pages-build': 'check:pages-build',
   'check:pwa': 'check:pwa',
   'check:budget': 'check:budget',
   'check:budget-docs': 'check:budget-docs',
   'check:score-baseline': 'check:score-baseline',
+  score: 'score',
   'test:e2e': 'test:e2e',
+  'check:e2e-flakes': null,
 });
 
 /** Canonical step names in execution order. */
 export const CI_STEP_NAMES = Object.freeze(Object.keys(CI_STEPS));
 
-/** Steps a normal run executes, before the optional e2e step. */
+/** Steps a normal run executes, before the optional e2e steps. */
 export const CI_DEFAULT_STEP_NAMES = Object.freeze([
   'install',
   'typecheck',
   'lint',
   'test:unit',
+  'verify:doc-counts',
+  'verify:screenshots:doc-dims',
+  'verify:screenshots:sha256',
   'build',
   'check:pages-build',
   'check:pwa',
   'check:budget',
   'check:budget-docs',
   'check:score-baseline',
+  'score',
 ]);
 
 /** The step `--e2e` appends to the default sequence. */
 export const CI_E2E_STEP = 'test:e2e';
+
+/** The flake gate `--e2e` appends after the e2e run. */
+const CI_E2E_FLAKES_STEP = 'check:e2e-flakes';
+
+/**
+ * Steps whose command reads a report produced by an earlier step. An explicit
+ * `--steps` selection adds the producer too, so the consumer never points at a
+ * report that was never written.
+ */
+const CI_STEP_PREREQUISITES = Object.freeze({
+  'verify:doc-counts': Object.freeze(['test:unit']),
+});
+
+/** Vitest JSON report under the gitignored container `test-results/` dir. */
+function vitestReportPath(workdir) {
+  return `${workdir}/test-results/vitest-report.json`;
+}
 
 /**
  * Short spellings accepted by `--steps`. The canonical names are the npm
@@ -159,16 +211,40 @@ export function parseCiArgs(argv = process.argv.slice(2)) {
 }
 
 /**
+ * Expand explicit step names with the producer each report consumer needs.
+ *
+ * `--steps verify:doc-counts` alone would otherwise run a gate whose report was
+ * never written; adding `test:unit` keeps the generated script self-contained.
+ * The result is a set because the canonical order is applied afterwards.
+ */
+function withStepPrerequisites(steps, required = new Set()) {
+  for (const step of steps) {
+    if (required.has(step)) {
+      continue;
+    }
+    required.add(step);
+    withStepPrerequisites(CI_STEP_PREREQUISITES[step] ?? [], required);
+  }
+  return required;
+}
+
+/**
  * Resolve the step sequence.
  *
  * The canonical order always wins so `--steps build,lint` still lints before
- * building. `--e2e` appends the e2e step, including when `--steps` is given.
+ * building. An explicit selection adds the producer of any report it reads.
+ * `--e2e` appends the e2e step and its flake gate, including when `--steps` is
+ * given.
  */
 export function resolveCiSteps({ e2e = false, steps = null } = {}) {
+  const e2eSteps = e2e ? [CI_E2E_STEP, CI_E2E_FLAKES_STEP] : [];
   const requested =
     steps === null
-      ? [...CI_DEFAULT_STEP_NAMES, ...(e2e ? [CI_E2E_STEP] : [])]
-      : [...steps.map(canonicalStepName), ...(e2e ? [CI_E2E_STEP] : [])];
+      ? [...CI_DEFAULT_STEP_NAMES, ...e2eSteps]
+      : [
+          ...withStepPrerequisites(steps.map(canonicalStepName)),
+          ...e2eSteps,
+        ];
 
   const selected = CI_STEP_NAMES.filter((name) => requested.includes(name));
   if (selected.length === 0) {
@@ -224,6 +300,34 @@ export function packageLockHash({
 }
 
 /**
+ * The exact shell command one canonical step runs inside the container.
+ *
+ * Most steps are a plain npm script. `test:unit` also writes the Vitest JSON
+ * report the doc-counts gate reuses, `verify:doc-counts` points at that report
+ * instead of measuring the unit tests again, and `check:e2e-flakes` runs the
+ * Node CLI the remote job runs because it has no npm script.
+ */
+function ciStepCommand(name, workdir) {
+  if (name === 'test:unit') {
+    return (
+      `npm run test:unit -- --reporter=default --reporter=json ` +
+      `--outputFile=${vitestReportPath(workdir)}`
+    );
+  }
+  if (name === 'verify:doc-counts') {
+    return `npm run verify:doc-counts -- --report ${vitestReportPath(workdir)}`;
+  }
+  if (name === 'check:e2e-flakes') {
+    return 'node scripts/check-e2e-flakes.mjs';
+  }
+  const script = CI_STEPS[name];
+  if (typeof script !== 'string') {
+    throw new Error(`CI step "${name}" has no npm script.`);
+  }
+  return `npm run ${script}`;
+}
+
+/**
  * The one shell script a single `docker run` executes.
  *
  * `npm ci` is conditional on `/work/node_modules` being present and the lock
@@ -262,7 +366,7 @@ export function ciInnerScript(
     if (name === 'install') {
       continue;
     }
-    lines.push(`npm run ${CI_STEPS[name]}`);
+    lines.push(ciStepCommand(name, workdir));
   }
 
   return lines.join('\n');
