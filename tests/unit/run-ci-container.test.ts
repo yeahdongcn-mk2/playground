@@ -54,6 +54,32 @@ const CI_WORKFLOW_PATH = join(PROJECT_ROOT, '.github', 'workflows', 'ci.yml');
 const PACKAGE_JSON_PATH = join(PROJECT_ROOT, 'package.json');
 /** The exact CLI the remote verify job's "Pages build check" step runs. */
 const PAGES_BUILD_CHECK_COMMAND = 'node scripts/check-pages-build.mjs --dist dist';
+/** Vitest JSON report reused by verify:doc-counts; test-results/ is gitignored. */
+const VITEST_REPORT = '/work/test-results/vitest-report.json';
+const UNIT_TEST_COMMAND = `npm run test:unit -- --reporter=default --reporter=json --outputFile=${VITEST_REPORT}`;
+const DOC_COUNTS_COMMAND = `npm run verify:doc-counts -- --report ${VITEST_REPORT}`;
+const DOC_DIMS_COMMAND = 'npm run verify:screenshots:doc-dims';
+const SHA256_COMMAND = 'npm run verify:screenshots:sha256';
+const SCORE_COMMAND = 'npm run score';
+const E2E_STEP_COMMAND = 'npm run test:e2e';
+const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
+/** The npm command lines the default inner script runs, in execution order. */
+const DEFAULT_NPM_COMMANDS = [
+  'npm ci --no-audit --no-fund',
+  'npm run typecheck',
+  'npm run lint',
+  UNIT_TEST_COMMAND,
+  DOC_COUNTS_COMMAND,
+  DOC_DIMS_COMMAND,
+  SHA256_COMMAND,
+  'npm run build',
+  'npm run check:pages-build',
+  'npm run check:pwa',
+  'npm run check:budget',
+  'npm run check:budget-docs',
+  'npm run check:score-baseline',
+  SCORE_COMMAND,
+] as const;
 const UID = 1000;
 const GID = 1000;
 const LOCK_HASH = 'a'.repeat(64);
@@ -410,28 +436,34 @@ describe('parseCiArgs', () => {
 });
 
 describe('resolveCiSteps', () => {
-  it('runs install, typecheck, lint, unit tests, build and the dist gates by default', () => {
+  it('runs typecheck, lint, unit tests, the report gates, build and the dist gates by default', () => {
     expect(resolveCiSteps()).toEqual([...CI_DEFAULT_STEP_NAMES]);
     expect(resolveCiSteps()).toEqual([
       'install',
       'typecheck',
       'lint',
       'test:unit',
+      'verify:doc-counts',
+      'verify:screenshots:doc-dims',
+      'verify:screenshots:sha256',
       'build',
       'check:pages-build',
       'check:pwa',
       'check:budget',
       'check:budget-docs',
       'check:score-baseline',
+      'score',
     ]);
   });
 
-  it('appends e2e only when asked', () => {
+  it('appends the e2e run and its flake gate only when asked', () => {
     expect(resolveCiSteps({ e2e: true })).toEqual([
       ...CI_DEFAULT_STEP_NAMES,
       CI_E2E_STEP,
+      'check:e2e-flakes',
     ]);
     expect(resolveCiSteps()).not.toContain(CI_E2E_STEP);
+    expect(resolveCiSteps()).not.toContain('check:e2e-flakes');
   });
 
   it('runs only the requested steps in canonical order', () => {
@@ -441,6 +473,24 @@ describe('resolveCiSteps', () => {
       'build',
     ]);
     expect(resolveCiSteps({ steps: ['unit'] })).toEqual(['test:unit']);
+    expect(resolveCiSteps({ steps: ['score', 'build'] })).toEqual(['build', 'score']);
+  });
+
+  it('adds the report producer when an explicit selection only names the consumer', () => {
+    expect(resolveCiSteps({ steps: ['verify:doc-counts'] })).toEqual([
+      'test:unit',
+      'verify:doc-counts',
+    ]);
+    expect(
+      resolveCiSteps({
+        steps: ['verify:screenshots:sha256', 'verify:doc-counts', 'test:unit'],
+      }),
+    ).toEqual(['test:unit', 'verify:doc-counts', 'verify:screenshots:sha256']);
+    // The flake gate reads the report of an existing run, so it is not
+    // widened into a full e2e run; its CLI reports a missing report itself.
+    expect(resolveCiSteps({ steps: ['check:e2e-flakes'] })).toEqual([
+      'check:e2e-flakes',
+    ]);
   });
 
   it('accepts the e2e alias and emits the canonical e2e script', () => {
@@ -455,12 +505,13 @@ describe('resolveCiSteps', () => {
       }),
     );
 
-    expect(script).toContain('npm run test:e2e');
+    expect(script).toContain(E2E_STEP_COMMAND);
+    expect(script).not.toContain(E2E_FLAKES_COMMAND);
   });
 
   it('rejects an unknown step name with the valid list', () => {
     expect(() => resolveCiSteps({ steps: ['deploy'] })).toThrow(
-      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, test:e2e/,
+      /Unknown CI step "deploy".*install, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
     );
   });
 });
@@ -809,17 +860,51 @@ describe('buildCiDockerArgs', () => {
     expect(script).toContain(LOCK_HASH);
     expect(script).toContain(`/work/${LOCK_MARKER}`);
 
+    // Every command is exactly the documented one; no `|| true` / `|| :` may
+    // swallow a failing gate such as check:pages-build or verify:doc-counts.
+    const npmCommandLines = script
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('npm '));
+    expect(npmCommandLines).toEqual([...DEFAULT_NPM_COMMANDS]);
+    expect(script).not.toMatch(/\|\|\s*(?:true|:)(?:\s|$)/);
+  });
+
+  it('writes the Vitest report once and reuses it from verify:doc-counts', () => {
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps: [...CI_DEFAULT_STEP_NAMES],
+        uid: UID,
+        gid: GID,
+        lockHash: LOCK_HASH,
+      }),
+    );
+
+    const unitLines = script
+      .split('\n')
+      .filter((line) => line.includes('npm run test:unit'));
+    expect(unitLines).toEqual([UNIT_TEST_COMMAND]);
+    expect(UNIT_TEST_COMMAND).toContain(`--outputFile=${VITEST_REPORT}`);
+    expect(UNIT_TEST_COMMAND).toContain('--reporter=json');
+    expect(UNIT_TEST_COMMAND).toContain('--reporter=default');
+
+    // The doc-counts gate reuses that report and must not run the unit tests
+    // again: its only unit-test command is the one above.
+    expect(DOC_COUNTS_COMMAND).toContain(`--report ${VITEST_REPORT}`);
+    expect(script).toContain(DOC_COUNTS_COMMAND);
+    expect(script.split(UNIT_TEST_COMMAND)).toHaveLength(2);
+
+    // The screenshot gates and score sit exactly where the remote job puts
+    // them: the screenshot gates before build, score after the byte baseline.
     const order = [
-      'npm ci --no-audit --no-fund',
-      'npm run typecheck',
-      'npm run lint',
-      'npm run test:unit',
+      UNIT_TEST_COMMAND,
+      DOC_COUNTS_COMMAND,
+      DOC_DIMS_COMMAND,
+      SHA256_COMMAND,
       'npm run build',
-      'npm run check:pages-build',
-      'npm run check:pwa',
-      'npm run check:budget',
-      'npm run check:budget-docs',
       'npm run check:score-baseline',
+      SCORE_COMMAND,
     ];
     let previous = -1;
     for (const command of order) {
@@ -827,15 +912,6 @@ describe('buildCiDockerArgs', () => {
       expect(at).toBeGreaterThan(previous);
       previous = at;
     }
-
-    // Every npm command is exactly the script's name: no `|| true` / `|| :`
-    // may swallow a failing gate such as check:pages-build.
-    const npmCommandLines = script
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.startsWith('npm '));
-    expect(npmCommandLines).toEqual(order);
-    expect(script).not.toMatch(/\|\|\s*(?:true|:)(?:\s|$)/);
   });
 
   it('runs check:pages-build between build and check:pwa for an explicit selection', () => {
@@ -905,7 +981,7 @@ describe('buildCiDockerArgs', () => {
     expect(script.slice(buildAt, pwaAt)).not.toContain('npm run check:');
   });
 
-  it('includes the e2e command only when the e2e step runs', () => {
+  it('appends the flake gate after the e2e run and only with --e2e', () => {
     const defaultScript = commandScript(
       buildCiDockerArgs({
         repoRoot: REPO_ROOT,
@@ -925,11 +1001,19 @@ describe('buildCiDockerArgs', () => {
       }),
     );
 
-    expect(defaultScript).not.toContain('npm run test:e2e');
-    expect(e2eScript).toContain('npm run test:e2e');
-    expect(e2eScript.indexOf('npm run test:e2e')).toBeGreaterThan(
+    expect(defaultScript).not.toContain(E2E_STEP_COMMAND);
+    expect(defaultScript).not.toContain(E2E_FLAKES_COMMAND);
+    expect(e2eScript).toContain(E2E_STEP_COMMAND);
+    expect(e2eScript.indexOf(E2E_STEP_COMMAND)).toBeGreaterThan(
       e2eScript.indexOf('npm run build'),
     );
+    // The flake gate reads the JSON report the CI e2e run writes, so it runs
+    // after the e2e step as the last command of the local sequence.
+    expect(e2eScript).toContain(E2E_FLAKES_COMMAND);
+    expect(e2eScript.indexOf(E2E_FLAKES_COMMAND)).toBeGreaterThan(
+      e2eScript.indexOf(E2E_STEP_COMMAND),
+    );
+    expect(e2eScript.endsWith(`\n${E2E_FLAKES_COMMAND}`)).toBe(true);
   });
 
   it('runs only the requested steps and skips npm ci / e2e when not selected', () => {
@@ -1065,6 +1149,37 @@ describe('runCiContainer', () => {
     expect(commandScript(args)).toContain('npm run check:pages-build');
   });
 
+  it('propagates a non-zero container exit code from every added gate', async () => {
+    const gates = [
+      ['test:unit', 3, UNIT_TEST_COMMAND],
+      ['verify:doc-counts', 4, DOC_COUNTS_COMMAND],
+      ['verify:screenshots:doc-dims', 5, DOC_DIMS_COMMAND],
+      ['verify:screenshots:sha256', 6, SHA256_COMMAND],
+      ['check:score-baseline', 7, 'npm run check:score-baseline'],
+      ['score', 8, SCORE_COMMAND],
+      ['check:e2e-flakes', 9, E2E_FLAKES_COMMAND],
+    ] as const;
+
+    for (const [step, exitCode, expectedCommand] of gates) {
+      const spawn = createSpawnStub(exitCode);
+      const sync = createSpawnSyncStub();
+
+      await expect(
+        runCiWith({
+          argv: ['--steps', step],
+          spawn: spawn.spawn,
+          spawnSync: sync.spawnSync,
+        }),
+      ).resolves.toBe(exitCode);
+
+      const script = commandScript(spawn.calls[0]?.args ?? []);
+      expect(
+        script,
+        `${step} should be the exact command whose failure sets the exit code`,
+      ).toContain(expectedCommand);
+    }
+  });
+
   it('returns 0 for a successful run', async () => {
     const spawn = createSpawnStub(0);
     const sync = createSpawnSyncStub();
@@ -1112,6 +1227,41 @@ describe('runCiContainer', () => {
     expect(command).toContain(`-v ${linkedCommonDir}:${linkedCommonDir}:ro`);
     expect(command).toContain(PINNED_IMAGE);
     expect(command).toContain('npm run check:pages-build');
+    // The dry run lists every local gate: the report reuse, the two screenshot
+    // verifications and score, with e2e left for --e2e.
+    expect(command).toContain(UNIT_TEST_COMMAND);
+    expect(command).toContain(DOC_COUNTS_COMMAND);
+    expect(command).toContain(DOC_DIMS_COMMAND);
+    expect(command).toContain(SHA256_COMMAND);
+    expect(command).toContain(SCORE_COMMAND);
+    expect(command).not.toContain(E2E_FLAKES_COMMAND);
+  });
+
+  it('prints the e2e flake gate after the e2e run on --e2e --dry-run', async () => {
+    const printed: string[] = [];
+
+    const code = await runCiContainer({
+      argv: ['--dry-run', '--e2e'],
+      repoRoot: REPO_ROOT,
+      spawn: forbiddenSpawn(),
+      spawnSync: gitProbeSpawnSync(),
+      getuid: () => UID,
+      getgid: () => GID,
+      readFile: () => Buffer.from('lockfile'),
+      logger: {
+        log: (...args: unknown[]) => {
+          printed.push(args.map(String).join(' '));
+        },
+      },
+    });
+
+    const command = printed.join('\n');
+    expect(code).toBe(0);
+    expect(command).toContain(E2E_STEP_COMMAND);
+    expect(command).toContain(E2E_FLAKES_COMMAND);
+    expect(command.indexOf(E2E_STEP_COMMAND)).toBeLessThan(
+      command.indexOf(E2E_FLAKES_COMMAND),
+    );
   });
 
   it('mounts a linked worktree git common dir read-only in the run argv', async () => {
