@@ -1,8 +1,17 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structure and provenance guard for the #1140 Before / After evidence and its
@@ -26,9 +35,15 @@ const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 /** Product commit before #1140; the hero still promotes the retired stack. */
 const BEFORE_COMMIT = 'e22d5879fe730a645f54751f886fe5ebd8a0e9d2';
 const BEFORE_SHORT = 'e22d5879';
-/** Product commit #1151 delivered; the arcade-hall first screen. */
-const AFTER_COMMIT = '729331be10876f7f83facafca8a413ed3c273c53';
-const AFTER_SHORT = '729331be';
+/** Product commit #1151 delivered on main; the arcade-hall first screen. */
+const AFTER_COMMIT = '977777c26c31bcb76b10c51e399ff5fab42a66f4';
+const AFTER_SHORT = '977777c2';
+/**
+ * The pre-merge #1151 branch commit that rendered the same product tree. It is
+ * not an origin/main ancestor, so a default clone cannot `git archive` it; it
+ * may survive only as historical prose, never as the recapture pin.
+ */
+const SUPERSEDED_AFTER_COMMIT = '729331be10876f7f83facafca8a413ed3c273c53';
 /** Aggregate product-tree digests the capture script validates before building. */
 const BEFORE_TREE_SHA256 =
   'fe4859ba9da29bfd3c4f034f1ebb781250772db48154b6951cbeb45b626a3bd4';
@@ -271,6 +286,50 @@ function assertionValue(capture: Capture, name: string): unknown {
   return capture.assertions.find((assertion) => assertion.name === name)?.value;
 }
 
+/**
+ * Never let a partial (promisor) clone lazily fetch missing blobs while the
+ * guard runs: the suite must stay offline.
+ */
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+
+/** Run one read-only git command in this checkout; `true` when it succeeds. */
+function gitSucceeds(args: readonly string[]): boolean {
+  return (
+    spawnSync('git', [...args], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      timeout: 60_000,
+      env: GIT_ENV,
+    }).status === 0
+  );
+}
+
+/** One `git config --get` value, or null when it is unset. */
+function gitConfig(key: string): string | null {
+  const result = spawnSync('git', ['config', '--get', key], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: GIT_ENV,
+  });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+/**
+ * `git archive` parity needs the two commit objects and an `origin/main` ref to
+ * prove ancestry, and must be able to expand them offline. A shallow CI clone
+ * may lack any of them, and a partial clone would need the network for missing
+ * blobs; skip in those cases (or on Windows, where the shell pipeline is not
+ * portable) and never fetch.
+ */
+const ARCHIVE_PARITY_AVAILABLE =
+  process.platform !== 'win32' &&
+  gitConfig('remote.origin.promisor') !== 'true' &&
+  gitSucceeds(['rev-parse', '--verify', '--quiet', 'origin/main^{commit}']) &&
+  [BEFORE_COMMIT, AFTER_COMMIT].every((commit) =>
+    gitSucceeds(['cat-file', '-e', `${commit}^{commit}`]),
+  );
+
 let cachedReadme: string | null = null;
 let cachedReport: CaptureReport | null = null;
 
@@ -325,6 +384,26 @@ describe('evidence/plan-1140', () => {
     expect(commands, 'README 缺少 After 归档展开命令').toContain(
       `git archive ${AFTER_SHORT}`,
     );
+
+    // The pre-merge branch commit may stay as historical prose, but it must
+    // never come back as the re-capture pin: a default clone cannot archive it.
+    expect(report().afterCommit, 'capture-report 不能记录合并前分支提交').not.toBe(
+      SUPERSEDED_AFTER_COMMIT,
+    );
+    expect(
+      readText(SCRIPT_PATH),
+      'capture 脚本不能把合并前分支提交当作 After pin',
+    ).not.toMatch(
+      new RegExp(`PINNED_AFTER_COMMIT\\s*=\\s*'${SUPERSEDED_AFTER_COMMIT}'`),
+    );
+    expect(
+      commands,
+      'README 复采命令不能再用合并前分支提交',
+    ).not.toContain(`--after-commit ${SUPERSEDED_AFTER_COMMIT}`);
+    expect(
+      commands,
+      'README After 归档命令不能再用合并前分支提交',
+    ).not.toContain(`git archive ${SUPERSEDED_AFTER_COMMIT}`);
 
     // Before and After must use the same capture context; the only difference
     // is the product build, so the pair stays a meaningful comparison.
@@ -578,4 +657,47 @@ describe('evidence/plan-1140', () => {
       '没有新的 UI 变更',
     );
   });
+
+  it.skipIf(!ARCHIVE_PARITY_AVAILABLE)(
+    'pins both product commits to origin/main and digests their archived trees',
+    () => {
+      for (const [lane, commit, expectedSha256] of [
+        ['before', BEFORE_COMMIT, BEFORE_TREE_SHA256],
+        ['after', AFTER_COMMIT, AFTER_TREE_SHA256],
+      ] as const) {
+        const ancestor = spawnSync(
+          'git',
+          ['merge-base', '--is-ancestor', commit, 'origin/main'],
+          { cwd: ROOT, stdio: 'ignore', timeout: 60_000, env: GIT_ENV },
+        );
+        expect(
+          ancestor.status,
+          `${commit} 必须是 origin/main 的祖先，否则默认 clone 无法复采；` +
+            '本地 origin/main 过期时先运行 git fetch origin main',
+        ).toBe(0);
+
+        const root = mkdtempSync(join(tmpdir(), `plan-1140-${lane}-archive-`));
+        try {
+          const extracted = spawnSync(
+            'sh',
+            ['-c', `git archive ${commit} | tar -x -C ${JSON.stringify(root)}`],
+            { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: GIT_ENV },
+          );
+          expect(
+            extracted.status,
+            `git archive ${commit} 解档失败：${extracted.stderr ?? ''}`,
+          ).toBe(0);
+
+          const tree = computeProductTreeDigest(root);
+          expect(tree.sha256, `${lane} 归档的产品树摘要`).toBe(expectedSha256);
+          expect(
+            Object.keys(tree.files),
+            `${lane} 归档的产品文件数`,
+          ).toHaveLength(145);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    },
+  );
 });

@@ -70,7 +70,10 @@ const DEFAULT_PREVIEW_PORT = 4352;
 const BEFORE_ROOT = '.plan/plan-1140-before';
 const AFTER_ROOT = '.plan/plan-1140-after';
 const BEFORE_COMMIT = 'e22d5879fe730a645f54751f886fe5ebd8a0e9d2';
-const PINNED_AFTER_COMMIT = '729331be10876f7f83facafca8a413ed3c273c53';
+// #1151 landed on main as 977777c2; pin a main commit so a default clone can
+// `git archive` it. The pre-merge branch commit has the same product tree but
+// is not an origin/main ancestor, so it is not a valid pin.
+const PINNED_AFTER_COMMIT = '977777c26c31bcb76b10c51e399ff5fab42a66f4';
 // Aggregate digests of each pinned product tree (src/, index.html, package
 // files, vite config, public/; test files excluded). They stop a stale
 // `.plan` extraction from being built and recorded under a new commit.

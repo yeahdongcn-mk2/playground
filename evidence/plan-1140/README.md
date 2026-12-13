@@ -13,11 +13,14 @@
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
 | Before | `e22d5879fe730a645f54751f886fe5ebd8a0e9d2`（`e22d5879`） | 改版前的 main：hero 是「一块画布，无限种玩法。」，带 `Vite 8 + TypeScript 7 + Phaser 4` 底座说明、`hero-stats` 术语栏和「看看框架能力」按钮。 |
-| After | `729331be10876f7f83facafca8a413ed3c273c53`（`729331be`） | 本 ticket 的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。 |
+| After | `977777c26c31bcb76b10c51e399ff5fab42a66f4`（`977777c2`） | #1151 合入 `main` 后的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。产品树摘要为 `0a551725…`，与合并前分支提交 `729331be` 相同，所以 2 张 After PNG 无需重采，4 张已提交 PNG 字节不变。 |
 
-Before 树由 `git archive e22d5879` 展开，After 树由 `git archive 729331be`
+Before 树由 `git archive e22d5879` 展开，After 树由 `git archive 977777c2`
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**，也不读取
-`git rev-parse HEAD` 冒充 After 标签。`--after-commit` 必填且必须等于固定的
+`git rev-parse HEAD` 冒充 After 标签。After 固定为 `#1151` 合入后的
+`origin/main` 提交，默认 clone 只拿 `main` 历史也能复采；合并前的分支提交
+`729331be` 不是 `origin/main` 祖先，只作为历史说明保留，不再是可复采 pin。
+`--after-commit` 必填且必须等于固定的
 After 提交；两棵树在构建前都会用 `computeProductTreeDigest` 校验 `src/`、
 `index.html`、`package*.json`、`vite.config.ts` 与 `public/` 的聚合摘要（Before
 `fe4859ba…`、After `0a551725…`，各 145 个产品文件），并检查产品标记，树漂移
@@ -82,10 +85,10 @@ Before 的同一组检查记录了旧状态：`h1` 为「一块画布，无限�
 ```sh
 mkdir -p .plan/plan-1140-before .plan/plan-1140-after
 git archive e22d5879fe730a645f54751f886fe5ebd8a0e9d2 | tar -x -C .plan/plan-1140-before
-git archive 729331be10876f7f83facafca8a413ed3c273c53 | tar -x -C .plan/plan-1140-after
+git archive 977777c26c31bcb76b10c51e399ff5fab42a66f4 | tar -x -C .plan/plan-1140-after
 npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1140/capture.mjs \
-  --after-commit 729331be10876f7f83facafca8a413ed3c273c53
+  --after-commit 977777c26c31bcb76b10c51e399ff5fab42a66f4
 ```
 
 容器内 `.git` 不在挂载范围内，所以两棵产品树必须在宿主先展开；脚本对缺失的
@@ -126,7 +129,11 @@ npm run screenshots:container -- evidence/plan-1140/capture.mjs \
 `npm run ci:container -- --e2e` 的 `test:unit` 实测为：282 个测试文件、5675
 passed、2 skipped，`numTotalTests=5677`。本单新增
 `tests/unit/evidence-plan-1140.test.ts` 的 6 个守卫用例；该分支上
-`numTotalTests` 为 5683，单测计数文件由 CI 生成，PR 不提交计数碎片。
+`numTotalTests` 为 5683（验收当时的快照），单测计数文件由 CI 生成，PR 不
+提交计数碎片。之后改钉 After 时又在同一文件补 1 个 `origin/main` 可达性 /
+`git archive` 产品树一致性守卫：完整 git 历史下断言两个固定提交都是
+`origin/main` 祖先并重算产品树摘要，提交对象或 `origin/main` 不可用时跳过，
+不联网、不 fetch。
 
 ### e2e 三个 project 的实测计数
 
@@ -152,5 +159,6 @@ passed、2 skipped，`numTotalTests=5677`。本单新增
 4. `npm run typecheck`、`npm run lint`、`npm run verify:doc-counts`、
    `npm run check:budget` 全部通过，客户端 JS 仍在 2D 下载预算内（见上）。
 5. Before / After 证据齐备且与 main 一致：4 张 PNG 的尺寸、sha256 与本 README、
-   `capture-report.json` 一致；Before `e22d5879` / After `729331be` 同场景、同
-   视口、同主题，本单未改 UI，不需要新的对比图。
+   `capture-report.json` 一致；Before `e22d5879` / After `977777c2`（pin 已从
+   合并前分支提交 `729331be` 改钉到 `origin/main` 上的提交，两者产品树摘要相同，
+   PNG 字节未变）同场景、同视口、同主题，本单未改 UI，不需要新的对比图。
