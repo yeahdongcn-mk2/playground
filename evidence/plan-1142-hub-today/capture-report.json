@@ -1,0 +1,1633 @@
+{
+  "script": "evidence/plan-1142-hub-today/capture.mjs",
+  "issue": 1142,
+  "scene": "#/ (lobby hero secondary-entries row)",
+  "beforeCommit": "81b6b8de0ff30fb805a50f885780825585093b62",
+  "afterCommit": "99705e5d572d5a84dc06e49f9b91478043a805b0",
+  "beforeProductTreeSha256": "fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395",
+  "afterProductTreeSha256": "16926264009d546a1f3dd454302316989a1a69a4ac8c21561d45e80e0c587ca7",
+  "beforeProductFileCount": 147,
+  "afterProductFileCount": 147,
+  "fixedClock": "2026-12-12T12:00:00Z",
+  "dailyDateKey": "2026-12-12",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "captureTarget": "desktop",
+  "deviceScaleFactor": 1,
+  "previewPorts": {
+    "before": 4374,
+    "after": 4375
+  },
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "image": {
+      "repository": "mcr.microsoft.com/playwright",
+      "tag": "v1.64.1-noble",
+      "digest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+    },
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "fonts": [
+      {
+        "name": "fonts-freefont-ttf",
+        "version": "20211204+svn4273-2"
+      },
+      {
+        "name": "fonts-ipafont-gothic",
+        "version": "00303-21ubuntu1"
+      },
+      {
+        "name": "fonts-liberation",
+        "version": "1:2.1.5-3"
+      },
+      {
+        "name": "fonts-noto-color-emoji",
+        "version": "2.047-0ubuntu0.24.04.1"
+      },
+      {
+        "name": "fonts-tlwg-loma-otf",
+        "version": "1:0.7.3-1"
+      },
+      {
+        "name": "fonts-unifont",
+        "version": "1:15.1.01-1build1"
+      },
+      {
+        "name": "fonts-wqy-zenhei",
+        "version": "0.9.45-8"
+      }
+    ],
+    "env": {
+      "EGL_PLATFORM": "surfaceless",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    }
+  },
+  "scrollAnchor": ".hero-secondary-entries (fully in view)",
+  "waitCondition": "networkidle -> #hero-title visible -> document.fonts.ready -> .hero-secondary-entries fully in view -> 300ms settle",
+  "storagePreset": {
+    "namespace": "playground:v1",
+    "reportHistory": "{\"version\":1,\"entries\":[{\"at\":1797075000000,\"card\":{\"gameId\":\"2048\",\"gameTitle\":\"2048\",\"primaryNumber\":2048,\"secondaryNumbers\":[16,8],\"timeLabel\":\"2026-12-12 11:30\",\"accent\":\"#fbbf24\",\"result\":\"won\"}},{\"at\":1797070200000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"primaryNumber\":12,\"secondaryNumbers\":[3],\"timeLabel\":\"2026-12-12 10:10\",\"accent\":\"#a3e635\",\"result\":\"won\"}},{\"at\":1797022800000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"primaryNumber\":9,\"secondaryNumbers\":[4],\"timeLabel\":\"2026-12-11 21:00\",\"accent\":\"#c084fc\",\"result\":\"won\"}}]}",
+    "achievementProgress": "{\"version\":1,\"plays\":{\"2048\":1,\"snake\":1,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":1}",
+    "dailyPlayed": "{\"version\":1,\"entries\":[{\"date\":\"2026-12-12\",\"game\":\"breakout\",\"card\":{\"gameId\":\"breakout\",\"gameTitle\":\"打砖块\",\"primaryNumber\":320,\"secondaryNumbers\":[5],\"timeLabel\":\"2026-12-12 12:00\",\"accent\":\"#22d3ee\",\"result\":\"won\"}}]}",
+    "reportRecordCount": 3,
+    "achievementUnlocked": 3,
+    "achievementTotal": 18,
+    "unplayedKeys": [
+      "playground:v1:report.history",
+      "playground:v1:achievement.progress"
+    ],
+    "playedKeys": [
+      "playground:v1:report.history",
+      "playground:v1:achievement.progress",
+      "playground:v1:daily.history"
+    ],
+    "dailyDateKey": "2026-12-12",
+    "dailyGameId": "breakout"
+  },
+  "captures": [
+    {
+      "file": "evidence/plan-1142-hub-today/before-unplayed-1440x1000.png",
+      "phase": "before",
+      "state": "unplayed",
+      "stateLabel": "今日未打",
+      "viewport": "1440x1000",
+      "sha256": "e6c6768985299b2f62113a4a46e56bbe0689752064e3b95825448fd30b4ffa70",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "3 entries at {\"x\":958.0625,\"y\":631,\"width\":360.96875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":958.0625,\"y\":631,\"width\":141.625,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 →"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":1104.484375,\"y\":631,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements entry absent",
+          "value": true
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":1214.15625,\"y\":631,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 958.0625,
+            "y": 631,
+            "width": 360.96875,
+            "height": 45.546875
+          },
+          "childCount": 3
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 打砖块",
+            "rect": {
+              "x": 958.0625,
+              "y": 631,
+              "width": 141.625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 →",
+            "rect": {
+              "x": 1104.484375,
+              "y": 631,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": null,
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 1214.15625,
+              "y": 631,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/before-unplayed-320x640.png",
+      "phase": "before",
+      "state": "unplayed",
+      "stateLabel": "今日未打",
+      "viewport": "320x640",
+      "sha256": "f7a7040297491dd32afe280fae73e1746ffa0987d9cd352d8514ddbf27b17924",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "3 entries at {\"x\":28.3125,\"y\":297.53125,\"width\":263.375,\"height\":45.546875}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":28.3125,\"y\":297.53125,\"width\":109.625,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 →"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":141.9375,\"y\":297.53125,\"width\":72.875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements entry absent",
+          "value": true
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":218.8125,\"y\":297.53125,\"width\":72.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 28.3125,
+            "y": 297.53125,
+            "width": 263.375,
+            "height": 45.546875
+          },
+          "childCount": 3
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 打砖块",
+            "rect": {
+              "x": 28.3125,
+              "y": 297.53125,
+              "width": 109.625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 →",
+            "rect": {
+              "x": 141.9375,
+              "y": 297.53125,
+              "width": 72.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": null,
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 218.8125,
+              "y": 297.53125,
+              "width": 72.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 692,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/before-played-1440x1000.png",
+      "phase": "before",
+      "state": "played",
+      "stateLabel": "今日已打",
+      "viewport": "1440x1000",
+      "sha256": "e6c6768985299b2f62113a4a46e56bbe0689752064e3b95825448fd30b4ffa70",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "3 entries at {\"x\":958.0625,\"y\":631,\"width\":360.96875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":958.0625,\"y\":631,\"width\":141.625,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 →"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":1104.484375,\"y\":631,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements entry absent",
+          "value": true
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":1214.15625,\"y\":631,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 958.0625,
+            "y": 631,
+            "width": 360.96875,
+            "height": 45.546875
+          },
+          "childCount": 3
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 打砖块",
+            "rect": {
+              "x": 958.0625,
+              "y": 631,
+              "width": 141.625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 →",
+            "rect": {
+              "x": 1104.484375,
+              "y": 631,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": null,
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 1214.15625,
+              "y": 631,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/before-played-320x640.png",
+      "phase": "before",
+      "state": "played",
+      "stateLabel": "今日已打",
+      "viewport": "320x640",
+      "sha256": "f7a7040297491dd32afe280fae73e1746ffa0987d9cd352d8514ddbf27b17924",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "3 entries at {\"x\":28.3125,\"y\":297.53125,\"width\":263.375,\"height\":45.546875}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":28.3125,\"y\":297.53125,\"width\":109.625,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 →"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":141.9375,\"y\":297.53125,\"width\":72.875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements entry absent",
+          "value": true
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":218.8125,\"y\":297.53125,\"width\":72.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 28.3125,
+            "y": 297.53125,
+            "width": 263.375,
+            "height": 45.546875
+          },
+          "childCount": 3
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 打砖块",
+            "rect": {
+              "x": 28.3125,
+              "y": 297.53125,
+              "width": 109.625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 →",
+            "rect": {
+              "x": 141.9375,
+              "y": 297.53125,
+              "width": 72.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": null,
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 218.8125,
+              "y": 297.53125,
+              "width": 72.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 692,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/after-unplayed-1440x1000.png",
+      "phase": "after",
+      "state": "unplayed",
+      "stateLabel": "今日未打",
+      "viewport": "1440x1000",
+      "sha256": "e35924514bf92b5961b540d4177c5674b3aa79943f306a28aea572b1f51b7e0f",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "4 entries at {\"x\":861.109375,\"y\":631,\"width\":554.890625,\"height\":99.09375}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 · 未打 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":913.28125,\"y\":631,\"width\":183.421875,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 · 3 条"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":1104.703125,\"y\":631,\"width\":122.46875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements href",
+          "value": "#/achievements"
+        },
+        {
+          "name": "achievements text",
+          "value": "成就墙 · 3/18"
+        },
+        {
+          "name": "achievements touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "achievements rect",
+          "value": "{\"x\":1235.171875,\"y\":631,\"width\":128.640625,\"height\":45.546875}"
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":1086.109375,\"y\":684.546875,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 861.109375,
+            "y": 631,
+            "width": 554.890625,
+            "height": 99.09375
+          },
+          "childCount": 4
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 · 未打 打砖块",
+            "rect": {
+              "x": 913.28125,
+              "y": 631,
+              "width": 183.421875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 · 3 条",
+            "rect": {
+              "x": 1104.703125,
+              "y": 631,
+              "width": 122.46875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": {
+            "testId": "enter-achievements",
+            "tag": "A",
+            "href": "#/achievements",
+            "text": "成就墙 · 3/18",
+            "rect": {
+              "x": 1235.171875,
+              "y": 631,
+              "width": 128.640625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 1086.109375,
+              "y": 684.546875,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/after-unplayed-320x640.png",
+      "phase": "after",
+      "state": "unplayed",
+      "stateLabel": "今日未打",
+      "viewport": "320x640",
+      "sha256": "9ca2eba51d967c466a0fec03e85bd1794e0258252f06eb7d5113d56c08894c48",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "4 entries at {\"x\":12,\"y\":272.53125,\"width\":296,\"height\":95.09375}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 · 未打 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":35.046875,\"y\":272.53125,\"width\":151.421875,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 · 3 条"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":190.46875,\"y\":272.53125,\"width\":94.46875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements href",
+          "value": "#/achievements"
+        },
+        {
+          "name": "achievements text",
+          "value": "成就墙 · 3/18"
+        },
+        {
+          "name": "achievements touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "achievements rect",
+          "value": "{\"x\":71.234375,\"y\":322.078125,\"width\":100.640625,\"height\":45.546875}"
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":175.875,\"y\":322.078125,\"width\":72.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 12,
+            "y": 272.53125,
+            "width": 296,
+            "height": 95.09375
+          },
+          "childCount": 4
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 · 未打 打砖块",
+            "rect": {
+              "x": 35.046875,
+              "y": 272.53125,
+              "width": 151.421875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 · 3 条",
+            "rect": {
+              "x": 190.46875,
+              "y": 272.53125,
+              "width": 94.46875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": {
+            "testId": "enter-achievements",
+            "tag": "A",
+            "href": "#/achievements",
+            "text": "成就墙 · 3/18",
+            "rect": {
+              "x": 71.234375,
+              "y": 322.078125,
+              "width": 100.640625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 175.875,
+              "y": 322.078125,
+              "width": 72.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 717,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/after-played-1440x1000.png",
+      "phase": "after",
+      "state": "played",
+      "stateLabel": "今日已打",
+      "viewport": "1440x1000",
+      "sha256": "728e161cfdb750e85fd435c7eb63cac67b1a1834a8b03fed45ba42e3230b16ff",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "4 entries at {\"x\":861.109375,\"y\":631,\"width\":554.890625,\"height\":99.09375}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 · 已打 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":913.28125,\"y\":631,\"width\":183.421875,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 · 3 条"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":1104.703125,\"y\":631,\"width\":122.46875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements href",
+          "value": "#/achievements"
+        },
+        {
+          "name": "achievements text",
+          "value": "成就墙 · 3/18"
+        },
+        {
+          "name": "achievements touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "achievements rect",
+          "value": "{\"x\":1235.171875,\"y\":631,\"width\":128.640625,\"height\":45.546875}"
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":1086.109375,\"y\":684.546875,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 861.109375,
+            "y": 631,
+            "width": 554.890625,
+            "height": 99.09375
+          },
+          "childCount": 4
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 · 已打 打砖块",
+            "rect": {
+              "x": 913.28125,
+              "y": 631,
+              "width": 183.421875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 · 3 条",
+            "rect": {
+              "x": 1104.703125,
+              "y": 631,
+              "width": 122.46875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": {
+            "testId": "enter-achievements",
+            "tag": "A",
+            "href": "#/achievements",
+            "text": "成就墙 · 3/18",
+            "rect": {
+              "x": 1235.171875,
+              "y": 631,
+              "width": 128.640625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 1086.109375,
+              "y": 684.546875,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1142-hub-today/after-played-320x640.png",
+      "phase": "after",
+      "state": "played",
+      "stateLabel": "今日已打",
+      "viewport": "320x640",
+      "sha256": "b286d7a8db9af36fbaf6cf25134523789ca0ffa89a6153c5eec83a10d60506f4",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "scrollAnchor": ".hero-secondary-entries (fully in view)",
+      "assertions": [
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "320 <= 320 + 1"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "secondary row",
+          "value": "4 entries at {\"x\":12,\"y\":272.53125,\"width\":296,\"height\":95.09375}"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 · 已打 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":35.046875,\"y\":272.53125,\"width\":151.421875,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 · 3 条"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":190.46875,\"y\":272.53125,\"width\":94.46875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements href",
+          "value": "#/achievements"
+        },
+        {
+          "name": "achievements text",
+          "value": "成就墙 · 3/18"
+        },
+        {
+          "name": "achievements touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "achievements rect",
+          "value": "{\"x\":71.234375,\"y\":322.078125,\"width\":100.640625,\"height\":45.546875}"
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":175.875,\"y\":322.078125,\"width\":72.875,\"height\":45.546875}"
+        },
+        {
+          "name": "daily game title",
+          "value": "打砖块"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "320x640"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "row": {
+          "rect": {
+            "x": 12,
+            "y": 272.53125,
+            "width": 296,
+            "height": 95.09375
+          },
+          "childCount": 4
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 · 已打 打砖块",
+            "rect": {
+              "x": 35.046875,
+              "y": 272.53125,
+              "width": 151.421875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 · 3 条",
+            "rect": {
+              "x": 190.46875,
+              "y": 272.53125,
+              "width": 94.46875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": {
+            "testId": "enter-achievements",
+            "tag": "A",
+            "href": "#/achievements",
+            "text": "成就墙 · 3/18",
+            "rect": {
+              "x": 71.234375,
+              "y": 322.078125,
+              "width": 100.640625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 175.875,
+              "y": 322.078125,
+              "width": 72.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "dailyGameTitle": "打砖块",
+        "scrollY": 717,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    }
+  ]
+}
