@@ -1,0 +1,297 @@
+{
+  "pr": 1172,
+  "issue": 1141,
+  "page": "#/about",
+  "baselineCommit": "95110869ddb63266dfbc99bae658b16263716492",
+  "afterCommit": "4e82f5969e9b3a3fcf887ae5d46d2eecb11f9bde",
+  "engine": "Chromium",
+  "browserVersion": "156.0.8078.80",
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1141-fix-0/capture.mjs --after-commit 4e82f5969e9b3a3fcf887ae5d46d2eecb11f9bde",
+  "capturedAt": "2026-12-13T05:19:53.593Z",
+  "previewPort": 4313,
+  "beforePort": 4314,
+  "viewports": [
+    {
+      "label": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    },
+    {
+      "label": "320x640",
+      "width": 320,
+      "height": 640,
+      "deviceScaleFactor": 1
+    }
+  ],
+  "context": {
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezoneId": "UTC",
+    "fixedClock": "2026-12-13T12:00:00Z"
+  },
+  "expected": {
+    "title": "这个街机厅是怎么造的 · Playground Arcade",
+    "h1": "这个街机厅是怎么造的",
+    "featureCards": 6,
+    "steps": 3,
+    "homeLink": {
+      "href": "#/",
+      "text": "返回大厅"
+    }
+  },
+  "shots": [
+    {
+      "file": "before-about-1440x1000.png",
+      "fullFile": "before-about-1440x1000-full.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4314/#/about",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "fullPng": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "e652f2a14f17f102b3ccb82dabf318749b901c71f1157b9c386563d20ceb9605",
+      "fullSha256": "e652f2a14f17f102b3ccb82dabf318749b901c71f1157b9c386563d20ceb9605",
+      "state": {
+        "hash": "#/about",
+        "route": "about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "h1Count": 0,
+        "h1": null,
+        "aboutPageCount": 1,
+        "aboutChildCount": 0,
+        "sectionCount": 0,
+        "featureCardCount": 0,
+        "stepCount": 0,
+        "codeCardCount": 0,
+        "placeholderCount": 0,
+        "placeholderBox": null,
+        "nextGridColumns": null,
+        "nextGridBox": null,
+        "footerBox": null,
+        "footerDirection": null,
+        "home": null,
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "file": "before-about-320x640.png",
+      "fullFile": "before-about-320x640-full.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4314/#/about",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "fullPng": {
+        "width": 320,
+        "height": 640
+      },
+      "sha256": "2dc923f9894a87af334b37259e0911fb1fdce2302ac4bf8548a2b211a5bd12ba",
+      "fullSha256": "2dc923f9894a87af334b37259e0911fb1fdce2302ac4bf8548a2b211a5bd12ba",
+      "state": {
+        "hash": "#/about",
+        "route": "about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "h1Count": 0,
+        "h1": null,
+        "aboutPageCount": 1,
+        "aboutChildCount": 0,
+        "sectionCount": 0,
+        "featureCardCount": 0,
+        "stepCount": 0,
+        "codeCardCount": 0,
+        "placeholderCount": 0,
+        "placeholderBox": null,
+        "nextGridColumns": null,
+        "nextGridBox": null,
+        "footerBox": null,
+        "footerDirection": null,
+        "home": null,
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "innerWidth": 320
+      }
+    },
+    {
+      "file": "after-about-1440x1000.png",
+      "fullFile": "after-about-1440x1000-full.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4313/#/about",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "fullPng": {
+        "width": 1440,
+        "height": 2432
+      },
+      "sha256": "d18283b8e19cadd28b9b944746c625afa80feda669387fc590d98185aeb84851",
+      "fullSha256": "bf3e952e02ccd13428d1a311e8e6bfb5fa5fb98ab34133d03d2feaf2d694cbad",
+      "state": {
+        "hash": "#/about",
+        "route": "about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "这个街机厅是怎么造的",
+        "aboutPageCount": 1,
+        "aboutChildCount": 5,
+        "sectionCount": 3,
+        "featureCardCount": 6,
+        "stepCount": 3,
+        "codeCardCount": 1,
+        "placeholderCount": 1,
+        "placeholderBox": {
+          "x": 160,
+          "y": 1687.359375,
+          "width": 360,
+          "height": 388.375,
+          "right": 520,
+          "bottom": 2075.734375
+        },
+        "nextGridColumns": "360px",
+        "nextGridBox": {
+          "x": 160,
+          "y": 1687.359375,
+          "width": 1120,
+          "height": 388.375,
+          "right": 1280,
+          "bottom": 2075.734375
+        },
+        "footerBox": {
+          "x": 160,
+          "y": 2159.734375,
+          "width": 1120,
+          "height": 110.546875,
+          "right": 1280,
+          "bottom": 2270.28125
+        },
+        "footerDirection": "row",
+        "home": {
+          "tag": "A",
+          "text": "返回大厅",
+          "href": "#/",
+          "box": {
+            "x": 160,
+            "y": 2192.734375,
+            "width": 96.875,
+            "height": 45.546875,
+            "right": 256.875,
+            "bottom": 2238.28125
+          }
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "file": "after-about-320x640.png",
+      "fullFile": "after-about-320x640-full.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "url": "http://127.0.0.1:4313/#/about",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "fullPng": {
+        "width": 320,
+        "height": 3318
+      },
+      "sha256": "e97e88505ca5ea41fee2d4dd740d59571c89c048ed88975ab6cebc9a1b0a4b47",
+      "fullSha256": "1b8c54dfa950a887b77fcd978114c10c2c7c224b3a13580e2431565b4bd9420a",
+      "state": {
+        "hash": "#/about",
+        "route": "about",
+        "title": "这个街机厅是怎么造的 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "这个街机厅是怎么造的",
+        "aboutPageCount": 1,
+        "aboutChildCount": 5,
+        "sectionCount": 3,
+        "featureCardCount": 6,
+        "stepCount": 3,
+        "codeCardCount": 1,
+        "placeholderCount": 1,
+        "placeholderBox": {
+          "x": 12,
+          "y": 2597.59375,
+          "width": 296,
+          "height": 383.421875,
+          "right": 308,
+          "bottom": 2981.015625
+        },
+        "nextGridColumns": "296px",
+        "nextGridBox": {
+          "x": 12,
+          "y": 2597.59375,
+          "width": 296,
+          "height": 383.421875,
+          "right": 308,
+          "bottom": 2981.015625
+        },
+        "footerBox": {
+          "x": 12,
+          "y": 3029.015625,
+          "width": 296,
+          "height": 86.546875,
+          "right": 308,
+          "bottom": 3115.5625
+        },
+        "footerDirection": "column",
+        "home": {
+          "tag": "A",
+          "text": "返回大厅",
+          "href": "#/",
+          "box": {
+            "x": 12,
+            "y": 3050.015625,
+            "width": 296,
+            "height": 45.546875,
+            "right": 308,
+            "bottom": 3095.5625
+          }
+        },
+        "prefersReducedMotion": true,
+        "prefersDark": true,
+        "locale": "zh-CN",
+        "devicePixelRatio": 1,
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "innerWidth": 320
+      }
+    }
+  ]
+}
