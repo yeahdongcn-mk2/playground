@@ -13,7 +13,7 @@ import { expect, test } from './fixtures';
  * wall and that the lobby reads the seeded local progress: click `#/records`
  * →「成就墙」→`#/achievements`, return to the lobby, and compare every card
  * line with the seeded plays (0/2, 1/2 and 2/2) at 1440x1000 and 320x640 while
- * the blank card and the placeholder card keep no count and every full card
+ * the blank card keeps no count and every full card
  * keeps its 「最近游玩」row. The whole flow stays offline (zero fetch / XHR /
  * WebSocket) and never scrolls horizontally.
  *
@@ -209,9 +209,9 @@ async function waitForViewportWidth(page: Page, width: number): Promise<void> {
 }
 
 /**
- * Every tracked card must show the seeded summary, the blank card and the
- * placeholder card must show no achievement line at all, and the six-card
- * total must not be inflated by a stray seventh line.
+ * Every tracked card must show the seeded summary, the blank card must show no
+ * achievement line at all, and the six-card total must not be inflated by a
+ * stray seventh line.
  */
 async function expectLobbyProgress(page: Page): Promise<void> {
   await expect(
@@ -225,14 +225,8 @@ async function expectLobbyProgress(page: Page): Promise<void> {
     ).toHaveText(expectedProgressText(SEEDED_PLAYS[gameId]));
   }
 
-  // `blank` is a game card without a badge pair; the trailing grid article is
-  // the「更多游戏」placeholder, not a real game.
+  // `blank` is a game card without a badge pair.
   await expect(page.getByTestId('game-card-achievements-blank')).toHaveCount(0);
-  await expect(
-    page.locator(
-      '.game-card--placeholder [data-testid^="game-card-achievements-"]',
-    ),
-  ).toHaveCount(0);
 }
 
 /** The achievement line must not have replaced the existing last-played row. */

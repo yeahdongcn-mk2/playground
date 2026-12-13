@@ -116,7 +116,7 @@ describe('hub achievement progress', () => {
     expect(achievementLine(root, 'breakout')?.textContent).toBe('成就 0/2');
   });
 
-  it('omits the line for the blank canvas and the placeholder card', () => {
+  it('omits the line for the blank canvas', () => {
     const root = renderRoot(renderHub(games, NO_HISTORY, NOW, progress()));
 
     const blankCard = root.querySelector('[data-testid="game-card-blank"]');
@@ -124,14 +124,6 @@ describe('hub achievement progress', () => {
     expect(achievementLine(blankCard as ParentNode, 'blank')).toBeNull();
     expect(
       root.querySelector('[data-testid="game-card-achievements-blank"]'),
-    ).toBeNull();
-
-    const placeholder = root.querySelector('.game-card--placeholder');
-    expect(placeholder).not.toBeNull();
-    expect(
-      (placeholder as ParentNode).querySelector(
-        '[data-testid^="game-card-achievements-"]',
-      ),
     ).toBeNull();
   });
 
@@ -187,6 +179,18 @@ describe('hub achievement progress', () => {
       expect(achievementLine(root, 'zhen-sha')?.textContent).toBe('成就 0/2');
       expect(achievementLine(root, 'blank')).toBeNull();
       expect(html).not.toContain('undefined');
+
+      // The lobby keeps one entry into the about page and no longer carries
+      // the developer-facing framework blocks it used to own.
+      const aboutLinks = root.querySelectorAll('a[href="#/about"]');
+      expect(aboutLinks).toHaveLength(1);
+      expect(aboutLinks[0]?.textContent).toContain('这个街机厅是怎么造的');
+      expect(aboutLinks[0]?.getAttribute('data-testid')).toBe('enter-about');
+      expect(root.querySelector('#features')).toBeNull();
+      expect(root.querySelector('#start')).toBeNull();
+      expect(root.querySelector('.game-card--placeholder')).toBeNull();
+      expect(html).not.toContain('共享框架做了什么');
+      expect(html).not.toContain('三步跑起来');
     }
   });
 });

@@ -179,8 +179,11 @@ describe('hub card art', () => {
     for (const id of GRID_IDS) {
       expect(grid).toContain(`data-testid="game-card-${id}"`);
     }
-    // The placeholder is still reachable after the remaining six entries.
-    expect(grid).toContain('game-card--placeholder');
+    // The grid now ends at the blank card; the old "next game" placeholder and
+    // the single about-page entry live outside the grid markup.
+    expect(html).not.toContain('game-card--placeholder');
+    expect(html.match(/data-testid="enter-about"/g) ?? []).toHaveLength(1);
+    expect(html).toContain('href="#/about"');
   });
 
   it('does not add external links or image references to the hub entry', () => {

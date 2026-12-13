@@ -1,10 +1,9 @@
 /**
  * About page (`#/about`).
  *
- * The page collects the developer-facing material that currently sits at the
- * bottom of the lobby: what the shared framework provides, the three-step quick
- * start, and the "your game" placeholder card. The lobby keeps its own copy
- * until the follow-up hub task removes it, so this page owns the data it
+ * The page is the single home of the developer-facing material: what the
+ * shared framework provides, the three-step quick start, and the "your game"
+ * placeholder card. The lobby only links here, so this page owns the data it
  * renders instead of importing the lobby module: an about-page data change
  * must not pull the hub (or its stored-progress wiring) into the lazy chunk.
  *
@@ -35,10 +34,9 @@ const FRAMEWORK_DOC_URL = `${GITHUB_URL}/blob/main/docs/framework.md`;
 /**
  * The six things the shared framework provides.
  *
- * Copied from the lobby's own framework block rather than imported from
- * `hub.ts`: the follow-up lobby task removes the lobby copy, while this page
- * stays the long-lived home of the explanation. The list stays local so the
- * lazy chunk does not depend on the shell's lobby module.
+ * The list is local rather than imported from `hub.ts`: the lobby no longer
+ * carries a copy, and this page is the only home of the explanation. The list
+ * stays local so the lazy chunk does not depend on the shell's lobby module.
  */
 const FRAMEWORK_FEATURES = [
   {
@@ -107,8 +105,8 @@ function quickStartStepsMarkup(): string {
 }
 
 /**
- * The "next game" placeholder card, reusing the lobby's own card markup so the
- * about page and the games grid keep one visual vocabulary.
+ * The "next game" placeholder card, reusing the shared `.game-card` classes
+ * from `src/styles/app.css` so it keeps the game-grid card vocabulary.
  */
 function nextGamePlaceholderMarkup(): string {
   return `
