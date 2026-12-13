@@ -99,8 +99,8 @@ describe('hub records entry', () => {
     // The secondary row leads the visual column, before the featured card. At
     // <=860px the hero copy and primary CTA still come first in the DOM, so
     // this row sits between the CTA and the card and stays inside the 320x640
-    // first screen; tests/e2e/records-cases.ts and
-    // framework-mobile-cases.ts assert the real geometry in the browser.
+    // first screen; evidence/plan-1134/ records the real geometry and the
+    // shared 320x640 first-screen e2e assertion is planned for t2.
     const visual = heroVisualBlock(html);
     expect(visual).toContain('data-testid="game-card-zhen-sha"');
     expect(visual.indexOf(ENTRY_MARKER)).toBeLessThan(

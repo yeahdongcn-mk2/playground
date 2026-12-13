@@ -253,7 +253,7 @@ npm run demo
 
 ## 战绩册与本地记录
 
-完成一局后，六款完整游戏会把本局战报卡追加到本机「战绩册」（`#/records`）；大厅 hero 的「战绩册」入口也可直接进入（桌面首屏可见；320×640 位于特色卡之后）。整份列表只存在一个带命名空间的本地键 `playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 再加 `playground:v1:` 前缀），内容为 `{ version: 1, entries: [{ at, card }] }`，页面按保存时间从新到旧展示。
+完成一局后，六款完整游戏会把本局战报卡追加到本机「战绩册」（`#/records`）；大厅 hero 的「战绩册」入口也可直接进入（桌面与 320×640 首屏均可见）。整份列表只存在一个带命名空间的本地键 `playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 再加 `playground:v1:` 前缀），内容为 `{ version: 1, entries: [{ at, card }] }`，页面按保存时间从新到旧展示。
 
 - 最多保留 30 条（`REPORT_HISTORY_LIMIT`），超出后丢弃最旧的记录。
 - 按卡片内容去重：同一张卡（游戏、结果、主 / 附加数字、时间文本与强调色都相同）再次写入会被忽略，即使保存时间不同也不会新增一条。

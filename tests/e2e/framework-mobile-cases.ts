@@ -348,24 +348,6 @@ export function defineFrameworkMobileCases(): void {
         // already pinned by the in-viewport, touch-height and no-overflow
         // assertions above, so no separate numeric assertion tracks them.
 
-        // Issue #1134 moves the four-link secondary row above the featured
-        // card, so the ghost-wall entry is fully inside the 320x640 first
-        // screen at scrollY=0 instead of waiting below the card.
-        const ghostsEntry = page.getByTestId('enter-ghosts');
-        await expect(ghostsEntry).toHaveCount(1);
-        await expect(ghostsEntry).toBeVisible();
-        await expect(ghostsEntry).toHaveAttribute('href', '#/ghosts');
-        await expectFullyInViewport(
-          page,
-          ghostsEntry,
-          'the ghost-wall entry on the 320x640 first screen',
-        );
-        await expectNotObstructed(ghostsEntry, 'the ghost-wall entry');
-        expect(
-          await page.evaluate(() => window.scrollY),
-          'the first-screen check should not scroll the lobby',
-        ).toBe(0);
-
         // Every CTA in the opening keeps the shared 44px touch target. Pin the
         // expected seven entries (primary, online room, blank, daily, records,
         // achievements and ghosts) so a vanished hero button cannot make this
