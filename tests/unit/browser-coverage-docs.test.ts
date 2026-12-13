@@ -408,6 +408,18 @@ describe('browser coverage documentation', () => {
     ] as const) {
       expect(doc, `${name} should document ${spec}`).toContain(spec);
     }
+    // The placeholder card left the lobby in #1173, so the coverage prose must
+    // not tie a removed placeholder card or placeholder game to the per-card
+    // achievements row. The §9 sentence in docs/framework.md has its own guard
+    // in achievements-docs.test.ts.
+    expect(
+      README,
+      'README.md should not claim a removed placeholder card hides the achievements row',
+    ).not.toMatch(/占位(?:卡|游戏)[^。\n]{0,20}(?:不出现该行|不显示成就行)/u);
+    expect(
+      README,
+      'README.md should keep the `blank`-only achievements-row wording',
+    ).toContain('`blank` 不出现该行');
   });
 
   it('reuses one shared case module across the Chromium, WebKit and desktop entries', () => {
