@@ -2,6 +2,7 @@ import { escapeHtml } from '../core/dom';
 import type { GameModule } from '../core/game';
 import {
   ACHIEVEMENT_CATALOG,
+  ACHIEVEMENT_TOTAL,
   evaluateAchievements,
   type AchievementGameId,
   type AchievementProgress,
@@ -12,6 +13,7 @@ import { ghostReplayHref } from '../share/ghost-link';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
 import {
   aboutHref,
+  achievementsHref,
   dailyHref,
   gameHref,
   ghostsHref,
@@ -29,6 +31,39 @@ interface GameAchievementSummary {
   readonly unlocked: number;
   readonly total: number;
 }
+
+/**
+ * The local "today" summary the shell reads before rendering the lobby.
+ *
+ * The shell owns every storage read (`DailyRecords`, `ReportHistory` and the
+ * achievement progress) and hands the already-read values to this renderer, so
+ * the hub keeps its no-storage constraint. The counts are plain numbers rather
+ * than the storage records themselves: the lobby only paints how many, and a
+ * count is all a stale or self-healed store can be projected into here.
+ */
+export interface HubTodaySummary {
+  /** True when `DailyRecords.find(todayKey)` found today's check-in. */
+  readonly dailyPlayed: boolean;
+  /** `ReportHistory.list().length`. */
+  readonly recordCount: number;
+  /** `unlockedAchievementCount(progress)`, 0 to `achievementTotal`. */
+  readonly achievementUnlocked: number;
+  /** The shell's `ACHIEVEMENT_TOTAL` for the `X/18` label. */
+  readonly achievementTotal: number;
+}
+
+/**
+ * The neutral summary used by the older call shapes that predate the "today"
+ * row: today unplayed, no records and no badges. The shell always passes the
+ * stored values, so this default only keeps those renders complete instead of
+ * dropping an entry.
+ */
+const EMPTY_TODAY_SUMMARY: HubTodaySummary = {
+  dailyPlayed: false,
+  recordCount: 0,
+  achievementUnlocked: 0,
+  achievementTotal: ACHIEVEMENT_TOTAL,
+};
 
 /**
  * Group the catalogue's per-game badges by game and count how many of each
@@ -77,6 +112,11 @@ function summarizeGameAchievements(
  * (`GhostLedger.latest()`); this renderer only consumes the value and never
  * touches storage itself. It stays an optional trailing argument so the older
  * call shapes keep rendering, and an empty ledger simply paints no ghost block.
+ *
+ * `today` is the local "today" summary the shell read from its own storage
+ * (`HubTodaySummary`): whether the daily round is already checked in, how many
+ * report records exist and how many achievement badges are unlocked. It is
+ * optional only for the legacy call shapes, which get the neutral zero state.
  */
 export function renderHub(
   games: readonly GameModule[],
@@ -84,6 +124,7 @@ export function renderHub(
   now = Date.now(),
   progress?: AchievementProgress,
   lastGhost?: GhostLedgerEntry | null,
+  today: HubTodaySummary = EMPTY_TODAY_SUMMARY,
 ): string {
   const featureGame = games.find((game) => game.meta.id === FEATURE_GAME_ID);
   const gridGames = games.filter((game) => game.meta.id !== FEATURE_GAME_ID);
@@ -121,7 +162,7 @@ export function renderHub(
               ? ''
               : renderFeaturedCard(featureGame, playHistory, now, achievements)
           }
-          ${renderSecondaryEntries(games, now)}
+          ${renderSecondaryEntries(games, now, today)}
         </div>
       </section>
       ${renderGhostEntry(lastGhost)}
@@ -264,26 +305,48 @@ function renderFeaturedCard(
 }
 
 /**
- * The three secondary lobby entries under the featured card, kept in one grid
- * row of the hero visual.
+ * The four secondary lobby entries under the featured card, kept as one grid
+ * child of the hero visual.
  *
- * `.button` is `display: inline-flex`, so one wrapper keeps the daily, records
- * and ghost-wall anchors side by side instead of letting them become three
- * `.hero-visual` grid rows. That saves two extra rows (each a 14px gap plus a
- * 45.5px button) after the featured card. At 320x640 the copy and primary CTA
- * occupy the first screen and this row follows them below it. The wrapper
- * carries the `hero-secondary-entries` hook the shared stylesheet uses to
- * tighten the row's horizontal spacing on phones and in the narrow two-column
- * hero band; the shared button styles still own the controls.
+ * `.button` is `display: inline-flex`, so one wrapper keeps the daily, records,
+ * achievements and ghost-wall anchors together instead of letting them become
+ * four separate `.hero-visual` children after the featured card. The four
+ * labels are wider than the old three-link row, so the row wraps whenever its
+ * max-content exceeds the available track, including phones and the narrow
+ * two-column band (see `.hero-secondary-entries` in `app.css`): every entry
+ * still reaches the 44px touch target, and the row wraps instead of scrolling
+ * sideways at 320px. At 320x640 the copy and primary CTA occupy the first
+ * screen and this row follows them below it. The wrapper carries the
+ * `hero-secondary-entries` hook the shared stylesheet uses to tighten the row's
+ * horizontal spacing; the shared button styles still own the controls.
  */
-function renderSecondaryEntries(games: readonly GameModule[], now: number): string {
-  return `<div class="hero-secondary-entries">${renderDailyEntry(games, now)}
-            ${renderRecordsEntry()}
+function renderSecondaryEntries(
+  games: readonly GameModule[],
+  now: number,
+  today: HubTodaySummary,
+): string {
+  return `<div class="hero-secondary-entries">${renderDailyEntry(games, now, today.dailyPlayed)}
+            ${renderRecordsEntry(today.recordCount)}
+            ${renderAchievementsEntry(today)}
             ${renderGhostsEntry()}</div>`;
 }
 
 /**
- * Lobby entry to today's daily round (`#/daily`).
+ * Format a shell-supplied count as a non-negative integer for display.
+ *
+ * The shell reads counts from storage, which is already validated, but the
+ * renderer is a public function and must not paint `NaN`, a fraction or a
+ * negative number if a caller passes one. An unusable value degrades to zero.
+ */
+function formatCount(value: number): string {
+  if (!Number.isFinite(value) || value < 0) {
+    return '0';
+  }
+  return String(Math.floor(value));
+}
+
+/**
+ * Lobby entry to today's daily round (`#/daily`) with its local check-in state.
  *
  * `now` is the same injected clock `renderHub` already uses for "last played".
  * `share/daily.ts` owns the local `YYYY-MM-DD` formatting and the six-game
@@ -291,8 +354,16 @@ function renderSecondaryEntries(games: readonly GameModule[], now: number): stri
  * metadata and never keeps a second rotation table. An invalid instant or a
  * daily game that is missing from the registry omits the entry instead of
  * guessing.
+ *
+ * `played` is the shell's `DailyRecords.find(today)` result. The status text is
+ * the fixed pair `今日一局 · 已打` / `今日一局 · 未打`; the game title stays in
+ * the trailing `<small>` so the entry still says which round today is.
  */
-function renderDailyEntry(games: readonly GameModule[], now: number): string {
+function renderDailyEntry(
+  games: readonly GameModule[],
+  now: number,
+  played: boolean,
+): string {
   const dateKey = formatDailyDateKey(new Date(now));
   if (typeof dateKey !== 'string') {
     return '';
@@ -305,30 +376,49 @@ function renderDailyEntry(games: readonly GameModule[], now: number): string {
   if (game === undefined) {
     return '';
   }
+  const status = played ? '已打' : '未打';
   return `<a class="button button--ghost hero-records-entry" href="${dailyHref()}"
-            data-testid="enter-daily">今日一局 <small>${escapeHtml(game.meta.title)}</small></a>`;
+            data-testid="enter-daily">今日一局 · ${status} <small>${escapeHtml(game.meta.title)}</small></a>`;
 }
 
 /**
- * Lobby entry to the local records page (`#/records`).
+ * Lobby entry to the local records page (`#/records`) with its record count.
  *
- * It shares the single inline row under the featured card with the daily and
- * ghost-wall entries (see {@link renderSecondaryEntries}); the row keeps the
- * same 45.5px touch height the records link had alone, so the third link does
- * not change the control size. At 320x640 the row follows the featured card
- * below the first screen. It stays a real anchor, so it is keyboard focusable
- * and can be opened in a new tab, and it reuses the shared button vocabulary
- * instead of adding a one-off control.
+ * It shares the single secondary row under the featured card with the daily,
+ * achievements and ghost-wall entries (see {@link renderSecondaryEntries}); the
+ * row keeps the same 45.5px touch height the records link had alone. At 320x640
+ * the row follows the featured card below the first screen and wraps instead of
+ * scrolling. It stays a real anchor, so it is keyboard focusable and can be
+ * opened in a new tab, and it reuses the shared button vocabulary instead of
+ * adding a one-off control.
  */
-function renderRecordsEntry(): string {
+function renderRecordsEntry(recordCount: number): string {
   return `<a class="button button--ghost hero-records-entry" href="${recordsHref()}"
-            data-testid="enter-records">战绩册 <span aria-hidden="true">→</span></a>`;
+            data-testid="enter-records">战绩册 · ${formatCount(recordCount)} 条</a>`;
+}
+
+/**
+ * Lobby entry to the achievements wall (`#/achievements`).
+ *
+ * The shell owns the achievement storage read and passes the unlocked count and
+ * the shared total, so the hub only formats `成就墙 · X/18` and never imports the
+ * progress reader. It joins the secondary row after the records entry. The
+ * wall itself stays a lazy-loaded page: the hub only builds the canonical
+ * `achievementsHref()`, so the entry chunk never pulls in the wall's catalogue
+ * projection or styles. It stays a real anchor, so it is keyboard focusable and
+ * can be opened in a new tab.
+ */
+function renderAchievementsEntry(today: HubTodaySummary): string {
+  return `<a class="button button--ghost hero-records-entry" href="${achievementsHref()}"
+            data-testid="enter-achievements">成就墙 · ${formatCount(
+              today.achievementUnlocked,
+            )}/${formatCount(today.achievementTotal)}</a>`;
 }
 
 /**
  * Lobby entry to the local ghost wall (`#/ghosts`).
  *
- * It joins the same row as the daily and records entries (see
+ * It joins the same row as the daily, records and achievements entries (see
  * {@link renderSecondaryEntries}). The ghost wall itself stays a lazy-loaded
  * page: the hub only builds the canonical `ghostsHref()`, so the entry chunk
  * never pulls in the wall's ledger projection or styles. The "本机幽灵" strip

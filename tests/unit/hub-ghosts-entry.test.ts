@@ -152,32 +152,41 @@ describe('hub ghosts entry', () => {
     expect(block).toContain('幽灵墙');
   });
 
-  it('shares the secondary row with the daily and records entries, in order', () => {
+  it('shares the secondary row with the daily, records and achievements entries, in order', () => {
     document.body.innerHTML = renderHub(games, NO_HISTORY, NOW);
     const daily = mountedEntry('enter-daily');
     const records = mountedEntry('enter-records');
+    const achievements = mountedEntry('enter-achievements');
     const ghosts = mountedEntry('enter-ghosts');
 
     expect(daily).not.toBeNull();
     expect(records).not.toBeNull();
+    expect(achievements).not.toBeNull();
     expect(ghosts).not.toBeNull();
 
     // The hero visual keeps its two-child shape: the featured card plus one
-    // secondary-row wrapper. Adding the third link must not add another grid
+    // secondary-row wrapper. Adding the fourth link must not add another grid
     // row after the featured card.
     const wrapper = ghosts?.parentElement;
     expect(wrapper).not.toBeNull();
     expect(wrapper?.classList.contains('hero-secondary-entries')).toBe(true);
     expect(wrapper?.parentElement?.classList.contains('hero-visual')).toBe(true);
     expect(document.querySelector('.hero-visual')?.children).toHaveLength(2);
-    expect(wrapper?.querySelectorAll('a')).toHaveLength(3);
+    expect(wrapper?.querySelectorAll('a')).toHaveLength(4);
 
-    // Appending the third link must not reorder the existing two.
+    // Appending the new links must not reorder the existing two; the
+    // achievements entry sits between records and the ghost wall.
     const ids = [...(wrapper?.querySelectorAll<HTMLElement>('[data-testid]') ?? [])]
       .map((element) => element.dataset.testid);
-    expect(ids).toEqual(['enter-daily', 'enter-records', 'enter-ghosts']);
+    expect(ids).toEqual([
+      'enter-daily',
+      'enter-records',
+      'enter-achievements',
+      'enter-ghosts',
+    ]);
     expect(daily?.parentElement).toBe(wrapper);
     expect(records?.parentElement).toBe(wrapper);
+    expect(achievements?.parentElement).toBe(wrapper);
   });
 
   it('renders a native anchor that focus and the default click path can reach', () => {
@@ -212,7 +221,9 @@ describe('hub ghosts entry', () => {
     const narrow = cssBlock(APP_CSS, '@media (max-width: 420px)');
     const row = cssBlock(narrow, '.hero-secondary-entries {');
     expect(row).toContain('display: flex');
-    expect(row).toContain('flex-wrap: nowrap');
+    // Four longer labels wrap inside the 320px viewport instead of forcing a
+    // horizontal scrollbar; each anchor keeps its 44px touch height.
+    expect(row).toContain('flex-wrap: wrap');
     expect(row).toContain('gap: 4px');
     const compact = cssBlock(
       narrow,

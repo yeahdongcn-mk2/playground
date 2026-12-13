@@ -286,13 +286,13 @@ npm run demo
 
 ## 每日一局
 
-大厅「今日一局」入口与 `#/daily` 都进入同一个「每日一局」页面：入口直接显示当天轮到的游戏名，点进去可以查看今天是否已打、已打时的成绩与连续天数。
+大厅「今日一局」入口与 `#/daily` 都进入同一个「每日一局」页面：入口直接显示当天轮到的游戏名与今天是否已打（`今日一局 · 未打` / `今日一局 · 已打`），点进去可以查看已打时的成绩与连续天数。
 
 当天游戏、seed 与固定开局配置均由本机 `YYYY-MM-DD` 日期键经 `dailyPlanFor(date)` 决定：六款游戏按 `DAILY_GAME_IDS` 顺序逐日轮换，同一天永远得到同一款游戏、同一个 seed 与同一份固定开局配置。页面与共享模块都不读时钟、不掷随机数，也不发起网络请求。
 
 `#/daily` 的主 CTA 把当天日期以 `?daily=<YYYY-MM-DD>` 透传到 `#/games/<id>`，例如 `#/games/zhen-sha?daily=2026-12-08`。`?daily=` 只作当天身份，不改变 seed 与开局配置：它让结算知道这局属于哪一天，从而只写那一天的打卡；参数损坏或不属于当天轮换时回退普通随机开局，并在页面上提示原因。
 
-`#/daily` 有三种状态：未打时显示当天游戏与「开打今天这一局」；已打时显示当天保存的战报卡、成绩与「连续 N 天」；非法日期（注入的当天日期不是真实自然日时，防御分支）显示日期不可用与返回大厅。大厅入口只显示当天游戏名，不代替页面判断状态。
+`#/daily` 有三种状态：未打时显示当天游戏与「开打今天这一局」；已打时显示当天保存的战报卡、成绩与「连续 N 天」；非法日期（注入的当天日期不是真实自然日时，防御分支）显示日期不可用与返回大厅。大厅入口只显示当天游戏名与「未打 / 已打」，具体成绩与连续天数仍由页面展示。
 
 打卡记录保存在本机，每天只记首条：重放不覆盖，同一天刷新或再次结算也保留第一次写入的成绩；跨到次日再打一局，连续天数就会连起来，漏掉一天则从下一天重新计数。320×640 下未打状态的首屏内能看到当天游戏、状态与主 CTA；所有 CTA 的触控高度都不小于 44px，全程零网络请求。
 
@@ -316,7 +316,7 @@ npm run demo
 
 ## 成就墙
 
-完成一局后，六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）都会推进本机成就进度；打开 `#/achievements`，或从战绩册（`#/records`）操作区的「成就墙」入口，都能查看成就墙。
+完成一局后，六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）都会推进本机成就进度；打开 `#/achievements`，或从大厅的「成就墙 · X/18」入口、战绩册（`#/records`）操作区的「成就墙」入口，都能查看成就墙。
 
 成就墙共 18 枚徽章：六款游戏各「首局」（完成 1 局）与「十局」（完成 10 局）两枚，共 12 枚；再加 6 枚全局徽章——「六款全能」（六款各完成至少 1 局）、「十局成就」（累计 10 局）、「五十局成就」（累计 50 局）与「三日打卡 / 十日打卡 / 三十日打卡」（每日一局累计打卡 3 / 10 / 30 天）。页面按六款游戏加「全局」分组，摘要显示「已解锁 X / 18」；每枚徽章的状态与进度都由同一份进度纯函数 `evaluateAchievements` 计算。
 
@@ -525,11 +525,11 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 5749 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 69.89 KB (20.24 KB gzip)
-# All JS chunks: 443.37 KB gzip (2D game budget 480 KB)
+# Entry JS: 74.69 KB (21.37 KB gzip)
+# All JS chunks: 442.56 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-CdLTpQ3t.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-BmN5NfQm.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
