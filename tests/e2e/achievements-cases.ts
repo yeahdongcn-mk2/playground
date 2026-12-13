@@ -29,7 +29,7 @@ import { SAVE_FILE_KEY_PREFIX } from '../../src/share/save-file';
  *    renders the summary and all eighteen badges exactly as the catalogue
  *    evaluates them, and the `#/records` 「成就墙」 entry reaches the same page.
  * 2. The six lobby cards project the same seeded progress (`成就 n/2`), while
- *    the blank card and the placeholder card keep no achievement line.
+ *    the blank card keeps no achievement line.
  * 3. One real, deterministic Zhen Sha settlement advances that game's count by
  *    one through the shared settlement writer, not by editing storage.
  * 4. Exporting the save from `#/records` and importing it into a brand-new
@@ -420,11 +420,6 @@ async function expectLobbyCards(
   }
 
   await expect(page.getByTestId('game-card-achievements-blank')).toHaveCount(0);
-  await expect(
-    page.locator(
-      '.game-card--placeholder [data-testid^="game-card-achievements-"]',
-    ),
-  ).toHaveCount(0);
 }
 
 /**

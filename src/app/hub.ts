@@ -10,42 +10,16 @@ import { dailyPlanFor, formatDailyDateKey } from '../share/daily';
 import type { GhostLedgerEntry } from '../share/ghost-ledger';
 import { ghostReplayHref } from '../share/ghost-link';
 import { formatLastPlayed, type PlayHistoryReader } from './play-history';
-import { dailyHref, gameHref, ghostsHref, onlineRoomHref, recordsHref } from './router';
+import {
+  aboutHref,
+  dailyHref,
+  gameHref,
+  ghostsHref,
+  onlineRoomHref,
+  recordsHref,
+} from './router';
 
 const GITHUB_URL = 'https://github.com/yeahdongcn-mk2/playground';
-
-const FEATURES = [
-  {
-    index: '01',
-    title: '主循环与场景',
-    body: 'Phaser 游戏的 update 循环与 Scene 生命周期被统一收进按需加载的 2D 适配层；页面隐藏时主循环休眠。',
-  },
-  {
-    index: '02',
-    title: '资源加载',
-    body: '资源放在 public/games/<id>/，由场景 preload 统一加载；失败时保留可玩的回退画面。',
-  },
-  {
-    index: '03',
-    title: '输入统一',
-    body: '方向键 / WASD、鼠标、触屏共用一套方向判定与边界钳制，游戏只实现自己的手势。',
-  },
-  {
-    index: '04',
-    title: '渲染适配',
-    body: '容器尺寸驱动的 RESIZE 缩放 + ResizeObserver，桌面、平板、手机共用一块自适应画布。',
-  },
-  {
-    index: '05',
-    title: '页面壳',
-    body: 'Hash 路由、加载 / 错误态、音效开关、存储服务与可访问性约定都由共享外壳提供。',
-  },
-  {
-    index: '06',
-    title: '2D / 3D 扩展',
-    body: '契约与引擎无关：2D 可用 Phaser 或原生 DOM，3D 预留给 Three.js；新游戏只需要一个 mount()。',
-  },
-] as const;
 
 /** The featured game promoted from the grid into the hero visual. */
 const FEATURE_GAME_ID = 'zhen-sha';
@@ -164,67 +138,12 @@ export function renderHub(
           ${gridGames
             .map((game) => renderGameCard(game, playHistory, now, achievements))
             .join('')}
-          <article class="game-card game-card--placeholder" aria-label="更多游戏即将加入">
-            <div class="game-card-art game-card-art--placeholder" aria-hidden="true">
-              <span class="placeholder-grid"></span>
-              <span class="placeholder-plus">+</span>
-            </div>
-            <div class="game-card-body">
-              <p class="game-card-genre">下一款</p>
-              <h3>你的游戏 <span>Your Game</span></h3>
-              <p>实现 GameModule、注册元数据，然后让想法直接跑起来。2D 与 3D 共用同一套外壳。</p>
-              <p class="game-card-cta game-card-cta--muted">等待接入</p>
-            </div>
-          </article>
         </div>
-      </section>
-
-      <section class="section" id="features" aria-labelledby="features-title">
-        <div class="section-heading">
-          <div>
-            <p class="panel-kicker">FRAMEWORK</p>
-            <h2 id="features-title">共享框架做了什么</h2>
-          </div>
-          <p>引擎无关的外壳 + 按需加载的引擎适配层。新增游戏不需要改核心层。</p>
-        </div>
-        <div class="feature-grid">
-          ${FEATURES.map(
-            (feature) => `
-              <article class="feature-card">
-                <span class="feature-index" aria-hidden="true">${feature.index}</span>
-                <h3>${escapeHtml(feature.title)}</h3>
-                <p>${escapeHtml(feature.body)}</p>
-              </article>
-            `,
-          ).join('')}
-        </div>
-      </section>
-
-      <section class="section section--split" id="start" aria-labelledby="start-title">
-        <div>
-          <p class="panel-kicker">QUICK START</p>
-          <h2 id="start-title">三步跑起来</h2>
-          <ol class="steps">
-            <li><strong>安装</strong><span>需要 Node.js 22.12+、24+ 或 26+。</span></li>
-            <li><strong>启动</strong><span>Vite 开发服务器默认在 5173 端口。</span></li>
-            <li><strong>构建</strong><span>先跑类型检查，再产出静态 dist/。</span></li>
-          </ol>
-          <p class="section-note">
-            接入新游戏的契约、目录约定与 3D 扩展路径见
-            <a href="${GITHUB_URL}/blob/main/docs/framework.md" target="_blank" rel="noreferrer">框架使用说明</a>。
-          </p>
-        </div>
-        <div class="code-card">
-          <div class="code-card-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-          <pre><code><span class="code-comment"># 安装依赖</span>
-npm install
-
-<span class="code-comment"># 本地开发</span>
-npm run dev
-
-<span class="code-comment"># 类型检查 + 生产构建</span>
-npm run build</code></pre>
-        </div>
+        <p class="section-note">
+          <a class="button button--ghost" href="${aboutHref()}" data-testid="enter-about">
+            这个街机厅是怎么造的 <span aria-hidden="true">→</span>
+          </a>
+        </p>
       </section>
     </section>
   `;
@@ -442,7 +361,7 @@ function renderCardBody(
 /**
  * One line of the card body showing how many of the game's two badges are
  * unlocked. Games outside the achievement catalogue (the blank canvas) have no
- * badges and keep the old body, so the placeholder card never shows a count.
+ * badges and keep the old body.
  */
 function renderAchievementLine(
   gameId: string,

@@ -20,7 +20,12 @@ test.describe('hub and routing', () => {
     await expect(page.getByTestId('game-card-blank')).toBeVisible();
     await expect(page.getByTestId('enter-blank')).toBeVisible();
     await expect(page.getByTestId('enter-daily')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '共享框架做了什么' })).toBeVisible();
+    // The lobby links to the about page instead of carrying the framework
+    // explanation itself.
+    const aboutEntry = page.getByTestId('enter-about');
+    await expect(aboutEntry).toBeVisible();
+    await expect(aboutEntry).toHaveAttribute('href', '#/about');
+    await expect(page.getByRole('heading', { name: '共享框架做了什么' })).toHaveCount(0);
     await expect(page.locator('main')).toHaveCount(1);
 
     // The opening screen sells the six games and today's round, not the stack
@@ -90,7 +95,7 @@ test.describe('hub and routing', () => {
     });
   });
 
-  test('keeps the framework section after the arcade opening without a hero jump button', async ({
+  test('moves the framework explanation out of the lobby and into #/about', async ({
     page,
   }) => {
     await page.goto('/');
@@ -99,14 +104,52 @@ test.describe('hub and routing', () => {
     await expect(page.getByRole('button', { name: '看看框架能力' })).toHaveCount(0);
     await expect(page.locator('.hero [data-action="scroll-features"]')).toHaveCount(0);
 
-    // The framework section itself stays on the page and remains reachable by
-    // normal scrolling, without the hub taking a #features route.
-    const features = page.getByRole('heading', { name: '共享框架做了什么' });
-    await expect(features).toHaveCount(1);
-    await features.scrollIntoViewIfNeeded();
-    await expect(features).toBeInViewport();
+    // The lobby no longer owns the framework / quick-start blocks, the
+    // placeholder card or their anchors; its only framework entry opens the
+    // about page.
+    await expect(page.getByRole('heading', { name: '共享框架做了什么' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '三步跑起来' })).toHaveCount(0);
+    await expect(page.locator('#features, #start, .game-card--placeholder')).toHaveCount(0);
     await expect(page).not.toHaveURL(/#features/);
     await expect(page.locator('main')).toHaveCount(1);
+
+    const aboutEntry = page.getByTestId('enter-about');
+    await expect(aboutEntry).toHaveCount(1);
+    await expect(aboutEntry).toBeVisible();
+    await expect(aboutEntry).toHaveAttribute('href', '#/about');
+    await expect(aboutEntry).toContainText('这个街机厅是怎么造的');
+
+    // The one-row entry keeps a real touch target at both supported widths,
+    // and the narrower lobby must not gain a horizontal scrollbar.
+    await aboutEntry.scrollIntoViewIfNeeded();
+    const desktopBox = await aboutEntry.boundingBox();
+    expect(desktopBox, 'the about entry should render a box').not.toBeNull();
+    expect(desktopBox!.height).toBeGreaterThanOrEqual(44);
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(320);
+    await aboutEntry.scrollIntoViewIfNeeded();
+    const mobileBox = await aboutEntry.boundingBox();
+    expect(mobileBox, 'the about entry should render a box at 320x640').not.toBeNull();
+    expect(mobileBox!.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+      'the 320x640 lobby must not scroll horizontally',
+    ).toBe(true);
+
+    // The entry reaches the about page, where the framework explanation now
+    // lives, and the return link comes back to the same lobby.
+    await aboutEntry.click();
+    await expect(page).toHaveURL(/#\/about$/);
+    await expect(page.getByTestId('about-page')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '共享框架做了什么' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '三步跑起来' })).toBeVisible();
+
+    await page.getByTestId('about-home').click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(page.getByTestId('game-card-blank')).toBeVisible();
   });
 
   test('can go back to the hub and re-enter the game', async ({ page }) => {
