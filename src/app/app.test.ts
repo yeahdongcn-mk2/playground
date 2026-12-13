@@ -398,7 +398,7 @@ async function waitForAchievementsTitle(
   );
 }
 
-/** Let the lazily imported about page mount its placeholder section. */
+/** Let the lazily imported about page mount its content. */
 async function waitForAboutPage(root: HTMLElement): Promise<void> {
   await vi.waitFor(
     () => {
@@ -1044,19 +1044,31 @@ describe('App about route', () => {
       expect(root.querySelector('#view')?.hasAttribute('aria-busy')).toBe(false);
       expect(root.querySelector('#view .route-loading')).toBeNull();
 
-      // The skeleton is exactly one empty section: no page content lands
-      // before the later content task, and no other route markup is reused.
+      // The filled page mounts exactly one about section with the three
+      // content blocks and the exit link, and reuses no other route markup.
       const page = root.querySelector<HTMLElement>(
         '#view [data-testid="about-page"]',
       );
       expect(page).not.toBeNull();
       expect(page?.tagName).toBe('SECTION');
       expect(page?.className).toBe('about-page');
-      expect(page?.childElementCount).toBe(0);
-      expect(page?.textContent).toBe('');
+      expect(routeTitle(root)).toBe('这个街机厅是怎么造的');
+
+      const pageText = page?.textContent ?? '';
+      expect(pageText).toContain('共享框架做了什么');
+      expect(pageText).toContain('三步跑起来');
+      expect(pageText).toContain('下一款');
+      expect(pageText).toContain('你的游戏');
+
       expect(
         root.querySelectorAll('#view [data-testid="about-page"]'),
       ).toHaveLength(1);
+      expect(page?.querySelectorAll('.feature-card')).toHaveLength(6);
+      expect(page?.querySelector('.game-card--placeholder')).not.toBeNull();
+
+      const home = page?.querySelector<HTMLAnchorElement>('a[href="#/"]');
+      expect(home?.textContent).toBe('返回大厅');
+      expect(home?.getAttribute('data-testid')).toBe('about-home');
     } finally {
       aboutModuleGate.pending = null;
       vi.doUnmock('./about-page');

@@ -1,0 +1,96 @@
+/* ---------- about page (#/about) ---------- */
+
+/*
+ * Lazy page styles: `about-page.ts` imports this file, so it only reaches the
+ * browser with the about chunk and never enters the entry bundle. Only
+ * page-level layout lives here; the feature cards, steps, code card,
+ * placeholder card and buttons reuse the shared classes from
+ * `src/styles/app.css`. The page must not introduce a horizontal scrollbar at
+ * 320 x 640, so every grid child keeps `min-width: 0` and long text may wrap
+ * anywhere.
+ */
+
+.view--about {
+  padding-block: clamp(12px, 4vw, 48px) 8px;
+}
+
+.about-page {
+  display: grid;
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.about-page__header {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-block-end: clamp(20px, 3vw, 32px);
+}
+
+.about-page h1 {
+  margin: 0;
+  max-width: 100%;
+  font-size: clamp(1.7rem, 5.5vw, 2.8rem);
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.about-page__lede {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.95rem, 2.6vw, 1.05rem);
+  overflow-wrap: anywhere;
+}
+
+/* The header already separates itself from the first block, so the first
+   section reuses the shared border only from the second one on. */
+.about-page > .section:first-of-type {
+  border-top: 0;
+}
+
+/* One placeholder card: keep it card-sized instead of stretching it across the
+   whole page, and still shrink to the 320px viewport. */
+.about-page__next .game-grid {
+  grid-template-columns: minmax(0, 360px);
+}
+
+.about-page__footer {
+  display: flex;
+  padding-block: clamp(20px, 3vw, 32px);
+  border-top: 1px solid var(--border);
+}
+
+.about-page__home {
+  min-height: 44px;
+}
+
+@media (max-width: 560px) {
+  .about-page__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .about-page__home {
+    width: 100%;
+  }
+}
+
+/*
+ * The page is static; this mainly guards the 44px exit link and the shared
+ * cards against a future hover transition when the player asks the system for
+ * reduced motion.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .about-page,
+  .about-page *,
+  .about-page *::before,
+  .about-page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
