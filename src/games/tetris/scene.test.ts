@@ -128,6 +128,7 @@ interface SceneHarness {
   readonly scheduler: FakeScheduler;
   readonly canvas: HTMLCanvasElement;
   frame(timestamp: number): void;
+  resize(width: number, height: number): void;
 }
 
 const activeRuntimes: Canvas2DRuntime[] = [];
@@ -143,13 +144,15 @@ function createHarness(
 ): SceneHarness {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
+  let parentWidth = options.width ?? 360;
+  let parentHeight = options.height ?? 720;
   Object.defineProperty(parent, 'clientWidth', {
     configurable: true,
-    get: () => options.width ?? 360,
+    get: () => parentWidth,
   });
   Object.defineProperty(parent, 'clientHeight', {
     configurable: true,
-    get: () => options.height ?? 720,
+    get: () => parentHeight,
   });
 
   const { context, records } = createFakeContext();
@@ -192,6 +195,11 @@ function createHarness(
     canvas: runtime.canvas,
     frame(timestamp: number): void {
       scheduler.frame(timestamp);
+    },
+    resize(width: number, height: number): void {
+      parentWidth = width;
+      parentHeight = height;
+      window.dispatchEvent(new Event('orientationchange'));
     },
   };
 }
@@ -468,21 +476,50 @@ describe('focus and visibility pauses', () => {
     expect(harness.callbacks.onStep).not.toHaveBeenCalled();
   });
 
-  it('clears gravity and soft-drop clocks while the engine is paused', () => {
+  it('clears the accumulated gravity clock while the engine is paused', () => {
     const engine = makeEngine({ initialPiece: 'T' });
     const harness = createHarness(engine);
     const startY = engine.state.active?.y ?? 0;
     harness.callbacks.onStep.mockClear();
 
-    harness.scene.update(700, 700);
+    // Three capped frames total 750ms, just short of the 800ms interval.
+    harness.scene.update(250, 250);
+    harness.scene.update(500, 250);
+    harness.scene.update(750, 250);
     expect(engine.state.active?.y).toBe(startY);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+
     engine.pause();
-    harness.scene.update(1400, 250);
-    harness.scene.update(1650, 250);
+    harness.scene.update(1000, 250);
+    harness.scene.update(1250, 250);
     engine.resume();
-    // The pre-pause 250ms was discarded along with the pause frames.
-    harness.scene.update(1900, 250);
+    // Without the pause reset, the next 250ms frame would reach 1000ms and
+    // trigger a gravity step immediately after resuming.
+    harness.scene.update(1500, 250);
     expect(engine.state.active?.y).toBe(startY);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+  });
+
+  it('clears the accumulated soft-drop clock while the engine is paused', () => {
+    const engine = makeEngine({ initialPiece: 'T' });
+    const harness = createHarness(engine);
+    const startY = engine.state.active?.y ?? 0;
+    harness.callbacks.onStep.mockClear();
+
+    harness.scene.keyDown(keyEvent('keydown', 'ArrowDown'));
+    // Hold for 40ms, leaving the 45ms soft-drop clock nearly due.
+    harness.scene.update(40, 40);
+    expect(engine.state.active?.y).toBe(startY);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+
+    engine.pause();
+    harness.scene.update(500, 250);
+    engine.resume();
+    // A 10ms frame would cross 45ms if the pre-pause clock survived.
+    harness.scene.update(510, 10);
+    expect(engine.state.active?.y).toBe(startY);
+    expect(harness.callbacks.onStep).not.toHaveBeenCalled();
+    harness.scene.keyUp(keyEvent('keyup', 'ArrowDown'));
   });
 });
 
@@ -507,11 +544,88 @@ describe('drawing and motion preferences', () => {
     expect(harness.context.lineTo).toHaveBeenCalled();
   });
 
-  it('flashClear draws a fading camera flash unless reduceMotion is set', () => {
+  it('redraws background, board and blocks at the new geometry after resize', () => {
     const harness = createHarness(makeEngine({ initialPiece: 'O' }, false));
-    harness.scene.flashClear();
-    harness.scene.update(0, 0);
+    harness.records.rects.length = 0;
+    harness.records.fills.length = 0;
+    harness.context.fillRect.mockClear();
+    harness.context.moveTo.mockClear();
+    harness.context.lineTo.mockClear();
+
+    harness.resize(800, 400);
+
+    expect(harness.runtime.width).toBe(800);
+    expect(harness.runtime.height).toBe(400);
+    expect(harness.canvas.style.width).toBe('800px');
+    expect(harness.canvas.style.height).toBe('400px');
+
+    // Background uses the new logical size.
     expect(
+      harness.records.rects.some(
+        (rect) =>
+          rect.kind === 'fill' &&
+          rect.x === 0 &&
+          rect.y === 0 &&
+          rect.width === 800 &&
+          rect.height === 400 &&
+          rect.fillStyle === '#04070e',
+      ),
+    ).toBe(true);
+
+    // 800x400: padding 14, cell 18.6, board 186x372 at (307, 14).
+    const boardRect = harness.records.rects.find(
+      (rect) => rect.kind === 'fill' && rect.fillStyle === '#0a1322',
+    );
+    expect(boardRect).toBeDefined();
+    expect(boardRect?.x).toBeCloseTo(307);
+    expect(boardRect?.y).toBeCloseTo(14);
+    expect(boardRect?.width).toBeCloseTo(186);
+    expect(boardRect?.height).toBeCloseTo(372);
+
+    // Grid line from the first column boundary to the board's bottom edge.
+    const lines = harness.context.lineTo.mock.calls as unknown as [number, number][];
+    expect(
+      lines.some(
+        ([x, y]) => Math.abs(x - 325.6) < 1e-6 && Math.abs(y - 386) < 1e-6,
+      ),
+    ).toBe(true);
+
+    // Spawn O block cell (4, 0) starts its rounded path at the new cell size.
+    const blockInset = Math.max(1, 18.6 * 0.06);
+    const blockX = 307 + 4 * 18.6 + blockInset;
+    const blockY = 14 + blockInset;
+    const blockSize = 18.6 - blockInset * 2;
+    const blockRadius = Math.min(6, blockSize * 0.22);
+    const pathStarts = harness.context.moveTo.mock.calls as unknown as [number, number][];
+    expect(
+      pathStarts.some(
+        ([x, y]) =>
+          Math.abs(x - (blockX + blockRadius)) < 1e-6 &&
+          Math.abs(y - blockY) < 1e-6,
+      ),
+    ).toBe(true);
+    expect(harness.records.fills).toContain('#facc15');
+  });
+
+  it('does not draw when resized after destroy', () => {
+    const harness = createHarness(makeEngine({ initialPiece: 'O' }, false));
+    const drawsBeforeDestroy = harness.records.rects.length;
+    harness.scene.destroy();
+    harness.context.fillRect.mockClear();
+
+    harness.resize(800, 400);
+    harness.scene.resize({ width: 500, height: 500 });
+
+    // The runtime really resized and forwarded to the disposed scene.
+    expect(harness.runtime.width).toBe(800);
+    expect(harness.runtime.height).toBe(400);
+    expect(harness.records.rects).toHaveLength(drawsBeforeDestroy);
+    expect(harness.context.fillRect).not.toHaveBeenCalled();
+  });
+
+  it('flashClear fades out over its duration and expires unless reduceMotion is set', () => {
+    const harness = createHarness(makeEngine({ initialPiece: 'O' }, false));
+    const flashRect = (fillStyle: string): boolean =>
       harness.records.rects.some(
         (rect) =>
           rect.kind === 'fill' &&
@@ -519,9 +633,30 @@ describe('drawing and motion preferences', () => {
           rect.y === 0 &&
           rect.width === 360 &&
           rect.height === 720 &&
-          rect.fillStyle === '#c084fc',
+          rect.fillStyle === fillStyle,
+      );
+
+    harness.scene.flashClear();
+    harness.scene.update(0, 0);
+    expect(flashRect('#c084fc')).toBe(true);
+
+    // Halfway through the 120ms flash the overlay is 50% opaque.
+    harness.records.rects.length = 0;
+    harness.scene.update(60, 60);
+    expect(flashRect('rgba(192, 132, 252, 0.5)')).toBe(true);
+    expect(flashRect('#c084fc')).toBe(false);
+
+    // Past the deadline the flash is no longer drawn.
+    harness.records.rects.length = 0;
+    harness.scene.update(121, 60);
+    expect(
+      harness.records.rects.some(
+        (rect) =>
+          rect.kind === 'fill' &&
+          (rect.fillStyle === '#c084fc' ||
+            rect.fillStyle.startsWith('rgba(192, 132, 252,')),
       ),
-    ).toBe(true);
+    ).toBe(false);
 
     const still = createHarness(
       makeEngine({ initialPiece: 'O' }, false),
@@ -529,13 +664,13 @@ describe('drawing and motion preferences', () => {
     );
     still.scene.flashClear();
     still.scene.update(0, 0);
+    still.scene.update(60, 60);
     expect(
       still.records.rects.some(
         (rect) =>
           rect.kind === 'fill' &&
-          rect.fillStyle === '#c084fc' &&
-          rect.width === 360 &&
-          rect.height === 720,
+          (rect.fillStyle === '#c084fc' ||
+            rect.fillStyle.startsWith('rgba(192, 132, 252,')),
       ),
     ).toBe(false);
   });
@@ -563,6 +698,34 @@ describe('drawing and motion preferences', () => {
       ),
     ).toBe(true);
 
+    // Halfway through the 140ms clear flash, alpha is 0.5.
+    flashing.records.rects.length = 0;
+    flashing.scene.update(570, 0);
+    expect(
+      flashing.records.rects.some(
+        (rect) => rect.fillStyle === 'rgba(34, 211, 238, 0.5)',
+      ),
+    ).toBe(true);
+    expect(flashing.records.rects.some((rect) => rect.fillStyle === '#22d3ee')).toBe(false);
+
+    // Expired flashes and the brief board highlight stop drawing.
+    flashing.records.rects.length = 0;
+    flashing.scene.update(641, 0);
+    expect(
+      flashing.records.rects.some(
+        (rect) =>
+          rect.fillStyle === '#22d3ee' ||
+          rect.fillStyle.startsWith('rgba(34, 211, 238,'),
+      ),
+    ).toBe(false);
+    flashing.records.rects.length = 0;
+    flashing.scene.update(681, 0);
+    expect(
+      flashing.records.rects.some(
+        (rect) => rect.fillStyle === 'rgba(255, 255, 255, 0.08)',
+      ),
+    ).toBe(false);
+
     const still = createHarness(clearingEngine(), { reduceMotion: true });
     still.scene.keyDown(keyEvent('keydown', 'ArrowDown'));
     still.scene.update(500, 45);
@@ -572,6 +735,14 @@ describe('drawing and motion preferences', () => {
         (rect) => rect.fillStyle === 'rgba(255, 255, 255, 0.08)',
       ),
     ).toBe(true);
+    still.scene.update(570, 0);
+    expect(
+      still.records.rects.some(
+        (rect) =>
+          rect.fillStyle === '#22d3ee' ||
+          rect.fillStyle.startsWith('rgba(34, 211, 238,'),
+      ),
+    ).toBe(false);
   });
 
   it('shakes the board after gameover unless reduceMotion is set', () => {
