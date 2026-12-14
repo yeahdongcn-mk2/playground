@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_MAX_DELTA,
@@ -983,8 +983,10 @@ describe('cssColor', () => {
     expect(cssColor(0x112233, Number.POSITIVE_INFINITY)).toBe('#112233');
     expect(cssColor(0x112233, Number.NEGATIVE_INFINITY)).toBe('#112233');
     expect(cssColor(Number.NaN)).toBe('#000000');
+    expect(cssColor(Number.POSITIVE_INFINITY)).toBe('#000000');
     // A non-finite rgb still goes through the alpha branch when translucent.
     expect(cssColor(Number.NaN, 0.5)).toBe('rgba(0, 0, 0, 0.5)');
+    expect(cssColor(Number.NEGATIVE_INFINITY, 0.5)).toBe('rgba(0, 0, 0, 0.5)');
     // Alpha is preserved as-is apart from the [0, 1] clamp, so a near-opaque
     // value stays translucent instead of silently becoming #rrggbb.
     expect(cssColor(0x112233, 0.9999)).toBe('rgba(17, 34, 51, 0.9999)');
@@ -994,10 +996,33 @@ describe('cssColor', () => {
 
   it('floors fractional rgb values and masks negatives into 24 bits', () => {
     expect(cssColor(0x112233 + 0.9)).toBe('#112233');
+    // floor(-0.5) is -1, so masking yields #ffffff; truncating to 0 instead
+    // would yield #000000, which pins the floor-before-mask contract.
+    expect(cssColor(-0.5)).toBe('#ffffff');
     expect(cssColor(-1)).toBe('#ffffff');
     expect(cssColor(0x1000000)).toBe('#000000');
   });
+
+  it('keeps cssColor defined only in src/engine/canvas2d.ts', () => {
+    const sourceRoot = resolve(process.cwd(), 'src');
+    const definition = /\bexport\s+function\s+cssColor\b/u;
+    const definitions = sourceFiles(sourceRoot)
+      .filter((file) => definition.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(sourceRoot, file).replaceAll('\\', '/'));
+
+    expect(definitions).toEqual(['engine/canvas2d.ts']);
+  });
 });
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      return sourceFiles(path);
+    }
+    return /\.(?:ts|tsx)$/u.test(entry.name) ? [path] : [];
+  });
+}
 
 describe('ready', () => {
   it('settles only after a frame paints a pixel, exactly once', async () => {
