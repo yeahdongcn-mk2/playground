@@ -1,0 +1,1088 @@
+{
+  "script": "evidence/plan-1143/capture.mjs",
+  "issue": 1143,
+  "scene": "#/ (lobby first screen)",
+  "lanes": {
+    "A": {
+      "label": "新大厅改版（Issue #1143 验收）",
+      "before": {
+        "commit": "59376313063010e9e4821390f01bded171542ccb",
+        "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
+        "productFileCount": 145
+      },
+      "after": {
+        "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
+        "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
+        "productFileCount": 147
+      }
+    },
+    "B": {
+      "label": "本次收口合并（仅文档与生成计数）",
+      "before": {
+        "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
+        "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
+        "productFileCount": 147
+      },
+      "after": {
+        "commit": "bbcd28b530122c02a23b81442f4a054bab55e487",
+        "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
+        "productFileCount": 147
+      }
+    }
+  },
+  "afterCommit": "bbcd28b530122c02a23b81442f4a054bab55e487",
+  "oldLobbyTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
+  "newLobbyTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
+  "oldLobbyFileCount": 145,
+  "newLobbyFileCount": 147,
+  "fixedClock": "2026-12-12T12:00:00Z",
+  "dailyDateKey": "2026-12-12",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "captureTarget": "desktop",
+  "deviceScaleFactor": 1,
+  "viewport": "1440x1000",
+  "previewPorts": {
+    "oldLobby": 4376,
+    "atDocsMerge": 4377,
+    "afterDocsMerge": 4378
+  },
+  "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "image": {
+      "repository": "mcr.microsoft.com/playwright",
+      "tag": "v1.64.1-noble",
+      "digest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+    },
+    "node": "v26.13.0",
+    "playwright": "1.64.1",
+    "browser": "156.0.8078.80",
+    "fonts": [
+      {
+        "name": "fonts-freefont-ttf",
+        "version": "20211204+svn4273-2"
+      },
+      {
+        "name": "fonts-ipafont-gothic",
+        "version": "00303-21ubuntu1"
+      },
+      {
+        "name": "fonts-liberation",
+        "version": "1:2.1.5-3"
+      },
+      {
+        "name": "fonts-noto-color-emoji",
+        "version": "2.047-0ubuntu0.24.04.1"
+      },
+      {
+        "name": "fonts-tlwg-loma-otf",
+        "version": "1:0.7.3-1"
+      },
+      {
+        "name": "fonts-unifont",
+        "version": "1:15.1.01-1build1"
+      },
+      {
+        "name": "fonts-wqy-zenhei",
+        "version": "0.9.45-8"
+      }
+    ],
+    "env": {
+      "EGL_PLATFORM": "surfaceless",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    }
+  },
+  "scrollAnchor": "first screen (scrollY = 0)",
+  "waitCondition": "networkidle -> #hero-title visible -> document.fonts.ready -> 300ms settle",
+  "storagePreset": {
+    "namespace": "playground:v1",
+    "reportHistory": "{\"version\":1,\"entries\":[{\"at\":1797075000000,\"card\":{\"gameId\":\"2048\",\"gameTitle\":\"2048\",\"primaryNumber\":2048,\"secondaryNumbers\":[16,8],\"timeLabel\":\"2026-12-12 11:30\",\"accent\":\"#fbbf24\",\"result\":\"won\"}},{\"at\":1797070200000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"primaryNumber\":12,\"secondaryNumbers\":[3],\"timeLabel\":\"2026-12-12 10:10\",\"accent\":\"#a3e635\",\"result\":\"won\"}},{\"at\":1797022800000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"primaryNumber\":9,\"secondaryNumbers\":[4],\"timeLabel\":\"2026-12-11 21:00\",\"accent\":\"#c084fc\",\"result\":\"won\"}}]}",
+    "achievementProgress": "{\"version\":1,\"plays\":{\"2048\":1,\"snake\":1,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":1}",
+    "dailyPlayed": "{\"version\":1,\"entries\":[{\"date\":\"2026-12-12\",\"game\":\"breakout\",\"card\":{\"gameId\":\"breakout\",\"gameTitle\":\"打砖块\",\"primaryNumber\":320,\"secondaryNumbers\":[5],\"timeLabel\":\"2026-12-12 12:00\",\"accent\":\"#22d3ee\",\"result\":\"won\"}}]}",
+    "ghostLedger": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797075600000,\"run\":{\"version\":1,\"seed\":7,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":560},{\"action\":\"strike\",\"tick\":570}],\"result\":{\"status\":\"won\",\"elapsedMs\":4758.333333333333,\"perfects\":3}}}]}",
+    "reportRecordCount": 3,
+    "achievementUnlocked": 3,
+    "achievementTotal": 18,
+    "dailyDateKey": "2026-12-12",
+    "dailyGameId": "breakout",
+    "keys": [
+      "playground:v1:report.history",
+      "playground:v1:achievement.progress",
+      "playground:v1:daily.history",
+      "playground:v1:ghost.history"
+    ]
+  },
+  "captures": [
+    {
+      "file": "evidence/plan-1143/before-old-lobby-1440x1000.png",
+      "lane": "A.before",
+      "laneRoles": [
+        "A.before"
+      ],
+      "label": "A before · 旧大厅",
+      "commit": "59376313063010e9e4821390f01bded171542ccb",
+      "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
+      "productFileCount": 145,
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "fixedClock": "2026-12-12T12:00:00Z",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "sha256": "791d0f2ae1c227920459f4eff1fd37c421bb9fc29496c1e992f3012543d479d1",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": "first screen (scrollY = 0)",
+      "assertions": [
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 共享游戏框架与六款游戏"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "unique primary CTA",
+          "value": "enter-zhen-sha -> #/games/zhen-sha"
+        },
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "first screen",
+          "value": "scrollY = 0"
+        },
+        {
+          "name": "old lobby hero title",
+          "value": "一块画布，无限种玩法。"
+        },
+        {
+          "name": "old lobby tail sections",
+          "value": "hero-stats + #features + #start + placeholder card + 4 hero actions present"
+        },
+        {
+          "name": "about entry absent",
+          "value": true
+        },
+        {
+          "name": "secondary entries",
+          "value": "2 (daily, records)"
+        },
+        {
+          "name": "featured card",
+          "value": "game-card-zhen-sha -> #/games/zhen-sha"
+        },
+        {
+          "name": "grid game cards",
+          "value": "game-card-snake, game-card-tetris, game-card-2048, game-card-breakout, game-card-minesweeper, game-card-blank"
+        },
+        {
+          "name": "local ghost block",
+          "value": "hub-ghost present (胜利, 用时 4.76 秒)"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 共享游戏框架与六款游戏",
+        "h1Count": 1,
+        "h1Text": "一块画布，无限种玩法。",
+        "eyebrow": "SHARED GAME SHELL · 六款可玩游戏已上线",
+        "heroActions": [
+          {
+            "testId": "enter-zhen-sha",
+            "tag": "A",
+            "href": "#/games/zhen-sha",
+            "action": null,
+            "text": "开始《镇煞》 →"
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "tag": "A",
+            "href": "#/online/minesweeper",
+            "action": null,
+            "text": "联机扫雷 →"
+          },
+          {
+            "testId": "enter-blank",
+            "tag": "A",
+            "href": "#/games/blank",
+            "action": null,
+            "text": "进入空白画布"
+          },
+          {
+            "testId": null,
+            "tag": "BUTTON",
+            "href": null,
+            "action": "scroll-features",
+            "text": "看看框架能力"
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCta": {
+          "testId": "enter-zhen-sha",
+          "tag": "A",
+          "href": "#/games/zhen-sha",
+          "text": "开始《镇煞》 →",
+          "rect": {
+            "x": 24,
+            "y": 567.65625,
+            "width": 149.03125,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "heroMadeHref": null,
+        "heroStats": true,
+        "secondaryRow": null,
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 打砖块",
+            "rect": {
+              "x": 1012.90625,
+              "y": 653.046875,
+              "width": 141.625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 →",
+            "rect": {
+              "x": 1159.328125,
+              "y": 653.046875,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": null,
+          "ghosts": null
+        },
+        "about": null,
+        "featured": {
+          "testId": "game-card-zhen-sha",
+          "href": "#/games/zhen-sha"
+        },
+        "gridCards": [
+          {
+            "testId": "game-card-snake",
+            "href": "#/games/snake",
+            "text": "Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-tetris",
+            "href": "#/games/tetris",
+            "text": "Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-2048",
+            "href": "#/games/2048",
+            "text": "Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-breakout",
+            "href": "#/games/breakout",
+            "text": "Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-minesweeper",
+            "href": "#/games/minesweeper",
+            "text": "DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-blank",
+            "href": "#/games/blank",
+            "text": "Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 →"
+          }
+        ],
+        "placeholderCard": true,
+        "featuresSection": true,
+        "startSection": true,
+        "hubGhost": {
+          "result": "won",
+          "resultText": "胜利",
+          "durationText": "用时 4.76 秒",
+          "replayHref": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+          "rect": {
+            "x": 24,
+            "y": 808.640625,
+            "width": 1392,
+            "height": 117.609375
+          }
+        },
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1143/at-docs-merge-1440x1000.png",
+      "lane": "A.after + B.before",
+      "laneRoles": [
+        "A.after",
+        "B.before"
+      ],
+      "label": "A after / B before · 新大厅（14b7a094）",
+      "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
+      "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
+      "productFileCount": 147,
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "fixedClock": "2026-12-12T12:00:00Z",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "sha256": "649c4ce845dfb0821c3f2a2adb3c19be22e62f61082b5f51a8a9737a8b5e4907",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": "first screen (scrollY = 0)",
+      "assertions": [
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "unique primary CTA",
+          "value": "enter-zhen-sha -> #/games/zhen-sha"
+        },
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "first screen",
+          "value": "scrollY = 0"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 · 已打 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":913.28125,\"y\":172.046875,\"width\":183.421875,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 · 3 条"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":1104.703125,\"y\":172.046875,\"width\":122.46875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements href",
+          "value": "#/achievements"
+        },
+        {
+          "name": "achievements text",
+          "value": "成就墙 · 3/18"
+        },
+        {
+          "name": "achievements touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "achievements rect",
+          "value": "{\"x\":1235.171875,\"y\":172.046875,\"width\":128.640625,\"height\":45.546875}"
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":1086.109375,\"y\":225.59375,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "new lobby hero title",
+          "value": "街机厅开场，今天这一局。"
+        },
+        {
+          "name": "secondary entries",
+          "value": "4 (daily, records, achievements, ghosts)"
+        },
+        {
+          "name": "today progress",
+          "value": "已打 打砖块"
+        },
+        {
+          "name": "records count",
+          "value": "3 条"
+        },
+        {
+          "name": "achievements count",
+          "value": "3/18"
+        },
+        {
+          "name": "about entry",
+          "value": "enter-about -> #/about"
+        },
+        {
+          "name": "retired tail sections absent",
+          "value": true
+        },
+        {
+          "name": "featured card",
+          "value": "game-card-zhen-sha -> #/games/zhen-sha"
+        },
+        {
+          "name": "grid game cards",
+          "value": "game-card-snake, game-card-tetris, game-card-2048, game-card-breakout, game-card-minesweeper, game-card-blank"
+        },
+        {
+          "name": "local ghost block",
+          "value": "hub-ghost present (胜利, 用时 4.76 秒)"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "eyebrow": "ARCADE OPEN · 六款游戏 · 今天这一局",
+        "heroActions": [
+          {
+            "testId": "enter-zhen-sha",
+            "tag": "A",
+            "href": "#/games/zhen-sha",
+            "action": null,
+            "text": "开始《镇煞》 →"
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "tag": "A",
+            "href": "#/online/minesweeper",
+            "action": null,
+            "text": "联机扫雷 →"
+          },
+          {
+            "testId": "enter-blank",
+            "tag": "A",
+            "href": "#/games/blank",
+            "action": null,
+            "text": "进入空白画布"
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCta": {
+          "testId": "enter-zhen-sha",
+          "tag": "A",
+          "href": "#/games/zhen-sha",
+          "text": "开始《镇煞》 →",
+          "rect": {
+            "x": 24,
+            "y": 575.921875,
+            "width": 149.03125,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "heroMadeHref": "https://github.com/yeahdongcn-mk2/playground",
+        "heroStats": false,
+        "secondaryRow": {
+          "childCount": 4
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 · 已打 打砖块",
+            "rect": {
+              "x": 913.28125,
+              "y": 172.046875,
+              "width": 183.421875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 · 3 条",
+            "rect": {
+              "x": 1104.703125,
+              "y": 172.046875,
+              "width": 122.46875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": {
+            "testId": "enter-achievements",
+            "tag": "A",
+            "href": "#/achievements",
+            "text": "成就墙 · 3/18",
+            "rect": {
+              "x": 1235.171875,
+              "y": 172.046875,
+              "width": 128.640625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 1086.109375,
+              "y": 225.59375,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "about": {
+          "testId": "enter-about",
+          "tag": "A",
+          "href": "#/about",
+          "text": "这个街机厅是怎么造的 →",
+          "rect": {
+            "x": 24,
+            "y": 2255.078125,
+            "width": 207.90625,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "featured": {
+          "testId": "game-card-zhen-sha",
+          "href": "#/games/zhen-sha"
+        },
+        "gridCards": [
+          {
+            "testId": "game-card-snake",
+            "href": "#/games/snake",
+            "text": "Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-tetris",
+            "href": "#/games/tetris",
+            "text": "Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-2048",
+            "href": "#/games/2048",
+            "text": "Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-breakout",
+            "href": "#/games/breakout",
+            "text": "Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-minesweeper",
+            "href": "#/games/minesweeper",
+            "text": "DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-blank",
+            "href": "#/games/blank",
+            "text": "Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 →"
+          }
+        ],
+        "placeholderCard": false,
+        "featuresSection": false,
+        "startSection": false,
+        "hubGhost": {
+          "result": "won",
+          "resultText": "胜利",
+          "durationText": "用时 4.76 秒",
+          "replayHref": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+          "rect": {
+            "x": 24,
+            "y": 818.09375,
+            "width": 1392,
+            "height": 117.609375
+          }
+        },
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    },
+    {
+      "file": "evidence/plan-1143/after-docs-merge-1440x1000.png",
+      "lane": "B.after",
+      "laneRoles": [
+        "B.after"
+      ],
+      "label": "B after · 收口合并（bbcd28b5）",
+      "commit": "bbcd28b530122c02a23b81442f4a054bab55e487",
+      "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
+      "productFileCount": 147,
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "fixedClock": "2026-12-12T12:00:00Z",
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "sha256": "649c4ce845dfb0821c3f2a2adb3c19be22e62f61082b5f51a8a9737a8b5e4907",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrollAnchor": "first screen (scrollY = 0)",
+      "assertions": [
+        {
+          "name": "document title",
+          "value": "Playground Arcade · 六款游戏，打开就玩"
+        },
+        {
+          "name": "one h1",
+          "value": 1
+        },
+        {
+          "name": "unique primary CTA",
+          "value": "enter-zhen-sha -> #/games/zhen-sha"
+        },
+        {
+          "name": "no console errors",
+          "value": true
+        },
+        {
+          "name": "no page errors",
+          "value": true
+        },
+        {
+          "name": "zero fetch/XHR/WebSocket",
+          "value": "fetch=0, xhr=0, websocket=0"
+        },
+        {
+          "name": "no horizontal scroll",
+          "value": "1440 <= 1440 + 1"
+        },
+        {
+          "name": "first screen",
+          "value": "scrollY = 0"
+        },
+        {
+          "name": "daily href",
+          "value": "#/daily"
+        },
+        {
+          "name": "daily text",
+          "value": "今日一局 · 已打 打砖块"
+        },
+        {
+          "name": "daily touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "daily rect",
+          "value": "{\"x\":913.28125,\"y\":172.046875,\"width\":183.421875,\"height\":45.546875}"
+        },
+        {
+          "name": "records href",
+          "value": "#/records"
+        },
+        {
+          "name": "records text",
+          "value": "战绩册 · 3 条"
+        },
+        {
+          "name": "records touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "records rect",
+          "value": "{\"x\":1104.703125,\"y\":172.046875,\"width\":122.46875,\"height\":45.546875}"
+        },
+        {
+          "name": "achievements href",
+          "value": "#/achievements"
+        },
+        {
+          "name": "achievements text",
+          "value": "成就墙 · 3/18"
+        },
+        {
+          "name": "achievements touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "achievements rect",
+          "value": "{\"x\":1235.171875,\"y\":172.046875,\"width\":128.640625,\"height\":45.546875}"
+        },
+        {
+          "name": "ghosts href",
+          "value": "#/ghosts"
+        },
+        {
+          "name": "ghosts text",
+          "value": "幽灵墙 →"
+        },
+        {
+          "name": "ghosts touch height",
+          "value": "45.546875 >= 44"
+        },
+        {
+          "name": "ghosts rect",
+          "value": "{\"x\":1086.109375,\"y\":225.59375,\"width\":104.875,\"height\":45.546875}"
+        },
+        {
+          "name": "new lobby hero title",
+          "value": "街机厅开场，今天这一局。"
+        },
+        {
+          "name": "secondary entries",
+          "value": "4 (daily, records, achievements, ghosts)"
+        },
+        {
+          "name": "today progress",
+          "value": "已打 打砖块"
+        },
+        {
+          "name": "records count",
+          "value": "3 条"
+        },
+        {
+          "name": "achievements count",
+          "value": "3/18"
+        },
+        {
+          "name": "about entry",
+          "value": "enter-about -> #/about"
+        },
+        {
+          "name": "retired tail sections absent",
+          "value": true
+        },
+        {
+          "name": "featured card",
+          "value": "game-card-zhen-sha -> #/games/zhen-sha"
+        },
+        {
+          "name": "grid game cards",
+          "value": "game-card-snake, game-card-tetris, game-card-2048, game-card-breakout, game-card-minesweeper, game-card-blank"
+        },
+        {
+          "name": "local ghost block",
+          "value": "hub-ghost present (胜利, 用时 4.76 秒)"
+        },
+        {
+          "name": "PNG dimensions",
+          "value": "1440x1000"
+        },
+        {
+          "name": "network probe self-check",
+          "value": "fetch+1, xhr+1, websocket+1"
+        }
+      ],
+      "dom": {
+        "hash": "#/",
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1Count": 1,
+        "h1Text": "街机厅开场，今天这一局。",
+        "eyebrow": "ARCADE OPEN · 六款游戏 · 今天这一局",
+        "heroActions": [
+          {
+            "testId": "enter-zhen-sha",
+            "tag": "A",
+            "href": "#/games/zhen-sha",
+            "action": null,
+            "text": "开始《镇煞》 →"
+          },
+          {
+            "testId": "enter-online-minesweeper",
+            "tag": "A",
+            "href": "#/online/minesweeper",
+            "action": null,
+            "text": "联机扫雷 →"
+          },
+          {
+            "testId": "enter-blank",
+            "tag": "A",
+            "href": "#/games/blank",
+            "action": null,
+            "text": "进入空白画布"
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCta": {
+          "testId": "enter-zhen-sha",
+          "tag": "A",
+          "href": "#/games/zhen-sha",
+          "text": "开始《镇煞》 →",
+          "rect": {
+            "x": 24,
+            "y": 575.921875,
+            "width": 149.03125,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "heroMadeHref": "https://github.com/yeahdongcn-mk2/playground",
+        "heroStats": false,
+        "secondaryRow": {
+          "childCount": 4
+        },
+        "entries": {
+          "daily": {
+            "testId": "enter-daily",
+            "tag": "A",
+            "href": "#/daily",
+            "text": "今日一局 · 已打 打砖块",
+            "rect": {
+              "x": 913.28125,
+              "y": 172.046875,
+              "width": 183.421875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "records": {
+            "testId": "enter-records",
+            "tag": "A",
+            "href": "#/records",
+            "text": "战绩册 · 3 条",
+            "rect": {
+              "x": 1104.703125,
+              "y": 172.046875,
+              "width": 122.46875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "achievements": {
+            "testId": "enter-achievements",
+            "tag": "A",
+            "href": "#/achievements",
+            "text": "成就墙 · 3/18",
+            "rect": {
+              "x": 1235.171875,
+              "y": 172.046875,
+              "width": 128.640625,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          },
+          "ghosts": {
+            "testId": "enter-ghosts",
+            "tag": "A",
+            "href": "#/ghosts",
+            "text": "幽灵墙 →",
+            "rect": {
+              "x": 1086.109375,
+              "y": 225.59375,
+              "width": 104.875,
+              "height": 45.546875
+            },
+            "height": 45.546875
+          }
+        },
+        "about": {
+          "testId": "enter-about",
+          "tag": "A",
+          "href": "#/about",
+          "text": "这个街机厅是怎么造的 →",
+          "rect": {
+            "x": 24,
+            "y": 2255.078125,
+            "width": 207.90625,
+            "height": 45.546875
+          },
+          "height": 45.546875
+        },
+        "featured": {
+          "testId": "game-card-zhen-sha",
+          "href": "#/games/zhen-sha"
+        },
+        "gridCards": [
+          {
+            "testId": "game-card-snake",
+            "href": "#/games/snake",
+            "text": "Phaser 4 街机 · 方向键 / WASD 转向 · 空格 / P / Esc 暂停 · 触屏滑动或 D-pad 转向 贪食蛇 Snake 吃掉果实变长、加速，别撞上墙或自己的身体。经典玩法，键盘与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-tetris",
+            "href": "#/games/tetris",
+            "text": "Phaser 4 街机 · 益智 · 方向键 / WASD 移动旋转 · 空格硬降 · P 暂停 · R 重开 · 触屏方向与硬降按钮 俄罗斯方块 Tetris 七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-2048",
+            "href": "#/games/2048",
+            "text": "Phaser 4 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 1/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-breakout",
+            "href": "#/games/breakout",
+            "text": "Phaser 4 街机 · 经典 · ← / → 或 A / D 移动挡板 · 空格发球 / 继续 · 触屏在球场上拖动挡板 打砖块 Breakout 移动挡板接住小球，逐层击碎彩色砖墙。每过一关砖块更多、球速更快；漏球扣命，三条命用完结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-minesweeper",
+            "href": "#/games/minesweeper",
+            "text": "DOM / Canvas 1 1 2 1 1 1 1 益智 · 经典 · 选择预设难度或自定义棋盘 · 左键翻开格子 · 右键插旗 / 取消 · 触屏轻点翻开 / 长按插旗 · 按钮重开或返回大厅 扫雷 Minesweeper 初级 / 中级 / 高级三档预设，或自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；避开地雷并翻开所有安全格；踩雷立即结束，全部安全格翻开即获胜。 成就 0/2 最近游玩 还没玩过 打开 →"
+          },
+          {
+            "testId": "game-card-blank",
+            "href": "#/games/blank",
+            "text": "Phaser 4 框架演示 · 方向键 / WASD 移动 · 鼠标或触屏点击、拖动 · 重置位置并返回大厅 空白画布 Blank Canvas 框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。 最近游玩 还没玩过 打开 →"
+          }
+        ],
+        "placeholderCard": false,
+        "featuresSection": false,
+        "startSection": false,
+        "hubGhost": {
+          "result": "won",
+          "resultText": "胜利",
+          "durationText": "用时 4.76 秒",
+          "replayHref": "#/games/zhen-sha?ghost=eyJ2ZXJzaW9uIjoxLCJzZWVkIjo3LCJmaXJzdFRlbGVncmFwaFRpY2tzIjoxODAsImlucHV0cyI6W1swLDE4MF0sWzAsMzYwXSxbMCw1NDBdLFsxLDU2MF0sWzIsNTcwXV0sInJlc3VsdCI6eyJzdGF0dXMiOiJ3b24iLCJlbGFwc2VkTXMiOjQ3NTguMzMzMzMzMzMzMzMzLCJwZXJmZWN0cyI6M319",
+          "rect": {
+            "x": 24,
+            "y": 818.09375,
+            "width": 1392,
+            "height": 117.609375
+          }
+        },
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "network": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        },
+        "probeSelfCheck": {
+          "fetch": 1,
+          "xhr": 1,
+          "websocket": 1
+        }
+      }
+    }
+  ],
+  "relations": {
+    "A": {
+      "beforeFile": "evidence/plan-1143/before-old-lobby-1440x1000.png",
+      "afterFile": "evidence/plan-1143/at-docs-merge-1440x1000.png",
+      "productTreesDiffer": true,
+      "sha256Differ": true
+    },
+    "B": {
+      "beforeFile": "evidence/plan-1143/at-docs-merge-1440x1000.png",
+      "afterFile": "evidence/plan-1143/after-docs-merge-1440x1000.png",
+      "productTreesIdentical": true,
+      "byteIdentical": true
+    }
+  }
+}
