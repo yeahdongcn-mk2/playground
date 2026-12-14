@@ -1,6 +1,6 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices } from '../../core/game';
-import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import { abortError, waitForReady } from '../view-runtime';
 import type { BlankScene, BlankState } from './scene';
 
@@ -61,7 +61,7 @@ const VIEW_HTML = `
           <p class="panel-kicker">IN THIS DEMO</p>
           <h2>本次演示</h2>
           <ul class="check-list">
-            <li>Phaser 主循环与场景生命周期</li>
+            <li>Canvas 2D 主循环与场景生命周期</li>
             <li>SVG 资源预加载与失败回退</li>
             <li>键盘、指针与触屏统一输入</li>
             <li>容器级响应式画布</li>
@@ -122,10 +122,12 @@ export async function mountBlankGame(
   let readyTimer = 0;
   let ready: Promise<void> | null = null;
   let scene: BlankScene | null = null;
-  let runtime: Phaser2DRuntime | null = null;
+  let runtime: Canvas2DRuntime | null = null;
   try {
-    const [{ createPhaser2DGame }, { BlankScene: SceneClass }] = await Promise.all([
-      import('../../engine/phaser2d'),
+    // The runtime and the scene are only fetched when this game starts, so the
+    // hub shell never pays the 2D engine's bundle cost.
+    const [{ createCanvas2D }, { BlankScene: SceneClass }] = await Promise.all([
+      import('../../engine/canvas2d'),
       import('./scene'),
     ]);
     if (signal.aborted) {
@@ -143,7 +145,7 @@ export async function mountBlankGame(
     void ready.catch(() => {});
     const readyPromise = ready;
 
-    scene = new SceneClass(
+    const activeScene = new SceneClass(
       {
         onReady: () => {
           window.clearTimeout(readyTimer);
@@ -157,12 +159,22 @@ export async function mountBlankGame(
       },
       services.reduceMotion,
     );
+    scene = activeScene;
 
-    runtime = createPhaser2DGame({
+    // The runtime's initial onResize fires synchronously inside the
+    // constructor, so the scene exists (with its size) before the first frame.
+    runtime = createCanvas2D({
       parent: canvasHost,
-      scene,
       ariaLabel: '空白游戏画布：用方向键或拖动指针移动光标',
+      onUpdate: (time, delta) => activeScene.update(time, delta),
+      onResize: (size) => activeScene.resize(size),
+      onKeyDown: (event) => activeScene.keyDown(event),
+      onKeyUp: (event) => activeScene.keyUp(event),
+      onPointerDown: (point) => activeScene.pointerDown(point),
+      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
+      onReady: () => activeScene.notifyReady(),
     });
+    activeScene.attach(runtime);
 
     await waitForReady(readyPromise, signal);
     if (signal.aborted) {
@@ -170,6 +182,7 @@ export async function mountBlankGame(
     }
   } catch (error) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
     runtime?.destroy();
     throw error;
   }
@@ -178,6 +191,7 @@ export async function mountBlankGame(
   const activeRuntime = runtime;
   if (!activeScene || !activeRuntime) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
     runtime?.destroy();
     throw new Error('The 2D runtime did not initialise.');
   }
@@ -188,11 +202,11 @@ export async function mountBlankGame(
 
   const onVisibilityChange = (): void => {
     if (document.hidden) {
-      activeRuntime.game.loop.sleep();
+      // The runtime pauses its own RAF while the document is hidden; the view
+      // only keeps the status line in sync.
       setText(status, '已暂停 · 页面不可见');
       return;
     }
-    activeRuntime.game.loop.wake();
     setText(status, '运行中 · 画布可交互');
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -214,6 +228,7 @@ export async function mountBlankGame(
       controller.abort();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearTimeout(readyTimer);
+      activeScene.destroy();
       activeRuntime.destroy();
     },
   };

@@ -448,7 +448,7 @@ src/
     input.ts               方向键映射、方向状态、归一化与边界钳制
     dom.ts                 DOM 查询、文本更新与 HTML 转义
   engine/
-    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，待 2D 游戏迁移）
+    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，空白示例已使用）
     phaser2d.ts            共享 2D 适配层：RESIZE 缩放、容器监听、销毁
   games/
     registry.ts            游戏注册表（只含元数据与懒加载入口）
@@ -494,7 +494,7 @@ src/
       view.ts              DOM 网格、难度选择、最高用时榜、HUD、结束遮罩、左右键 / 触屏与测试接缝
       index.ts             GameModule 元数据与懒加载入口
       minesweeper.css      游戏页样式（随游戏 chunk 加载）
-    blank/                 空白游戏示例（元数据、Phaser 场景、DOM 外壳）
+    blank/                 空白游戏示例（元数据、Canvas 2D 场景、DOM 外壳）
   styles/app.css           全站样式与响应式布局
 public/
   games/blank/orb.svg      示例资源，演示预加载与加载失败回退
@@ -553,11 +553,11 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 5900 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.69 KB (21.37 KB gzip)
-# All JS chunks: 442.56 KB gzip (2D game budget 480 KB)
+# Entry JS: 74.69 KB (21.38 KB gzip)
+# All JS chunks: 445.10 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-Bu-kIl0T.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-DEayPH1h.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
