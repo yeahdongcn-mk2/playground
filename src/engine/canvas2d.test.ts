@@ -39,6 +39,7 @@ function createFakeContext() {
     stroke: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
     fillText: vi.fn(),
     drawImage: vi.fn(),
   };
@@ -588,6 +589,155 @@ describe('drawing', () => {
     expect(harness.context.lineWidth).toBe(3);
   });
 
+  it('fills a rounded rectangle with the clamped corner path', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 10, y: 20, width: 40, height: 20 },
+      10,
+      { fill: '#123456' },
+    );
+
+    // Corner radius 10 on a 40x20 rect: straight top edge from 20 to 40, then
+    // one quarter-round per corner.
+    expect(harness.context.beginPath).toHaveBeenCalledTimes(1);
+    expect(harness.context.moveTo).toHaveBeenLastCalledWith(20, 20);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(1, 40, 20);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(2, 50, 30);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(3, 20, 40);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(4, 10, 30);
+    expect(harness.context.quadraticCurveTo).toHaveBeenCalledTimes(4);
+    expect(harness.context.quadraticCurveTo).toHaveBeenNthCalledWith(1, 50, 20, 50, 30);
+    expect(harness.context.quadraticCurveTo).toHaveBeenNthCalledWith(4, 10, 20, 20, 20);
+    expect(harness.context.closePath).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.fillStyle).toBe('#123456');
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('strokes a rounded rectangle without defaulting to a white fill', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 0, y: 0, width: 20, height: 10 },
+      5,
+      { stroke: '#654321' },
+    );
+
+    expect(harness.context.fill).not.toHaveBeenCalled();
+    expect(harness.context.fillStyle).toBe('');
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+    expect(harness.context.strokeStyle).toBe('#654321');
+    expect(harness.context.lineWidth).toBe(1);
+  });
+
+  it('fills and strokes a rounded rectangle with one shared path', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 0, y: 0, width: 20, height: 10 },
+      2,
+      { fill: '#abcdef', stroke: '#111111', lineWidth: 3 },
+    );
+
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+    expect(harness.context.fillStyle).toBe('#abcdef');
+    expect(harness.context.strokeStyle).toBe('#111111');
+    expect(harness.context.lineWidth).toBe(3);
+    // Both styles reuse the path built once before either paint.
+    expect(harness.context.beginPath).toHaveBeenCalledTimes(1);
+    expect(harness.context.moveTo).toHaveBeenCalledTimes(1);
+    expect(harness.context.quadraticCurveTo).toHaveBeenCalledTimes(4);
+  });
+
+  it('clamps a negative radius to square corners', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 10, y: 20, width: 40, height: 20 },
+      -8,
+      { fill: '#123456' },
+    );
+
+    expect(harness.context.moveTo).toHaveBeenLastCalledWith(10, 20);
+    expect(harness.context.quadraticCurveTo).not.toHaveBeenCalled();
+    expect(harness.context.lineTo).toHaveBeenCalledTimes(3);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(3, 10, 40);
+  });
+
+  it('clamps an oversized radius to half the shorter side', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 10, y: 20, width: 40, height: 20 },
+      100,
+      { fill: '#123456' },
+    );
+
+    // min(40, 20) / 2 = 10, so every corner uses the same quarter-rounds as
+    // the explicitly requested radius above.
+    expect(harness.context.moveTo).toHaveBeenLastCalledWith(20, 20);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(1, 40, 20);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(2, 50, 30);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(3, 20, 40);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(4, 10, 30);
+    expect(harness.context.quadraticCurveTo).toHaveBeenCalledTimes(4);
+  });
+
+  it('draws negative rounded-rectangle extents with square corners', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 100, y: 100, width: -50, height: -40 },
+      10,
+      { fill: '#fff' },
+    );
+
+    // A negative extent has no positive half-minimum, so the radius clamps to
+    // 0 while the path still goes in the opposite direction like drawRect.
+    expect(harness.context.moveTo).toHaveBeenLastCalledWith(100, 100);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(1, 50, 100);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(2, 50, 60);
+    expect(harness.context.lineTo).toHaveBeenNthCalledWith(3, 100, 60);
+    expect(harness.context.quadraticCurveTo).not.toHaveBeenCalled();
+  });
+
+  it('does not draw a zero-width or zero-height rounded rectangle', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect({ x: 0, y: 0, width: 0, height: 10 }, 4, {
+      fill: '#fff',
+    });
+    harness.runtime.drawRoundedRect({ x: 0, y: 0, width: 10, height: 0 }, 4, {
+      stroke: '#fff',
+    });
+
+    expect(harness.context.beginPath).not.toHaveBeenCalled();
+    expect(harness.context.fill).not.toHaveBeenCalled();
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+    expect(harness.context.fillStyle).toBe('');
+    expect(harness.context.strokeStyle).toBe('');
+  });
+
+  it('keeps rounded-rectangle coordinates logical under devicePixelRatio', () => {
+    const harness = createHarness({ devicePixelRatio: 2 });
+
+    harness.runtime.drawRoundedRect(
+      { x: 6, y: 8, width: 20, height: 12 },
+      4,
+      { fill: '#002244' },
+    );
+
+    expect(harness.runtime.canvas.width).toBe(640);
+    expect(harness.context.setTransform).toHaveBeenLastCalledWith(2, 0, 0, 2, 0, 0);
+    // The path uses CSS pixels; setTransform applies DPR once.
+    expect(harness.context.moveTo).toHaveBeenLastCalledWith(10, 8);
+    expect(harness.context.lineTo).toHaveBeenLastCalledWith(6, 12);
+    expect(harness.context.quadraticCurveTo).toHaveBeenLastCalledWith(6, 8, 10, 8);
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+  });
+
   it('draws negative rectangle extents in the opposite direction', () => {
     const harness = createHarness();
 
@@ -702,6 +852,29 @@ describe('ready', () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
+  it('settles ready for a fill-only and a stroke-only rounded rectangle', async () => {
+    for (const style of [{ fill: '#fff' }, { stroke: '#000' }]) {
+      const onReady = vi.fn();
+      let runtime: Canvas2DRuntime | null = null;
+      const harness = createHarness({
+        onReady,
+        onUpdate: () => {
+          runtime?.drawRoundedRect(
+            { x: 0, y: 0, width: 12, height: 8 },
+            3,
+            style,
+          );
+        },
+      });
+      runtime = harness.runtime;
+
+      harness.scheduler.frame(1000);
+      await harness.runtime.ready;
+      expect(harness.runtime.isReady).toBe(true);
+      expect(onReady).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('does not settle ready for zero-area, empty or transparently cleared drawing', async () => {
     const onReady = vi.fn();
     const fakeImage = createFakeImage();
@@ -729,6 +902,10 @@ describe('ready', () => {
           // Every empty draw must stay a no-op; the guard for each helper is
           // what keeps `painted` false until a frame really draws a pixel.
           runtime.drawRect({ x: 0, y: 0, width: 0, height: 0 });
+          runtime.drawRoundedRect({ x: 0, y: 0, width: 0, height: 10 }, 4);
+          runtime.drawRoundedRect({ x: 0, y: 0, width: 10, height: 0 }, 4, {
+            stroke: '#fff',
+          });
           runtime.drawText('', 0, 0);
           runtime.drawCircle({ x: 0, y: 0, radius: 0 });
           runtime.drawCircle({ x: 0, y: 0, radius: -5 });

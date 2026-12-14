@@ -381,6 +381,65 @@ export class Canvas2DRuntime {
     }
   }
 
+  /**
+   * Fill and / or stroke a rectangle with rounded corners. A style without
+   * fill or stroke fills white, matching `drawRect` / `drawCircle`.
+   *
+   * `radius` is clamped to `0..min(width, height) / 2`; a zero width or height
+   * is an empty draw. Negative extents keep drawing in the opposite direction,
+   * like `drawRect`, with the radius clamped to 0 so the corners stay valid.
+   */
+  drawRoundedRect(
+    rect: Canvas2DRect,
+    radius: number,
+    style: Canvas2DShapeStyle = {},
+  ): void {
+    if (rect.width === 0 || rect.height === 0) {
+      return;
+    }
+    // A negative extent makes the upper bound negative; the outer max keeps
+    // the radius at 0 instead of handing a negative arc radius to the canvas.
+    const corner = Math.max(
+      0,
+      Math.min(radius, Math.min(rect.width, rect.height) / 2),
+    );
+    const context = this.context;
+    const x = rect.x;
+    const y = rect.y;
+    const right = x + rect.width;
+    const bottom = y + rect.height;
+    context.beginPath();
+    if (corner === 0) {
+      context.moveTo(x, y);
+      context.lineTo(right, y);
+      context.lineTo(right, bottom);
+      context.lineTo(x, bottom);
+    } else {
+      context.moveTo(x + corner, y);
+      context.lineTo(right - corner, y);
+      context.quadraticCurveTo(right, y, right, y + corner);
+      context.lineTo(right, bottom - corner);
+      context.quadraticCurveTo(right, bottom, right - corner, bottom);
+      context.lineTo(x + corner, bottom);
+      context.quadraticCurveTo(x, bottom, x, bottom - corner);
+      context.lineTo(x, y + corner);
+      context.quadraticCurveTo(x, y, x + corner, y);
+    }
+    context.closePath();
+    const fill = style.fill ?? (style.stroke === undefined ? DEFAULT_FILL : undefined);
+    if (fill !== undefined) {
+      context.fillStyle = fill;
+      context.fill();
+      this.painted = true;
+    }
+    if (style.stroke !== undefined) {
+      context.strokeStyle = style.stroke;
+      context.lineWidth = style.lineWidth ?? 1;
+      context.stroke();
+      this.painted = true;
+    }
+  }
+
   /** Fill and / or stroke a circle. A style without fill or stroke fills white. */
   drawCircle(circle: Canvas2DCircle, style: Canvas2DShapeStyle = {}): void {
     const radius = Math.max(0, circle.radius);
