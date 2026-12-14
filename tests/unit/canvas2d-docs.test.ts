@@ -15,10 +15,10 @@ import {
  * Structural guard for the `docs/framework.md` section 6 runtime contract.
  *
  * Section 6 used to document the Phaser adapter as the 2D contract; after
- * #1204–#1208 it documents the engine-free `createCanvas2D()` /
- * `Canvas2DRuntime` contract instead and marks the old adapter as temporary.
- * This checker parses the section by heading and proves each required point
- * independently, including that removing one point fails.
+ * #1204–#1207 it documents the engine-free `createCanvas2D()` /
+ * `Canvas2DRuntime` contract instead and the removed adapter is no longer
+ * referenced there. This checker parses the section by heading and proves each
+ * required point independently, including that removing one point fails.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -112,11 +112,6 @@ const CONTRACT_POINTS: readonly ContractPoint[] = [
     line: '**销毁**',
     markers: ['`destroy()` 移除 canvas', '`ResizeObserver`', '取消已安排的 RAF', '安全 no-op'],
   },
-  {
-    name: '旧 Phaser 适配层已无引用，待 #1207 移除',
-    line: PHASER_ADAPTER,
-    markers: ['已无游戏引用', '#1207', '移除'],
-  },
 ];
 
 /** The body of section 6, up to (not including) section 7. */
@@ -171,13 +166,8 @@ function collectProblems(text: string): string[] {
     }
   }
 
-  const adapterLines = section
-    .split(/\r?\n/u)
-    .filter((line) => line.includes(PHASER_ADAPTER));
-  if (adapterLines.length !== 1) {
-    problems.push(
-      `第 6 节「旧 Phaser 适配层已无引用，待 #1207 移除」应恰好有一行提到 ${PHASER_ADAPTER}（当前 ${adapterLines.length}）`,
-    );
+  if (section.includes(PHASER_ADAPTER)) {
+    problems.push(`第 6 节不应再提及已移除的旧适配层 ${PHASER_ADAPTER}`);
   }
 
   return problems;
@@ -212,7 +202,12 @@ describe('docs/framework.md Canvas 2D runtime contract', () => {
 
   it('no longer presents the Phaser adapter contract as the current one', () => {
     const section = sectionSix(FRAMEWORK) ?? '';
-    for (const stale of ['Phaser.AUTO', 'Scale.RESIZE', 'createPhaser2DGame']) {
+    for (const stale of [
+      'Phaser.AUTO',
+      'Scale.RESIZE',
+      'createPhaser2DGame',
+      'phaser2d.ts',
+    ]) {
       expect(section, `第 6 节不应再保留旧 Phaser 适配层契约：${stale}`).not.toContain(stale);
     }
   });

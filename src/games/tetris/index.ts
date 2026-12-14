@@ -13,7 +13,7 @@ export const tetrisGame: GameModule = {
     englishTitle: 'Tetris',
     description:
       '七种方块从天而降，旋转、移动、消行得分。等级越高下落越快，堆到顶端就结束。键盘与触屏都能玩。',
-    engine: 'phaser',
+    engine: 'canvas2d',
     genre: '街机 · 益智',
     accent: '#c084fc',
     controls: ['方向键 / WASD 移动旋转', '空格硬降 · P 暂停 · R 重开', '触屏方向与硬降按钮'],

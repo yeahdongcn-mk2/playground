@@ -10,7 +10,7 @@ const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
 /** Complete games shipped in the registry; blank only demonstrates the shell. */
 const shippedGames = games.filter((game) => game.meta.id !== 'blank');
 const domGames = shippedGames.filter((game) => game.meta.engine === 'dom');
-const phaserGames = shippedGames.filter((game) => game.meta.engine === 'phaser');
+const canvas2dGames = shippedGames.filter((game) => game.meta.engine === 'canvas2d');
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -85,12 +85,12 @@ function domSeamSection(source: string): string {
 }
 
 describe('framework docs game copy', () => {
-  it('derives six complete games with two DOM and four Phaser engines from the registry', () => {
+  it('derives six complete games with two DOM and four Canvas 2D engines from the registry', () => {
     expect(shippedGames).toHaveLength(6);
     expect(shippedGames.map((game) => game.meta.id)).toContain('zhen-sha');
     expect(shippedGames.map((game) => game.meta.title)).toContain('镇煞');
     expect(domGames.map((game) => game.meta.id)).toEqual(['minesweeper', 'zhen-sha']);
-    expect(phaserGames).toHaveLength(4);
+    expect(canvas2dGames).toHaveLength(4);
   });
 
   it('lists every complete game in the directory tree and marks both DOM entries', () => {
@@ -135,8 +135,9 @@ describe('framework docs game copy', () => {
       domGames.length
     } 款纯 DOM 参考`;
     expect(reference).toContain(domCopy);
-    expect(phaserGames).toHaveLength(4);
-    expect(reference).toContain('其余四款使用 Phaser 场景');
+    expect(canvas2dGames).toHaveLength(4);
+    expect(reference).toContain('其余四款使用 Canvas 2D 运行时');
+    expect(reference).not.toMatch(/Phaser/i);
 
     // Section 10 step 6 names the games that install the debug seam.
     const ten = sectionTen(FRAMEWORK);

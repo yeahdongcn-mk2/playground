@@ -58,7 +58,7 @@ const VIEW_HTML = `
         <span aria-hidden="true">←</span> 返回大厅
       </a>
       <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Phaser 4</p>
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Canvas 2D</p>
         <h1>俄罗斯方块 <span>Tetris</span></h1>
       </div>
       <dl class="tetris-hud" aria-label="游戏数据">

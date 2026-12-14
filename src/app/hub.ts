@@ -744,8 +744,8 @@ function renderCardArt(art: CardArt): string {
 
 function engineLabel(engine: GameModule['meta']['engine']): string {
   switch (engine) {
-    case 'phaser':
-      return 'Phaser 4';
+    case 'canvas2d':
+      return 'Canvas 2D';
     case 'three':
       return 'Three.js';
     case 'dom':

@@ -35,8 +35,8 @@ function packageName(game: (typeof games)[number]): string {
 }
 
 const shippedPackageNames = shippedGames.map(packageName);
-const phaserPackageNames = shippedGames
-  .filter((game) => game.meta.engine === 'phaser')
+const canvas2dPackageNames = shippedGames
+  .filter((game) => game.meta.engine === 'canvas2d')
   .map(packageName);
 const domPackageNames = shippedGames
   .filter((game) => game.meta.engine === 'dom')
@@ -73,9 +73,10 @@ describe('current game copy', () => {
     for (const name of shippedPackageNames) {
       expect(description).toContain(name);
     }
-    // The Phaser / DOM split must stay attached to the right games, so the copy
-    // cannot quietly flatten two DOM games into the Phaser group.
-    expect(description).toContain(`${phaserPackageNames.join(', ')} (Phaser)`);
+    // The Canvas 2D / DOM split must stay attached to the right games, so the
+    // copy cannot quietly flatten two DOM games into the Canvas 2D group.
+    expect(canvas2dPackageNames).toHaveLength(4);
+    expect(description).toContain(`${canvas2dPackageNames.join(', ')} (Canvas 2D)`);
     expect(description).toContain(`${domPackageNames.join(' and ')} (DOM)`);
     expect(description).toContain('blank canvas example');
   });
@@ -164,6 +165,10 @@ describe('current game copy', () => {
     expect(APP).toContain(
       `document.title = 'Playground Arcade · ${countLabel}游戏，打开就玩';`,
     );
+    expect(APP, '页脚应描述当前 Canvas 2D 运行时').toContain(
+      'Vite 8 · TypeScript 7 · Canvas 2D',
+    );
+    expect(APP, '页脚不应再把 Phaser 写成当前引擎').not.toMatch(/Phaser/i);
   });
 
   it('keeps the hub eyebrow, title and lede on the current six-game story', () => {
@@ -209,8 +214,8 @@ describe('current game copy', () => {
       expect(source, `${name} should not carry the old five-game count`).not.toMatch(
         STALE_FIVE_GAME_COUNT,
       );
-      // README's engine-split line legitimately says "其余四款使用 Phaser 场景",
-      // so only reject a stale four-game count that names a number of games.
+      // README's engine-split line names the four non-DOM games explicitly, so
+      // only reject a stale four-game count that names a number of games.
       expect(source, `${name} should not carry the old four-game count`).not.toMatch(
         STALE_FOUR_GAME_COUNT,
       );

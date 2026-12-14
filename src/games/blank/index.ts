@@ -13,7 +13,7 @@ export const blankGame: GameModule = {
     englishTitle: 'Blank Canvas',
     description:
       '框架的最小可运行示例：主循环、资源预加载、键盘与指针输入、容器级响应式渲染，都在这一块画布里跑通。',
-    engine: 'phaser',
+    engine: 'canvas2d',
     genre: '框架演示',
     accent: '#22d3ee',
     controls: ['方向键 / WASD 移动', '鼠标或触屏点击、拖动', '重置位置并返回大厅'],

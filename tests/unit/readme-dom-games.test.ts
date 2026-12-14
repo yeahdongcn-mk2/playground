@@ -10,7 +10,7 @@ const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
 /** Games shipped in the registry; blank only demonstrates the framework. */
 const shippedGames = games.filter((game) => game.meta.id !== 'blank');
 const domGames = shippedGames.filter((game) => game.meta.engine === 'dom');
-const phaserGames = shippedGames.filter((game) => game.meta.engine === 'phaser');
+const canvas2dGames = shippedGames.filter((game) => game.meta.engine === 'canvas2d');
 const domTitles = domGames.map((game) => game.meta.title);
 
 /** The one README technology-stack row that lists the DOM games. */
@@ -40,10 +40,10 @@ function assertDomRow(row: string): void {
   for (const title of domTitles) {
     expect(row, `DOM games row should list ${title}`).toContain(title);
   }
-  for (const game of phaserGames) {
+  for (const game of canvas2dGames) {
     expect(
       row,
-      `DOM games row must not list the Phaser game ${game.meta.title}`,
+      `DOM games row must not list the Canvas 2D game ${game.meta.title}`,
     ).not.toContain(game.meta.title);
   }
 }
@@ -53,8 +53,8 @@ describe('README technology-stack DOM games row', () => {
     expect(shippedGames).toHaveLength(6);
     expect(domGames.map((game) => game.meta.id)).toEqual(['minesweeper', 'zhen-sha']);
     expect(domTitles).toEqual(['扫雷', '镇煞']);
-    expect(phaserGames).toHaveLength(4);
-    expect(domGames.length + phaserGames.length).toBe(shippedGames.length);
+    expect(canvas2dGames).toHaveLength(4);
+    expect(domGames.length + canvas2dGames.length).toBe(shippedGames.length);
   });
 
   it('lists both DOM games from the registry and keeps the no-engine wording', () => {
