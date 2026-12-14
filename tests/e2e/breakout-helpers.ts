@@ -19,8 +19,6 @@ export interface OpenBreakoutOptions {
   readonly seed?: number;
   /** Ball speed in logical units per second (max 680). */
   readonly speed?: number;
-  /** Force Phaser's canvas renderer so canvas pixels can be read reliably. */
-  readonly renderer?: 'canvas';
 }
 
 const BRICK_WIDTH =
@@ -67,9 +65,6 @@ export async function openBreakout(
   }
   if (options.speed !== undefined) {
     params.set('speed', String(options.speed));
-  }
-  if (options.renderer) {
-    params.set('renderer', options.renderer);
   }
 
   await page.goto(`/#/games/breakout?${params.toString()}`);
@@ -140,10 +135,12 @@ export async function forceMiss(page: Page): Promise<void> {
     if (!api) {
       throw new Error('Playwright breakout debug API is not available');
     }
-    const board = document.querySelector<HTMLElement>('[data-testid="breakout-board"]');
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      '[data-testid="breakout-board"] canvas',
+    );
     const overlay = document.querySelector<HTMLElement>('[data-testid="overlay"]');
-    if (!board) {
-      throw new Error('Breakout board is missing');
+    if (!canvas) {
+      throw new Error('Breakout canvas is missing');
     }
 
     const startLives = api.getState().lives;
@@ -166,7 +163,7 @@ export async function forceMiss(page: Page): Promise<void> {
           ?.click();
       }
       if (state.status === 'running') {
-        const rect = board.getBoundingClientRect();
+        const rect = canvas.getBoundingClientRect();
         const clientX =
           state.ball.x < state.width / 2 ? rect.right - 2 : rect.left + 2;
         const clientY = rect.top + rect.height * 0.8;
@@ -179,8 +176,8 @@ export async function forceMiss(page: Page): Promise<void> {
           clientX,
           clientY,
         };
-        board.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }));
-        board.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
+        canvas.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }));
+        canvas.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 30));
     }
@@ -191,9 +188,9 @@ export async function forceMiss(page: Page): Promise<void> {
 }
 
 /**
- * Exact RGB histogram of the Phaser canvas, keyed as `r,g,b`. Callers pass
- * `renderer: 'canvas'` so the renderer is deterministic; WebGL canvases do not
- * expose a 2D context to read.
+ * Exact RGB histogram of the Canvas 2D runtime's canvas backing store, keyed as
+ * `r,g,b`. The breakout scene paints through a 2D context, so pixels can be read
+ * directly and compared with the palette.
  */
 export async function readCanvasColorCounts(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => {
@@ -303,7 +300,7 @@ export async function readStableCanvasColorCounts(
   );
 }
 
-/** Number of pixels in the Phaser canvas backing store. */
+/** Number of pixels in the Canvas 2D runtime's canvas backing store. */
 export async function readCanvasPixelCount(page: Page): Promise<number> {
   return page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>(
@@ -336,9 +333,10 @@ interface PageVisibilityProbeWindow {
 }
 
 /**
- * Override `document.hidden` and dispatch `visibilitychange`. Only `hidden` is
- * stubbed because the breakout view reads that property; `visibilityState` is
- * left untouched so this cannot silently test the wrong signal.
+ * Override `document.hidden` and `document.visibilityState` and dispatch
+ * `visibilitychange`. Both signals are stubbed because the Canvas 2D runtime
+ * reads `visibilityState` while the breakout view reads `hidden`; stubbing only
+ * one would let the two pause paths disagree.
  */
 export async function setPageHidden(page: Page, hidden: boolean): Promise<void> {
   await page.evaluate((hidden) => {
@@ -349,16 +347,24 @@ export async function setPageHidden(page: Page, hidden: boolean): Promise<void> 
         get: () =>
           Boolean((window as unknown as PageVisibilityProbeWindow).__pageHidden),
       });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () =>
+          (window as unknown as PageVisibilityProbeWindow).__pageHidden
+            ? 'hidden'
+            : 'visible',
+      });
     }
     probe.__pageHidden = hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
 }
 
-/** Restore the real `document.hidden` getter after {@link setPageHidden}. */
+/** Restore the real visibility getters after {@link setPageHidden}. */
 export async function restorePageVisibility(page: Page): Promise<void> {
   await page.evaluate(() => {
     Reflect.deleteProperty(document, 'hidden');
+    Reflect.deleteProperty(document, 'visibilityState');
     delete (window as unknown as PageVisibilityProbeWindow).__pageHidden;
   });
 }

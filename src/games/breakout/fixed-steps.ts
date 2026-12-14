@@ -5,9 +5,9 @@ import { FIXED_STEP_MS } from './engine';
  *
  * The debug capture seam needs the simulated state to depend only on the seed
  * and the requested step count, never on wall-clock frame deltas. This loop
- * lives outside the Phaser scene so the exact boundary can be unit tested
- * without booting Phaser; the scene still calls it to produce the screenshot
- * state.
+ * lives outside the scene so the exact boundary can be unit tested without
+ * booting a rendering runtime; the scene still calls it to produce the
+ * screenshot state.
  */
 export function advanceFixedSteps(
   steps: number,
