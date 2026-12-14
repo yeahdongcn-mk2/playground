@@ -167,6 +167,41 @@ function pointer(
   });
 }
 
+function courtRect(runtime: FakeRuntime): {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+} {
+  const call = runtime.drawRoundedRect.mock.calls.find(
+    (candidate) =>
+      (candidate[2] as { fill?: string } | undefined)?.fill ===
+      cssColor(BREAKOUT_COLORS.court, 1),
+  );
+  if (!call) {
+    throw new Error('Expected the court rounded rectangle');
+  }
+  return call[0] as {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+function ballCenter(runtime: FakeRuntime): { readonly x: number; readonly y: number } {
+  const call = runtime.drawCircle.mock.calls.find(
+    (candidate) =>
+      (candidate[1] as { fill?: string } | undefined)?.fill ===
+      cssColor(BREAKOUT_COLORS.ball, 1),
+  );
+  if (!call) {
+    throw new Error('Expected the ball circle');
+  }
+  const circle = call[0] as { readonly x: number; readonly y: number; readonly radius: number };
+  return { x: circle.x, y: circle.y };
+}
+
 describe('BreakoutScene ready contract', () => {
   it('does not fire onReady until the runtime reports the first painted frame', () => {
     const harness = createScene();
@@ -285,6 +320,59 @@ describe('BreakoutScene drawing', () => {
     attach(still);
     still.scene.update(100, 16);
     expect(still.runtime.drawRect).not.toHaveBeenCalled();
+  });
+
+  it('shakes the court and ball on life lost or game over, then settles after 150ms', () => {
+    const outcomes: readonly BreakoutUpdate[] = [
+      { ...zeroUpdate(), lifeLost: true, status: 'ready' },
+      { ...zeroUpdate(), gameOver: true, status: 'gameover' },
+    ];
+    for (const outcome of outcomes) {
+      const harness = createScene();
+      attach(harness);
+      const baselineCourt = courtRect(harness.runtime);
+      const baselineBall = ballCenter(harness.runtime);
+
+      harness.runtime.drawRoundedRect.mockClear();
+      harness.runtime.drawCircle.mockClear();
+      harness.engine.update.mockImplementationOnce(() => outcome);
+      harness.scene.update(100, 16);
+
+      const shakenCourt = courtRect(harness.runtime);
+      const shakenBall = ballCenter(harness.runtime);
+      const offsetX = shakenCourt.x - baselineCourt.x;
+      const offsetY = shakenCourt.y - baselineCourt.y;
+      expect(Math.hypot(offsetX, offsetY)).toBeGreaterThan(0);
+      expect(shakenBall.x - baselineBall.x).toBeCloseTo(offsetX);
+      expect(shakenBall.y - baselineBall.y).toBeCloseTo(offsetY);
+
+      harness.runtime.drawRoundedRect.mockClear();
+      harness.runtime.drawCircle.mockClear();
+      harness.engine.update.mockImplementationOnce(() => zeroUpdate());
+      harness.scene.update(250, 16);
+
+      expect(courtRect(harness.runtime)).toEqual(baselineCourt);
+      expect(ballCenter(harness.runtime)).toEqual(baselineBall);
+    }
+  });
+
+  it('suppresses the shake feedback when reduce motion is requested', () => {
+    const harness = createScene({ reduceMotion: true });
+    attach(harness);
+    const baselineCourt = courtRect(harness.runtime);
+    const baselineBall = ballCenter(harness.runtime);
+
+    harness.runtime.drawRoundedRect.mockClear();
+    harness.runtime.drawCircle.mockClear();
+    harness.engine.update.mockImplementationOnce(() => ({
+      ...zeroUpdate(),
+      lifeLost: true,
+      status: 'ready',
+    }));
+    harness.scene.update(100, 16);
+
+    expect(courtRect(harness.runtime)).toEqual(baselineCourt);
+    expect(ballCenter(harness.runtime)).toEqual(baselineBall);
   });
 
   it('redraws on resize after the runtime updates the canvas size', () => {
@@ -424,6 +512,25 @@ describe('BreakoutScene input', () => {
     expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(1);
     expect(onButton.defaultPrevented).toBe(false);
     button.remove();
+  });
+
+  it('releasePointer drops an active drag so later moves do not steer the paddle', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    harness.scene.pointerDown(
+      { x: 240, y: 200 },
+      pointer('pointerdown', { pointerId: 9 }),
+    );
+    expect(harness.engine.movePaddleTo).toHaveBeenCalledTimes(1);
+
+    harness.scene.releasePointer();
+    harness.scene.pointerMove(
+      { x: 320, y: 200 },
+      pointer('pointermove', { pointerId: 9 }),
+    );
+    expect(harness.engine.movePaddleTo).toHaveBeenCalledTimes(1);
   });
 
   it('clears held keys and drag state when input is released', () => {

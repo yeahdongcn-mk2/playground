@@ -70,6 +70,7 @@ const sceneState = vi.hoisted(() => ({
   attached: null as unknown,
   fixedSteps: [] as number[],
   releaseInputs: 0,
+  releasePointers: 0,
   destroys: 0,
   calls: [] as string[],
 }));
@@ -137,6 +138,10 @@ vi.mock('./scene', () => ({
 
     releaseInput(): void {
       sceneState.releaseInputs += 1;
+    }
+
+    releasePointer(): void {
+      sceneState.releasePointers += 1;
     }
 
     destroy(): void {
@@ -460,6 +465,7 @@ beforeEach(() => {
   sceneState.attached = null;
   sceneState.fixedSteps.length = 0;
   sceneState.releaseInputs = 0;
+  sceneState.releasePointers = 0;
   sceneState.destroys = 0;
   sceneState.calls.length = 0;
   runtimeState.configs.length = 0;
@@ -1172,6 +1178,46 @@ describe('breakout Canvas 2D runtime wiring', () => {
     }
     return config;
   }
+
+  it('wires scene primary action and restart callbacks to the view actions', async () => {
+    const startSeed = 99;
+    const restartSeed = 100;
+    const root = await mount(`#/games/breakout?debug=1&seed=${startSeed}`);
+    expect(gameRoot(root).dataset.status).toBe('ready');
+    expect(debugState().seed).toBe(startSeed);
+
+    sceneState.callbacks?.onPrimaryAction?.();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(requireEngine().currentStatus).toBe('running');
+
+    vi.spyOn(Math, 'random').mockReturnValue(
+      (((Date.now() ^ restartSeed) >>> 0) + 0.5) / 0xffffffff,
+    );
+    sceneState.callbacks?.onRestart?.();
+    expect(debugState().seed).toBe(restartSeed);
+    expect(debugState().score).toBe(0);
+    expect(gameRoot(root).dataset.status).toBe('running');
+  });
+
+  it('releases an active drag pointer only when the round leaves running', async () => {
+    const root = await mount(GAMEOVER_HASH);
+    expect(gameRoot(root).dataset.status).toBe('running');
+    // The mount sync ran while running, so it must not have dropped the drag.
+    expect(sceneState.releasePointers).toBe(0);
+
+    advanceUntil('gameover');
+    expect(gameRoot(root).dataset.status).toBe('gameover');
+    expect(sceneState.releasePointers).toBe(1);
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(sceneState.releasePointers).toBe(1);
+
+    const engine = requireEngine();
+    expect(engine.currentStatus).toBe('running');
+    sceneState.callbacks?.onStep(engine.update(1000 / 120));
+    expect(sceneState.releasePointers).toBe(1);
+  });
 
   it('forwards every runtime callback to the scene', async () => {
     const root = await mount('#/games/breakout?debug=1');
