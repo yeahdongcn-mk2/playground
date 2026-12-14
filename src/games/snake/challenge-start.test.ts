@@ -22,27 +22,51 @@ const harness = vi.hoisted(() => ({
 
 vi.mock('./scene', () => ({
   SnakeScene: class {
+    private readonly callbacks: { onReady?: () => void };
+
     constructor(engine: SnakeEngine, callbacks: { onReady?: () => void }) {
       harness.engines.push(engine);
-      callbacks.onReady?.();
+      this.callbacks = callbacks;
     }
 
+    attach(): void {}
+    update(): void {}
+    resize(): void {}
+    keyDown(): void {}
+    keyUp(): void {}
+    pointerDown(): void {}
+    pointerMove(): void {}
+    pointerUp(): void {}
+    pointerLeave(): void {}
+    notifyReady(): void {
+      this.callbacks.onReady?.();
+    }
     resetRunState(): void {}
-
     requestFixedTicks(): void {}
+    destroy(): void {}
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: {
-      loop: {
-        wake(): void {},
-        sleep(): void {},
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: {
+    onKeyDown?: (event: KeyboardEvent) => void;
+    onReady?: () => void;
+    onResize?: (size: { width: number; height: number }) => void;
+  }) => {
+    const onKeyDown = (event: KeyboardEvent): void => config.onKeyDown?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    config.onResize?.({ width: 480, height: 480 });
+    queueMicrotask(() => config.onReady?.());
+    return {
+      width: 480,
+      height: 480,
+      pause: (): void => {},
+      resume: (): void => {},
+      destroy: (): void => {
+        window.removeEventListener('keydown', onKeyDown);
       },
-    },
-    destroy(): void {},
-  }),
+    };
+  },
 }));
 
 /**

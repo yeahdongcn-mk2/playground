@@ -1,4 +1,9 @@
-import Phaser from 'phaser';
+import {
+  cssColor,
+  type Canvas2DPoint,
+  type Canvas2DRuntime,
+  type Canvas2DSize,
+} from '../../engine/canvas2d';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Direction, SnakeEngine, SnakeSnapshot, StepResult } from './engine';
 import { advanceFixedTicks } from './fixed-ticks';
@@ -15,7 +20,13 @@ const COLORS = {
   food: 0xfb7185,
   foodGlow: 0xfb7185,
   leaf: 0x4ade80,
+  flash: 0xa3e635,
 } as const;
+
+const DEATH_FLASH_MS = 220;
+const SHAKE_MS = 160;
+const WIN_FLASH_MS = 240;
+const SWIPE_THRESHOLD = 24;
 
 export interface SnakeSceneCallbacks {
   onStep(result: StepResult): void;
@@ -38,54 +49,61 @@ interface BoardMetrics {
   readonly cellH: number;
 }
 
+interface ShakeOffset {
+  readonly x: number;
+  readonly y: number;
+}
+
 /**
- * Phaser presentation layer. It owns drawing and keyboard input only; every
- * rule lives in SnakeEngine so the game stays testable without a browser.
+ * Canvas 2D presentation layer for Snake. It owns drawing and keyboard /
+ * pointer input only; every rule lives in SnakeEngine so the game stays
+ * testable without a browser.
  *
- * The canvas is driven by the shared RESIZE adapter, so all geometry is derived
- * from the current scale on every draw instead of a fixed logical size.
+ * The view creates the Canvas 2D runtime and forwards its update / resize /
+ * input / ready callbacks, so all geometry is derived from the current
+ * container size on every draw instead of a fixed logical size.
  */
-export class SnakeScene extends Phaser.Scene {
+export class SnakeScene {
   private readonly engine: SnakeEngine;
   private readonly callbacks: SnakeSceneCallbacks;
   private readonly reduceMotion: boolean;
   /**
-   * Phaser keeps a native keyboard event in its queue until the next game step's
-   * postUpdate, and can dispatch that same event again if another key arrives
-   * within the same frame. Remembering native events avoids double-handling
-   * (e.g. a second arrow press replaying the first turn).
+   * Remember native key events so a view that forwards the same event object
+   * twice (or a test driving the seam directly) cannot replay one turn.
    */
-  private readonly handledKeyEvents = new WeakSet<KeyboardEvent>();
+  private handledKeyEvents = new WeakSet<KeyboardEvent>();
 
-  private boardLayer!: Phaser.GameObjects.Graphics;
-  private gameLayer!: Phaser.GameObjects.Graphics;
+  private runtime: Canvas2DRuntime | null = null;
+  private size: Canvas2DSize = { width: 0, height: 0 };
+  private pointerOrigin: Canvas2DPoint | null = null;
 
   private accumulator = 0;
   private deathFlashUntil = 0;
-  private readyFired = false;
+  private shakeUntil = 0;
+  private winFlashUntil = 0;
+  private readyNotified = false;
   private fixedTicks: number | null = null;
   private frozen = false;
+  private disposed = false;
+  private lastTime = 0;
 
   constructor(engine: SnakeEngine, callbacks: SnakeSceneCallbacks, reduceMotion = false) {
-    super('snake');
     this.engine = engine;
     this.callbacks = callbacks;
     this.reduceMotion = reduceMotion;
   }
 
-  create(): void {
-    this.boardLayer = this.add.graphics();
-    this.gameLayer = this.add.graphics();
-
-    this.drawBoard(this.engine.state);
-    this.drawGame(this.engine.state, 0);
-    this.bindKeyboard();
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
-
-    if (!this.readyFired) {
-      this.readyFired = true;
-      this.callbacks.onReady?.();
+  /** Attach the drawing surface the view created. */
+  attach(runtime: Canvas2DRuntime): void {
+    if (this.disposed) {
+      return;
+    }
+    this.runtime = runtime;
+    if (this.size.width === 0 || this.size.height === 0) {
+      this.size = {
+        width: Math.max(1, runtime.width),
+        height: Math.max(1, runtime.height),
+      };
     }
   }
 
@@ -93,7 +111,10 @@ export class SnakeScene extends Phaser.Scene {
   resetRunState(): void {
     this.accumulator = 0;
     this.deathFlashUntil = 0;
+    this.shakeUntil = 0;
+    this.winFlashUntil = 0;
     this.frozen = false;
+    this.pointerOrigin = null;
   }
 
   /**
@@ -108,6 +129,10 @@ export class SnakeScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    if (this.disposed || this.runtime === null) {
+      return;
+    }
+
     if (this.fixedTicks !== null) {
       const ticks = this.fixedTicks;
       this.fixedTicks = null;
@@ -121,16 +146,13 @@ export class SnakeScene extends Phaser.Scene {
         this.handleFeedback(result, time);
         return this.engine.currentStatus === 'running';
       });
+      this.lastTime = time;
       this.drawGame(this.engine.state, time);
       this.frozen = true;
-      // Do not sleep the Phaser loop here: a slept WebGL canvas can capture as
-      // black. Keeping the loop alive only re-renders the retained, frozen
-      // graphics, while `frozen` stops any further engine ticks. The capture
-      // marker fires after this frame's render, so a snapshot can never catch a
-      // half-drawn board.
-      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
-        this.callbacks.onFixedTicks?.(ticks);
-      });
+      // Canvas 2D draws into a retained backing store, so the marker can fire
+      // as soon as the final state has been painted. `frozen` keeps later
+      // frames from ticking the engine or clearing the captured pixels.
+      this.callbacks.onFixedTicks?.(ticks);
       return;
     }
 
@@ -138,6 +160,7 @@ export class SnakeScene extends Phaser.Scene {
       return;
     }
 
+    this.lastTime = time;
     const status = this.engine.currentStatus;
 
     if (status === 'running') {
@@ -161,89 +184,175 @@ export class SnakeScene extends Phaser.Scene {
     this.drawGame(this.engine.state, time);
   }
 
-  private readonly handleResize = (): void => {
-    this.drawBoard(this.engine.state);
-  };
+  /** Follow the container size and repaint the retained scene at the new geometry. */
+  resize(size: Canvas2DSize): void {
+    if (this.disposed) {
+      return;
+    }
+    this.size = {
+      width: Math.max(1, size.width),
+      height: Math.max(1, size.height),
+    };
+    if (this.runtime !== null) {
+      // Resizing the runtime resets the backing store, so repaint both layers
+      // instead of only recalculating metrics.
+      this.drawGame(this.engine.state, this.lastTime);
+    }
+  }
 
-  private readonly handleShutdown = (): void => {
-    this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-  };
+  keyDown(event: KeyboardEvent): void {
+    if (this.disposed) {
+      return;
+    }
+    if (this.handledKeyEvents.has(event)) {
+      return;
+    }
+    this.handledKeyEvents.add(event);
 
-  private bindKeyboard(): void {
-    const keyboard = this.input.keyboard;
-    if (!keyboard) {
+    // Let focused links and non-game buttons behave natively for Space/Enter.
+    // A focused D-pad direction button still uses the global Space/Enter
+    // action, so the documented pause shortcut keeps working after a tap.
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const gameDirection = target?.closest('[data-direction]');
+    const focusControl = target?.closest(
+      'a[href], button, [role="button"], [role="link"]',
+    );
+    if (isEditableTarget(target)) {
+      return;
+    }
+    if (focusControl && !gameDirection && (event.code === 'Space' || event.code === 'Enter')) {
       return;
     }
 
-    keyboard.on('keydown', (event: KeyboardEvent) => {
-      if (this.handledKeyEvents.has(event)) {
-        return;
-      }
-      this.handledKeyEvents.add(event);
+    const direction = directionFromCode(event.code);
+    if (direction) {
+      event.preventDefault();
+      this.callbacks.onDirection(direction);
+      return;
+    }
 
-      // Let focused links and non-game buttons behave natively for Space/Enter.
-      // A focused D-pad direction button still uses the global Space/Enter
-      // action, so the documented pause shortcut keeps working after a tap.
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const gameDirection = target?.closest('[data-direction]');
-      const focusControl = target?.closest(
-        'a[href], button, [role="button"], [role="link"]',
-      );
-      if (isEditableTarget(target)) {
-        return;
-      }
-      if (focusControl && !gameDirection && (event.code === 'Space' || event.code === 'Enter')) {
-        return;
-      }
-
-      const direction = directionFromCode(event.code);
-      if (direction) {
+    switch (event.code) {
+      case 'Space':
+      case 'Enter':
         event.preventDefault();
-        this.callbacks.onDirection(direction);
-        return;
-      }
+        if (!event.repeat) {
+          this.callbacks.onPrimaryAction();
+        }
+        break;
+      case 'KeyP':
+      case 'Escape':
+        event.preventDefault();
+        if (!event.repeat) {
+          this.callbacks.onPauseToggle();
+        }
+        break;
+      case 'KeyR':
+        event.preventDefault();
+        if (!event.repeat) {
+          this.callbacks.onRestart();
+        }
+        break;
+      default:
+        break;
+    }
+  }
 
-      switch (event.code) {
-        case 'Space':
-        case 'Enter':
-          event.preventDefault();
-          if (!event.repeat) {
-            this.callbacks.onPrimaryAction();
-          }
-          break;
-        case 'KeyP':
-        case 'Escape':
-          event.preventDefault();
-          if (!event.repeat) {
-            this.callbacks.onPauseToggle();
-          }
-          break;
-        case 'KeyR':
-          event.preventDefault();
-          if (!event.repeat) {
-            this.callbacks.onRestart();
-          }
-          break;
-        default:
-          break;
-      }
-    });
+  /** Snake turns are discrete keydown actions; keyup carries no extra state. */
+  keyUp(_event: KeyboardEvent): void {
+    // Intentionally empty: the runtime still forwards keyup for the contract.
+  }
+
+  pointerDown(point: Canvas2DPoint, _event?: PointerEvent): void {
+    if (this.disposed) {
+      return;
+    }
+    this.pointerOrigin = { x: point.x, y: point.y };
+  }
+
+  pointerMove(_point: Canvas2DPoint, _event?: PointerEvent): void {
+    // The swipe is resolved on pointerup, matching the original board gesture.
+  }
+
+  pointerUp(point: Canvas2DPoint, event?: PointerEvent): void {
+    if (this.disposed) {
+      return;
+    }
+    const origin = this.pointerOrigin;
+    this.pointerOrigin = null;
+    // The runtime reports a cancelled gesture (e.g. pointercancel) through
+    // pointerUp; cancel must clear the swipe without steering the snake.
+    if (origin === null || event?.type === 'pointercancel') {
+      return;
+    }
+    const dx = point.x - origin.x;
+    const dy = point.y - origin.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD) {
+      return;
+    }
+    if (Math.abs(dx) > Math.abs(dy)) {
+      this.callbacks.onDirection(dx > 0 ? 'right' : 'left');
+    } else {
+      this.callbacks.onDirection(dy > 0 ? 'down' : 'up');
+    }
+  }
+
+  pointerLeave(_point?: Canvas2DPoint, _event?: PointerEvent): void {
+    this.pointerOrigin = null;
+  }
+
+  /** Called by the view when the runtime painted its first frame. */
+  notifyReady(): void {
+    if (this.readyNotified || this.disposed) {
+      return;
+    }
+    this.readyNotified = true;
+    this.callbacks.onReady?.();
+  }
+
+  /** Release the drawing surface and pending input. Idempotent. */
+  destroy(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.runtime = null;
+    this.pointerOrigin = null;
+    this.fixedTicks = null;
+    this.handledKeyEvents = new WeakSet<KeyboardEvent>();
   }
 
   private handleFeedback(result: StepResult, time: number): void {
     if (result === 'died') {
-      this.deathFlashUntil = this.reduceMotion ? 0 : time + 220;
-      if (!this.reduceMotion) {
-        this.cameras.main.shake(160, 0.004);
+      if (this.reduceMotion) {
+        this.deathFlashUntil = 0;
+        this.shakeUntil = 0;
+      } else {
+        this.deathFlashUntil = time + DEATH_FLASH_MS;
+        this.shakeUntil = time + SHAKE_MS;
       }
     } else if (result === 'won' && !this.reduceMotion) {
-      this.cameras.main.flash(240, 163, 230, 53);
+      this.winFlashUntil = time + WIN_FLASH_MS;
     }
   }
 
-  private metrics(state: SnakeSnapshot): BoardMetrics {
-    const width = this.scale.width;
-    const height = this.scale.height;
+  private shakeOffset(time: number): ShakeOffset {
+    if (this.reduceMotion || time >= this.shakeUntil) {
+      return { x: 0, y: 0 };
+    }
+    const remaining = Math.max(0, this.shakeUntil - time);
+    const progress = remaining / SHAKE_MS;
+    const amplitude =
+      Math.max(2, Math.min(this.size.width, this.size.height) * 0.004) * progress;
+    const elapsed = SHAKE_MS - remaining;
+    return {
+      x: Math.sin(elapsed * 0.12) * amplitude,
+      y: Math.cos(elapsed * 0.16) * amplitude * 0.7,
+    };
+  }
+
+  private metrics(state: SnakeSnapshot, shift: ShakeOffset): BoardMetrics {
+    const width = this.size.width;
+    const height = this.size.height;
     const size = Math.max(1, Math.min(width, height));
     const pad = Math.max(12, Math.round(size * 0.0625));
     const board = Math.max(1, size - pad * 2);
@@ -251,91 +360,105 @@ export class SnakeScene extends Phaser.Scene {
       size,
       pad,
       board,
-      offsetX: (width - size) / 2,
-      offsetY: (height - size) / 2,
+      offsetX: (width - size) / 2 + shift.x,
+      offsetY: (height - size) / 2 + shift.y,
       cellW: board / state.width,
       cellH: board / state.height,
     };
   }
 
-  private drawBoard(state: SnakeSnapshot): void {
-    if (!this.boardLayer) {
-      return;
-    }
-    const layer = this.boardLayer;
-    const view = this.metrics(state);
-    layer.clear();
+  private drawBoard(
+    runtime: Canvas2DRuntime,
+    state: SnakeSnapshot,
+    view: BoardMetrics,
+  ): void {
+    runtime.clear(cssColor(COLORS.canvas));
 
-    layer.fillStyle(COLORS.canvas, 1);
-    layer.fillRect(0, 0, this.scale.width, this.scale.height);
+    const frame = {
+      x: view.offsetX + view.pad - 10,
+      y: view.offsetY + view.pad - 10,
+      width: view.board + 20,
+      height: view.board + 20,
+    };
+    const frameRadius = Math.min(20, view.board * 0.05);
 
-    layer.fillStyle(COLORS.board, 1);
-    layer.fillRoundedRect(
-      view.offsetX + view.pad - 10,
-      view.offsetY + view.pad - 10,
-      view.board + 20,
-      view.board + 20,
-      Math.min(20, view.board * 0.05),
-    );
+    runtime.drawRoundedRect(frame, frameRadius, {
+      fill: cssColor(COLORS.board),
+    });
 
-    layer.fillStyle(COLORS.grid, 0.75);
     for (let x = 0; x <= state.width; x += 1) {
-      layer.fillRect(
-        view.offsetX + view.pad + x * view.cellW,
-        view.offsetY + view.pad,
-        1,
-        view.board,
+      runtime.drawRect(
+        {
+          x: view.offsetX + view.pad + x * view.cellW,
+          y: view.offsetY + view.pad,
+          width: 1,
+          height: view.board,
+        },
+        { fill: cssColor(COLORS.grid, 0.75) },
       );
     }
     for (let y = 0; y <= state.height; y += 1) {
-      layer.fillRect(
-        view.offsetX + view.pad,
-        view.offsetY + view.pad + y * view.cellH,
-        view.board,
-        1,
+      runtime.drawRect(
+        {
+          x: view.offsetX + view.pad,
+          y: view.offsetY + view.pad + y * view.cellH,
+          width: view.board,
+          height: 1,
+        },
+        { fill: cssColor(COLORS.grid, 0.75) },
       );
     }
 
-    layer.lineStyle(1, COLORS.border, 0.9);
-    layer.strokeRoundedRect(
-      view.offsetX + view.pad - 10,
-      view.offsetY + view.pad - 10,
-      view.board + 20,
-      view.board + 20,
-      Math.min(20, view.board * 0.05),
-    );
+    runtime.drawRoundedRect(frame, frameRadius, {
+      stroke: cssColor(COLORS.border, 0.9),
+      lineWidth: 1,
+    });
   }
 
   private drawGame(state: SnakeSnapshot, time: number): void {
-    const layer = this.gameLayer;
-    if (!layer) {
+    const runtime = this.runtime;
+    if (!runtime) {
       return;
     }
-    const view = this.metrics(state);
-    layer.clear();
+    const view = this.metrics(state, this.shakeOffset(time));
+    this.drawBoard(runtime, state, view);
 
     const dying = time < this.deathFlashUntil;
-    const pulse = this.reduceMotion ? 0 : Math.sin(time / 220) * Math.max(1, view.cellW * 0.22);
+    const pulse = this.reduceMotion
+      ? 0
+      : Math.sin(time / 220) * Math.max(1, view.cellW * 0.22);
 
     if (state.food) {
       const centerX = view.offsetX + view.pad + (state.food.x + 0.5) * view.cellW;
       const centerY = view.offsetY + view.pad + (state.food.y + 0.5) * view.cellH;
-      layer.fillStyle(COLORS.foodGlow, 0.16);
-      layer.fillCircle(centerX, centerY, Math.min(view.cellW, view.cellH) * 0.55 + pulse);
-      layer.fillStyle(COLORS.food, 1);
-      layer.fillCircle(centerX, centerY, Math.min(view.cellW, view.cellH) * 0.3 + pulse * 0.4);
-      layer.fillStyle(0xffffff, 0.55);
-      layer.fillCircle(
-        centerX - view.cellW * 0.08,
-        centerY - view.cellH * 0.08,
-        Math.max(1.5, Math.min(view.cellW, view.cellH) * 0.07),
+      runtime.drawCircle(
+        { x: centerX, y: centerY, radius: Math.min(view.cellW, view.cellH) * 0.55 + pulse },
+        { fill: cssColor(COLORS.foodGlow, 0.16) },
       );
-      layer.fillStyle(COLORS.leaf, 1);
-      layer.fillEllipse(
-        centerX + view.cellW * 0.1,
-        centerY - view.cellH * 0.33,
-        view.cellW * 0.2,
-        view.cellH * 0.1,
+      runtime.drawCircle(
+        {
+          x: centerX,
+          y: centerY,
+          radius: Math.min(view.cellW, view.cellH) * 0.3 + pulse * 0.4,
+        },
+        { fill: cssColor(COLORS.food) },
+      );
+      runtime.drawCircle(
+        {
+          x: centerX - view.cellW * 0.08,
+          y: centerY - view.cellH * 0.08,
+          radius: Math.max(1.5, Math.min(view.cellW, view.cellH) * 0.07),
+        },
+        { fill: cssColor(0xffffff, 0.55) },
+      );
+      runtime.drawEllipse(
+        {
+          x: centerX + view.cellW * 0.1,
+          y: centerY - view.cellH * 0.33,
+          radiusX: view.cellW * 0.1,
+          radiusY: view.cellH * 0.05,
+        },
+        { fill: cssColor(COLORS.leaf) },
       );
     }
 
@@ -351,13 +474,15 @@ export class SnakeScene extends Phaser.Scene {
       const x = view.offsetX + view.pad + segment.x * view.cellW;
       const y = view.offsetY + view.pad + segment.y * view.cellH;
       const inset = Math.max(1.5, (index === 0 ? 2 : 3.2) * (view.cellW / 28));
-      layer.fillStyle(color, index === 0 ? 1 : 0.92);
-      layer.fillRoundedRect(
-        x + inset,
-        y + inset,
-        view.cellW - inset * 2,
-        view.cellH - inset * 2,
+      runtime.drawRoundedRect(
+        {
+          x: x + inset,
+          y: y + inset,
+          width: view.cellW - inset * 2,
+          height: view.cellH - inset * 2,
+        },
         Math.min(9, view.cellW * 0.3),
+        { fill: cssColor(color, index === 0 ? 1 : 0.92) },
       );
     }
 
@@ -366,19 +491,35 @@ export class SnakeScene extends Phaser.Scene {
       const x = view.offsetX + view.pad + head.x * view.cellW;
       const y = view.offsetY + view.pad + head.y * view.cellH;
       const radius = Math.max(1.8, view.cellW * 0.075);
-      layer.fillStyle(COLORS.head, 1);
-      layer.fillRoundedRect(
-        x + view.cellW * 0.18,
-        y + view.cellH * 0.18,
-        view.cellW * 0.64,
-        view.cellH * 0.64,
+      runtime.drawRoundedRect(
+        {
+          x: x + view.cellW * 0.18,
+          y: y + view.cellH * 0.18,
+          width: view.cellW * 0.64,
+          height: view.cellH * 0.64,
+        },
         Math.min(8, view.cellW * 0.25),
+        { fill: cssColor(COLORS.head) },
       );
 
       const eye = eyePositions(state.direction, x, y, view.cellW, view.cellH);
-      layer.fillStyle(COLORS.eye, 1);
-      layer.fillCircle(eye[0].x, eye[0].y, radius);
-      layer.fillCircle(eye[1].x, eye[1].y, radius);
+      runtime.drawCircle(
+        { x: eye[0].x, y: eye[0].y, radius },
+        { fill: cssColor(COLORS.eye) },
+      );
+      runtime.drawCircle(
+        { x: eye[1].x, y: eye[1].y, radius },
+        { fill: cssColor(COLORS.eye) },
+      );
+    }
+
+    if (!this.reduceMotion && time < this.winFlashUntil) {
+      const remaining = Math.max(0, this.winFlashUntil - time);
+      const alpha = (remaining / WIN_FLASH_MS) * 0.45;
+      runtime.drawRect(
+        { x: 0, y: 0, width: this.size.width, height: this.size.height },
+        { fill: cssColor(COLORS.flash, alpha) },
+      );
     }
   }
 }
