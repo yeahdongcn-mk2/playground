@@ -816,6 +816,29 @@ describe('drawing', () => {
     expect(harness.context.stroke).not.toHaveBeenCalled();
   });
 
+  it('skips zero, negative and non-finite circles', () => {
+    const harness = createHarness();
+
+    for (const radius of [
+      0,
+      -5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      harness.runtime.drawCircle(
+        { x: 0, y: 0, radius },
+        { fill: '#fff', stroke: '#000' },
+      );
+    }
+
+    expect(harness.context.beginPath).not.toHaveBeenCalled();
+    expect(harness.context.arc).not.toHaveBeenCalled();
+    expect(harness.context.closePath).not.toHaveBeenCalled();
+    expect(harness.context.fill).not.toHaveBeenCalled();
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
   it('defaults a style-less shape to a white fill', () => {
     const harness = createHarness();
 
@@ -1169,6 +1192,17 @@ describe('ready', () => {
           runtime.drawText('', 0, 0);
           runtime.drawCircle({ x: 0, y: 0, radius: 0 });
           runtime.drawCircle({ x: 0, y: 0, radius: -5 });
+          runtime.drawCircle({ x: 0, y: 0, radius: Number.NaN });
+          runtime.drawCircle({
+            x: 0,
+            y: 0,
+            radius: Number.POSITIVE_INFINITY,
+          });
+          runtime.drawCircle({
+            x: 0,
+            y: 0,
+            radius: Number.NEGATIVE_INFINITY,
+          });
           runtime.drawLine(5, 5, 5, 5);
           runtime.drawImage(image, 0, 0, 0, 0);
           runtime.drawImage(image, 0, 0, -4, 16);

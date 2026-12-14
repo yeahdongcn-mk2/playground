@@ -471,9 +471,15 @@ export class Canvas2DRuntime {
     }
   }
 
-  /** Fill and / or stroke a circle. A style without fill or stroke fills white. */
+  /**
+   * Fill and / or stroke a circle. A style without fill or stroke fills white.
+   * The radius is clamped at zero and non-finite radii are treated as zero, so
+   * an empty circle is a no-op.
+   */
   drawCircle(circle: Canvas2DCircle, style: Canvas2DShapeStyle = {}): void {
-    const radius = Math.max(0, circle.radius);
+    const radius = Number.isFinite(circle.radius)
+      ? Math.max(0, circle.radius)
+      : 0;
     if (radius === 0) {
       return;
     }
