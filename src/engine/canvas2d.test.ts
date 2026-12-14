@@ -1037,21 +1037,102 @@ describe('ready', () => {
     }
   });
 
-  it('settles ready after a frame that only paints the new primitives', async () => {
+  // The four cases below each draw one primitive through one style branch, so
+  // deleting any single `this.painted = true` in drawRoundedRect / drawEllipse
+  // (canvas2d.ts) leaves its case with an unsettled `ready`. A combined frame
+  // would only prove that at least one of the four assignments ran.
+  it('settles ready after a frame that only fills a rounded rect', async () => {
     let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
     const harness = createHarness({
+      onReady,
       onUpdate: () => {
-        runtime?.drawRoundedRect({ x: 0, y: 0, width: 8, height: 8 }, 2);
-        runtime?.drawEllipse({ x: 4, y: 4, radiusX: 4, radiusY: 2 });
+        runtime?.drawRoundedRect(
+          { x: 0, y: 0, width: 8, height: 8 },
+          2,
+          { fill: '#fff' },
+        );
       },
     });
     runtime = harness.runtime;
 
     harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
     await harness.runtime.ready;
 
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('settles ready after a frame that only strokes a rounded rect', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawRoundedRect(
+          { x: 0, y: 0, width: 8, height: 8 },
+          2,
+          { stroke: '#000' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
     expect(harness.runtime.isReady).toBe(true);
-    expect(harness.context.fill).toHaveBeenCalledTimes(2);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).not.toHaveBeenCalled();
+  });
+
+  it('settles ready after a frame that only fills an ellipse', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawEllipse(
+          { x: 4, y: 4, radiusX: 4, radiusY: 2 },
+          { fill: '#fff' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('settles ready after a frame that only strokes an ellipse', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawEllipse(
+          { x: 4, y: 4, radiusX: 4, radiusY: 2 },
+          { stroke: '#000' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).not.toHaveBeenCalled();
   });
 
   it('does not settle ready for zero-area, empty or transparently cleared drawing', async () => {
