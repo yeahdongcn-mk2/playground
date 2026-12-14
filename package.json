@@ -72,7 +72,6 @@
     "docs:counts:write": "node scripts/sync-doc-counts.mjs"
   },
   "dependencies": {
-    "phaser": "^4.2.1",
     "ws": "^8.23.0"
   },
   "devDependencies": {
