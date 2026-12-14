@@ -47,6 +47,9 @@ describe('cssColor', () => {
     expect(cssColor(0xff112233, 0.25)).toBe('rgba(17, 34, 51, 0.25)');
     expect(cssColor(0x1000000)).toBe('#000000');
     expect(cssColor(0x112233 + 0.9)).toBe('#112233');
+    // floor(-0.5) is -1, so masking yields #ffffff; truncating to 0 instead
+    // would yield #000000, which pins the floor-before-mask contract.
+    expect(cssColor(-0.5)).toBe('#ffffff');
     // A negative value is masked into the same 24 colour bits, exactly like
     // the bitwise channels of a numeric palette entry.
     expect(cssColor(-1)).toBe('#ffffff');
