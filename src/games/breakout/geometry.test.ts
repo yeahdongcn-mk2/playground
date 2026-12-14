@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courtMetrics, courtXFromClientX } from './geometry';
+import { courtMetrics, courtXFromClientX, courtXFromPoint } from './geometry';
 
 describe('breakout court geometry', () => {
   it('fills a canvas with the same 2:3 aspect ratio', () => {
@@ -25,5 +25,11 @@ describe('breakout court geometry', () => {
     expect(courtXFromClientX(50, rect, 480, 720)).toBe(0);
     expect(courtXFromClientX(250, rect, 480, 720)).toBeCloseTo(240, 6);
     expect(courtXFromClientX(450, rect, 480, 720)).toBe(480);
+  });
+
+  it('maps a canvas-local pointer X through the letterbox and clamps to the court', () => {
+    expect(courtXFromPoint(100, 400, 300, 480, 720)).toBe(0);
+    expect(courtXFromPoint(200, 400, 300, 480, 720)).toBeCloseTo(240, 6);
+    expect(courtXFromPoint(350, 400, 300, 480, 720)).toBe(480);
   });
 });

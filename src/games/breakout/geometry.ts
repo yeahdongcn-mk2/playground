@@ -54,3 +54,16 @@ export function courtXFromClientX(
   const x = (clientX - rect.left - metrics.offsetX) / metrics.scale;
   return Math.min(courtWidth, Math.max(0, x));
 }
+
+/** Map a canvas-local pointer X to a logical court X, clamped to the court. */
+export function courtXFromPoint(
+  pointX: number,
+  viewWidth: number,
+  viewHeight: number,
+  courtWidth: number,
+  courtHeight: number,
+): number {
+  const metrics = courtMetrics(viewWidth, viewHeight, courtWidth, courtHeight);
+  const x = (pointX - metrics.offsetX) / metrics.scale;
+  return Math.min(courtWidth, Math.max(0, x));
+}

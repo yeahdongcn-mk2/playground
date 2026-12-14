@@ -17,8 +17,8 @@ import { breakoutGame } from './index';
  * pass-through from `index.ts` to `view.ts` is exercised) and clicks the real
  * overlay button to serve. The serve direction is the first value the engine
  * draws from its RNG, so the post-serve snapshot proves the challenge seed is
- * wired and that two fresh openings of one start are identical. Phaser and the
- * scene are the immediate-ready seams the regular view test uses.
+ * wired and that two fresh openings of one start are identical. The Canvas 2D
+ * runtime and the scene are the immediate-ready seams the regular view test uses.
  */
 
 const sceneState = vi.hoisted(() => ({
@@ -27,23 +27,61 @@ const sceneState = vi.hoisted(() => ({
 
 vi.mock('./scene', () => ({
   BreakoutScene: class {
+    private readonly onReady: (() => void) | undefined;
+
     constructor(
       engine: BreakoutEngine,
       callbacks: { onReady?: () => void },
     ) {
       sceneState.engine = engine;
-      queueMicrotask(() => callbacks.onReady?.());
+      this.onReady = callbacks.onReady;
+      queueMicrotask(() => this.onReady?.());
+    }
+
+    attach(): void {}
+
+    update(): void {}
+
+    resize(): void {}
+
+    keyDown(): void {}
+
+    keyUp(): void {}
+
+    pointerDown(): void {}
+
+    pointerMove(): void {}
+
+    pointerUp(): void {}
+
+    pointerLeave(): void {}
+
+    notifyReady(): void {
+      this.onReady?.();
     }
 
     requestFixedSteps(): void {}
+
+    releaseInput(): void {}
+
+    destroy(): void {}
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
-    destroy: (): void => {},
-  }),
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: { onReady?: () => void }) => {
+    const ready = Promise.resolve();
+    queueMicrotask(() => config.onReady?.());
+    return {
+      width: 480,
+      height: 720,
+      time: { now: 0 },
+      ready,
+      pause: (): void => {},
+      resume: (): void => {},
+      destroy: (): void => {},
+    };
+  },
 }));
 
 interface Opening {

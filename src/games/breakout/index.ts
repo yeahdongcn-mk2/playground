@@ -20,7 +20,8 @@ export const breakoutGame: GameModule = {
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);
-    // The Phaser scene, rules engine and CSS only load when this game opens.
+    // The Canvas 2D runtime, scene, rules engine and CSS only load when this
+    // game opens.
     const { mountBreakout } = await import('./view');
     throwIfAborted(signal);
     return mountBreakout(root, services, signal, start);
