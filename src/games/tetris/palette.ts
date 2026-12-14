@@ -1,9 +1,10 @@
 import type { TetrominoType } from './engine';
 
 /**
- * One palette shared by the Phaser board and the DOM next-piece preview, so a
- * piece keeps the same identity in both places. Numeric values feed Phaser's
- * graphics API; the CSS strings style the small preview grid.
+ * One palette shared by the Canvas 2D board and the DOM next-piece preview, so
+ * a piece keeps the same identity in both places. Numeric values feed the
+ * runtime's CSS colour conversion; the CSS strings style the small preview
+ * grid.
  */
 export interface TetrominoColors {
   readonly core: number;

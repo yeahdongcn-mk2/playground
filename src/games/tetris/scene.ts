@@ -1,5 +1,10 @@
-import Phaser from 'phaser';
 import { directionFromCode, isEditableTarget } from '../../core/input';
+import {
+  cssColor,
+  type Canvas2DPoint,
+  type Canvas2DRuntime,
+  type Canvas2DSize,
+} from '../../engine/canvas2d';
 import type { Cell, StepResult, TetrisEngine, TetrisSnapshot } from './engine';
 import { TETROMINO_COLORS } from './palette';
 
@@ -30,8 +35,22 @@ interface BoardMetrics {
   readonly offsetY: number;
 }
 
+interface ShakeOffset {
+  readonly x: number;
+  readonly y: number;
+}
+
 const SOFT_DROP_MS = 45;
 const MAX_FRAME_DELTA = 250;
+const SHAKE_MS = 180;
+const SHAKE_INTENSITY = 0.006;
+const CLEARED_FLASH_MS = 180;
+/** Phaser camera flash used by a line clear (34, 211, 238). */
+const CLEAR_FLASH_MS = 140;
+const CLEAR_FLASH_COLOR = 0x22d3ee;
+/** Phaser camera flash used by a hard drop clear (192, 132, 252). */
+const HARD_DROP_FLASH_MS = 120;
+const HARD_DROP_FLASH_COLOR = 0xc084fc;
 const COLORS = {
   canvas: 0x04070e,
   frame: 0x0b1526,
@@ -43,48 +62,68 @@ const COLORS = {
 } as const;
 
 /**
- * Phaser presentation layer for Tetris. The rules stay in TetrisEngine; this
- * scene draws a snapshot and translates shared keyboard input into engine
- * actions owned by the DOM shell.
+ * Canvas 2D presentation layer for Tetris. The rules stay in TetrisEngine;
+ * this scene draws a snapshot through the shared Canvas 2D runtime and
+ * translates shared keyboard input into engine actions owned by the DOM shell.
+ *
+ * The scene is engine-agnostic and does not import Phaser. The view creates the
+ * runtime, forwards its update / resize / keyboard / pointer / ready callbacks
+ * and hands the scene the drawing surface through `attach`.
  */
-export class TetrisScene extends Phaser.Scene {
+export class TetrisScene {
   private readonly engine: TetrisEngine;
   private readonly callbacks: TetrisSceneCallbacks;
   private readonly reduceMotion: boolean;
   /**
-   * Phaser may dispatch the same native keyboard event again in a later frame
-   * when another key arrives. Track native events so a single press never
-   * rotates or restarts twice.
+   * Keep native events tracked so a single press never rotates or restarts
+   * twice if the runtime or a test dispatches the same event object again.
    */
   private readonly handledKeyEvents = new WeakSet<KeyboardEvent>();
 
-  private layer!: Phaser.GameObjects.Graphics;
+  private runtime: Canvas2DRuntime | null = null;
+  private size: Canvas2DSize = { width: 0, height: 0 };
   private gravityClock = 0;
   private softDropClock = 0;
   private softDropHeld = false;
   private readyFired = false;
+  private disposed = false;
+  private now = 0;
   private clearedFlashUntil = 0;
+  private flashUntil = 0;
+  private flashStartedAt = 0;
+  private flashDuration = 0;
+  private flashColor: number = COLORS.highlight;
+  private shakeUntil = 0;
 
   constructor(engine: TetrisEngine, callbacks: TetrisSceneCallbacks, reduceMotion = false) {
-    super('tetris');
     this.engine = engine;
     this.callbacks = callbacks;
     this.reduceMotion = reduceMotion;
   }
 
-  create(): void {
-    this.layer = this.add.graphics();
-    this.draw(this.engine.state, 0);
-    this.bindKeyboard();
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
-    // game.destroy(true) bypasses SHUTDOWN and only emits DESTROY in Phaser 4.
-    this.events.once(Phaser.Scenes.Events.DESTROY, this.handleShutdown, this);
-
-    if (!this.readyFired) {
-      this.readyFired = true;
-      this.callbacks.onReady?.();
+  /** Attach the drawing surface and listen for window blur while mounted. */
+  attach(runtime: Canvas2DRuntime): void {
+    if (this.disposed) {
+      return;
     }
+    this.runtime = runtime;
+    if (this.size.width === 0 || this.size.height === 0) {
+      this.size = {
+        width: Math.max(1, runtime.width),
+        height: Math.max(1, runtime.height),
+      };
+    }
+    window.addEventListener('blur', this.handleWindowBlur);
+    this.draw(this.engine.state, this.now);
+  }
+
+  /** Called by the view after the runtime painted its first real frame. */
+  notifyReady(): void {
+    if (this.readyFired || this.disposed) {
+      return;
+    }
+    this.readyFired = true;
+    this.callbacks.onReady?.();
   }
 
   /** Reset transient presentation state at the start of a new round. */
@@ -97,13 +136,17 @@ export class TetrisScene extends Phaser.Scene {
 
   /** A short, motion-safe flash for satisfying line clears and hard drops. */
   flashClear(): void {
-    if (this.reduceMotion) {
+    if (this.reduceMotion || this.disposed) {
       return;
     }
-    this.cameras.main.flash(120, 192, 132, 252);
+    this.startFlash(HARD_DROP_FLASH_MS, HARD_DROP_FLASH_COLOR, this.now);
   }
 
   update(time: number, delta: number): void {
+    if (this.disposed) {
+      return;
+    }
+    this.now = time;
     const frameDelta = Math.min(delta, MAX_FRAME_DELTA);
 
     if (this.engine.currentStatus === 'running') {
@@ -153,29 +196,21 @@ export class TetrisScene extends Phaser.Scene {
     this.draw(this.engine.state, time);
   }
 
-  private readonly handleResize = (): void => {
-    this.draw(this.engine.state, this.time.now);
-  };
-
-  private readonly handleShutdown = (): void => {
-    this.softDropHeld = false;
-    this.input?.keyboard?.off('keydown', this.handleKeyDown);
-    this.input?.keyboard?.off('keyup', this.handleKeyUp);
-    window.removeEventListener('blur', this.handleWindowBlur);
-    this.scale?.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-  };
-
-  private bindKeyboard(): void {
-    const keyboard = this.input.keyboard;
-    if (!keyboard) {
+  resize(size: Canvas2DSize): void {
+    if (this.disposed) {
       return;
     }
-    keyboard.on('keydown', this.handleKeyDown);
-    keyboard.on('keyup', this.handleKeyUp);
-    window.addEventListener('blur', this.handleWindowBlur);
+    this.size = {
+      width: Math.max(1, size.width),
+      height: Math.max(1, size.height),
+    };
+    this.draw(this.engine.state, this.now);
   }
 
-  private readonly handleKeyDown = (event: KeyboardEvent): void => {
+  keyDown(event: KeyboardEvent): void {
+    if (this.disposed) {
+      return;
+    }
     if (this.handledKeyEvents.has(event)) {
       return;
     }
@@ -245,34 +280,83 @@ export class TetrisScene extends Phaser.Scene {
       default:
         break;
     }
-  };
+  }
 
-  private readonly handleKeyUp = (event: KeyboardEvent): void => {
+  keyUp(event: KeyboardEvent): void {
+    if (this.disposed) {
+      return;
+    }
     if (directionFromCode(event.code) === 'down') {
       this.softDropHeld = false;
       this.softDropClock = 0;
     }
-  };
+  }
+
+  // Tetris uses the DOM touch buttons for pointer input; the runtime
+  // callbacks still forward here so the scene keeps the shared contract.
+  pointerDown(_point: Canvas2DPoint): void {
+    // Pointer input is intentionally handled by the DOM controls.
+  }
+
+  pointerMove(_point: Canvas2DPoint, _event: PointerEvent): void {
+    // Pointer input is intentionally handled by the DOM controls.
+  }
+
+  pointerUp(_point: Canvas2DPoint): void {
+    // Pointer input is intentionally handled by the DOM controls.
+  }
+
+  pointerLeave(_point: Canvas2DPoint): void {
+    // Pointer input is intentionally handled by the DOM controls.
+  }
+
+  destroy(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.softDropHeld = false;
+    this.softDropClock = 0;
+    window.removeEventListener('blur', this.handleWindowBlur);
+    this.runtime = null;
+  }
 
   private readonly handleWindowBlur = (): void => {
     this.softDropHeld = false;
     this.softDropClock = 0;
   };
 
+  private startFlash(duration: number, color: number, time: number): void {
+    this.flashStartedAt = time;
+    this.flashDuration = duration;
+    this.flashUntil = time + duration;
+    this.flashColor = color;
+  }
+
   private handleFeedback(result: StepResult, time: number): void {
     if (result === 'cleared') {
-      this.clearedFlashUntil = time + 180;
+      this.clearedFlashUntil = time + CLEARED_FLASH_MS;
       if (!this.reduceMotion) {
-        this.cameras.main.flash(140, 34, 211, 238);
+        this.startFlash(CLEAR_FLASH_MS, CLEAR_FLASH_COLOR, time);
       }
     } else if (result === 'gameover' && !this.reduceMotion) {
-      this.cameras.main.shake(180, 0.006);
+      this.shakeUntil = time + SHAKE_MS;
     }
   }
 
+  private shakeOffset(time: number): ShakeOffset {
+    if (this.reduceMotion || time >= this.shakeUntil) {
+      return { x: 0, y: 0 };
+    }
+    return {
+      x: (Math.random() * 2 - 1) * SHAKE_INTENSITY * this.size.width,
+      y: (Math.random() * 2 - 1) * SHAKE_INTENSITY * this.size.height,
+    };
+  }
+
   private metrics(state: TetrisSnapshot): BoardMetrics {
-    const width = this.scale.width;
-    const height = this.scale.height;
+    const width = this.size.width;
+    const height = this.size.height;
     const padding = Math.max(8, Math.round(Math.min(width, height) * 0.035));
     const cell = Math.max(
       1,
@@ -295,46 +379,58 @@ export class TetrisScene extends Phaser.Scene {
   }
 
   private draw(state: TetrisSnapshot, time: number): void {
-    if (!this.layer) {
+    const runtime = this.runtime;
+    if (!runtime) {
       return;
     }
-    const layer = this.layer;
-    const view = this.metrics(state);
-    layer.clear();
+    const base = this.metrics(state);
+    const shake = this.shakeOffset(time);
+    const view: BoardMetrics = {
+      ...base,
+      offsetX: base.offsetX + shake.x,
+      offsetY: base.offsetY + shake.y,
+    };
 
-    layer.fillStyle(COLORS.canvas, 1);
-    layer.fillRect(0, 0, view.width, view.height);
+    runtime.clear(cssColor(COLORS.canvas));
 
     const frameInset = Math.max(4, Math.round(view.cell * 0.32));
-    layer.fillStyle(COLORS.frame, 1);
-    layer.fillRoundedRect(
-      view.offsetX - frameInset,
-      view.offsetY - frameInset,
-      view.boardWidth + frameInset * 2,
-      view.boardHeight + frameInset * 2,
-      Math.min(18, view.cell * 0.7),
+    const frameRadius = Math.min(18, view.cell * 0.7);
+    const frameRect = {
+      x: view.offsetX - frameInset,
+      y: view.offsetY - frameInset,
+      width: view.boardWidth + frameInset * 2,
+      height: view.boardHeight + frameInset * 2,
+    };
+    runtime.drawRoundedRect(frameRect, frameRadius, { fill: cssColor(COLORS.frame) });
+    runtime.drawRect(
+      {
+        x: view.offsetX,
+        y: view.offsetY,
+        width: view.boardWidth,
+        height: view.boardHeight,
+      },
+      { fill: cssColor(COLORS.board) },
     );
-    layer.fillStyle(COLORS.board, 1);
-    layer.fillRect(view.offsetX, view.offsetY, view.boardWidth, view.boardHeight);
 
-    layer.lineStyle(1, COLORS.grid, 0.7);
     for (let column = 1; column < state.width; column += 1) {
       const x = view.offsetX + column * view.cell;
-      layer.lineBetween(x, view.offsetY, x, view.offsetY + view.boardHeight);
+      runtime.drawLine(x, view.offsetY, x, view.offsetY + view.boardHeight, {
+        stroke: cssColor(COLORS.grid, 0.7),
+        lineWidth: 1,
+      });
     }
     for (let row = 1; row < state.height; row += 1) {
       const y = view.offsetY + row * view.cell;
-      layer.lineBetween(view.offsetX, y, view.offsetX + view.boardWidth, y);
+      runtime.drawLine(view.offsetX, y, view.offsetX + view.boardWidth, y, {
+        stroke: cssColor(COLORS.grid, 0.7),
+        lineWidth: 1,
+      });
     }
 
-    layer.lineStyle(1, COLORS.border, 0.9);
-    layer.strokeRoundedRect(
-      view.offsetX - frameInset,
-      view.offsetY - frameInset,
-      view.boardWidth + frameInset * 2,
-      view.boardHeight + frameInset * 2,
-      Math.min(18, view.cell * 0.7),
-    );
+    runtime.drawRoundedRect(frameRect, frameRadius, {
+      stroke: cssColor(COLORS.border, 0.9),
+      lineWidth: 1,
+    });
 
     for (let row = 0; row < state.height; row += 1) {
       const boardRow = state.board[row];
@@ -346,7 +442,7 @@ export class TetrisScene extends Phaser.Scene {
         if (!type) {
           continue;
         }
-        this.drawBlock(layer, view, column, row, TETROMINO_COLORS[type].core, 0.94);
+        this.drawBlock(runtime, view, column, row, TETROMINO_COLORS[type].core, 0.94);
       }
     }
 
@@ -354,26 +450,54 @@ export class TetrisScene extends Phaser.Scene {
     if (active) {
       const ghost = this.ghostCells(state);
       for (const cell of ghost) {
-        this.drawGhost(layer, view, cell, TETROMINO_COLORS[active.type].core);
+        this.drawGhost(runtime, view, cell, TETROMINO_COLORS[active.type].core);
       }
       for (const cell of active.cells) {
-        this.drawBlock(layer, view, cell.x, cell.y, TETROMINO_COLORS[active.type].core, 1);
+        this.drawBlock(runtime, view, cell.x, cell.y, TETROMINO_COLORS[active.type].core, 1);
       }
     }
 
     if (time < this.clearedFlashUntil) {
-      layer.fillStyle(COLORS.highlight, 0.08);
-      layer.fillRect(view.offsetX, view.offsetY, view.boardWidth, view.boardHeight);
+      runtime.drawRect(
+        {
+          x: view.offsetX,
+          y: view.offsetY,
+          width: view.boardWidth,
+          height: view.boardHeight,
+        },
+        { fill: cssColor(COLORS.highlight, 0.08) },
+      );
     }
 
     if (state.status === 'gameover') {
-      layer.lineStyle(2, COLORS.gameOver, 0.55);
-      layer.strokeRect(view.offsetX, view.offsetY, view.boardWidth, view.boardHeight);
+      runtime.drawRect(
+        {
+          x: view.offsetX,
+          y: view.offsetY,
+          width: view.boardWidth,
+          height: view.boardHeight,
+        },
+        { stroke: cssColor(COLORS.gameOver, 0.55), lineWidth: 2 },
+      );
+    }
+
+    if (!this.reduceMotion && time < this.flashUntil && time >= this.flashStartedAt) {
+      const elapsed = time - this.flashStartedAt;
+      const alpha =
+        this.flashDuration > 0
+          ? Math.min(1, Math.max(0, 1 - elapsed / this.flashDuration))
+          : 0;
+      if (alpha > 0) {
+        runtime.drawRect(
+          { x: 0, y: 0, width: view.width, height: view.height },
+          { fill: cssColor(this.flashColor, alpha) },
+        );
+      }
     }
   }
 
   private drawBlock(
-    layer: Phaser.GameObjects.Graphics,
+    runtime: Canvas2DRuntime,
     view: BoardMetrics,
     column: number,
     row: number,
@@ -385,14 +509,17 @@ export class TetrisScene extends Phaser.Scene {
     const y = view.offsetY + row * view.cell + inset;
     const size = Math.max(1, view.cell - inset * 2);
     const radius = Math.min(6, size * 0.22);
-    layer.fillStyle(color, alpha);
-    layer.fillRoundedRect(x, y, size, size, radius);
-    layer.lineStyle(1, COLORS.highlight, 0.16);
-    layer.strokeRoundedRect(x, y, size, size, radius);
+    runtime.drawRoundedRect({ x, y, width: size, height: size }, radius, {
+      fill: cssColor(color, alpha),
+    });
+    runtime.drawRoundedRect({ x, y, width: size, height: size }, radius, {
+      stroke: cssColor(COLORS.highlight, 0.16),
+      lineWidth: 1,
+    });
   }
 
   private drawGhost(
-    layer: Phaser.GameObjects.Graphics,
+    runtime: Canvas2DRuntime,
     view: BoardMetrics,
     cell: Cell,
     color: number,
@@ -402,10 +529,13 @@ export class TetrisScene extends Phaser.Scene {
     const y = view.offsetY + cell.y * view.cell + inset;
     const size = Math.max(1, view.cell - inset * 2);
     const radius = Math.min(5, size * 0.2);
-    layer.fillStyle(color, 0.07);
-    layer.fillRoundedRect(x, y, size, size, radius);
-    layer.lineStyle(1.5, color, 0.4);
-    layer.strokeRoundedRect(x, y, size, size, radius);
+    runtime.drawRoundedRect({ x, y, width: size, height: size }, radius, {
+      fill: cssColor(color, 0.07),
+    });
+    runtime.drawRoundedRect({ x, y, width: size, height: size }, radius, {
+      stroke: cssColor(color, 0.4),
+      lineWidth: 1.5,
+    });
   }
 
   private ghostCells(state: TetrisSnapshot): Cell[] {

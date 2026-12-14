@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
@@ -22,9 +22,10 @@ import { toReportSummary } from '../report-summary';
 import { mountTetris } from './tetris-view';
 
 /**
- * The scene owns Phaser drawing and keyboard input, which jsdom cannot run.
- * This stand-in records the callbacks the view passes in, so a test can fire a
- * gravity tick (`onStep`) exactly like the real scene would.
+ * The real scene draws through Canvas 2D and reads keyboard events, which
+ * jsdom cannot render. This stand-in records the callbacks and lifecycle calls
+ * the view makes, so a test can fire a gravity tick (`onStep`) exactly like
+ * the real scene would and still assert the runtime wiring.
  */
 const sceneState = vi.hoisted(() => ({
   callbacks: null as null | {
@@ -33,30 +34,103 @@ const sceneState = vi.hoisted(() => ({
     onReady?: () => void;
   },
   engine: null as null | unknown,
+  scene: null as null | {
+    attach: Mock;
+    update: Mock;
+    resize: Mock;
+    keyDown: Mock;
+    keyUp: Mock;
+    pointerDown: Mock;
+    pointerMove: Mock;
+    pointerUp: Mock;
+    pointerLeave: Mock;
+    notifyReady: Mock;
+    resetRunState: Mock;
+    flashClear: Mock;
+    destroy: Mock;
+  },
+  config: null as null | {
+    parent: HTMLElement;
+    maxDelta?: number;
+    ariaLabel?: string;
+    onUpdate?: (time: number, delta: number) => void;
+    onResize?: (size: { width: number; height: number }) => void;
+    onKeyDown?: (event: KeyboardEvent) => void;
+    onKeyUp?: (event: KeyboardEvent) => void;
+    onPointerDown?: (point: { x: number; y: number }, event: PointerEvent) => void;
+    onPointerMove?: (point: { x: number; y: number }, event: PointerEvent) => void;
+    onPointerUp?: (point: { x: number; y: number }, event: PointerEvent) => void;
+    onPointerLeave?: (point: { x: number; y: number }, event: PointerEvent) => void;
+    onReady?: () => void;
+  },
+  runtime: null as null | {
+    canvas: HTMLCanvasElement;
+    pause: Mock;
+    resume: Mock;
+    destroy: Mock;
+  },
+  autoReady: true,
 }));
 
 vi.mock('./scene', () => ({
   TetrisScene: class {
+    attach = vi.fn();
+    update = vi.fn();
+    resize = vi.fn();
+    keyDown = vi.fn();
+    keyUp = vi.fn();
+    pointerDown = vi.fn();
+    pointerMove = vi.fn();
+    pointerUp = vi.fn();
+    pointerLeave = vi.fn();
+    notifyReady = vi.fn(() => {
+      sceneState.callbacks?.onReady?.();
+    });
+    resetRunState = vi.fn();
+    flashClear = vi.fn();
+    destroy = vi.fn();
+
     constructor(
       engine: unknown,
       callbacks: NonNullable<typeof sceneState.callbacks>,
     ) {
       sceneState.engine = engine;
       sceneState.callbacks = callbacks;
-      queueMicrotask(() => callbacks.onReady?.());
+      sceneState.scene = this as unknown as NonNullable<typeof sceneState.scene>;
     }
-
-    resetRunState(): void {}
-
-    flashClear(): void {}
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: { loop: { sleep: () => {}, wake: () => {} } },
-    destroy: () => {},
-  }),
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: NonNullable<typeof sceneState.config>) => {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('data-testid', 'game-canvas');
+    config.parent.appendChild(canvas);
+    const runtime = {
+      canvas,
+      width: 320,
+      height: 640,
+      time: { now: 0 },
+      ready: Promise.resolve(),
+      pause: vi.fn(),
+      resume: vi.fn(),
+      destroy: vi.fn(() => {
+        canvas.remove();
+      }),
+    };
+    sceneState.config = config;
+    sceneState.runtime = runtime;
+    // The real runtime sizes and reports once synchronously in its constructor.
+    config.onResize?.({ width: runtime.width, height: runtime.height });
+    if (sceneState.autoReady) {
+      // Like the real runtime: ready fires after the first painted frame, in a
+      // later microtask so the view has attached the scene and awaited it.
+      queueMicrotask(() => {
+        config.onReady?.();
+      });
+    }
+    return runtime;
+  },
 }));
 
 /** The real shared action is exercised; only the PNG raster step is replaced. */
@@ -131,6 +205,25 @@ async function mountView(
 /** Read the report history the view wrote, through a fresh instance. */
 function history(view: MountedView): ReportHistoryEntry[] {
   return createReportHistory(new StorageService(view.store)).list();
+}
+
+function setHidden(hidden: boolean): void {
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+function listenerCount(
+  add: { mock: { calls: unknown[][] } },
+  remove: { mock: { calls: unknown[][] } },
+  type: string,
+): number {
+  return (
+    add.mock.calls.filter((call) => call[0] === type).length -
+    remove.mock.calls.filter((call) => call[0] === type).length
+  );
 }
 
 /** A fixed date whose daily rotation is tetris. */
@@ -259,6 +352,10 @@ afterEach(() => {
   mounted = null;
   sceneState.callbacks = null;
   sceneState.engine = null;
+  sceneState.scene = null;
+  sceneState.config = null;
+  sceneState.runtime = null;
+  sceneState.autoReady = true;
   if (originalCreateObjectURL) {
     Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
   }
@@ -268,6 +365,14 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   document.body.replaceChildren();
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => false,
+  });
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => 'visible',
+  });
 });
 
 describe('tetris report save action', () => {
@@ -865,5 +970,214 @@ describe('tetris daily check-in', () => {
     const secondEngine = sceneState.engine as TetrisEngine;
     expect(secondEngine.state.active).toEqual(firstActive);
     expect(secondEngine.state.next).toBe(firstNext);
+  });
+});
+
+describe('tetris canvas 2d runtime wiring', () => {
+  it('forwards runtime update, resize, input and ready callbacks to the scene', async () => {
+    const view = await mountView(READY_HASH);
+    const scene = sceneState.scene!;
+    const config = sceneState.config!;
+    const runtime = sceneState.runtime!;
+
+    expect(scene.attach).toHaveBeenCalledWith(runtime);
+    expect(scene.attach).toHaveBeenCalledTimes(1);
+    expect(config.parent).toBe(
+      view.root.querySelector('[data-testid="tetris-board"]'),
+    );
+    expect(config.maxDelta).toBe(250);
+    expect(config.ariaLabel).toBe('俄罗斯方块棋盘');
+    expect(view.root.querySelector('canvas')).toBe(runtime.canvas);
+    expect(scene.notifyReady).toHaveBeenCalledTimes(1);
+
+    scene.update.mockClear();
+    scene.resize.mockClear();
+    scene.keyDown.mockClear();
+    scene.keyUp.mockClear();
+    scene.pointerDown.mockClear();
+    scene.pointerMove.mockClear();
+    scene.pointerUp.mockClear();
+    scene.pointerLeave.mockClear();
+
+    const keyDown = new KeyboardEvent('keydown', { code: 'ArrowLeft', key: 'ArrowLeft' });
+    const keyUp = new KeyboardEvent('keyup', { code: 'ArrowLeft', key: 'ArrowLeft' });
+    const pointer = new PointerEvent('pointerdown');
+    const point = { x: 12, y: 34 };
+
+    config.onUpdate?.(120, 16);
+    expect(scene.update).toHaveBeenCalledWith(120, 16);
+
+    config.onResize?.({ width: 300, height: 600 });
+    expect(scene.resize).toHaveBeenCalledWith({ width: 300, height: 600 });
+
+    config.onKeyDown?.(keyDown);
+    expect(scene.keyDown).toHaveBeenCalledWith(keyDown);
+
+    config.onKeyUp?.(keyUp);
+    expect(scene.keyUp).toHaveBeenCalledWith(keyUp);
+
+    config.onPointerDown?.(point, pointer);
+    expect(scene.pointerDown).toHaveBeenCalledWith(point);
+
+    config.onPointerMove?.(point, pointer);
+    expect(scene.pointerMove).toHaveBeenCalledWith(point, pointer);
+
+    config.onPointerUp?.(point, pointer);
+    expect(scene.pointerUp).toHaveBeenCalledWith(point);
+
+    config.onPointerLeave?.(point, pointer);
+    expect(scene.pointerLeave).toHaveBeenCalledWith(point);
+  });
+
+  it('waits for the scene ready handshake and cleans up when it times out', async () => {
+    const originalSetTimeout = window.setTimeout.bind(window);
+    let readyTimeout: (() => void) | null = null;
+    vi.spyOn(window, 'setTimeout').mockImplementation(((
+      handler: TimerHandler,
+      delay?: number,
+      ...args: unknown[]
+    ) => {
+      if (delay === 12_000 && typeof handler === 'function') {
+        readyTimeout = handler as () => void;
+        return 1;
+      }
+      return originalSetTimeout(handler, delay, ...args);
+    }) as typeof window.setTimeout);
+
+    sceneState.autoReady = false;
+    window.location.hash = READY_HASH;
+    const root = document.createElement('div');
+    document.body.append(root);
+    const promise = mountTetris(
+      root,
+      createServices(new MemoryStore()),
+      new AbortController().signal,
+    );
+
+    await vi.waitFor(() => expect(sceneState.config).not.toBeNull());
+    const fireReadyTimeout = readyTimeout as (() => void) | null;
+    expect(fireReadyTimeout).not.toBeNull();
+    fireReadyTimeout?.();
+
+    await expect(promise).rejects.toThrow('did not become ready in time');
+    expect(sceneState.scene?.destroy).toHaveBeenCalledTimes(1);
+    expect(sceneState.runtime?.destroy).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('canvas')).toBeNull();
+    root.remove();
+  });
+
+  it('rejects a mount aborted while waiting for ready and destroys both pieces', async () => {
+    sceneState.autoReady = false;
+    const controller = new AbortController();
+    window.location.hash = READY_HASH;
+    const root = document.createElement('div');
+    document.body.append(root);
+    const promise = mountTetris(root, createServices(new MemoryStore()), controller.signal);
+
+    await vi.waitFor(() => expect(sceneState.config).not.toBeNull());
+    controller.abort();
+
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(sceneState.scene?.destroy).toHaveBeenCalledTimes(1);
+    expect(sceneState.runtime?.destroy).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('canvas')).toBeNull();
+    root.remove();
+  });
+
+  it('pauses the engine and runtime while hidden and resumes when visible', async () => {
+    const view = await mountView(READY_HASH);
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="overlay"] [data-action="primary"]')!
+      .click();
+    expect(game.dataset.status).toBe('running');
+
+    const runtime = sceneState.runtime!;
+    runtime.pause.mockClear();
+    runtime.resume.mockClear();
+
+    setHidden(true);
+    expect(game.dataset.status).toBe('paused');
+    expect(announcerOf(view.root).textContent).toBe('');
+    expect(runtime.pause).toHaveBeenCalledTimes(1);
+
+    setHidden(false);
+    expect(runtime.resume).toHaveBeenCalledTimes(1);
+    // Visibility pause leaves the engine paused until the player resumes.
+    expect(game.dataset.status).toBe('paused');
+    expect(announcerOf(view.root).textContent).toBe('游戏已暂停');
+  });
+
+  it('keeps a non-running game unchanged across visibility changes', async () => {
+    const view = await mountView(READY_HASH);
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    const runtime = sceneState.runtime!;
+    runtime.pause.mockClear();
+    runtime.resume.mockClear();
+
+    setHidden(true);
+    expect(game.dataset.status).toBe('ready');
+    expect(runtime.pause).toHaveBeenCalledTimes(1);
+
+    setHidden(false);
+    expect(runtime.resume).toHaveBeenCalledTimes(1);
+    expect(game.dataset.status).toBe('ready');
+    expect(announcerOf(view.root).textContent).toBe('');
+  });
+
+  it('pauses a running game when the window loses focus', async () => {
+    const view = await mountView(READY_HASH);
+    const game = view.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="overlay"] [data-action="primary"]')!
+      .click();
+    expect(game.dataset.status).toBe('running');
+
+    window.dispatchEvent(new Event('blur'));
+
+    expect(game.dataset.status).toBe('paused');
+    expect(view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden).toBe(false);
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+  });
+
+  it('removes listeners, clears timers and destroys the scene and runtime once', async () => {
+    const windowAdd = vi.spyOn(window, 'addEventListener');
+    const windowRemove = vi.spyOn(window, 'removeEventListener');
+    const documentAdd = vi.spyOn(document, 'addEventListener');
+    const documentRemove = vi.spyOn(document, 'removeEventListener');
+    const blurBaseline = listenerCount(windowAdd, windowRemove, 'blur');
+    const visibilityBaseline = listenerCount(
+      documentAdd,
+      documentRemove,
+      'visibilitychange',
+    );
+
+    const view = await mountView(READY_HASH);
+    const clearSpy = vi.spyOn(window, 'clearTimeout');
+
+    expect(listenerCount(windowAdd, windowRemove, 'blur') - blurBaseline).toBe(1);
+    expect(
+      listenerCount(documentAdd, documentRemove, 'visibilitychange') - visibilityBaseline,
+    ).toBe(1);
+    expect(view.root.querySelector('canvas')).not.toBeNull();
+
+    view.handle.destroy();
+
+    expect(listenerCount(windowAdd, windowRemove, 'blur')).toBe(blurBaseline);
+    expect(listenerCount(documentAdd, documentRemove, 'visibilitychange')).toBe(
+      visibilityBaseline,
+    );
+    expect(clearSpy).toHaveBeenCalled();
+    expect(sceneState.scene?.destroy).toHaveBeenCalledTimes(1);
+    expect(sceneState.runtime?.destroy).toHaveBeenCalledTimes(1);
+    expect(view.root.querySelector('canvas')).toBeNull();
+    expect(
+      (window as unknown as { __playground?: unknown }).__playground,
+    ).toBeUndefined();
+
+    // A second destroy must not double-clean or touch already-removed resources.
+    view.handle.destroy();
+    expect(sceneState.scene?.destroy).toHaveBeenCalledTimes(1);
+    expect(sceneState.runtime?.destroy).toHaveBeenCalledTimes(1);
   });
 });

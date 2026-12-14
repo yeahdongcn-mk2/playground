@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../core/audio';
+import type { Canvas2DConfig } from '../../engine/canvas2d';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { TetrisEngine } from './engine';
@@ -22,30 +23,67 @@ const harness = vi.hoisted(() => ({
 
 vi.mock('./scene', () => ({
   TetrisScene: class {
+    private readonly onReady: (() => void) | undefined;
+
     constructor(
       engine: TetrisEngine,
       callbacks: { onReady?: () => void },
     ) {
       harness.engines.push(engine);
-      callbacks.onReady?.();
+      this.onReady = callbacks.onReady;
+    }
+
+    attach(): void {}
+
+    update(): void {}
+
+    resize(): void {}
+
+    keyDown(): void {}
+
+    keyUp(): void {}
+
+    pointerDown(): void {}
+
+    pointerMove(): void {}
+
+    pointerUp(): void {}
+
+    pointerLeave(): void {}
+
+    notifyReady(): void {
+      this.onReady?.();
     }
 
     resetRunState(): void {}
 
     flashClear(): void {}
+
+    destroy(): void {}
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: {
-      loop: {
-        wake(): void {},
-        sleep(): void {},
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: Canvas2DConfig) => {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('data-testid', 'game-canvas');
+    config.parent.appendChild(canvas);
+    const runtime = {
+      canvas,
+      width: 320,
+      height: 640,
+      time: { now: 0 },
+      ready: Promise.resolve(),
+      pause(): void {},
+      resume(): void {},
+      destroy(): void {
+        canvas.remove();
       },
-    },
-    destroy(): void {},
-  }),
+    };
+    config.onResize?.({ width: runtime.width, height: runtime.height });
+    queueMicrotask(() => config.onReady?.());
+    return runtime;
+  },
 }));
 
 /**
