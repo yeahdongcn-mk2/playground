@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -568,6 +568,25 @@ describe('snake Canvas 2D migration source guard', () => {
     readFileSync(join(root, file), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/[^\n]*/g, '');
+  const readComments = (file: string): string =>
+    [
+      ...readFileSync(join(root, file), 'utf8').matchAll(
+        /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+      ),
+    ]
+      .map((match) => match[0])
+      .join('\n');
+
+  it('removes migration-era Phaser wording from every snake source comment', () => {
+    const files = readdirSync(root).filter(
+      (file) => file.endsWith('.ts') && !file.endsWith('.test.ts'),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const comments = readComments(file);
+      expect(comments, file).not.toMatch(/phaser/i);
+    }
+  });
 
   it('removes Phaser and the old adapter from the snake sources', () => {
     for (const file of ['index.ts', 'scene.ts', 'snake-view.ts']) {
