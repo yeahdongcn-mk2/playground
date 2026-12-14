@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Reusable web game shell with lazily loaded 2D games: Snake, Tetris, 2048, Breakout (Phaser), Minesweeper and Zhen Sha (DOM), plus a blank canvas example.",
+  "description": "Reusable web game shell with lazily loaded 2D games: Snake, Tetris, 2048, Breakout (Canvas 2D), Minesweeper and Zhen Sha (DOM), plus a blank canvas example.",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },

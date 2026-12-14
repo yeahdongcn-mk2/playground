@@ -78,11 +78,14 @@ describe('current game copy', () => {
     }
     // The Canvas 2D / DOM split must stay attached to the right games, so the
     // copy cannot quietly flatten two DOM games into the engine group. The
-    // package metadata's engine label is out of this task's file scope.
+    // package metadata pins the Canvas 2D label and rejects the retired Phaser
+    // wording.
     expect(canvas2dPackageNames).toHaveLength(4);
     for (const name of canvas2dPackageNames) {
       expect(description).toContain(name);
     }
+    expect(description).toContain(`${canvas2dPackageNames.join(', ')} (Canvas 2D)`);
+    expect(description).not.toMatch(/Phaser/i);
     expect(description).toContain(`${domPackageNames.join(' and ')} (DOM)`);
     expect(description).toContain('blank canvas example');
   });
