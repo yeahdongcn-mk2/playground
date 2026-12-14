@@ -18,7 +18,8 @@
  * `alpha` is opaque — matching the runtime's no-op-over-throw drawing style.
  */
 export function cssColor(rgb: number, alpha = 1): string {
-  const value = Number.isFinite(rgb) ? Math.floor(rgb) & 0xffffff : 0;
+  // Masking also maps NaN and ±Infinity to 0, matching the non-finite fallback.
+  const value = Math.floor(rgb) & 0xffffff;
   const clamped = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 1;
   if (clamped >= 1) {
     return `#${value.toString(16).padStart(6, '0')}`;

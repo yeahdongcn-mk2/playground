@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioService } from '../../src/core/audio';
 import type { GameHandle, GameServices } from '../../src/core/game';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
+import type { Canvas2DConfig, Canvas2DRuntime } from '../../src/engine/canvas2d';
 import { createReportHistory, type ReportHistoryEntry } from '../../src/share/report-history';
 import type { BreakoutEngine, BreakoutStatus } from '../../src/games/breakout/engine';
 import type { SnakeEngine } from '../../src/games/snake/engine';
@@ -66,28 +67,24 @@ vi.mock('../../src/engine/phaser2d', () => ({
 }));
 
 /** The callbacks a migrated view hands to `createCanvas2D`. */
-interface FakeCanvas2DConfig {
-  onReady?: () => void;
-  onUpdate?: (time: number, delta: number) => void;
-  onResize?: (size: { width: number; height: number }) => void;
-  onKeyDown?: (event: KeyboardEvent) => void;
-  onKeyUp?: (event: KeyboardEvent) => void;
-  onPointerDown?: (point: { x: number; y: number }, event: PointerEvent) => void;
-  onPointerMove?: (point: { x: number; y: number }, event: PointerEvent) => void;
-  onPointerUp?: (point: { x: number; y: number }, event: PointerEvent) => void;
-  onPointerLeave?: (point: { x: number; y: number }, event: PointerEvent) => void;
-}
+type FakeCanvas2DConfig = Pick<
+  Canvas2DConfig,
+  | 'onReady'
+  | 'onUpdate'
+  | 'onResize'
+  | 'onKeyDown'
+  | 'onKeyUp'
+  | 'onPointerDown'
+  | 'onPointerMove'
+  | 'onPointerUp'
+  | 'onPointerLeave'
+>;
 
 /** The subset of `Canvas2DRuntime` the shared game views call. */
-interface FakeCanvas2DRuntime {
-  readonly width: number;
-  readonly height: number;
-  readonly time: { readonly now: number };
-  readonly ready: Promise<void>;
-  pause(): void;
-  resume(): void;
-  destroy(): void;
-}
+type FakeCanvas2DRuntime = Pick<
+  Canvas2DRuntime,
+  'width' | 'height' | 'time' | 'ready' | 'pause' | 'resume' | 'destroy'
+>;
 
 /**
  * Canvas 2D seam beside the existing Phaser one.
@@ -96,8 +93,9 @@ interface FakeCanvas2DRuntime {
  * these four shared tests keep both runtime mocks: games still on Phaser use
  * `createPhaser2DGame`, migrated games use `createCanvas2D`. The fake records
  * every config callback (a future per-game assertion can drive update / input)
- * and settles `onReady` in a microtask, the same way the real runtime does
- * after its first painted frame.
+ * and resolves `ready` in the same microtask as `onReady`, the way the real
+ * runtime does after its first painted frame. Destroying before that microtask
+ * leaves `ready` pending.
  */
 const canvasHarness = vi.hoisted(() => ({
   configs: [] as FakeCanvas2DConfig[],
@@ -106,20 +104,34 @@ const canvasHarness = vi.hoisted(() => ({
 
 vi.mock('../../src/engine/canvas2d', () => ({
   createCanvas2D: (config: FakeCanvas2DConfig) => {
+    let resolveReady: (() => void) | null = null;
+    const ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
     const runtime: FakeCanvas2DRuntime = {
       width: 640,
       height: 480,
       time: { now: 0 },
-      ready: Promise.resolve(),
+      ready,
       pause: (): void => {},
       resume: (): void => {},
-      destroy: (): void => {},
+      destroy: (): void => {
+        resolveReady = null;
+      },
     };
     canvasHarness.configs.push(config);
     canvasHarness.runtimes.push(runtime);
-    // `ready` means "the first frame painted pixels", so settle it off the
-    // synchronous mount path like the real runtime's first-frame callback.
-    queueMicrotask(() => config.onReady?.());
+    // `ready` means "the first frame painted pixels": resolve it in the same
+    // microtask as onReady, and leave it pending if destroyed first.
+    queueMicrotask(() => {
+      const resolve = resolveReady;
+      if (resolve === null) {
+        return;
+      }
+      resolveReady = null;
+      resolve();
+      config.onReady?.();
+    });
     return runtime;
   },
 }));
@@ -192,8 +204,6 @@ vi.mock('../../src/games/snake/scene', () => ({
 }));
 
 vi.mock('../../src/games/tetris/scene', () => ({
-  // Re-exported by the migrated scene and read by the view for its frame clamp.
-  MAX_FRAME_DELTA: 250,
   TetrisScene: class {
     constructor(engine: unknown, callbacks: unknown) {
       harness.tetrisEngine = engine;
