@@ -6,10 +6,12 @@
 - **A「本次大厅」改版**：Before 是改动前的 `origin/main` `59376313`（旧大厅），
   After 是 `#1140` / `#1141` / `#1142` / `#1134` 全部合入的 `14b7a094`
   （新大厅）。两棵产品树不同，画面有真实差异。
-- **B「本次收口合并」**：Before 是 `14b7a094`，After 是接着合入 t1/t2 文档与
-  生成计数的 `bbcd28b5`。两者产品树逐文件相同（同一个
-  `computeProductTreeDigest` sha256 与 147 个文件），因此两张 PNG 预期逐字节
-  一致；B 证明本次收口只改文档与生成计数，没有改 UI。
+- **B「本次收口合并」**：Before 是 `14b7a094`，After 是接着合入 t1/t2 文档、
+  两份文档守卫单测（`tests/unit/framework-lobby-docs.test.ts`、
+  `tests/unit/readme-lobby-docs.test.ts`）与生成计数的 `bbcd28b5`。两者产品树
+  逐文件相同（同一个 `computeProductTreeDigest` sha256 与 147 个文件），因此
+  两张 PNG 预期逐字节一致；B 证明本次收口（文档、文档守卫测试与生成计数，
+  均不属于产品树）没有改 UI。
 
 3 张 PNG 全部来自固定 Playwright 容器内真实 Chromium headless 的应用捕获，
 **不是 mockup**；没有裁切、拼接、复制或手绘。`14b7a094` 只真实捕获一次：
@@ -98,7 +100,7 @@ After（`14b7a094`，`at-docs-merge-1440x1000.png`）：
 - 镇煞 featured 卡（`game-card-zhen-sha → #/games/zhen-sha`）、六张网格卡
   （snake / tetris / 2048 / breakout / minesweeper / blank）与本机幽灵区块都在。
 
-两张 PNG 字节不同，`compare -metric AE` 复核的像素差非零，证明 A 是真实
+两张 PNG 字节不同，`compare -metric AE` 复核的像素差为 748332，证明 A 是真实
 视觉改版，不是同一张图改名。
 
 ## B：收口合并没有改 UI
@@ -112,9 +114,9 @@ After（`14b7a094`，`at-docs-merge-1440x1000.png`）：
 启动预览、分别用真实 Chromium 截图，然后在发布前逐字节比较 buffer；不同就
 失败，不会写出「看起来一致」的假证据。
 
-因此 B 证明本次收口（t1/t2 文档与生成计数）没有改 UI；新大厅的
-视觉变化由 A 承担。两组对比共用同一容器、路由、1440×1000 视口、DPR 1、主题、
-时钟与首屏滚动状态。
+因此 B 证明本次收口（t1/t2 文档、文档守卫测试与生成计数，均不属于产品树）
+没有改 UI；新大厅的视觉变化由 A 承担。两组对比共用同一容器、路由、1440×1000
+视口、DPR 1、主题、时钟与首屏滚动状态。
 
 ## 采集上下文
 
@@ -190,7 +192,10 @@ passthrough 参数的 `--print-capture-targets` 声明预检；预检发现上�
 `package.json` 时，会用宿主侧 `git archive` 自动展开对应固定提交，然后照常
 启动容器。因此预检可用时只需 `npm run deps:worktree` 加上面这条命令，就能从
 干净工作树直接重采；纯 `--print-capture-targets` 声明查询不带
-`--after-commit`，不会材料化这三棵树。
+`--after-commit`，不会材料化这三棵树。若省略 `--after-commit`，脚本会回退到
+已提交 `capture-report.json` 的 `afterCommit`（仍由 `assertPinnedAfterCommit`
+钉在 `bbcd28b5`），但宿主预检不会展开缺失的固定树；因此从干净工作树重采时
+仍应显式传入该参数。
 
 重复运行会重写 `capture-report.json` 与 3 张 PNG；固定容器内的截图逐字节
 可复现。若 `at-docs-merge` 与 `after-docs-merge` 不再逐字节一致，脚本会失败
