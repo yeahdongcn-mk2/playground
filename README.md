@@ -448,6 +448,7 @@ src/
     input.ts               方向键映射、方向状态、归一化与边界钳制
     dom.ts                 DOM 查询、文本更新与 HTML 转义
   engine/
+    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，待 2D 游戏迁移）
     phaser2d.ts            共享 2D 适配层：RESIZE 缩放、容器监听、销毁
   games/
     registry.ts            游戏注册表（只含元数据与懒加载入口）
