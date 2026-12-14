@@ -39,6 +39,7 @@ const EVIDENCE_DIRS = [
 ] as const;
 
 const BASELINE_COMMIT = '7f7b5f48261f056ba88a036d28245869d42e75e0';
+const MIGRATED_COMMIT = '646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0';
 const VIEWPORTS = ['1440x1000', '320x640'] as const;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
@@ -140,6 +141,7 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
       const dynamicImports = [
         ...source.matchAll(/(?<!typeof )import\(\s*['"]([^'"]+)['"]\s*\)/g),
       ].map((match) => match[1]);
+      expect(dynamicImports, `${game}/${VIEW_FILES[game]}`).toHaveLength(2);
       expect(
         new Set(dynamicImports),
         `${game}/${VIEW_FILES[game]}`,
@@ -153,6 +155,12 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
       );
       expect(staticValueImports, `${game}/${VIEW_FILES[game]}`).not.toContain(
         './scene',
+      );
+      expect(source, `${game}/${VIEW_FILES[game]}`).not.toMatch(
+        /^\s*import\s+['"](?:\.\.\/\.\.\/engine\/canvas2d|\.\/scene)['"]/m,
+      );
+      expect(source, `${game}/${VIEW_FILES[game]}`).not.toMatch(
+        /^\s*export\s+(?!type\b)[^;\n]*from\s+['"](?:\.\.\/\.\.\/engine\/canvas2d|\.\/scene)['"]/m,
       );
     }
   });
@@ -173,8 +181,9 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
     ];
     for (const file of guarded) {
       const source = stripComments(readFileSync(join(ROOT, file), 'utf8'));
-      expect(source, file).not.toMatch(/\b(?:describe|it|test)\.skip\b/);
-      expect(source, file).not.toMatch(/\b(?:it|test)\.skipIf\b/);
+      expect(source, file).not.toMatch(
+        /\b(?:describe|it|test)\.(?:skip|skipIf|todo|only)\b/,
+      );
     }
   });
 
@@ -230,19 +239,35 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
         readFileSync(join(ROOT, dir, 'capture-report.json'), 'utf8'),
       ) as EvidenceReport;
       const script = readFileSync(join(ROOT, dir, 'capture.mjs'), 'utf8');
+      const readme = readFileSync(join(ROOT, dir, 'README.md'), 'utf8');
 
       expect(report.beforeCommit?.commit, `${dir} before commit`).toBe(BASELINE_COMMIT);
       expect(report.beforeCommit?.sha256, `${dir} before tree`).toMatch(/^[0-9a-f]{64}$/);
-      expect(report.afterCommit?.commit, `${dir} after commit`).toMatch(/^[0-9a-f]{40}$/);
+      expect(report.afterCommit?.commit, `${dir} after commit`).toBe(MIGRATED_COMMIT);
       expect(report.afterCommit?.sha256, `${dir} after tree`).toMatch(/^[0-9a-f]{64}$/);
-      expect(report.afterCommit?.commit, `${dir} after commit differs from before`).not.toBe(
-        BASELINE_COMMIT,
-      );
       expect(script, `${dir} script pins the before commit`).toContain(
         report.beforeCommit?.commit ?? '',
       );
       expect(script, `${dir} script pins the after commit`).toContain(
         report.afterCommit?.commit ?? '',
+      );
+      expect(script, `${dir} script pins the before tree digest`).toContain(
+        report.beforeCommit?.sha256 ?? '',
+      );
+      expect(script, `${dir} script pins the after tree digest`).toContain(
+        report.afterCommit?.sha256 ?? '',
+      );
+      expect(readme, `${dir} README pins both commits and tree digests`).toContain(
+        report.beforeCommit?.commit ?? '',
+      );
+      expect(readme, `${dir} README pins both commits and tree digests`).toContain(
+        report.afterCommit?.commit ?? '',
+      );
+      expect(readme, `${dir} README pins both tree digests`).toContain(
+        report.beforeCommit?.sha256 ?? '',
+      );
+      expect(readme, `${dir} README pins both tree digests`).toContain(
+        report.afterCommit?.sha256 ?? '',
       );
       expect(report.scenario?.state, `${dir} scenario state`).toBe('READY');
       expect(report.scenario?.theme, `${dir} scenario theme`).toBe('dark');
@@ -262,6 +287,12 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
           const path = join(ROOT, expectedFile);
           expect(existsSync(path), label).toBe(true);
           expect(capture?.sha256, label).toMatch(/^[0-9a-f]{64}$/);
+          expect(readme, `${dir} README records ${expectedFile}`).toContain(
+            expectedFile.split('/').pop() ?? '',
+          );
+          expect(readme, `${dir} README records the sha256 for ${expectedFile}`).toContain(
+            capture?.sha256 ?? '',
+          );
           expect(capture?.status, label).toBe('待开始');
           expect(capture?.overlayVisible, label).toBe(true);
           expect(capture?.overflow ?? 99, label).toBeLessThanOrEqual(1);

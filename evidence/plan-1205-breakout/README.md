@@ -30,7 +30,9 @@ tree imports `phaser` in `scene.ts` and `phaser2d` / `createPhaser2DGame` in
 - Viewports: `1440x1000` and `320x640`, DPR 1, viewport screenshots at
   `scrollY = 0` (top of page)
 - Fixed capture container: Playwright `v1.64.1-noble` on `linux/amd64`,
-  Chromium `156.0.8078.80`, recorded in `capture-report.json`
+  Chromium `156.0.8078.80` (version observed from the pinned container image);
+  `capture-report.json` records the image tag/digest, source, target, DPR and
+  platform
 - `renderer=canvas` is required by the Before Phaser build so its canvas
   exposes a readable 2D context; the After Canvas 2D build ignores the unknown
   query parameter, so both phases use the same URL.
@@ -56,8 +58,10 @@ localized to the court canvas, 0.22% of pixels at 1440x1000 and 5.06% at
 320x640, maximum channel difference 37 / 45. These are the expected antialiasing
 and one-pixel backing-store rounding differences between the Phaser renderer and
 the Canvas 2D runtime; DOM layout, court geometry, palette fills and the rest of
-the page are unchanged. The exact per-color pixel counts and shares are in
-`capture-report.json`.
+the page are unchanged. Reproduce the comparison with Pillow and numpy by
+loading the committed Before/After PNG pair as RGB, counting pixels with any
+differing channel, and taking the maximum channel delta. The exact per-color
+pixel counts and shares are in `capture-report.json`.
 
 ## Reproduce
 

@@ -63,7 +63,7 @@ function environmentSection(): string {
   return section(FRAMEWORK, '## 13. ');
 }
 
-/** Section 14 (性能与已知限制), which records the Phaser chunk measurement. */
+/** Section 14 (性能与已知限制), which records the missing Phaser chunk state. */
 function performanceSection(): string {
   return section(FRAMEWORK, '## 14. ');
 }
@@ -247,6 +247,13 @@ describe('framework check:budget documentation', () => {
     expect(readmeZhenSha?.[1], 'README 应记录 Zhen Sha view 的 gzip 实测值').toBeDefined();
     expect(zhenSha?.[2]).toBe(readmeZhenSha?.[1]);
 
+    const readmeZhenShaFile = /Zhen Sha view JS: (\S+\.js) [\d.]+ KB gzip/.exec(verification);
+    expect(readmeZhenShaFile?.[1], 'README 应记录 Zhen Sha view 的文件名').toBeDefined();
+    const frameworkZhenShaFile = /当前文件名 `(zhen-sha-view-\S+\.js)`/.exec(line);
+    expect(frameworkZhenShaFile?.[1], '第 14 节应记录 Zhen Sha view 的文件名').toBe(
+      readmeZhenShaFile?.[1],
+    );
+
     const readmeEntry = /Entry JS: [\d.]+ KB \(([\d.]+) KB gzip\)/.exec(verification);
     expect(readmeEntry?.[1], 'README 应记录入口的 gzip 实测值').toBeDefined();
     expect(entry?.[1]).toBe(readmeEntry?.[1]);
@@ -262,7 +269,10 @@ describe('framework check:budget documentation', () => {
       'Phaser chunk',
       'docs/framework.md 第 14 节',
     );
-    expect(line, '第 14 节应说明旧 Phaser 适配层已无游戏引用').toContain('#1207');
+    expect(line, '第 14 节应说明旧 Phaser 适配层已无游戏引用').toContain(
+      '旧 Phaser 适配层已无游戏引用',
+    );
+    expect(line, '第 14 节应说明旧 Phaser 适配层待 #1207 移除').toContain('#1207');
     expect(line, '第 14 节应说明构建不再产出 Phaser chunk').toContain('missing');
 
     // README pastes the real `npm run check:budget` output; the docs must not

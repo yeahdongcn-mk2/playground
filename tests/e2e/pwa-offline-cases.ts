@@ -19,7 +19,7 @@ import { expect, test } from './fixtures';
  * Every case asserts the same offline contract: `navigator.onLine` is false, a
  * service worker still controls the document, the current cache name read
  * online from `/pwa-build.json` is the only cache, the precache entries (and
- * explicitly `phaser`, `snake` and `zhen-sha` chunks) are present, and neither
+ * explicitly `canvas2d`, `snake` and `zhen-sha` chunks) are present, and neither
  * a `/ws` cache entry nor `caches.match('/ws')` exists. The offline online
  * room case only proves the degradation notice; recovery is out of scope.
  *
@@ -252,7 +252,7 @@ async function expectOfflineCacheContract(page: Page, session: OfflineSession): 
   for (const precached of session.precache) {
     expect(cacheUrls, `the cache must contain precached ${precached}`).toContain(precached);
   }
-  for (const fragment of ['/index.html', 'phaser', 'snake', 'zhen-sha']) {
+  for (const fragment of ['/index.html', 'canvas2d', 'snake', 'zhen-sha']) {
     expect(
       cacheUrls.some((url) => url.includes(fragment)),
       `the cache must include a ${fragment} entry`,
@@ -392,7 +392,7 @@ export function definePwaOfflineCases(): void {
     }
   });
 
-  test('offline Phaser game opens from the cached engine chunk', async ({ page, context }) => {
+  test('offline Canvas 2D game opens from the cached runtime chunk', async ({ page, context }) => {
     test.setTimeout(TEST_TIMEOUT_MS);
     const session = await warmUpControlledApp(page);
     try {

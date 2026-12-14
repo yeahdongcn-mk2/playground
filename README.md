@@ -204,7 +204,7 @@ hero 与游戏大厅之间还有「本机幽灵」区块（`data-testid="hub-gho
 | 「重开」/「再来一局」 | 按当前配置重新开始整局 |
 | 「返回大厅」 | 回到首页 |
 
-扫雷用原生 DOM 网格渲染（`engine: 'dom'`），不加载 Phaser；它同样通过 hash 路由后的 query `?debug=1`（例如 `/#/games/minesweeper?debug=1`）安装调试接缝：只读状态、用 `rows` / `cols` / `mineCount` / `safeFirst` 指定棋盘（缺省为 9 × 9 / 10 雷 / 首点安全，非法值回退初级）、用 `mines=row,col;...` 固定雷盘（分号分隔单元格，数量必须等于 `mineCount`）、`seed` 固定随机数（缺省、空串、非数字或非有限值回退为 1，只有显式 `seed=0` 才是 0），以及 e2e 专用的 `destroy()` 销毁入口。正常入口不显示调试 UI，也不暴露调试 API。
+扫雷用原生 DOM 网格渲染（`engine: 'dom'`），不加载任何 2D 引擎；它同样通过 hash 路由后的 query `?debug=1`（例如 `/#/games/minesweeper?debug=1`）安装调试接缝：只读状态、用 `rows` / `cols` / `mineCount` / `safeFirst` 指定棋盘（缺省为 9 × 9 / 10 雷 / 首点安全，非法值回退初级）、用 `mines=row,col;...` 固定雷盘（分号分隔单元格，数量必须等于 `mineCount`）、`seed` 固定随机数（缺省、空串、非数字或非有限值回退为 1，只有显式 `seed=0` 才是 0），以及 e2e 专用的 `destroy()` 销毁入口。正常入口不显示调试 UI，也不暴露调试 API。
 
 难度选择在侧栏「难度」卡片：三档预设按钮以 `aria-pressed` 表示当前档，自定义表单接受 5–30 行、5–30 列与正整数雷数。预设和合法自定义都走同一条重建路径：停止旧计时器、取消待触发长按、隐藏结束遮罩、重置计时 / HUD，并在焦点原本位于遮罩内时把它移到当前预设或「开始自定义」按钮；非法自定义只更新 `role=alert` 错误区，不重建棋局也不停表。
 
@@ -634,7 +634,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入。
   - `tests/e2e/challenge.mobile.webkit.spec.ts`：挑战闭环手机端——固定 seed 结算发起挑战、复制链接、全新页面重放同一局并完成「你 / 朋友 / 胜」比较，再挑战链接对应刚打完的局；非法与跨游戏 code 回退普通开局并说明原因；主 CTA ≥44px、320×640 无横向滚动、全程零 fetch / XHR / WebSocket、挑战页不安装 `window.__playground`，复用 `tests/e2e/challenge-cases.ts`；桌面入口为 `tests/e2e/challenge.spec.ts`，Chromium 手机入口为 `tests/e2e/challenge.mobile.spec.ts`。
   - `tests/e2e/daily.mobile.webkit.spec.ts`：每日一局手机端——固定 2026-12-08 时钟下大厅「今日一局」进入 `#/daily`、当天 seed 经 `?daily=` 透传、固定胜利只写一次打卡，时钟推进到次日轮换到贪食蛇并形成连续 2 天，重放不覆盖当天首次写入；另断言 320×640 首屏、44px CTA、全程零 fetch / XHR / WebSocket 与损坏存储回退，复用 `tests/e2e/daily-cases.ts`；桌面入口为 `tests/e2e/daily.spec.ts`，Chromium 手机入口为 `tests/e2e/daily.mobile.spec.ts`。
-  - `tests/e2e/pwa-offline.mobile.webkit.spec.ts`：PWA 离线入口——固定时钟下在线预热 `/`、六款游戏与 `#/daily` 并等待 Service Worker 控制，再断网冷启动大厅、每日一局、Phaser / DOM 游戏、六款游戏逐个开局与联机房间离线提示，逐例断言当前构建缓存、预缓存清单完整且不缓存 `/ws`，复用 `tests/e2e/pwa-offline-cases.ts`；桌面入口为 `tests/e2e/pwa-offline.spec.ts`，Chromium 手机入口为 `tests/e2e/pwa-offline.mobile.spec.ts`，三套入口只接线不复制断言。
+  - `tests/e2e/pwa-offline.mobile.webkit.spec.ts`：PWA 离线入口——固定时钟下在线预热 `/`、六款游戏与 `#/daily` 并等待 Service Worker 控制，再断网冷启动大厅、每日一局、Canvas 2D / DOM 游戏、六款游戏逐个开局与联机房间离线提示，逐例断言当前构建缓存、预缓存清单完整且不缓存 `/ws`，复用 `tests/e2e/pwa-offline-cases.ts`；桌面入口为 `tests/e2e/pwa-offline.spec.ts`，Chromium 手机入口为 `tests/e2e/pwa-offline.mobile.spec.ts`，三套入口只接线不复制断言。
   - `tests/e2e/report-card.mobile.webkit.spec.ts`：战报手机端 5 款共享「保存战报」结算（点击下载并校验 1080×1440 PNG）、镇煞唯一「保存战绩符」、5 条合法 / 11 条非法深链，以及 320×640 下保存按钮完整在首屏、深链页无横向滚动且两个 CTA ≥44px，复用 `tests/e2e/report-card-mobile-cases.ts`；桌面深链入口为 `tests/e2e/report-card.spec.ts`，两处共用 `tests/e2e/report-card-page.ts`。
   - `tests/e2e/records.mobile.webkit.spec.ts`：战绩册记录页的 seed、新到旧列表、`#/report/<game>/<code>` 深链、再玩一局回同款游戏、320×640 首屏与「清空战绩」只删本键，复用 `tests/e2e/records-cases.ts` 与 `tests/e2e/records-page.ts`；桌面入口为 `tests/e2e/records.spec.ts`。
   - `tests/e2e/records-record.mobile.webkit.spec.ts`：镇煞固定胜利在 `playground:v1:report.history` 只写入一条记录，结算与重开不走 fetch / XHR，复用 `tests/e2e/records-record-cases.ts` 与 `tests/e2e/records-page.ts`；桌面入口为 `tests/e2e/records-record.spec.ts`。

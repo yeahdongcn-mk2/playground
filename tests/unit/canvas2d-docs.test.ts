@@ -176,7 +176,7 @@ function collectProblems(text: string): string[] {
     .filter((line) => line.includes(PHASER_ADAPTER));
   if (adapterLines.length !== 1) {
     problems.push(
-      `第 6 节「旧 Phaser 适配层待替换」应恰好有一行提到 ${PHASER_ADAPTER}（当前 ${adapterLines.length}）`,
+      `第 6 节「旧 Phaser 适配层已无引用，待 #1207 移除」应恰好有一行提到 ${PHASER_ADAPTER}（当前 ${adapterLines.length}）`,
     );
   }
 

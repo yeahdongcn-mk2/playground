@@ -24,13 +24,13 @@
 | 语言 | TypeScript（strict） | 7.0.2 |
 | 构建 / 开发服务器 | Vite | 8.3.5 |
 | 页面壳 | 原生 DOM + CSS | — |
-| 2D 引擎 | Phaser | 4.2.1 |
+| 2D 渲染 | 自研 Canvas 2D 运行时（按需加载）；旧 Phaser 4 适配层与依赖待 #1207 移除 | — |
 | 3D 引擎 | Three.js（首个 3D 游戏接入） | 0.187.0 |
 | 单元测试 | Vitest | 5.1.0 |
 | 端到端测试 | Playwright（Chromium + WebKit） | 1.64.1 |
 | Lint | oxlint（`src` / `tests` / `scripts` / `server` / `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs`（失败返回非 0） | 1.91.0 / 本地脚本 |
 
-Phaser 与 Three.js **只能**出现在某个游戏的懒加载 chunk 中。共享外壳和 `core/` 保持引擎无关；这样替换引擎或升级大版本时不会波及大厅。扫雷是纯 DOM 游戏（`engine: 'dom'`），视图直接操作 DOM，完全不加载 Phaser。
+自研 Canvas 2D 运行时与 Three.js **只能**出现在某个游戏的懒加载 chunk 中。共享外壳和 `core/` 保持引擎无关；这样替换引擎或升级大版本时不会波及大厅。旧 Phaser 适配层已无游戏引用，依赖与 `meta.engine` 文案待 #1207 移除；扫雷与镇煞是纯 DOM 游戏（`engine: 'dom'`），视图直接操作 DOM，完全不加载任何 2D 引擎。
 
 ## 3. 目录与依赖方向
 
