@@ -140,12 +140,36 @@ vi.mock('../../src/games/2048/scene', () => ({
   Game2048Scene: class {
     private readonly onReady: (() => void) | undefined;
 
-    constructor(options: { onReady?: () => void }) {
+    constructor(options: { onReady?: () => void } = {}) {
       this.onReady = options.onReady;
       queueMicrotask(() => this.onReady?.());
     }
 
+    attach(): void {}
+
+    update(): void {}
+
+    resize(): void {}
+
+    keyDown(): void {}
+
+    keyUp(): void {}
+
+    pointerDown(): void {}
+
+    pointerMove(): void {}
+
+    pointerUp(): void {}
+
+    pointerLeave(): void {}
+
+    notifyReady(): void {
+      this.onReady?.();
+    }
+
     render(): void {}
+
+    destroy(): void {}
   },
 }));
 
@@ -190,7 +214,11 @@ vi.mock('../../src/games/breakout/scene', () => ({
 
 vi.mock('../../src/games/snake/scene', () => ({
   SnakeScene: class {
-    constructor(engine: unknown, callbacks: unknown) {
+    constructor(
+      engine: unknown,
+      callbacks: unknown,
+      _reduceMotion = false,
+    ) {
       harness.snakeEngine = engine;
       harness.snakeCallbacks = callbacks as NonNullable<
         typeof harness.snakeCallbacks
@@ -198,8 +226,33 @@ vi.mock('../../src/games/snake/scene', () => ({
       harness.snakeCallbacks.onReady?.();
     }
 
+    attach(): void {}
+
+    update(): void {}
+
+    resize(): void {}
+
+    keyDown(): void {}
+
+    keyUp(): void {}
+
+    pointerDown(): void {}
+
+    pointerMove(): void {}
+
+    pointerUp(): void {}
+
+    pointerLeave(): void {}
+
+    notifyReady(): void {
+      harness.snakeCallbacks?.onReady?.();
+    }
+
     resetRunState(): void {}
+
     requestFixedTicks(): void {}
+
+    destroy(): void {}
   },
 }));
 
@@ -701,5 +754,69 @@ describe('automatic report history across the six games', () => {
     elementIn<HTMLButtonElement>(root, '[data-testid="overlay-restart"]').click();
     expect(api.getState().status).toBe('playing');
     requireStillOne(store);
+  });
+});
+
+describe('shared Canvas 2D scene mocks', () => {
+  it('exposes the migrated 2048 and snake scene contract with compatible ready hand-off', async () => {
+    const [{ SnakeScene }, { Game2048Scene }] = await Promise.all([
+      import('../../src/games/snake/scene'),
+      import('../../src/games/2048/scene'),
+    ]);
+    const migratedMethods = [
+      'attach',
+      'update',
+      'resize',
+      'keyDown',
+      'keyUp',
+      'pointerDown',
+      'pointerMove',
+      'pointerUp',
+      'pointerLeave',
+      'notifyReady',
+      'destroy',
+    ];
+    for (const target of [SnakeScene.prototype, Game2048Scene.prototype]) {
+      const prototype = target as unknown as Record<string, unknown>;
+      for (const method of migratedMethods) {
+        expect(typeof prototype[method], method).toBe('function');
+      }
+    }
+    const snakePrototype = SnakeScene.prototype as unknown as Record<string, unknown>;
+    expect(typeof snakePrototype.resetRunState).toBe('function');
+    expect(typeof snakePrototype.requestFixedTicks).toBe('function');
+    expect(
+      typeof (Game2048Scene.prototype as unknown as Record<string, unknown>).render,
+    ).toBe('function');
+
+    const SnakeSceneCtor = SnakeScene as unknown as new (
+      engine: unknown,
+      callbacks: { onReady?: () => void },
+      reduceMotion?: boolean,
+    ) => { notifyReady(): void };
+    const snakeReady = vi.fn();
+    new SnakeSceneCtor({}, { onReady: snakeReady });
+    expect(snakeReady).toHaveBeenCalledTimes(1);
+    const snakeNotified = vi.fn();
+    const snakeScene = new SnakeSceneCtor({}, { onReady: snakeNotified });
+    snakeNotified.mockClear();
+    snakeScene.notifyReady();
+    expect(snakeNotified).toHaveBeenCalledTimes(1);
+
+    const Game2048SceneCtor = Game2048Scene as unknown as new (options: {
+      onReady?: () => void;
+    }) => { notifyReady(): void };
+    const game2048Ready = vi.fn();
+    new Game2048SceneCtor({ onReady: game2048Ready });
+    expect(game2048Ready).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(game2048Ready).toHaveBeenCalledTimes(1);
+    const game2048Notified = vi.fn();
+    const game2048Scene = new Game2048SceneCtor({
+      onReady: game2048Notified,
+    });
+    game2048Scene.notifyReady();
+    expect(game2048Notified).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
   });
 });
