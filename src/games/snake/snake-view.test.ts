@@ -48,6 +48,8 @@ const runtimeState = vi.hoisted(() => ({
   resume: null as ReturnType<typeof vi.fn> | null,
   destroy: null as ReturnType<typeof vi.fn> | null,
   waiters: [] as Array<(config: Canvas2DConfig) => void>,
+  createError: null as Error | null,
+  returnMissingRuntime: false,
 }));
 
 vi.mock('./scene', () => ({
@@ -78,6 +80,16 @@ vi.mock('./scene', () => ({
 
 vi.mock('../../engine/canvas2d', () => ({
   createCanvas2D: (config: Canvas2DConfig) => {
+    if (runtimeState.createError) {
+      throw runtimeState.createError;
+    }
+    if (runtimeState.returnMissingRuntime) {
+      runtimeState.config = config;
+      for (const resolve of runtimeState.waiters.splice(0)) {
+        resolve(config);
+      }
+      return undefined;
+    }
     const canvas = document.createElement('canvas');
     canvas.setAttribute('data-testid', 'snake-canvas');
     config.parent.appendChild(canvas);
@@ -200,34 +212,53 @@ function sceneState(): CapturedScene {
   return captured;
 }
 
-async function mount(
-  hash = '#/games/snake?debug=1',
-  start?: GameStart,
-): Promise<MountedView> {
-  window.location.hash = hash;
-  const root = document.createElement('div');
-  document.body.append(root);
+function prepareRuntimeConfig(): Promise<Canvas2DConfig> {
   // A fresh mount must wait for its own runtime config, not the previous
   // test's still-resolved one.
   runtimeState.config = null;
   runtimeState.pause = null;
   runtimeState.resume = null;
   runtimeState.destroy = null;
-  const configPromise = new Promise<Canvas2DConfig>((resolve) => {
+  return new Promise<Canvas2DConfig>((resolve) => {
     runtimeState.waiters.push(resolve);
   });
-  const promise = mountSnake(
+}
+
+async function beginMount(
+  root: HTMLElement,
+  signal: AbortSignal,
+  start?: GameStart,
+  hash = '#/games/snake?debug=1',
+): Promise<{ config: Canvas2DConfig; promise: Promise<GameHandle> }> {
+  window.location.hash = hash;
+  const configPromise = prepareRuntimeConfig();
+  const promise = mountSnake(root, services, signal, start);
+  const config = await new Promise<Canvas2DConfig>((resolve, reject) => {
+    configPromise.then(resolve);
+    promise.then(
+      () => {
+        reject(new Error('the snake view mounted without creating a Canvas 2D runtime'));
+      },
+      (error: unknown) => {
+        reject(error);
+      },
+    );
+  });
+  return { config, promise };
+}
+
+async function mount(
+  hash = '#/games/snake?debug=1',
+  start?: GameStart,
+): Promise<MountedView> {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const { config, promise } = await beginMount(
     root,
-    services,
     new AbortController().signal,
     start,
+    hash,
   );
-  const config = await Promise.race([
-    configPromise,
-    promise.then((): Canvas2DConfig => {
-      throw new Error('the snake view mounted without creating a Canvas 2D runtime');
-    }),
-  ]);
   // Simulate the runtime's first painted frame and its ready handshake.
   config.onUpdate?.(16, 16);
   config.onReady?.();
@@ -235,6 +266,29 @@ async function mount(
   const view = { root, handle, scene: sceneState() };
   mounted = view;
   return view;
+}
+
+interface ListenerTracker {
+  windowCount(type: string): number;
+  documentCount(type: string): number;
+}
+
+function trackListeners(): ListenerTracker {
+  const windowAdd = vi.spyOn(window, 'addEventListener');
+  const windowRemove = vi.spyOn(window, 'removeEventListener');
+  const documentAdd = vi.spyOn(document, 'addEventListener');
+  const documentRemove = vi.spyOn(document, 'removeEventListener');
+  const count = (
+    add: { mock: { calls: ReadonlyArray<readonly unknown[]> } },
+    remove: { mock: { calls: ReadonlyArray<readonly unknown[]> } },
+    type: string,
+  ): number =>
+    add.mock.calls.filter((call) => call[0] === type).length -
+    remove.mock.calls.filter((call) => call[0] === type).length;
+  return {
+    windowCount: (type) => count(windowAdd, windowRemove, type),
+    documentCount: (type) => count(documentAdd, documentRemove, type),
+  };
 }
 
 function button(root: HTMLElement, selector: string): HTMLButtonElement {
@@ -389,6 +443,8 @@ beforeEach(() => {
   runtimeState.resume = null;
   runtimeState.destroy = null;
   runtimeState.waiters.length = 0;
+  runtimeState.createError = null;
+  runtimeState.returnMissingRuntime = false;
   clickedAnchors = [];
   store = new MemoryStore();
   services = createServices();
@@ -1343,6 +1399,115 @@ describe('snake Canvas 2D runtime seam', () => {
     expect(runtimeState.pause?.mock.calls).toHaveLength(pauseCalls);
     expect(runtimeState.resume?.mock.calls).toHaveLength(resumeCalls);
     expect(scene.engine.currentStatus).toBe('running');
+  });
+
+  it('destroys the scene and runtime when ready times out', async () => {
+    const listeners = trackListeners();
+    const keydownBaseline = listeners.windowCount('keydown');
+    const keyupBaseline = listeners.windowCount('keyup');
+    const root = document.createElement('div');
+    document.body.append(root);
+    try {
+      const { promise } = await beginMount(
+        root,
+        new AbortController().signal,
+      );
+      // Flush jsdom's hashchange task so only the view's ready timeout remains.
+      await vi.advanceTimersByTimeAsync(0);
+      const scene = sceneState();
+      expect(root.querySelector('canvas')).not.toBeNull();
+      const rejection = expect(promise).rejects.toThrow(
+        'The Snake 2D runtime did not become ready in time.',
+      );
+      await vi.advanceTimersByTimeAsync(12_000);
+      await rejection;
+      expect(scene.scene.destroy).toHaveBeenCalledTimes(1);
+      expect(runtimeState.destroy).toHaveBeenCalledTimes(1);
+      expect(root.querySelector('canvas')).toBeNull();
+      expect(listeners.windowCount('keydown')).toBe(keydownBaseline);
+      expect(listeners.windowCount('keyup')).toBe(keyupBaseline);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      root.remove();
+    }
+  });
+
+  it('destroys the scene and runtime when the mount aborts after creation', async () => {
+    const listeners = trackListeners();
+    const keydownBaseline = listeners.windowCount('keydown');
+    const keyupBaseline = listeners.windowCount('keyup');
+    const root = document.createElement('div');
+    document.body.append(root);
+    try {
+      const controller = new AbortController();
+      const { promise } = await beginMount(root, controller.signal);
+      // Flush jsdom's hashchange task so only the view's ready timeout remains.
+      await vi.advanceTimersByTimeAsync(0);
+      const scene = sceneState();
+      expect(root.querySelector('canvas')).not.toBeNull();
+      controller.abort();
+      await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+      expect(scene.scene.destroy).toHaveBeenCalledTimes(1);
+      expect(runtimeState.destroy).toHaveBeenCalledTimes(1);
+      expect(root.querySelector('canvas')).toBeNull();
+      expect(listeners.windowCount('keydown')).toBe(keydownBaseline);
+      expect(listeners.windowCount('keyup')).toBe(keyupBaseline);
+      expect(listeners.documentCount('visibilitychange')).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      root.remove();
+    }
+  });
+
+  it('destroys the scene when runtime creation throws', async () => {
+    const listeners = trackListeners();
+    const root = document.createElement('div');
+    document.body.append(root);
+    try {
+      runtimeState.createError = new Error('canvas unavailable');
+      const promise = mountSnake(
+        root,
+        services,
+        new AbortController().signal,
+      );
+      await expect(promise).rejects.toThrow('canvas unavailable');
+      expect(sceneState().scene.destroy).toHaveBeenCalledTimes(1);
+      expect(runtimeState.destroy).toBeNull();
+      expect(root.querySelector('canvas')).toBeNull();
+      expect(listeners.windowCount('keydown')).toBe(0);
+      expect(listeners.windowCount('keyup')).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      root.remove();
+    }
+  });
+
+  it('destroys the scene when the runtime factory returns nothing', async () => {
+    const listeners = trackListeners();
+    const root = document.createElement('div');
+    document.body.append(root);
+    try {
+      runtimeState.returnMissingRuntime = true;
+      const { config, promise } = await beginMount(
+        root,
+        new AbortController().signal,
+      );
+      // Flush jsdom's hashchange task so only the view's ready timeout remains.
+      await vi.advanceTimersByTimeAsync(0);
+      const scene = sceneState();
+      config.onReady?.();
+      await expect(promise).rejects.toThrow(
+        'The Snake 2D runtime failed to initialize.',
+      );
+      expect(scene.scene.destroy).toHaveBeenCalledTimes(1);
+      expect(runtimeState.destroy).toBeNull();
+      expect(root.querySelector('canvas')).toBeNull();
+      expect(listeners.windowCount('keydown')).toBe(0);
+      expect(listeners.windowCount('keyup')).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      root.remove();
+    }
   });
 
   it('wires debug fixed ticks and the completion marker through the scene', async () => {

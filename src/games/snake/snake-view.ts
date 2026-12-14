@@ -741,4 +741,3 @@ function debugFoodFromHash(): Cell | undefined {
   }
   return { x, y };
 }
-
