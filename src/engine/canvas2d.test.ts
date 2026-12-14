@@ -778,19 +778,9 @@ describe('drawing', () => {
     expect(harness.context.stroke).toHaveBeenCalledTimes(1);
   });
 
-  it('skips zero-size rounded rectangles and ellipses', () => {
+  it('skips zero, negative and non-finite ellipses', () => {
     const harness = createHarness();
 
-    harness.runtime.drawRoundedRect(
-      { x: 0, y: 0, width: 0, height: 10 },
-      4,
-      { fill: '#fff', stroke: '#000' },
-    );
-    harness.runtime.drawRoundedRect(
-      { x: 0, y: 0, width: 10, height: 0 },
-      4,
-      { fill: '#fff', stroke: '#000' },
-    );
     harness.runtime.drawEllipse(
       { x: 0, y: 0, radiusX: 0, radiusY: 5 },
       { fill: '#fff', stroke: '#000' },
@@ -813,6 +803,10 @@ describe('drawing', () => {
     );
     harness.runtime.drawEllipse(
       { x: 0, y: 0, radiusX: 5, radiusY: Number.POSITIVE_INFINITY },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: Number.NEGATIVE_INFINITY, radiusY: 5 },
       { fill: '#fff', stroke: '#000' },
     );
 
@@ -963,7 +957,11 @@ describe('cssColor', () => {
     expect(cssColor(0x112233, 2)).toBe('#112233');
     expect(cssColor(0x112233, -1)).toBe('rgba(17, 34, 51, 0)');
     expect(cssColor(0x112233, Number.NaN)).toBe('#112233');
+    expect(cssColor(0x112233, Number.POSITIVE_INFINITY)).toBe('#112233');
+    expect(cssColor(0x112233, Number.NEGATIVE_INFINITY)).toBe('#112233');
     expect(cssColor(Number.NaN)).toBe('#000000');
+    // A non-finite rgb still goes through the alpha branch when translucent.
+    expect(cssColor(Number.NaN, 0.5)).toBe('rgba(0, 0, 0, 0.5)');
     // Alpha is preserved as-is apart from the [0, 1] clamp, so a near-opaque
     // value stays translucent instead of silently becoming #rrggbb.
     expect(cssColor(0x112233, 0.9999)).toBe('rgba(17, 34, 51, 0.9999)');

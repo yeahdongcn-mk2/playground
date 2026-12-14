@@ -83,6 +83,8 @@ const CONTRACT_POINTS: readonly ContractPoint[] = [
       '宽高一半',
       '负宽高沿用 `drawRect` 的相反方向绘制',
       '零尺寸不绘制',
+      '非有限或零半径不绘制',
+      '钳到 `[0, 1]`',
       '缺省时白色填充',
       '只给 `stroke` 时不默认白填充',
       '不透明输出',

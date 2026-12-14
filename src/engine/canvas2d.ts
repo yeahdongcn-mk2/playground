@@ -106,8 +106,9 @@ export interface Canvas2DTextStyle {
  * `alpha` is clamped to `[0, 1]` and kept as is: `1` becomes `#rrggbb`,
  * anything lower stays an `rgba(r, g, b, a)` string instead of being dropped.
  * Non-finite input degrades instead of producing an invalid colour: a
- * non-finite `rgb` becomes black (`#000000`) and a non-finite `alpha` becomes
- * opaque, matching the runtime's no-op-over-throw drawing style.
+ * non-finite `rgb` becomes black (opaque `#000000`, or `rgba(0, 0, 0, a)`
+ * when translucent) and a non-finite `alpha` becomes opaque, matching the
+ * runtime's no-op-over-throw drawing style.
  */
 export function cssColor(rgb: number, alpha = 1): string {
   const value = Number.isFinite(rgb) ? Math.floor(rgb) & 0xffffff : 0;
@@ -498,8 +499,7 @@ export class Canvas2DRuntime {
    * Fill and / or stroke an axis-aligned ellipse. Radii are clamped at zero and
    * non-finite radii are treated as zero, so an empty ellipse is a no-op just
    * like `drawCircle`; the fill / stroke defaults match `drawRect`. Rotation is
-   * intentionally not part of the contract: neither migrated game rotates an
-   * ellipse.
+   * intentionally not part of the contract.
    */
   drawEllipse(ellipse: Canvas2DEllipse, style: Canvas2DShapeStyle = {}): void {
     const radiusX = Number.isFinite(ellipse.radiusX)
