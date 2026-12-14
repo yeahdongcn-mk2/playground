@@ -50,8 +50,8 @@ import {
  * - the ordinary `report.history` still appends exactly one record per
  *   settlement, so the daily write neither suppresses nor duplicates it.
  *
- * The four Phaser games replace only their scene with a recording stand-in
- * (jsdom has no canvas or WebGL renderer); the two DOM games use their existing
+ * The four 2D games replace only their scene with a recording stand-in (jsdom
+ * has no canvas or WebGL renderer); the two DOM games use their existing
  * `?debug=1` observation and fixed-tick seams. No production code is changed.
  */
 
@@ -83,15 +83,13 @@ type FakeCanvas2DRuntime = Pick<
 >;
 
 /**
- * Canvas 2D seam beside the existing Phaser one.
+ * Shared Canvas 2D runtime seam.
  *
- * t2 / t3 migrate Tetris and Breakout only inside their own directories, so
- * these four shared tests keep both runtime mocks: games still on Phaser use
- * `createPhaser2DGame`, migrated games use `createCanvas2D`. The fake records
- * every config callback (a future per-game assertion can drive update / input)
- * and resolves `ready` in the same microtask as `onReady`, the way the real
- * runtime does after its first painted frame. Destroying before that microtask
- * leaves `ready` pending.
+ * The four shared tests route every 2D game through `createCanvas2D`. The fake
+ * records every config callback (a future per-game assertion can drive update /
+ * input) and resolves `ready` in the same microtask as `onReady`, the way the
+ * real runtime does after its first painted frame. Destroying before that
+ * microtask leaves `ready` pending.
  */
 const canvasHarness = vi.hoisted(() => ({
   configs: [] as FakeCanvas2DConfig[],
@@ -149,7 +147,7 @@ vi.mock('../../src/games/tetris/scene', () => ({
     constructor(engine: unknown, callbacks: unknown) {
       sceneHarness.tetris.push({ engine, callbacks });
       this.onReady = (callbacks as TetrisSceneCallbacks).onReady;
-      // The Phaser view still expects its scene to announce the first frame.
+      // The Canvas 2D view still expects its scene to announce the first frame.
       queueMicrotask(() => this.onReady?.());
     }
 
@@ -229,7 +227,7 @@ vi.mock('../../src/games/breakout/scene', () => ({
     constructor(engine: unknown, callbacks: unknown) {
       sceneHarness.breakout.push({ engine, callbacks });
       this.onReady = (callbacks as BreakoutSceneCallbacks).onReady;
-      // The Phaser view still expects its scene to announce the first frame.
+      // The Canvas 2D view still expects its scene to announce the first frame.
       queueMicrotask(() => this.onReady?.());
     }
 
@@ -259,13 +257,6 @@ vi.mock('../../src/games/breakout/scene', () => ({
 
     destroy(): void {}
   },
-}));
-
-vi.mock('../../src/engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
-    destroy: (): void => {},
-  }),
 }));
 
 vi.mock('../../src/engine/canvas2d', () => ({
