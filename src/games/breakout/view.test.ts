@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
@@ -27,12 +28,35 @@ import { mountBreakout } from './view';
 
 /**
  * The view test runs the real Breakout engine, view and shared save action.
- * Phaser and its scene are replaced seams (jsdom has no WebGL renderer), so the
- * mocked scene records the engine and callbacks and becomes ready immediately.
- * The shared PNG renderer stays real: jsdom's canvas is replaced with a fake 2D
+ * The Canvas 2D runtime and the scene are replaced seams (jsdom has no real
+ * canvas), so the mocked runtime records the callbacks the view wires and the
+ * mocked scene records the engine, callbacks and forwarded runtime calls. The
+ * shared PNG renderer stays real: jsdom's canvas is replaced with a fake 2D
  * context and a `toBlob` that encodes a minimal 1080x1440 PNG header, so the
  * test asserts the actual exported bitmap size instead of a mocked constant.
  */
+
+interface FakeCanvas2DConfig {
+  readonly onReady?: () => void;
+  readonly onUpdate?: (time: number, delta: number) => void;
+  readonly onResize?: (size: { readonly width: number; readonly height: number }) => void;
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
+  readonly onKeyUp?: (event: KeyboardEvent) => void;
+  readonly onPointerDown?: (point: { readonly x: number; readonly y: number }, event: PointerEvent) => void;
+  readonly onPointerMove?: (point: { readonly x: number; readonly y: number }, event: PointerEvent) => void;
+  readonly onPointerUp?: (point: { readonly x: number; readonly y: number }, event: PointerEvent) => void;
+  readonly onPointerLeave?: (point: { readonly x: number; readonly y: number }, event: PointerEvent) => void;
+}
+
+interface FakeCanvas2DRuntime {
+  readonly width: number;
+  readonly height: number;
+  readonly time: { readonly now: number };
+  readonly ready: Promise<void>;
+  readonly pause: Mock;
+  readonly resume: Mock;
+  readonly destroy: Mock;
+}
 
 const sceneState = vi.hoisted(() => ({
   engine: null as BreakoutEngine | null,
@@ -40,7 +64,20 @@ const sceneState = vi.hoisted(() => ({
     onStep: (result: BreakoutUpdate) => void;
     onReady?: () => void;
     onFixedSteps?: (steps: number) => void;
+    onPrimaryAction?: () => void;
+    onRestart?: () => void;
   },
+  attached: null as unknown,
+  fixedSteps: [] as number[],
+  releaseInputs: 0,
+  releasePointers: 0,
+  destroys: 0,
+  calls: [] as string[],
+}));
+
+const runtimeState = vi.hoisted(() => ({
+  configs: [] as FakeCanvas2DConfig[],
+  runtimes: [] as FakeCanvas2DRuntime[],
 }));
 
 vi.mock('./scene', () => ({
@@ -51,18 +88,95 @@ vi.mock('./scene', () => ({
     ) {
       sceneState.engine = engine;
       sceneState.callbacks = callbacks;
-      queueMicrotask(() => callbacks.onReady?.());
     }
 
-    requestFixedSteps(): void {}
+    attach(runtime: Canvas2DRuntime): void {
+      sceneState.attached = runtime;
+      sceneState.calls.push('attach');
+    }
+
+    update(time: number, delta: number): void {
+      sceneState.calls.push(`update:${time}:${delta}`);
+    }
+
+    resize(size: { readonly width: number; readonly height: number }): void {
+      sceneState.calls.push(`resize:${size.width}x${size.height}`);
+    }
+
+    keyDown(event: KeyboardEvent): void {
+      sceneState.calls.push(`keydown:${event.code}`);
+    }
+
+    keyUp(event: KeyboardEvent): void {
+      sceneState.calls.push(`keyup:${event.code}`);
+    }
+
+    pointerDown(point: { readonly x: number; readonly y: number }, event: PointerEvent): void {
+      sceneState.calls.push(`pointerdown:${point.x},${point.y}:${event.pointerId}`);
+    }
+
+    pointerMove(point: { readonly x: number; readonly y: number }, event: PointerEvent): void {
+      sceneState.calls.push(`pointermove:${point.x},${point.y}:${event.pointerId}`);
+    }
+
+    pointerUp(point: { readonly x: number; readonly y: number }, event: PointerEvent): void {
+      sceneState.calls.push(`pointerup:${point.x},${point.y}:${event.pointerId}`);
+    }
+
+    pointerLeave(point: { readonly x: number; readonly y: number }, event: PointerEvent): void {
+      sceneState.calls.push(`pointerleave:${point.x},${point.y}:${event.pointerId}`);
+    }
+
+    notifyReady(): void {
+      sceneState.calls.push('notifyReady');
+      sceneState.callbacks?.onReady?.();
+    }
+
+    requestFixedSteps(steps: number): void {
+      sceneState.fixedSteps.push(steps);
+    }
+
+    releaseInput(): void {
+      sceneState.releaseInputs += 1;
+    }
+
+    releasePointer(): void {
+      sceneState.releasePointers += 1;
+    }
+
+    destroy(): void {
+      sceneState.destroys += 1;
+    }
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
-    destroy: (): void => {},
-  }),
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: FakeCanvas2DConfig) => {
+    let resolveReady: (() => void) | null = null;
+    const ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+    const runtime: FakeCanvas2DRuntime = {
+      width: 480,
+      height: 720,
+      time: { now: 0 },
+      ready,
+      pause: vi.fn(),
+      resume: vi.fn(),
+      destroy: vi.fn(() => {
+        resolveReady = null;
+      }),
+    };
+    runtimeState.configs.push(config);
+    runtimeState.runtimes.push(runtime);
+    queueMicrotask(() => {
+      const resolve = resolveReady;
+      resolveReady = null;
+      resolve?.();
+      config.onReady?.();
+    });
+    return runtime;
+  },
 }));
 
 const GAMEOVER_HASH = '#/games/breakout?debug=1&lives=1&ball=240,700,0,600';
@@ -348,6 +462,14 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
   sceneState.engine = null;
   sceneState.callbacks = null;
+  sceneState.attached = null;
+  sceneState.fixedSteps.length = 0;
+  sceneState.releaseInputs = 0;
+  sceneState.releasePointers = 0;
+  sceneState.destroys = 0;
+  sceneState.calls.length = 0;
+  runtimeState.configs.length = 0;
+  runtimeState.runtimes.length = 0;
   clickedAnchors.length = 0;
   renderedTexts.length = 0;
   requestedCanvases.length = 0;
@@ -1037,5 +1159,220 @@ describe('breakout restart seed', () => {
 
     advanceUntil('levelclear');
     expect(decodeSettlementAction(root).seed).toBe(RESTART_SEED);
+  });
+});
+
+describe('breakout Canvas 2D runtime wiring', () => {
+  function lastRuntime(): FakeCanvas2DRuntime {
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected createCanvas2D to be called');
+    }
+    return runtime;
+  }
+
+  function lastConfig(): FakeCanvas2DConfig {
+    const config = runtimeState.configs.at(-1);
+    if (!config) {
+      throw new Error('Expected createCanvas2D to receive a config');
+    }
+    return config;
+  }
+
+  it('wires scene primary action and restart callbacks to the view actions', async () => {
+    const startSeed = 99;
+    const restartSeed = 100;
+    const root = await mount(`#/games/breakout?debug=1&seed=${startSeed}`);
+    expect(gameRoot(root).dataset.status).toBe('ready');
+    expect(debugState().seed).toBe(startSeed);
+
+    sceneState.callbacks?.onPrimaryAction?.();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(requireEngine().currentStatus).toBe('running');
+
+    vi.spyOn(Math, 'random').mockReturnValue(
+      (((Date.now() ^ restartSeed) >>> 0) + 0.5) / 0xffffffff,
+    );
+    sceneState.callbacks?.onRestart?.();
+    expect(debugState().seed).toBe(restartSeed);
+    expect(debugState().score).toBe(0);
+    expect(gameRoot(root).dataset.status).toBe('running');
+  });
+
+  it('releases an active drag pointer only when the round leaves running', async () => {
+    const root = await mount(GAMEOVER_HASH);
+    expect(gameRoot(root).dataset.status).toBe('running');
+    // The mount sync ran while running, so it must not have dropped the drag.
+    expect(sceneState.releasePointers).toBe(0);
+
+    advanceUntil('gameover');
+    expect(gameRoot(root).dataset.status).toBe('gameover');
+    expect(sceneState.releasePointers).toBe(1);
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(sceneState.releasePointers).toBe(1);
+
+    const engine = requireEngine();
+    expect(engine.currentStatus).toBe('running');
+    sceneState.callbacks?.onStep(engine.update(1000 / 120));
+    expect(sceneState.releasePointers).toBe(1);
+  });
+
+  it('forwards every runtime callback to the scene', async () => {
+    const root = await mount('#/games/breakout?debug=1');
+    const config = lastConfig();
+    const runtime = lastRuntime();
+    expect(sceneState.attached).toBe(runtime);
+    expect(sceneState.calls).toContain('attach');
+    expect(sceneState.calls).toContain('notifyReady');
+    expect(gameRoot(root).querySelector('canvas')).toBeNull();
+
+    config.onUpdate?.(123, 16);
+    config.onResize?.({ width: 320, height: 480 });
+    config.onKeyDown?.(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
+    config.onKeyUp?.(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    const down = new PointerEvent('pointerdown', { pointerId: 4 });
+    const move = new PointerEvent('pointermove', { pointerId: 4 });
+    const up = new PointerEvent('pointerup', { pointerId: 4 });
+    const leave = new PointerEvent('pointerleave', { pointerId: 4 });
+    config.onPointerDown?.({ x: 120, y: 200 }, down);
+    config.onPointerMove?.({ x: 130, y: 210 }, move);
+    config.onPointerUp?.({ x: 140, y: 220 }, up);
+    config.onPointerLeave?.({ x: 150, y: 230 }, leave);
+
+    expect(sceneState.calls).toEqual(
+      expect.arrayContaining([
+        'update:123:16',
+        'resize:320x480',
+        'keydown:ArrowLeft',
+        'keyup:ArrowLeft',
+        'pointerdown:120,200:4',
+        'pointermove:130,210:4',
+        'pointerup:140,220:4',
+        'pointerleave:150,230:4',
+      ]),
+    );
+  });
+
+  it('pauses on blur and page hide, resumes on focus and show, and clears held input', async () => {
+    await mount('#/games/breakout?debug=1');
+    const runtime = lastRuntime();
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    try {
+      window.dispatchEvent(new Event('blur'));
+      expect(runtime.pause).toHaveBeenCalledTimes(1);
+      expect(sceneState.releaseInputs).toBe(1);
+
+      window.dispatchEvent(new Event('focus'));
+      expect(runtime.resume).toHaveBeenCalledTimes(1);
+
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.pause).toHaveBeenCalledTimes(2);
+      expect(sceneState.releaseInputs).toBe(2);
+
+      window.dispatchEvent(new Event('blur'));
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      // Still blurred: showing the page must not resume the loop.
+      expect(runtime.resume).toHaveBeenCalledTimes(1);
+
+      window.dispatchEvent(new Event('focus'));
+      expect(runtime.resume).toHaveBeenCalledTimes(2);
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+  });
+
+  it('requests fixed steps, sets the capture marker and never wakes after debug steps', async () => {
+    const root = await mount('#/games/breakout?debug=1&steps=5');
+    const runtime = lastRuntime();
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    try {
+      primaryButton(root).click();
+      expect(sceneState.fixedSteps).toEqual([5]);
+      expect(gameRoot(root).dataset.status).toBe('running');
+
+      sceneState.callbacks?.onFixedSteps?.(5);
+      expect(gameRoot(root).dataset.debugSteps).toBe('5');
+
+      window.dispatchEvent(new Event('blur'));
+      expect(runtime.pause).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('focus'));
+      expect(runtime.resume).not.toHaveBeenCalled();
+
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.resume).not.toHaveBeenCalled();
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+  });
+
+  it('destroys the scene, runtime and listeners and clears the debug seam', async () => {
+    const root = await mount('#/games/breakout?debug=1');
+    const runtime = lastRuntime();
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    try {
+      mounted?.handle.destroy();
+      expect(sceneState.destroys).toBe(1);
+      expect(runtime.destroy).toHaveBeenCalledTimes(1);
+      expect(
+        (window as unknown as { __playground?: unknown }).__playground,
+      ).toBeUndefined();
+
+      const pauses = runtime.pause.mock.calls.length;
+      const resumes = runtime.resume.mock.calls.length;
+      const releases = sceneState.releaseInputs;
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.pause).toHaveBeenCalledTimes(pauses);
+      expect(runtime.resume).toHaveBeenCalledTimes(resumes);
+      expect(sceneState.releaseInputs).toBe(releases);
+
+      mounted?.handle.destroy();
+      expect(sceneState.destroys).toBe(1);
+      expect(runtime.destroy).toHaveBeenCalledTimes(1);
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+    expect(root.querySelector('[data-testid="breakout-game"]')).not.toBeNull();
   });
 });

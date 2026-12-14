@@ -152,13 +152,15 @@ describe('Canvas 2D migration structure for 2048 and snake (#1204)', () => {
     }
   });
 
-  it('narrows the README Phaser adapter claim to tetris and breakout', () => {
-    const lines = README.split('\n').filter((line) => line.includes('Phaser 适配层'));
+  it('marks the README Phaser adapter as unused after all 2D games migrated', () => {
+    const lines = README.split('\n').filter((line) => line.includes('旧 Phaser 适配层'));
     expect(lines.length).toBeGreaterThan(0);
     const adapterLine = lines.find((line) => line.includes('不进入 Phaser chunk'));
-    expect(adapterLine, 'README 已知限制应在同一条里说明 Phaser 适配层范围').toBeDefined();
+    expect(adapterLine, 'README 已知限制应在同一条里说明旧 Phaser 适配层状态').toBeDefined();
     expect(adapterLine).toContain('俄罗斯方块');
     expect(adapterLine).toContain('打砖块');
+    expect(adapterLine).toContain('Canvas 2D');
+    expect(adapterLine).not.toContain('仍共用 Phaser 适配层');
     expect(adapterLine).not.toContain('其余 2D 游戏');
   });
 

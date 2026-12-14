@@ -20,8 +20,8 @@ export const tetrisGame: GameModule = {
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);
-    // Phaser and the scene only load when the player opens this game, so the
-    // hub shell never pays the 2D engine's bundle cost.
+    // The Canvas 2D runtime and the scene only load when the player opens this
+    // game, so the hub shell never pays the 2D runtime's bundle cost.
     const { mountTetris } = await import('./tetris-view');
     throwIfAborted(signal);
     return mountTetris(root, services, signal, start);

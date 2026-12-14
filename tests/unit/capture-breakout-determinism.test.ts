@@ -67,7 +67,7 @@ function stripComments(source: string): string {
  * Guard for the committed playing PNGs. The engine test proves 120 fixed steps
  * with seed 7 reach a deterministic state; these tests runtime-test the
  * extracted fixed-step loop and statically pin the capture script, the scene
- * wiring (final draw, sleep and marker order) and the focus / visibility wake
+ * wiring (final draw, pause and marker order) and the focus / visibility wake
  * guards. A dropped parameter, a hard-coded step boundary, a missing final draw
  * or a removed wake guard cannot silently restore wall-clock captures while the
  * engine test stays green.
@@ -117,14 +117,20 @@ describe('breakout screenshot determinism guard', () => {
     expect(clearAt).toBeGreaterThan(stepsAt);
     expect(advanceAt).toBeGreaterThan(clearAt);
 
-    // The final state is drawn, then the loop sleeps, then the capture marker
-    // fires; deleting the draw would let the screenshot keep a stale frame.
+    // The final state is drawn, then the Canvas 2D runtime is paused, then the
+    // capture marker fires; deleting the draw would let the screenshot keep a
+    // stale frame, and emitting the marker before the pause would let a frame
+    // race past the fixed-step state.
     const drawAt = SCENE.indexOf('this.draw(this.engine.state);', advanceAt);
-    const sleepAt = SCENE.indexOf('this.game.loop.sleep();', advanceAt);
+    const pauseAt = SCENE.indexOf('runtime.pause();', advanceAt);
     const markerAt = SCENE.indexOf('this.callbacks.onFixedSteps?.(steps);', advanceAt);
     expect(drawAt).toBeGreaterThan(advanceAt);
-    expect(sleepAt).toBeGreaterThan(drawAt);
-    expect(markerAt).toBeGreaterThan(sleepAt);
+    expect(pauseAt).toBeGreaterThan(drawAt);
+    expect(markerAt).toBeGreaterThan(pauseAt);
+    // No Phaser game.loop call may remain in the scene or view.
+    expect(SCENE).not.toContain('game.loop');
+    expect(VIEW).not.toContain('game.loop');
+    expect(VIEW).not.toContain('createPhaser2DGame');
   });
 
   it('advances exactly the pinned 120 fixed steps with the engine delta', () => {
@@ -151,10 +157,19 @@ describe('breakout screenshot determinism guard', () => {
     // guard lets a real browser focus / visibility event resume wall-clock
     // frames after the deterministic screenshot state was captured.
     expect(VIEW).toMatch(
-      /if \(!document\.hidden && !debugStepsPaused\) \{\s*runtime\?\.game\.loop\.wake\(\);\s*\}/,
+      /if \(!document\.hidden && !debugStepsPaused\) \{\s*runtime\?\.resume\(\);\s*\}/,
     );
     expect(VIEW).toMatch(
-      /else if \(windowFocused && !debugStepsPaused\) \{\s*activeRuntime\.game\.loop\.wake\(\);\s*\}/,
+      /else if \(windowFocused && !debugStepsPaused\) \{\s*activeRuntime\.resume\(\);\s*\}/,
+    );
+    // Normal-play blur and page hide pause the Canvas 2D runtime (and clear
+    // held input); removing either pause would let the ball keep moving while
+    // the player cannot see or control the court.
+    expect(VIEW).toMatch(
+      /const onWindowBlur = \(\): void => \{[\s\S]*?runtime\?\.pause\(\);/,
+    );
+    expect(VIEW).toMatch(
+      /if \(document\.hidden\) \{\s*releaseGameInput\(\);\s*activeRuntime\.pause\(\);/,
     );
     // The pause flag is raised before the scene is asked to advance.
     expect(VIEW).toMatch(
@@ -163,7 +178,7 @@ describe('breakout screenshot determinism guard', () => {
   });
 
   it('repaints the WebKit READY backdrop without touching the other states', () => {
-    // The READY overlay appears before Phaser paints the court, so a WebKit
+    // The READY overlay appears before the Canvas 2D runtime paints the court, so a WebKit
     // screenshot can keep the empty backdrop. openReady must run the seam only
     // in WebKit mode; deleting the call or the guard restores the blank-court
     // drift while every other assertion above stays green.

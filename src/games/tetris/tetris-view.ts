@@ -1,6 +1,6 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
   createSeededRng,
@@ -572,8 +572,8 @@ export async function mountTetris(
     }
   }
 
-  const [{ createPhaser2DGame }, { TetrisScene: TetrisSceneClass }] = await Promise.all([
-    import('../../engine/phaser2d'),
+  const [{ createCanvas2D }, { TetrisScene: TetrisSceneClass }] = await Promise.all([
+    import('../../engine/canvas2d'),
     import('./scene'),
   ]);
   if (mountSignal.aborted) {
@@ -583,7 +583,7 @@ export async function mountTetris(
   let resolveReady: (() => void) | null = null;
   let readyTimer = 0;
   let ready: Promise<void> | null = null;
-  let runtime: Phaser2DRuntime | null = null;
+  let runtime: Canvas2DRuntime | null = null;
   try {
     // Start the boot timeout only after the chunks have arrived: a slow network
     // must not reject a promise that has no handler yet.
@@ -596,7 +596,7 @@ export async function mountTetris(
     void ready.catch(() => {});
     const readyPromise = ready;
 
-    scene = new TetrisSceneClass(
+    const activeScene = new TetrisSceneClass(
       engine,
       {
         onAction: performAction,
@@ -610,13 +610,25 @@ export async function mountTetris(
       },
       services.reduceMotion,
     );
+    scene = activeScene;
 
-    runtime = createPhaser2DGame({
+    runtime = createCanvas2D({
       parent: boardElement,
-      scene,
       ariaLabel: '俄罗斯方块棋盘',
-      activePointers: 2,
+      // Match the scene's own frame-delta cap so a slow frame still advances
+      // gravity and soft drop the same way it did before the migration.
+      maxDelta: 250,
+      onUpdate: (time, delta) => activeScene.update(time, delta),
+      onResize: (size) => activeScene.resize(size),
+      onKeyDown: (event) => activeScene.keyDown(event),
+      onKeyUp: (event) => activeScene.keyUp(event),
+      onPointerDown: (point) => activeScene.pointerDown(point),
+      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
+      onPointerUp: (point) => activeScene.pointerUp(point),
+      onPointerLeave: (point) => activeScene.pointerLeave(point),
+      onReady: () => activeScene.notifyReady(),
     });
+    activeScene.attach(runtime);
 
     await waitForReady(readyPromise, mountSignal);
     if (mountSignal.aborted) {
@@ -624,13 +636,17 @@ export async function mountTetris(
     }
   } catch (error) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
     runtime?.destroy();
     throw error;
   }
 
+  const activeScene = scene;
   const activeRuntime = runtime;
-  if (!activeRuntime) {
+  if (!activeScene || !activeRuntime) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
+    runtime?.destroy();
     throw new Error('The Tetris 2D runtime failed to initialize.');
   }
 
@@ -665,10 +681,10 @@ export async function mountTetris(
         // The tab is hidden; announce once when it becomes visible again.
         setText(announcer, '');
       }
-      activeRuntime.game.loop.sleep();
+      activeRuntime.pause();
       return;
     }
-    activeRuntime.game.loop.wake();
+    activeRuntime.resume();
     if (pausedByVisibility) {
       pausedByVisibility = false;
       announce('paused');
@@ -712,6 +728,7 @@ export async function mountTetris(
       if (debug.__playground?.gameId === 'tetris') {
         delete debug.__playground;
       }
+      activeScene.destroy();
       activeRuntime.destroy();
     },
   };

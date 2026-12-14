@@ -1,0 +1,200 @@
+{
+  "script": "evidence/plan-1205-tetris/capture.mjs",
+  "issue": 1205,
+  "subtask": "work0",
+  "title": "Tetris scene and view migrated to the Canvas 2D runtime",
+  "beforeCommit": {
+    "commit": "7f7b5f48261f056ba88a036d28245869d42e75e0",
+    "sha256": "1bfe7ca2f43042f3a9c6b31cb5e04ed8b86522ac32126ed781f2ddf5577cd299",
+    "fileCount": 148
+  },
+  "afterCommit": {
+    "commit": "646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0",
+    "sha256": "094a8309cf65fd0df90caec3593e8e91a85105cc001328af16ea65adde5be430",
+    "fileCount": 148
+  },
+  "scenario": {
+    "route": "#/games/tetris",
+    "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../.LL....JJ./.LLSSZZJJ./IIIISSZZOO",
+    "board": "........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../.LL....JJ./.LLSSZZJJ./IIIISSZZOO",
+    "seed": "135",
+    "piece": "T",
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, scrollY 0, stable frames"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1205-tetris/before-tetris-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "b136db58f8fda060880758c337678e7f5ab31651c75aed9a8fe12f103b5c7813",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 387,
+        "y": 193.140625,
+        "width": 348,
+        "height": 698
+      },
+      "canvas": {
+        "width": 348,
+        "height": 698,
+        "total": 242904,
+        "count": null
+      },
+      "shares": {}
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1205-tetris/before-tetris-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "d97f956789f283891fe30e22b5120b79532afaaeb04a19c11eedfabc0a70c2bb",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 52.203125,
+        "y": 236.40625,
+        "width": 215.59375,
+        "height": 433.1875
+      },
+      "canvas": {
+        "width": 215,
+        "height": 433,
+        "total": 93095,
+        "count": null
+      },
+      "shares": {}
+    },
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1205-tetris/after-tetris-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "cbc0f8e1cab13b3d49672acdda979b75d56192772c296411d9867b8a9b9ac0fd",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 387,
+        "y": 193.140625,
+        "width": 348,
+        "height": 698
+      },
+      "canvas": {
+        "width": 348,
+        "height": 698,
+        "total": 242904,
+        "count": {
+          "canvas": 11370,
+          "frame": 17620,
+          "board": 160854,
+          "activeT": 2818
+        }
+      },
+      "shares": {
+        "canvas": 0.046808615749431876,
+        "frame": 0.07253894542699997,
+        "board": 0.662212231992886,
+        "activeT": 0.0116012910450219
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1205-tetris/after-tetris-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "3493873b62c0b4d7bab52790333c064162847d6f3e17811d57d1fbc60017d4dc",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 52.203125,
+        "y": 236.40625,
+        "width": 215.59375,
+        "height": 433.1875
+      },
+      "canvas": {
+        "width": 216,
+        "height": 433,
+        "total": 93528,
+        "count": {
+          "canvas": 5294,
+          "frame": 5962,
+          "board": 59278,
+          "activeT": 928
+        }
+      },
+      "shares": {
+        "canvas": 0.05660337011376272,
+        "frame": 0.063745616286032,
+        "board": 0.6337995038918827,
+        "activeT": 0.00992216234710461
+      }
+    }
+  ]
+}

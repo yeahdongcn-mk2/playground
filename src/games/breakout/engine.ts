@@ -1,7 +1,7 @@
 /**
  * Framework-agnostic Breakout rules.
  *
- * The engine never touches the DOM, Phaser, timers or storage. A renderer owns
+ * The engine never touches the DOM, rendering runtime, timers or storage. A renderer owns
  * drawing, input and the animation loop, then calls `update(deltaMs)` for a
  * fixed-step simulation and reads immutable snapshots. Keeping collisions,
  * scoring, lives and level progression here makes them fast to unit test and

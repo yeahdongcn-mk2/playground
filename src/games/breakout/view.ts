@@ -1,7 +1,6 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import { directionFromCode, isEditableTarget } from '../../core/input';
-import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
   BreakoutEngine,
@@ -26,7 +25,6 @@ import {
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
-import { courtXFromClientX } from './geometry';
 import type { BreakoutScene } from './scene';
 import './breakout.css';
 
@@ -167,14 +165,6 @@ function debugParams(): URLSearchParams {
   return new URLSearchParams(
     queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
   );
-}
-
-/** Force the canvas renderer only when a test asks for it explicitly. */
-function debugRenderer(): 'canvas' | undefined {
-  if (!debugEnabled()) {
-    return undefined;
-  }
-  return debugParams().get('renderer') === 'canvas' ? 'canvas' : undefined;
 }
 
 function readDebugInt(raw: string | null, min: number, max: number): number | undefined {
@@ -399,6 +389,7 @@ export async function mountBreakout(
   let started = engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
   let activeScene: BreakoutScene | null = null;
+  let runtime: Canvas2DRuntime | null = null;
   let debugStepsPaused = false;
   /**
    * The settlement actions for the current settlement (a cleared level or a
@@ -420,7 +411,7 @@ export async function mountBreakout(
     if (state.status !== 'running') {
       // A drag captured during play must not keep steering the paddle behind
       // the life-lost / level-clear / game-over overlay.
-      dragPointerId = null;
+      activeScene?.releasePointer?.();
     }
     gameRoot.dataset.status = state.status;
     setText(scoreElement, String(state.score));
@@ -651,140 +642,32 @@ export async function mountBreakout(
     sync();
   }
 
-  const held = new Set<'left' | 'right'>();
-
-  function updatePaddleDirection(): void {
-    const left = held.has('left');
-    const right = held.has('right');
-    engine.setPaddleDirection(left === right ? 0 : left ? -1 : 1);
-  }
-
-  function releasePaddle(): void {
-    held.clear();
-    engine.setPaddleDirection(0);
-  }
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    if (isEditableTarget(event.target)) {
-      return;
-    }
-
-    const direction = directionFromCode(event.code);
-    if (direction) {
-      if (direction === 'left' || direction === 'right') {
-        event.preventDefault();
-        held.add(direction);
-        updatePaddleDirection();
-      }
-      return;
-    }
-
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    const focusControl = target?.closest('a[href], button, [role="button"], [role="link"]');
-
-    if (event.code === 'Space' || event.code === 'Enter') {
-      // Let a focused link or button keep its native keyboard activation.
-      if (focusControl) {
-        return;
-      }
-      event.preventDefault();
-      if (!event.repeat) {
-        primaryAction();
-      }
-      return;
-    }
-
-    if (event.code === 'KeyR') {
-      event.preventDefault();
-      if (!event.repeat) {
-        restartRun();
-      }
-    }
-  };
-
-  const onKeyUp = (event: KeyboardEvent): void => {
-    const direction = directionFromCode(event.code);
-    if (direction !== 'left' && direction !== 'right') {
-      return;
-    }
-    held.delete(direction);
-    updatePaddleDirection();
-  };
-
-  let dragPointerId: number | null = null;
   let windowFocused = true;
+
+  function releaseGameInput(): void {
+    activeScene?.releaseInput?.();
+  }
 
   const onWindowBlur = (): void => {
     windowFocused = false;
-    releasePaddle();
-    dragPointerId = null;
-    // Phaser only clamps delta when it loses focus; the game loop itself keeps
-    // running, so pause it explicitly or the ball would keep falling while the
-    // player cannot reach the keyboard.
-    runtime?.game.loop.sleep();
+    releaseGameInput();
+    // The Canvas 2D runtime keeps running across window blur, so pause it
+    // explicitly or the ball would keep falling while the player cannot reach
+    // the keyboard.
+    runtime?.pause();
   };
 
   const onWindowFocus = (): void => {
     windowFocused = true;
     if (!document.hidden && !debugStepsPaused) {
-      runtime?.game.loop.wake();
+      runtime?.resume();
     }
   };
 
-  function movePaddleToPointer(event: PointerEvent): void {
-    const rect = boardElement.getBoundingClientRect();
-    if (rect.width <= 0) {
-      return;
-    }
-    engine.movePaddleTo(
-      courtXFromClientX(event.clientX, rect, engine.width, engine.height),
-    );
-  }
-
-  const onPointerDown = (event: PointerEvent): void => {
-    if (!event.isPrimary) {
-      return;
-    }
-    if (event.pointerType === 'mouse' && event.button !== 0) {
-      return;
-    }
-    if (event.target instanceof Element && event.target.closest('button, a')) {
-      return;
-    }
-    // The overlay covers the court while waiting for a serve; its buttons own
-    // that interaction. Once running the court is draggable again.
-    if (!overlay.hidden) {
-      return;
-    }
-    dragPointerId = event.pointerId;
-    movePaddleToPointer(event);
-    try {
-      boardElement.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture is a best-effort enhancement for drags leaving the board.
-    }
-  };
-
-  const onPointerMove = (event: PointerEvent): void => {
-    if (dragPointerId !== event.pointerId || !overlay.hidden) {
-      return;
-    }
-    movePaddleToPointer(event);
-  };
-
-  const endPointer = (event: PointerEvent): void => {
-    if (dragPointerId === event.pointerId) {
-      dragPointerId = null;
-    }
-  };
-
-  let modules: [typeof import('../../engine/phaser2d'), typeof import('./scene')];
+  let modules: [typeof import('../../engine/canvas2d'), typeof import('./scene')];
   try {
     modules = await Promise.all([
-      import('../../engine/phaser2d'),
+      import('../../engine/canvas2d'),
       import('./scene'),
     ]);
   } catch (error) {
@@ -797,11 +680,11 @@ export async function mountBreakout(
     controller.abort();
     throw abortError();
   }
-  const [{ createPhaser2DGame }, { BreakoutScene: BreakoutSceneClass }] = modules;
+  const [{ createCanvas2D }, { BreakoutScene: BreakoutSceneClass }] = modules;
 
   let resolveReady: (() => void) | null = null;
   let readyTimer = 0;
-  let runtime: Phaser2DRuntime | null = null;
+  runtime = null;
   try {
     // Start the boot timeout only after the chunks arrived; a slow network
     // must not reject a promise that has no handler yet.
@@ -819,7 +702,9 @@ export async function mountBreakout(
         onStep: handleStep,
         onReady() {
           window.clearTimeout(readyTimer);
-          resolveReady?.();
+          const resolve = resolveReady;
+          resolveReady = null;
+          resolve?.();
         },
         onFixedSteps(steps) {
           sync();
@@ -827,18 +712,27 @@ export async function mountBreakout(
           // a half-advanced fixed-step sequence.
           gameRoot.dataset.debugSteps = String(steps);
         },
+        onPrimaryAction: primaryAction,
+        onRestart: restartRun,
       },
       services.reduceMotion,
     );
     activeScene = scene;
 
-    runtime = createPhaser2DGame({
+    runtime = createCanvas2D({
       parent: boardElement,
-      scene,
       ariaLabel: '打砖块球场',
-      activePointers: 2,
-      renderer: debugRenderer(),
+      onUpdate: (time, delta) => scene.update(time, delta),
+      onResize: (size) => scene.resize(size),
+      onKeyDown: (event) => scene.keyDown(event),
+      onKeyUp: (event) => scene.keyUp(event),
+      onPointerDown: (point, event) => scene.pointerDown(point, event),
+      onPointerMove: (point, event) => scene.pointerMove(point, event),
+      onPointerUp: (point, event) => scene.pointerUp(point, event),
+      onPointerLeave: (point, event) => scene.pointerLeave(point, event),
+      onReady: () => scene.notifyReady(),
     });
+    scene.attach(runtime);
 
     await waitForReady(ready, mountSignal);
     if (mountSignal.aborted) {
@@ -848,6 +742,7 @@ export async function mountBreakout(
     window.clearTimeout(readyTimer);
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
+    activeScene?.destroy();
     runtime?.destroy();
     throw error;
   }
@@ -856,6 +751,7 @@ export async function mountBreakout(
     window.clearTimeout(readyTimer);
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
+    activeScene?.destroy();
     throw new Error('The Breakout 2D runtime failed to initialize.');
   }
   const activeRuntime = runtime;
@@ -879,23 +775,15 @@ export async function mountBreakout(
     { signal: listenerSignal },
   );
 
-  window.addEventListener('keydown', onKeyDown, { signal: listenerSignal });
-  window.addEventListener('keyup', onKeyUp, { signal: listenerSignal });
   window.addEventListener('blur', onWindowBlur, { signal: listenerSignal });
   window.addEventListener('focus', onWindowFocus, { signal: listenerSignal });
 
-  boardElement.addEventListener('pointerdown', onPointerDown, { signal: listenerSignal });
-  boardElement.addEventListener('pointermove', onPointerMove, { signal: listenerSignal });
-  boardElement.addEventListener('pointerup', endPointer, { signal: listenerSignal });
-  boardElement.addEventListener('pointercancel', endPointer, { signal: listenerSignal });
-  boardElement.addEventListener('lostpointercapture', endPointer, { signal: listenerSignal });
-
   const onVisibilityChange = (): void => {
     if (document.hidden) {
-      releasePaddle();
-      activeRuntime.game.loop.sleep();
+      releaseGameInput();
+      activeRuntime.pause();
     } else if (windowFocused && !debugStepsPaused) {
-      activeRuntime.game.loop.wake();
+      activeRuntime.resume();
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
@@ -906,7 +794,7 @@ export async function mountBreakout(
       return;
     }
     destroyed = true;
-    // window key/pointer listeners use listenerSignal; mountSignal is separate.
+    // window blur/focus and visibility listeners use listenerSignal; mountSignal is separate.
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
     window.clearTimeout(readyTimer);
@@ -916,6 +804,7 @@ export async function mountBreakout(
     if (api?.gameId === 'breakout' && api.destroy === destroy) {
       delete debug.__playground;
     }
+    activeScene?.destroy();
     activeRuntime.destroy();
   };
 

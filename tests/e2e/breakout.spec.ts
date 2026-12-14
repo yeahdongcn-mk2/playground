@@ -319,7 +319,7 @@ test.describe('breakout rendering and teardown', () => {
   test('draws the court, colour-tiered bricks, paddle and ball on the canvas', async ({
     page,
   }) => {
-    await openBreakout(page, { renderer: 'canvas', level: 4 });
+    await openBreakout(page, { level: 4 });
     await expect(page.getByTestId('status')).toHaveText('待开始');
     await expect(page.getByTestId('level')).toHaveText('4');
 
@@ -370,11 +370,12 @@ test.describe('breakout rendering and teardown', () => {
       await expect
         .poll(() => listenerCount(page, 'document', 'visibilitychange'))
         .toBe(baselineVisibility);
-      await expect.poll(() => listenerCount(page, 'board', 'pointerdown')).toBe(0);
-      await expect.poll(() => listenerCount(page, 'board', 'pointermove')).toBe(0);
-      await expect.poll(() => listenerCount(page, 'board', 'pointerup')).toBe(0);
-      await expect.poll(() => listenerCount(page, 'board', 'pointercancel')).toBe(0);
-      await expect.poll(() => listenerCount(page, 'board', 'lostpointercapture')).toBe(0);
+      // The Canvas 2D runtime owns the pointer listeners on its canvas.
+      await expect.poll(() => listenerCount(page, 'canvas', 'pointerdown')).toBe(0);
+      await expect.poll(() => listenerCount(page, 'canvas', 'pointermove')).toBe(0);
+      await expect.poll(() => listenerCount(page, 'canvas', 'pointerup')).toBe(0);
+      await expect.poll(() => listenerCount(page, 'canvas', 'pointerleave')).toBe(0);
+      await expect.poll(() => listenerCount(page, 'canvas', 'pointercancel')).toBe(0);
       expect(
         await page.evaluate(
           () => (window as unknown as { __playground?: unknown }).__playground,
@@ -385,14 +386,14 @@ test.describe('breakout rendering and teardown', () => {
     };
 
     await openBreakout(page);
-    await trackProbeTarget(page, 'board', '[data-testid="breakout-board"]');
+    await trackProbeTarget(page, 'canvas', '[data-testid="breakout-board"] canvas');
     // The adapter also schedules a one-shot resize frame through RAF. Reset the
-    // counter and require a sustained sequence: only Phaser's live loop can
-    // deliver several frames, so the post-destroy check is not vacuous.
+    // counter and require a sustained sequence: only the live Canvas 2D runtime
+    // loop can deliver several frames, so the post-destroy check is not vacuous.
     await resetRafCount(page);
     await expect
       .poll(() => rafCount(page), {
-        message: 'the mounted Phaser loop should keep delivering frames',
+        message: 'the mounted Canvas 2D runtime loop should keep delivering frames',
       })
       .toBeGreaterThan(2);
     expect(
@@ -408,11 +409,11 @@ test.describe('breakout rendering and teardown', () => {
     expect(await listenerCount(page, 'document', 'visibilitychange')).toBeGreaterThan(
       baselineVisibility,
     );
-    expect(await listenerCount(page, 'board', 'pointerdown')).toBe(1);
-    expect(await listenerCount(page, 'board', 'pointermove')).toBe(1);
-    expect(await listenerCount(page, 'board', 'pointerup')).toBe(1);
-    expect(await listenerCount(page, 'board', 'pointercancel')).toBe(1);
-    expect(await listenerCount(page, 'board', 'lostpointercapture')).toBe(1);
+    expect(await listenerCount(page, 'canvas', 'pointerdown')).toBe(1);
+    expect(await listenerCount(page, 'canvas', 'pointermove')).toBe(1);
+    expect(await listenerCount(page, 'canvas', 'pointerup')).toBe(1);
+    expect(await listenerCount(page, 'canvas', 'pointerleave')).toBe(1);
+    expect(await listenerCount(page, 'canvas', 'pointercancel')).toBe(1);
     // The 12 s ready timeout has to be cleared once the scene is ready.
     expect(await pendingLongTimerCount(page)).toBe(0);
 
@@ -422,18 +423,18 @@ test.describe('breakout rendering and teardown', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
     await expectReleasedMount();
 
-    // Destroying the canvas and listeners is not enough: the Phaser loop must
-    // stop scheduling and delivering frames too.
+    // Destroying the canvas and listeners is not enough: the Canvas 2D runtime
+    // loop must stop scheduling and delivering frames too.
     await expectNoAnimationFrames(page);
 
     // The route remains usable and a second normal mount/teardown stays clean.
     await page.getByRole('link', { name: /返回大厅/ }).click();
     await expect(page.getByTestId('game-card-breakout')).toBeVisible();
     await openBreakout(page);
-    await trackProbeTarget(page, 'board', '[data-testid="breakout-board"]');
-    // Sleep the loop before the route unmount so the shared adapter has to wake
-    // it for the deferred Game.destroy() teardown; without that wake the canvas
-    // would stay in the DOM and no teardown frame would run.
+    await trackProbeTarget(page, 'canvas', '[data-testid="breakout-board"] canvas');
+    // Pause the Canvas 2D runtime before the route unmount; destroy must cancel
+    // the paused runtime synchronously without a wake frame leaving the canvas
+    // or listeners behind.
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.getByRole('link', { name: /返回大厅/ }).click();
     await expect(page.getByTestId('game-card-breakout')).toBeVisible();

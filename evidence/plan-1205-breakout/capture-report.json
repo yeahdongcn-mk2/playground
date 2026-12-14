@@ -1,0 +1,235 @@
+{
+  "script": "evidence/plan-1205-breakout/capture.mjs",
+  "issue": 1205,
+  "subtask": "work0",
+  "title": "Breakout scene and view migrated to the Canvas 2D runtime",
+  "beforeCommit": {
+    "commit": "7f7b5f48261f056ba88a036d28245869d42e75e0",
+    "sha256": "1bfe7ca2f43042f3a9c6b31cb5e04ed8b86522ac32126ed781f2ddf5577cd299",
+    "fileCount": 148
+  },
+  "afterCommit": {
+    "commit": "646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0",
+    "sha256": "094a8309cf65fd0df90caec3593e8e91a85105cc001328af16ea65adde5be430",
+    "fileCount": 148
+  },
+  "scenario": {
+    "route": "#/games/breakout",
+    "hash": "#/games/breakout?debug=1&seed=7&renderer=canvas",
+    "seed": "7",
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "rendererQuery": "renderer=canvas is required by the Before Phaser build and ignored by the After Canvas 2D build",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, scrollY 0, stable frames"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1205-breakout/before-breakout-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "0ab4187a973362aa821188a4472ec8df144efb67bfca0219de64f505cdf4c66d",
+      "hash": "#/games/breakout?debug=1&seed=7&renderer=canvas",
+      "title": "击碎整面砖墙",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "lives": "3",
+      "level": "1",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 347,
+        "y": 193.140625,
+        "width": 428,
+        "height": 643
+      },
+      "canvas": {
+        "width": 428,
+        "height": 643,
+        "total": 275204,
+        "count": {
+          "canvas": 160,
+          "court": 205233,
+          "brickTier0": 10892,
+          "brickTier1": 10899,
+          "paddle": 491,
+          "ball": 80
+        }
+      },
+      "shares": {
+        "canvas": 0.0005813868984462435,
+        "court": 0.7457486083051118,
+        "brickTier0": 0.03957791311172803,
+        "brickTier1": 0.03960334878853505,
+        "paddle": 0.0017841310446069097,
+        "ball": 0.00029069344922312177
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1205-breakout/before-breakout-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "91ccd1b5c46fc2497d5edfc8317133c407f0ffd99f4a04639334cd1eedcc5d6b",
+      "hash": "#/games/breakout?debug=1&seed=7&renderer=canvas",
+      "title": "击碎整面砖墙",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "lives": "3",
+      "level": "1",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 13.796875,
+        "y": 236.40625,
+        "width": 292.390625,
+        "height": 439.578125
+      },
+      "canvas": {
+        "width": 292,
+        "height": 439,
+        "total": 128188,
+        "count": {
+          "canvas": 51,
+          "court": 95019,
+          "brickTier0": 4528,
+          "brickTier1": 4522,
+          "paddle": 212,
+          "ball": 31
+        }
+      },
+      "shares": {
+        "canvas": 0.000397853153181265,
+        "court": 0.7412472306300122,
+        "brickTier0": 0.03532311916872094,
+        "brickTier1": 0.0352763129154055,
+        "paddle": 0.001653820950478984,
+        "ball": 0.00024183230879645521
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1205-breakout/after-breakout-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "72dccfd3416f95ea4c0adcabe3e6d4881b6a4a5da504922fbcc60c437788b619",
+      "hash": "#/games/breakout?debug=1&seed=7&renderer=canvas",
+      "title": "击碎整面砖墙",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "lives": "3",
+      "level": "1",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 347,
+        "y": 193.140625,
+        "width": 428,
+        "height": 643
+      },
+      "canvas": {
+        "width": 428,
+        "height": 643,
+        "total": 275204,
+        "count": {
+          "canvas": 110,
+          "court": 205108,
+          "brickTier0": 10927,
+          "brickTier1": 10931,
+          "paddle": 494,
+          "ball": 80
+        }
+      },
+      "shares": {
+        "canvas": 0.0003997034926817924,
+        "court": 0.7452943997907007,
+        "brickTier0": 0.039705091495763144,
+        "brickTier1": 0.0397196261682243,
+        "paddle": 0.001795032048952777,
+        "ball": 0.00029069344922312177
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1205-breakout/after-breakout-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "960eec3d258883e916e1d010241df9be921e2d178d1b89bc6eeaaa761f88a881",
+      "hash": "#/games/breakout?debug=1&seed=7&renderer=canvas",
+      "title": "击碎整面砖墙",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "score": "0",
+      "lives": "3",
+      "level": "1",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 13.796875,
+        "y": 236.40625,
+        "width": 292.390625,
+        "height": 439.578125
+      },
+      "canvas": {
+        "width": 292,
+        "height": 440,
+        "total": 128480,
+        "count": {
+          "canvas": 52,
+          "court": 95022,
+          "brickTier0": 4473,
+          "brickTier1": 4648,
+          "paddle": 214,
+          "ball": 36
+        }
+      },
+      "shares": {
+        "canvas": 0.00040473225404732255,
+        "court": 0.7395859277708593,
+        "brickTier0": 0.03481475716064757,
+        "brickTier1": 0.03617683686176837,
+        "paddle": 0.001665628891656289,
+        "ball": 0.0002801992528019925
+      }
+    }
+  ]
+}
