@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   abortError,
   blurActiveElement,
+  cssColor,
   queryAll,
   waitForReady,
 } from './view-runtime';
@@ -10,6 +11,46 @@ import {
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.innerHTML = '';
+});
+
+describe('cssColor', () => {
+  it('converts opaque numeric palette entries to six-digit hex', () => {
+    expect(cssColor(0x112233)).toBe('#112233');
+    expect(cssColor(0x112233, 1)).toBe('#112233');
+    expect(cssColor(0xffffff)).toBe('#ffffff');
+    expect(cssColor(0x000000)).toBe('#000000');
+  });
+
+  it('keeps a translucent alpha as an rgba() colour', () => {
+    expect(cssColor(0x112233, 0.5)).toBe('rgba(17, 34, 51, 0.5)');
+    expect(cssColor(0xffffff, 0.12)).toBe('rgba(255, 255, 255, 0.12)');
+    expect(cssColor(0x000000, 0)).toBe('rgba(0, 0, 0, 0)');
+    // Alpha is preserved apart from the [0, 1] clamp, so a near-opaque value
+    // stays translucent instead of silently becoming #rrggbb.
+    expect(cssColor(0x112233, 0.9999)).toBe('rgba(17, 34, 51, 0.9999)');
+    expect(cssColor(0x112233, 0.30004)).toBe('rgba(17, 34, 51, 0.30004)');
+  });
+
+  it('clamps out-of-range and non-finite alpha instead of emitting it', () => {
+    expect(cssColor(0x112233, 2)).toBe('#112233');
+    expect(cssColor(0x112233, -1)).toBe('rgba(17, 34, 51, 0)');
+    expect(cssColor(0x112233, Number.NaN)).toBe('#112233');
+    expect(cssColor(0x112233, Number.POSITIVE_INFINITY)).toBe('#112233');
+  });
+
+  it('falls back to black for a non-finite rgb value', () => {
+    expect(cssColor(Number.NaN)).toBe('#000000');
+    expect(cssColor(Number.POSITIVE_INFINITY, 0.5)).toBe('rgba(0, 0, 0, 0.5)');
+  });
+
+  it('uses only the low 24 bits and floors fractional rgb input', () => {
+    expect(cssColor(0xff112233, 0.25)).toBe('rgba(17, 34, 51, 0.25)');
+    expect(cssColor(0x1000000)).toBe('#000000');
+    expect(cssColor(0x112233 + 0.9)).toBe('#112233');
+    // A negative value is masked into the same 24 colour bits, exactly like
+    // the bitwise channels of a numeric palette entry.
+    expect(cssColor(-1)).toBe('#ffffff');
+  });
 });
 
 describe('abortError', () => {
