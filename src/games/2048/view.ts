@@ -1,7 +1,7 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
-import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
   createChallengeSettlement,
@@ -162,14 +162,6 @@ function debugParams(): URLSearchParams {
   return new URLSearchParams(
     queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search,
   );
-}
-
-/** Force the canvas renderer only when a test asks for it explicitly. */
-function debugRenderer(): 'canvas' | undefined {
-  if (!debugEnabled()) {
-    return undefined;
-  }
-  return debugParams().get('renderer') === 'canvas' ? 'canvas' : undefined;
 }
 
 /**
@@ -595,8 +587,8 @@ export async function mount2048(
     }
   };
 
-  const [{ createPhaser2DGame }, { Game2048Scene: Game2048SceneClass }] = await Promise.all([
-    import('../../engine/phaser2d'),
+  const [{ createCanvas2D }, { Game2048Scene: Game2048SceneClass }] = await Promise.all([
+    import('../../engine/canvas2d'),
     import('./scene'),
   ]);
   if (mountSignal.aborted) {
@@ -605,7 +597,7 @@ export async function mount2048(
 
   let resolveReady: (() => void) | null = null;
   let readyTimer = 0;
-  let runtime: Phaser2DRuntime | null = null;
+  let runtime: Canvas2DRuntime | null = null;
   try {
     // Start the boot timeout only after the chunks arrived; a slow network
     // must not reject a promise that has no handler yet.
@@ -617,20 +609,30 @@ export async function mount2048(
     });
     void ready.catch(() => {});
 
-    scene = new Game2048SceneClass({
+    const activeScene = new Game2048SceneClass({
       onReady() {
         window.clearTimeout(readyTimer);
         resolveReady?.();
       },
     });
+    scene = activeScene;
 
-    runtime = createPhaser2DGame({
+    // The runtime's initial onResize fires synchronously inside the
+    // constructor, so the scene already exists when the first size arrives.
+    runtime = createCanvas2D({
       parent: boardElement,
-      scene,
       ariaLabel: '2048 棋盘',
-      activePointers: 2,
-      renderer: debugRenderer(),
+      onUpdate: (time, delta) => activeScene.update(time, delta),
+      onResize: (size) => activeScene.resize(size),
+      onKeyDown: (event) => activeScene.keyDown(event),
+      onKeyUp: (event) => activeScene.keyUp(event),
+      onPointerDown: (point, event) => activeScene.pointerDown(point, event),
+      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
+      onPointerUp: (point, event) => activeScene.pointerUp(point, event),
+      onPointerLeave: (point, event) => activeScene.pointerLeave(point, event),
+      onReady: () => activeScene.notifyReady(),
     });
+    activeScene.attach(runtime);
 
     await waitForReady(ready, mountSignal);
     if (mountSignal.aborted) {
@@ -638,21 +640,25 @@ export async function mount2048(
     }
   } catch (error) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
     runtime?.destroy();
     throw error;
   }
 
-  if (!runtime) {
+  const activeScene = scene;
+  const activeRuntime = runtime;
+  if (!activeScene || !activeRuntime) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
+    runtime?.destroy();
     throw new Error('The 2048 2D runtime failed to initialize.');
   }
-  const activeRuntime = runtime;
 
   const onVisibilityChange = (): void => {
     if (document.hidden) {
-      activeRuntime.game.loop.sleep();
+      activeRuntime.pause();
     } else {
-      activeRuntime.game.loop.wake();
+      activeRuntime.resume();
     }
   };
 
@@ -687,8 +693,9 @@ export async function mount2048(
     }
     destroyed = true;
     // keydown, visibilitychange and the stage pointer listeners all use
-    // listenerSignal, so abort() releases them. mountSignal is a separate
-    // signal, so its listener is removed explicitly.
+    // listenerSignal, so abort() releases them. The runtime owns its own
+    // canvas and window listeners and releases them in destroy(). mountSignal
+    // is a separate signal, so its listener is removed explicitly.
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
     clearSettlementActions();
@@ -697,6 +704,7 @@ export async function mount2048(
     if (api?.gameId === '2048' && api.destroy === destroy) {
       delete debug.__playground;
     }
+    activeScene.destroy();
     activeRuntime.destroy();
   };
 
