@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Before / After evidence for Issue #1143 (work0-t1): the merged new lobby and
- * the final docs-only close-out merge.
+ * the final close-out merge (documentation, docs-guard tests and generated
+ * counts; no product change).
  *
  * The evidence covers two comparisons with one shared scene:
  *
@@ -12,9 +13,10 @@
  *   four secondary entries, the `#/about` entry and no framework / quick-start
  *   tail.
  * - Lane B ("the close-out merge"): Before is the same `14b7a094` capture;
- *   After is `bbcd28b5`, which only merged the t1/t2 documentation and synced
- *   the generated test counts. Both commits have the same product tree, so the
- *   two PNGs are expected to be byte-identical.
+ *   After is `bbcd28b5`, which merged the t1/t2 documentation, two docs-guard
+ *   test files and the generated test counts; none of them are in the product
+ *   tree. Both commits have the same product tree, so the two PNGs are expected
+ *   to be byte-identical.
  *
  * All three PNGs are captured once each in the same fixed Playwright container,
  * with the same route (`#/`), viewport (1440x1000 at DPR 1), dark colour scheme,
@@ -83,8 +85,9 @@ const OLD_LOBBY_COMMIT = '59376313063010e9e4821390f01bded171542ccb';
 // documentation. Captured once and shared by Lane A (After) and Lane B
 // (Before).
 const AT_DOCS_MERGE_COMMIT = '14b7a094b234a8dbe73a02384802642cd8ad92af';
-// The final close-out merge (docs + generated test counts only); its product
-// tree is identical to AT_DOCS_MERGE_COMMIT.
+// The final close-out merge (docs, docs-guard tests and generated test counts;
+// none of them are in the product tree); its product tree is identical to
+// AT_DOCS_MERGE_COMMIT.
 const PINNED_AFTER_COMMIT = 'bbcd28b530122c02a23b81442f4a054bab55e487';
 
 // Product-tree provenance. `src/`, `index.html`, package files, tsconfig, the
@@ -1295,8 +1298,9 @@ async function run() {
       }
     }
 
-    // Lane B asserts the docs-only merge did not change the rendered lobby: the
-    // same product tree must produce byte-identical PNGs, not a copied file.
+    // Lane B asserts the docs/test-counts close-out did not change the rendered
+    // lobby: the same product tree must produce byte-identical PNGs, not a
+    // copied file.
     const atDocsMerge = results.find(
       (result) => result.capture.laneRoles.includes('A.after'),
     );
@@ -1359,7 +1363,7 @@ async function run() {
         },
       },
       B: {
-        label: '本次收口合并（仅文档与生成计数）',
+        label: '本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）',
         before: {
           commit: AT_DOCS_MERGE_COMMIT,
           productTreeSha256: NEW_LOBBY_TREE_SHA256,

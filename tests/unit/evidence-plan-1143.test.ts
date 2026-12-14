@@ -451,6 +451,9 @@ describe('evidence/plan-1143 report metadata', () => {
     expect(report.issue).toBe(1143);
     expect(report.scene).toBe('#/ (lobby first screen)');
     expect(report.afterCommit).toBe(FINAL_COMMIT);
+    expect(report.lanes.B.label).toBe(
+      '本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）',
+    );
     expect(report.lanes.A.before).toEqual({
       commit: OLD_LOBBY_COMMIT,
       productTreeSha256: OLD_TREE_SHA256,
@@ -478,16 +481,14 @@ describe('evidence/plan-1143 report metadata', () => {
     const beforeCapture = captureWithRole('A.before');
     const atCapture = captureWithRole('A.after');
     const finalCapture = captureWithRole('B.after');
-    expect(report.relations.A.productTreesDiffer).toBe(
-      beforeCapture.productTreeSha256 !== atCapture.productTreeSha256,
-    );
-    expect(report.relations.A.sha256Differ).toBe(
-      beforeCapture.sha256 !== atCapture.sha256,
-    );
-    expect(report.relations.B.productTreesIdentical).toBe(
-      atCapture.productTreeSha256 === finalCapture.productTreeSha256,
-    );
-    expect(report.relations.B.byteIdentical).toBe(atCapture.sha256 === finalCapture.sha256);
+    expect(report.relations.A.productTreesDiffer).toBe(true);
+    expect(report.relations.A.sha256Differ).toBe(true);
+    expect(report.relations.B.productTreesIdentical).toBe(true);
+    expect(report.relations.B.byteIdentical).toBe(true);
+    expect(beforeCapture.productTreeSha256).not.toBe(atCapture.productTreeSha256);
+    expect(beforeCapture.sha256).not.toBe(atCapture.sha256);
+    expect(atCapture.productTreeSha256).toBe(finalCapture.productTreeSha256);
+    expect(atCapture.sha256).toBe(finalCapture.sha256);
   });
 
   it('pins the shared viewport, theme, clock, target and preview ports', () => {
@@ -511,6 +512,8 @@ describe('evidence/plan-1143 report metadata', () => {
       target: 'desktop',
       dpr: 1,
       platform: 'linux/amd64',
+      playwright: '1.64.1',
+      browser: '156.0.8078.80',
       image: {
         repository: 'mcr.microsoft.com/playwright',
         tag: 'v1.64.1-noble',
@@ -771,7 +774,11 @@ describe('evidence/plan-1143 README', () => {
     expect(readme).toContain('DPR 1');
     expect(readme).toContain('不是 mockup');
     expect(readme).toContain('逐字节');
-    expect(readme).toContain('像素差非零');
+    expect(readme).toContain('748332');
+    expect(readme).toContain('文档守卫测试');
+    expect(readme).toContain('tests/unit/framework-lobby-docs.test.ts');
+    expect(readme).toContain('tests/unit/readme-lobby-docs.test.ts');
+    expect(readme).toContain('156.0.8078.80');
     expect(readme).toContain(`${REPORT_RECORD_COUNT} 条`);
     expect(readme).toContain(`${ACHIEVEMENT_UNLOCKED}/${ACHIEVEMENT_TOTAL}`);
     for (const evidence of [
@@ -862,6 +869,20 @@ describe('docs/screenshots/README.md Issue #1143 source index', () => {
       expect(section, `docs section must record ${value}`).toContain(value);
     }
     expect(section).toContain(CAPTURE_COMMAND);
+    expect(section).toContain('748332');
+    expect(section).toContain('文档守卫测试');
+    expect(section).toContain('建议显式传入');
+    expect(section).not.toContain('必须显式');
+    expect(section).toContain('capture-report.json');
+    expect(section).toContain('afterCommit');
+    expect(section).toContain('assertPinnedAfterCommit');
+    expect(section).toContain(
+      'A「本次大厅」改版 Before 为 `59376313063010e9e4821390f01bded171542ccb`',
+    );
+    expect(section).toContain('After 为 `14b7a094b234a8dbe73a02384802642cd8ad92af`');
+    expect(section).toContain(
+      'B「本次收口合并」Before 同为 `14b7a094`，After 为 `bbcd28b530122c02a23b81442f4a054bab55e487`',
+    );
     expect(section).toContain('不是 mockup');
     for (const evidence of [
       'evidence/plan-1140',
@@ -937,6 +958,9 @@ describe('evidence/plan-1143 capture script guards', () => {
       expect(script, `capture.mjs must contain ${value}`).toContain(value);
     }
     expect(script).toContain('--after-commit');
+    expect(script).toContain('本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）');
+    expect(script).toContain('previous.afterCommit');
+    expect(script).toContain('assertPinnedAfterCommit(AFTER_COMMIT)');
     expect(script).toMatch(/child\.signalCode !== null/);
     expect(script).not.toMatch(/git\s+rev-parse\s+HEAD/);
     expect(script).not.toMatch(/screenshots[:-]plan-/);
