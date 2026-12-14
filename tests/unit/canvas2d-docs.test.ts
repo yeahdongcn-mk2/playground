@@ -69,7 +69,16 @@ const CONTRACT_POINTS: readonly ContractPoint[] = [
   {
     name: '文本与基本图形绘制',
     line: '**绘制**',
-    markers: ['drawText', 'drawRect', 'drawCircle', 'drawLine', 'clear'],
+    markers: [
+      'drawText',
+      'drawRect',
+      'drawRoundedRect',
+      'drawCircle',
+      'drawLine',
+      'clear',
+      '0..min(width, height) / 2',
+      '只给 `stroke` 时不默认白填充',
+    ],
   },
   {
     name: '图片加载失败降级',
