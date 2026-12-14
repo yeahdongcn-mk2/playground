@@ -1,9 +1,9 @@
 /**
  * Framework-agnostic Snake rules.
  *
- * The engine never touches the DOM, Phaser, timers or storage, which keeps the
- * game rules fast to unit test and lets a future renderer (or replay/leaderboard
- * feature) reuse them unchanged.
+ * The engine never touches the DOM, the Canvas 2D runtime, timers or storage,
+ * which keeps the game rules fast to unit test and lets a future renderer (or
+ * replay/leaderboard feature) reuse them unchanged.
  */
 
 export type Direction = 'up' | 'right' | 'down' | 'left';
