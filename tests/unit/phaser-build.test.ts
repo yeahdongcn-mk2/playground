@@ -6,10 +6,10 @@ import config, * as viteConfig from '../../vite.config';
 
 /**
  * Structural guard for the Phaser removal (#1207), replacing the old test that
- * pinned the arcade-physics alias. The Vite config must not alias or import
- * Phaser, the source tree must not import Phaser or reference the deleted
- * adapter, and the shared game tests must not mock a runtime that no longer
- * exists.
+ * pinned the arcade-physics alias. The package manifests must not declare or
+ * lock Phaser, the Vite config must not alias or import Phaser, the source tree
+ * must not import Phaser or reference the deleted adapter, and the shared game
+ * tests must not mock a runtime that no longer exists.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -19,6 +19,55 @@ const SHARED_GAME_TESTS = [
   'daily-start.test.ts',
   'challenge-start.test.ts',
 ] as const;
+const DEPENDENCY_SECTIONS = [
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+] as const;
+
+interface PackageEntry {
+  readonly dependencies?: Record<string, string>;
+  readonly devDependencies?: Record<string, string>;
+  readonly optionalDependencies?: Record<string, string>;
+  readonly peerDependencies?: Record<string, string>;
+}
+
+function readJson(path: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(join(ROOT, path), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+}
+
+function isPhaserName(name: string): boolean {
+  return name.toLowerCase() === 'phaser';
+}
+
+/** List every dependency declaration named Phaser in a package entry. */
+function phaserDeclarations(entry: PackageEntry | undefined): string[] {
+  if (entry === undefined) {
+    return [];
+  }
+  return DEPENDENCY_SECTIONS.flatMap((section) =>
+    Object.keys(entry[section] ?? {})
+      .filter(isPhaserName)
+      .map((name) => `${section}.${name}`),
+  );
+}
+
+/** Package paths in package-lock v2/v3 that install the Phaser package. */
+function phaserPackagePaths(packages: Record<string, unknown>): string[] {
+  return Object.keys(packages).filter((path) => {
+    const segments = path.split('/');
+    const nodeModulesIndex = segments.lastIndexOf('node_modules');
+    return (
+      nodeModulesIndex >= 0 &&
+      segments.length === nodeModulesIndex + 2 &&
+      isPhaserName(segments[nodeModulesIndex + 1] ?? '')
+    );
+  });
+}
 
 function listSourceFiles(directory: string): string[] {
   const files: string[] = [];
@@ -61,6 +110,32 @@ function aliasText(alias: unknown): string {
 }
 
 describe('Phaser removal guard (#1207)', () => {
+  it('removes the Phaser dependency from package.json', () => {
+    const manifest = readJson('package.json');
+    expect(phaserDeclarations(manifest as PackageEntry)).toEqual([]);
+  });
+
+  it('removes Phaser package entries and dependencies from package-lock.json', () => {
+    const lock = readJson('package-lock.json');
+    const packages = (lock.packages ?? {}) as Record<string, PackageEntry>;
+
+    expect(phaserPackagePaths(packages)).toEqual([]);
+    expect(phaserDeclarations(packages[''])).toEqual([]);
+
+    const carriers = Object.entries(packages).flatMap(([path, entry]) =>
+      phaserDeclarations(entry).map(
+        (declaration) => `${path || '<root>'}: ${declaration}`,
+      ),
+    );
+    expect(carriers).toEqual([]);
+
+    const legacyDependencies = (lock.dependencies ?? {}) as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(legacyDependencies).filter(isPhaserName)).toEqual([]);
+  });
+
   it('removes the Phaser alias and constants from the Vite config', () => {
     const source = readFileSync(join(ROOT, 'vite.config.ts'), 'utf8');
     expect(source).not.toMatch(/phaser/i);
