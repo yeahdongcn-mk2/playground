@@ -1,6 +1,6 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
-import type { Phaser2DRuntime } from '../../engine/phaser2d';
+import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type {
   Cell,
@@ -46,7 +46,7 @@ const VIEW_HTML = `
         <span aria-hidden="true">←</span> 返回大厅
       </a>
       <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机 · Phaser 4</p>
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 街机</p>
         <h1>贪食蛇 <span>Snake</span></h1>
       </div>
       <dl class="snake-hud" aria-label="游戏数据">
@@ -439,9 +439,9 @@ export async function mountSnake(
     services.audio.play('start');
     if (fixedTickCount !== undefined) {
       debugTicksPaused = true;
-      // The loop may be asleep after a visibility change; wake it so the next
+      // The loop may be paused after a visibility change; resume it so the next
       // frame can advance the fixed ticks.
-      runtime?.game.loop.wake();
+      runtime?.resume();
       scene?.requestFixedTicks(fixedTickCount);
     }
     sync();
@@ -515,8 +515,8 @@ export async function mountSnake(
     }
   }
 
-  const [{ createPhaser2DGame }, { SnakeScene: SnakeSceneClass }] = await Promise.all([
-    import('../../engine/phaser2d'),
+  const [{ createCanvas2D }, { SnakeScene: SnakeSceneClass }] = await Promise.all([
+    import('../../engine/canvas2d'),
     import('./scene'),
   ]);
   if (mountSignal.aborted) {
@@ -527,7 +527,7 @@ export async function mountSnake(
   let readyTimer = 0;
   let ready: Promise<void> | null = null;
   let scene: SnakeScene | null = null;
-  let runtime: Phaser2DRuntime | null = null;
+  let runtime: Canvas2DRuntime | null = null;
   try {
     // Start the boot timeout only after the chunks have arrived: a slow network
     // must not reject a promise that has no handler yet.
@@ -564,12 +564,23 @@ export async function mountSnake(
       services.reduceMotion,
     );
 
-    runtime = createPhaser2DGame({
+    const activeScene = scene;
+    // The runtime's initial onResize fires synchronously inside the
+    // constructor, so the scene exists (with its size) before the first frame.
+    runtime = createCanvas2D({
       parent: boardElement,
-      scene,
       ariaLabel: '贪食蛇棋盘',
-      activePointers: 2,
+      onUpdate: (time, delta) => activeScene.update(time, delta),
+      onResize: (size) => activeScene.resize(size),
+      onKeyDown: (event) => activeScene.keyDown(event),
+      onKeyUp: (event) => activeScene.keyUp(event),
+      onPointerDown: (point, event) => activeScene.pointerDown(point, event),
+      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
+      onPointerUp: (point, event) => activeScene.pointerUp(point, event),
+      onPointerLeave: (point, event) => activeScene.pointerLeave(point, event),
+      onReady: () => activeScene.notifyReady(),
     });
+    activeScene.attach(runtime);
 
     await waitForReady(readyPromise, mountSignal);
     if (mountSignal.aborted) {
@@ -577,14 +588,18 @@ export async function mountSnake(
     }
   } catch (error) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
     runtime?.destroy();
     throw error;
   }
 
-  if (!runtime) {
+  if (!scene || !runtime) {
     window.clearTimeout(readyTimer);
+    scene?.destroy();
+    runtime?.destroy();
     throw new Error('The Snake 2D runtime failed to initialize.');
   }
+  const activeScene = scene;
   const activeRuntime = runtime;
 
   primaryButton.addEventListener('click', primaryAction, { signal: listenerSignal });
@@ -606,7 +621,8 @@ export async function mountSnake(
 
   centerDpadButton.addEventListener('click', primaryAction, { signal: listenerSignal });
 
-  bindSwipe(boardElement, handleDirection, listenerSignal);
+  // The runtime owns the board's pointer listeners, including touch swipes, so
+  // the view only forwards them to the scene above.
 
   const onVisibilityChange = (): void => {
     if (debugTicksPaused) {
@@ -620,10 +636,10 @@ export async function mountSnake(
         // The tab is hidden; announce once when it becomes visible again.
         setText(announcer, '');
       }
-      activeRuntime.game.loop.sleep();
+      activeRuntime.pause();
       return;
     }
-    activeRuntime.game.loop.wake();
+    activeRuntime.resume();
     if (pausedByVisibility) {
       pausedByVisibility = false;
       announce('paused');
@@ -661,6 +677,7 @@ export async function mountSnake(
       if (window.__playground?.gameId === 'snake') {
         delete window.__playground;
       }
+      activeScene.destroy();
       activeRuntime.destroy();
     },
   };
@@ -725,49 +742,3 @@ function debugFoodFromHash(): Cell | undefined {
   return { x, y };
 }
 
-
-function bindSwipe(
-  target: HTMLElement,
-  onDirection: (direction: Direction) => void,
-  listenerSignal: AbortSignal,
-): void {
-  let origin: { x: number; y: number } | null = null;
-  const threshold = 24;
-
-  target.addEventListener(
-    'pointerdown',
-    (event) => {
-      origin = { x: event.clientX, y: event.clientY };
-    },
-    { signal: listenerSignal },
-  );
-
-  target.addEventListener(
-    'pointerup',
-    (event) => {
-      if (!origin) {
-        return;
-      }
-      const dx = event.clientX - origin.x;
-      const dy = event.clientY - origin.y;
-      origin = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) {
-        return;
-      }
-      if (Math.abs(dx) > Math.abs(dy)) {
-        onDirection(dx > 0 ? 'right' : 'left');
-      } else {
-        onDirection(dy > 0 ? 'down' : 'up');
-      }
-    },
-    { signal: listenerSignal },
-  );
-
-  target.addEventListener(
-    'pointercancel',
-    () => {
-      origin = null;
-    },
-    { signal: listenerSignal },
-  );
-}

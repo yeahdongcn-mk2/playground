@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
+import type { Canvas2DConfig } from '../../engine/canvas2d';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import { decodeChallengeLink } from '../../share/challenge-link';
@@ -28,44 +29,81 @@ import { formatReportTimeLabel } from '../report-save-action';
 import { mountSnake } from './snake-view';
 
 /**
- * The Phaser presentation layer is replaced with one recording stand-in so the
- * view can run in jsdom: the tests hold the real engine and call the view's
- * callbacks exactly like the scene would on a frame. The shared PNG renderer is
- * replaced too, because jsdom has no Canvas 2D context; the shared action's own
- * test covers the bitmap, and these tests cover which summary the view hands it.
+ * The Canvas 2D runtime and scene are replaced with recording stand-ins so the
+ * view can run in jsdom: the tests hold the real engine and drive the scene's
+ * callbacks exactly like the runtime would on a frame. The fake runtime also
+ * mirrors the real window keydown/keyup bridge so listener cleanup is observable.
+ * The shared PNG renderer is replaced too, because jsdom has no Canvas 2D
+ * context; the shared action's own test covers the bitmap, and these tests
+ * cover which summary the view hands it.
  */
 const harness = vi.hoisted(() => ({
   scenes: [] as Array<unknown>,
   exportedCards: [] as Array<unknown>,
 }));
 
+const runtimeState = vi.hoisted(() => ({
+  config: null as Canvas2DConfig | null,
+  pause: null as ReturnType<typeof vi.fn> | null,
+  resume: null as ReturnType<typeof vi.fn> | null,
+  destroy: null as ReturnType<typeof vi.fn> | null,
+  waiters: [] as Array<(config: Canvas2DConfig) => void>,
+}));
+
 vi.mock('./scene', () => ({
   SnakeScene: class {
-    constructor(engine: unknown, callbacks: unknown) {
-      harness.scenes.push({ engine, callbacks });
-      (callbacks as SnakeSceneCallbacks).onReady?.();
-    }
+    readonly callbacks: SnakeSceneCallbacks;
+    readonly attach = vi.fn();
+    readonly update = vi.fn();
+    readonly resize = vi.fn();
+    readonly keyDown = vi.fn();
+    readonly keyUp = vi.fn();
+    readonly pointerDown = vi.fn();
+    readonly pointerMove = vi.fn();
+    readonly pointerUp = vi.fn();
+    readonly pointerLeave = vi.fn();
+    readonly resetRunState = vi.fn();
+    readonly requestFixedTicks = vi.fn();
+    readonly destroy = vi.fn();
+    readonly notifyReady = vi.fn((): void => {
+      this.callbacks.onReady?.();
+    });
 
-    resetRunState(): void {
-      // The real scene only resets drawing state; nothing to do in jsdom.
-    }
-
-    requestFixedTicks(): void {
-      // The real capture seam is not exercised by these tests.
+    constructor(engine: unknown, callbacks: SnakeSceneCallbacks) {
+      this.callbacks = callbacks;
+      harness.scenes.push({ engine, callbacks, scene: this });
     }
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: {
-      loop: {
-        wake(): void {},
-        sleep(): void {},
-      },
-    },
-    destroy(): void {},
-  }),
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: Canvas2DConfig) => {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('data-testid', 'snake-canvas');
+    config.parent.appendChild(canvas);
+    const onKeyDown = (event: KeyboardEvent): void => config.onKeyDown?.(event);
+    const onKeyUp = (event: KeyboardEvent): void => config.onKeyUp?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    const pause = vi.fn();
+    const resume = vi.fn();
+    const destroy = vi.fn((): void => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      canvas.remove();
+    });
+    runtimeState.config = config;
+    runtimeState.pause = pause;
+    runtimeState.resume = resume;
+    runtimeState.destroy = destroy;
+    // The real runtime sizes synchronously in its constructor and reports ready
+    // only after its first painted frame.
+    config.onResize?.({ width: 480, height: 480 });
+    for (const resolve of runtimeState.waiters.splice(0)) {
+      resolve(config);
+    }
+    return { canvas, width: 480, height: 480, pause, resume, destroy };
+  },
 }));
 
 vi.mock('../../share/report-card-renderer', () => ({
@@ -87,9 +125,26 @@ const SHARED_SAVE_CSS = readFileSync(
   'utf8',
 ).replace(/\/\*[\s\S]*?\*\//g, '');
 
+interface SceneSpies {
+  readonly attach: ReturnType<typeof vi.fn>;
+  readonly update: ReturnType<typeof vi.fn>;
+  readonly resize: ReturnType<typeof vi.fn>;
+  readonly keyDown: ReturnType<typeof vi.fn>;
+  readonly keyUp: ReturnType<typeof vi.fn>;
+  readonly pointerDown: ReturnType<typeof vi.fn>;
+  readonly pointerMove: ReturnType<typeof vi.fn>;
+  readonly pointerUp: ReturnType<typeof vi.fn>;
+  readonly pointerLeave: ReturnType<typeof vi.fn>;
+  readonly resetRunState: ReturnType<typeof vi.fn>;
+  readonly requestFixedTicks: ReturnType<typeof vi.fn>;
+  readonly destroy: ReturnType<typeof vi.fn>;
+  readonly notifyReady: ReturnType<typeof vi.fn>;
+}
+
 interface CapturedScene {
   readonly engine: SnakeEngine;
   readonly callbacks: SnakeSceneCallbacks;
+  readonly scene: SceneSpies;
 }
 
 interface MountedView {
@@ -152,12 +207,31 @@ async function mount(
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
-  const handle = await mountSnake(
+  // A fresh mount must wait for its own runtime config, not the previous
+  // test's still-resolved one.
+  runtimeState.config = null;
+  runtimeState.pause = null;
+  runtimeState.resume = null;
+  runtimeState.destroy = null;
+  const configPromise = new Promise<Canvas2DConfig>((resolve) => {
+    runtimeState.waiters.push(resolve);
+  });
+  const promise = mountSnake(
     root,
     services,
     new AbortController().signal,
     start,
   );
+  const config = await Promise.race([
+    configPromise,
+    promise.then((): Canvas2DConfig => {
+      throw new Error('the snake view mounted without creating a Canvas 2D runtime');
+    }),
+  ]);
+  // Simulate the runtime's first painted frame and its ready handshake.
+  config.onUpdate?.(16, 16);
+  config.onReady?.();
+  const handle = await promise;
   const view = { root, handle, scene: sceneState() };
   mounted = view;
   return view;
@@ -310,6 +384,11 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   harness.scenes.length = 0;
   harness.exportedCards.length = 0;
+  runtimeState.config = null;
+  runtimeState.pause = null;
+  runtimeState.resume = null;
+  runtimeState.destroy = null;
+  runtimeState.waiters.length = 0;
   clickedAnchors = [];
   store = new MemoryStore();
   services = createServices();
@@ -1135,5 +1214,148 @@ describe('snake terminal overlay CSS contract', () => {
     // overlay and the existing phone look.
     expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-overlay\s*\{[^}]*position:\s*fixed/m);
     expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index:\s*30/m);
+  });
+});
+
+describe('snake Canvas 2D runtime seam', () => {
+  it('drives the scene through the runtime and releases listeners on destroy', async () => {
+    const windowAdd = vi.spyOn(window, 'addEventListener');
+    const windowRemove = vi.spyOn(window, 'removeEventListener');
+    const documentAdd = vi.spyOn(document, 'addEventListener');
+    const documentRemove = vi.spyOn(document, 'removeEventListener');
+    const count = (
+      add: { mock: { calls: ReadonlyArray<readonly unknown[]> } },
+      remove: { mock: { calls: ReadonlyArray<readonly unknown[]> } },
+      type: string,
+    ): number =>
+      add.mock.calls.filter((call) => call[0] === type).length -
+      remove.mock.calls.filter((call) => call[0] === type).length;
+    const keydownBaseline = count(windowAdd, windowRemove, 'keydown');
+    const keyupBaseline = count(windowAdd, windowRemove, 'keyup');
+    const blurBaseline = count(windowAdd, windowRemove, 'blur');
+    const visibilityBaseline = count(
+      documentAdd,
+      documentRemove,
+      'visibilitychange',
+    );
+
+    const { root, scene } = await mount();
+
+    const config = runtimeState.config;
+    expect(config?.onUpdate).toBeTypeOf('function');
+    expect(config?.onResize).toBeTypeOf('function');
+    expect(config?.onReady).toBeTypeOf('function');
+    expect(config?.onKeyDown).toBeTypeOf('function');
+    expect(config?.onKeyUp).toBeTypeOf('function');
+    expect(config?.onPointerDown).toBeTypeOf('function');
+    expect(config?.onPointerMove).toBeTypeOf('function');
+    expect(config?.onPointerUp).toBeTypeOf('function');
+    expect(config?.onPointerLeave).toBeTypeOf('function');
+    expect(root.querySelector('canvas')).not.toBeNull();
+    expect(scene.scene.attach).toHaveBeenCalledTimes(1);
+    expect(scene.scene.update).toHaveBeenCalledWith(16, 16);
+    expect(scene.scene.notifyReady).toHaveBeenCalledTimes(1);
+
+    const keyEvent = new KeyboardEvent('keydown', { code: 'ArrowLeft' });
+    config?.onKeyDown?.(keyEvent);
+    expect(scene.scene.keyDown).toHaveBeenCalledWith(keyEvent);
+    config?.onKeyUp?.(keyEvent);
+    expect(scene.scene.keyUp).toHaveBeenCalledWith(keyEvent);
+    config?.onResize?.({ width: 320, height: 640 });
+    expect(scene.scene.resize).toHaveBeenCalledWith({ width: 320, height: 640 });
+
+    const pointerEvent = {} as PointerEvent;
+    const pointer = { x: 12, y: 34 };
+    config?.onPointerDown?.(pointer, pointerEvent);
+    config?.onPointerMove?.(pointer, pointerEvent);
+    config?.onPointerUp?.(pointer, pointerEvent);
+    config?.onPointerLeave?.(pointer, pointerEvent);
+    expect(scene.scene.pointerDown).toHaveBeenCalledWith(pointer, pointerEvent);
+    expect(scene.scene.pointerMove).toHaveBeenCalledWith(pointer, pointerEvent);
+    expect(scene.scene.pointerUp).toHaveBeenCalledWith(pointer, pointerEvent);
+    expect(scene.scene.pointerLeave).toHaveBeenCalledWith(pointer, pointerEvent);
+
+    // The runtime bridges window key events into the scene callback.
+    const keyCallsBefore = scene.scene.keyDown.mock.calls.length;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+    expect(scene.scene.keyDown).toHaveBeenCalledTimes(keyCallsBefore + 1);
+
+    expect(count(windowAdd, windowRemove, 'keydown')).toBeGreaterThan(
+      keydownBaseline,
+    );
+    expect(count(windowAdd, windowRemove, 'keyup')).toBeGreaterThan(
+      keyupBaseline,
+    );
+    expect(count(windowAdd, windowRemove, 'blur')).toBeGreaterThan(blurBaseline);
+    expect(count(documentAdd, documentRemove, 'visibilitychange')).toBeGreaterThan(
+      visibilityBaseline,
+    );
+
+    // Starting the round and hiding the tab pauses the engine and the runtime.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(scene.engine.currentStatus).toBe('paused');
+      expect(runtimeState.pause).toHaveBeenCalledTimes(1);
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: false,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtimeState.resume).toHaveBeenCalledTimes(1);
+      expect(scene.engine.currentStatus).toBe('paused');
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+
+    // Leave the round running before teardown, so a leftover blur or
+    // visibility listener would visibly pause the engine after destroy.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    const enginePause = vi.spyOn(scene.engine, 'pause');
+    const pauseCalls = runtimeState.pause?.mock.calls.length ?? 0;
+    const resumeCalls = runtimeState.resume?.mock.calls.length ?? 0;
+
+    const runtimeDestroy = runtimeState.destroy;
+    mounted?.handle.destroy();
+    expect(runtimeDestroy).toHaveBeenCalledTimes(1);
+    expect(scene.scene.destroy).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('canvas')).toBeNull();
+    expect(count(windowAdd, windowRemove, 'keydown')).toBe(keydownBaseline);
+    expect(count(windowAdd, windowRemove, 'keyup')).toBe(keyupBaseline);
+
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    try {
+      window.dispatchEvent(new Event('blur'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+    expect(enginePause).not.toHaveBeenCalled();
+    expect(runtimeState.pause?.mock.calls).toHaveLength(pauseCalls);
+    expect(runtimeState.resume?.mock.calls).toHaveLength(resumeCalls);
+    expect(scene.engine.currentStatus).toBe('running');
+  });
+
+  it('wires debug fixed ticks and the completion marker through the scene', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&ticks=5');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+
+    expect(scene.scene.requestFixedTicks).toHaveBeenCalledWith(5);
+    expect(runtimeState.resume).toHaveBeenCalledTimes(1);
+
+    scene.callbacks.onFixedTicks?.(5);
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="snake-game"]')?.dataset
+        .debugTicks,
+    ).toBe('5');
   });
 });
