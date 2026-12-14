@@ -756,10 +756,21 @@ describe('drawing', () => {
     harness.runtime.drawRect({ x: 0, y: 0, width: 10, height: 10 });
     expect(harness.context.fillStyle).toBe('#ffffff');
     expect(harness.context.fillRect).toHaveBeenCalled();
+    expect(harness.context.fill).not.toHaveBeenCalled();
 
     harness.runtime.drawCircle({ x: 0, y: 0, radius: 10 });
     expect(harness.context.fillStyle).toBe('#ffffff');
-    expect(harness.context.fill).toHaveBeenCalled();
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+
+    // A rounded rectangle with no fill and no stroke follows the same public
+    // contract, so dropping its DEFAULT_FILL fallback must fail here too.
+    // Clearing the circle's white fill first means only this call can satisfy
+    // the fill assertions below.
+    harness.context.fillStyle = '';
+    harness.runtime.drawRoundedRect({ x: 0, y: 0, width: 10, height: 10 }, 2);
+    expect(harness.context.fillStyle).toBe('#ffffff');
+    expect(harness.context.fill).toHaveBeenCalledTimes(2);
+    expect(harness.context.stroke).not.toHaveBeenCalled();
   });
 
   it('clears with or without a background colour', () => {
