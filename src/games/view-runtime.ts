@@ -6,30 +6,6 @@
  * bytes in seven game chunks, and later views can reuse the same behaviour.
  */
 
-/**
- * Convert a `0xRRGGBB` numeric palette entry to a CSS colour string.
- *
- * The game scenes keep their palettes as numbers while Canvas 2D fill / stroke
- * styles take strings, so this is the one conversion both migrated scenes
- * share. Only the low 24 bits are a colour (fractional input is floored) and
- * `alpha` is clamped to `[0, 1]`: opaque input becomes `#rrggbb`, anything
- * lower stays an `rgba(r, g, b, a)` string. Non-finite input degrades instead
- * of producing an invalid style — a non-finite `rgb` is black and a non-finite
- * `alpha` is opaque — matching the runtime's no-op-over-throw drawing style.
- */
-export function cssColor(rgb: number, alpha = 1): string {
-  // Masking also maps NaN and ±Infinity to 0, matching the non-finite fallback.
-  const value = Math.floor(rgb) & 0xffffff;
-  const clamped = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 1;
-  if (clamped >= 1) {
-    return `#${value.toString(16).padStart(6, '0')}`;
-  }
-  const red = (value >> 16) & 0xff;
-  const green = (value >> 8) & 0xff;
-  const blue = value & 0xff;
-  return `rgba(${red}, ${green}, ${blue}, ${clamped})`;
-}
-
 /** Build the `AbortError` thrown or rejected when a mount is cancelled. */
 export function abortError(): DOMException {
   return new DOMException('Game mount aborted', 'AbortError');
