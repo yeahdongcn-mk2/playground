@@ -5,7 +5,7 @@
 ## 范围
 
 - 在 t2 的共享框架上实现第一款完整游戏：20 × 20 棋盘、方向控制、食物、增长、碰撞 / 死亡、计分与最高分、暂停 / 重开、桌面与移动端适配。
-- 核心规则放在与渲染无关的 `engine.ts`，Phaser 场景只负责绘制与输入，DOM 视图负责 HUD、覆盖层和触屏。
+- 核心规则放在与渲染无关的 `engine.ts`，Canvas 2D 场景（`scene.ts`）只负责绘制与输入，DOM 视图负责 HUD、覆盖层和触屏。
 - 不包含穿墙、障碍物、特殊道具、在线排行榜或联机；这些都不在本子任务内。
 
 ## 规则
@@ -50,27 +50,27 @@ ready ──start()──▶ running ──pause()──▶ paused
 src/games/snake/
   engine.ts        纯规则引擎：状态、转向队列、碰撞、食物、计分、速度、胜利
   engine.test.ts   Vitest 单元测试（26 个）
-  scene.ts         Phaser 场景：棋盘 / 蛇 / 果实绘制、键盘输入、死亡闪动、固定 tick 截图接缝
+  scene.ts         Canvas 2D 场景：棋盘 / 蛇 / 果实即时绘制、键盘与指针输入、死亡闪动、固定 tick 截图接缝
   snake-view.ts    DOM 视图：HUD、覆盖层、按钮、D-pad、滑动、最高分、音效
   index.ts         GameModule 元数据与懒加载入口
   snake.css        游戏页样式（随游戏 chunk 加载）
-  fixed-ticks.ts   固定 tick 推进循环（与 Phaser 解耦，便于单测）
+  fixed-ticks.ts   固定 tick 推进循环（与场景解耦，便于单测）
   debug.ts         window.__playground 类型声明与 debug seed / ticks 解析
 ```
 
 依赖方向：
 
-- `engine.ts` 不依赖 Phaser、DOM 或存储，只接收可注入的 `rng`、初始蛇和食物。
-- `scene.ts` 只依赖 Phaser 与 `engine.ts` 的类型；它不碰 DOM 或 localStorage。
-- `snake-view.ts` 依赖 `core/` 的 `query` / `setText`、共享音效与存储，并动态加载 `scene.ts` 和 `phaser2d.ts`。
+- `engine.ts` 不依赖渲染运行时、DOM 或存储，只接收可注入的 `rng`、初始蛇和食物。
+- `scene.ts` 依赖 `../../engine/canvas2d` 的 `Canvas2DRuntime` / `cssColor`、`engine.ts` 的类型、`core/input` 的方向键与可编辑目标判定以及 `fixed-ticks.ts`；它只通过传入的运行时绘制并处理键盘 / 指针输入，不创建画布或查询游戏 DOM 元素（仅在键盘事件里读取 `event.target` 判定焦点控件与可编辑目标），也不碰 localStorage。
+- `snake-view.ts` 依赖 `core/` 的 `query` / `setText`、共享音效与存储，并动态加载 `../../engine/canvas2d` 与 `./scene`；它用 `createCanvas2D()` 创建画布，把更新 / 尺寸 / 输入 / ready 回调转发给 `SnakeScene`。
 - `index.ts` 的静态部分只放元数据，`mount()` 内部才 `import('./snake-view')`。
 
 ## 渲染与输入
 
-- 复用 `createPhaser2DGame()`：`Scale.RESIZE` + ResizeObserver，场景在 `scale.resize` 时按实际画布尺寸重新计算格子大小，因此桌面侧栏、窄屏和横竖屏切换都不依赖固定像素。
-- 两层 `Graphics`：底层画背景网格，另一层每帧画蛇和果实；死亡时用短暂的红色闪动表达反馈，`prefers-reduced-motion` 时省略闪动、抖动和全屏闪光。
-- 键盘在 Phaser 场景里监听，用 `WeakSet<KeyboardEvent>` 去重，避免同一次按键被多个监听路径处理；输入框或可编辑元素聚焦时不劫持方向键。
-- 触屏：棋盘上滑动（阈值 24 px）与棋盘下方的 3 × 3 D-pad 都能转向；D-pad 中间键开始 / 暂停。D-pad 在宽屏桌面隐藏，在窄屏或粗指针设备显示。
+- 复用 `createCanvas2D()`：按容器尺寸创建画布，backing store 按 `devicePixelRatio` 放大而绘制坐标保持 CSS 逻辑像素；`ResizeObserver` 与 `orientationchange` 触发 `onResize(size)`，场景在 `resize()` 时按实际画布尺寸重新计算格子大小并立即重绘当前画面，因此桌面侧栏、窄屏和横竖屏切换都不依赖固定像素。
+- Canvas 2D 即时绘制：每帧先 `clear()` 并画背景与网格，再画果实、蛇和蛇头眼睛（胜利时叠加短暂全屏闪光）；死亡时用短暂的红色闪动与抖动表达反馈，`prefers-reduced-motion` 时省略闪动、抖动和全屏闪光。
+- 键盘由 `SnakeScene.keyDown()` 处理，运行时在 `window` 上监听 `keydown` / `keyup` 并转发给场景，场景用 `WeakSet<KeyboardEvent>` 去重，避免同一次按键被多个监听路径处理；输入框或可编辑元素聚焦时不劫持方向键。
+- 触屏：棋盘上滑动（运行时转发指针事件，场景在 `pointerup` 按 24 px 阈值判定方向）与棋盘下方的 3 × 3 D-pad 都能转向；D-pad 中间键开始 / 暂停。D-pad 在宽屏桌面隐藏，在窄屏或粗指针设备显示。
 - 页面隐藏（`visibilitychange`）或窗口失焦时自动暂停；`visibilitychange`、`blur` 和所有按钮监听都挂在同一个 `AbortController` 上，`destroy()` 时统一移除。
 - 覆盖层按钮、键盘与 D-pad 走同一个 `primaryAction()`；开始 / 重开统一走 `beginRun()`，避免三套开始逻辑漂移。开始后主动 blur 焦点，让空格和方向键回到游戏。
 
@@ -121,7 +121,7 @@ src/games/snake/
 
 - `--before`：在 t2 基线（`60c0206`，即 t2 分支 head `c9e8dec` 的同一棵树）的干净 worktree 运行，抓取框架大厅、手机大厅、空白画布，以及 `#/games/snake` 在 t2 的真实「没有找到这个游戏」错误页。`--before` 读取当前工作树，必须先 checkout / worktree 到基线，不能在本分支直接跑。
 - 默认：贪食蛇大厅、游玩中与手机大厅（After，当前分支）；READY / GAME OVER / 手机游戏是 #14 历史证据，默认被共享守卫跳过并警告，确需重建时只能在固定捕获容器内加 `--allow-historical-overwrite`（未注入容器指纹时宿主直接加会被拒绝）。
-- 固定首果 `?food=11,10` 固定第一颗果实；游玩图再固定 `?seed=7&ticks=3`，吃下首果后推进 3 个引擎 tick 并冻结运行，使蛇身、下一颗果实、得分、长度与速度可逐字节复现。冻结期间保留 Phaser 循环重绘已冻结的 Graphics，不 sleep WebGL 循环（否则截图会捕获到黑屏画布）。
+- 固定首果 `?food=11,10` 固定第一颗果实；游玩图再固定 `?seed=7&ticks=3`，吃下首果后推进 3 个引擎 tick 并冻结运行，使蛇身、下一颗果实、得分、长度与速度可逐字节复现。固定 tick 推进完成后场景立即把最终状态绘制到 Canvas 2D 保留的 backing store 并冻结，后续帧不再推进引擎也不再清空画布，并通过 `onFixedTicks` 标记通知捕获脚本，因此捕获到的是已完成的冻结画面而不是半帧或黑屏。
 - 桌面 1440×1000、手机 390×844（DPR 2），深色主题，`reducedMotion: reduce`；同一工作树、开发端口 5188 空闲时连续两次 `npm run screenshots:snake` 生成的 `after-snake-playing.png` sha256 完全一致。复现命令与哈希对照见 [docs/screenshots/README.md](screenshots/README.md) 的「游玩截图确定性」小节。
 - WebKit 手机 READY 图固定在官方 Playwright 容器内捕获。上轮的「首个页面预热」接缝在复核中仍会偶发停在 READY 标题的黑色过渡起点；根因是 `src/styles/app.css` 的 reduced-motion 规则对所有元素设置 `transition-duration`，使标题从 CSS 注入前的初始黑色开始一次 `color` 过渡。返工在 `snake.css` 给 `.snake-overlay-card h2` 显式 `color: var(--text)` 并 `transition: none`，捕获脚本在 `waitForSnakeReady` 中再等待标题计算色等于 `--text` 且 `getAnimations()` 为空，颜色不符或过渡未结束会让捕获失败。当时无效的大厅预热页已移除；#342 返工按 #318 t1 的 READY 场景一次性预热页补齐首个页面栅格变体，提交页不再是浏览器首个页面。固定容器内 8 跑（含删除依赖标记后的冷 `npm ci` 首跑，运行期间与 2048 / 打砖块 / 扫雷的并发捕获容器重叠）逐字节一致（`d8e262f3…`），该图已收录 `docs/screenshots/capture-sha256-manifest.json`；宿主上的 `npm run screenshots:snake:webkit` 会在写出前被护栏拒绝，重拍用 `npm run screenshots:container -- screenshots:snake:webkit`。
 
