@@ -11,16 +11,23 @@ import { game2048 } from './index';
  *
  * The test mounts through the real game module (so the optional `start`
  * pass-through from `index.ts` to `view.ts` is exercised), runs the real
- * engine and reads its immutable snapshot. Phaser and the scene are the same
- * immediate-ready seams the regular view test uses; jsdom has no canvas or
- * WebGL renderer.
+ * engine and reads its immutable snapshot. The Canvas 2D runtime and the scene
+ * are the same immediate-ready seams the regular view test uses; jsdom has no
+ * canvas renderer.
  */
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: { loop: { sleep: (): void => {}, wake: (): void => {} } },
-    destroy: (): void => {},
-  }),
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: { onResize?: (size: { width: number; height: number }) => void; onReady?: () => void }) => {
+    config.onResize?.({ width: 480, height: 480 });
+    queueMicrotask(() => config.onReady?.());
+    return {
+      width: 480,
+      height: 480,
+      pause: (): void => {},
+      resume: (): void => {},
+      destroy: (): void => {},
+    };
+  },
 }));
 
 const sceneState = vi.hoisted(() => ({
@@ -31,14 +38,37 @@ vi.mock('./scene', () => ({
   Game2048Scene: class {
     private readonly onReady: (() => void) | undefined;
 
-    constructor(options: { onReady?: () => void }) {
+    constructor(options: { onReady?: () => void } = {}) {
       this.onReady = options.onReady;
-      queueMicrotask(() => this.onReady?.());
+    }
+
+    attach(): void {}
+
+    update(): void {}
+
+    resize(): void {}
+
+    keyDown(): void {}
+
+    keyUp(): void {}
+
+    pointerDown(): void {}
+
+    pointerMove(): void {}
+
+    pointerUp(): void {}
+
+    pointerLeave(): void {}
+
+    notifyReady(): void {
+      this.onReady?.();
     }
 
     render(state: Game2048Snapshot): void {
       sceneState.state = state;
     }
+
+    destroy(): void {}
   },
 }));
 

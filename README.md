@@ -448,14 +448,14 @@ src/
     input.ts               方向键映射、方向状态、归一化与边界钳制
     dom.ts                 DOM 查询、文本更新与 HTML 转义
   engine/
-    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，空白示例已使用）
+    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，贪食蛇、2048 与空白示例已使用）
     phaser2d.ts            共享 2D 适配层：RESIZE 缩放、容器监听、销毁
   games/
     registry.ts            游戏注册表（只含元数据与懒加载入口）
     snake/
       engine.ts            纯规则引擎（移动 / 转向 / 食物 / 碰撞 / 计分 / 状态机）
       engine.test.ts       Vitest 单元测试
-      scene.ts             Phaser 绘制与键盘输入
+      scene.ts             Canvas 2D 绘制与输入
       snake-view.ts        HUD、覆盖层、按钮、D-pad、滑动与最高分
       index.ts             GameModule 元数据与懒加载入口
       snake.css            游戏页样式（随游戏 chunk 加载）
@@ -470,7 +470,7 @@ src/
     2048/
       engine.ts            纯规则引擎（滑动 / 合并 / 计分 / 生成 / 状态机）
       engine.test.ts       Vitest 单元测试
-      scene.ts             Phaser 绘制 4×4 棋盘与方块
+      scene.ts             Canvas 2D 绘制 4×4 棋盘与方块
       view.ts              HUD、开始 / 结束 / 重开遮罩、键盘、滑动与测试接缝
       index.ts             GameModule 元数据与懒加载入口
       2048.css             游戏页样式（随游戏 chunk 加载）
@@ -550,14 +550,14 @@ games/<game>/scene → 对应引擎（动态 import）
 ```bash
 npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 5944 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run test:unit    # 5983 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.69 KB (21.37 KB gzip)
-# All JS chunks: 445.31 KB gzip (2D game budget 480 KB)
+# Entry JS: 74.69 KB (21.38 KB gzip)
+# All JS chunks: 445.59 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-CORDVpSG.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-CI2PNlns.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -695,7 +695,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 镇煞幽灵同场只属于镇煞：标准开局只接受 180 / 270 tick，非标准开局只显示 `ghost-notice` 并照常按本地开局进行；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。单局录制上限为 2048 个输入 / 72000 tick / 600000 ms，编码后的 code 最长 32768 字符；本机账本 `playground:v1:ghost.history` 最多保留 20 条，整份 payload 通常不超过 32768 B，但单条合法录制本身超预算时仍保留最新一条（此时 payload 会超过 32768 B）。Playwright WebKit 是 Linux 上的模拟 WebKit，不等于 iOS Safari（不模拟动态地址栏与安全区），幽灵墙、大厅「本机幽灵」与回放的 iOS 渲染仍需人工验收。
 - 3D（Three.js）只预留契约与目录路径，参考实现要等首个 3D 游戏接入。
 - 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏契约、framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048、打砖块、幽灵墙 / 大厅「本机幽灵」与战报保存 / 深链的手机端 spec 已覆盖两引擎，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。窄屏契约的边界是最低视口 320×640（高度 <640 不保证）、矩阵外组合（如 375×640、400×667）不承诺首屏重开，以及列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
-- 扫雷使用原生 DOM 网格，不进入 Phaser chunk；其余 2D 游戏仍共用 Phaser 适配层。
+- 扫雷使用原生 DOM 网格，不进入 Phaser chunk；俄罗斯方块与打砖块仍共用 Phaser 适配层。
 - Phaser 引擎 chunk 约数百 KB（gzip），只在进入使用 Phaser 的游戏时加载；大厅首屏和纯 DOM 的扫雷都不包含引擎。
 
 ## 快速开始

@@ -20,7 +20,7 @@ export const game2048: GameModule = {
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);
-    // The Phaser scene and its CSS only load when the player opens this game.
+    // The Canvas 2D scene and its CSS only load when the player opens this game.
     const { mount2048 } = await import('./view');
     throwIfAborted(signal);
     return mount2048(root, services, signal, start);
