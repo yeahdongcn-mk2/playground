@@ -184,6 +184,15 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineSnakeMobileCases',
   },
   {
+    name: 'snake canvas pixels',
+    chromium: 'tests/e2e/snake-pixels.mobile.spec.ts',
+    webkit: 'tests/e2e/snake-pixels.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/snake-pixels.spec.ts',
+    chromiumWiring: true,
+    shared: 'tests/e2e/snake-pixels.ts',
+    define: 'defineSnakePixelCases',
+  },
+  {
     name: 'tetris phone cases',
     chromium: 'tests/e2e/tetris.mobile.spec.ts',
     webkit: 'tests/e2e/tetris.mobile.webkit.spec.ts',
@@ -378,6 +387,7 @@ describe('browser coverage documentation', () => {
       'records.mobile.webkit.spec.ts',
       'report-card.mobile.webkit.spec.ts',
       'save-transfer.mobile.webkit.spec.ts',
+      'snake-pixels.mobile.webkit.spec.ts',
       'snake.mobile.webkit.spec.ts',
       'tetris.mobile.webkit.spec.ts',
       'zhen-sha.mobile.webkit.spec.ts',
@@ -939,7 +949,7 @@ describe('browser coverage documentation', () => {
     // 2048 READY two-run byte guard, the ghost wall / lobby ghost entry cases
     // and the zhen-sha settlement / first-screen / seal-download cases on top
     // of the contract / smoke cases.
-    expect(webkit).toBe(89);
+    expect(webkit).toBe(92);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
