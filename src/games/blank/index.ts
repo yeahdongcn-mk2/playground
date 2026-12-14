@@ -20,8 +20,8 @@ export const blankGame: GameModule = {
   },
   async mount(root, services, signal) {
     throwIfAborted(signal);
-    // Phaser and the scene are only fetched when this game starts, so the hub
-    // shell never pays the 2D engine's bundle cost.
+    // The Canvas 2D runtime and the scene are only fetched when this game
+    // starts, so the hub shell never pays their bundle cost.
     const { mountBlankGame } = await import('./view');
     throwIfAborted(signal);
     return mountBlankGame(root, services, signal);

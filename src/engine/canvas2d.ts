@@ -7,8 +7,9 @@
  * first-frame `ready`, visibility pause / resume and idempotent teardown.
  *
  * The module is intentionally engine-free: it has no static (or dynamic)
- * import of Phaser or Three.js, and nothing imports it yet, so it stays out of
- * the entry bundle and only ships in the chunk of the game that adopts it.
+ * import of Phaser or Three.js. The blank example (and future migrated games)
+ * imports it from its game view, so it stays out of the entry bundle and only
+ * ships in the chunk of the game that adopts it.
  *
  * Test seams (`createContext`, `createImage`, `requestFrame`, `cancelFrame`)
  * exist because jsdom has neither a real canvas implementation nor a
