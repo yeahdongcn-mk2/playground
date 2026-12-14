@@ -1,0 +1,232 @@
+{
+  "script": "evidence/plan-1204-2048/capture.mjs",
+  "issue": 1204,
+  "subtask": "work0-t0",
+  "title": "2048 scene and view migrated to the Canvas 2D runtime",
+  "beforeCommit": {
+    "commit": "56fc6fbc4a431f4598515e7ac54448d291200dde",
+    "sha256": "30fe3e5df14162191865eb32965679842b3a7fba179d575fb696eb5cbfbe8027",
+    "fileCount": 148
+  },
+  "afterCommit": {
+    "commit": "0cded1201b4ddfee3427a4ff073f877bc77730fa",
+    "sha256": "315a6960e6b77dbb1a04b0e44756ad8eec906f16bb479906596a50d04366d98a",
+    "fileCount": 148
+  },
+  "scenario": {
+    "route": "#/games/2048",
+    "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135&renderer=canvas",
+    "board": "2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.",
+    "seed": "135",
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "rendererQuery": "renderer=canvas is required by the Before Phaser build and ignored by the After Canvas 2D build",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, scrollY 0, stable frames"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1204-2048/before-2048-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "da2bea1bb952df538ade8a809ad83ff7c275076489d57966e2d3b4e610095a9c",
+      "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135&renderer=canvas",
+      "title": "合并出 2048",
+      "status": "准备开始",
+      "eyebrow": "2D · 益智 · Phaser 4",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 322,
+        "y": 193.140625,
+        "width": 478,
+        "height": 478
+      },
+      "canvas": {
+        "width": 478,
+        "height": 478,
+        "total": 228484,
+        "count": {
+          "canvas": 15632,
+          "board": 24562,
+          "empty": 74556,
+          "tile2": 17748,
+          "tile4": 17816,
+          "tile8": 17584,
+          "tile16": 17192
+        }
+      },
+      "shares": {
+        "canvas": 0.06841616918471315,
+        "board": 0.10749986869977766,
+        "empty": 0.32630731254704926,
+        "tile2": 0.07767721153341153,
+        "tile4": 0.0779748253707043,
+        "tile8": 0.07695943698464663,
+        "tile16": 0.0752437807461354
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1204-2048/before-2048-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "ce463234a577da87b4f23cb81db659a6e377fbc6c4a0fede9c56bc68a3d06faf",
+      "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135&renderer=canvas",
+      "title": "合并出 2048",
+      "status": "准备开始",
+      "eyebrow": "2D · 益智 · Phaser 4",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 13,
+        "y": 236.40625,
+        "width": 294,
+        "height": 294
+      },
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "total": 86436,
+        "count": {
+          "canvas": 6046,
+          "board": 9462,
+          "empty": 27597,
+          "tile2": 6523,
+          "tile4": 6532,
+          "tile8": 6264,
+          "tile16": 6063
+        }
+      },
+      "shares": {
+        "canvas": 0.06994770697394605,
+        "board": 0.10946827710676107,
+        "empty": 0.3192766902679439,
+        "tile2": 0.07546624091813596,
+        "tile4": 0.07557036420010181,
+        "tile8": 0.07246980424822991,
+        "tile16": 0.07014438428432597
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1204-2048/after-2048-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "aba0d67779a825c4a412118215be03c83b521635283e68715110342c27b0f309",
+      "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135&renderer=canvas",
+      "title": "合并出 2048",
+      "status": "准备开始",
+      "eyebrow": "2D · 益智 · Phaser 4",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 322,
+        "y": 193.140625,
+        "width": 478,
+        "height": 478
+      },
+      "canvas": {
+        "width": 478,
+        "height": 478,
+        "total": 228484,
+        "count": {
+          "canvas": 15506,
+          "board": 24276,
+          "empty": 74708,
+          "tile2": 17916,
+          "tile4": 17923,
+          "tile8": 17770,
+          "tile16": 17487
+        }
+      },
+      "shares": {
+        "canvas": 0.06786470825090597,
+        "board": 0.10624813991351692,
+        "empty": 0.32697256700688015,
+        "tile2": 0.07841249277848777,
+        "tile4": 0.07844312949703261,
+        "tile8": 0.07777349836312389,
+        "tile16": 0.07653489959909665
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1204-2048/after-2048-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "3fcc7ea455c0278c4b0e9433271dd623714d9dc9468c2c906988d27b4b291b90",
+      "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135&renderer=canvas",
+      "title": "合并出 2048",
+      "status": "准备开始",
+      "eyebrow": "2D · 益智 · Phaser 4",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 13,
+        "y": 236.40625,
+        "width": 294,
+        "height": 294
+      },
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "total": 86436,
+        "count": {
+          "canvas": 5994,
+          "board": 9179,
+          "empty": 27740,
+          "tile2": 6632,
+          "tile4": 6631,
+          "tile8": 6382,
+          "tile16": 6253
+        }
+      },
+      "shares": {
+        "canvas": 0.06934610578925447,
+        "board": 0.10619417835161275,
+        "empty": 0.3209310935258457,
+        "tile2": 0.0767272895552779,
+        "tile4": 0.07671572030172613,
+        "tile8": 0.07383497616733768,
+        "tile16": 0.07234254245916054
+      }
+    }
+  ]
+}

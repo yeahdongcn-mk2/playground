@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import type { Canvas2DConfig, Canvas2DPoint } from '../../engine/canvas2d';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
@@ -21,13 +22,43 @@ import { mount2048 } from './view';
 
 /**
  * The view test runs the real 2048 engine, view, DOM and shared save action.
- * Phaser, its scene and the shared PNG renderer are replaced seams: jsdom has
- * no canvas / WebGL renderer and no PNG encoder, so the fake runtime becomes
- * ready immediately and the renderer returns a small blob. Everything else the
- * test asserts (rules, overlay, summary, download flow, announcer) is
+ * The Canvas 2D runtime, its scene and the shared PNG renderer are replaced
+ * seams: jsdom has no canvas renderer and no PNG encoder, so the fake runtime
+ * becomes ready immediately and the renderer returns a small blob. Everything
+ * else the test asserts (rules, overlay, summary, download flow, announcer) is
  * production code; `URL.createObjectURL` and the synthetic anchor click are
  * stubbed only because jsdom does not implement downloads.
  */
+
+interface RuntimeMock {
+  readonly width: number;
+  readonly height: number;
+  readonly pause: ReturnType<typeof vi.fn>;
+  readonly resume: ReturnType<typeof vi.fn>;
+  readonly destroy: ReturnType<typeof vi.fn>;
+}
+
+interface SceneMock {
+  readonly attach: ReturnType<typeof vi.fn>;
+  readonly update: ReturnType<typeof vi.fn>;
+  readonly resize: ReturnType<typeof vi.fn>;
+  readonly keyDown: ReturnType<typeof vi.fn>;
+  readonly keyUp: ReturnType<typeof vi.fn>;
+  readonly pointerDown: ReturnType<typeof vi.fn>;
+  readonly pointerMove: ReturnType<typeof vi.fn>;
+  readonly pointerUp: ReturnType<typeof vi.fn>;
+  readonly pointerLeave: ReturnType<typeof vi.fn>;
+  readonly notifyReady: ReturnType<typeof vi.fn>;
+  readonly render: ReturnType<typeof vi.fn>;
+  readonly destroy: ReturnType<typeof vi.fn>;
+}
+
+const viewHarness = vi.hoisted(() => ({
+  configs: [] as Canvas2DConfig[],
+  scenes: [] as SceneMock[],
+  runtimes: [] as RuntimeMock[],
+  rendered: [] as unknown[],
+}));
 
 const renderer = vi.hoisted(() => ({
   cards: [] as ReportCard[],
@@ -40,28 +71,50 @@ vi.mock('../../share/report-card-renderer', () => ({
   },
 }));
 
-vi.mock('../../engine/phaser2d', () => ({
-  createPhaser2DGame: () => ({
-    game: {
-      loop: {
-        sleep: (): void => {},
-        wake: (): void => {},
-      },
-    },
-    destroy: (): void => {},
-  }),
+vi.mock('../../engine/canvas2d', () => ({
+  createCanvas2D: (config: Canvas2DConfig) => {
+    const runtime: RuntimeMock = {
+      width: 480,
+      height: 480,
+      pause: vi.fn(),
+      resume: vi.fn(),
+      destroy: vi.fn(),
+    };
+    viewHarness.configs.push(config);
+    viewHarness.runtimes.push(runtime);
+    // The real runtime reports its initial size synchronously in its
+    // constructor and fires onReady after the first painted frame.
+    config.onResize?.({ width: 480, height: 480 });
+    queueMicrotask(() => config.onReady?.());
+    return runtime;
+  },
 }));
 
 vi.mock('./scene', () => ({
   Game2048Scene: class {
     private readonly onReady: (() => void) | undefined;
 
-    constructor(options: { onReady?: () => void }) {
-      this.onReady = options.onReady;
-      queueMicrotask(() => this.onReady?.());
-    }
+    readonly attach = vi.fn();
+    readonly update = vi.fn();
+    readonly resize = vi.fn();
+    readonly keyDown = vi.fn();
+    readonly keyUp = vi.fn();
+    readonly pointerDown = vi.fn();
+    readonly pointerMove = vi.fn();
+    readonly pointerUp = vi.fn();
+    readonly pointerLeave = vi.fn();
+    readonly notifyReady = vi.fn(() => {
+      this.onReady?.();
+    });
+    readonly render = vi.fn((state: unknown) => {
+      viewHarness.rendered.push(state);
+    });
+    readonly destroy = vi.fn();
 
-    render(): void {}
+    constructor(options: { onReady?: () => void } = {}) {
+      this.onReady = options.onReady;
+      viewHarness.scenes.push(this as unknown as SceneMock);
+    }
   },
 }));
 
@@ -329,6 +382,10 @@ beforeEach(() => {
   // The settlement label is formatted in local time and drops seconds.
   vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 30));
   renderer.cards.length = 0;
+  viewHarness.configs.length = 0;
+  viewHarness.scenes.length = 0;
+  viewHarness.runtimes.length = 0;
+  viewHarness.rendered.length = 0;
   clickedAnchors = [];
 
   createObjectURL = vi.fn(() => 'blob:2048-report');
@@ -1003,5 +1060,107 @@ describe('2048 restart seed', () => {
       seeds.push(target);
     }
     expect(new Set(seeds).size).toBe(seeds.length);
+  });
+});
+
+describe('2048 Canvas 2D wiring', () => {
+  it('mounts the runtime on the board element and attaches the scene', async () => {
+    const root = await mount(COLOR_BOARD);
+    const config = viewHarness.configs[0];
+    const scene = viewHarness.scenes[0];
+    const runtime = viewHarness.runtimes[0];
+    if (!config || !scene || !runtime) {
+      throw new Error('Expected the 2048 view to create a runtime and scene');
+    }
+
+    expect(config.parent).toBe(root.querySelector('[data-testid="2048-board"]'));
+    expect(config.ariaLabel).toBe('2048 棋盘');
+    expect(scene.attach).toHaveBeenCalledTimes(1);
+    expect(scene.attach).toHaveBeenCalledWith(runtime);
+    expect(scene.resize).toHaveBeenCalledWith({ width: 480, height: 480 });
+    expect(scene.notifyReady).toHaveBeenCalledTimes(1);
+    expect(scene.render).toHaveBeenCalled();
+    expect(viewHarness.rendered.at(-1)).toMatchObject({ status: 'playing' });
+  });
+
+  it('forwards update, resize, input and ready callbacks to the scene', async () => {
+    await mount(COLOR_BOARD);
+    const config = viewHarness.configs[0];
+    const scene = viewHarness.scenes[0];
+    if (!config || !scene) {
+      throw new Error('Expected the 2048 view to create a runtime and scene');
+    }
+
+    config.onUpdate?.(123, 16);
+    expect(scene.update).toHaveBeenCalledWith(123, 16);
+
+    config.onResize?.({ width: 320, height: 200 });
+    expect(scene.resize).toHaveBeenLastCalledWith({ width: 320, height: 200 });
+
+    const keyDown = new KeyboardEvent('keydown', { code: 'ArrowLeft' });
+    config.onKeyDown?.(keyDown);
+    expect(scene.keyDown).toHaveBeenCalledWith(keyDown);
+    const keyUp = new KeyboardEvent('keyup', { code: 'ArrowLeft' });
+    config.onKeyUp?.(keyUp);
+    expect(scene.keyUp).toHaveBeenCalledWith(keyUp);
+
+    const point: Canvas2DPoint = { x: 12, y: 34 };
+    const pointers = [
+      new PointerEvent('pointerdown'),
+      new PointerEvent('pointermove'),
+      new PointerEvent('pointerup'),
+      new PointerEvent('pointerleave'),
+    ] as const;
+    config.onPointerDown?.(point, pointers[0]);
+    config.onPointerMove?.(point, pointers[1]);
+    config.onPointerUp?.(point, pointers[2]);
+    config.onPointerLeave?.(point, pointers[3]);
+    expect(scene.pointerDown).toHaveBeenCalledWith(point, pointers[0]);
+    expect(scene.pointerMove).toHaveBeenCalledWith(point, pointers[1]);
+    expect(scene.pointerUp).toHaveBeenCalledWith(point, pointers[2]);
+    expect(scene.pointerLeave).toHaveBeenCalledWith(point, pointers[3]);
+
+    const readyCalls = scene.notifyReady.mock.calls.length;
+    config.onReady?.();
+    expect(scene.notifyReady).toHaveBeenCalledTimes(readyCalls + 1);
+  });
+
+  it('pauses and resumes with page visibility and tears both objects down', async () => {
+    await mount(COLOR_BOARD);
+    const scene = viewHarness.scenes[0];
+    const runtime = viewHarness.runtimes[0];
+    if (!scene || !runtime) {
+      throw new Error('Expected the 2048 view to create a runtime and scene');
+    }
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    hidden.mockReturnValue(false);
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(runtime.pause).toHaveBeenCalledTimes(1);
+    expect(runtime.resume).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(runtime.resume).toHaveBeenCalledTimes(1);
+
+    if (!mounted) {
+      throw new Error('Expected the 2048 view to be mounted');
+    }
+    mounted.handle.destroy();
+    expect(scene.destroy).toHaveBeenCalledTimes(1);
+    expect(runtime.destroy).toHaveBeenCalledTimes(1);
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(runtime.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the removed renderer query parameter', async () => {
+    const root = await mountHash(`${gameHash(COLOR_BOARD)}&renderer=canvas`);
+
+    expect(textOf(root, 'overlay-title')).toBe('合并出 2048');
+    expect(viewHarness.configs[0]).toBeDefined();
+    expect(viewHarness.configs[0]).not.toHaveProperty('renderer');
   });
 });
