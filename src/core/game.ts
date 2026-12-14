@@ -8,7 +8,7 @@ import type { ReportCard } from '../share/report-card';
  * Engines are loaded lazily by each game module. The shell and core layers never
  * import them, so adding a 3D game does not grow the 2D bundle (and vice versa).
  */
-export type GameEngine = 'phaser' | 'three' | 'dom';
+export type GameEngine = 'canvas2d' | 'three' | 'dom';
 
 export interface GameMeta {
   readonly id: string;

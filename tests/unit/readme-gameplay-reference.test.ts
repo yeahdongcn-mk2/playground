@@ -10,7 +10,7 @@ const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
 /** Games shipped in the registry; blank only demonstrates the framework. */
 const shippedGames = games.filter((game) => game.meta.id !== 'blank');
 const domGames = shippedGames.filter((game) => game.meta.engine === 'dom');
-const phaserGames = shippedGames.filter((game) => game.meta.engine === 'phaser');
+const canvas2dGames = shippedGames.filter((game) => game.meta.engine === 'canvas2d');
 
 const CHINESE_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'] as const;
 
@@ -29,13 +29,13 @@ function gameplayReference(source: string): string {
 }
 
 describe('README gameplay reference', () => {
-  it('derives six complete games with two DOM and four Phaser engines from the registry', () => {
+  it('derives six complete games with two DOM and four Canvas 2D engines from the registry', () => {
     expect(shippedGames).toHaveLength(6);
     expect(shippedGames.map((game) => game.meta.id)).toContain('zhen-sha');
     expect(shippedGames.map((game) => game.meta.title)).toContain('镇煞');
     expect(domGames.map((game) => game.meta.id)).toEqual(['minesweeper', 'zhen-sha']);
-    expect(phaserGames).toHaveLength(4);
-    expect(domGames.length + phaserGames.length).toBe(shippedGames.length);
+    expect(canvas2dGames).toHaveLength(4);
+    expect(domGames.length + canvas2dGames.length).toBe(shippedGames.length);
   });
 
   it('lists every complete game directory and names 镇煞 in the gameplay reference', () => {
@@ -50,13 +50,14 @@ describe('README gameplay reference', () => {
     expect(reference).toContain('镇煞');
   });
 
-  it('documents the DOM / Phaser split exactly as the registry derives it', () => {
+  it('documents the DOM / Canvas 2D split exactly as the registry derives it', () => {
     const reference = gameplayReference(README);
     const domTitles = domGames.map((game) => game.meta.title).join('与');
     expect(reference).toContain(`${domTitles}是 ${domGames.length} 款纯 DOM 参考`);
 
-    const phaserCountLabel = CHINESE_DIGITS[phaserGames.length] ?? '?';
-    expect(reference).toContain(`其余${phaserCountLabel}款使用 Phaser 场景`);
+    const canvas2dCountLabel = CHINESE_DIGITS[canvas2dGames.length] ?? '?';
+    expect(reference).toContain(`其余${canvas2dCountLabel}款使用 Canvas 2D 运行时`);
+    expect(reference).not.toMatch(/Phaser/i);
   });
 
   it('documents zhen-sha with its tests, settlement sheet and debug URL seam', () => {

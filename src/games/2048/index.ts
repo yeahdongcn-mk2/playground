@@ -13,7 +13,7 @@ export const game2048: GameModule = {
     englishTitle: 'Twenty Forty-Eight',
     description:
       '滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。',
-    engine: 'phaser',
+    engine: 'canvas2d',
     genre: '益智 · 数字',
     accent: '#fbbf24',
     controls: ['方向键 / WASD 滑动', '触屏在棋盘上滑动', 'R 开始 / 重新开始'],

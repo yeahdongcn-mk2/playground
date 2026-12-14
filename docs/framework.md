@@ -24,13 +24,13 @@
 | 语言 | TypeScript（strict） | 7.0.2 |
 | 构建 / 开发服务器 | Vite | 8.3.5 |
 | 页面壳 | 原生 DOM + CSS | — |
-| 2D 渲染 | 自研 Canvas 2D 运行时（按需加载）；旧 Phaser 4 适配层与依赖待 #1207 移除 | — |
+| 2D 渲染 | 自研 Canvas 2D 运行时（按需加载） | — |
 | 3D 引擎 | Three.js（首个 3D 游戏接入） | 0.187.0 |
 | 单元测试 | Vitest | 5.1.0 |
 | 端到端测试 | Playwright（Chromium + WebKit） | 1.64.1 |
 | Lint | oxlint（`src` / `tests` / `scripts` / `server` / `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs`（失败返回非 0） | 1.91.0 / 本地脚本 |
 
-自研 Canvas 2D 运行时与 Three.js **只能**出现在某个游戏的懒加载 chunk 中。共享外壳和 `core/` 保持引擎无关；这样替换引擎或升级大版本时不会波及大厅。旧 Phaser 适配层已无游戏引用，依赖与 `meta.engine` 文案待 #1207 移除；扫雷与镇煞是纯 DOM 游戏（`engine: 'dom'`），视图直接操作 DOM，完全不加载任何 2D 引擎。
+自研 Canvas 2D 运行时与 Three.js **只能**出现在某个游戏的懒加载 chunk 中。共享外壳和 `core/` 保持引擎无关；这样替换引擎或升级大版本时不会波及大厅。扫雷与镇煞是纯 DOM 游戏（`engine: 'dom'`），视图直接操作 DOM，完全不加载任何 2D 引擎。
 
 ## 3. 目录与依赖方向
 
@@ -52,7 +52,6 @@ src/
     dom.ts          DOM 查询与 HTML 转义
   engine/
     canvas2d.ts     引擎无关的 Canvas 2D 运行时（按需加载，全部 2D 游戏已使用）
-    phaser2d.ts     旧 Phaser 2D 适配层（已无游戏引用，待 #1207 移除）
   games/
     registry.ts     游戏注册表
     blank/          空白游戏（index 元数据、view DOM 外壳、scene Canvas 2D 场景）
@@ -87,7 +86,7 @@ games/<game>/view → 对应引擎（在 mount 内动态 import）
 
 ```ts
 // src/core/game.ts
-export type GameEngine = 'phaser' | 'three' | 'dom';
+export type GameEngine = 'canvas2d' | 'three' | 'dom';
 
 export interface GameMeta {
   id: string;
@@ -184,7 +183,7 @@ hashchange / 首次加载
 
 ## 6. 主循环、场景与资源
 
-2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形（圆角矩形、椭圆、数值调色板）、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；所有 2D 游戏都已改用它，旧 Phaser 适配层已无游戏引用（见下）。
+2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形（圆角矩形、椭圆、数值调色板）、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；所有 2D 游戏都已改用它。
 
 - **挂载与可访问性**：canvas 追加到 `config.parent`，带 `data-testid="game-canvas"`（`CANVAS_TEST_ID`）、`role="img"` 与 `aria-label`；未传 `ariaLabel` 时用 `DEFAULT_ARIA_LABEL`（「游戏画布」）。父容器负责确定高度。
 - **尺寸与 DPR**：canvas 的 CSS 尺寸取父容器实测值（容器为 0 时依次回退 `width` / `height` 与 640×480），backing store 按 `devicePixelRatio` 放大（可用 `devicePixelRatio` 覆盖，非有限值按 1）；绘制函数始终使用 CSS 像素坐标，运行时用 `setTransform` 把 DPR 应用到上下文。
@@ -213,8 +212,6 @@ const runtime = createCanvas2D({
 // 路由离开时：
 runtime.destroy();
 ```
-
-旧适配层 `src/engine/phaser2d.ts` 已无游戏引用，待 #1207 移除依赖。
 
 ### 资源加载
 
@@ -412,7 +409,7 @@ const vector = directions.vector(); // 对角线已归一化
        title: '我的游戏',
        englishTitle: 'My Game',
        description: '一句话玩法说明。',
-       engine: 'phaser',
+       engine: 'canvas2d',
        genre: '街机',
        accent: '#22d3ee',
        controls: ['方向键 / WASD', '鼠标或触屏'],
@@ -425,7 +422,7 @@ const vector = directions.vector(); // 对角线已归一化
    };
    ```
 
-2. **规则与场景分离**：把规则放在 `engine.ts`（无 DOM / 无 Phaser），先为边界写 Vitest；`scene.ts` 只读取状态快照并绘制。完整的拆分示例可参考 `src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）。
+2. **规则与场景分离**：把规则放在 `engine.ts`（无 DOM / 无引擎依赖），先为边界写 Vitest；`scene.ts` 只读取状态快照并绘制。完整的拆分示例可参考 `src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）。
 3. **DOM 外壳** `view.ts`：负责 HUD、覆盖层、按钮、触屏辅助键；2D 游戏用 `createCanvas2D()` 创建 Canvas 2D 运行时，DOM 游戏（如扫雷）直接操作 DOM（见 10.1），返回的 `destroy()` 里释放运行时、监听器与计时器。
 4. **注册**：在 `src/games/registry.ts` 的 `games` 数组加入 `myGame`，大厅自动出现卡片。
 5. **资源**：放到 `public/games/my-game/`，在场景里用运行时 `loadImage()` 按需加载；体积大的资源按需加载。
@@ -442,7 +439,7 @@ const vector = directions.vector(); // 对角线已归一化
 - 棋盘、难度选择器与按钮监听器挂在 `AbortController` 的 signal 上；`mountSignal` 的 abort 监听在 `destroy()` 中显式移除，计时器也在那里清理；
 - `?debug=1&rows=...&cols=...&mineCount=...&safeFirst=...` 提供只读状态与棋盘配置（另可用 `mines=row,col;...` 固定雷盘、`seed` 固定随机数；缺省、空串、非数字或非有限值回退为 1，只有显式 `seed=0` 才是 0），以及 e2e 专用的 `destroy()`，正常入口不安装调试 API。
 - 镇煞（`src/games/zhen-sha/`）同样演示 `engine: 'dom'`，并提供纯 DOM 调试接缝：hash 路由后只有精确的 `debug=1` 才启用（例如 `#/games/zhen-sha?debug=1`），正常入口不安装 `window.__playground`；`seed` 固定并记录回放种子（当前决斗无随机，保留给后续随机规则），`inputs=<action>@<tick>,...`（如 `block@180,charge@541,strike@542`）按绝对固定 tick 调度 block / charge / strike，手动 `step(n)` 推进 n 个固定步长，`restart()` 重置决斗并重新排定 URL 输入，`destroy()` 清理监听器、循环与调试接缝。
-- 新增 DOM 游戏时不需要 Phaser；`meta.engine` 写 `'dom'`，大厅会自动显示对应的引擎标签。
+- 新增 DOM 游戏时不需要 2D 引擎；`meta.engine` 写 `'dom'`，大厅会自动显示对应的引擎标签。
 
 ## 11. 3D（Three.js）接入
 
@@ -475,7 +472,7 @@ npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
-- 单测只覆盖引擎无关逻辑；不要在 Node 里启动 Phaser。
+- 单测只覆盖引擎无关逻辑；不要在 Node 里启动 Canvas 2D 运行时。
 - 端到端使用 `data-testid`，覆盖进入 / 返回、最近游玩时间、键盘 / 鼠标 / 触屏、修饰键、重置、容器级缩放、未知路由、快速切换的晚到 mount、休眠时销毁和监听器清理；贪食蛇、俄罗斯方块、2048、打砖块与扫雷另有完整玩法用例（暂停 / 重开、计分 / 结束、窗口失焦暂停与恢复、手机端触屏按钮或拖动、像素绘制与监听器清理，扫雷另有左右键、固定雷盘、难度预设与自定义切换、非法自定义错误、格子可见文本、焦点迁移、畸形调试雷盘回退、胜利 / 踩雷与计时器 / 调试接缝清理）。
 - 端到端会先构建，`webServer` 启动 `npm run preview`，因此测试的是生产产物，而不是 dev server。需要固定状态时由游戏通过 hash 路由后的 `?debug=1`（例如 `/#/games/breakout?debug=1`）提供只读调试接缝，测试不依赖开发服务器。
 - 生产构建后可用 `npm run preview` 手工检查 `dist/`。
@@ -570,10 +567,10 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含任何 2D 引擎；当前所有 2D 游戏都使用自研 Canvas 2D 运行时，旧 Phaser 适配层已无游戏引用，因此本地构建不再产出 Phaser chunk（`check:budget` 打印 `Phaser chunk: missing`，依赖待 #1207 移除），扫雷与镇煞等 DOM 游戏不加载任何 2D 引擎。
-- 入口 JS 约 21.38 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤480 KB gzip（当前约 130.53 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.77 KB gzip）；当前文件名 `zhen-sha-view-D9AT3WDm.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 21.38 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤480 KB gzip（当前约 130.53 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.77 KB gzip）；当前文件名 `zhen-sha-view-chfhT1AZ.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
-- 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景。
+- 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Canvas 2D 运行时。
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度曲线由砖块行数与球速控制。
 - 扫雷提供初级 / 中级 / 高级三档预设与 5–30 行、5–30 列的自定义棋盘；没有撤销、问号标记、道具或在线排行榜。
 - Lint 使用 oxlint 而不是 ESLint：TypeScript 7 暂无 JS Compiler API，`typescript-eslint` 的 peer 范围也尚未覆盖 TS 7；oxlint 负责 `src` / `tests` / `scripts` / `server` / `evidence` 的 JS/TS 语法与常见规则，error 与 warning 都会让 `npm run lint` 失败（warning 经 `--deny-warnings` 升级），目录边界由本地脚本 `scripts/check-boundaries.mjs` 补足，边界检查失败同样返回非 0。

@@ -38,7 +38,7 @@ const VIEW_HTML = `
         <span aria-hidden="true">←</span> 返回大厅
       </a>
       <div class="game-heading-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 益智 · Phaser 4</p>
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> 2D · 益智 · Canvas 2D</p>
         <h1>2048 <span>Twenty Forty-Eight</span></h1>
       </div>
       <dl class="game-2048-hud" aria-label="游戏数据">

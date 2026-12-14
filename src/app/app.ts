@@ -105,7 +105,7 @@ const SHELL_HTML = `
     <div class="footer-links">
       <a href="${REPO_URL}" target="_blank" rel="noreferrer">GitHub</a>
       <a href="${FRAMEWORK_DOC_URL}" target="_blank" rel="noreferrer">框架说明</a>
-      <span>Vite 8 · TypeScript 7 · Phaser 4</span>
+      <span>Vite 8 · TypeScript 7 · Canvas 2D</span>
     </div>
   </footer>
 `;

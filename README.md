@@ -28,7 +28,7 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 ![扫雷游戏中](docs/screenshots/after-minesweeper-playing-desktop.png)
 
 - **共享外壳**：Hash 路由、大厅、加载 / 错误态、音效开关、命名空间存储与可访问性约定。
-- **按需引擎**：自研 Canvas 2D 运行时只随使用它的 2D 游戏 chunk 懒加载，扫雷与镇煞是纯 DOM 视图；旧 Phaser 适配层已无游戏引用，依赖与 `meta.engine` 文案待 #1207 收口；3D 预留 Three.js 接入位，不拖累首屏。
+- **按需引擎**：自研 Canvas 2D 运行时只随使用它的 2D 游戏 chunk 懒加载，扫雷与镇煞是纯 DOM 视图；2D 引擎标识为 `canvas2d`，大厅卡片标签为 Canvas 2D；3D 预留 Three.js 接入位，不拖累首屏。
 - **最小 2D 框架**：2D 游戏共用自研 Canvas 2D 运行时，由它统一主循环、容器缩放、ResizeObserver、输入约定、绘制原语与销毁生命周期。
 - **完整可玩贪食蛇**：20×20 棋盘，吃果实 +10 分、变长、加速；撞墙 / 自撞结束；最高分持久化；键盘、触屏 D-pad 与滑动都能玩。
 - **完整可玩俄罗斯方块**：10×20 棋盘，七种方块（I / O / T / S / Z / J / L）、旋转与踢墙、左右移动、加速下落、消行计分、等级加速；堆顶结束，支持暂停 / 重开；键盘与移动端触屏按钮都能玩。
@@ -448,8 +448,7 @@ src/
     input.ts               方向键映射、方向状态、归一化与边界钳制
     dom.ts                 DOM 查询、文本更新与 HTML 转义
   engine/
-    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，贪食蛇、俄罗斯方块、2048、打砖块与空白示例已使用）
-    phaser2d.ts            旧 Phaser 2D 适配层（已无游戏引用，待 #1207 移除）
+    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，全部 2D 游戏已使用）
   games/
     registry.ts            游戏注册表（只含元数据与懒加载入口）
     snake/
@@ -522,7 +521,7 @@ games/<game>/scene → 对应引擎（动态 import）
 本仓库从 Issue #11 起步：一套可以继续扩展的网页游戏工程骨架，以及第一款完整游戏「贪食蛇」。Issue #19、#24、#27、#33 先后接入了「俄罗斯方块」「2048」「打砖块」与「扫雷」，Issue #250 接入了第六款完整游戏「镇煞」。空白画布保留为框架示例。
 
 1. 新建 `src/games/<id>/index.ts`，导出 `GameModule`：编写 `meta`，在 `mount()` 内动态 `import()` 自己的视图。
-2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏复用 `src/engine/canvas2d.ts` 的 `createCanvas2D()`（旧 `src/engine/phaser2d.ts` 适配层已无游戏引用，待 #1207 移除）；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势、结算战绩符与测试；hash 路由后加 `?debug=1`（例如 `#/games/zhen-sha?debug=1`）安装调试接缝，用 `seed` 固定种子（缺省或非法值回退 `1`），用 `inputs=block@180,charge@541,strike@542` 指定绝对 tick 动作计划（非法条目逐条忽略），用 `step(n)` 手动固定步进，并通过 `window.__playground` 暴露 `getState` / `input` / `step` / `restart` / `destroy`）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景；最小示例参考 `src/games/blank/`。
+2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏复用 `src/engine/canvas2d.ts` 的 `createCanvas2D()`；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势、结算战绩符与测试；hash 路由后加 `?debug=1`（例如 `#/games/zhen-sha?debug=1`）安装调试接缝，用 `seed` 固定种子（缺省或非法值回退 `1`），用 `inputs=block@180,charge@541,strike@542` 指定绝对 tick 动作计划（非法条目逐条忽略），用 `step(n)` 手动固定步进，并通过 `window.__playground` 暴露 `getState` / `input` / `step` / `restart` / `destroy`）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Canvas 2D 运行时；最小示例参考 `src/games/blank/`。
 3. 在 `src/games/registry.ts` 的 `games` 数组里注册；大厅会自动出现一张卡片。
 4. 需要新资源时放到 `public/games/<id>/`，在场景里用运行时 `loadImage()` 按需加载。
 
@@ -535,7 +534,7 @@ games/<game>/scene → 对应引擎（动态 import）
 | 语言 | TypeScript 7（strict） |
 | 构建 / 开发服务器 | Vite 8 |
 | 页面壳 | 原生 DOM + CSS，无 UI 框架 |
-| 2D 渲染 | 自研 Canvas 2D 运行时（按游戏懒加载）；旧 Phaser 4 适配层与依赖待 #1207 移除 |
+| 2D 渲染 | 自研 Canvas 2D 运行时（按游戏懒加载） |
 | DOM 游戏 | 原生 DOM + CSS（扫雷与镇煞，不加载引擎） |
 | 3D 引擎 | Three.js（首个 3D 游戏时接入） |
 | 单元测试 | Vitest |
@@ -553,11 +552,11 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 6055 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.69 KB (21.38 KB gzip)
+# Entry JS: 74.70 KB (21.38 KB gzip)
 # All JS chunks: 130.53 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
 # Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)
-# Zhen Sha view JS: zhen-sha-view-D9AT3WDm.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-chfhT1AZ.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）

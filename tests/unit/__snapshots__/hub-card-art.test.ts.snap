@@ -3,7 +3,7 @@
 exports[`hub card art > keeps the other five cards on their existing dedicated art > 2048 card art 1`] = `
 "<div class="game-card-art game-card-art--2048"
         aria-hidden="true">
-        <span class="game-card-engine">Phaser 4</span>
+        <span class="game-card-engine">Canvas 2D</span>
 
       <svg class="game-2048-card-art" viewBox="0 0 220 132" aria-hidden="true">
         <g>
@@ -45,7 +45,7 @@ exports[`hub card art > keeps the other five cards on their existing dedicated a
 exports[`hub card art > keeps the other five cards on their existing dedicated art > breakout card art 1`] = `
 "<div class="game-card-art game-card-art--breakout"
         aria-hidden="true">
-        <span class="game-card-engine">Phaser 4</span>
+        <span class="game-card-engine">Canvas 2D</span>
 
       <svg class="breakout-card-art" viewBox="0 0 220 132" aria-hidden="true">
         <g fill="#22d3ee">
@@ -144,7 +144,7 @@ exports[`hub card art > keeps the other five cards on their existing dedicated a
 exports[`hub card art > keeps the other five cards on their existing dedicated art > snake card art 1`] = `
 "<div class="game-card-art game-card-art--snake"
         aria-hidden="true">
-        <span class="game-card-engine">Phaser 4</span>
+        <span class="game-card-engine">Canvas 2D</span>
 
       <svg class="snake-card-art" viewBox="0 0 220 132" aria-hidden="true">
         <defs>
@@ -172,7 +172,7 @@ exports[`hub card art > keeps the other five cards on their existing dedicated a
 exports[`hub card art > keeps the other five cards on their existing dedicated art > tetris card art 1`] = `
 "<div class="game-card-art game-card-art--tetris"
         aria-hidden="true">
-        <span class="game-card-engine">Phaser 4</span>
+        <span class="game-card-engine">Canvas 2D</span>
 
       <svg class="tetris-card-art" viewBox="0 0 220 132" aria-hidden="true">
         <g stroke="rgba(255,255,255,0.2)" stroke-width="1">
