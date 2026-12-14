@@ -51,7 +51,8 @@ src/
     input.ts        方向键映射、DirectionState、边界钳制
     dom.ts          DOM 查询与 HTML 转义
   engine/
-    phaser2d.ts     Phaser 2D 适配层
+    canvas2d.ts     引擎无关的 Canvas 2D 运行时（按需加载，待 2D 游戏迁移）
+    phaser2d.ts     Phaser 2D 适配层（当前游戏仍在用）
   games/
     registry.ts     游戏注册表
     blank/          空白游戏（index 元数据、view DOM 外壳、scene Phaser 场景）
@@ -183,41 +184,56 @@ hashchange / 首次加载
 
 ## 6. 主循环、场景与资源
 
-2D 游戏使用 Phaser 的 `Scene` 生命周期与 `update(time, delta)` 主循环。共享适配层 `src/engine/phaser2d.ts` 统一：
+2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；当前游戏仍在使用旧 Phaser 适配层（见下）。
 
-- `Phaser.AUTO`（WebGL 优先，Canvas 回退）；
-- 挂载容器、`Scale.RESIZE`、`autoCenter`；
-- 3 个活动指针（鼠标 / 多指触屏）；
-- `ResizeObserver` + `orientationchange` 触发容器重测；先 `scale.getParentBounds()` 再 `scale.refresh()`，侧栏或分栏导致的「只有容器变、窗口没变」也能适配；
-- canvas 的 `data-testid`、`aria-label` 与 `role`；
-- `destroy()` 断开观察器、移除全局监听器并调用 `game.destroy(true)`；若主循环在休眠（页面隐藏或游戏主动暂停），会先 `loop.wake()`，保证 Phaser 的延迟销毁仍然执行。
-- Phaser 4 的 `VisibilityHandler` 会写入 `window.onblur/onfocus` 和 `document` 的 `visibilitychange`；适配层在销毁时恢复 / 移除这些全局监听，重复进入游戏不会累积监听器。
+- **挂载与可访问性**：canvas 追加到 `config.parent`，带 `data-testid="game-canvas"`（`CANVAS_TEST_ID`）、`role="img"` 与 `aria-label`；未传 `ariaLabel` 时用 `DEFAULT_ARIA_LABEL`（「游戏画布」）。父容器负责确定高度。
+- **尺寸与 DPR**：canvas 的 CSS 尺寸取父容器实测值（容器为 0 时依次回退 `width` / `height` 与 640×480），backing store 按 `devicePixelRatio` 放大（可用 `devicePixelRatio` 覆盖，非有限值按 1）；绘制函数始终使用 CSS 像素坐标，运行时用 `setTransform` 把 DPR 应用到上下文。
+- **容器重算**：`ResizeObserver` 观察父容器，`orientationchange` 也触发同一次重算；即使窗口尺寸没变、只有容器变化（侧栏 / 分栏）也会重算，并在初始与每次变化后调用 `onResize(size)`。
+- **主循环**：每帧调用 `onUpdate(time, delta)`。`time` 是累加后的单调时钟（暂停、切页不会跳变），`delta` 先取帧间隔再钳制到 `[0, DEFAULT_MAX_DELTA]`，默认上限 100 ms，可用 `maxDelta` 覆盖；`runtime.time.now` 与 `isRunning` 暴露同一状态。
+- **输入**：`onKeyDown` / `onKeyUp` 收到键盘事件；`onPointerDown` / `onPointerMove` / `onPointerUp` / `onPointerLeave` 收到画布内坐标（按 `getBoundingClientRect()` 换算成 CSS 像素，与 DPR 无关）；指针按下时捕获、抬起 / 取消时释放，拖出画布仍能收到后续事件。
+- **绘制**：`drawText`、`drawRect`、`drawCircle`、`drawLine`、`drawImage` 与 `clear` 都使用逻辑坐标；`clear()` 不带颜色时清成透明，带颜色时计作一帧绘制。
+- **图片降级**：`loadImage(src)` 加载失败也 resolve 成 `ok: false`，不抛错（宽高为 0、`element` 为 null）；对失败图片调用 `drawImage` 是 no-op，调用方保留已经画好的程序化占位物。
+- **首帧 ready**：构造后立即开始循环，`ready` Promise 与 `onReady` 只在第一帧真的发出绘制调用后 settle（`isReady` 可查）；销毁早于首帧时 `ready` 保持 pending，不会误报就绪。
+- **暂停与恢复**：`document.visibilityState` 变为 `hidden` 时停掉 RAF，恢复可见时续跑；游戏也可以 `pause()` / `resume()` 主动暂停，隐藏页不会因为 `resume()` 起跑，`isRunning` 反映当前是否已安排帧。
+- **销毁**：`destroy()` 移除 canvas、`ResizeObserver`、键盘 / `orientationchange` / `visibilitychange` 全局监听与全部指针监听，并取消已安排的 RAF；重复调用是安全 no-op。路由离开时在 `GameHandle.destroy()` 里调用它。
 
 创建方式：
 
 ```ts
-const runtime = createPhaser2DGame({
+import { createCanvas2D } from '../../engine/canvas2d';
+
+const runtime = createCanvas2D({
   parent: canvasHost,
-  scene: new MyScene(callbacks),
   ariaLabel: '我的游戏画布',
+  onUpdate: (time, delta) => {
+    // time 单调递增，delta ≤ DEFAULT_MAX_DELTA
+  },
 });
+
 // 路由离开时：
 runtime.destroy();
 ```
 
+旧适配层 `src/engine/phaser2d.ts` 当前游戏仍在用，待 #1204–#1208 迁移完成后替换。
+
 ### 资源加载
 
-资源放在 `public/games/<id>/`，Vite 会原样静态托管；用场景的 `preload()` 加载：
+资源放在 `public/games/<id>/`，Vite 会原样静态托管；用运行时的 `loadImage` 加载：
 
 ```ts
-preload(): void {
-  this.load.image('hero', `${import.meta.env.BASE_URL}games/my-game/hero.svg`);
+const hero = await runtime.loadImage(
+  `${import.meta.env.BASE_URL}games/my-game/hero.svg`,
+);
+if (hero.ok) {
+  runtime.drawImage(hero, 0, 0);
+} else {
+  // 保留程序化占位物：失败图片的 drawImage 是 no-op
 }
 ```
 
 - `import.meta.env.BASE_URL` 保证部署在子路径时也能找到资源。
-- 加载失败时应在 `create()` 里回退到程序绘制的占位物，空白示例演示了这种降级。
-- 引擎自身是动态 import 的 chunk；不要在大厅或 `core/` 里静态导入 Phaser。
+- 加载失败时 `hero.ok` 为 false，调用方继续画程序绘制的占位物；空白示例在迁移到本运行时后沿用同一条降级路径。
+- 运行时自身是按需 chunk；不要在大厅或 `core/` 里静态导入它。
 
 ## 7. 输入
 
