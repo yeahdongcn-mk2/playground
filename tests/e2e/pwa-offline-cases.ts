@@ -49,14 +49,14 @@ interface GameEntry {
   readonly id: string;
   readonly title: string;
   readonly rootTestId: string;
-  readonly engine: 'canvas2d' | 'dom';
+  readonly engine: 'phaser' | 'dom';
 }
 
-const CANVAS2D_GAME: GameEntry = {
+const PHASER_GAME: GameEntry = {
   id: 'breakout',
   title: '打砖块',
   rootTestId: 'breakout-game',
-  engine: 'canvas2d',
+  engine: 'phaser',
 };
 const DOM_GAME: GameEntry = {
   id: 'minesweeper',
@@ -66,10 +66,10 @@ const DOM_GAME: GameEntry = {
 };
 
 const GAMES: readonly GameEntry[] = [
-  { id: 'snake', title: '贪食蛇', rootTestId: 'snake-game', engine: 'canvas2d' },
-  { id: 'tetris', title: '俄罗斯方块', rootTestId: 'tetris-game', engine: 'canvas2d' },
-  { id: '2048', title: '2048', rootTestId: '2048-game', engine: 'canvas2d' },
-  CANVAS2D_GAME,
+  { id: 'snake', title: '贪食蛇', rootTestId: 'snake-game', engine: 'phaser' },
+  { id: 'tetris', title: '俄罗斯方块', rootTestId: 'tetris-game', engine: 'phaser' },
+  { id: '2048', title: '2048', rootTestId: '2048-game', engine: 'phaser' },
+  PHASER_GAME,
   DOM_GAME,
   { id: 'zhen-sha', title: '镇煞', rootTestId: 'zhen-sha-game', engine: 'dom' },
 ];
@@ -325,7 +325,7 @@ async function expectGameOpening(page: Page, game: GameEntry): Promise<void> {
       throw new Error(`unknown offline game ${game.id}`);
   }
 
-  if (game.engine === 'canvas2d') {
+  if (game.engine === 'phaser') {
     await expect(
       page.getByTestId('overlay').getByRole('button', { name: '开始游戏' }),
     ).toBeVisible();
@@ -397,9 +397,9 @@ export function definePwaOfflineCases(): void {
     const session = await warmUpControlledApp(page);
     try {
       await context.setOffline(true);
-      await openOfflineRoute(page, `#/games/${CANVAS2D_GAME.id}`);
+      await openOfflineRoute(page, `#/games/${PHASER_GAME.id}`);
       await expectOfflineCacheContract(page, session);
-      await expectGameOpening(page, CANVAS2D_GAME);
+      await expectGameOpening(page, PHASER_GAME);
     } finally {
       await context.setOffline(false);
     }

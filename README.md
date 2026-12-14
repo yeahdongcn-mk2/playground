@@ -552,11 +552,11 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 6053 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.69 KB (21.38 KB gzip)
+# Entry JS: 74.70 KB (21.38 KB gzip)
 # All JS chunks: 130.53 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
 # Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)
-# Zhen Sha view JS: zhen-sha-view-D9AT3WDm.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-chfhT1AZ.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -695,7 +695,8 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 镇煞幽灵同场只属于镇煞：标准开局只接受 180 / 270 tick，非标准开局只显示 `ghost-notice` 并照常按本地开局进行；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。单局录制上限为 2048 个输入 / 72000 tick / 600000 ms，编码后的 code 最长 32768 字符；本机账本 `playground:v1:ghost.history` 最多保留 20 条，整份 payload 通常不超过 32768 B，但单条合法录制本身超预算时仍保留最新一条（此时 payload 会超过 32768 B）。Playwright WebKit 是 Linux 上的模拟 WebKit，不等于 iOS Safari（不模拟动态地址栏与安全区），幽灵墙、大厅「本机幽灵」与回放的 iOS 渲染仍需人工验收。
 - 3D（Three.js）只预留契约与目录路径，参考实现要等首个 3D 游戏接入。
 - 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏契约、framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048、打砖块、幽灵墙 / 大厅「本机幽灵」与战报保存 / 深链的手机端 spec 已覆盖两引擎，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。窄屏契约的边界是最低视口 320×640（高度 <640 不保证）、矩阵外组合（如 375×640、400×667）不承诺首屏重开，以及列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
-- 扫雷使用原生 DOM 网格，不进入 2D 引擎 chunk；俄罗斯方块与打砖块已迁到 Canvas 2D 运行时，旧 Phaser 适配层已移除，构建不再产出 Phaser chunk；大厅首屏和纯 DOM 游戏都不包含引擎。
+- 扫雷使用原生 DOM 网格，不进入 Phaser chunk；俄罗斯方块与打砖块已迁到 Canvas 2D 运行时，当前没有游戏引用旧 Phaser 适配层（待 #1207 移除依赖）。
+- 旧 Phaser 适配层已无游戏引用，构建不再产出 Phaser chunk（依赖待 #1207 移除）；大厅首屏和纯 DOM 游戏都不包含引擎。
 
 ## 快速开始
 

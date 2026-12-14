@@ -269,10 +269,10 @@ describe('framework check:budget documentation', () => {
       'Phaser chunk',
       'docs/framework.md 第 14 节',
     );
-    expect(line, '第 14 节应说明旧 Phaser 适配层已移除').toContain(
-      '旧 Phaser 适配层已移除',
+    expect(line, '第 14 节应说明旧 Phaser 适配层已无游戏引用').toContain(
+      '旧 Phaser 适配层已无游戏引用',
     );
-    expect(line, '第 14 节不应再保留待 #1207 移除的旧文案').not.toContain('#1207');
+    expect(line, '第 14 节应说明旧 Phaser 适配层待 #1207 移除').toContain('#1207');
     expect(line, '第 14 节应说明构建不再产出 Phaser chunk').toContain('missing');
 
     // README pastes the real `npm run check:budget` output; the docs must not
