@@ -451,7 +451,9 @@ describe('evidence/plan-1143 report metadata', () => {
     expect(report.issue).toBe(1143);
     expect(report.scene).toBe('#/ (lobby first screen)');
     expect(report.afterCommit).toBe(FINAL_COMMIT);
-    expect(report.lanes.B.label).toContain('文档守卫测试');
+    expect(report.lanes.B.label).toBe(
+      '本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）',
+    );
     expect(report.lanes.A.before).toEqual({
       commit: OLD_LOBBY_COMMIT,
       productTreeSha256: OLD_TREE_SHA256,
@@ -774,6 +776,9 @@ describe('evidence/plan-1143 README', () => {
     expect(readme).toContain('逐字节');
     expect(readme).toContain('748332');
     expect(readme).toContain('文档守卫测试');
+    expect(readme).toContain('tests/unit/framework-lobby-docs.test.ts');
+    expect(readme).toContain('tests/unit/readme-lobby-docs.test.ts');
+    expect(readme).toContain('156.0.8078.80');
     expect(readme).toContain(`${REPORT_RECORD_COUNT} 条`);
     expect(readme).toContain(`${ACHIEVEMENT_UNLOCKED}/${ACHIEVEMENT_TOTAL}`);
     for (const evidence of [
@@ -953,6 +958,7 @@ describe('evidence/plan-1143 capture script guards', () => {
       expect(script, `capture.mjs must contain ${value}`).toContain(value);
     }
     expect(script).toContain('--after-commit');
+    expect(script).toContain('本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）');
     expect(script).toContain('previous.afterCommit');
     expect(script).toContain('assertPinnedAfterCommit(AFTER_COMMIT)');
     expect(script).toMatch(/child\.signalCode !== null/);
