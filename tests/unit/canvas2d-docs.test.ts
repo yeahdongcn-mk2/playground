@@ -8,6 +8,7 @@ import {
   DEFAULT_ARIA_LABEL,
   DEFAULT_MAX_DELTA,
   createCanvas2D,
+  cssColor,
 } from '../../src/engine/canvas2d';
 
 /**
@@ -70,14 +71,25 @@ const CONTRACT_POINTS: readonly ContractPoint[] = [
     name: '文本与基本图形绘制',
     line: '**绘制**',
     markers: [
-      'drawText',
-      'drawRect',
-      'drawRoundedRect',
-      'drawCircle',
-      'drawLine',
-      'clear',
+      '`drawText`',
+      '`drawRect`',
+      '`drawRoundedRect`',
+      '`drawEllipse`',
+      'drawEllipse({ x, y, radiusX, radiusY }, style)',
+      '`drawCircle`',
+      '`drawLine`',
+      'cssColor(0xRRGGBB, alpha = 1)',
       '0..min(width, height) / 2',
+      '宽高一半',
+      '负宽高沿用 `drawRect` 的相反方向绘制',
+      '零尺寸不绘制',
+      '非有限或零半径不绘制',
+      '钳到 `[0, 1]`',
+      '缺省时白色填充',
       '只给 `stroke` 时不默认白填充',
+      '不透明输出',
+      'rgba(r, g, b, a)',
+      '`clear()`',
     ],
   },
   {
@@ -172,12 +184,15 @@ function collectProblems(text: string): string[] {
 }
 
 describe('docs/framework.md Canvas 2D runtime contract', () => {
-  it('documents the constants the runtime actually exports', () => {
+  it('documents the symbols the runtime actually exports', () => {
     expect(CANVAS_TEST_ID).toBe('game-canvas');
     expect(DEFAULT_ARIA_LABEL).toBe('游戏画布');
     expect(DEFAULT_MAX_DELTA).toBe(100);
     expect(typeof createCanvas2D).toBe('function');
     expect(typeof Canvas2DRuntime).toBe('function');
+    expect(typeof cssColor).toBe('function');
+    expect(typeof Canvas2DRuntime.prototype.drawRoundedRect).toBe('function');
+    expect(typeof Canvas2DRuntime.prototype.drawEllipse).toBe('function');
 
     const section = sectionSix(FRAMEWORK) ?? '';
     expect(section).toContain(CANVAS_TEST_ID);

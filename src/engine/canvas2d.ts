@@ -50,6 +50,12 @@ export interface Canvas2DCircle extends Canvas2DPoint {
   readonly radius: number;
 }
 
+/** An axis-aligned ellipse in logical canvas coordinates. */
+export interface Canvas2DEllipse extends Canvas2DPoint {
+  readonly radiusX: number;
+  readonly radiusY: number;
+}
+
 /**
  * The clock handed to `update`. `now` is the runtime's monotonic clock in
  * milliseconds: it only moves forward, accumulates the capped deltas (so it
@@ -90,6 +96,30 @@ export interface Canvas2DTextStyle {
   readonly align?: CanvasTextAlign;
   readonly baseline?: CanvasTextBaseline;
   readonly maxWidth?: number;
+}
+
+/**
+ * Convert a `0xRRGGBB` numeric palette entry to a CSS colour string.
+ *
+ * Only the low 24 bits are used (fractional input is floored), so the numeric
+ * colours the games already keep in their palettes pass through unchanged.
+ * `alpha` is clamped to `[0, 1]` and kept as is: `1` becomes `#rrggbb`,
+ * anything lower stays an `rgba(r, g, b, a)` string instead of being dropped.
+ * Non-finite input degrades instead of producing an invalid colour: a
+ * non-finite `rgb` becomes black (opaque `#000000`, or `rgba(0, 0, 0, a)`
+ * when translucent) and a non-finite `alpha` becomes opaque, matching the
+ * runtime's no-op-over-throw drawing style.
+ */
+export function cssColor(rgb: number, alpha = 1): string {
+  const value = Number.isFinite(rgb) ? Math.floor(rgb) & 0xffffff : 0;
+  const clamped = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 1;
+  if (clamped >= 1) {
+    return `#${value.toString(16).padStart(6, '0')}`;
+  }
+  const red = (value >> 16) & 0xff;
+  const green = (value >> 8) & 0xff;
+  const blue = value & 0xff;
+  return `rgba(${red}, ${green}, ${blue}, ${clamped})`;
 }
 
 /** Options accepted by `createCanvas2D`. */
@@ -451,6 +481,40 @@ export class Canvas2DRuntime {
     const fill = style.fill ?? (style.stroke === undefined ? DEFAULT_FILL : undefined);
     context.beginPath();
     context.arc(circle.x, circle.y, radius, 0, Math.PI * 2);
+    context.closePath();
+    if (fill !== undefined) {
+      context.fillStyle = fill;
+      context.fill();
+      this.painted = true;
+    }
+    if (style.stroke !== undefined) {
+      context.strokeStyle = style.stroke;
+      context.lineWidth = style.lineWidth ?? 1;
+      context.stroke();
+      this.painted = true;
+    }
+  }
+
+  /**
+   * Fill and / or stroke an axis-aligned ellipse. Radii are clamped at zero and
+   * non-finite radii are treated as zero, so an empty ellipse is a no-op just
+   * like `drawCircle`; the fill / stroke defaults match `drawRect`. Rotation is
+   * intentionally not part of the contract.
+   */
+  drawEllipse(ellipse: Canvas2DEllipse, style: Canvas2DShapeStyle = {}): void {
+    const radiusX = Number.isFinite(ellipse.radiusX)
+      ? Math.max(0, ellipse.radiusX)
+      : 0;
+    const radiusY = Number.isFinite(ellipse.radiusY)
+      ? Math.max(0, ellipse.radiusY)
+      : 0;
+    if (radiusX === 0 || radiusY === 0) {
+      return;
+    }
+    const context = this.context;
+    const fill = style.fill ?? (style.stroke === undefined ? DEFAULT_FILL : undefined);
+    context.beginPath();
+    context.ellipse(ellipse.x, ellipse.y, radiusX, radiusY, 0, 0, Math.PI * 2);
     context.closePath();
     if (fill !== undefined) {
       context.fillStyle = fill;

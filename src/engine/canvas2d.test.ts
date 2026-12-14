@@ -9,6 +9,7 @@ import {
   type Canvas2DImageElement,
   type Canvas2DRuntime,
   createCanvas2D,
+  cssColor,
 } from './canvas2d';
 
 /**
@@ -34,6 +35,7 @@ function createFakeContext() {
     strokeRect: vi.fn(),
     beginPath: vi.fn(),
     arc: vi.fn(),
+    ellipse: vi.fn(),
     closePath: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
@@ -750,6 +752,70 @@ describe('drawing', () => {
     expect(harness.context.strokeRect).toHaveBeenLastCalledWith(100, 100, -50, -40);
   });
 
+  it('draws ellipses with fill, stroke and an elliptical path', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawEllipse(
+      { x: 30, y: 40, radiusX: 10, radiusY: 6 },
+      { fill: '#abcdef', stroke: '#123456', lineWidth: 2 },
+    );
+
+    expect(harness.context.beginPath).toHaveBeenCalledTimes(1);
+    expect(harness.context.ellipse).toHaveBeenLastCalledWith(
+      30,
+      40,
+      10,
+      6,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    expect(harness.context.closePath).toHaveBeenCalledTimes(1);
+    expect(harness.context.fillStyle).toBe('#abcdef');
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.strokeStyle).toBe('#123456');
+    expect(harness.context.lineWidth).toBe(2);
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips zero, negative and non-finite ellipses', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: 0, radiusY: 5 },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: 5, radiusY: 0 },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: -5, radiusY: 5 },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: 5, radiusY: -5 },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: Number.NaN, radiusY: 5 },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: 5, radiusY: Number.POSITIVE_INFINITY },
+      { fill: '#fff', stroke: '#000' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: Number.NEGATIVE_INFINITY, radiusY: 5 },
+      { fill: '#fff', stroke: '#000' },
+    );
+
+    expect(harness.context.beginPath).not.toHaveBeenCalled();
+    expect(harness.context.ellipse).not.toHaveBeenCalled();
+    expect(harness.context.fill).not.toHaveBeenCalled();
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
   it('defaults a style-less shape to a white fill', () => {
     const harness = createHarness();
 
@@ -769,6 +835,53 @@ describe('drawing', () => {
     harness.context.fillStyle = '';
     harness.runtime.drawRoundedRect({ x: 0, y: 0, width: 10, height: 10 }, 2);
     expect(harness.context.fillStyle).toBe('#ffffff');
+    expect(harness.context.fill).toHaveBeenCalledTimes(2);
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+
+    // The ellipse primitive follows the same style-less default.
+    harness.context.fillStyle = '';
+    harness.runtime.drawEllipse({ x: 0, y: 0, radiusX: 5, radiusY: 3 });
+    expect(harness.context.fillStyle).toBe('#ffffff');
+    expect(harness.context.fill).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not fill a stroke-only rounded rect or ellipse', () => {
+    const harness = createHarness();
+
+    // Pretend a previous draw left a non-default width so the assertion proves
+    // each helper applies its own `lineWidth ?? 1` default.
+    harness.context.lineWidth = 7;
+    harness.runtime.drawRoundedRect(
+      { x: 0, y: 0, width: 10, height: 10 },
+      2,
+      { stroke: '#000' },
+    );
+    expect(harness.context.lineWidth).toBe(1);
+
+    harness.context.lineWidth = 7;
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: 5, radiusY: 3 },
+      { stroke: '#000' },
+    );
+    expect(harness.context.lineWidth).toBe(1);
+
+    expect(harness.context.fill).not.toHaveBeenCalled();
+    expect(harness.context.stroke).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not stroke a fill-only rounded rect or ellipse', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawRoundedRect(
+      { x: 0, y: 0, width: 10, height: 10 },
+      2,
+      { fill: '#123456' },
+    );
+    harness.runtime.drawEllipse(
+      { x: 0, y: 0, radiusX: 5, radiusY: 3 },
+      { fill: '#123456' },
+    );
+
     expect(harness.context.fill).toHaveBeenCalledTimes(2);
     expect(harness.context.stroke).not.toHaveBeenCalled();
   });
@@ -824,6 +937,42 @@ describe('drawing', () => {
     expect(asset.height).toBe(0);
     expect(() => harness.runtime.drawImage(asset, 0, 0)).not.toThrow();
     expect(harness.context.drawImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('cssColor', () => {
+  it('converts numeric palette entries to CSS colours and keeps alpha', () => {
+    expect(cssColor(0x112233)).toBe('#112233');
+    expect(cssColor(0x112233, 1)).toBe('#112233');
+    expect(cssColor(0xffffff)).toBe('#ffffff');
+    expect(cssColor(0x000000)).toBe('#000000');
+    expect(cssColor(0x112233, 0.5)).toBe('rgba(17, 34, 51, 0.5)');
+    expect(cssColor(0xffffff, 0.12)).toBe('rgba(255, 255, 255, 0.12)');
+    expect(cssColor(0x000000, 0)).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('clamps alpha, masks out higher bits and falls back on non-finite input', () => {
+    // Only the low 24 bits are a colour; the numeric palettes never exceed them.
+    expect(cssColor(0xff112233, 0.25)).toBe('rgba(17, 34, 51, 0.25)');
+    expect(cssColor(0x112233, 2)).toBe('#112233');
+    expect(cssColor(0x112233, -1)).toBe('rgba(17, 34, 51, 0)');
+    expect(cssColor(0x112233, Number.NaN)).toBe('#112233');
+    expect(cssColor(0x112233, Number.POSITIVE_INFINITY)).toBe('#112233');
+    expect(cssColor(0x112233, Number.NEGATIVE_INFINITY)).toBe('#112233');
+    expect(cssColor(Number.NaN)).toBe('#000000');
+    // A non-finite rgb still goes through the alpha branch when translucent.
+    expect(cssColor(Number.NaN, 0.5)).toBe('rgba(0, 0, 0, 0.5)');
+    // Alpha is preserved as-is apart from the [0, 1] clamp, so a near-opaque
+    // value stays translucent instead of silently becoming #rrggbb.
+    expect(cssColor(0x112233, 0.9999)).toBe('rgba(17, 34, 51, 0.9999)');
+    expect(cssColor(0x112233, 0.30004)).toBe('rgba(17, 34, 51, 0.30004)');
+    expect(cssColor(0x112233, 0.12345)).toBe('rgba(17, 34, 51, 0.12345)');
+  });
+
+  it('floors fractional rgb values and masks negatives into 24 bits', () => {
+    expect(cssColor(0x112233 + 0.9)).toBe('#112233');
+    expect(cssColor(-1)).toBe('#ffffff');
+    expect(cssColor(0x1000000)).toBe('#000000');
   });
 });
 
@@ -886,6 +1035,104 @@ describe('ready', () => {
     }
   });
 
+  // The four cases below each draw one primitive through one style branch, so
+  // deleting any single `this.painted = true` in drawRoundedRect / drawEllipse
+  // (canvas2d.ts) leaves its case with an unsettled `ready`. A combined frame
+  // would only prove that at least one of the four assignments ran.
+  it('settles ready after a frame that only fills a rounded rect', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawRoundedRect(
+          { x: 0, y: 0, width: 8, height: 8 },
+          2,
+          { fill: '#fff' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('settles ready after a frame that only strokes a rounded rect', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawRoundedRect(
+          { x: 0, y: 0, width: 8, height: 8 },
+          2,
+          { stroke: '#000' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).not.toHaveBeenCalled();
+  });
+
+  it('settles ready after a frame that only fills an ellipse', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawEllipse(
+          { x: 4, y: 4, radiusX: 4, radiusY: 2 },
+          { fill: '#fff' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('settles ready after a frame that only strokes an ellipse', async () => {
+    let runtime: Canvas2DRuntime | null = null;
+    const onReady = vi.fn();
+    const harness = createHarness({
+      onReady,
+      onUpdate: () => {
+        runtime?.drawEllipse(
+          { x: 4, y: 4, radiusX: 4, radiusY: 2 },
+          { stroke: '#000' },
+        );
+      },
+    });
+    runtime = harness.runtime;
+
+    harness.scheduler.frame(1000);
+    expect(harness.runtime.isReady).toBe(true);
+    await harness.runtime.ready;
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(harness.context.stroke).toHaveBeenCalledTimes(1);
+    expect(harness.context.fill).not.toHaveBeenCalled();
+  });
+
   it('does not settle ready for zero-area, empty or transparently cleared drawing', async () => {
     const onReady = vi.fn();
     const fakeImage = createFakeImage();
@@ -917,6 +1164,8 @@ describe('ready', () => {
           runtime.drawRoundedRect({ x: 0, y: 0, width: 10, height: 0 }, 4, {
             stroke: '#fff',
           });
+          runtime.drawEllipse({ x: 0, y: 0, radiusX: 0, radiusY: 4 });
+          runtime.drawEllipse({ x: 0, y: 0, radiusX: 4, radiusY: 0 });
           runtime.drawText('', 0, 0);
           runtime.drawCircle({ x: 0, y: 0, radius: 0 });
           runtime.drawCircle({ x: 0, y: 0, radius: -5 });
@@ -943,6 +1192,7 @@ describe('ready', () => {
     expect(harness.context.fillText).not.toHaveBeenCalled();
     expect(harness.context.arc).not.toHaveBeenCalled();
     expect(harness.context.beginPath).not.toHaveBeenCalled();
+    expect(harness.context.ellipse).not.toHaveBeenCalled();
     expect(harness.context.moveTo).not.toHaveBeenCalled();
     expect(harness.context.lineTo).not.toHaveBeenCalled();
     expect(harness.context.drawImage).not.toHaveBeenCalled();

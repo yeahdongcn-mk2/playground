@@ -184,14 +184,14 @@ hashchange / 首次加载
 
 ## 6. 主循环、场景与资源
 
-2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；当前游戏仍在使用旧 Phaser 适配层（见下）。
+2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形（圆角矩形、椭圆、数值调色板）、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；当前游戏仍在使用旧 Phaser 适配层（见下）。
 
 - **挂载与可访问性**：canvas 追加到 `config.parent`，带 `data-testid="game-canvas"`（`CANVAS_TEST_ID`）、`role="img"` 与 `aria-label`；未传 `ariaLabel` 时用 `DEFAULT_ARIA_LABEL`（「游戏画布」）。父容器负责确定高度。
 - **尺寸与 DPR**：canvas 的 CSS 尺寸取父容器实测值（容器为 0 时依次回退 `width` / `height` 与 640×480），backing store 按 `devicePixelRatio` 放大（可用 `devicePixelRatio` 覆盖，非有限值按 1）；绘制函数始终使用 CSS 像素坐标，运行时用 `setTransform` 把 DPR 应用到上下文。
 - **容器重算**：`ResizeObserver` 观察父容器，`orientationchange` 也触发同一次重算；即使窗口尺寸没变、只有容器变化（侧栏 / 分栏）也会重算，并在初始与每次变化后调用 `onResize(size)`。
 - **主循环**：每帧调用 `onUpdate(time, delta)`。`time` 是累加后的单调时钟（暂停、切页不会跳变），`delta` 先取帧间隔再钳制到 `[0, DEFAULT_MAX_DELTA]`，默认上限 100 ms，可用 `maxDelta` 覆盖；`runtime.time.now` 与 `isRunning` 暴露同一状态。
 - **输入**：`onKeyDown` / `onKeyUp` 收到键盘事件；`onPointerDown` / `onPointerMove` / `onPointerUp` / `onPointerLeave` 收到画布内坐标（按 `getBoundingClientRect()` 换算成 CSS 像素，与 DPR 无关）；指针按下时捕获、抬起 / 取消时释放，拖出画布仍能收到后续事件。
-- **绘制**：`drawText`、`drawRect`、`drawRoundedRect`、`drawCircle`、`drawLine`、`drawImage` 与 `clear` 都使用逻辑坐标；`drawRoundedRect(rect, radius, style)` 的圆角半径钳制在 `0..min(width, height) / 2`（负半径按 0，宽或高为 0 时不绘制），fill / stroke 语义与 `drawRect` 一致（只给 `stroke` 时不默认白填充）；`clear()` 不带颜色时清成透明，带颜色时计作一帧绘制。
+- **绘制**：`drawText`、`drawRect`、`drawRoundedRect`、`drawEllipse`、`drawCircle`、`drawLine`、`drawImage` 与 `clear` 都使用逻辑坐标；`drawRoundedRect(rect, radius, style)` 的圆角半径钳制在 `0..min(width, height) / 2`（即不超过宽高一半；负半径按 0，宽或高为 0 时（零尺寸不绘制）），负宽高沿用 `drawRect` 的相反方向绘制；`drawEllipse({ x, y, radiusX, radiusY }, style)` 的半径钳到非负（非有限或零半径不绘制），fill / stroke 语义与 `drawRect` 一致（都支持 `fill` / `stroke` / `lineWidth`，缺省时白色填充，只给 `stroke` 时不默认白填充）；`cssColor(0xRRGGBB, alpha = 1)` 把数值调色板转成 CSS 颜色串并保留 `alpha`（钳到 `[0, 1]`；不透明输出 `#rrggbb`，半透明输出 `rgba(r, g, b, a)`）；`clear()` 不带颜色时清成透明，带颜色时计作一帧绘制。
 - **图片降级**：`loadImage(src)` 加载失败也 resolve 成 `ok: false`，不抛错（宽高为 0、`element` 为 null）；对失败图片调用 `drawImage` 是 no-op，调用方保留已经画好的程序化占位物。
 - **首帧 ready**：构造后立即开始循环，`ready` Promise 与 `onReady` 只在第一帧真的发出绘制调用后 settle（`isReady` 可查）；销毁早于首帧时 `ready` 保持 pending，不会误报就绪。
 - **暂停与恢复**：`document.visibilityState` 变为 `hidden` 时停掉 RAF，恢复可见时续跑；游戏也可以 `pause()` / `resume()` 主动暂停，隐藏页不会因为 `resume()` 起跑，`isRunning` 反映当前是否已安排帧。
@@ -570,7 +570,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含 Phaser；Phaser 只在进入使用 Phaser 的 2D 游戏时加载（本地构建 chunk 约 1227.55 KB / 314.49 KB gzip（gzipSync 默认级别）），扫雷等 DOM 游戏不加载它。
-- 入口 JS 约 21.38 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤480 KB gzip（当前约 445.10 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.77 KB gzip）：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 21.37 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤480 KB gzip（当前约 445.29 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.77 KB gzip）：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景。
