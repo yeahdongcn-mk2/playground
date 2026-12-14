@@ -1,0 +1,120 @@
+{
+  "script": "evidence/plan-1204-snake/capture.mjs",
+  "issue": 1204,
+  "subtask": "work0-t3",
+  "baselineCommit": "56fc6fbc4a431f4598515e7ac54448d291200dde",
+  "afterCommit": "7ee4c9bb4c88c28ecbb2313ceb545e62a277594c",
+  "branchEngine": "canvas2d",
+  "scenario": {
+    "route": "#/games/snake",
+    "food": "11,10",
+    "debug": true,
+    "state": "READY",
+    "theme": "dark",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "reducedMotion": "reduce"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1204-snake/before-snake-ready-1440x1000.png",
+      "sha256": "cb8949ed69d18d295008e482803196619cd02441475d58d0775d90838ef0fe18",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "canvas": {
+        "width": 678,
+        "height": 678,
+        "context": "webgl-or-other",
+        "total": 0,
+        "count": null
+      },
+      "shares": {},
+      "overflow": 0
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "target": "mobile",
+      "file": "evidence/plan-1204-snake/before-snake-ready-320x640.png",
+      "sha256": "1449d0d09faaa9d4f37c276cb60c676560a8c6ca1a3030bfb1f19b4aa970b37b",
+      "eyebrow": "2D · 街机 · Phaser 4",
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "context": "webgl-or-other",
+        "total": 0,
+        "count": null
+      },
+      "shares": {},
+      "overflow": 0
+    },
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1204-snake/after-snake-ready-1440x1000.png",
+      "sha256": "51442e5595b110d873ea42890ea7e26d7798e0ac0167a76894b3877f633e075d",
+      "eyebrow": "2D · 街机",
+      "canvas": {
+        "width": 678,
+        "height": 678,
+        "context": "2d",
+        "total": 459684,
+        "count": {
+          "canvas": 80574,
+          "board": 326962,
+          "head": 245,
+          "body": 184,
+          "fruit": 193,
+          "leaf": 6,
+          "eye": 17
+        }
+      },
+      "shares": {
+        "canvas": 0.17528128018377842,
+        "board": 0.7112755719146197,
+        "head": 0.0005329748261849444,
+        "body": 0.00040027497150216235,
+        "fruit": 0.0004198536385865073,
+        "leaf": 0.000013052444722896599,
+        "eye": 0.00003698192671487369
+      },
+      "overflow": 0
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "target": "mobile",
+      "file": "evidence/plan-1204-snake/after-snake-ready-320x640.png",
+      "sha256": "017d80fb4781e7c24985148583eee3fdf3f5c0adc05187af96a15e6ae1553866",
+      "eyebrow": "2D · 街机",
+      "canvas": {
+        "width": 588,
+        "height": 588,
+        "context": "2d",
+        "total": 345744,
+        "count": {
+          "canvas": 34791,
+          "board": 248018,
+          "head": 141,
+          "body": 24,
+          "fruit": 115,
+          "leaf": 4,
+          "eye": 57
+        }
+      },
+      "shares": {
+        "canvas": 0.10062647507982785,
+        "board": 0.7173457818501551,
+        "head": 0.0004078161876995696,
+        "body": 0.00006941552131056504,
+        "fruit": 0.0003326160396131242,
+        "leaf": 0.00001156925355176084,
+        "eye": 0.00016486186311259198
+      },
+      "overflow": 0
+    }
+  ]
+}

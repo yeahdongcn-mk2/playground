@@ -45,7 +45,7 @@ function hexToRgb(hex: string): string {
  * Guard for the committed playing PNG. The engine test proves seed 7 plus three
  * fixed ticks reach a deterministic snake, next fruit and HUD state; these
  * tests runtime-test the extracted fixed-tick loop and statically pin the
- * capture script, the view wiring and the scene's final draw / sleep / marker
+ * capture script, the view wiring and the scene's final draw / freeze / marker
  * order. A dropped parameter cannot silently restore wall-clock captures while
  * the engine test stays green.
  */
@@ -254,13 +254,13 @@ describe('snake screenshot determinism guard', () => {
   it('requests the fixed ticks only after a run starts and marks completion', () => {
     expect(VIEW).toContain('let debugTicksPaused = false;');
     expect(VIEW).toMatch(
-      /if \(fixedTickCount !== undefined\) \{\s*debugTicksPaused = true;\s*\/\/[^]*?runtime\?\.game\.loop\.wake\(\);\s*scene\?\.requestFixedTicks\(fixedTickCount\);/,
+      /if \(fixedTickCount !== undefined\) \{\s*debugTicksPaused = true;\s*\/\/[^]*?runtime\?\.resume\(\);\s*scene\?\.requestFixedTicks\(fixedTickCount\);/,
     );
     expect(VIEW).toContain('gameRoot.dataset.debugTicks = String(ticks);');
   });
 
   it('keeps focus and visibility from unfreezing the deterministic frame', () => {
-    // Both wake / pause paths are skipped while the debug tick sequence owns
+    // Both resume / pause paths are skipped while the debug tick sequence owns
     // the run, so a stray browser event cannot change the captured state.
     expect(VIEW).toMatch(
       /const onVisibilityChange = \(\): void => \{\s*if \(debugTicksPaused\) \{\s*return;\s*\}/,
@@ -268,6 +268,9 @@ describe('snake screenshot determinism guard', () => {
     expect(VIEW).toMatch(
       /if \(!debugTicksPaused && engine\.currentStatus === 'running'\) \{/,
     );
+    expect(VIEW).not.toContain('.game.loop.');
+    expect(VIEW).toContain('activeRuntime.pause();');
+    expect(VIEW).toContain('activeRuntime.resume();');
   });
 
   it('stores and consumes the requested tick count instead of a hard-coded loop', () => {
@@ -286,22 +289,21 @@ describe('snake screenshot determinism guard', () => {
     expect(clearAt).toBeGreaterThan(ticksAt);
     expect(advanceAt).toBeGreaterThan(clearAt);
 
-    // The final state is drawn, then the run is frozen until the frame's
-    // render finishes, then the capture marker fires; deleting the draw would
-    // let the screenshot keep a stale frame. A slept WebGL canvas can capture
-    // as black, so the seam must freeze the run instead of the loop.
+    // The final state is drawn, the run is frozen, and then the capture marker
+    // fires. Canvas 2D paints synchronously into a retained backing store, so
+    // no post-render event is needed; deleting the draw or freeze would let the
+    // screenshot keep a stale frame or keep advancing past the captured ticks.
     const drawAt = SCENE.indexOf('this.drawGame(this.engine.state, time);', advanceAt);
     const frozenAt = SCENE.indexOf('this.frozen = true;', drawAt);
-    const renderAt = SCENE.indexOf('Phaser.Core.Events.POST_RENDER', frozenAt);
-    const markerAt = SCENE.indexOf('this.callbacks.onFixedTicks?.(ticks);', renderAt);
+    const markerAt = SCENE.indexOf('this.callbacks.onFixedTicks?.(ticks);', frozenAt);
     expect(drawAt).toBeGreaterThan(advanceAt);
     expect(frozenAt).toBeGreaterThan(drawAt);
-    expect(renderAt).toBeGreaterThan(frozenAt);
-    expect(markerAt).toBeGreaterThan(renderAt);
-    expect(SCENE).not.toContain('this.game.loop.sleep()');
+    expect(markerAt).toBeGreaterThan(frozenAt);
+    expect(SCENE).not.toContain('POST_RENDER');
+    expect(SCENE).not.toContain('.game.loop.');
     expect(SCENE).toMatch(/if \(this\.frozen\) \{\s*return;\s*\}/);
     expect(SCENE).toMatch(
-      /resetRunState\(\): void \{\s*this\.accumulator = 0;\s*this\.deathFlashUntil = 0;\s*this\.frozen = false;/,
+      /resetRunState\(\): void \{\s*this\.accumulator = 0;\s*this\.deathFlashUntil = 0;\s*this\.shakeUntil = 0;\s*this\.winFlashUntil = 0;\s*this\.frozen = false;\s*this\.pointerOrigin = null;/,
     );
   });
 

@@ -554,10 +554,10 @@ npm run test:unit    # 5944 个用例（含 skipped，覆盖六个游戏规则 /
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 74.69 KB (21.37 KB gzip)
-# All JS chunks: 445.31 KB gzip (2D game budget 480 KB)
+# All JS chunks: 445.55 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
 # Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-CORDVpSG.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-BVAFGd6N.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
