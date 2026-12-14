@@ -17,7 +17,7 @@
       }
     },
     "B": {
-      "label": "本次收口合并（仅文档与生成计数）",
+      "label": "本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）",
       "before": {
         "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
         "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",

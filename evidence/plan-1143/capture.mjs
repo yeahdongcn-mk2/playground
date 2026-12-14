@@ -1359,7 +1359,7 @@ async function run() {
         },
       },
       B: {
-        label: '本次收口合并（仅文档与生成计数）',
+        label: '本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）',
         before: {
           commit: AT_DOCS_MERGE_COMMIT,
           productTreeSha256: NEW_LOBBY_TREE_SHA256,

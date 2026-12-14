@@ -393,12 +393,12 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
 
-- 两组对比：A「本次大厅」改版 Before 为 `59376313063010e9e4821390f01bded171542ccb`（`59376313`，旧大厅），After 为 `14b7a094b234a8dbe73a02384802642cd8ad92af`（`14b7a094`，#1140 / #1141 / #1142 / #1134 全部合入）；B「本次收口合并」Before 同为 `14b7a094`，After 为 `bbcd28b530122c02a23b81442f4a054bab55e487`（`bbcd28b5`，t1/t2 文档与生成计数合入）。
+- 两组对比：A「本次大厅」改版 Before 为 `59376313063010e9e4821390f01bded171542ccb`（`59376313`，旧大厅），After 为 `14b7a094b234a8dbe73a02384802642cd8ad92af`（`14b7a094`，#1140 / #1141 / #1142 / #1134 全部合入）；B「本次收口合并」Before 同为 `14b7a094`，After 为 `bbcd28b530122c02a23b81442f4a054bab55e487`（`bbcd28b5`，t1/t2 文档、文档守卫测试与生成计数合入）。
 - 产品树 provenance：旧大厅 `69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0`（145 个文件）；新大厅与收口合并同为 `25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54`（147 个文件）。三棵固定树分别由 `git archive 59376313` / `git archive 14b7a094` / `git archive bbcd28b5` 展开，构建前用 `computeProductTreeDigest` 校验，不构建当前 checkout。
 - 场景与上下文：`#/` 大厅首屏，`scrollY = 0`；1440×1000、DPR 1、深色主题（`colorScheme: 'dark'`）、`reducedMotion: reduce`、`zh-CN`、UTC、固定时钟 `2026-12-12T12:00:00Z`，落定条件为 `networkidle → #hero-title 可见 → document.fonts.ready → 300ms settle`。三张 PNG 都来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 内的真实 Chromium headless，不是 mockup。
-- A 的旧 / 新大厅有真实视觉差异：旧 h1「一块画布，无限种玩法。」、4 个 hero 动作、两枚次入口、`#features` / `#start` / 占位卡与旧文档标题；新 h1「街机厅开场，今天这一局。」、唯一主 CTA、四枚次入口（`enter-daily` / `enter-records` / `enter-achievements` / `enter-ghosts`）、`enter-about` 与六张网格卡。两图字节不同，`compare -metric AE` 复核的像素差非零。
-- B 证明本次收口只改文档与生成计数、未改 UI：`14b7a094` 与 `bbcd28b5` 产品树相同，两张 PNG 逐字节一致（sha256 都是 `649c4ce845dfb0821c3f2a2adb3c19be22e62f61082b5f51a8a9737a8b5e4907`，像素差 0）。`14b7a094` 只真实捕获一次，同时作为 A 的 After 与 B 的 Before；B 的 After 是另一棵树的独立真实捕获，脚本在发布前逐字节断言，不是复制。
-- 采集命令（固定归档，必须显式 `--after-commit`）：`npm run screenshots:container -- evidence/plan-1143/capture.mjs --after-commit bbcd28b530122c02a23b81442f4a054bab55e487`
+- A 的旧 / 新大厅有真实视觉差异：旧 h1「一块画布，无限种玩法。」、4 个 hero 动作、两枚次入口、`#features` / `#start` / 占位卡与旧文档标题；新 h1「街机厅开场，今天这一局。」、唯一主 CTA、四枚次入口（`enter-daily` / `enter-records` / `enter-achievements` / `enter-ghosts`）、`enter-about` 与六张网格卡。两图字节不同，`compare -metric AE` 复核的像素差为 748332。
+- B 证明本次收口（文档、文档守卫测试与生成计数，均不属于产品树）未改 UI：`14b7a094` 与 `bbcd28b5` 产品树相同，两张 PNG 逐字节一致（sha256 都是 `649c4ce845dfb0821c3f2a2adb3c19be22e62f61082b5f51a8a9737a8b5e4907`，像素差 0）。`14b7a094` 只真实捕获一次，同时作为 A 的 After 与 B 的 Before；B 的 After 是另一棵树的独立真实捕获，脚本在发布前逐字节断言，不是复制。
+- 采集命令（固定归档，建议显式传入 `--after-commit`：它会同时触发宿主侧的固定树 `git archive` 预检；缺省时回退到已提交 `capture-report.json` 的 `afterCommit`，并由 `assertPinnedAfterCommit` 钉在 `bbcd28b5`，但此时要求三条固定树已就绪）：`npm run screenshots:container -- evidence/plan-1143/capture.mjs --after-commit bbcd28b530122c02a23b81442f4a054bab55e487`
 - 文件与 sha256（文件均在 `evidence/plan-1143/`）：
   - `before-old-lobby-1440x1000.png` — `791d0f2ae1c227920459f4eff1fd37c421bb9fc29496c1e992f3012543d479d1`
   - `at-docs-merge-1440x1000.png` — `649c4ce845dfb0821c3f2a2adb3c19be22e62f61082b5f51a8a9737a8b5e4907`
