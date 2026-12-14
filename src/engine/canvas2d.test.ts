@@ -3,10 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  CANVAS_TEST_ID,
-  DEFAULT_ARIA_LABEL,
   DEFAULT_MAX_DELTA,
   type Canvas2DConfig,
+  type Canvas2DImage,
   type Canvas2DImageElement,
   type Canvas2DRuntime,
   createCanvas2D,
@@ -226,7 +225,7 @@ describe('canvas mounting', () => {
 
     expect(harness.runtime.canvas.parentElement).toBe(harness.parent);
     expect(harness.parent.querySelectorAll('canvas')).toHaveLength(1);
-    expect(harness.runtime.canvas.getAttribute('data-testid')).toBe(CANVAS_TEST_ID);
+    expect(harness.runtime.canvas.getAttribute('data-testid')).toBe('game-canvas');
     expect(harness.runtime.canvas.getAttribute('role')).toBe('img');
     expect(harness.runtime.canvas.getAttribute('aria-label')).toBe('贪食蛇画布');
     expect(harness.runtime.isDestroyed).toBe(false);
@@ -235,7 +234,7 @@ describe('canvas mounting', () => {
   it('falls back to the default accessible label', () => {
     const harness = createHarness();
 
-    expect(harness.runtime.canvas.getAttribute('aria-label')).toBe(DEFAULT_ARIA_LABEL);
+    expect(harness.runtime.canvas.getAttribute('aria-label')).toBe('游戏画布');
   });
 });
 
@@ -365,6 +364,36 @@ describe('animation loop', () => {
     expect(deltas).toEqual([0, 20]);
   });
 
+  it('clamps a zero delta cap to at least one millisecond', () => {
+    const deltas: number[] = [];
+    const harness = createHarness({
+      maxDelta: 0,
+      onUpdate: (_time, delta) => deltas.push(delta),
+    });
+
+    harness.scheduler.frame(1000);
+    harness.scheduler.frame(1004);
+
+    expect(deltas).toEqual([0, 1]);
+  });
+
+  it('does not start the loop when the page is already hidden at construction', () => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'hidden',
+    });
+
+    const harness = createHarness();
+
+    expect(harness.scheduler.request).not.toHaveBeenCalled();
+    expect(harness.scheduler.pendingCount).toBe(0);
+    expect(harness.runtime.isRunning).toBe(false);
+
+    setVisibility('visible');
+    expect(harness.scheduler.request).toHaveBeenCalledTimes(1);
+    expect(harness.runtime.isRunning).toBe(true);
+  });
+
   it('stops scheduling frames while the page is hidden and restarts when visible', () => {
     const updates: Array<{ time: number; delta: number }> = [];
     const harness = createHarness({
@@ -489,6 +518,44 @@ describe('drawing', () => {
     expect(harness.context.font).toBe('20px monospace');
     expect(harness.context.textAlign).toBe('center');
     expect(harness.context.textBaseline).toBe('middle');
+  });
+
+  it('draws text without a maxWidth via the three-argument fillText path', () => {
+    const harness = createHarness();
+
+    harness.runtime.drawText('42', 10, 20);
+
+    // Exact-argument matching: a four-argument call (with an undefined or
+    // explicit maxWidth) would not satisfy this assertion.
+    expect(harness.context.fillText).toHaveBeenCalledWith('42', 10, 20);
+    expect(harness.context.fillStyle).toBe('#ffffff');
+    expect(harness.context.font).toBe('16px sans-serif');
+    expect(harness.context.textAlign).toBe('start');
+    expect(harness.context.textBaseline).toBe('alphabetic');
+  });
+
+  it('applies and restores text alignment at draw time', () => {
+    const harness = createHarness();
+    const seen: Array<{ align: CanvasTextAlign; baseline: CanvasTextBaseline }> = [];
+    harness.context.fillText.mockImplementation(() => {
+      seen.push({
+        align: harness.context.textAlign,
+        baseline: harness.context.textBaseline,
+      });
+    });
+
+    harness.runtime.drawText('centered', 10, 20, {
+      align: 'center',
+      baseline: 'middle',
+    });
+    harness.runtime.drawText('42', 10, 20);
+
+    // The snapshot proves the alignment was applied before fillText, not only
+    // left behind after the call, and that the second draw reset it.
+    expect(seen).toEqual([
+      { align: 'center', baseline: 'middle' },
+      { align: 'start', baseline: 'alphabetic' },
+    ]);
   });
 
   it('draws rectangles, circles and lines', () => {
@@ -635,8 +702,21 @@ describe('ready', () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
-  it('does not settle ready for zero-area drawing or a transparent clear', async () => {
+  it('does not settle ready for zero-area, empty or transparently cleared drawing', async () => {
     const onReady = vi.fn();
+    const fakeImage = createFakeImage();
+    const image: Canvas2DImage = {
+      ok: true,
+      width: 16,
+      height: 16,
+      element: fakeImage.image,
+    };
+    const zeroSizeImage: Canvas2DImage = {
+      ok: true,
+      width: 0,
+      height: 0,
+      element: fakeImage.image,
+    };
     let runtime: Canvas2DRuntime | null = null;
     let mode: 'idle' | 'zero' | 'draw-then-clear' | 'paint' = 'idle';
     const harness = createHarness({
@@ -646,7 +726,18 @@ describe('ready', () => {
           return;
         }
         if (mode === 'zero') {
+          // Every empty draw must stay a no-op; the guard for each helper is
+          // what keeps `painted` false until a frame really draws a pixel.
           runtime.drawRect({ x: 0, y: 0, width: 0, height: 0 });
+          runtime.drawText('', 0, 0);
+          runtime.drawCircle({ x: 0, y: 0, radius: 0 });
+          runtime.drawCircle({ x: 0, y: 0, radius: -5 });
+          runtime.drawLine(5, 5, 5, 5);
+          runtime.drawImage(image, 0, 0, 0, 0);
+          runtime.drawImage(image, 0, 0, -4, 16);
+          runtime.drawImage(image, 0, 0, 16, -4);
+          // With no explicit size the guard also reads the image dimensions.
+          runtime.drawImage(zeroSizeImage, 0, 0);
         } else if (mode === 'draw-then-clear') {
           runtime.drawRect({ x: 0, y: 0, width: 8, height: 8 });
           runtime.clear();
@@ -661,6 +752,17 @@ describe('ready', () => {
     mode = 'zero';
     harness.scheduler.frame(1016);
     expect(harness.context.fillRect).not.toHaveBeenCalled();
+    expect(harness.context.fillText).not.toHaveBeenCalled();
+    expect(harness.context.arc).not.toHaveBeenCalled();
+    expect(harness.context.beginPath).not.toHaveBeenCalled();
+    expect(harness.context.moveTo).not.toHaveBeenCalled();
+    expect(harness.context.lineTo).not.toHaveBeenCalled();
+    expect(harness.context.drawImage).not.toHaveBeenCalled();
+    // The empty text guard returns before touching the font defaults.
+    expect(harness.context.font).toBe('');
+    await Promise.resolve();
+    expect(harness.runtime.isReady).toBe(false);
+    expect(onReady).not.toHaveBeenCalled();
 
     mode = 'draw-then-clear';
     harness.scheduler.frame(1032);

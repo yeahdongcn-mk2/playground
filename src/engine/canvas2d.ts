@@ -26,6 +26,8 @@ const FALLBACK_WIDTH = 640;
 const FALLBACK_HEIGHT = 480;
 const DEFAULT_FILL = '#ffffff';
 const DEFAULT_FONT = '16px sans-serif';
+const DEFAULT_TEXT_ALIGN: CanvasTextAlign = 'start';
+const DEFAULT_TEXT_BASELINE: CanvasTextBaseline = 'alphabetic';
 
 /** A point in logical (CSS pixel) canvas coordinates. */
 export interface Canvas2DPoint {
@@ -80,7 +82,7 @@ export interface Canvas2DShapeStyle {
   readonly lineWidth?: number;
 }
 
-/** Text style for `drawText`. */
+/** Text style for `drawText`; omitted alignment fields reset to canvas defaults. */
 export interface Canvas2DTextStyle {
   readonly color?: string;
   readonly font?: string;
@@ -344,12 +346,11 @@ export class Canvas2DRuntime {
     const context = this.context;
     context.fillStyle = style.color ?? DEFAULT_FILL;
     context.font = style.font ?? DEFAULT_FONT;
-    if (style.align !== undefined) {
-      context.textAlign = style.align;
-    }
-    if (style.baseline !== undefined) {
-      context.textBaseline = style.baseline;
-    }
+    // Restore the canvas defaults when a style omits alignment: otherwise the
+    // result depends on whichever drawText call ran last, unlike fillStyle and
+    // font which always fall back to the runtime defaults above.
+    context.textAlign = style.align ?? DEFAULT_TEXT_ALIGN;
+    context.textBaseline = style.baseline ?? DEFAULT_TEXT_BASELINE;
     if (style.maxWidth !== undefined) {
       context.fillText(text, x, y, style.maxWidth);
     } else {
