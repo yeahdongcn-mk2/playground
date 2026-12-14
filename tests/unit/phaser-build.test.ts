@@ -1,57 +1,102 @@
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import config, { PHASER_ARCADE_PHYSICS_BUILD } from '../../vite.config';
+import config, * as viteConfig from '../../vite.config';
 
-const PHASER_DIST_DIR = dirname(createRequire(import.meta.url).resolve('phaser'));
-const REDUCED_BUILD = 'phaser-arcade-physics.js';
+/**
+ * Structural guard for the Phaser removal (#1207), replacing the old test that
+ * pinned the arcade-physics alias. The Vite config must not alias or import
+ * Phaser, the source tree must not import Phaser or reference the deleted
+ * adapter, and the shared game tests must not mock a runtime that no longer
+ * exists.
+ */
 
-interface AliasEntry {
-  readonly find: string | RegExp;
-  readonly replacement: string;
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHARED_GAME_TESTS = [
+  'report-history-games.test.ts',
+  'daily-wiring.test.ts',
+  'daily-start.test.ts',
+  'challenge-start.test.ts',
+] as const;
+
+function listSourceFiles(directory: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(directory)) {
+    const path = join(directory, entry);
+    if (statSync(path).isDirectory()) {
+      files.push(...listSourceFiles(path));
+    } else if (entry.endsWith('.ts')) {
+      files.push(path);
+    }
+  }
+  return files;
 }
 
-function isAliasEntry(entry: unknown): entry is AliasEntry {
-  return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    'find' in entry &&
-    'replacement' in entry
-  );
+/** Drop comments so a commented-out import or adapter mention is ignored. */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
-describe('phaser production build', () => {
-  it('resolves the package-local arcade-physics build', () => {
-    expect(PHASER_ARCADE_PHYSICS_BUILD).toBe(join(PHASER_DIST_DIR, REDUCED_BUILD));
-    expect(existsSync(PHASER_ARCADE_PHYSICS_BUILD)).toBe(true);
+/** Render the runtime Vite alias shape as text so RegExp entries stay visible. */
+function aliasText(alias: unknown): string {
+  if (alias === undefined || alias === null) {
+    return '';
+  }
+  if (typeof alias === 'string') {
+    return alias;
+  }
+  if (alias instanceof RegExp) {
+    return alias.source;
+  }
+  if (Array.isArray(alias)) {
+    return alias.map(aliasText).join('\n');
+  }
+  if (typeof alias === 'object') {
+    return Object.entries(alias)
+      .map(([key, value]) => `${key}:${aliasText(value)}`)
+      .join('\n');
+  }
+  return String(alias);
+}
+
+describe('Phaser removal guard (#1207)', () => {
+  it('removes the Phaser alias and constants from the Vite config', () => {
+    const source = readFileSync(join(ROOT, 'vite.config.ts'), 'utf8');
+    expect(source).not.toMatch(/phaser/i);
+
+    const exportedConstants = Object.keys(viteConfig).filter((key) =>
+      /^PHASER/i.test(key),
+    );
+    expect(exportedConstants).toEqual([]);
+    expect(aliasText(config.resolve?.alias)).not.toMatch(/phaser/i);
   });
 
-  it('aliases the bare phaser specifier to the reduced build', () => {
-    const alias = config.resolve?.alias;
-    expect(Array.isArray(alias)).toBe(true);
-    if (!Array.isArray(alias)) {
-      throw new Error('vite resolve.alias must be an array of alias entries');
+  it('removes Phaser imports and the old adapter references from src', () => {
+    const files = listSourceFiles(join(ROOT, 'src'));
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      const relativePath = file.slice(ROOT.length + 1);
+      const source = stripComments(readFileSync(file, 'utf8'));
+      expect(source, relativePath).not.toMatch(
+        /(?:from|import|require\()\s*\(?\s*['"]phaser['"]/,
+      );
+      if (!relativePath.endsWith('.test.ts')) {
+        expect(source, relativePath).not.toContain('phaser2d');
+        expect(source, relativePath).not.toContain('createPhaser2DGame');
+      }
     }
 
-    const phaserAlias = alias.find(
-      (entry) =>
-        isAliasEntry(entry) && entry.replacement === PHASER_ARCADE_PHYSICS_BUILD,
-    );
-    expect(phaserAlias).toBeDefined();
-    if (!isAliasEntry(phaserAlias)) {
-      throw new Error('vite resolve.alias must contain the phaser alias');
-    }
+    expect(existsSync(join(ROOT, 'src', 'engine', 'phaser2d.ts'))).toBe(false);
+  });
 
-    const { find } = phaserAlias;
-    expect(find).toBeInstanceOf(RegExp);
-    if (!(find instanceof RegExp)) {
-      throw new Error('the phaser alias must be a regular expression');
+  it('stops mocking the removed adapter in the shared game tests', () => {
+    for (const file of SHARED_GAME_TESTS) {
+      const source = readFileSync(join(ROOT, 'tests', 'unit', file), 'utf8');
+      expect(source, file).not.toContain('phaser2d');
+      expect(source, file).not.toContain('createPhaser2DGame');
+      expect(source, file).not.toContain('两套 runtime mock');
     }
-    expect(find.source).toBe('^phaser$');
-    expect(find.flags).toBe('');
-    expect(find.test('phaser')).toBe(true);
-    expect(find.test('phaser/src/phaser')).toBe(false);
-    expect(find.test('@phaser')).toBe(false);
   });
 });
