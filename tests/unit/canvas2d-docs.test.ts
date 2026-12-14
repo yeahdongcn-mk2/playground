@@ -113,9 +113,9 @@ const CONTRACT_POINTS: readonly ContractPoint[] = [
     markers: ['`destroy()` 移除 canvas', '`ResizeObserver`', '取消已安排的 RAF', '安全 no-op'],
   },
   {
-    name: '旧 Phaser 适配层待替换',
+    name: '旧 Phaser 适配层已无引用，待 #1207 移除',
     line: PHASER_ADAPTER,
-    markers: ['当前游戏仍在用', '#1204–#1208', '替换'],
+    markers: ['已无游戏引用', '#1207', '移除'],
   },
 ];
 

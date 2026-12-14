@@ -51,8 +51,8 @@ src/
     input.ts        方向键映射、DirectionState、边界钳制
     dom.ts          DOM 查询与 HTML 转义
   engine/
-    canvas2d.ts     引擎无关的 Canvas 2D 运行时（按需加载，空白示例已使用）
-    phaser2d.ts     Phaser 2D 适配层（当前游戏仍在用）
+    canvas2d.ts     引擎无关的 Canvas 2D 运行时（按需加载，全部 2D 游戏已使用）
+    phaser2d.ts     旧 Phaser 2D 适配层（已无游戏引用，待 #1207 移除）
   games/
     registry.ts     游戏注册表
     blank/          空白游戏（index 元数据、view DOM 外壳、scene Canvas 2D 场景）
@@ -184,7 +184,7 @@ hashchange / 首次加载
 
 ## 6. 主循环、场景与资源
 
-2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形（圆角矩形、椭圆、数值调色板）、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；当前游戏仍在使用旧 Phaser 适配层（见下）。
+2D 游戏的渲染契约现在是引擎无关的 Canvas 2D 运行时 `src/engine/canvas2d.ts`：`createCanvas2D(config)` 返回一个 `Canvas2DRuntime`，一块 canvas 自己管容器尺寸与 DPR、每帧循环、键盘 / 指针输入、文本与基本图形（圆角矩形、椭圆、数值调色板）、图片、首帧 ready、页面隐藏时的暂停 / 恢复，以及可重复的销毁。它按需加载，只能由游戏视图在 `mount()` 内动态 import；所有 2D 游戏都已改用它，旧 Phaser 适配层已无游戏引用（见下）。
 
 - **挂载与可访问性**：canvas 追加到 `config.parent`，带 `data-testid="game-canvas"`（`CANVAS_TEST_ID`）、`role="img"` 与 `aria-label`；未传 `ariaLabel` 时用 `DEFAULT_ARIA_LABEL`（「游戏画布」）。父容器负责确定高度。
 - **尺寸与 DPR**：canvas 的 CSS 尺寸取父容器实测值（容器为 0 时依次回退 `width` / `height` 与 640×480），backing store 按 `devicePixelRatio` 放大（可用 `devicePixelRatio` 覆盖，非有限值按 1）；绘制函数始终使用 CSS 像素坐标，运行时用 `setTransform` 把 DPR 应用到上下文。
@@ -214,7 +214,7 @@ const runtime = createCanvas2D({
 runtime.destroy();
 ```
 
-旧适配层 `src/engine/phaser2d.ts` 当前游戏仍在用，待 #1204–#1208 迁移完成后替换。
+旧适配层 `src/engine/phaser2d.ts` 已无游戏引用，待 #1207 移除依赖。
 
 ### 资源加载
 
@@ -257,7 +257,7 @@ const vector = directions.vector(); // 对角线已归一化
 
 - `DirectionState` 用集合记录按住的键，相反方向互相抵消，不会出现「最后按下的键赢」的抖动。
 - `isEditableTarget` 在输入框 / 文本域 / contenteditable 中让出按键；按钮和链接仍允许方向键控制游戏（本仓库有端到端回归用例）。
-- 鼠标与触屏使用指针事件；Phaser 场景里监听 `pointerdown` / `pointermove`，用 `pointer.x/y` 得到画布坐标。
+- 鼠标与触屏使用指针事件；Canvas 2D 运行时把 `pointerdown` / `pointermove` 转发成 `onPointerDown` / `onPointerMove` 画布内坐标，场景直接使用 `point.x/y`。
 - 触屏和鼠标走同一套 pointer 事件，不需要单独写 touch 分支。
 - 键盘必须在 `keyup` 时释放方向；窗口 `blur` 时清空，防止切窗口后角色持续移动。
 - 浏览器快捷键（Ctrl / Cmd / Alt 组合）不能劫持成游戏输入；空白示例在 `keydown` 中直接忽略带修饰键的事件，并有用例回归。
@@ -265,9 +265,9 @@ const vector = directions.vector(); // 对角线已归一化
 ## 8. 渲染适配
 
 - 画布父容器必须有确定高度；空白示例用 CSS `height: clamp(...)`，canvas 绝对定位铺满。
-- Phaser 以 `Scale.RESIZE` 运行，游戏坐标与 CSS 像素一致，指针坐标可直接使用。
-- 容器尺寸变化由 `ResizeObserver` 触发重测与 `scale.refresh()`；窗口旋转也会触发。
-- 场景监听 `Scale.Events.RESIZE`，重绘背景网格，并把玩家位置钳制回新边界。
+- Canvas 2D 运行时按容器实测尺寸与 DPR 维护 backing store，绘制使用 CSS 像素坐标，指针坐标可直接使用。
+- 容器尺寸变化由 `ResizeObserver` 触发重测并调用 `onResize(size)`；窗口旋转也会触发。
+- 场景在 `onResize(size)` 里重绘背景网格，并把玩家位置钳制回新边界。
 - 游戏元素离边缘保留安全边距（`clampPoint`），避免在窄屏被裁掉。
 - 文本 HUD 优先用 DOM（可选中、可读屏、易响应式），世界与角色用引擎画布。
 
@@ -426,9 +426,9 @@ const vector = directions.vector(); // 对角线已归一化
    ```
 
 2. **规则与场景分离**：把规则放在 `engine.ts`（无 DOM / 无 Phaser），先为边界写 Vitest；`scene.ts` 只读取状态快照并绘制。完整的拆分示例可参考 `src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）。
-3. **DOM 外壳** `view.ts`：负责 HUD、覆盖层、按钮、触屏辅助键；2D 游戏用 `createPhaser2DGame()` 创建 2D 运行时，DOM 游戏（如扫雷）直接操作 DOM（见 10.1），返回的 `destroy()` 里释放引擎、监听器与计时器。
+3. **DOM 外壳** `view.ts`：负责 HUD、覆盖层、按钮、触屏辅助键；2D 游戏用 `createCanvas2D()` 创建 Canvas 2D 运行时，DOM 游戏（如扫雷）直接操作 DOM（见 10.1），返回的 `destroy()` 里释放运行时、监听器与计时器。
 4. **注册**：在 `src/games/registry.ts` 的 `games` 数组加入 `myGame`，大厅自动出现卡片。
-5. **资源**：放到 `public/games/my-game/`，场景 `preload()` 里加载；体积大的资源按需加载。
+5. **资源**：放到 `public/games/my-game/`，在场景里用运行时 `loadImage()` 按需加载；体积大的资源按需加载。
 6. **测试**：规则单测放 `engine.test.ts`；浏览器行为加到 `tests/e2e/`，用 `data-testid` 定位。需要读取只读状态或固定初始数据时，可参考 snake / tetris / 2048 / breakout / minesweeper / 镇煞 只在 `import.meta.env.DEV` 或 hash 路由后的 `?debug=1`（例如 `#/games/breakout?debug=1`）下安装 `window.__playground`，生产默认入口不会暴露调试 API。
 
 ### 10.1 DOM 游戏（不加载引擎）
@@ -569,8 +569,8 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 
 ## 14. 性能与已知限制
 
-- 大厅首屏不包含 Phaser；Phaser 只在进入使用 Phaser 的 2D 游戏时加载（本地构建 chunk 约 1227.55 KB / 314.49 KB gzip（gzipSync 默认级别）），扫雷等 DOM 游戏不加载它。
-- 入口 JS 约 21.38 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤480 KB gzip（当前约 445.59 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.77 KB gzip）：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 大厅首屏不包含任何 2D 引擎；当前所有 2D 游戏都使用自研 Canvas 2D 运行时，旧 Phaser 适配层已无游戏引用，因此本地构建不再产出 Phaser chunk（`check:budget` 打印 `Phaser chunk: missing`，依赖待 #1207 移除），扫雷与镇煞等 DOM 游戏不加载任何 2D 引擎。
+- 入口 JS 约 21.38 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤480 KB gzip（当前约 130.53 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.77 KB gzip）；当前文件名 `zhen-sha-view-D9AT3WDm.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景。

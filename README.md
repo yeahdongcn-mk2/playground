@@ -28,8 +28,8 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 ![扫雷游戏中](docs/screenshots/after-minesweeper-playing-desktop.png)
 
 - **共享外壳**：Hash 路由、大厅、加载 / 错误态、音效开关、命名空间存储与可访问性约定。
-- **按需引擎**：Phaser 4 只随使用它的 2D 游戏 chunk 懒加载，扫雷是纯 DOM 视图；3D 预留 Three.js 接入位，不拖累首屏。
-- **最小 2D 框架**：Phaser 游戏的主循环与场景由 Phaser 提供，共享适配层统一容器缩放、ResizeObserver、输入约定与销毁生命周期。
+- **按需引擎**：自研 Canvas 2D 运行时只随使用它的 2D 游戏 chunk 懒加载，扫雷与镇煞是纯 DOM 视图；旧 Phaser 适配层已无游戏引用，依赖与 `meta.engine` 文案待 #1207 收口；3D 预留 Three.js 接入位，不拖累首屏。
+- **最小 2D 框架**：2D 游戏共用自研 Canvas 2D 运行时，由它统一主循环、容器缩放、ResizeObserver、输入约定、绘制原语与销毁生命周期。
 - **完整可玩贪食蛇**：20×20 棋盘，吃果实 +10 分、变长、加速；撞墙 / 自撞结束；最高分持久化；键盘、触屏 D-pad 与滑动都能玩。
 - **完整可玩俄罗斯方块**：10×20 棋盘，七种方块（I / O / T / S / Z / J / L）、旋转与踢墙、左右移动、加速下落、消行计分、等级加速；堆顶结束，支持暂停 / 重开；键盘与移动端触屏按钮都能玩。
 - **完整可玩 2048**：4×4 棋盘，方向键 / WASD 或触屏滑动合并相同数字，合并计分并生成新方块；无路可走时结束，支持重开与最高分；键盘与触屏都能玩。
@@ -448,8 +448,8 @@ src/
     input.ts               方向键映射、方向状态、归一化与边界钳制
     dom.ts                 DOM 查询、文本更新与 HTML 转义
   engine/
-    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，贪食蛇、2048 与空白示例已使用）
-    phaser2d.ts            共享 2D 适配层：RESIZE 缩放、容器监听、销毁
+    canvas2d.ts            引擎无关的 Canvas 2D 运行时（按需加载，贪食蛇、俄罗斯方块、2048、打砖块与空白示例已使用）
+    phaser2d.ts            旧 Phaser 2D 适配层（已无游戏引用，待 #1207 移除）
   games/
     registry.ts            游戏注册表（只含元数据与懒加载入口）
     snake/
@@ -462,7 +462,7 @@ src/
     tetris/
       engine.ts            纯规则引擎（方块 / 旋转 / 碰撞 / 消行 / 计分 / 状态机）
       engine.test.ts       Vitest 单元测试
-      scene.ts             Phaser 绘制与键盘输入
+      scene.ts             Canvas 2D 绘制与键盘输入
       tetris-view.ts       HUD、覆盖层、触屏按钮与测试接缝
       palette.ts           七种方块的配色
       index.ts             GameModule 元数据与懒加载入口
@@ -480,7 +480,7 @@ src/
       geometry.ts          逻辑球场到响应式画布的投影与指针映射
       geometry.test.ts     球场投影 / 指针映射单元测试
       palette.ts           分层砖块与球场配色
-      scene.ts             Phaser 绘制球场、砖块、挡板与球
+      scene.ts             Canvas 2D 绘制球场、砖块、挡板与球
       view.ts              HUD、开始 / 漏球 / 过关 / 结束遮罩、键盘、触屏与测试接缝
       index.ts             GameModule 元数据与懒加载入口
       breakout.css         游戏页样式（随游戏 chunk 加载）
@@ -522,9 +522,9 @@ games/<game>/scene → 对应引擎（动态 import）
 本仓库从 Issue #11 起步：一套可以继续扩展的网页游戏工程骨架，以及第一款完整游戏「贪食蛇」。Issue #19、#24、#27、#33 先后接入了「俄罗斯方块」「2048」「打砖块」与「扫雷」，Issue #250 接入了第六款完整游戏「镇煞」。空白画布保留为框架示例。
 
 1. 新建 `src/games/<id>/index.ts`，导出 `GameModule`：编写 `meta`，在 `mount()` 内动态 `import()` 自己的视图。
-2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏可复用 `src/engine/phaser2d.ts` 的 `createPhaser2DGame()`；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势、结算战绩符与测试；hash 路由后加 `?debug=1`（例如 `#/games/zhen-sha?debug=1`）安装调试接缝，用 `seed` 固定种子（缺省或非法值回退 `1`），用 `inputs=block@180,charge@541,strike@542` 指定绝对 tick 动作计划（非法条目逐条忽略），用 `step(n)` 手动固定步进，并通过 `window.__playground` 暴露 `getState` / `input` / `step` / `restart` / `destroy`）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景；最小示例参考 `src/games/blank/`。
+2. 新建场景 / 逻辑 / DOM 外壳。2D 游戏复用 `src/engine/canvas2d.ts` 的 `createCanvas2D()`（旧 `src/engine/phaser2d.ts` 适配层已无游戏引用，待 #1207 移除）；完整玩法参考 `src/games/snake/`（规则与渲染分离、最高分、触屏与测试）、`src/games/tetris/`（旋转 / 消行 / 等级、触屏按钮与调试接缝）、`src/games/2048/`（数字合并、键盘 + 滑动与固定初始棋盘）、`src/games/breakout/`（固定步长模拟、触屏拖动挡板与固定初始状态）、`src/games/minesweeper/`（纯 DOM 网格、左右键与固定雷盘）和 `src/games/zhen-sha/`（镇煞：纯 DOM 轻点 / 长按 / 松手手势、结算战绩符与测试；hash 路由后加 `?debug=1`（例如 `#/games/zhen-sha?debug=1`）安装调试接缝，用 `seed` 固定种子（缺省或非法值回退 `1`），用 `inputs=block@180,charge@541,strike@542` 指定绝对 tick 动作计划（非法条目逐条忽略），用 `step(n)` 手动固定步进，并通过 `window.__playground` 暴露 `getState` / `input` / `step` / `restart` / `destroy`）；其中扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Phaser 场景；最小示例参考 `src/games/blank/`。
 3. 在 `src/games/registry.ts` 的 `games` 数组里注册；大厅会自动出现一张卡片。
-4. 需要新资源时放到 `public/games/<id>/`，在场景 `preload()` 里加载。
+4. 需要新资源时放到 `public/games/<id>/`，在场景里用运行时 `loadImage()` 按需加载。
 
 更完整的步骤、契约示例和 3D（Three.js）接入清单见 [docs/framework.md](docs/framework.md)。
 
@@ -535,13 +535,13 @@ games/<game>/scene → 对应引擎（动态 import）
 | 语言 | TypeScript 7（strict） |
 | 构建 / 开发服务器 | Vite 8 |
 | 页面壳 | 原生 DOM + CSS，无 UI 框架 |
-| 2D 引擎 | Phaser 4（按游戏懒加载） |
+| 2D 渲染 | 自研 Canvas 2D 运行时（按游戏懒加载）；旧 Phaser 4 适配层与依赖待 #1207 移除 |
 | DOM 游戏 | 原生 DOM + CSS（扫雷与镇煞，不加载引擎） |
 | 3D 引擎 | Three.js（首个 3D 游戏时接入） |
 | 单元测试 | Vitest |
 | 端到端测试 | Playwright（Chromium + WebKit；桌面、Pixel 7、iPhone SE (3rd gen)） |
 
-使用 Phaser 的 2D 游戏把规则与渲染分离：纯逻辑放 `engine.ts` / `logic/` 并先写单测，Phaser Scene 只负责绘制与输入；DOM 游戏则由 `view.ts` 直接渲染并复用同一份纯逻辑。3D 游戏在 `mount()` 内创建 `WebGLRenderer` 和相机，沿用相同的路由、存储、音效和销毁契约。
+2D 游戏把规则与渲染分离：纯逻辑放 `engine.ts` / `logic/` 并先写单测，`scene.ts` 只负责通过 Canvas 2D 运行时绘制与输入；DOM 游戏则由 `view.ts` 直接渲染并复用同一份纯逻辑。3D 游戏在 `mount()` 内创建 `WebGLRenderer` 和相机，沿用相同的路由、存储、音效和销毁契约。
 
 ## 验证
 
@@ -554,10 +554,10 @@ npm run test:unit    # 5983 个用例（含 skipped，覆盖六个游戏规则 /
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 74.69 KB (21.38 KB gzip)
-# All JS chunks: 445.59 KB gzip (2D game budget 480 KB)
+# All JS chunks: 130.53 KB gzip (2D game budget 480 KB)
 # CSS: 25.20 KB gzip
-# Phaser chunk: 1227.55 KB (314.49 KB gzip)
-# Zhen Sha view JS: zhen-sha-view-CI2PNlns.js 13.77 KB gzip (per-game budget 35 KB)
+# Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)
+# Zhen Sha view JS: zhen-sha-view-D9AT3WDm.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -695,8 +695,8 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 镇煞幽灵同场只属于镇煞：标准开局只接受 180 / 270 tick，非标准开局只显示 `ghost-notice` 并照常按本地开局进行；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。单局录制上限为 2048 个输入 / 72000 tick / 600000 ms，编码后的 code 最长 32768 字符；本机账本 `playground:v1:ghost.history` 最多保留 20 条，整份 payload 通常不超过 32768 B，但单条合法录制本身超预算时仍保留最新一条（此时 payload 会超过 32768 B）。Playwright WebKit 是 Linux 上的模拟 WebKit，不等于 iOS Safari（不模拟动态地址栏与安全区），幽灵墙、大厅「本机幽灵」与回放的 iOS 渲染仍需人工验收。
 - 3D（Three.js）只预留契约与目录路径，参考实现要等首个 3D 游戏接入。
 - 手机端使用 Playwright 的 Chromium / WebKit 设备模拟：扫雷窄屏契约、framework 手机端、扫雷触屏手势 / 触屏难度表单以及贪食蛇、俄罗斯方块、2048、打砖块、幽灵墙 / 大厅「本机幽灵」与战报保存 / 深链的手机端 spec 已覆盖两引擎，但 WebKit 不等于 iOS Safari（不模拟动态地址栏与安全区），真实触屏手感与 iOS 渲染仍需人工验收。截图脚本的 WebKit 模式覆盖大厅、空白画布、扫雷（含窄屏矩阵与成绩榜）、贪食蛇、2048 与打砖块的稳定场景；俄罗斯方块只有 e2e 覆盖、没有截图脚本。窄屏契约的边界是最低视口 320×640（高度 <640 不保证）、矩阵外组合（如 375×640、400×667）不承诺首屏重开，以及列数 >9 的大棋盘只按比例缩小并显示中文降级提示（#86）、不再保证 36px。
-- 扫雷使用原生 DOM 网格，不进入 Phaser chunk；俄罗斯方块与打砖块仍共用 Phaser 适配层。
-- Phaser 引擎 chunk 约数百 KB（gzip），只在进入使用 Phaser 的游戏时加载；大厅首屏和纯 DOM 的扫雷都不包含引擎。
+- 扫雷使用原生 DOM 网格，不进入 Phaser chunk；俄罗斯方块与打砖块已迁到 Canvas 2D 运行时，当前没有游戏引用旧 Phaser 适配层（待 #1207 移除依赖）。
+- 旧 Phaser 适配层已无游戏引用，构建不再产出 Phaser chunk（依赖待 #1207 移除）；大厅首屏和纯 DOM 游戏都不包含引擎。
 
 ## 快速开始
 
