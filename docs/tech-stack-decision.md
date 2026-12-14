@@ -1,6 +1,6 @@
 # Web 游戏技术栈选型决策
 
-> 状态：已决定（ADR-001） · 调研快照：2026-11-05 · 范围：Issue #11 子任务 t1（只做选型，不实现游戏）
+> 状态：已决定（ADR-001） · 调研快照：2026-11-05 · 2D 路线重新评估：2026-12-15（见 §8） · 范围：Issue #11 子任务 t1（只做选型，不实现游戏）
 >
 > 本文给出可复用的网页游戏底座选型、模块边界与 2D/3D 扩展方式，后续游戏与工程任务直接按此实施。
 
@@ -57,6 +57,8 @@ Issue #896 的三个方案采用方案 1（只对预缓存 URL 放宽），理�
 
 ## 3. 候选方案对比
 
+> 本节是 2026-11-05 的调研快照。2D 路线已在 2026-12-15 按 §8 的复核结论改为自研 Canvas 2D 运行时；下表的 Phaser 对比与包体估算仅保留为历史依据。
+
 ### 3.1 渲染与游戏框架
 
 | 维度 | Phaser 4 | PixiJS 8 | Three.js | Babylon.js | Kaplay |
@@ -101,18 +103,18 @@ Issue #896 的三个方案采用方案 1（只对预缓存 URL 放宽），理�
 | Node 运行时 | Node.js（推荐 24 LTS） | `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0`（受 jsdom 30 的 Node engines 约束） |
 | 构建/开发服务器 | Vite | 8.3.5 |
 | 应用外壳 | 原生 DOM + CSS，无 UI 框架 | — |
-| 2D 引擎 | Phaser | 4.2.1 |
+| 2D 引擎 | 自研 Canvas 2D 运行时（引擎标识 `canvas2d`，大厅标签 `Canvas 2D`） | 仓库自研 `src/engine/canvas2d.ts`，无第三方 2D 引擎依赖 |
 | 3D 引擎 | Three.js（首个 3D 游戏时接入） | 0.187.0 |
 | 单元测试 | Vitest | 5.1.0 |
 | 端到端测试 | Playwright（Chromium） | 1.64.1 |
 | 部署 | 默认发布物仍是静态 `dist/`；联机扫雷新增独立房间服务（`server/room/`、`npm run server:room`、`npm run demo` / compose），账号、排行榜与公网发布仍不在范围 | — |
 
-- Phaser 4 提供完整的 2D 游戏系统，且保持 Phaser 3 的 Scene/GameObject/Input/Tweens 心智模型，交付快、资料多；但 tint/FX/Mask/Shader 等有破坏性变更，旧示例需对照官方 Migration Guide。
+- 2D 引擎采用自研 Canvas 2D 运行时 `src/engine/canvas2d.ts`（`createCanvas2D()` 返回 `Canvas2DRuntime`）：统一 canvas 生命周期、主循环、容器缩放与 DPR、输入和绘制原语，不引入第三方 2D 游戏框架；五个 2D 注册项（贪食蛇、俄罗斯方块、2048、打砖块、空白示例）统一使用它，`meta.engine` 为 `'canvas2d'`，大厅卡片标签为 `Canvas 2D`。原 Phaser 4 依赖、旧适配层与构建别名已退场，详见 §8 的重新评估记录。
 - Three.js 是事实标准的 3D 渲染库，生态最大，按需引入，不拖累 2D 游戏。
 - 外壳保持引擎无关：大厅、路由、HUD、设置只依赖 DOM 与共享契约，因此引擎升级或替换不会波及平台层。
-- 每个游戏一个动态 `import()`，引擎随游戏 chunk 加载；大厅首屏不承担引擎体积。
+- 每个游戏一个动态 `import()`，引擎与 2D 运行时随游戏 chunk 加载；大厅首屏不承担引擎体积。
 
-**为什么不选「只用一个框架」**：Phaser 覆盖不了 3D；Three.js 直接做 2D 缺少整套游戏系统；Babylon.js 可同时做 2D/3D，但会增加 2D 体积与心智负担。本项目共享的是**外壳、契约、工程规范与测试方式**，不是强行共享渲染器。
+**为什么不选「只用一个框架」**：2D 运行时覆盖不了 3D；Three.js 直接做 2D 缺少整套游戏系统；Babylon.js 可同时做 2D/3D，但会增加 2D 体积与心智负担。本项目共享的是**外壳、契约、工程规范与测试方式**，不是强行共享渲染器。
 
 ## 5. 模块分层与边界
 
@@ -152,7 +154,7 @@ games/<game>/scene → 对应引擎（scene 模块在 mount 内动态加载）
 
 - `core/` 不得导入任何游戏或引擎。
 - `games/<game>/index.ts` 只允许 `import type` 与静态元数据；场景必须在 `mount()` 内 `await import()`，纯逻辑 `logic/` 可直接导入，禁止值导入 `scene.ts`。
-- registry 用显式 map 或 `import.meta.glob('./*/index.ts')`，保证 Vite 为每个游戏生成独立 chunk；模块依赖方向由 `scripts/check-boundaries.mjs` 检查、JS/TS 语法与常见规则由 oxlint（`src`、`tests`、`scripts`、`server` 与 `evidence`）覆盖，入口 chunk 不含 phaser/three 且 gzip < 50 KB 由 `npm run check:budget` 断言。
+- registry 用显式 map 或 `import.meta.glob('./*/index.ts')`，保证 Vite 为每个游戏生成独立 chunk；模块依赖方向由 `scripts/check-boundaries.mjs` 检查、JS/TS 语法与常见规则由 oxlint（`src`、`tests`、`scripts`、`server` 与 `evidence`）覆盖，入口 chunk 不含引擎标记且 gzip < 50 KB、全部 JS chunk 合计 gzip ≤ 180 KB 由 `npm run check:budget` 断言。
 - `GameModule.mount(root: HTMLElement, services: GameServices, signal: AbortSignal, start?: GameStart)` 返回 `Promise<GameHandle>`；`start` 缺省时保持原有随机开局，传入时按 `seed` + `config` 确定性开局；路由持有 `AbortController`，切换时 abort，晚到的 mount 必须立即 `destroy()` 并丢弃。
 - `destroy()` 必须清除监听器、动画帧、WebGL 上下文与音频节点；路由使用 hash（`#/games/<game>`），静态托管无需 SPA fallback，资源路径一律由 `import.meta.env.BASE_URL` 拼接，禁止硬编码 `/games/...`。
 - 契约：`GameMeta{id,title,engine,genre}`、`GameServices{storage.get/set,audio.play}`、`GameHandle{destroy}`、`GameStart{seed,config}`（可选字段 `daily?: string`，每日开局时携带 `?daily=` 的本机 `YYYY-MM-DD` 自然日；`challenge?: GameStartChallenge`，其中 `GameStartChallenge{card: ReportCard}`，挑战链接开局时携带朋友的战报卡；以及 `ghost?: GhostRun`，挑战链接携带朋友录制的一局幽灵，游戏用第二个引擎并行回放）；存档/音效统一走 `GameServices`，key 前缀用游戏 id（如 `snake.highscore`）。
@@ -160,13 +162,13 @@ games/<game>/scene → 对应引擎（scene 模块在 mount 内动态加载）
 
 ## 6. 2D / 3D 扩展路径
 
-### 2D（当前主路径，Phaser 4）
+### 2D（当前主路径，自研 Canvas 2D 运行时）
 
 1. `games/<game>/logic/` 写纯规则与状态机，先在 Vitest 覆盖边界。
-2. `scene.ts` 用 Phaser Scene 只做绘制与输入，读取逻辑快照，不反向修改规则。
+2. `scene.ts` 使用共享的 Canvas 2D 运行时 `src/engine/canvas2d.ts`（`createCanvas2D()` 返回 `Canvas2DRuntime`）只做绘制与输入，读取逻辑快照，不反向修改规则；场景与运行时在 `mount()` 内动态 `import()`。
 3. `view.ts` 用 DOM 做 HUD、暂停/结束覆盖层、触屏方向键；DOM 比 Canvas 更易访问和响应式。
-4. `index.ts` 注册 `GameModule`，在 `registry.ts` 增加条目，大厅自动出现卡片；销毁时调用 `game.destroy(true)` 并清理 DOM/监听器/音频。
-5. Phaser 4 与 Phaser 3 存在破坏性差异，迁移旧示例前先查官方 Migration Guide。
+4. `index.ts` 注册 `GameModule`，在 `registry.ts` 增加条目，大厅自动出现卡片；`meta.engine` 写 `'canvas2d'`，大厅卡片标签显示 `Canvas 2D`；销毁时调用运行时 `destroy()` 并清理 DOM/监听器/音频。
+5. 2D 运行时是仓库自研、无第三方 2D 引擎依赖；新增绘制或输入能力时同步扩展 `Canvas2DRuntime` 契约与单测，不引入整套游戏框架。
 
 ### 3D（Three.js，首个 3D 游戏时接入）
 
@@ -176,7 +178,7 @@ games/<game>/scene → 对应引擎（scene 模块在 mount 内动态加载）
 4. 资源放 `public/games/<game>/`，实际 URL 用 `${import.meta.env.BASE_URL}games/<game>/...`；首版避免大体积模型。
 5. 复用共享契约：路由、暂停、音效、最高分、返回大厅。
 
-**预算**：大厅首屏 JS < 50 KB gzip；单个 2D 游戏首局总下载（含共享 Phaser 块）< 450 KB gzip（Phaser 约 360 KB，游戏代码约 90 KB）；3D 首局总下载 < 800 KB gzip。超出时拆分场景或延迟非关键资源。
+**预算**：大厅首屏入口 JS ≤ 50 KB gzip（51,200 B）；全部 JS chunk（入口、2D 运行时与所有按需游戏 chunk）合计 ≤ 180 KB gzip（184,320 B）；`zhen-sha-view` chunk 合计 ≤ 35 KB gzip（35,840 B）；3D 首局总下载 < 800 KB gzip。超出时拆分场景或延迟非关键资源；门禁由 `npm run check:budget` 执行。
 
 ## 7. 本地开发 / 构建 / 测试命令
 
@@ -211,14 +213,24 @@ TypeScript 7 为原生编译器，`tsc --noEmit` 是唯一类型门禁；Vite/Vi
 
 | 风险 | 影响 | 缓解 |
 | --- | --- | --- |
-| 2D 引擎共享块较大 | 首局加载稍慢 | 仅进入游戏时加载；构建时抽成共享引擎 chunk，跨游戏缓存复用 |
-| 2D/3D 两套引擎增加维护面 | 升级成本 | 引擎只出现在各游戏内部，共享层引擎无关 |
+| 2D 自研运行时能力有限 | 新玩法需要补绘制、输入或资源能力 | 运行时只提供共享能力，玩法逻辑留在各游戏 `scene`；新增能力同步补契约与单测 |
+| 2D 自研运行时与 3D 引擎增加维护面 | 升级与维护成本 | 2D 运行时与 Three.js 只出现在各游戏内部，共享层引擎无关 |
 | 3D 尚未实测 | 规划可能与现实不符 | 首个 3D 游戏作为验收点，再更新本文与预算 |
 | 生产静态托管的 `Vary` 行为未观察 | 无法确认生产环境是否给预缓存 chunk 加 `Vary: Origin` | 预缓存查找忽略 `Vary`，非预缓存回退严格比较；公网发布前用真实托管复测响应头并记录 |
 
-出现以下情况重新评估 ADR-001：2D 游戏 ≥ 5 个且 Phaser 缓存/包体成为瓶颈；3D 游戏 ≥ 3 个且 Three.js 工程化能力不足；引擎出现破坏性升级；需要单引擎统一编辑/发布。
+### 8.1 重新评估记录（2026-12-15，Issue #1207）
+
+本次按原复核条件「2D 游戏 ≥ 5 个且 Phaser 缓存/包体成为瓶颈」重新评估 ADR-001，结论：
+
+- **重新评估日期**：2026-12-15。
+- **Phaser 退场**：Phaser 4 依赖（`package.json` / 锁文件）、旧适配层与构建别名从仓库移除，Phaser chunk 从 **322,041 B gzip → 0**，`dist/assets` 不再产出 `phaser-arcade-physics-*.js`。
+- **新运行时**：全部 2D 游戏统一使用自研 **Canvas 2D** 运行时 `src/engine/canvas2d.ts`（`createCanvas2D()` / `Canvas2DRuntime`），引擎标识 `canvas2d`，大厅卡片标签 `Canvas 2D`。
+- **总 JS 上限**：全部 JS chunk 合计 gzip 预算从 480 KB 收紧到 **180 KB（184,320 B）**；入口 ≤ 50 KB（51,200 B）与 `zhen-sha-view` ≤ 35 KB（35,840 B）保持不变，由 `npm run check:budget` 断言。
+- **3D 预留不变**：Three.js 仍是 3D 引擎预留，首个 3D 游戏接入时按 §6 的 3D 路径实施，不影响 2D 路线。
+
+**下次重新评估条件**（满足任一即复核 ADR-001）：2D 游戏 ≥ 8 个且自研 Canvas 2D 运行时成为维护瓶颈（输入、物理或资源管线持续扩张）；自研运行时的维护成本或缺陷显著高于引入第三方 2D 框架；3D 游戏 ≥ 3 个且 Three.js 工程化能力不足；运行时或引擎出现破坏性升级；需要单引擎统一编辑/发布。
 
 ## 9. 参考资料
 
-- Phaser：<https://phaser.io> · Three.js：<https://threejs.org/manual/> · Vite：<https://vite.dev/guide/>
+- Canvas 2D：<https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API> · Phaser（历史调研参考）：<https://phaser.io> · Three.js：<https://threejs.org/manual/> · Vite：<https://vite.dev/guide/>
 - PixiJS：<https://pixijs.com> · Babylon.js：<https://www.babylonjs.com> · Kaplay：<https://kaplayjs.com> · MDN Games：<https://developer.mozilla.org/en-US/docs/Games>
