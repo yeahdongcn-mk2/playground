@@ -1,8 +1,11 @@
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  PLAYWRIGHT_LIST_REPORT_PATH,
+  collectPlaywrightListSync,
+} from '../../scripts/lib/e2e-doc-counts.mjs';
 import playwrightConfig from '../../playwright.config';
 
 /**
@@ -20,12 +23,6 @@ import playwrightConfig from '../../playwright.config';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const E2E_DIR = join(ROOT, 'tests', 'e2e');
-const PLAYWRIGHT_BIN = join(
-  ROOT,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'playwright.cmd' : 'playwright',
-);
 
 const PROJECTS = ['chromium', 'mobile', 'mobile-webkit'] as const;
 type ProjectName = (typeof PROJECTS)[number];
@@ -376,26 +373,8 @@ function callArguments(source: string, callee: string): string[] {
   return found;
 }
 
-function playwrightManifest(): Record<string, ManifestEntry> {
-  const result = spawnSync(
-    PLAYWRIGHT_BIN,
-    ['test', '--list', '--reporter=json'],
-    {
-      cwd: ROOT,
-      encoding: 'utf8',
-      timeout: 60_000,
-      maxBuffer: 20 * 1024 * 1024,
-    },
-  );
-  expect(result.error).toBeUndefined();
-  expect(
-    result.status,
-    `playwright test --list 退出码 ${String(result.status)}：${result.stderr}`,
-  ).toBe(0);
-  return parseManifest(result.stdout);
-}
-
-const manifest = playwrightManifest();
+const manifestCollection = collectPlaywrightListSync();
+const manifest = parseManifest(manifestCollection.reportText);
 
 const playwrightProjects = (
   playwrightConfig as unknown as {
@@ -404,6 +383,13 @@ const playwrightProjects = (
 ).projects ?? [];
 
 describe('#1208 three-browser e2e coverage', () => {
+  it('reuses the shared Playwright manifest cache instead of spawning again', () => {
+    expect(manifestCollection.fromCache).toBe(true);
+    expect(manifestCollection.reportPath).toBe(PLAYWRIGHT_LIST_REPORT_PATH);
+    expect(manifestCollection.reportText).toContain('"suites"');
+    expect(Object.keys(manifest).length).toBeGreaterThan(0);
+  });
+
   it('keeps exactly the desktop Chromium, Pixel 7 and mobile-webkit projects', () => {
     expect(playwrightProjects.map((project) => project.name)).toEqual([
       ...PROJECTS,
