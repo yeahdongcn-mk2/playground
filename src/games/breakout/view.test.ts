@@ -1376,3 +1376,268 @@ describe('breakout Canvas 2D runtime wiring', () => {
     expect(root.querySelector('[data-testid="breakout-game"]')).not.toBeNull();
   });
 });
+
+describe('breakout difficulty selector', () => {
+  const DIFFICULTY_KEY = 'playground:v1:breakout.difficulty';
+  const TIERS = [
+    { tier: 'easy', lives: 5, paddleWidth: 128, ballSpeed: 280 },
+    { tier: 'normal', lives: 3, paddleWidth: 96, ballSpeed: 320 },
+    { tier: 'hard', lives: 2, paddleWidth: 72, ballSpeed: 380 },
+  ] as const;
+
+  function difficultyButtons(root: HTMLElement): HTMLButtonElement[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    );
+  }
+
+  function difficultyButton(
+    root: HTMLElement,
+    tier: 'easy' | 'normal' | 'hard',
+  ): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] [data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  function pressedDifficulty(root: HTMLElement): string[] {
+    return difficultyButtons(root)
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.dataset.difficulty ?? '');
+  }
+
+  async function remount(
+    hash: string,
+    store: MemoryStore,
+    start?: GameStart,
+  ): Promise<HTMLElement> {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    return mount(hash, store, start);
+  }
+
+  it('renders three labelled buttons with a single pressed tier and normal pacing', async () => {
+    const root = await mount('#/games/breakout?debug=1&seed=99');
+    const selector = root.querySelector('[data-testid="difficulty-selector"]');
+    expect(selector).not.toBeNull();
+    expect(selector?.getAttribute('role')).toBe('group');
+
+    const buttons = difficultyButtons(root);
+    expect(buttons.map((item) => item.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((item) => item.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    for (const item of buttons) {
+      expect(item.tagName).toBe('BUTTON');
+      expect(item.type).toBe('button');
+      expect(item.disabled).toBe(false);
+    }
+    expect(pressedDifficulty(root)).toEqual(['normal']);
+
+    const state = requireEngine().state;
+    expect(state).toMatchObject({ lives: 3, ballSpeed: 320, status: 'ready' });
+    expect(state.paddle.width).toBe(96);
+    expect(state).toEqual(new BreakoutEngine({ rng: createSeededRng(99) }).state);
+  });
+
+  it('applies each tier initial lives, paddle width and ball speed', async () => {
+    for (const expected of TIERS) {
+      const store = new MemoryStore();
+      store.setItem(DIFFICULTY_KEY, expected.tier);
+      const root = await remount('#/games/breakout?debug=1&seed=99', store);
+
+      expect(pressedDifficulty(root)).toEqual([expected.tier]);
+      const state = requireEngine().state;
+      expect(state.lives).toBe(expected.lives);
+      expect(state.paddle.width).toBe(expected.paddleWidth);
+      expect(state.ballSpeed).toBe(expected.ballSpeed);
+      expect(root.querySelector('[data-testid="lives"]')?.textContent).toBe(
+        String(expected.lives),
+      );
+      expect(root.querySelector('[data-testid="speed"]')?.textContent).toBe(
+        String(expected.ballSpeed),
+      );
+    }
+  });
+
+  it('activates the selector with the keyboard and resets to a ready round', async () => {
+    const store = new MemoryStore();
+    const root = await mount('#/games/breakout', store);
+    const hard = difficultyButton(root, 'hard');
+    hard.focus();
+    expect(document.activeElement).toBe(hard);
+    hard.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+      }),
+    );
+
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    const hardState = requireEngine().state;
+    expect(hardState).toMatchObject({
+      status: 'ready',
+      score: 0,
+      level: 1,
+      lives: 2,
+      ballSpeed: 380,
+    });
+    expect(hardState.paddle.width).toBe(72);
+    expect(root.querySelector('[data-testid="lives"]')?.textContent).toBe('2');
+    expect(root.querySelector('[data-testid="speed"]')?.textContent).toBe('380');
+
+    const easy = difficultyButton(root, 'easy');
+    easy.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: ' ',
+        code: 'Space',
+        bubbles: true,
+      }),
+    );
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    const easyState = requireEngine().state;
+    expect(easyState).toMatchObject({ status: 'ready', lives: 5, ballSpeed: 280 });
+    expect(easyState.paddle.width).toBe(128);
+  });
+
+  it('restarts an in-progress ordinary round at the new tier ready state', async () => {
+    const root = await mount('#/games/breakout');
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+
+    difficultyButton(root, 'easy').click();
+
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(gameRoot(root).dataset.status).toBe('ready');
+    expect(overlayTitle(root)).toBe('击碎整面砖墙');
+    expect(requireEngine().state).toMatchObject({
+      status: 'ready',
+      score: 0,
+      level: 1,
+      lives: 5,
+      ballSpeed: 280,
+    });
+    expect(requireEngine().state.paddle.width).toBe(128);
+  });
+
+  it('resets score and level when clicking another tier in a settled round', async () => {
+    const root = await mount(
+      '#/games/breakout?debug=1&seed=99&bricks=0,0&ball=44,130,0,-600',
+    );
+    advanceUntil('levelclear');
+    expect(requireEngine().state.score).toBeGreaterThan(0);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(saveButtons(root)).toHaveLength(1);
+
+    difficultyButton(root, 'hard').click();
+
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    const state = requireEngine().state;
+    expect(state).toMatchObject({
+      score: 0,
+      level: 1,
+      lives: 2,
+      ballSpeed: 380,
+      status: 'running',
+    });
+    expect(state.paddle.width).toBe(72);
+    expect(root.querySelector('[data-testid="score"]')?.textContent).toBe('0');
+    expect(challengeActions(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('persists an ordinary selection across remounts and falls back for invalid values', async () => {
+    const store = new MemoryStore();
+    let root = await mount('#/games/breakout?debug=1&seed=99', store);
+    difficultyButton(root, 'hard').click();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    root = await remount('#/games/breakout?debug=1&seed=99', store);
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(requireEngine().state).toMatchObject({ lives: 2, ballSpeed: 380 });
+    expect(requireEngine().state.paddle.width).toBe(72);
+
+    store.setItem(DIFFICULTY_KEY, 'insane');
+    root = await remount('#/games/breakout?debug=1&seed=99', store);
+    expect(pressedDifficulty(root)).toEqual(['normal']);
+    expect(requireEngine().state).toMatchObject({ lives: 3, ballSpeed: 320 });
+    expect(requireEngine().state.paddle.width).toBe(96);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('insane');
+  });
+
+  it('encodes the current tier in a settled challenge link', async () => {
+    const root = await mount(
+      '#/games/breakout?debug=1&seed=99&bricks=0,0&ball=44,130,0,-600',
+    );
+    difficultyButton(root, 'hard').click();
+    advanceUntil('levelclear');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+
+    difficultyButton(root, 'easy').click();
+    advanceUntil('levelclear');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
+  });
+
+  it('honours start.config over local preference and keeps it on restart', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    const start: GameStart = { seed: 7, config: { difficulty: 'hard' } };
+    const root = await mount(
+      '#/games/breakout?debug=1&seed=99&bricks=0,0&ball=44,130,0,-600',
+      store,
+      start,
+    );
+
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(requireEngine().state).toMatchObject({ lives: 2, ballSpeed: 380 });
+    expect(requireEngine().state.paddle.width).toBe(72);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+
+    advanceUntil('levelclear');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(requireEngine().state).toMatchObject({ lives: 2, ballSpeed: 380 });
+    expect(requireEngine().state.paddle.width).toBe(72);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+
+    difficultyButton(root, 'easy').click();
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(requireEngine().state).toMatchObject({ lives: 5, ballSpeed: 280 });
+    expect(requireEngine().state.paddle.width).toBe(128);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+
+    advanceUntil('levelclear');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
+  });
+});
+
+describe('breakout difficulty selector CSS contract', () => {
+  it('keeps three shrinkable buttons with 44px touch targets at 320px', () => {
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-difficulty\s*\{[^}]*min-width:\s*0/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-difficulty-selector\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)[^}]*min-width:\s*0/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-difficulty__button\s*\{[^}]*min-width:\s*0[^}]*min-height:\s*44px/,
+    );
+  });
+});

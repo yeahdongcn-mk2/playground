@@ -1,5 +1,7 @@
 import { expect, test } from './fixtures';
 import {
+  DIFFICULTY_KEY,
+  difficultyButton,
   expectNoHorizontalOverflow,
   openBreakout,
   readState,
@@ -48,6 +50,61 @@ export function defineBreakoutMobileCases(): void {
       await expect
         .poll(async () => (await readState(page)).paddle.x)
         .toBeGreaterThan(320);
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('selects a difficulty on a 320px screen and keeps it after reload', async ({
+      page,
+    }) => {
+      await openBreakout(page, { seed: 99 });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const selector = page.getByTestId('difficulty-selector');
+      await selector.scrollIntoViewIfNeeded();
+      await expect(selector).toBeVisible();
+      await expect(selector.locator('[data-difficulty="easy"]')).toHaveText('简单');
+      await expect(selector.locator('[data-difficulty="normal"]')).toHaveText('普通');
+      await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      const initial = await readState(page);
+      expect(initial.lives).toBe(3);
+      expect(initial.paddle.width).toBe(96);
+      await expectNoHorizontalOverflow(page);
+
+      for (const tier of ['easy', 'normal', 'hard'] as const) {
+        const box = await difficultyButton(page, tier).boundingBox();
+        expect(box, `${tier} button should render`).not.toBeNull();
+        expect(box?.height ?? 0, `${tier} touch target`).toBeGreaterThanOrEqual(44);
+      }
+
+      await difficultyButton(page, 'hard').tap();
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('status')).toHaveText('待开始');
+      await expect(page.getByTestId('score')).toHaveText('0');
+      await expect(page.getByTestId('lives')).toHaveText('2');
+      const hard = await readState(page);
+      expect(hard).toMatchObject({ status: 'ready', score: 0, lives: 2, ballSpeed: 380 });
+      expect(hard.paddle.width).toBe(72);
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+
+      await page.reload();
+      await expect(page.getByTestId('breakout-game')).toBeVisible();
+      await expect(page.locator('[data-testid="breakout-board"] canvas')).toBeVisible();
+      const reloaded = page.getByTestId('difficulty-selector');
+      await reloaded.scrollIntoViewIfNeeded();
+      await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('lives')).toHaveText('2');
+      const reopened = await readState(page);
+      expect(reopened).toMatchObject({ status: 'ready', lives: 2, ballSpeed: 380 });
+      expect(reopened.paddle.width).toBe(72);
       await expectNoHorizontalOverflow(page);
     });
   });

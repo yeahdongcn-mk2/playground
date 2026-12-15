@@ -12,6 +12,7 @@ import {
   type BreakoutEngineOptions,
   type Brick,
 } from './engine';
+import { applyBreakoutDifficulty } from './difficulty';
 
 const WIDTH = DEFAULT_BREAKOUT_CONFIG.width;
 const HEIGHT = DEFAULT_BREAKOUT_CONFIG.height;
@@ -944,5 +945,67 @@ describe('deterministic screenshot scenario', () => {
 
     expect(screenshotRun.state.ball.vx).toBeLessThan(0);
     expect(otherSeed.state.ball.vx).toBeGreaterThan(0);
+  });
+});
+
+describe('BreakoutEngine.setConfig', () => {
+  it('switches difficulty tuning and resets to a fresh initial round', () => {
+    const engine = makeEngine();
+    expect(engine.start()).toBe(true);
+    engine.update(500);
+    const hard = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'hard');
+
+    engine.setConfig(hard, 42);
+
+    const state = engine.state;
+    expect(state).toMatchObject({
+      status: 'ready',
+      score: 0,
+      level: 1,
+      lives: 2,
+      ballSpeed: 380,
+    });
+    expect(state.paddle.width).toBe(72);
+    const fresh = new BreakoutEngine({
+      ...hard,
+      rng: createSeededRng(42),
+    });
+    expect(state).toEqual(fresh.state);
+    expect(engine.start()).toBe(true);
+    expect(engine.state.ball.vx).toBe(
+      (() => {
+        const reference = new BreakoutEngine({
+          ...hard,
+          rng: createSeededRng(42),
+        });
+        reference.start();
+        return reference.state.ball.vx;
+      })(),
+    );
+  });
+
+  it('rejects a court size change and invalid tuning without touching the round', () => {
+    const engine = makeEngine();
+    engine.setConfig(
+      applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'easy'),
+    );
+    const before = engine.state;
+
+    expect(() =>
+      engine.setConfig({
+        ...applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'hard'),
+        width: WIDTH + 1,
+      }),
+    ).toThrow(/court size cannot change/);
+    expect(engine.state).toEqual(before);
+
+    expect(() =>
+      engine.setConfig({
+        ...applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'hard'),
+        ballSpeed: 5_000,
+        maxBallSpeed: 5_000,
+      }),
+    ).toThrow(RangeError);
+    expect(engine.state).toEqual(before);
   });
 });

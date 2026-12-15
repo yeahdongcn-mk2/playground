@@ -181,6 +181,33 @@
   gap: 8px;
 }
 
+.breakout-difficulty {
+  min-width: 0;
+}
+
+.breakout-difficulty-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.breakout-difficulty__button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  touch-action: manipulation;
+}
+
+.breakout-difficulty__button[aria-pressed="true"] {
+  border-color: rgba(34, 211, 238, 0.6);
+  background: rgba(34, 211, 238, 0.14);
+  color: var(--cyan-bright);
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.24);
+}
+
 .breakout-row {
   display: flex;
   align-items: center;
