@@ -1,7 +1,18 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
-import type { ChallengeStartConfig } from '../../share/challenge-link';
+import type {
+  ChallengeDifficulty,
+  ChallengeStartConfig,
+} from '../../share/challenge-link';
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_LABELS,
+  DIFFICULTY_TIERS,
+  parseDifficulty,
+  readDifficulty,
+  writeDifficulty,
+} from '../../share/difficulty';
 import {
   createSeededRng,
   DEFAULT_TETRIS_CONFIG,
@@ -27,6 +38,7 @@ import {
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
+import { tetrisConfigForDifficulty } from './difficulty';
 import { TETROMINO_COLORS } from './palette';
 import type { TetrisAction, TetrisScene } from './scene';
 import './tetris.css';
@@ -50,6 +62,20 @@ const STATUS_LABELS: Readonly<Record<TetrisStatus, string>> = {
   paused: '已暂停',
   gameover: '已结束',
 };
+
+const DIFFICULTY_SELECTOR_HTML = `
+        <div class="panel-card tetris-difficulty" aria-labelledby="tetris-difficulty-title">
+          <p class="panel-kicker">DIFFICULTY</p>
+          <h2 id="tetris-difficulty-title">难度</h2>
+          <div class="tetris-difficulty-selector" data-testid="difficulty-selector"
+            role="group" aria-label="难度">
+            ${DIFFICULTY_TIERS.map(
+              (tier) => `<button class="button button--ghost tetris-difficulty-button" type="button"
+              data-difficulty="${tier}" aria-pressed="false">${DIFFICULTY_LABELS[tier]}</button>`,
+            ).join('\n            ')}
+          </div>
+        </div>
+`;
 
 const VIEW_HTML = `
   <section class="tetris-game" data-testid="tetris-game" data-status="loading">
@@ -152,6 +178,8 @@ const VIEW_HTML = `
           </div>
         </div>
 
+        ${DIFFICULTY_SELECTOR_HTML}
+
         <p class="tetris-hint">
           消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。
         </p>
@@ -191,6 +219,37 @@ function openingSeed(start?: GameStart): number {
   return nextSeed();
 }
 
+/**
+ * Difficulty of the round this mount opens with.
+ *
+ * A `start` round (challenge / daily) owns its tier from `start.config` and
+ * never reads the local preference; an ordinary round reads the saved tetris
+ * preference and falls back to `normal` when it is missing or invalid.
+ */
+function initialDifficulty(
+  services: GameServices,
+  start: GameStart | undefined,
+): ChallengeDifficulty {
+  if (start !== undefined) {
+    return 'difficulty' in start.config
+      ? parseDifficulty(start.config.difficulty)
+      : DEFAULT_DIFFICULTY;
+  }
+  return readDifficulty(services.storage, 'tetris');
+}
+
+/** Build an engine from the resolved seed and difficulty tier. */
+function createEngine(
+  seed: number,
+  difficulty: ChallengeDifficulty,
+): TetrisEngine {
+  return new TetrisEngine({
+    ...tetrisConfigForDifficulty(difficulty),
+    rng: createSeededRng(seed),
+    ...debugEngineOptions(),
+  });
+}
+
 export async function mountTetris(
   root: HTMLElement,
   services: GameServices,
@@ -223,24 +282,27 @@ export async function mountTetris(
   const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
   const nextElement = query<HTMLElement>(root, '[data-testid="next"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const difficultyButtons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] button[data-difficulty]',
+    ),
+  );
 
+  /**
+   * Tier used by the current round. An ordinary mount reads the local
+   * preference; a `start` round takes its own tier. Switching tiers restarts
+   * this round and (only in an ordinary round) remembers the new choice.
+   */
+  let currentDifficulty = initialDifficulty(services, start);
   // Seed of the round currently on screen: the mount seed until the player
   // restarts, then the fresh seed drawn for each restarted round. The engine
   // is built (and restarted) from this value and the settlement link reads it
   // live, so both always describe the round the player is looking at. Debug
-  // board/piece options still apply. Tetris has no difficulty tier, so
-  // `start.config` is carried by the route contract without retuning the game.
+  // board/piece options still apply.
   let roundSeed = openingSeed(start);
-  const engine = new TetrisEngine({
-    rng: createSeededRng(roundSeed),
-    ...debugEngineOptions(),
-  });
-  /**
-   * Start configuration recorded in this round's challenge link. Tetris has no
-   * difficulty tier, so the codec-required default is the only meaningful
-   * value; it never changes the round's rules or tuning.
-   */
-  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  const engine = createEngine(roundSeed, currentDifficulty);
+  /** Start configuration carried by this round's challenge link. */
+  let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
   /**
@@ -361,6 +423,15 @@ export async function mountTetris(
     overlayActions.append(challengeSettlement.element);
   }
 
+  function syncDifficultySelector(): void {
+    for (const button of difficultyButtons) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.difficulty === currentDifficulty),
+      );
+    }
+  }
+
   function sync(result?: StepResult): void {
     const state = engine.state;
 
@@ -370,9 +441,13 @@ export async function mountTetris(
     setText(linesElement, String(state.lines));
     setText(
       speedElement,
-      `${(DEFAULT_TETRIS_CONFIG.initialGravityMs / state.gravityMs).toFixed(2)}×`,
+      `${(
+        tetrisConfigForDifficulty(currentDifficulty).initialGravityMs /
+        state.gravityMs
+      ).toFixed(2)}×`,
     );
     setText(statusElement, STATUS_LABELS[state.status]);
+    syncDifficultySelector();
     renderNext(state.next);
 
     primaryButton.disabled = false;
@@ -468,7 +543,30 @@ export async function mountTetris(
     // restart actually deals instead of continuing the previous RNG stream.
     roundSeed = nextSeed();
     engine.restart(roundSeed);
+    roundConfig = { difficulty: currentDifficulty };
     startRun();
+  }
+
+  /**
+   * Switch difficulty tier, reset the engine to the new tier's initial ready
+   * state, and persist the choice only for an ordinary (non-start) mount.
+   */
+  function selectDifficulty(raw: string | undefined): void {
+    const next = parseDifficulty(raw);
+    if (next === currentDifficulty) {
+      return;
+    }
+    if (start === undefined) {
+      writeDifficulty(services.storage, 'tetris', next);
+    }
+    currentDifficulty = next;
+    roundConfig = { difficulty: currentDifficulty };
+    clearSettlementActions();
+    roundSeed = nextSeed();
+    engine.setConfig(tetrisConfigForDifficulty(next), roundSeed);
+    scene?.resetRunState();
+    syncDifficultySelector();
+    sync();
   }
 
   function pauseToggle(): void {
@@ -655,6 +753,14 @@ export async function mountTetris(
   root.addEventListener(
     'click',
     (event) => {
+      if (event.target instanceof Element) {
+        const difficultyTarget =
+          event.target.closest<HTMLButtonElement>('button[data-difficulty]');
+        if (difficultyTarget && root.contains(difficultyTarget)) {
+          selectDifficulty(difficultyTarget.dataset.difficulty);
+          return;
+        }
+      }
       const target =
         event.target instanceof Element
           ? event.target.closest<HTMLButtonElement>('button[data-action]')
@@ -671,6 +777,34 @@ export async function mountTetris(
     },
     { signal: listenerSignal },
   );
+
+  const onDifficultyKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat) {
+      return;
+    }
+    const target =
+      event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('button[data-difficulty]')
+        : null;
+    if (
+      !target ||
+      !root.contains(target) ||
+      (event.key !== 'Enter' &&
+        event.key !== ' ' &&
+        event.code !== 'Enter' &&
+        event.code !== 'Space')
+    ) {
+      return;
+    }
+    // Native buttons also synthesize a click for Enter / Space. Handle it here
+    // so keyboard activation works in every environment and prevent the
+    // default action so one press selects a tier exactly once.
+    event.preventDefault();
+    selectDifficulty(target.dataset.difficulty);
+  };
+  root.addEventListener('keydown', onDifficultyKeyDown, {
+    signal: listenerSignal,
+  });
 
   const onVisibilityChange = (): void => {
     if (document.hidden) {
