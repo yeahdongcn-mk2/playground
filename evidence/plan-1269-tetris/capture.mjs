@@ -7,9 +7,9 @@
  *
  *   before: main 3b556a49ab49dde302585df575a463c64077b802, where the Tetris
  *           view ignores start.config difficulty and renders no selector;
- *   after:  the t1 implementation commit, which wires difficulty.ts into the
- *           view, renders the three-tier selector and keeps the READY state
- *           unchanged for ordinary normal play.
+ *   after:  the rebased t1 product revision (eb5b4519), which wires
+ *           difficulty.ts into the view, renders the three-tier selector and
+ *           keeps the READY state unchanged for ordinary normal play.
  *
  * Both trees are extracted from git archive on the host into `.plan/` before
  * the fixed capture container runs, because a linked worktree's `.git` file
@@ -67,13 +67,13 @@ const BEFORE_ROOT = '.plan/plan-1269-tetris-before';
 const AFTER_ROOT = '.plan/plan-1269-tetris-after';
 const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
 const AFTER_COMMIT =
-  '53a606c1f63148c139882fb9fbc5deb3ec33f413';
+  'eb5b45198c5d76388f88853afccd52973c84f10e';
 const BEFORE_TREE_SHA256 =
   'f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07';
 const AFTER_TREE_SHA256 =
-  'a77fd54f10cd7b2988de0d3399f99567e9ff166ff1893516738fc28e7951789d';
+  'e8adc5e4caa6e851901e7055aa203037d3e9a33024dbb3c4aaffa511b588c7c6';
 const BEFORE_FILE_COUNT = 147;
-const AFTER_FILE_COUNT = 151;
+const AFTER_FILE_COUNT = 152;
 const EMPTY_ROW = '.'.repeat(10);
 const BOARD_ROWS = [
   ...Array.from({ length: 17 }, () => EMPTY_ROW),

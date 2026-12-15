@@ -5,10 +5,10 @@
 - **Before**：main 基线 `3b556a49ab49dde302585df575a463c64077b802`
   - 产品树摘要 `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07`（147 个文件）
   - 此时 `tetris-view.ts` 忽略 `start.config.difficulty`，侧栏没有难度选择器。
-- **After**：改动 commit `53a606c1f63148c139882fb9fbc5deb3ec33f413`
-  - 产品树摘要 `a77fd54f10cd7b2988de0d3399f99567e9ff166ff1893516738fc28e7951789d`（151 个文件）
+- **After**：改动 commit `eb5b45198c5d76388f88853afccd52973c84f10e`
+  - 产品树摘要 `e8adc5e4caa6e851901e7055aa203037d3e9a33024dbb3c4aaffa511b588c7c6`（152 个文件）
   - 侧栏新增 `data-testid="difficulty-selector"`（「简单」「普通」「困难」），默认选中「普通」，`aria-pressed` 单选，普通档手感与基线逐项一致。
-  - 该 commit 相比实现提交在视图内重建引擎、不改引擎公共 API，并补齐选择器焦点与加载期状态；渲染结果不变，四张截图与上一版逐字节一致。
+  - 该 commit 位于 rebase 到最新 main 后的分支上（已并入打砖块难度选择器等 main 改动），在视图内重建引擎、不改引擎公共 API，并补齐选择器焦点与加载期状态；按该产品树重新校验并重采，俄罗斯方块选择器渲染结果不变。
 - **场景**：`#/games/tetris?debug=1&seed=135&piece=T&board=<固定棋盘>`，READY 遮罩状态，深色主题，`prefers-reduced-motion: reduce`，`zh-CN`，`UTC`，DPR 1，`scrollY = 0`。
 - **环境**：固定捕获容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`，Chromium，`data-testid="desktop"` 目标（`DPR 1`）。
 
@@ -34,7 +34,7 @@
 ```bash
 mkdir -p .plan/plan-1269-tetris-before .plan/plan-1269-tetris-after
 git archive 3b556a49ab49dde302585df575a463c64077b802 | tar -x -C .plan/plan-1269-tetris-before
-git archive 53a606c1f63148c139882fb9fbc5deb3ec33f413 | tar -x -C .plan/plan-1269-tetris-after
+git archive eb5b45198c5d76388f88853afccd52973c84f10e | tar -x -C .plan/plan-1269-tetris-after
 ```
 
 2. 通过固定截图入口运行捕获脚本（会自动链接共享 `node_modules`、为两棵树各自构建并启动 preview）：
