@@ -383,6 +383,60 @@ const vector = directions.vector(); // 对角线已归一化
 
 用户视角的入口、三态、连续天数与零网络 / 320×640 / 44px 约定见 [README.md](../README.md) 的「每日一局」小节。
 
+### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）
+
+贪食蛇、俄罗斯方块、2048 与打砖块共用同一套三档难度契约与本地偏好记忆；扫雷保留自己的初级 / 中级 / 高级预设与 5–30 行 / 列自定义棋盘，不读写共享难度键。`src/share/difficulty.ts` 是纯模块：不访问 DOM、不读时钟、不联网、不导入引擎或视图，只用 `import type` 依赖 `src/core/storage.ts` 与 `src/share/challenge-link.ts`。
+
+**共享契约**：`DIFFICULTY_TIERS` 按由易到难固定为 `['easy', 'normal', 'hard']`，与挑战链接的 `CHALLENGE_DIFFICULTIES` 一致；`DIFFICULTY_LABELS` 固定映射 `easy` = 「简单」、`normal` = 「普通」、`hard` = 「困难」；`DEFAULT_DIFFICULTY` 为 `normal`。`DIFFICULTY_GAME_IDS` 按 `snake`、`tetris`、`2048`、`breakout` 列出四款游戏；`DIFFICULTY_KEY_SUFFIX` 为 `.difficulty`，`DIFFICULTY_STORAGE_KEYS` 固定为 `snake.difficulty`、`tetris.difficulty`、`2048.difficulty`、`breakout.difficulty`，`difficultyStorageKey(gameId)` 返回同样的键，经 `src/core/storage.ts` 落到本机存储时统一带 `playground:v1:` 前缀，即 `playground:v1:<gameId>.difficulty`。
+
+| 档位 | 标签 | 说明 |
+| --- | --- | --- |
+| `easy` | 简单 | 最慢 / 最宽松 |
+| `normal` | 普通 | 默认档；缺失、损坏或未知值都回退到此档 |
+| `hard` | 困难 | 最快 / 最严格 |
+
+**读写契约**：`parseDifficulty(value)` 只接受三个精确小写档位字符串并原样返回；缺失、空串、大小写不同、带空白、数字、对象等其它输入一律不抛异常并回退 `normal`。`readDifficulty(storage, gameId)` 只读取所选游戏的键，键缺失、存储不可用 / 抛错或存储值非法时都返回 `normal` 且不写入，也不改写原始存储值。`writeDifficulty(storage, gameId, difficulty)` 先用 `parseDifficulty` 归一化（非法运行值写成 `normal`）再只写所选游戏的键，不修改或删除任何其它键，返回实际写入的档位；存储抛错或不可用时静默不阻塞游戏。存储键本身在 `playground:v1:` 命名空间内，随存档导出 / 导入逐字节往返。
+
+**四款游戏参数表**：每款游戏的 `src/games/<id>/difficulty.ts` 都复用共享档位与 `parseDifficulty`，未知输入回退 `normal`，且 `normal` 与该游戏引擎默认配置逐项一致。
+
+贪食蛇（`src/games/snake/difficulty.ts`）导出 `SNAKE_DIFFICULTY_CONFIGS`、`SNAKE_DIFFICULTIES`、`DEFAULT_SNAKE_DIFFICULTY` 与 `snakeConfigForDifficulty`；只改节奏参数，20×20 棋盘、初始长度 3 与每果 10 分在三档不变，`normal` 直接引用 `DEFAULT_SNAKE_CONFIG`。
+
+| 档位 | `initialStepMs` | `minStepMs` | `speedUpMs` |
+| --- | --- | --- | --- |
+| `easy` | 190 | 95 | 5 |
+| `normal` | 150 | 70 | 6 |
+| `hard` | 115 | 55 | 7 |
+
+俄罗斯方块（`src/games/tetris/difficulty.ts`）导出 `TETRIS_DIFFICULTY_CONFIGS`、`TETRIS_DIFFICULTY_TIERS`、`DEFAULT_TETRIS_DIFFICULTY` 与 `tetrisConfigForDifficulty`；10×20 棋盘、每 10 行升级在三档不变，`normal` 与 `DEFAULT_TETRIS_CONFIG` 逐项一致。
+
+| 档位 | `width` | `height` | `linesPerLevel` | `initialGravityMs` | `gravityStepMs` | `minGravityMs` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `easy` | 10 | 20 | 10 | 1100 | 60 | 100 |
+| `normal` | 10 | 20 | 10 | 800 | 70 | 80 |
+| `hard` | 10 | 20 | 10 | 550 | 80 | 60 |
+
+2048（`src/games/2048/difficulty.ts`）导出 `DIFFICULTY_CONFIGS` 与 `difficultyConfigFor`；只改生成 4 的概率与开局方块数，4×4 棋盘、计分与生成位置规则不变，`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）。
+
+| 档位 | `fourChance` | `initialTiles` |
+| --- | --- | --- |
+| `easy` | 0.05 | 2 |
+| `normal` | 0.1 | 2 |
+| `hard` | 0.2 | 3 |
+
+打砖块（`src/games/breakout/difficulty.ts`）导出 `BREAKOUT_DIFFICULTY_CONFIGS`、`BREAKOUT_DIFFICULTY_TIERS`、`DEFAULT_BREAKOUT_DIFFICULTY`、`breakoutConfigForDifficulty` 与 `applyBreakoutDifficulty`；只改生命、挡板宽度与球速曲线，`normal` 与 `DEFAULT_BREAKOUT_CONFIG` 逐项一致。
+
+| 档位 | `lives` | `paddleWidth` | `ballSpeed` | `ballSpeedGain` | `maxBallSpeed` |
+| --- | --- | --- | --- | --- | --- |
+| `easy` | 5 | 128 | 280 | 30 | 600 |
+| `normal` | 3 | 96 | 320 | 40 | 680 |
+| `hard` | 2 | 72 | 380 | 50 | 760 |
+
+**开局优先级**：档位按 `challenge 有效链接 > daily 每日一局（固定 normal）> 本地偏好` 选择。有效的 `?challenge=` 使用链接携带的 `seed` 与 `config.difficulty` 开局并覆盖每日参数和本地偏好；没有挑战参数时，有效的 `?daily=` 固定使用 `{ difficulty: 'normal' }`（每日开局忽略并保留本地偏好）；两者都没有时普通入口读取该游戏的 `playground:v1:<gameId>.difficulty`，缺失或非法回退 `normal`。挑战参数存在但无效时仍优先于每日参数：回退普通随机开局（按本地偏好，缺失或非法则 `normal`），daily 让位并只在 `challenge-notice` 说明原因。幽灵同场与本地开局正交：有效 `?ghost=` 只追加到 challenge / daily 或默认选出的 `GameStart` 上，不替换本地 `seed` / `config`，且幽灵只属于镇煞；无效幽灵不改动本地开局。
+
+**写入时机**：只有玩家显式选择档位（点击或键盘切换到与当前不同的档位）才调用 `writeDifficulty` 写入该游戏的 `playground:v1:<gameId>.difficulty`；仅进入游戏、进行中、重开、结束 / 结算、挑战或每日开局展示链接档位都不写本地偏好，显式切到当前档位也不写。挑战或每日局中显式切档仍会写入新偏好，并按新档位重建当前局；结算后发出的挑战链接携带实际进行档位。
+
+**测试覆盖**：`tests/unit/framework-difficulty-docs.test.ts` 守卫本节的契约、档位、存储键、优先级与覆盖说明；`src/share/difficulty.test.ts` 覆盖共享档位、中文标签、默认档、存储键、`parseDifficulty` / `readDifficulty` / `writeDifficulty` 与模块纯度，四款游戏的 `src/games/snake/difficulty.test.ts`、`src/games/tetris/difficulty.test.ts`、`src/games/2048/difficulty.test.ts`、`src/games/breakout/difficulty.test.ts` 覆盖各自参数表与引擎接线。跨游戏单测由 `tests/unit/challenge-start.test.ts`（四款游戏 × 三档挑战开局不写本地偏好、旧链接 normal、重开保持档位、显式切档才写入、结算链接携带当前档位）、`tests/unit/challenge-wiring.test.ts`（结算链接档位）、`tests/unit/daily-start.test.ts`（每日固定 normal、忽略本地偏好与非法值回退）、`tests/unit/daily-wiring.test.ts`（每日结算保留本地偏好、普通重进读回偏好）与 `tests/unit/save-file.test.ts`（四个难度键存档导出 / 导入往返）覆盖，挑战优先于每日由 `src/app/app.test.ts` 覆盖。端到端由 `tests/e2e/difficulty-e2e.ts` 的共享夹具、桌面 `tests/e2e/snake.spec.ts`、`tests/e2e/tetris.spec.ts`、`tests/e2e/2048.spec.ts`、`tests/e2e/breakout.spec.ts` 与手机共享用例 `tests/e2e/snake-mobile-cases.ts`、`tests/e2e/tetris-mobile-cases.ts`、`tests/e2e/2048-mobile-cases.ts`、`tests/e2e/breakout-mobile-cases.ts` 覆盖切档、重开与刷新保留；`tests/e2e/challenge-cases.ts` 在三套浏览器项目覆盖四款游戏 × 三档挑战开局与结算不写本地偏好，`tests/e2e/daily-cases.ts` 覆盖每日固定 normal 且保留本地偏好，`tests/e2e/save-transfer-cases.ts` 覆盖难度键存档往返。用户视角的玩法与规则见 [README.md](../README.md) 的「贪食蛇玩法」「俄罗斯方块玩法」「2048 玩法」「打砖块玩法」「挑战链接」「每日一局」「幽灵同场」小节。
+
 ### 成就进度（`src/share/achievements.ts` 与 `src/app/achievements-page.ts` / `.css`）
 
 成就进度是独立于战绩册与每日记录的一份版本化本地数据；18 枚徽章的目录、校验、只增写入与判定都集中在 `src/share/achievements.ts`。
