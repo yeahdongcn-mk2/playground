@@ -12,7 +12,12 @@ import type {
 } from '../../src/core/game';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { Canvas2DConfig, Canvas2DRuntime } from '../../src/engine/canvas2d';
-import type { Game2048Snapshot } from '../../src/games/2048/engine';
+import { difficultyConfigFor } from '../../src/games/2048/difficulty';
+import {
+  createSeededRng,
+  Game2048Engine,
+  type Game2048Snapshot,
+} from '../../src/games/2048/engine';
 import type { BreakoutEngine } from '../../src/games/breakout/engine';
 import {
   DAILY_QUERY_PARAM,
@@ -32,6 +37,11 @@ import {
   isDailyGameId,
   type DailyGameId,
 } from '../../src/share/daily';
+import {
+  DIFFICULTY_GAME_IDS,
+  difficultyStorageKey,
+  type DifficultyGameId,
+} from '../../src/share/difficulty';
 
 /**
  * One recording stand-in per 2D scene.
@@ -680,8 +690,10 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
-function createServices(): GameServices {
-  const storage = new StorageService(new MemoryStore());
+function createServices(
+  store: MemoryStore = new MemoryStore(),
+): GameServices {
+  const storage = new StorageService(store);
   return { storage, audio: new AudioService(storage), reduceMotion: true };
 }
 
@@ -804,10 +816,15 @@ const HARNESSES: readonly GameHarness[] = [
   },
 ];
 
-/** Mount one start (or the ordinary opening), play, and snapshot the state. */
-async function mountAndCapture(
+/**
+ * Mount one start (or the ordinary opening) with the supplied services, let
+ * the caller inspect the live DOM, then play and snapshot the state.
+ */
+async function mountAndCaptureWith(
   harness: GameHarness,
-  start?: GameStart,
+  services: GameServices,
+  start: GameStart | undefined,
+  observe?: (root: HTMLElement) => void,
 ): Promise<unknown> {
   const root = document.createElement('div');
   document.body.append(root);
@@ -815,16 +832,25 @@ async function mountAndCapture(
   try {
     handle = await harness.game.mount(
       root,
-      createServices(),
+      services,
       new AbortController().signal,
       start,
     );
+    observe?.(root);
     harness.play(root);
     return harness.capture(root);
   } finally {
     handle?.destroy();
     root.remove();
   }
+}
+
+/** Mount one start (or the ordinary opening), play, and snapshot the state. */
+async function mountAndCapture(
+  harness: GameHarness,
+  start?: GameStart,
+): Promise<unknown> {
+  return mountAndCaptureWith(harness, createServices(), start);
 }
 
 /** Mount a hash route exactly like the route layer: parse, then mount. */
@@ -996,6 +1022,143 @@ describe('aggregate daily start across the registry', () => {
       }
       if (harness.gameId === 'zhen-sha') {
         expect(ordinary.snapshot).toMatchObject({ seed: DEFAULT_DEBUG_SEED });
+      }
+    });
+  }
+});
+
+/**
+ * Dated 2048 rotation day whose daily seed paints distinct boards for easy,
+ * normal and hard, unlike the pinned fixture day (where easy and normal draw
+ * the same tiles). It keeps the stored-preference assertion falsifiable.
+ */
+const DAILY_2048_DISTINCT_DATE = '2027-02-21';
+
+const INVALID_DIFFICULTIES = ['insane', 'HARD', ' normal '] as const;
+
+function harnessFor(gameId: DifficultyGameId): GameHarness {
+  const harness = HARNESSES.find((entry) => entry.gameId === gameId);
+  if (harness === undefined) {
+    throw new Error(`missing daily harness for ${gameId}`);
+  }
+  return harness;
+}
+
+/** The tiers whose button carries `aria-pressed="true"`. */
+function pressedDifficulties(root: HTMLElement): string[] {
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] button[data-difficulty]',
+    ),
+  )
+    .filter((button) => button.getAttribute('aria-pressed') === 'true')
+    .map((button) => button.dataset.difficulty ?? '');
+}
+
+function expected2048Opening(
+  seed: number,
+  tier: 'easy' | 'normal' | 'hard',
+): Game2048Snapshot {
+  const config = difficultyConfigFor(tier);
+  return new Game2048Engine({
+    fourChance: config.fourChance,
+    initialTiles: config.initialTiles,
+    rng: createSeededRng(seed),
+  }).state;
+}
+
+function assertNormalDifficultyEngine(
+  gameId: DifficultyGameId,
+  snapshot: unknown,
+  seed: number,
+): void {
+  switch (gameId) {
+    case 'snake':
+      expect(snapshot).toMatchObject({ stepMs: 150, baseStepMs: 150 });
+      return;
+    case 'tetris':
+      expect(snapshot).toMatchObject({ gravityMs: 800 });
+      return;
+    case 'breakout':
+      expect(snapshot).toMatchObject({
+        lives: 3,
+        ballSpeed: 320,
+        paddle: { width: 96 },
+      });
+      return;
+    case '2048':
+      expect(snapshot).toEqual(expected2048Opening(seed, 'normal'));
+      // The seeds used below keep the three tiers distinct, so reading the
+      // stored easy or hard preference instead of the daily start cannot
+      // accidentally look like normal.
+      expect(snapshot).not.toEqual(expected2048Opening(seed, 'easy'));
+      expect(snapshot).not.toEqual(expected2048Opening(seed, 'hard'));
+      return;
+  }
+}
+
+describe('daily opening ignores local difficulty preferences', () => {
+  for (const gameId of DIFFICULTY_GAME_IDS) {
+    for (const tier of ['easy', 'hard'] as const) {
+      it(`opens ${gameId} at normal when ${tier} is stored locally`, async () => {
+        const harness = harnessFor(gameId);
+        const date =
+          gameId === '2048' ? DAILY_2048_DISTINCT_DATE : fixtureFor(gameId).date;
+        const plan = dailyPlanFor(date, gameId);
+        if (!plan.ok) {
+          throw new Error(`expected a valid daily plan for ${date}`);
+        }
+        const start = parseDailyStart(hashFor(gameId, date), gameId);
+        const store = new MemoryStore();
+        const key = `playground:v1:${difficultyStorageKey(gameId)}`;
+        store.setItem(key, tier);
+        const services = createServices(store);
+        let pressed: string[] = [];
+
+        const snapshot = await mountAndCaptureWith(
+          harness,
+          services,
+          start ?? undefined,
+          (root) => {
+            pressed = pressedDifficulties(root);
+          },
+        );
+
+        expect(start).not.toBeNull();
+        expect(start?.config).toEqual({ difficulty: 'normal' });
+        expect(pressed, `${gameId} stored ${tier}`).toEqual(['normal']);
+        assertNormalDifficultyEngine(gameId, snapshot, plan.seed);
+        expect(store.getItem(key)).toBe(tier);
+      });
+    }
+
+    it(`falls back to normal when ${gameId} reads an invalid stored difficulty`, async () => {
+      const harness = harnessFor(gameId);
+      const key = `playground:v1:${difficultyStorageKey(gameId)}`;
+      const seed = gameId === '2048' ? 3 : 99;
+
+      for (const invalid of INVALID_DIFFICULTIES) {
+        const store = new MemoryStore();
+        store.setItem(key, invalid);
+        const services = createServices(store);
+        let pressed: string[] = [];
+        window.location.hash = `#/games/${gameId}?debug=1&seed=${seed}`;
+
+        const snapshot = await mountAndCaptureWith(
+          harness,
+          services,
+          undefined,
+          (root) => {
+            pressed = pressedDifficulties(root);
+          },
+        );
+
+        expect(pressed, `${gameId} invalid ${JSON.stringify(invalid)}`).toEqual([
+          'normal',
+        ]);
+        assertNormalDifficultyEngine(gameId, snapshot, seed);
+        // Reading an invalid value falls back without rewriting the stored raw value.
+        expect(store.getItem(key)).toBe(invalid);
       }
     });
   }
