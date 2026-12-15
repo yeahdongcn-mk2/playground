@@ -1,5 +1,8 @@
 import { expect, test } from './fixtures';
 import {
+  DIFFICULTY_KEY,
+  difficultyButton,
+  expectNoHorizontalOverflow,
   HIGH_SCORE_KEY,
   openSnake,
   readState,
@@ -271,5 +274,54 @@ test.describe('additional input paths', () => {
     await page.keyboard.press('KeyR');
     await expect.poll(() => readStatus(page)).toBe('running');
     expect(errors).toEqual([]);
+  });
+
+  test('selects a difficulty, restarts with its pacing and keeps it after reload', async ({
+    page,
+  }) => {
+    await openSnake(page, { food: '11,10' });
+    const selector = page.getByTestId('difficulty-selector');
+    await expect(selector).toBeVisible();
+    await expect(selector.locator('[data-difficulty="easy"]')).toHaveText('简单');
+    await expect(selector.locator('[data-difficulty="normal"]')).toHaveText('普通');
+    await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
+    await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+
+    // Switching tiers while a run is in progress saves the preference and
+    // restarts from the new tier's initial state with a zero score.
+    await startGame(page);
+    await expect(page.getByTestId('score')).toHaveText('10', { timeout: 4000 });
+    await difficultyButton(page, 'hard').click();
+    await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('length')).toHaveText('3');
+    await expect.poll(() => readStatus(page)).toBe('ready');
+    expect((await readState(page)).stepMs).toBe(115);
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('hard');
+
+    // A native button activated from the keyboard selects its tier.
+    await difficultyButton(page, 'easy').focus();
+    await page.keyboard.press('Enter');
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    expect((await readState(page)).stepMs).toBe(190);
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
+
+    await page.reload();
+    await expect(page.locator('[data-testid="snake-board"] canvas')).toBeVisible();
+    await expect.poll(() => readStatus(page)).toBe('ready');
+    const reloaded = page.getByTestId('difficulty-selector');
+    await expect(reloaded.locator('[data-difficulty="easy"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+    expect((await readState(page)).stepMs).toBe(190);
+    await expectNoHorizontalOverflow(page);
   });
 });

@@ -1,9 +1,13 @@
 import { expect, test } from './fixtures';
 import {
+  countTiles,
+  DIFFICULTY_KEY,
+  difficultyButton,
   expectNoHorizontalOverflow,
   MERGE_BOARD,
   open2048,
   readState,
+  readStatus,
 } from './2048-helpers';
 import { endTouch, moveTouch, startTouch } from './touch-input';
 
@@ -41,6 +45,52 @@ export function define2048MobileCases(): void {
       await expect(page.getByTestId('status')).toHaveText('进行中');
       await expect(page.getByTestId('score')).toHaveText('8');
       await expect.poll(async () => (await readState(page)).board[0]?.[3]).toBe(4);
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('selects a difficulty on a 320px screen and keeps it after reload', async ({
+      page,
+    }) => {
+      await open2048(page, { seed: 135 });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const selector = page.getByTestId('difficulty-selector');
+      await selector.scrollIntoViewIfNeeded();
+      await expect(selector).toBeVisible();
+      await expect(selector.locator('[data-difficulty="easy"]')).toHaveText('简单');
+      await expect(selector.locator('[data-difficulty="normal"]')).toHaveText('普通');
+      await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      expect(await countTiles(page)).toBe(2);
+      await expectNoHorizontalOverflow(page);
+
+      for (const tier of ['easy', 'normal', 'hard'] as const) {
+        const box = await difficultyButton(page, tier).boundingBox();
+        expect(box, `${tier} button should render`).not.toBeNull();
+        expect(box?.height ?? 0, `${tier} touch target`).toBeGreaterThanOrEqual(44);
+      }
+
+      await difficultyButton(page, 'hard').tap();
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect.poll(() => countTiles(page)).toBe(3);
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+
+      await page.reload();
+      await expect(page.getByTestId('2048-game')).toBeVisible();
+      await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+      await expect.poll(() => readStatus(page)).toBe('playing');
+      const reloaded = page.getByTestId('difficulty-selector');
+      await reloaded.scrollIntoViewIfNeeded();
+      await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+      expect(await countTiles(page)).toBe(3);
       await expectNoHorizontalOverflow(page);
     });
   });

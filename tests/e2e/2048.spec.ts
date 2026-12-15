@@ -7,7 +7,10 @@ import {
   trackProbeTarget,
 } from './fixtures';
 import {
+  countTiles,
   destroyDebugGame,
+  DIFFICULTY_KEY,
+  difficultyButton,
   expectNoHorizontalOverflow,
   MERGE_BOARD,
   NEAR_STUCK_BOARD,
@@ -324,5 +327,53 @@ test.describe('2048 rendering and teardown', () => {
     await expect.poll(() => listenerCount(page, 'stage', 'pointerdown')).toBe(0);
     await expect.poll(() => listenerCount(page, 'stage', 'pointerup')).toBe(0);
     expect(await pendingLongTimerCount(page)).toBe(0);
+  });
+
+  test('selects a difficulty, restarts with its tile count and keeps it after reload', async ({
+    page,
+  }) => {
+    await open2048(page, { seed: 135 });
+    const selector = page.getByTestId('difficulty-selector');
+    await expect(selector).toBeVisible();
+    await expect(selector.locator('[data-difficulty="easy"]')).toHaveText('简单');
+    await expect(selector.locator('[data-difficulty="normal"]')).toHaveText('普通');
+    await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
+    await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    expect(await countTiles(page)).toBe(2);
+
+    // Hard opens with three tiles on the fixed seed; switching does not start
+    // the round while the READY overlay is still showing.
+    await difficultyButton(page, 'hard').click();
+    await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect.poll(() => countTiles(page)).toBe(3);
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('overlay')).toBeVisible();
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('hard');
+
+    // A native button activated from the keyboard selects its tier.
+    await difficultyButton(page, 'easy').focus();
+    await page.keyboard.press('Enter');
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => countTiles(page)).toBe(2);
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
+
+    await page.reload();
+    await expect(page.getByTestId('2048-game')).toBeVisible();
+    await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+    await expect.poll(() => readStatus(page)).toBe('playing');
+    const reloaded = page.getByTestId('difficulty-selector');
+    await expect(reloaded.locator('[data-difficulty="easy"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+    expect(await countTiles(page)).toBe(2);
+    await expectNoHorizontalOverflow(page);
   });
 });

@@ -1,6 +1,24 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import type { Game2048Snapshot } from '../../src/games/2048/engine';
+
+export const DIFFICULTY_KEY = 'playground:v1:2048.difficulty';
+
+/** One difficulty button inside the 2048 selector. */
+export function difficultyButton(
+  page: Page,
+  tier: 'easy' | 'normal' | 'hard',
+): Locator {
+  return page
+    .getByTestId('difficulty-selector')
+    .locator(`[data-difficulty="${tier}"]`);
+}
+
+/** Number of occupied cells on the current 2048 board. */
+export async function countTiles(page: Page): Promise<number> {
+  const state = await readState(page);
+  return state.board.flat().filter((value) => value !== null).length;
+}
 
 export interface Open2048Options {
   /** Debug-only starting board, row-major from top to bottom; null is empty. */
