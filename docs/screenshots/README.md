@@ -119,6 +119,15 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 冻结历史证据：#137 列出的全部历史 After 图（2048 ready 桌面 / 手机；贪食蛇 ready / gameover 桌面、ready / gameover 手机；打砖块 ready / levelclear / gameover 桌面、ready / gameover 手机；扫雷 ready / playing / lost / won 桌面与手机）与所有 `before-*` 图按既有口径不重拍、不提交新字节。
 - 范围说明：文档只覆盖 `docs/screenshots/` 的已发布当前图；俄罗斯方块（Canvas 2D）此前未在 `docs/screenshots/` 发布截图，关于页 `#/about` 的已发布视觉证据在 `evidence/plan-1141-about/`，两者均不在本次重拍范围。本次四款游戏与空白示例的 Before/After 证据入口为 [`evidence/plan-1208/`](../../evidence/plan-1208/README.md)。
 
+## 四款游戏难度 Before/After 来源（Issue #1271 / 子任务 2）
+
+- 目的：记录四款游戏（贪食蛇、俄罗斯方块、2048、打砖块）三档难度选择器（简单 / 普通 / 困难，默认普通）的 Before / After 视觉证据；Before 没有难度选择器，After 四款游戏都渲染选择器。
+- 证据入口与逐图说明：[`evidence/plan-1271/`](../../evidence/plan-1271/README.md)。目录内含 `README.md`、`capture-report.json`、`capture.mjs` 与 **16 张 PNG**（4 款游戏 × 2 个视口 `1440×1000` / `320×640` × 2 个阶段 Before / After）。
+- Before：固定基线 `3b556a49ab49dde302585df575a463c64077b802`（`3b556a49`），产品树摘要 `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07`（147 个文件）。After：难度这一程的最终产品树 `08b1fe70a8399ce59eafe019579361977ea0195a`（`08b1fe70`），产品树摘要 `8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327`（152 个文件）；后续文档 / 测试 / 证据提交不改变该产品树摘要。
+- 场景与口径：四款游戏的 READY 初始状态（固定 debug hash）、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，桌面 `1440×1000` 与手机 `320×640` 都走固定容器的 desktop 目标（DPR 1）；桌面除俄罗斯方块滚动到其侧栏最后一张卡片外保持 `scrollY = 0`，手机与俄罗斯方块桌面滚动侧栏使 After 的选择器完整进入视口，Before 在同一位置展示没有选择器的同一侧栏。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1271/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1271.test.ts` 只读校验 PNG 签名 / 尺寸 / sha256、报告契约、README 与来源索引链接，不启动浏览器或容器；`tests/unit/screenshot-evidence-docs.test.ts` 钉住本来源索引入口。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。
