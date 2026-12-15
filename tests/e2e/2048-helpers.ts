@@ -5,7 +5,7 @@ import type { Game2048Snapshot } from '../../src/games/2048/engine';
 export interface Open2048Options {
   /** Debug-only starting board, row-major from top to bottom; null is empty. */
   board?: readonly (readonly (number | null)[])[];
-  /** Force Phaser's canvas renderer so canvas pixels can be read reliably. */
+  /** Legacy `renderer` query hint; 2048 always renders on the Canvas 2D runtime. */
   renderer?: 'canvas';
   /** Debug RNG seed; when omitted the seam falls back to seed 1. */
   seed?: number;
@@ -97,9 +97,9 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 }
 
 /**
- * Exact RGB histogram of the Phaser canvas, keyed as `r,g,b`. Callers pass
- * `renderer: 'canvas'` to open2048 so the renderer is deterministic; WebGL
- * canvases do not expose a 2D context to read.
+ * Exact RGB histogram of the Canvas 2D runtime's canvas backing store, keyed as
+ * `r,g,b`. The 2048 scene paints through a 2D context, so pixels can be read
+ * directly and compared with the palette.
  */
 export async function readCanvasColorCounts(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => {
@@ -138,7 +138,7 @@ export async function destroyDebugGame(page: Page): Promise<void> {
   });
 }
 
-/** Number of pixels in the Phaser canvas backing store. */
+/** Number of pixels in the Canvas 2D runtime's canvas backing store. */
 export async function readCanvasPixelCount(page: Page): Promise<number> {
   return page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>(
