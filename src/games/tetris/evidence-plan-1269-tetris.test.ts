@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structure and provenance guard for the #1269 Tetris difficulty Before /
@@ -12,12 +11,18 @@ import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provena
  * `evidence/plan-1269-tetris/capture.mjs` builds the pinned Before commit
  * (`main` 3b556a49) and After product commit in the fixed capture container
  * and writes the four PNGs plus `capture-report.json`; the README records the
- * same pins for reviewers. This suite never runs the capture: it re-reads the
- * committed bytes and text and fails when a commit pin, product-tree digest,
- * PNG byte length / dimension / sha256, report field or README row drifts.
+ * same pins for reviewers. This suite never runs the capture and never
+ * recomputes the live working tree (so later product changes do not break it):
+ * it re-reads the committed evidence manifest, report and README, failing when
+ * a recorded pin, PNG byte length / dimension / sha256 or README row drifts.
  */
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ROOT = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+);
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-1269-tetris');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
@@ -241,12 +246,6 @@ describe('#1269 Tetris difficulty evidence', () => {
       expect(readme).toContain(`${shot.bytes} B`);
       expect(readme).toContain(shot.sha256);
     }
-  });
-
-  it('keeps the current product tree identical to the pinned After product tree', () => {
-    const tree = computeProductTreeDigest(ROOT);
-    expect(tree.sha256).toBe(AFTER_TREE_SHA256);
-    expect(Object.keys(tree.files)).toHaveLength(AFTER_FILE_COUNT);
   });
 
   it('records the READY scene and the After difficulty selector in the capture report', () => {
