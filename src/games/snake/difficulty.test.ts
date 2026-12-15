@@ -134,50 +134,75 @@ describe('snake difficulty pacing', () => {
     }
   });
 
-  it('clamps the hard tier speed at its minStepMs', () => {
-    const config = SNAKE_DIFFICULTY_CONFIGS.hard;
-    // Default head at (10, 10); the pinned fruit and eight spawns ahead fill
-    // x = 11…19, enough for nine eats to drive 115 down past 55.
-    const headStart = 10;
-    expect(config.minStepMs).toBe(55);
-    let engine: SnakeEngine | null = null;
-    const rng = (): number => {
-      const state = engine!.state;
-      const occupied = new Set(
-        state.snake.map((cell) => `${cell.x},${cell.y}`),
-      );
-      let freeCount = 0;
-      let desiredIndex = -1;
-      const nextX = headStart + 1 + Math.floor((state.snake.length - 3));
-      for (let y = 0; y < state.height; y += 1) {
-        for (let x = 0; x < state.width; x += 1) {
-          if (occupied.has(`${x},${y}`)) {
-            continue;
+  it.each(SNAKE_DIFFICULTIES)(
+    'clamps the %s tier speed at its minStepMs',
+    (tier) => {
+      const config = SNAKE_DIFFICULTY_CONFIGS[tier];
+      const eatsToClamp =
+        Math.floor(
+          (config.initialStepMs - config.minStepMs) / config.speedUpMs,
+        ) + 1;
+      // A wider board leaves room for every eat along row 10; the pacing
+      // fields under test are still the tier's exact values.
+      const width = 2 * (eatsToClamp + 4);
+      const height = config.height;
+      const headStart = Math.floor(width / 2);
+      const foodY = Math.floor(height / 2);
+      expect(
+        config.initialStepMs - eatsToClamp * config.speedUpMs,
+      ).toBeLessThan(config.minStepMs);
+      let engine: SnakeEngine | null = null;
+      const rng = (): number => {
+        const state = engine!.state;
+        const occupied = new Set(
+          state.snake.map((cell) => `${cell.x},${cell.y}`),
+        );
+        let freeCount = 0;
+        let desiredIndex = -1;
+        const nextX = headStart + 1 + Math.floor(state.snake.length - 3);
+        for (let y = 0; y < state.height; y += 1) {
+          for (let x = 0; x < state.width; x += 1) {
+            if (occupied.has(`${x},${y}`)) {
+              continue;
+            }
+            if (x === nextX && y === foodY) {
+              desiredIndex = freeCount;
+            }
+            freeCount += 1;
           }
-          if (x === nextX && y === 10) {
-            desiredIndex = freeCount;
-          }
-          freeCount += 1;
         }
+        return desiredIndex < 0 || freeCount === 0
+          ? 0
+          : (desiredIndex + 0.5) / freeCount;
+      };
+      engine = new SnakeEngine({
+        ...config,
+        width,
+        height,
+        rng,
+        initialFood: { x: headStart + 1, y: foodY },
+      });
+      engine.start();
+      const steps: number[] = [engine.state.stepMs];
+      for (let eats = 1; eats <= eatsToClamp + 1; eats += 1) {
+        expect(engine.step()).toBe('ate');
+        steps.push(engine.state.stepMs);
       }
-      return desiredIndex < 0 || freeCount === 0
-        ? 0
-        : (desiredIndex + 0.5) / freeCount;
-    };
-    engine = createEngine('hard', rng);
-    engine.start();
-    const steps: number[] = [engine.state.stepMs];
-    for (let eats = 1; eats <= 9; eats += 1) {
-      expect(engine.step()).toBe('ate');
-      steps.push(engine.state.stepMs);
-    }
-    expect(steps[0]).toBe(115);
-    expect(steps[1]).toBe(108);
-    expect(steps[8]).toBe(59);
-    // The ninth eat would be 115 - 9 * 7 = 52; it clamps at 55 instead.
-    expect(steps[9]).toBe(55);
-    expect(engine.state.stepMs).toBe(config.minStepMs);
-  });
+      expect(steps[0]).toBe(config.initialStepMs);
+      for (let eats = 1; eats <= eatsToClamp; eats += 1) {
+        expect(steps[eats]).toBe(
+          Math.max(
+            config.minStepMs,
+            config.initialStepMs - eats * config.speedUpMs,
+          ),
+        );
+      }
+      expect(steps[eatsToClamp]).toBe(config.minStepMs);
+      // One more eat stays clamped at minStepMs instead of dropping below it.
+      expect(steps[eatsToClamp + 1]).toBe(config.minStepMs);
+      expect(engine.state.stepMs).toBe(config.minStepMs);
+    },
+  );
 
   it('pins the normal tier to the existing 144ms after one fruit', () => {
     let engine!: SnakeEngine;
