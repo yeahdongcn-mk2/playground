@@ -1313,7 +1313,7 @@ describe('2048 difficulty selector', () => {
     expect(tileCount()).toBe(2);
   });
 
-  it('uses start.config.difficulty over the local preference without overwriting it, and keeps the round tier on restart', async () => {
+  it('uses start.config.difficulty over the local preference without writing it on enter, restart or finish', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'easy');
     const start: GameStart = {
@@ -1333,14 +1333,75 @@ describe('2048 difficulty selector', () => {
     expect(tileCount()).toBe(3);
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
 
+    closeMounted();
+    const finished = await mount(STUCK_BOARD, store, start);
+    finishStuckRun(finished);
+    expect(decodeSettlementAction(finished).config).toEqual({ difficulty: 'hard' });
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('writes an explicit tier switch inside a challenge round, restarts at the new tier and links it', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const start: GameStart = {
+      seed: Number(DEBUG_SEED),
+      config: { difficulty: 'hard' },
+    };
+    const root = await mountHash(
+      `#/games/2048?debug=1&seed=${DEBUG_SEED}`,
+      store,
+      start,
+    );
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(tileCount()).toBe(3);
+
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
     difficultyButton(root, 'normal').click();
     expect(pressedTiers(root)).toEqual(['normal']);
-    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('0');
     expect(tileCount()).toBe(2);
 
     restartButton(root).click();
     expect(pressedTiers(root)).toEqual(['normal']);
     expect(tileCount()).toBe(2);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+
+    closeMounted();
+    const linkedStore = new MemoryStore();
+    linkedStore.setItem(DIFFICULTY_KEY, 'easy');
+    const linked = await mount(STUCK_BOARD, linkedStore, start);
+    difficultyButton(linked, 'normal').click();
+    expect(linkedStore.getItem(DIFFICULTY_KEY)).toBe('normal');
+    finishStuckRun(linked);
+    expect(decodeSettlementAction(linked).config).toEqual({ difficulty: 'normal' });
+  });
+
+  it('opens a daily round at normal without writing the saved preference and remembers an explicit switch', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    const daily: GameStart = {
+      seed: 12_345,
+      config: { difficulty: 'normal' },
+      daily: '1970-01-03',
+    };
+    const root = await mount(STUCK_BOARD, store, daily);
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    finishStuckRun(root);
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'normal' });
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    closeMounted();
+    const switched = await mount(STUCK_BOARD, store, daily);
+    difficultyButton(switched, 'easy').click();
+    expect(pressedTiers(switched)).toEqual(['easy']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    finishStuckRun(switched);
+    expect(decodeSettlementAction(switched).config).toEqual({ difficulty: 'easy' });
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
   });
 
