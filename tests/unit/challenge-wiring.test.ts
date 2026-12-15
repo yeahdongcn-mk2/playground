@@ -15,10 +15,15 @@ import {
   createChallengeSettlement,
 } from '../../src/games/challenge-settlement';
 import {
+  CHALLENGE_DIFFICULTIES,
+  CHALLENGE_LINK_VERSION,
   challengeHref,
+  decodeChallengeLink,
   encodeChallengeLink,
+  type ChallengeDifficulty,
   type ChallengeLinkPayload,
 } from '../../src/share/challenge-link';
+import { parseDifficulty } from '../../src/share/difficulty';
 import type { ReportCard } from '../../src/share/report-card';
 
 const SETTLEMENT_SOURCE = readFileSync(
@@ -36,6 +41,41 @@ const SETTLEMENT_CODE = SETTLEMENT_SOURCE.replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 ).replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+/** Strip comments so prose in a source file cannot satisfy a purity check. */
+function stripSourceComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
+const LINK_CODE = stripSourceComments(
+  readFileSync(join(process.cwd(), 'src', 'share', 'challenge-link.ts'), 'utf8'),
+);
+
+const ROUTE_CODE = stripSourceComments(
+  readFileSync(
+    join(process.cwd(), 'src', 'games', 'challenge-start.ts'),
+    'utf8',
+  ),
+);
+
+/** The four difficulty-enabled games whose settlement links this file wires. */
+const WIRED_GAMES = ['snake', 'tetris', '2048', 'breakout'] as const;
+type WiredGameId = (typeof WIRED_GAMES)[number];
+
+const WIRED_GAME_TITLES: Readonly<Record<WiredGameId, string>> = {
+  snake: '贪食蛇',
+  tetris: '俄罗斯方块',
+  '2048': '2048',
+  breakout: '打砖块',
+};
+
+const DIFFICULTY_TIERS: readonly ChallengeDifficulty[] = [
+  'easy',
+  'normal',
+  'hard',
+];
 
 const BASE_URL = 'https://example.test/arcade/index.html';
 
@@ -93,6 +133,52 @@ function required<T extends Element = HTMLElement>(
     throw new Error(`missing [data-testid="${testId}"]`);
   }
   return element;
+}
+
+function settlementInputFor(
+  gameId: WiredGameId,
+  difficulty: ChallengeDifficulty,
+  seed = 0x1234abcd,
+): Parameters<typeof challengeSettlementUrl>[0] {
+  return {
+    gameId,
+    seed,
+    config: { difficulty },
+    card: {
+      gameId,
+      gameTitle: WIRED_GAME_TITLES[gameId],
+      result: 'won',
+      primaryNumber: 120,
+      secondaryNumbers: [4, 132],
+      timeLabel: '2026-12-06 12:00',
+      accent: '#a3e635',
+    },
+  };
+}
+
+/** Encode arbitrary JSON the way a legacy or hostile link could. */
+function wireCode(payload: unknown): string {
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+}
+
+function wirePayloadFor(
+  gameId: WiredGameId,
+  config: unknown,
+): {
+  readonly version: number;
+  readonly gameId: WiredGameId;
+  readonly seed: number;
+  readonly config: unknown;
+  readonly card: ReportCard;
+} {
+  const input = settlementInputFor(gameId, 'normal', 0x0badf00d);
+  return {
+    version: CHALLENGE_LINK_VERSION,
+    gameId,
+    seed: input.seed,
+    config,
+    card: input.card,
+  };
 }
 
 afterEach(() => {
@@ -630,5 +716,259 @@ describe('challenge settlement URL helper', () => {
 
     expect(first).toBe(settlement.link);
     expect(second).toBe(first);
+  });
+});
+
+describe('challenge settlement links across wired games and tiers', () => {
+  it('covers the four difficulty-enabled games and every declared tier', () => {
+    expect(WIRED_GAMES).toEqual(['snake', 'tetris', '2048', 'breakout']);
+    expect(DIFFICULTY_TIERS).toEqual(['easy', 'normal', 'hard']);
+    expect(DIFFICULTY_TIERS).toEqual([...CHALLENGE_DIFFICULTIES]);
+  });
+
+  it('encodes each game’s current tier in the settlement URL and created action and decodes it back', () => {
+    for (const gameId of WIRED_GAMES) {
+      for (const difficulty of DIFFICULTY_TIERS) {
+        const input = settlementInputFor(gameId, difficulty);
+        const url = challengeSettlementUrl(input, { baseUrl: BASE_URL });
+        const action = createChallengeSettlement(input, {
+          clipboard: null,
+          baseUrl: BASE_URL,
+        });
+        document.body.append(action.element);
+
+        expect(action.link).toBe(url);
+        expect(action.linkInput.value).toBe(url);
+        expect(url).toMatch(`${BASE_URL}#/games/${gameId}?challenge=`);
+
+        const hash = new URL(url).hash;
+        const code =
+          new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get(
+            'challenge',
+          ) ?? '';
+        expect(code).not.toBe('');
+        expect(decodeChallengeLink(code)).toEqual({
+          ok: true,
+          gameId,
+          seed: input.seed,
+          config: { difficulty },
+          card: input.card,
+        });
+        expect(parseChallengeRoute(hash, gameId)).toEqual({
+          status: 'valid',
+          seed: input.seed,
+          config: { difficulty },
+          challenge: { card: input.card },
+        });
+        expect(parseChallengeStart(hash, gameId)).toEqual({
+          seed: input.seed,
+          config: { difficulty },
+        });
+
+        expect(action.compare).toBeNull();
+        action.element.remove();
+      }
+    }
+  });
+});
+
+describe('challenge route difficulty wiring', () => {
+  it('carries every tier into the parsed route and start for the four wired games', () => {
+    for (const gameId of WIRED_GAMES) {
+      for (const difficulty of DIFFICULTY_TIERS) {
+        const input = settlementInputFor(gameId, difficulty, 0x0badf00d);
+        const code = encodeChallengeLink({
+          gameId,
+          seed: input.seed,
+          config: input.config,
+          card: input.card,
+        });
+        const hash = challengeHref(gameId, code);
+
+        expect(parseChallengeRoute(hash, gameId)).toEqual({
+          status: 'valid',
+          seed: input.seed,
+          config: { difficulty },
+          challenge: { card: input.card },
+        });
+        expect(parseChallengeStart(hash, gameId)).toEqual({
+          seed: input.seed,
+          config: { difficulty },
+        });
+      }
+    }
+  });
+
+  it('keeps legacy links at normal and falls back to normal when an old start has no difficulty', () => {
+    for (const gameId of WIRED_GAMES) {
+      const legacyPayload = wirePayloadFor(gameId, { difficulty: 'normal' });
+      const legacyCode = wireCode(legacyPayload);
+      const legacyHash = challengeHref(gameId, legacyCode);
+
+      expect(decodeChallengeLink(legacyCode)).toEqual({
+        ok: true,
+        gameId,
+        seed: legacyPayload.seed,
+        config: { difficulty: 'normal' },
+        card: legacyPayload.card,
+      });
+      expect(parseChallengeRoute(legacyHash, gameId)).toEqual({
+        status: 'valid',
+        seed: legacyPayload.seed,
+        config: { difficulty: 'normal' },
+        challenge: { card: legacyPayload.card },
+      });
+      expect(parseChallengeStart(legacyHash, gameId)).toEqual({
+        seed: legacyPayload.seed,
+        config: { difficulty: 'normal' },
+      });
+
+      // Links opened before the difficulty plumbing had no explicit tier;
+      // their old start shape still resolves to the shared normal default.
+      expect(parseDifficulty(undefined)).toBe('normal');
+      expect(parseDifficulty(null)).toBe('normal');
+
+      // A plain legacy game hash without a challenge parameter still reports
+      // none, leaving the ordinary normal opening untouched.
+      expect(parseChallengeRoute(`#/games/${gameId}`, gameId)).toEqual({
+        status: 'none',
+      });
+      expect(parseChallengeStart(`#/games/${gameId}`, gameId)).toBeNull();
+    }
+  });
+
+  it('rejects malformed or unknown difficulties with the existing error codes', () => {
+    const invalidDifficulties: readonly unknown[] = [
+      'insane',
+      'medium',
+      'EASY',
+      'Normal',
+      ' easy',
+      'easy ',
+      '',
+      ' ',
+      0,
+      1,
+      true,
+      null,
+      {},
+      [],
+    ];
+
+    for (const gameId of WIRED_GAMES) {
+      for (const difficulty of invalidDifficulties) {
+        const code = wireCode(wirePayloadFor(gameId, { difficulty }));
+        const hash = challengeHref(gameId, code);
+
+        expect(decodeChallengeLink(code)).toMatchObject({
+          ok: false,
+          code: 'invalid-field',
+        });
+        expect(parseChallengeRoute(hash, gameId)).toEqual({
+          status: 'invalid',
+          reason: 'malformed-code',
+        });
+        expect(parseChallengeStart(hash, gameId)).toBeNull();
+      }
+
+      const input = settlementInputFor(gameId, 'normal');
+      expect(() =>
+        encodeChallengeLink({
+          gameId,
+          seed: input.seed,
+          config: {
+            difficulty: 'insane' as ChallengeDifficulty,
+          },
+          card: input.card,
+        }),
+      ).toThrow(TypeError);
+    }
+  });
+});
+
+describe('challenge link construction and parsing purity', () => {
+  it('has no network, clock, randomness, storage or page access in its source', () => {
+    for (const source of [LINK_CODE, ROUTE_CODE]) {
+      for (const pattern of [
+        /\bfetch\b/,
+        /\bXMLHttpRequest\b/,
+        /\bWebSocket\b/,
+        /\bEventSource\b/,
+        /\bsendBeacon\b/,
+        /\bDate\b/,
+        /\bperformance\b/,
+        /\bMath\s*\.\s*random\b/,
+        /\bcrypto\b/,
+        /\blocalStorage\b/,
+        /\bsessionStorage\b/,
+        /\bindexedDB\b/,
+        /\bIntl\b/,
+        /\bwindow\b/,
+        /\bdocument\b/,
+        /\bnavigator\b/,
+        /\bprocess\b/,
+        /\batob\b/,
+        /\bbtoa\b/,
+      ]) {
+        expect(source).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it('builds and parses links deterministically without touching network, clock or randomness', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const webSocketSpy = vi.fn();
+    vi.stubGlobal('WebSocket', webSocketSpy);
+    const nowSpy = vi.spyOn(Date, 'now');
+    const randomSpy = vi.spyOn(Math, 'random');
+
+    for (const gameId of WIRED_GAMES) {
+      for (const difficulty of DIFFICULTY_TIERS) {
+        const input = settlementInputFor(gameId, difficulty);
+        const url = challengeSettlementUrl(input, { baseUrl: BASE_URL });
+        const hash = new URL(url).hash;
+        const code =
+          new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get(
+            'challenge',
+          ) ?? '';
+        const payload: ChallengeLinkPayload = {
+          gameId,
+          seed: input.seed,
+          config: input.config,
+          card: input.card,
+        };
+
+        expect(challengeSettlementUrl(input, { baseUrl: BASE_URL })).toBe(url);
+        expect(encodeChallengeLink(payload)).toBe(code);
+        expect(challengeHref(gameId, code)).toBe(hash);
+        expect(decodeChallengeLink(code)).toEqual({ ok: true, ...payload });
+        expect(parseChallengeRoute(hash, gameId)).toEqual({
+          status: 'valid',
+          seed: input.seed,
+          config: { difficulty },
+          challenge: { card: input.card },
+        });
+        expect(parseChallengeStart(hash, gameId)).toEqual({
+          seed: input.seed,
+          config: { difficulty },
+        });
+      }
+    }
+
+    const action = createChallengeSettlement(SETTLEMENT_INPUT, {
+      clipboard: null,
+      baseUrl: BASE_URL,
+    });
+    expect(action.link).toBe(
+      challengeSettlementUrl(SETTLEMENT_INPUT, { baseUrl: BASE_URL }),
+    );
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(xhrOpenSpy).not.toHaveBeenCalled();
+    expect(webSocketSpy).not.toHaveBeenCalled();
+    expect(nowSpy).not.toHaveBeenCalled();
+    expect(randomSpy).not.toHaveBeenCalled();
   });
 });
