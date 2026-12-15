@@ -1,0 +1,321 @@
+{
+  "script": "evidence/plan-1268-difficulty/capture.mjs",
+  "issue": 1268,
+  "title": "Snake and 2048 three-tier difficulty selectors",
+  "beforeCommit": {
+    "commit": "3b556a49ab49dde302585df575a463c64077b802",
+    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
+    "fileCount": 147
+  },
+  "afterCommit": {
+    "commit": "3e1a653e8d4ce80a14db7c348ef771db841ef254",
+    "sha256": "cb42f1b1344432830a279af12b987bad820d12676da998501642463dce22bef0",
+    "fileCount": 152
+  },
+  "scenario": {
+    "routes": [
+      {
+        "game": "snake",
+        "hash": "#/games/snake?debug=1&food=11,10"
+      },
+      {
+        "game": "2048",
+        "hash": "#/games/2048?debug=1&seed=135"
+      }
+    ],
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, stable frames",
+    "mobileScroll": "320x640 captures scroll the game side panel to the top so the selector is visible"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/before-snake-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "24b8b617b0717693f4230f960c37378cd049306f9afe57ff44a5dbd3294f1773",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "title": "吃掉果实，别撞墙",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null
+    },
+    {
+      "phase": "before",
+      "game": "snake",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/before-snake-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "e9b7257e7e79edbc9b4ea33ab44c0b171c7791531435252278ed360e28326f86",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "title": "吃掉果实，别撞墙",
+      "scrollY": 758,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null
+    },
+    {
+      "phase": "before",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/before-2048-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "a1c0ac7724697e5cbf1c3a07d91a3c3788d05de0c9fcd191e3daec5a595a98d9",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "title": "合并出 2048",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null
+    },
+    {
+      "phase": "before",
+      "game": "2048",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/before-2048-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "cde738883ae77e6a7cc061e5505edd935a97c9786fa3253c3a68f38b632b5481",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "title": "合并出 2048",
+      "scrollY": 600,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null
+    },
+    {
+      "phase": "after",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/after-snake-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "0e4d83c5453a2636ba231a6019dfb34104c5e73f524b0ddd26e25748adf48f76",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "title": "吃掉果实，别撞墙",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRect": {
+        "x": 940,
+        "y": 684.453125,
+        "width": 258,
+        "height": 44,
+        "top": 684.453125,
+        "bottom": 728.453125
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal"
+    },
+    {
+      "phase": "after",
+      "game": "snake",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/after-snake-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "b2fa7da84878a0cacc7f362fa478720ee6a916e2a257c46a592adacb6a72d3cd",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "title": "吃掉果实，别撞墙",
+      "scrollY": 758,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRect": {
+        "x": 31,
+        "y": 486.140625,
+        "width": 258,
+        "height": 44,
+        "top": 486.140625,
+        "bottom": 530.140625
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal"
+    },
+    {
+      "phase": "after",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/after-2048-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "004bdafbd0a3578dff65268e4a9fefaa7c23eb26ede5195499b669b00b380c34",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "title": "合并出 2048",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRect": {
+        "x": 859,
+        "y": 695.625,
+        "width": 300,
+        "height": 143.5625,
+        "top": 695.625,
+        "bottom": 839.1875
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal"
+    },
+    {
+      "phase": "after",
+      "game": "2048",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1268-difficulty/after-2048-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "747c9fb5848a66f21a7327d4410cf719a349fa76bc9cd3b00bc5417e0f7e2164",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "title": "合并出 2048",
+      "scrollY": 600,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRect": {
+        "x": 12,
+        "y": 495.28125,
+        "width": 296,
+        "height": 139.5625,
+        "top": 495.28125,
+        "bottom": 634.84375
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal"
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createSeededRng, SnakeEngine, type Cell, type Direction } from './engine';
+import {
+  createSeededRng,
+  DEFAULT_SNAKE_CONFIG,
+  SnakeEngine,
+  type Cell,
+  type Direction,
+} from './engine';
 
 function makeEngine(
   options: ConstructorParameters<typeof SnakeEngine>[0] = {},
@@ -463,6 +469,88 @@ describe('SnakeEngine', () => {
         expect(cell.y).toBeLessThan(8);
       }
     }
+  });
+});
+
+describe('SnakeEngine.setConfig', () => {
+  it('rejects a board size change without touching config or round state', () => {
+    const engine = makeEngine({
+      width: 10,
+      height: 10,
+      initialFood: { x: 6, y: 5 },
+    });
+    engine.start();
+    expect(engine.step()).toBe('ate');
+    const before = engine.state;
+
+    for (const sizeChange of [{ width: 12 }, { height: 12 }]) {
+      expect(() =>
+        engine.setConfig({
+          ...DEFAULT_SNAKE_CONFIG,
+          width: 10,
+          height: 10,
+          initialStepMs: 100,
+          minStepMs: 50,
+          ...sizeChange,
+        }),
+      ).toThrow(/board size cannot change/);
+      expect(engine.state).toEqual(before);
+    }
+
+    engine.restart();
+    expect(engine.state.status).toBe('ready');
+    expect(engine.state.score).toBe(0);
+    expect(engine.state.stepMs).toBe(150);
+    expect(engine.state.baseStepMs).toBe(150);
+  });
+
+  it('rolls back an invalid config and keeps the previous pacing on restart', () => {
+    const engine = makeEngine({
+      width: 10,
+      height: 10,
+      initialFood: { x: 6, y: 5 },
+    });
+    engine.start();
+    expect(engine.step()).toBe('ate');
+    const before = engine.state;
+
+    expect(() =>
+      engine.setConfig({
+        ...DEFAULT_SNAKE_CONFIG,
+        width: 10,
+        height: 10,
+        minStepMs: 200,
+      }),
+    ).toThrow(/step timing is invalid/);
+    expect(engine.state).toEqual(before);
+
+    engine.restart();
+    expect(engine.state.status).toBe('ready');
+    expect(engine.state.score).toBe(0);
+    expect(engine.state.stepMs).toBe(150);
+    expect(engine.state.baseStepMs).toBe(150);
+    engine.start();
+    expect(engine.step()).toBe('ate');
+    expect(engine.state.stepMs).toBe(144);
+  });
+
+  it('rolls back when the new config cannot build a valid layout', () => {
+    const engine = makeEngine({ width: 4, height: 4 });
+    const before = engine.state;
+
+    expect(() =>
+      engine.setConfig({
+        ...DEFAULT_SNAKE_CONFIG,
+        width: 4,
+        height: 4,
+        initialLength: 5,
+      }),
+    ).toThrow(/layout is out of bounds/);
+    expect(engine.state).toEqual(before);
+
+    engine.restart();
+    expect(engine.state.snake).toHaveLength(3);
+    expect(engine.state.baseStepMs).toBe(150);
   });
 });
 

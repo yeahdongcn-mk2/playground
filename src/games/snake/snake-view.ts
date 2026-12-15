@@ -1,7 +1,14 @@
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
-import type { ChallengeStartConfig } from '../../share/challenge-link';
+import type { ChallengeDifficulty } from '../../share/challenge-link';
+import {
+  DIFFICULTY_LABELS,
+  DIFFICULTY_TIERS,
+  parseDifficulty,
+  readDifficulty,
+  writeDifficulty,
+} from '../../share/difficulty';
 import type {
   Cell,
   Direction,
@@ -15,6 +22,7 @@ import {
   oppositeDirection,
   SnakeEngine,
 } from './engine';
+import { snakeConfigForDifficulty } from './difficulty';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
 import type { SnakeScene } from './scene';
 import {
@@ -118,6 +126,13 @@ const VIEW_HTML = `
           </dl>
         </div>
 
+        <div class="panel-card snake-difficulty" aria-labelledby="snake-difficulty-title">
+          <p class="panel-kicker">DIFFICULTY</p>
+          <h2 id="snake-difficulty-title">难度</h2>
+          <div class="snake-difficulty-selector" data-testid="difficulty-selector"
+            role="group" aria-label="难度"></div>
+        </div>
+
         <div class="panel-card">
           <p class="panel-kicker">STATUS</p>
           <h2>本局</h2>
@@ -139,6 +154,15 @@ const VIEW_HTML = `
 /** Fresh random seed for one ordinary round, normalized to the codec's uint32. */
 function nextSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+/** Render one selector button per difficulty tier, marking the active one. */
+function difficultyButtonsHtml(active: ChallengeDifficulty): string {
+  return DIFFICULTY_TIERS.map(
+    (tier) => `<button class="button button--ghost snake-difficulty__button" type="button"
+      data-difficulty="${tier}" data-testid="difficulty-${tier}"
+      aria-pressed="${String(tier === active)}">${DIFFICULTY_LABELS[tier]}</button>`,
+  ).join('');
 }
 
 /**
@@ -171,9 +195,25 @@ export async function mountSnake(
   if (mountSignal.aborted) {
     throw abortError();
   }
+  // A challenge / daily start owns this round's tier; an ordinary entry reads
+  // the locally remembered preference, falling back to normal when invalid.
+  let currentDifficulty: ChallengeDifficulty = start
+    ? parseDifficulty(
+        'difficulty' in start.config ? start.config.difficulty : undefined,
+      )
+    : readDifficulty(services.storage, 'snake');
   root.innerHTML = VIEW_HTML;
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="snake-game"]');
+  const difficultySelector = query<HTMLElement>(
+    root,
+    '[data-testid="difficulty-selector"]',
+  );
+  difficultySelector.innerHTML = difficultyButtonsHtml(currentDifficulty);
+  const difficultyButtons = queryAll<HTMLButtonElement>(
+    difficultySelector,
+    'button[data-difficulty]',
+  );
   const boardElement = query<HTMLElement>(root, '[data-testid="snake-board"]');
   const overlay = query<HTMLElement>(root, '[data-testid="overlay"]');
   const overlayKicker = query<HTMLElement>(root, '[data-testid="overlay-kicker"]');
@@ -202,24 +242,19 @@ export async function mountSnake(
   let roundSeed = openingSeed(start);
   const engine = (() => {
     const rng = createSeededRng(roundSeed);
+    const config = snakeConfigForDifficulty(currentDifficulty);
     const initialFood = debugFoodFromHash();
     if (!initialFood) {
-      return new SnakeEngine({ rng });
+      return new SnakeEngine({ ...config, rng });
     }
     try {
-      return new SnakeEngine({ rng, initialFood });
+      return new SnakeEngine({ ...config, rng, initialFood });
     } catch {
       // A debug-only food that overlaps the starting snake is ignored.
-      return new SnakeEngine({ rng });
+      return new SnakeEngine({ ...config, rng });
     }
   })();
   const fixedTickCount = debugTicksFromHash();
-  /**
-   * Start configuration recorded in this round's challenge link. Snake has no
-   * difficulty tier, so the codec-required default is the only meaningful
-   * value; it never changes the round's rules or tuning.
-   */
-  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
   /**
@@ -293,7 +328,7 @@ export async function mountSnake(
     challengeSettlement = createChallengeSettlement({
       gameId: 'snake',
       seed: roundSeed,
-      config: roundConfig,
+      config: { difficulty: currentDifficulty },
       card: summary,
       friendCard,
     });
@@ -310,6 +345,36 @@ export async function mountSnake(
     challengeSettlement?.element.remove();
     challengeSettlement = null;
     overlayActions.classList.remove('snake-overlay-actions--split');
+  }
+
+  /** Mark the current difficulty button pressed, and only that button. */
+  function syncDifficultySelector(): void {
+    for (const button of difficultyButtons) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.difficulty === currentDifficulty),
+      );
+    }
+  }
+
+  /**
+   * Switch difficulty tier: persist only for an ordinary entry, reset the
+   * engine to the new tier's initial ready state and sync the selector.
+   */
+  function applyDifficulty(next: ChallengeDifficulty): void {
+    if (next === currentDifficulty) {
+      return;
+    }
+    currentDifficulty = next;
+    if (start === undefined) {
+      writeDifficulty(services.storage, 'snake', next);
+    }
+    clearSettlementActions();
+    roundSeed = nextSeed();
+    engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
+    scene?.resetRunState();
+    syncDifficultySelector();
+    sync();
   }
 
   function sync(result?: StepResult): void {
@@ -605,6 +670,35 @@ export async function mountSnake(
   primaryButton.addEventListener('click', primaryAction, { signal: listenerSignal });
   pauseButton.addEventListener('click', pauseToggle, { signal: listenerSignal });
   restartButton.addEventListener('click', restartRun, { signal: listenerSignal });
+
+  for (const difficultyButton of difficultyButtons) {
+    const activate = (): void => {
+      applyDifficulty(parseDifficulty(difficultyButton.dataset.difficulty));
+    };
+    difficultyButton.addEventListener('click', activate, {
+      signal: listenerSignal,
+    });
+    // Native buttons already activate on Enter / Space; handle it explicitly
+    // and cancel the default so both the browser and keyboard-only test events
+    // switch exactly once.
+    difficultyButton.addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          event.repeat ||
+          (event.key !== 'Enter' &&
+            event.key !== ' ' &&
+            event.code !== 'Enter' &&
+            event.code !== 'Space')
+        ) {
+          return;
+        }
+        event.preventDefault();
+        activate();
+      },
+      { signal: listenerSignal },
+    );
+  }
 
   for (const button of queryAll<HTMLButtonElement>(root, '[data-direction]')) {
     button.addEventListener(

@@ -1,9 +1,20 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import type { SnakeSnapshot } from '../../src/games/snake/engine';
 
 export const HIGH_SCORE_KEY = 'playground:v1:snake.highscore';
+export const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
 export const SOUND_KEY = 'playground:v1:settings.sound';
+
+/** One difficulty button inside the snake selector. */
+export function difficultyButton(
+  page: Page,
+  tier: 'easy' | 'normal' | 'hard',
+): Locator {
+  return page
+    .getByTestId('difficulty-selector')
+    .locator(`[data-difficulty="${tier}"]`);
+}
 
 export interface OpenSnakeOptions {
   /** Dev-only first fruit position, e.g. "11,10". */

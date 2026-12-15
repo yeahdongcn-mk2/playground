@@ -1,5 +1,12 @@
 import { expect, test } from './fixtures';
-import { expectNoHorizontalOverflow, openSnake, readState, readStatus } from './snake-helpers';
+import {
+  DIFFICULTY_KEY,
+  difficultyButton,
+  expectNoHorizontalOverflow,
+  openSnake,
+  readState,
+  readStatus,
+} from './snake-helpers';
 
 /**
  * Shared snake phone cases for the Chromium `mobile` project and the WebKit
@@ -80,6 +87,52 @@ export function defineSnakeMobileCases(): void {
       await page.getByTestId('overlay').getByRole('button', { name: '再来一局' }).click();
       await expect.poll(() => readStatus(page)).toBe('running');
       await expect(page.getByTestId('score')).toHaveText('0');
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('selects a difficulty on a 320px screen and keeps it after reload', async ({
+      page,
+    }) => {
+      await openSnake(page, { food: '11,10' });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const selector = page.getByTestId('difficulty-selector');
+      await selector.scrollIntoViewIfNeeded();
+      await expect(selector).toBeVisible();
+      await expect(selector.locator('[data-difficulty="easy"]')).toHaveText('简单');
+      await expect(selector.locator('[data-difficulty="normal"]')).toHaveText('普通');
+      await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expectNoHorizontalOverflow(page);
+
+      for (const tier of ['easy', 'normal', 'hard'] as const) {
+        const box = await difficultyButton(page, tier).boundingBox();
+        expect(box, `${tier} button should render`).not.toBeNull();
+        expect(box?.height ?? 0, `${tier} touch target`).toBeGreaterThanOrEqual(44);
+      }
+
+      await difficultyButton(page, 'hard').tap();
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('score')).toHaveText('0');
+      await expect(page.getByTestId('length')).toHaveText('3');
+      expect((await readState(page)).stepMs).toBe(115);
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+
+      await page.reload();
+      await expect(page.locator('[data-testid="snake-board"] canvas')).toBeVisible();
+      await expect.poll(() => readStatus(page)).toBe('ready');
+      const reloaded = page.getByTestId('difficulty-selector');
+      await reloaded.scrollIntoViewIfNeeded();
+      await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+      expect((await readState(page)).stepMs).toBe(115);
       await expectNoHorizontalOverflow(page);
     });
   });
