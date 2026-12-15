@@ -21,7 +21,7 @@ import { playFixedWin } from './zhen-sha-helpers';
 /** The touch-target minimum every report-card action must keep. */
 const MIN_TOUCH_TARGET = 44;
 
-/** Settlement waits include the Phaser scene boot on a cold CI container. */
+/** Settlement waits include the Canvas 2D runtime boot on a cold CI container. */
 const SETTLE_TIMEOUT = 20_000;
 
 /** The two layouts the report-card contract promises to support. */

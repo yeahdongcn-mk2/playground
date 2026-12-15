@@ -31,6 +31,9 @@ test.describe('hub and routing', () => {
     // The opening screen sells the six games and today's round, not the stack
     // behind them.
     const heroText = await page.locator('.hero').innerText();
+    // Forbidden-word check: the hero copy must not mention any retired stack
+    // name. 'Phaser' stays in this list even though the current 2D runtime is
+    // Canvas 2D.
     for (const retired of [
       'Vite',
       'TypeScript',

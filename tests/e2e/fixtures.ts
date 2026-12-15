@@ -102,8 +102,9 @@ export async function canvasBox(
 }
 
 /**
- * Track window-level `blur` listeners added via addEventListener. Phaser also
- * assigns window.onblur, which is not counted here and is library-global.
+ * Track window-level `blur` listeners added via addEventListener. The Canvas 2D
+ * runtime and game views register blur handling through addEventListener;
+ * direct window.onblur assignments are not counted here.
  */
 export async function installBlurListenerProbe(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -383,12 +384,12 @@ interface RafProbeWindow {
 }
 
 /**
- * Observe the real animation-frame loop. Phaser drives its game loop through
- * `window.requestAnimationFrame`, so instead of only a `running` flag this
- * counts delivered callbacks and tracks frames that are scheduled but not
- * delivered yet. A loop left alive after destroy keeps a pending frame and a
- * rising count. The probe is page-wide; the Phaser adapter is the app's only
- * RAF user, so a stopped count after destroy means the game loop stopped.
+ * Observe the real animation-frame loop. The Canvas 2D runtime drives its game
+ * loop through `window.requestAnimationFrame`, so instead of only a `running`
+ * flag this counts delivered callbacks and tracks frames that are scheduled but
+ * not delivered yet. A loop left alive after destroy keeps a pending frame and
+ * a rising count. The probe is page-wide; the Canvas 2D runtime is the app's
+ * only RAF user, so a stopped count after destroy means the game loop stopped.
  */
 export async function installRafProbe(page: Page): Promise<void> {
   await page.addInitScript(() => {

@@ -348,7 +348,7 @@ async function expectTouchTarget(
  * Open Snake with the fixed debug seed and wait for real readiness.
  *
  * `data-status="ready"` is static markup and the canvas exists before the
- * Phaser scene binds its keyboard, so the wait also polls for the installed
+ * Canvas 2D runtime binds its keyboard, so the wait also polls for the installed
  * debug seam and the enabled start button. Only then is pressing a direction
  * key guaranteed to start the run.
  */

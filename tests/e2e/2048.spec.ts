@@ -212,7 +212,7 @@ test.describe('2048 gameplay', () => {
 });
 
 test.describe('2048 rendering and teardown', () => {
-  test('draws the board and tiles on the Phaser canvas', async ({ page }) => {
+  test('draws the board and tiles on the Canvas 2D runtime canvas', async ({ page }) => {
     await open2048(page, { board: COLOR_BOARD, renderer: 'canvas' });
     await expect(page.getByTestId('status')).toHaveText('准备开始');
 
@@ -221,7 +221,7 @@ test.describe('2048 rendering and teardown', () => {
       (counts[color] ?? 0) / area;
     const ready = await readCanvasColorCounts(page);
     // scene.draw() paints the frame, board, empty cells and tile fills. If
-    // draw() is removed the Phaser canvas only keeps its flat clear color,
+    // draw() is removed the Canvas 2D runtime only keeps its flat clear color,
     // so every share below drops to zero.
     for (const color of TILE_COLORS) {
       expect(share(ready, color), `canvas should draw tile color ${color}`).toBeGreaterThan(

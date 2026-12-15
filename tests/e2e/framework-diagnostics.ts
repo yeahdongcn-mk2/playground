@@ -184,7 +184,7 @@ export function frameworkTapProbeInitScript(): void {
     true,
   );
 
-  // Phaser drives its loop through window.requestAnimationFrame. Wrapping it
+  // The Canvas 2D runtime drives its loop through window.requestAnimationFrame. Wrapping it
   // is enough to tell a throttled/hidden page from a running loop; returning
   // the native id keeps cancelAnimationFrame working untouched.
   const nativeRequest = window.requestAnimationFrame.bind(window);
