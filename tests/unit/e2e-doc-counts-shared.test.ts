@@ -22,11 +22,13 @@ import type {
  * Contract tests for the shared e2e doc-count parser and single-shot
  * Playwright `--list` collector.
  *
- * The unit tests of `e2e-doc-counts.test.ts` and the #1208 closure guard keep
- * using their local copies until their own follow-up tasks migrate them; this
- * suite locks the shared module's behaviour against the same documented-count
- * and manifest cases, and proves repeated / concurrent collection spawns at
- * most once and reuses the cache.
+ * `e2e-doc-counts.test.ts` and the #1208 closure guard
+ * (`evidence-plan-1208-closure.test.ts`) have both migrated to this shared
+ * module (`scripts/lib/e2e-doc-counts.mjs`) for parsing and
+ * `collectPlaywrightListSync()`; this suite continues to lock the shared
+ * module's behaviour against the same documented-count and manifest cases,
+ * and proves repeated / concurrent collection spawns at most once and reuses
+ * the cache.
  */
 
 const EXPECTED_E2E_COUNTS = {
