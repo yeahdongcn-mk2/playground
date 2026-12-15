@@ -3,10 +3,10 @@
  * tests.
  *
  * Every measured file is compressed with `node:zlib`'s `gzipSync` at its
- * default level (6): the entry script, each JS chunk, the zhen-sha view chunk
- * and the Phaser arcade-physics chunk all use the same calculation. Vite prints
- * its own gzip column during `vite build`, but that number uses a different
- * level and is never used as gate input.
+ * default level (6): the entry script, each JS chunk and the zhen-sha view
+ * chunk all use the same calculation. Vite prints its own gzip column during
+ * `vite build`, but that number uses a different level and is never used as
+ * gate input.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,15 +15,12 @@ import { gzipSync } from 'node:zlib';
 /** Gzip budget for the entry script loaded by the shell. */
 export const ENTRY_LIMIT = 50 * 1024;
 /** Gzip budget for every JS chunk in `dist/assets`. */
-export const TOTAL_JS_LIMIT = 480 * 1024;
+export const TOTAL_JS_LIMIT = 180 * 1024;
 /** Gzip budget for the lazily loaded zhen-sha view chunk. */
 export const PER_GAME_LIMIT = 35 * 1024;
 
 /** Matches the hashed zhen-sha view chunk emitted by Vite. */
 export const ZHEN_SHA_VIEW_CHUNK = /^zhen-sha-view-.*\.js$/;
-
-/** Matches the hashed Phaser arcade-physics chunk emitted by Vite. */
-export const PHASER_ARCADE_PHYSICS_CHUNK = /^phaser-arcade-physics-.*\.js$/;
 
 /** Expressions that must not reach the shell entry bundle. */
 export const ENGINE_MARKERS = [/\bPhaser\.(?:Game|Scene|AUTO)\b/, /\bTHREE\./];
@@ -49,11 +46,6 @@ export function formatGzipKb(bytes) {
 /** Sorted zhen-sha view chunks among the `dist/assets` file names. */
 export function findZhenShaViewChunks(files) {
   return files.filter((file) => ZHEN_SHA_VIEW_CHUNK.test(file)).sort();
-}
-
-/** Sorted Phaser arcade-physics chunks among the `dist/assets` file names. */
-export function findPhaserArcadePhysicsChunks(files) {
-  return files.filter((file) => PHASER_ARCADE_PHYSICS_CHUNK.test(file)).sort();
 }
 
 function describeChunks(chunks) {
@@ -112,12 +104,6 @@ function readGzipEntry(path, file) {
  * `dist/index.html` missing is fatal (the caller has not built yet). A stale or
  * renamed zhen-sha chunk is reported through `failures` so the CLI prints it in
  * the usual "Budget check failed" block and exits non-zero.
- *
- * `phaser` always lists every `dist/assets/phaser-arcade-physics-*.js` chunk in
- * sorted file-name order with its raw bytes and `gzipSync` default-level gzip
- * bytes, plus the summed totals. Zero matches are a normal report state (empty
- * list and zero totals), not a failure.
- *
  * @param {string} [distDir]
  */
 export function measureBudget(distDir = 'dist') {
@@ -165,7 +151,7 @@ export function measureBudget(distDir = 'dist') {
   );
   if (allJsGzipBytes > TOTAL_JS_LIMIT) {
     failures.push(
-      `all JS chunks are ${formatGzipKb(allJsGzipBytes)} gzip, over the 480 KB 2D budget`,
+      `all JS chunks are ${formatGzipKb(allJsGzipBytes)} gzip, over the ${TOTAL_JS_LIMIT / 1024} KB 2D budget`,
     );
   }
 
@@ -181,23 +167,11 @@ export function measureBudget(distDir = 'dist') {
   const zhenSha = evaluateZhenShaViewChunks(zhenShaChunks);
   failures.push(...zhenSha.failures);
 
-  // The Phaser chunk is measured for reporting only: it has no budget of its
-  // own yet, so an empty match never adds a failure.
-  const phaserChunks = findPhaserArcadePhysicsChunks(assetFiles).map((file) =>
-    readGzipEntry(join(assetsDir, file), file),
-  );
-  const phaserBytes = phaserChunks.reduce((total, chunk) => total + chunk.bytes, 0);
-  const phaserGzipBytes = phaserChunks.reduce(
-    (total, chunk) => total + chunk.gzipBytes,
-    0,
-  );
-
   return {
     entry,
     allJs: { files: jsFiles, gzipBytes: allJsGzipBytes },
     cssGzipBytes,
     zhenSha: { chunks: zhenShaChunks, gzipBytes: zhenSha.totalGzipBytes },
-    phaser: { chunks: phaserChunks, bytes: phaserBytes, gzipBytes: phaserGzipBytes },
     failures,
   };
 }

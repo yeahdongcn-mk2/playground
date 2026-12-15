@@ -197,11 +197,11 @@ describe('Canvas 2D migration structure for Tetris and Breakout (#1205)', () => 
     }
   });
 
-  it('marks the old Phaser adapter unused after both games moved to Canvas 2D', () => {
+  it('marks the old Phaser adapter removed after both games moved to Canvas 2D', () => {
     const lines = README.split('\n').filter((line) => line.includes('旧 Phaser 适配层'));
     expect(lines.length).toBeGreaterThan(0);
-    const adapterLine = lines.find((line) => line.includes('不进入 Phaser chunk'));
-    expect(adapterLine, 'README 已知限制应在同一条里说明旧 Phaser 适配层状态').toBeDefined();
+    const adapterLine = lines.find((line) => line.includes('已移除'));
+    expect(adapterLine, 'README 已知限制应在同一条里说明旧 Phaser 适配层已移除').toBeDefined();
     expect(adapterLine).toContain('俄罗斯方块');
     expect(adapterLine).toContain('打砖块');
     expect(adapterLine).toContain('Canvas 2D');
