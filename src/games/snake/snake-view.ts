@@ -358,17 +358,20 @@ export async function mountSnake(
   }
 
   /**
-   * Switch difficulty tier: persist only for an ordinary entry, reset the
+   * Switch difficulty tier: remember the player's explicit choice, reset the
    * engine to the new tier's initial ready state and sync the selector.
+   *
+   * An explicit selector click always writes the local preference, including
+   * inside a challenge or daily round. Merely entering, playing or finishing a
+   * `start` round never writes it; `start.config.difficulty` only seeds that
+   * round's initial tier.
    */
   function applyDifficulty(next: ChallengeDifficulty): void {
     if (next === currentDifficulty) {
       return;
     }
     currentDifficulty = next;
-    if (start === undefined) {
-      writeDifficulty(services.storage, 'snake', next);
-    }
+    writeDifficulty(services.storage, 'snake', next);
     clearSettlementActions();
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
