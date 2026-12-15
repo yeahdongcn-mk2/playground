@@ -24,6 +24,7 @@ import {
   type SnakeSnapshot,
   type StepResult,
 } from './engine';
+import { snakeConfigForDifficulty } from './difficulty';
 import type { SnakeSceneCallbacks } from './scene';
 import { formatReportTimeLabel } from '../report-save-action';
 import { mountSnake } from './snake-view';
@@ -1256,6 +1257,68 @@ describe('snake difficulty selector', () => {
     expect(pressedDifficulty(invalid.root)).toEqual(['normal']);
     expect(invalid.scene.engine.state.stepMs).toBe(150);
     expect(store.values.get(DIFFICULTY_KEY)).toBe('insane');
+  });
+
+  it('rebuilds the engine RNG from the new round seed when switching difficulty', async () => {
+    /** Mount seed; its opening fruit pins the old RNG stream. */
+    const MOUNT_SEED = 99;
+    /** Seed the mocked `Math.random()` makes the difficulty switch draw. */
+    const SWITCH_SEED = 1;
+    /**
+     * `Math.random()` value that makes the view's next `nextSeed()` draw return
+     * `seed` under the fake clock (same helper as the restart seed tests).
+     */
+    const randomForSeed = (seed: number): number =>
+      (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
+    // No debug food: the opening fruit comes from the engine RNG, so a switch
+    // that keeps the old RNG stream lands on seed 99's next fruit instead of
+    // the fresh round seed's opening fruit.
+    const { root, scene } = await mount(
+      `#/games/snake?debug=1&seed=${MOUNT_SEED}`,
+    );
+
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(SWITCH_SEED));
+    press(
+      button(
+        root,
+        '[data-testid="difficulty-selector"] [data-difficulty="hard"]',
+      ),
+    );
+    expect(random).toHaveBeenCalledTimes(1);
+
+    const reference = new SnakeEngine({
+      ...snakeConfigForDifficulty('hard'),
+      rng: createSeededRng(SWITCH_SEED),
+    });
+    expect(scene.engine.state.food).toEqual(reference.state.food);
+    expect(scene.engine.state.snake).toEqual(reference.state.snake);
+    expect(scene.engine.state.direction).toBe(reference.state.direction);
+    expect(scene.engine.state.stepMs).toBe(reference.state.stepMs);
+    // Seed 1 opens with fruit (11,12); keeping seed 99's stream would instead
+    // draw its next fruit (2,16), so the assertions above fail if
+    // `setConfig` stops rebuilding the RNG from the new round seed.
+    expect(reference.state.food).toEqual({ x: 11, y: 12 });
+    const switched = scene.engine.state;
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const decoded = decodeSettlementAction(root);
+    expect(decoded.seed).toBe(SWITCH_SEED);
+    expect(decoded.config).toEqual({ difficulty: 'hard' });
+    if (!('difficulty' in decoded.config)) {
+      throw new Error('Expected a difficulty challenge config');
+    }
+    const replay = new SnakeEngine({
+      ...snakeConfigForDifficulty(decoded.config.difficulty),
+      rng: createSeededRng(decoded.seed),
+    });
+    expect(replay.state.food).toEqual(switched.food);
+    expect(replay.state.snake).toEqual(switched.snake);
+    expect(replay.state.direction).toBe(switched.direction);
+    expect(replay.state.stepMs).toBe(switched.stepMs);
   });
 
   it('persists a clicked tier, resets the round, and survives a remount', async () => {
