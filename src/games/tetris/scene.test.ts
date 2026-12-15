@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { createCanvas2D, type Canvas2DRuntime } from '../../engine/canvas2d';
 import {
@@ -847,5 +849,20 @@ describe('destroy', () => {
     harness.runtime.destroy();
     expect(harness.runtime.isDestroyed).toBe(true);
     expect(harness.canvas.isConnected).toBe(false);
+  });
+});
+
+describe('tetris Canvas 2D comment guard', () => {
+  it('does not describe the current scene or flashes as Phaser in comments', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'src', 'games', 'tetris', 'scene.ts'),
+      'utf8',
+    );
+    const comments = [...source.matchAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g)]
+      .map((match) => match[0])
+      .join('\n');
+
+    expect(comments).toContain('Canvas 2D');
+    expect(comments).not.toMatch(/phaser/i);
   });
 });

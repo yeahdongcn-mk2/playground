@@ -45,10 +45,10 @@ const MAX_FRAME_DELTA = 250;
 const SHAKE_MS = 180;
 const SHAKE_INTENSITY = 0.006;
 const CLEARED_FLASH_MS = 180;
-/** Phaser camera flash used by a line clear (34, 211, 238). */
+/** Canvas 2D full-board flash used by a line clear (34, 211, 238). */
 const CLEAR_FLASH_MS = 140;
 const CLEAR_FLASH_COLOR = 0x22d3ee;
-/** Phaser camera flash used by a hard drop clear (192, 132, 252). */
+/** Canvas 2D full-board flash used by a hard drop clear (192, 132, 252). */
 const HARD_DROP_FLASH_MS = 120;
 const HARD_DROP_FLASH_COLOR = 0xc084fc;
 const COLORS = {
@@ -66,9 +66,9 @@ const COLORS = {
  * this scene draws a snapshot through the shared Canvas 2D runtime and
  * translates shared keyboard input into engine actions owned by the DOM shell.
  *
- * The scene is engine-agnostic and does not import Phaser. The view creates the
- * runtime, forwards its update / resize / keyboard / pointer / ready callbacks
- * and hands the scene the drawing surface through `attach`.
+ * The scene only draws through the shared Canvas 2D runtime. The view creates
+ * the runtime, forwards its update / resize / keyboard / pointer / ready
+ * callbacks and hands the scene the drawing surface through `attach`.
  */
 export class TetrisScene {
   private readonly engine: TetrisEngine;
