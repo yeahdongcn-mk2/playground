@@ -1,0 +1,525 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { BREAKOUT_DIFFICULTY_CONFIGS } from '../../src/games/breakout/difficulty';
+import { DIFFICULTY_CONFIGS as GAME_2048_DIFFICULTY_CONFIGS } from '../../src/games/2048/difficulty';
+import { SNAKE_DIFFICULTY_CONFIGS } from '../../src/games/snake/difficulty';
+import { TETRIS_DIFFICULTY_CONFIGS } from '../../src/games/tetris/difficulty';
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_GAME_IDS,
+  DIFFICULTY_KEY_SUFFIX,
+  DIFFICULTY_LABELS,
+  DIFFICULTY_STORAGE_KEYS,
+  DIFFICULTY_TIERS,
+  difficultyStorageKey,
+} from '../../src/share/difficulty';
+
+/**
+ * Structural guard for the shared difficulty contract in `docs/framework.md`.
+ *
+ * The guard parses the level-3 subsection inside section 9 instead of
+ * snapshotting the whole file. It pins the shared tier contract, Chinese
+ * labels, default tier, the four storage keys, all four per-game parameter
+ * tables, the challenge > daily > local-preference priority, the write timing
+ * and the test coverage map. Table values are compared with the source
+ * difficulty tables so a doc edit or a source drift fails loudly. The mutation
+ * cases at the bottom run the same checker against deliberately edited copies,
+ * proving that deleting any required fact, table row or the README link fails.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const FRAMEWORK_PATH = join(ROOT, 'docs', 'framework.md');
+
+const SERVICES_HEADING = '## 9. 共享服务';
+const FRAMEWORK_HEADING =
+  '### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）';
+
+const EXPECTED_TIERS = ['easy', 'normal', 'hard'] as const;
+type Tier = (typeof EXPECTED_TIERS)[number];
+
+const EXPECTED_LABELS: Readonly<Record<Tier, string>> = {
+  easy: '简单',
+  normal: '普通',
+  hard: '困难',
+};
+
+const EXPECTED_GAMES = ['snake', 'tetris', '2048', 'breakout'] as const;
+
+const EXPECTED_STORAGE_KEYS: Readonly<Record<(typeof EXPECTED_GAMES)[number], string>> = {
+  snake: 'snake.difficulty',
+  tetris: 'tetris.difficulty',
+  '2048': '2048.difficulty',
+  breakout: 'breakout.difficulty',
+};
+
+/** Relative link back to the user-facing README that the subsection keeps. */
+const README_LINK = '[README.md](../README.md)';
+
+/** The coverage files the subsection must name. */
+const COVERAGE_FILES = [
+  'tests/unit/framework-difficulty-docs.test.ts',
+  'src/share/difficulty.test.ts',
+  'src/games/snake/difficulty.test.ts',
+  'src/games/tetris/difficulty.test.ts',
+  'src/games/2048/difficulty.test.ts',
+  'src/games/breakout/difficulty.test.ts',
+  'tests/unit/challenge-start.test.ts',
+  'tests/unit/challenge-wiring.test.ts',
+  'tests/unit/daily-start.test.ts',
+  'tests/unit/daily-wiring.test.ts',
+  'tests/unit/save-file.test.ts',
+  'src/app/app.test.ts',
+  'tests/e2e/difficulty-e2e.ts',
+  'tests/e2e/snake.spec.ts',
+  'tests/e2e/tetris.spec.ts',
+  'tests/e2e/2048.spec.ts',
+  'tests/e2e/breakout.spec.ts',
+  'tests/e2e/snake-mobile-cases.ts',
+  'tests/e2e/tetris-mobile-cases.ts',
+  'tests/e2e/2048-mobile-cases.ts',
+  'tests/e2e/breakout-mobile-cases.ts',
+  'tests/e2e/challenge-cases.ts',
+  'tests/e2e/daily-cases.ts',
+  'tests/e2e/save-transfer-cases.ts',
+] as const;
+
+/**
+ * Every individual fact whose deletion must fail the guard. The list covers
+ * the shared exports, the tier labels and keys, the read / write semantics,
+ * the four game modules, the priority rules, the write timing, the coverage
+ * map and the link back to README.
+ */
+const REQUIRED_FACTS = [
+  'src/share/difficulty.ts',
+  'DIFFICULTY_TIERS',
+  'DIFFICULTY_LABELS',
+  'DEFAULT_DIFFICULTY',
+  'DIFFICULTY_GAME_IDS',
+  'DIFFICULTY_KEY_SUFFIX',
+  'DIFFICULTY_STORAGE_KEYS',
+  'difficultyStorageKey',
+  "['easy', 'normal', 'hard']",
+  '简单',
+  '普通',
+  '困难',
+  'snake.difficulty',
+  'tetris.difficulty',
+  '2048.difficulty',
+  'breakout.difficulty',
+  'playground:v1:<gameId>.difficulty',
+  'parseDifficulty',
+  'readDifficulty',
+  'writeDifficulty',
+  '不抛异常',
+  '回退 `normal`',
+  '不写入',
+  '不改写原始存储值',
+  '只写所选游戏的键',
+  '返回实际写入的档位',
+  '静默不阻塞游戏',
+  'src/games/snake/difficulty.ts',
+  'SNAKE_DIFFICULTY_CONFIGS',
+  'snakeConfigForDifficulty',
+  'src/games/tetris/difficulty.ts',
+  'TETRIS_DIFFICULTY_CONFIGS',
+  'tetrisConfigForDifficulty',
+  'src/games/2048/difficulty.ts',
+  'DIFFICULTY_CONFIGS',
+  'difficultyConfigFor',
+  'src/games/breakout/difficulty.ts',
+  'BREAKOUT_DIFFICULTY_CONFIGS',
+  'breakoutConfigForDifficulty',
+  'applyBreakoutDifficulty',
+  'challenge 有效链接 > daily 每日一局（固定 normal）> 本地偏好',
+  '?challenge=',
+  '?daily=',
+  "{ difficulty: 'normal' }",
+  '每日开局忽略并保留本地偏好',
+  'challenge-notice',
+  '按本地偏好，缺失或非法则 `normal`',
+  '幽灵同场与本地开局正交',
+  '不替换本地 `seed` / `config`',
+  '只有玩家显式选择档位',
+  '仅进入游戏、进行中、重开、结束 / 结算、挑战或每日开局展示链接档位都不写本地偏好',
+  '显式切到当前档位也不写',
+  '结算后发出的挑战链接携带实际进行档位',
+  README_LINK,
+] as const;
+
+interface DocTable {
+  readonly header: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+interface ExpectedTable {
+  readonly label: string;
+  readonly header: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+function gameRow(tier: Tier, values: readonly (string | number)[]): string[] {
+  return [tier, ...values.map((value) => String(value))];
+}
+
+const EXPECTED_TABLES: readonly ExpectedTable[] = [
+  {
+    label: '贪食蛇',
+    header: ['档位', 'initialStepMs', 'minStepMs', 'speedUpMs'],
+    rows: EXPECTED_TIERS.map((tier) =>
+      gameRow(tier, [
+        SNAKE_DIFFICULTY_CONFIGS[tier].initialStepMs,
+        SNAKE_DIFFICULTY_CONFIGS[tier].minStepMs,
+        SNAKE_DIFFICULTY_CONFIGS[tier].speedUpMs,
+      ]),
+    ),
+  },
+  {
+    label: '俄罗斯方块',
+    header: [
+      '档位',
+      'width',
+      'height',
+      'linesPerLevel',
+      'initialGravityMs',
+      'gravityStepMs',
+      'minGravityMs',
+    ],
+    rows: EXPECTED_TIERS.map((tier) =>
+      gameRow(tier, [
+        TETRIS_DIFFICULTY_CONFIGS[tier].width,
+        TETRIS_DIFFICULTY_CONFIGS[tier].height,
+        TETRIS_DIFFICULTY_CONFIGS[tier].linesPerLevel,
+        TETRIS_DIFFICULTY_CONFIGS[tier].initialGravityMs,
+        TETRIS_DIFFICULTY_CONFIGS[tier].gravityStepMs,
+        TETRIS_DIFFICULTY_CONFIGS[tier].minGravityMs,
+      ]),
+    ),
+  },
+  {
+    label: '2048',
+    header: ['档位', 'fourChance', 'initialTiles'],
+    rows: EXPECTED_TIERS.map((tier) =>
+      gameRow(tier, [
+        GAME_2048_DIFFICULTY_CONFIGS[tier].fourChance,
+        GAME_2048_DIFFICULTY_CONFIGS[tier].initialTiles,
+      ]),
+    ),
+  },
+  {
+    label: '打砖块',
+    header: [
+      '档位',
+      'lives',
+      'paddleWidth',
+      'ballSpeed',
+      'ballSpeedGain',
+      'maxBallSpeed',
+    ],
+    rows: EXPECTED_TIERS.map((tier) =>
+      gameRow(tier, [
+        BREAKOUT_DIFFICULTY_CONFIGS[tier].lives,
+        BREAKOUT_DIFFICULTY_CONFIGS[tier].paddleWidth,
+        BREAKOUT_DIFFICULTY_CONFIGS[tier].ballSpeed,
+        BREAKOUT_DIFFICULTY_CONFIGS[tier].ballSpeedGain,
+        BREAKOUT_DIFFICULTY_CONFIGS[tier].maxBallSpeed,
+      ]),
+    ),
+  },
+];
+
+/** Heading level of one Markdown heading line, or `null` when it is not one. */
+function headingLevel(line: string): number | null {
+  const match = /^(#{1,6})\s+\S/u.exec(line.trim());
+  return match?.[1] === undefined ? null : match[1].length;
+}
+
+/** Body of one heading-delimited section, excluding the heading itself. */
+function sectionBody(text: string, heading: string): string | null {
+  const lines = text.split(/\r?\n/u);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start === -1) {
+    return null;
+  }
+  const level = headingLevel(heading);
+  if (level === null) {
+    return null;
+  }
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const candidate = headingLevel(lines[index] ?? '');
+    if (candidate !== null && candidate <= level) {
+      end = index;
+      break;
+    }
+  }
+  return lines.slice(start + 1, end).join('\n').trim();
+}
+
+/** Replace one section body while keeping the heading and the rest of the doc. */
+function replaceSectionBody(
+  text: string,
+  heading: string,
+  replace: (body: string) => string,
+): string {
+  const body = sectionBody(text, heading);
+  if (body === null) {
+    throw new Error(`找不到小节：${heading}`);
+  }
+  const lines = text.split(/\r?\n/u);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  const level = headingLevel(heading);
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const candidate = headingLevel(lines[index] ?? '');
+    if (level !== null && candidate !== null && candidate <= level) {
+      end = index;
+      break;
+    }
+  }
+  return [...lines.slice(0, start + 1), replace(body), ...lines.slice(end)].join('\n');
+}
+
+function splitTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/u, '')
+    .replace(/\|$/u, '')
+    .split('|')
+    .map((cell) => cell.trim().replaceAll('`', ''));
+}
+
+function parseTables(body: string): DocTable[] {
+  const lines = body.split(/\r?\n/u);
+  const tables: DocTable[] = [];
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    const headerLine = lines[index] ?? '';
+    const separatorLine = lines[index + 1] ?? '';
+    if (!headerLine.trim().startsWith('|')) {
+      continue;
+    }
+    if (!/^\|[\s:|-]+\|?$/u.test(separatorLine.trim()) || !separatorLine.includes('-')) {
+      continue;
+    }
+    const header = splitTableRow(headerLine);
+    const rows: string[][] = [];
+    let cursor = index + 2;
+    while (cursor < lines.length && (lines[cursor] ?? '').trim().startsWith('|')) {
+      rows.push(splitTableRow(lines[cursor] ?? ''));
+      cursor += 1;
+    }
+    tables.push({ header, rows });
+    index = cursor - 1;
+  }
+  return tables;
+}
+
+function findTable(tables: readonly DocTable[], header: readonly string[]): DocTable | undefined {
+  return tables.find(
+    (table) =>
+      table.header.length === header.length &&
+      header.every((cell, index) => table.header[index] === cell),
+  );
+}
+
+function sameRows(
+  actual: readonly (readonly string[])[],
+  expected: readonly (readonly string[])[],
+): boolean {
+  return (
+    actual.length === expected.length &&
+    expected.every((expectedRow, rowIndex) => {
+      const actualRow = actual[rowIndex];
+      return (
+        actualRow !== undefined &&
+        actualRow.length === expectedRow.length &&
+        expectedRow.every((cell, cellIndex) => actualRow[cellIndex] === cell)
+      );
+    })
+  );
+}
+
+/** Collect every problem in the shared difficulty subsection of the doc. */
+function collectProblems(framework: string): string[] {
+  const problems: string[] = [];
+
+  const headingCount = framework
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() === FRAMEWORK_HEADING).length;
+  if (headingCount !== 1) {
+    problems.push(
+      `docs/framework.md 应恰好有一个「${FRAMEWORK_HEADING}」标题，实际 ${headingCount} 个`,
+    );
+  }
+
+  const services = sectionBody(framework, SERVICES_HEADING);
+  if (services === null) {
+    problems.push('docs/framework.md 缺少第 9 节「共享服务」');
+  } else if (!services.includes(FRAMEWORK_HEADING)) {
+    problems.push('docs/framework.md「共享难度契约」小节必须位于第 9 节「共享服务」内');
+  }
+
+  const body = sectionBody(framework, FRAMEWORK_HEADING);
+  if (body === null) {
+    problems.push('docs/framework.md 缺少「共享难度契约」小节');
+    return problems;
+  }
+  if (body.length === 0) {
+    problems.push('docs/framework.md「共享难度契约」小节正文为空');
+    return problems;
+  }
+
+  for (const fact of REQUIRED_FACTS) {
+    if (!body.includes(fact)) {
+      problems.push(`docs/framework.md「共享难度契约」小节缺少必需内容：${fact}`);
+    }
+  }
+  for (const file of COVERAGE_FILES) {
+    if (!body.includes(file)) {
+      problems.push(`docs/framework.md「共享难度契约」小节缺少测试覆盖文件：${file}`);
+    }
+    if (!existsSync(join(ROOT, file))) {
+      problems.push(`测试覆盖说明引用了不存在的文件：${file}`);
+    }
+  }
+  if (!existsSync(join(ROOT, 'README.md'))) {
+    problems.push('README.md 链接目标不存在');
+  }
+
+  const tables = parseTables(body);
+
+  const tierTable = findTable(tables, ['档位', '标签', '说明']);
+  if (tierTable === undefined) {
+    problems.push('docs/framework.md「共享难度契约」小节缺少三档位表（档位 / 标签 / 说明）');
+  } else if (tierTable.rows.length !== EXPECTED_TIERS.length) {
+    problems.push(
+      `docs/framework.md「共享难度契约」档位表应有 ${EXPECTED_TIERS.length} 行，实际 ${tierTable.rows.length} 行`,
+    );
+  } else {
+    for (const [index, tier] of EXPECTED_TIERS.entries()) {
+      const row = tierTable.rows[index];
+      if (
+        row === undefined ||
+        row.length < 3 ||
+        row[0] !== tier ||
+        row[1] !== EXPECTED_LABELS[tier] ||
+        (row[2] ?? '').length === 0
+      ) {
+        problems.push(
+          `docs/framework.md「共享难度契约」档位表第 ${index + 1} 行应与 ${tier} / ${EXPECTED_LABELS[tier]} 一致`,
+        );
+      }
+    }
+  }
+
+  for (const expected of EXPECTED_TABLES) {
+    const table = findTable(tables, expected.header);
+    if (table === undefined) {
+      problems.push(`docs/framework.md「共享难度契约」缺少${expected.label}参数表`);
+      continue;
+    }
+    if (!sameRows(table.rows, expected.rows)) {
+      problems.push(
+        `docs/framework.md「共享难度契约」${expected.label}参数表与 ${expected.label} 的 difficulty.ts 不一致`,
+      );
+    }
+  }
+
+  return problems;
+}
+
+const FRAMEWORK_TEXT = readFileSync(FRAMEWORK_PATH, 'utf8');
+
+describe('framework 共享难度契约文档守卫', () => {
+  it('pins the shared tier contract, labels, default and storage keys in the source', () => {
+    expect(DIFFICULTY_TIERS).toEqual(EXPECTED_TIERS);
+    expect(DIFFICULTY_LABELS).toEqual(EXPECTED_LABELS);
+    expect(DEFAULT_DIFFICULTY).toBe('normal');
+    expect(DIFFICULTY_GAME_IDS).toEqual(EXPECTED_GAMES);
+    expect(DIFFICULTY_KEY_SUFFIX).toBe('.difficulty');
+    expect(DIFFICULTY_STORAGE_KEYS).toEqual(EXPECTED_STORAGE_KEYS);
+    for (const gameId of EXPECTED_GAMES) {
+      expect(difficultyStorageKey(gameId)).toBe(EXPECTED_STORAGE_KEYS[gameId]);
+    }
+  });
+
+  it('contains the complete shared difficulty contract subsection in section 9', () => {
+    expect(collectProblems(FRAMEWORK_TEXT)).toEqual([]);
+  });
+
+  it('fails when the shared difficulty subsection heading is removed', () => {
+    const mutated = FRAMEWORK_TEXT.replace(FRAMEWORK_HEADING, '### 共享难度契约（已移除）');
+    expect(collectProblems(mutated)).not.toEqual([]);
+  });
+
+  it('fails when any single required contract fact is deleted', () => {
+    for (const fact of REQUIRED_FACTS) {
+      const mutated = replaceSectionBody(FRAMEWORK_TEXT, FRAMEWORK_HEADING, (body) =>
+        body.split(fact).join(''),
+      );
+      expect(mutated, `删除「${fact}」后文档没有变化`).not.toBe(FRAMEWORK_TEXT);
+      const problems = collectProblems(mutated);
+      expect(
+        problems,
+        `删除必需契约事实「${fact}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('docs/framework.md「共享难度契约」小节缺少必需内容'),
+        ]),
+      );
+    }
+  });
+
+  it('fails when a required game parameter table row is deleted or changed', () => {
+    const removedSnakeRow = replaceSectionBody(
+      FRAMEWORK_TEXT,
+      FRAMEWORK_HEADING,
+      (body) => body.replace('| `easy` | 190 | 95 | 5 |', ''),
+    );
+    expect(removedSnakeRow).not.toBe(FRAMEWORK_TEXT);
+    expect(collectProblems(removedSnakeRow)).toEqual(
+      expect.arrayContaining([expect.stringContaining('贪食蛇参数表')]),
+    );
+
+    const changedBreakoutRow = replaceSectionBody(
+      FRAMEWORK_TEXT,
+      FRAMEWORK_HEADING,
+      (body) =>
+        body.replace(
+          '| `hard` | 2 | 72 | 380 | 50 | 760 |',
+          '| `hard` | 9 | 72 | 380 | 50 | 760 |',
+        ),
+    );
+    expect(changedBreakoutRow).not.toBe(FRAMEWORK_TEXT);
+    expect(collectProblems(changedBreakoutRow)).toEqual(
+      expect.arrayContaining([expect.stringContaining('打砖块参数表')]),
+    );
+  });
+
+  it('fails when any test coverage file is removed from the coverage map', () => {
+    for (const file of COVERAGE_FILES) {
+      const mutated = replaceSectionBody(FRAMEWORK_TEXT, FRAMEWORK_HEADING, (body) =>
+        body.split(file).join(''),
+      );
+      expect(mutated, `删除覆盖文件「${file}」后文档没有变化`).not.toBe(FRAMEWORK_TEXT);
+      expect(
+        collectProblems(mutated),
+        `删除覆盖文件「${file}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('缺少测试覆盖文件'),
+        ]),
+      );
+    }
+  });
+
+  it('fails when the README link is removed from the subsection', () => {
+    const mutated = replaceSectionBody(FRAMEWORK_TEXT, FRAMEWORK_HEADING, (body) =>
+      body.replace(README_LINK, 'README'),
+    );
+    expect(collectProblems(mutated)).toEqual(
+      expect.arrayContaining([expect.stringContaining('缺少必需内容')]),
+    );
+  });
+});
