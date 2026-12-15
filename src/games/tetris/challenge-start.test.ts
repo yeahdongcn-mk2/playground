@@ -111,8 +111,8 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
-function createServices(): GameServices {
-  const storage = new StorageService(new MemoryStore());
+function createServices(store = new MemoryStore()): GameServices {
+  const storage = new StorageService(store);
   return { storage, audio: new AudioService(storage), reduceMotion: true };
 }
 
@@ -120,6 +120,7 @@ interface MountedTetris {
   readonly root: HTMLElement;
   readonly handle: GameHandle;
   readonly engine: TetrisEngine;
+  readonly store: MemoryStore;
 }
 
 /** The fixed start one challenge link would carry for both mounts. */
@@ -133,13 +134,14 @@ let mounted: MountedTetris[] = [];
 async function mountTetrisGame(
   hash: string,
   start?: GameStart,
+  store = new MemoryStore(),
 ): Promise<MountedTetris> {
   window.location.hash = hash;
   const root = document.createElement('div');
   document.body.append(root);
   const handle = await tetrisGame.mount(
     root,
-    createServices(),
+    createServices(store),
     new AbortController().signal,
     start,
   );
@@ -147,7 +149,7 @@ async function mountTetrisGame(
   if (!engine) {
     throw new Error('the tetris view should construct one engine');
   }
-  const view = { root, handle, engine };
+  const view = { root, handle, engine, store };
   mounted.push(view);
   return view;
 }
@@ -240,5 +242,79 @@ describe('tetris default opening', () => {
 
     // The two draws produce different seeds, so the shuffled piece bag differs.
     expect(second.engine.state).not.toEqual(first.engine.state);
+  });
+});
+
+describe('tetris challenge difficulty', () => {
+  const DIFFICULTY_KEY = 'playground:v1:tetris.difficulty';
+
+  function pressedTiers(root: HTMLElement): string[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    )
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.dataset.difficulty ?? '');
+  }
+
+  it('uses start.config.difficulty gravity and ignores the local preference', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const view = await mountTetrisGame('#/games/tetris', START, store);
+
+    expect(pressedTiers(view.root)).toEqual(['hard']);
+    expect(view.engine.state.gravityMs).toBe(550);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('maps each valid start difficulty to its initial gravity', async () => {
+    const easy = await mountTetrisGame('#/games/tetris', {
+      ...START,
+      seed: 11,
+      config: { difficulty: 'easy' },
+    });
+    expect(easy.engine.state.gravityMs).toBe(1100);
+
+    const normal = await mountTetrisGame('#/games/tetris', {
+      ...START,
+      seed: 12,
+      config: { difficulty: 'normal' },
+    });
+    expect(normal.engine.state.gravityMs).toBe(800);
+  });
+
+  it('falls back to normal for an invalid start difficulty without writing storage', async () => {
+    const store = new MemoryStore();
+    const invalid: GameStart = {
+      ...START,
+      config: { difficulty: 'insane' as unknown as 'normal' },
+    };
+    const view = await mountTetrisGame('#/games/tetris', invalid, store);
+
+    expect(pressedTiers(view.root)).toEqual(['normal']);
+    expect(view.engine.state.gravityMs).toBe(800);
+    expect(store.getItem(DIFFICULTY_KEY)).toBeNull();
+  });
+
+  it('keeps the round tier on restart and never overwrites the local preference', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const view = await mountTetrisGame('#/games/tetris', START, store);
+
+    const normal = view.root.querySelector<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] [data-difficulty="normal"]',
+    );
+    normal?.click();
+    expect(pressedTiers(view.root)).toEqual(['normal']);
+    expect(view.engine.state.gravityMs).toBe(800);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!
+      .click();
+    expect(pressedTiers(view.root)).toEqual(['normal']);
+    expect(view.engine.state.gravityMs).toBe(800);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
   });
 });

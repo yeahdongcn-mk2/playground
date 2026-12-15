@@ -117,6 +117,75 @@ test.describe('tetris gameplay', () => {
     await expect.poll(() => readStatus(page)).toBe('running');
   });
 
+  test('difficulty selector switches tiers, restarts the run and persists across reload', async ({
+    page,
+  }) => {
+    await openTetris(page, { piece: 'O', board: boardWithBottomGap() });
+    const selector = page.getByTestId('difficulty-selector');
+    const buttons = selector.locator('button[data-difficulty]');
+    await expect(selector).toBeVisible();
+    await expect(buttons).toHaveCount(3);
+    await expect(buttons.nth(0)).toHaveText('简单');
+    await expect(buttons.nth(1)).toHaveText('普通');
+    await expect(buttons.nth(2)).toHaveText('困难');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(selector.locator('[data-difficulty="normal"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    for (let index = 0; index < 3; index += 1) {
+      const box = await buttons.nth(index).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    // Clear a line so switching tiers has a score to reset.
+    await startGame(page);
+    for (let step = 0; step < 4; step += 1) {
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('score')).toHaveText('100');
+
+    await selector.locator('[data-difficulty="hard"]').click();
+    await expect(selector.locator('[data-difficulty="hard"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('status')).toHaveText('待开始');
+    expect(
+      await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
+    ).toBe('hard');
+    expect((await readState(page)).gravityMs).toBe(550);
+    expect(lockedCellCount(await readState(page))).toBe(TETRIS_WIDTH - 2);
+
+    await page.reload();
+    await expect(page.locator('[data-testid="tetris-board"] canvas')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('堆出你的最高分');
+    await expect.poll(() => readStatus(page)).toBe('ready');
+    await expect(
+      page.getByTestId('difficulty-selector').locator('[data-difficulty="hard"]'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect((await readState(page)).gravityMs).toBe(550);
+
+    // The buttons are keyboard operable and persist the chosen tier too.
+    const easy = page
+      .getByTestId('difficulty-selector')
+      .locator('[data-difficulty="easy"]');
+    await easy.focus();
+    await page.keyboard.press('Enter');
+    await expect(easy).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByTestId('difficulty-selector').locator('[aria-pressed="true"]'),
+    ).toHaveCount(1);
+    expect((await readState(page)).gravityMs).toBe(1100);
+    expect(
+      await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
+    ).toBe('easy');
+  });
+
   test('stacks to the top, ends the run and restarts from the overlay', async ({ page }) => {
     // A deterministic first piece keeps the spawn position check below stable.
     await openTetris(page, { piece: 'T' });

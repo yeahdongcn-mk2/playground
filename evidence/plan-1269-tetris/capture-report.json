@@ -1,0 +1,256 @@
+{
+  "script": "evidence/plan-1269-tetris/capture.mjs",
+  "issue": 1269,
+  "subtask": "t1",
+  "title": "Tetris difficulty selector, local preference and challenge round config",
+  "beforeCommit": {
+    "commit": "3b556a49ab49dde302585df575a463c64077b802",
+    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
+    "fileCount": 147
+  },
+  "afterCommit": {
+    "commit": "eb5b45198c5d76388f88853afccd52973c84f10e",
+    "sha256": "e8adc5e4caa6e851901e7055aa203037d3e9a33024dbb3c4aaffa511b588c7c6",
+    "fileCount": 152
+  },
+  "scenario": {
+    "route": "#/games/tetris",
+    "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../.LL....JJ./.LLSSZZJJ./IIIISSZZOO",
+    "board": "........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../.LL....JJ./.LLSSZZJJ./IIIISSZZOO",
+    "seed": "135",
+    "piece": "T",
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, scrollY 0, stable frames"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1269-tetris/before-tetris-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "aa9a402b688867389d84878d25cf94a1e916e098113e83eefbde08a3167f428e",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 387,
+        "y": 193.140625,
+        "width": 348,
+        "height": 698
+      },
+      "canvas": {
+        "width": 348,
+        "height": 698
+      },
+      "difficulty": {
+        "hasSelector": false,
+        "role": null,
+        "buttons": []
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1269-tetris/before-tetris-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "31b3de0e1b47492686fc0a93c6e74451c20b2cc18e08073d8a40445e54a8f3cf",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 52.203125,
+        "y": 254.828125,
+        "width": 215.59375,
+        "height": 433.1875
+      },
+      "canvas": {
+        "width": 216,
+        "height": 433
+      },
+      "difficulty": {
+        "hasSelector": false,
+        "role": null,
+        "buttons": []
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1269-tetris/after-tetris-ready-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "ac34bbd434a38e962e32a0b5d51ac7bf8c277cdbcfa5bc579b07d927f03d4531",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 387,
+        "y": 193.140625,
+        "width": 348,
+        "height": 698
+      },
+      "canvas": {
+        "width": 348,
+        "height": 698
+      },
+      "difficulty": {
+        "hasSelector": true,
+        "role": "group",
+        "buttons": [
+          {
+            "difficulty": "easy",
+            "label": "简单",
+            "pressed": "false",
+            "tag": "BUTTON",
+            "type": "button",
+            "width": 80.65625,
+            "height": 44,
+            "x": 810,
+            "right": 890.65625
+          },
+          {
+            "difficulty": "normal",
+            "label": "普通",
+            "pressed": "true",
+            "tag": "BUTTON",
+            "type": "button",
+            "width": 80.671875,
+            "height": 44,
+            "x": 898.65625,
+            "right": 979.328125
+          },
+          {
+            "difficulty": "hard",
+            "label": "困难",
+            "pressed": "false",
+            "tag": "BUTTON",
+            "type": "button",
+            "width": 80.65625,
+            "height": 44,
+            "x": 987.328125,
+            "right": 1067.984375
+          }
+        ]
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1269-tetris/after-tetris-ready-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "564cf72c23a4ed58e3de98fa6860821672d5c8be6a29c3a78dd150935c1a2930",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "title": "堆出你的最高分",
+      "status": "待开始",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "score": "0",
+      "level": "1",
+      "lines": "0",
+      "overlayVisible": true,
+      "scrollY": 0,
+      "overflow": 0,
+      "canvasRect": {
+        "x": 52.203125,
+        "y": 254.828125,
+        "width": 215.59375,
+        "height": 433.1875
+      },
+      "canvas": {
+        "width": 216,
+        "height": 433
+      },
+      "difficulty": {
+        "hasSelector": true,
+        "role": "group",
+        "buttons": [
+          {
+            "difficulty": "easy",
+            "label": "简单",
+            "pressed": "false",
+            "tag": "BUTTON",
+            "type": "button",
+            "width": 80.65625,
+            "height": 44,
+            "x": 31,
+            "right": 111.65625
+          },
+          {
+            "difficulty": "normal",
+            "label": "普通",
+            "pressed": "true",
+            "tag": "BUTTON",
+            "type": "button",
+            "width": 80.671875,
+            "height": 44,
+            "x": 119.65625,
+            "right": 200.328125
+          },
+          {
+            "difficulty": "hard",
+            "label": "困难",
+            "pressed": "false",
+            "tag": "BUTTON",
+            "type": "button",
+            "width": 80.65625,
+            "height": 44,
+            "x": 208.328125,
+            "right": 288.984375
+          }
+        ]
+      }
+    }
+  ]
+}
