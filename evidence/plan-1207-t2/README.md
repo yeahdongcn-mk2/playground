@@ -11,9 +11,12 @@ DOM game was changed; the Three.js 3D reservation stays in place.
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
 | Before (main, Phaser copy) | `2bd16a4c368359e495341df91aac631a1ffec1f6` | `f3f888fabc72a359e00f49e16553f92db5da9a80fb03dffb07938f682b54df68` | 147 |
-| After (ticket branch, Canvas 2D copy) | `8f45d28046bab03dc88670dd8683d0d7c29ae563` | `75303e153bbf855504db6dbf7530f0bde7a767f82f44273bf4f4aeb4d4a8007a` | 147 |
+| After (PR #1240 branch, Canvas 2D copy) | `8f45d28046bab03dc88670dd8683d0d7c29ae563` | `75303e153bbf855504db6dbf7530f0bde7a767f82f44273bf4f4aeb4d4a8007a` | 147 |
 
-The After commit contains the production, test and documentation changes; the
+The After commit comes from PR #1240, which was squash-merged into main, so
+`8f45d280` is not an ancestor of main and is not transferred by a plain clone;
+fetch `refs/pull/1240/head` before extracting it (see Reproduce). The After
+commit contains the production, test and documentation changes; the
 captured evidence is stored separately under `evidence/plan-1207-t2/`. Both
 commits are checked against the pinned product-tree digest and
 phase-specific source markers before building. The Before tree still registers
@@ -73,11 +76,16 @@ Prepare the two pinned product trees on the host (the trees live in the
 gitignored `.plan/` directory):
 
 ```bash
+git fetch origin pull/1240/head
 mkdir -p .plan/plan-1207-t2-before .plan/plan-1207-t2-after
 git archive 2bd16a4c368359e495341df91aac631a1ffec1f6 | tar -x -C .plan/plan-1207-t2-before
 git archive 8f45d28046bab03dc88670dd8683d0d7c29ae563 | tar -x -C .plan/plan-1207-t2-after
 npm run deps:worktree
 ```
+
+The fetch step makes the squashed PR #1240 commit `8f45d280` available in a
+fresh clone of main; without it `git archive` fails with
+`fatal: not a valid object name`.
 
 The last command links this worktree's `node_modules` through the shared cache
 required by `AGENTS.md`. Then run the fixed screenshot container entry from the

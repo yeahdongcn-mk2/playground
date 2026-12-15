@@ -8,14 +8,18 @@
  *   before: main 2bd16a4c368359e495341df91aac631a1ffec1f6, where the five 2D
  *           registrations still use `engine: 'phaser'`, the lobby cards show
  *           "Phaser 4", and the shell footer / about page describe Phaser;
- *   after:  this ticket's product commit, which switches the GameEngine union,
- *           the five registrations, the lobby label, footer, about page and the
- *           four 2D eyebrows to Canvas 2D without touching the DOM games.
+ *   after:  commit 8f45d28046bab03dc88670dd8683d0d7c29ae563 from PR #1240
+ *           (squashed into main, so not an ancestor of main), which switches
+ *           the GameEngine union, the five registrations, the lobby label,
+ *           footer, about page and the four 2D eyebrows to Canvas 2D without
+ *           touching the DOM games.
  *
  * Both trees are expanded from git archive on the host into `.plan/` before
  * the fixed capture container runs, because a linked worktree's `.git` points
- * outside the container mount:
+ * outside the container mount. A fresh clone of main must fetch PR #1240's
+ * ref first so the squashed After commit object is available:
  *
+ *   git fetch origin pull/1240/head
  *   mkdir -p .plan/plan-1207-t2-before .plan/plan-1207-t2-after
  *   git archive 2bd16a4c368359e495341df91aac631a1ffec1f6 | tar -x -C .plan/plan-1207-t2-before
  *   git archive 8f45d28046bab03dc88670dd8683d0d7c29ae563 | tar -x -C .plan/plan-1207-t2-after
@@ -62,6 +66,11 @@ import {
 import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
+import {
+  CANVAS2D_GAME_IDS,
+  DOM_GAME_IDS,
+  assertCaptureState,
+} from './capture-checks.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1207-t2/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1207-t2';
@@ -71,6 +80,7 @@ const BEFORE_ROOT = '.plan/plan-1207-t2-before';
 const AFTER_ROOT = '.plan/plan-1207-t2-after';
 const BEFORE_COMMIT = '2bd16a4c368359e495341df91aac631a1ffec1f6';
 const AFTER_COMMIT = '8f45d28046bab03dc88670dd8683d0d7c29ae563';
+const AFTER_COMMIT_FETCH = 'git fetch origin pull/1240/head';
 const BEFORE_TREE_SHA256 =
   'f3f888fabc72a359e00f49e16553f92db5da9a80fb03dffb07938f682b54df68';
 const AFTER_TREE_SHA256 =
@@ -85,8 +95,6 @@ const VIEWPORTS = Object.freeze([
   { name: '1440x1000', width: 1440, height: 1000 },
   { name: '320x640', width: 320, height: 640 },
 ]);
-const CANVAS2D_GAME_IDS = ['2048', 'blank', 'breakout', 'snake', 'tetris'];
-const DOM_GAME_IDS = ['minesweeper', 'zhen-sha'];
 const ROUTES = Object.freeze([
   { name: 'hub', hash: '#/', wait: '.hub' },
   { name: 'about', hash: '#/about', wait: '[data-testid="about-page"]' },
@@ -234,6 +242,21 @@ function assertPhaseMarkers(root, phase) {
   }
 }
 
+/** Host commands that materialise one pinned product tree. */
+function prepareInstructions(phase) {
+  const root = phase === 'before' ? BEFORE_ROOT : AFTER_ROOT;
+  const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
+  const lines = [];
+  if (phase === 'after') {
+    lines.push(
+      `  ${AFTER_COMMIT_FETCH}  # fetch merged PR #1240, which carries the squashed After commit`,
+    );
+  }
+  lines.push(`  mkdir -p ${root}`);
+  lines.push(`  git archive ${commit} | tar -x -C ${root}`);
+  return lines.join('\n');
+}
+
 /** Validate one prepared tree against its pinned product commit and markers. */
 function prepareRoot(root, phase) {
   const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
@@ -241,8 +264,7 @@ function prepareRoot(root, phase) {
   check(
     existsSync(join(root, 'package.json')),
     `${phase}: missing ${displayRoot(root)}. Prepare it on the host with:\n` +
-      `  mkdir -p ${phase === 'before' ? BEFORE_ROOT : AFTER_ROOT}\n` +
-      `  git archive ${commit} | tar -x -C ${phase === 'before' ? BEFORE_ROOT : AFTER_ROOT}`,
+      prepareInstructions(phase),
   );
   const tree = computeProductTreeDigest(root);
   const actualCount = Object.keys(tree.files).length;
@@ -250,8 +272,8 @@ function prepareRoot(root, phase) {
     tree.sha256 === expectedTree && actualCount === TREE_FILE_COUNT,
     `${phase}: ${displayRoot(root)} product tree digest ${tree.sha256} ` +
       `(${actualCount} files) != expected ${expectedTree} (${TREE_FILE_COUNT} files); ` +
-      `remove the stale tree and re-extract "git archive ${commit} | tar -x -C ` +
-      `${phase === 'before' ? BEFORE_ROOT : AFTER_ROOT}".`,
+      `remove the stale tree and re-extract on the host with:\n` +
+      prepareInstructions(phase),
   );
   assertPhaseMarkers(root, phase);
   return { commit, sha256: tree.sha256, fileCount: actualCount };
@@ -413,73 +435,14 @@ async function captureScene(browser, root, port, phase, route, viewport) {
 
     const state = await readPageState(page, route);
     const where = `${phase} ${route.name} ${viewport.name}`;
-    check(errors.length === 0, `${where}: page errors ${errors.join(' | ')}`);
-    check(state.hash === route.hash, `${where}: hash is ${JSON.stringify(state.hash)}`);
-    check(
-      state.title.includes('Playground Arcade'),
-      `${where}: document title is ${JSON.stringify(state.title)}`,
-    );
-    check(
-      state.scrollWidth <= state.clientWidth + 1,
-      `${where}: horizontal scroll ${state.scrollWidth} > ${state.clientWidth}`,
-    );
-    check(state.scrollY === 0, `${where}: expected page top, scrollY=${state.scrollY}`);
-    check(
-      state.viewport.width === viewport.width && state.viewport.height === viewport.height,
-      `${where}: viewport is ${state.viewport.width}x${state.viewport.height}`,
-    );
-    check(!/Phaser/i.test(state.header), `${where}: header still mentions Phaser`);
-
-    if (route.name === 'hub') {
-      for (const id of DOM_GAME_IDS) {
-        check(
-          state.labels[id] === 'DOM / Canvas',
-          `${where}: ${id} card label is ${JSON.stringify(state.labels[id])}`,
-        );
-      }
-    }
-
-    if (phase === 'before') {
-      if (route.name === 'hub') {
-        for (const id of CANVAS2D_GAME_IDS) {
-          check(
-            state.labels[id] === 'Phaser 4',
-            `${where}: ${id} card label is ${JSON.stringify(state.labels[id])}`,
-          );
-        }
-      }
-      check(
-        state.footer.includes('Phaser 4'),
-        `${where}: footer does not carry the Phaser label: ${state.footer}`,
-      );
-      if (route.name === 'about') {
-        check(
-          state.aboutFeatures.includes('Phaser 游戏的 update 循环') &&
-            state.aboutFeatures.includes('2D 可用 Phaser'),
-          `${where}: about features do not carry the Phaser copy`,
-        );
-      }
-    } else {
-      if (route.name === 'hub') {
-        for (const id of CANVAS2D_GAME_IDS) {
-          check(
-            state.labels[id] === 'Canvas 2D',
-            `${where}: ${id} card label is ${JSON.stringify(state.labels[id])}`,
-          );
-        }
-      }
-      check(
-        state.footer.includes('Canvas 2D') && !/Phaser/i.test(state.footer),
-        `${where}: footer is not the Canvas 2D footer: ${state.footer}`,
-      );
-      if (route.name === 'about') {
-        check(
-          state.aboutPage.includes('自研 Canvas 2D 运行时') &&
-            !/Phaser/i.test(state.aboutPage),
-          `${where}: about page is not the Canvas 2D copy`,
-        );
-      }
-    }
+    assertCaptureState({
+      state,
+      phase,
+      routeName: route.name,
+      routeHash: route.hash,
+      viewport,
+      errors,
+    });
 
     const file = `${phase}-${route.name}-${viewport.name}.png`;
     await captureScreenshot(page, file, {
