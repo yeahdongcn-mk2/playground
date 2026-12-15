@@ -12,8 +12,14 @@ import type {
 } from '../../src/core/game';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { Canvas2DConfig, Canvas2DRuntime } from '../../src/engine/canvas2d';
-import type { Game2048Snapshot } from '../../src/games/2048/engine';
-import type { BreakoutEngine } from '../../src/games/breakout/engine';
+import { DIFFICULTY_CONFIGS as GAME_2048_DIFFICULTY_CONFIGS } from '../../src/games/2048/difficulty';
+import {
+  createSeededRng,
+  Game2048Engine,
+  type Game2048Snapshot,
+} from '../../src/games/2048/engine';
+import { BREAKOUT_DIFFICULTY_CONFIGS } from '../../src/games/breakout/difficulty';
+import type { BreakoutEngine, BreakoutUpdate } from '../../src/games/breakout/engine';
 import {
   CHALLENGE_QUERY_PARAM,
   parseChallengeRoute,
@@ -23,7 +29,9 @@ import {
 } from '../../src/games/challenge-start';
 import type { MinesweeperSnapshot } from '../../src/games/minesweeper/engine';
 import { games } from '../../src/games/registry';
-import type { SnakeEngine } from '../../src/games/snake/engine';
+import { SNAKE_DIFFICULTY_CONFIGS } from '../../src/games/snake/difficulty';
+import type { SnakeEngine, StepResult } from '../../src/games/snake/engine';
+import { TETRIS_DIFFICULTY_CONFIGS } from '../../src/games/tetris/difficulty';
 import type { TetrisEngine } from '../../src/games/tetris/engine';
 import { DEFAULT_DEBUG_SEED } from '../../src/games/zhen-sha/debug';
 import {
@@ -51,8 +59,12 @@ import {
  */
 const sceneHarness = vi.hoisted(() => ({
   snake: [] as SnakeEngine[],
+  snakeCallbacks: [] as Array<{ onStep?: (result: StepResult) => void }>,
   tetris: [] as TetrisEngine[],
   breakout: [] as BreakoutEngine[],
+  breakoutCallbacks: [] as Array<{
+    onStep?: (result: BreakoutUpdate) => void;
+  }>,
   game2048: null as Game2048Snapshot | null,
 }));
 
@@ -96,10 +108,14 @@ vi.mock('../../src/games/snake/scene', () => ({
 
     constructor(
       engine: SnakeEngine,
-      callbacks: { onReady?: () => void },
+      callbacks: {
+        onReady?: () => void;
+        onStep?: (result: StepResult) => void;
+      },
       _reduceMotion = false,
     ) {
       sceneHarness.snake.push(engine);
+      sceneHarness.snakeCallbacks.push(callbacks);
       this.onReady = callbacks.onReady;
       callbacks.onReady?.();
     }
@@ -223,9 +239,13 @@ vi.mock('../../src/games/breakout/scene', () => ({
 
     constructor(
       engine: BreakoutEngine,
-      callbacks: { onReady?: () => void },
+      callbacks: {
+        onReady?: () => void;
+        onStep?: (result: BreakoutUpdate) => void;
+      },
     ) {
       sceneHarness.breakout.push(engine);
+      sceneHarness.breakoutCallbacks.push(callbacks);
       this.onReady = callbacks.onReady;
       // The Canvas 2D view still expects its scene to announce the first frame.
       queueMicrotask(() => this.onReady?.());
@@ -335,7 +355,11 @@ const FIXTURES: readonly ChallengeLinkPayload[] = [
   },
   {
     gameId: '2048',
-    seed: 0x0000c0de,
+    // Seed 169's first six random values straddle all three tier thresholds
+    // (0.05 / 0.1 / 0.2), so easy spawns 2+2, normal 4+2 and hard 4+4+4. That
+    // makes the per-tier opening assert the fourChance wiring instead of
+    // passing for any threshold.
+    seed: 169,
     config: { difficulty: 'easy' },
     card: {
       gameId: '2048',
@@ -868,8 +892,8 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
-function createServices(): GameServices {
-  const storage = new StorageService(new MemoryStore());
+function createServices(store: MemoryStore = new MemoryStore()): GameServices {
+  const storage = new StorageService(store);
   return { storage, audio: new AudioService(storage), reduceMotion: true };
 }
 
@@ -1079,6 +1103,290 @@ function noopContext(): CanvasRenderingContext2D {
   }) as unknown as CanvasRenderingContext2D;
 }
 
+type SharedDifficulty = 'easy' | 'normal' | 'hard';
+type SharedDifficultyGameId = 'snake' | 'tetris' | '2048' | 'breakout';
+
+const SHARED_DIFFICULTY_GAME_IDS: readonly SharedDifficultyGameId[] = [
+  'snake',
+  'tetris',
+  '2048',
+  'breakout',
+];
+
+interface OpenedDifficultyGame {
+  readonly gameId: SharedDifficultyGameId;
+  readonly root: HTMLElement;
+  readonly handle: GameHandle;
+  readonly store: MemoryStore;
+  readonly start: ChallengeStart | null;
+}
+
+const openedDifficultyGames: OpenedDifficultyGame[] = [];
+
+function fixtureWithDifficulty(
+  gameId: SharedDifficultyGameId,
+  difficulty: SharedDifficulty,
+): ChallengeLinkPayload {
+  return { ...fixtureFor(gameId), config: { difficulty } };
+}
+
+function difficultyStorageKey(gameId: SharedDifficultyGameId): string {
+  return `playground:v1:${gameId}.difficulty`;
+}
+
+async function openDifficultyGame(
+  gameId: SharedDifficultyGameId,
+  rawHash: string,
+  store: MemoryStore = new MemoryStore(),
+): Promise<OpenedDifficultyGame> {
+  window.location.hash = rawHash;
+  const start = parseChallengeStart(rawHash, gameId);
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handle = await registryGame(gameId).mount(
+    root,
+    createServices(store),
+    new AbortController().signal,
+    start ?? undefined,
+  );
+  const opened: OpenedDifficultyGame = { gameId, root, handle, store, start };
+  openedDifficultyGames.push(opened);
+  return opened;
+}
+
+function closeDifficultyGame(opened: OpenedDifficultyGame): void {
+  const index = openedDifficultyGames.indexOf(opened);
+  if (index < 0) {
+    return;
+  }
+  openedDifficultyGames.splice(index, 1);
+  opened.handle.destroy();
+  opened.root.remove();
+}
+
+function closeAllDifficultyGames(): void {
+  for (const opened of openedDifficultyGames.splice(0)) {
+    opened.handle.destroy();
+    opened.root.remove();
+  }
+}
+
+function requiredButton(
+  root: HTMLElement,
+  selector: string,
+): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>(selector);
+  if (button === null) {
+    throw new Error(`expected the control ${selector}`);
+  }
+  return button;
+}
+
+function primaryButtonIn(root: HTMLElement): HTMLButtonElement {
+  return requiredButton(root, '[data-testid="overlay"] [data-action="primary"]');
+}
+
+function restartButtonIn(
+  gameId: SharedDifficultyGameId,
+  root: HTMLElement,
+): HTMLButtonElement {
+  return requiredButton(
+    root,
+    gameId === 'snake'
+      ? '[data-action="restart"]'
+      : '[data-testid="restart-button"]',
+  );
+}
+
+function difficultyButtonIn(
+  root: HTMLElement,
+  tier: SharedDifficulty,
+): HTMLButtonElement {
+  return requiredButton(
+    root,
+    `[data-testid="difficulty-selector"] [data-difficulty="${tier}"]`,
+  );
+}
+
+function pressedDifficultyTiers(root: HTMLElement): string[] {
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] button[data-difficulty]',
+    ),
+  )
+    .filter((button) => button.getAttribute('aria-pressed') === 'true')
+    .map((button) => button.dataset.difficulty ?? '');
+}
+
+function gameStatusAttribute(
+  gameId: SharedDifficultyGameId,
+  root: HTMLElement,
+): string | null {
+  return (
+    root.querySelector<HTMLElement>(`[data-testid="${gameId}-game"]`)
+      ?.dataset.status ?? null
+  );
+}
+
+function expectRoundInProgress(
+  gameId: SharedDifficultyGameId,
+  root: HTMLElement,
+): void {
+  expect(gameStatusAttribute(gameId, root)).toBe(
+    gameId === '2048' ? 'playing' : 'running',
+  );
+}
+
+function expectEngineMatchesTier(
+  gameId: SharedDifficultyGameId,
+  tier: SharedDifficulty,
+  seed?: number,
+): void {
+  switch (gameId) {
+    case 'snake': {
+      const config = SNAKE_DIFFICULTY_CONFIGS[tier];
+      const state = lastEngine(sceneHarness.snake, 'snake').state;
+      expect(state.width).toBe(config.width);
+      expect(state.height).toBe(config.height);
+      expect(state.snake).toHaveLength(config.initialLength);
+      expect(state.baseStepMs).toBe(config.initialStepMs);
+      expect(state.stepMs).toBe(config.initialStepMs);
+      break;
+    }
+    case 'tetris': {
+      const config = TETRIS_DIFFICULTY_CONFIGS[tier];
+      const state = lastEngine(sceneHarness.tetris, 'tetris').state;
+      expect(state.width).toBe(config.width);
+      expect(state.height).toBe(config.height);
+      expect(state.gravityMs).toBe(config.initialGravityMs);
+      break;
+    }
+    case '2048': {
+      const config = GAME_2048_DIFFICULTY_CONFIGS[tier];
+      const snapshot = sceneHarness.game2048;
+      if (snapshot === null) {
+        throw new Error('2048 should paint its opening snapshot');
+      }
+      const tileCount = snapshot.board
+        .flat()
+        .filter((value) => value !== null).length;
+      expect(tileCount).toBe(config.initialTiles);
+      if (seed !== undefined) {
+        const reference = new Game2048Engine({
+          fourChance: config.fourChance,
+          initialTiles: config.initialTiles,
+          rng: createSeededRng(seed),
+        }).state;
+        expect(snapshot).toEqual(reference);
+      }
+      break;
+    }
+    case 'breakout': {
+      const config = BREAKOUT_DIFFICULTY_CONFIGS[tier];
+      const state = lastEngine(sceneHarness.breakout, 'breakout').state;
+      expect(state.lives).toBe(config.lives);
+      expect(state.paddle.width).toBe(config.paddleWidth);
+      expect(state.ballSpeed).toBe(config.ballSpeed);
+      break;
+    }
+  }
+}
+
+const FULL_TETRIS_BOARD = Array.from(
+  { length: 20 },
+  () => 'I'.repeat(10),
+).join('/');
+const STUCK_2048_BOARD = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8';
+
+function completionHash(gameId: SharedDifficultyGameId, code: string): string {
+  const link = challengeHref(gameId, code);
+  switch (gameId) {
+    case 'tetris':
+      return `${link}&debug=1&board=${FULL_TETRIS_BOARD}`;
+    case '2048':
+      return `${link}&debug=1&board=${STUCK_2048_BOARD}`;
+    case 'breakout':
+      return `${link}&debug=1&lives=1&ball=240,700,0,600`;
+    default:
+      return link;
+  }
+}
+
+function finishOpenedRound(opened: OpenedDifficultyGame): void {
+  const { gameId, root } = opened;
+  if (gameId === 'snake') {
+    primaryButtonIn(root).click();
+    const engine = lastEngine(sceneHarness.snake, 'snake');
+    const callbacks = sceneHarness.snakeCallbacks.at(-1);
+    if (callbacks?.onStep === undefined) {
+      throw new Error('the snake scene should expose its step callback');
+    }
+    engine.turn('up');
+    for (
+      let step = 0;
+      step < 100 && engine.currentStatus === 'running';
+      step += 1
+    ) {
+      callbacks.onStep(engine.step());
+    }
+    expect(engine.currentStatus).toBe('gameover');
+    return;
+  }
+  if (gameId === 'tetris') {
+    expect(gameStatusAttribute('tetris', root)).toBe('gameover');
+    return;
+  }
+  if (gameId === '2048') {
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        code: 'ArrowLeft',
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(gameStatusAttribute('2048', root)).toBe('gameover');
+    return;
+  }
+  const engine = lastEngine(sceneHarness.breakout, 'breakout');
+  const callbacks = sceneHarness.breakoutCallbacks.at(-1);
+  if (callbacks?.onStep === undefined) {
+    throw new Error('the breakout scene should expose its step callback');
+  }
+  for (
+    let step = 0;
+    step < 2_000 && engine.currentStatus !== 'gameover';
+    step += 1
+  ) {
+    callbacks.onStep(engine.update(1000 / 120));
+  }
+  expect(engine.currentStatus).toBe('gameover');
+}
+
+function decodeChallengeSettlement(
+  root: HTMLElement,
+): Extract<ReturnType<typeof decodeChallengeLink>, { ok: true }> {
+  const actions = Array.from(
+    root.querySelectorAll<HTMLElement>('[data-testid="challenge-action"]'),
+  );
+  expect(actions).toHaveLength(1);
+  const input = actions[0]?.querySelector<HTMLInputElement>(
+    '[data-testid="challenge-link-input"]',
+  );
+  expect(input).not.toBeNull();
+  const url = new URL(input?.value ?? '');
+  const queryIndex = url.hash.indexOf('?');
+  const query = queryIndex >= 0 ? url.hash.slice(queryIndex + 1) : '';
+  const code = new URLSearchParams(query).get(CHALLENGE_QUERY_PARAM);
+  expect(code).not.toBeNull();
+  const decoded = decodeChallengeLink(code ?? '');
+  expect(decoded.ok).toBe(true);
+  if (!decoded.ok) {
+    throw new Error(decoded.message);
+  }
+  return decoded;
+}
+
 beforeEach(() => {
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
     configurable: true,
@@ -1088,19 +1396,24 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (): number => 1);
   vi.stubGlobal('cancelAnimationFrame', (): void => {});
   sceneHarness.snake.length = 0;
+  sceneHarness.snakeCallbacks.length = 0;
   sceneHarness.tetris.length = 0;
   sceneHarness.breakout.length = 0;
+  sceneHarness.breakoutCallbacks.length = 0;
   sceneHarness.game2048 = null;
   window.location.hash = '';
 });
 
 afterEach(() => {
+  closeAllDifficultyGames();
   document.body.replaceChildren();
   window.location.hash = '';
   delete (window as unknown as { __playground?: unknown }).__playground;
   sceneHarness.snake.length = 0;
+  sceneHarness.snakeCallbacks.length = 0;
   sceneHarness.tetris.length = 0;
   sceneHarness.breakout.length = 0;
+  sceneHarness.breakoutCallbacks.length = 0;
   sceneHarness.game2048 = null;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -1276,4 +1589,112 @@ describe('shared Canvas 2D scene mocks', () => {
     expect(game2048Notified).toHaveBeenCalledTimes(1);
     await Promise.resolve();
   });
+});
+
+describe('shared difficulty tiers across snake, tetris, 2048 and breakout', () => {
+  const TIERS: readonly SharedDifficulty[] = ['easy', 'normal', 'hard'];
+
+  for (const gameId of SHARED_DIFFICULTY_GAME_IDS) {
+    it(`opens ${gameId} at the link tier from a fresh context for every tier`, async () => {
+      for (const tier of TIERS) {
+        const payload = fixtureWithDifficulty(gameId, tier);
+        const hash = challengeHref(gameId, encodeChallengeLink(payload));
+        const opened = await openDifficultyGame(gameId, hash, new MemoryStore());
+        expect(opened.start).toEqual({
+          seed: payload.seed,
+          config: { difficulty: tier },
+        });
+        expect(pressedDifficultyTiers(opened.root)).toEqual([tier]);
+        expectEngineMatchesTier(gameId, tier, payload.seed);
+        expect(opened.store.getItem(difficultyStorageKey(gameId))).toBeNull();
+        closeDifficultyGame(opened);
+      }
+    });
+
+    it(`keeps an old normal v1 link opening at normal for ${gameId}`, async () => {
+      const fixture = fixtureFor(gameId);
+      const legacy = Buffer.from(
+        JSON.stringify({
+          version: CHALLENGE_LINK_VERSION,
+          gameId,
+          seed: fixture.seed,
+          config: { difficulty: 'normal' },
+          card: {
+            gameId: fixture.card.gameId,
+            gameTitle: fixture.card.gameTitle,
+            result: fixture.card.result,
+            primaryNumber: fixture.card.primaryNumber,
+            secondaryNumbers: [...fixture.card.secondaryNumbers],
+            timeLabel: fixture.card.timeLabel,
+            accent: fixture.card.accent,
+          },
+        }),
+        'utf8',
+      ).toString('base64url');
+      const hash = challengeHref(gameId, legacy);
+      const opened = await openDifficultyGame(gameId, hash, new MemoryStore());
+      expect(opened.start).toEqual({
+        seed: fixture.seed,
+        config: { difficulty: 'normal' },
+      });
+      expect(pressedDifficultyTiers(opened.root)).toEqual(['normal']);
+      expectEngineMatchesTier(gameId, 'normal', fixture.seed);
+    });
+
+    for (const tier of ['easy', 'hard'] as const) {
+      it(`keeps ${tier} in the settlement link of a finished ${gameId} round`, async () => {
+        const payload = fixtureWithDifficulty(gameId, tier);
+        const code = encodeChallengeLink(payload);
+        const hash = completionHash(gameId, code);
+        const opened = await openDifficultyGame(gameId, hash, new MemoryStore());
+        expect(opened.start).toEqual({
+          seed: payload.seed,
+          config: { difficulty: tier },
+        });
+        expect(pressedDifficultyTiers(opened.root)).toEqual([tier]);
+        finishOpenedRound(opened);
+        const decoded = decodeChallengeSettlement(opened.root);
+        expect(decoded.gameId).toBe(gameId);
+        expect(decoded.seed).toBe(payload.seed);
+        expect(decoded.config).toEqual({ difficulty: tier });
+      });
+    }
+
+    it(`keeps the challenge tier on restart and persists an explicit switch for ${gameId}`, async () => {
+      const storageKey = difficultyStorageKey(gameId);
+      const store = new MemoryStore();
+      store.setItem(storageKey, 'normal');
+      const payload = fixtureWithDifficulty(gameId, 'hard');
+      const hash = challengeHref(gameId, encodeChallengeLink(payload));
+      const opened = await openDifficultyGame(gameId, hash, store);
+
+      expect(opened.start).toEqual({
+        seed: payload.seed,
+        config: { difficulty: 'hard' },
+      });
+      expect(pressedDifficultyTiers(opened.root)).toEqual(['hard']);
+      expectEngineMatchesTier(gameId, 'hard', payload.seed);
+      expect(store.getItem(storageKey)).toBe('normal');
+
+      primaryButtonIn(opened.root).click();
+      expectRoundInProgress(gameId, opened.root);
+
+      restartButtonIn(gameId, opened.root).click();
+      expect(pressedDifficultyTiers(opened.root)).toEqual(['hard']);
+      expectEngineMatchesTier(gameId, 'hard');
+      expect(store.getItem(storageKey)).toBe('normal');
+      expectRoundInProgress(gameId, opened.root);
+
+      difficultyButtonIn(opened.root, 'easy').click();
+      expect(store.getItem(storageKey)).toBe('easy');
+      expect(pressedDifficultyTiers(opened.root)).toEqual(['easy']);
+      expectEngineMatchesTier(gameId, 'easy');
+      if (gameId === '2048') {
+        expect(gameStatusAttribute(gameId, opened.root)).toBe('playing');
+        expect(sceneHarness.game2048?.score).toBe(0);
+      } else {
+        expect(gameStatusAttribute(gameId, opened.root)).toBe('ready');
+      }
+    });
+  }
 });
