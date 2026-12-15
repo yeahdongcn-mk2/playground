@@ -301,3 +301,50 @@ describe('#1208 t3 Canvas 2D recapture evidence', () => {
     expect(T3).toContain('npm run screenshots:container -- screenshots:minesweeper:scores-clear');
   });
 });
+
+describe('#1271 t2 four-game difficulty evidence source index', () => {
+  const EVIDENCE_HEADING =
+    '## 四款游戏难度 Before/After 来源（Issue #1271 / 子任务 2）';
+  const SECTION = section(SCREENSHOTS_README, EVIDENCE_HEADING);
+  const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
+  const AFTER_COMMIT = '08b1fe70a8399ce59eafe019579361977ea0195a';
+  const BEFORE_TREE =
+    'f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07';
+  const AFTER_TREE =
+    '8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327';
+  const CAPTURE_COMMAND =
+    'npm run screenshots:container -- evidence/plan-1271/capture.mjs';
+
+  it('links evidence/plan-1271/README.md with the pinned Before/After revisions and 16 captures', () => {
+    expect(SECTION).toContain(
+      '[`evidence/plan-1271/`](../../evidence/plan-1271/README.md)',
+    );
+    expect(SECTION).toContain('16 张 PNG');
+    expect(SECTION).toContain(BEFORE_COMMIT);
+    expect(SECTION).toContain('3b556a49');
+    expect(SECTION).toContain(AFTER_COMMIT);
+    expect(SECTION).toContain('08b1fe70');
+    expect(SECTION).toContain(BEFORE_TREE);
+    expect(SECTION).toContain(AFTER_TREE);
+    expect(SECTION).toContain(CAPTURE_COMMAND);
+    expect(SECTION).toContain('1440×1000');
+    expect(SECTION).toContain('320×640');
+
+    const linkedReadme = readFileSync(
+      resolve(
+        join(ROOT, 'docs', 'screenshots'),
+        '../../evidence/plan-1271/README.md',
+      ),
+      'utf8',
+    );
+    expect(linkedReadme).toContain(BEFORE_COMMIT);
+    expect(linkedReadme).toContain(AFTER_COMMIT);
+    expect(linkedReadme).toContain(CAPTURE_COMMAND);
+  });
+
+  it('names the read-only evidence guard tests', () => {
+    expect(SECTION).toContain('tests/unit/evidence-plan-1271.test.ts');
+    expect(SECTION).toContain('tests/unit/screenshot-evidence-docs.test.ts');
+    expect(SECTION).toContain('不启动浏览器或容器');
+  });
+});

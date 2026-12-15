@@ -1,0 +1,982 @@
+{
+  "script": "evidence/plan-1271/capture.mjs",
+  "issue": 1271,
+  "subtask": "t2",
+  "title": "Four-game difficulty Before / After evidence (#1271 t2)",
+  "beforeCommit": {
+    "commit": "3b556a49ab49dde302585df575a463c64077b802",
+    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
+    "fileCount": 147
+  },
+  "afterCommit": {
+    "commit": "08b1fe70a8399ce59eafe019579361977ea0195a",
+    "sha256": "8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327",
+    "fileCount": 152
+  },
+  "scenario": {
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "minTouchTarget": 44,
+    "engine": "chromium",
+    "screenshot": "viewport, stable frames",
+    "mobileScroll": "320x640 captures scroll the game side panel so the selector is visible; Tetris desktop scrolls just enough to show its panel difficulty card",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "routes": {
+      "2048": "#/games/2048",
+      "snake": "#/games/snake",
+      "tetris": "#/games/tetris",
+      "breakout": "#/games/breakout"
+    },
+    "hashes": {
+      "2048": "#/games/2048?debug=1&seed=135",
+      "snake": "#/games/snake?debug=1&food=11,10",
+      "tetris": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "breakout": "#/games/breakout?debug=1&seed=135"
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-snake-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "24b8b617b0717693f4230f960c37378cd049306f9afe57ff44a5dbd3294f1773",
+      "bytes": 393071,
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "state": "READY",
+      "title": "吃掉果实，别撞墙",
+      "overlayTitle": "吃掉果实，别撞墙",
+      "overlayKicker": "READY",
+      "statusText": null,
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 678,
+        "height": 678,
+        "clientWidth": 678,
+        "clientHeight": 678,
+        "rect": {
+          "x": 222,
+          "y": 193.140625,
+          "width": 678,
+          "height": 678,
+          "top": 193.140625,
+          "bottom": 871.140625
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "snake",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-snake-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "e9b7257e7e79edbc9b4ea33ab44c0b171c7791531435252278ed360e28326f86",
+      "bytes": 33044,
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "state": "READY",
+      "title": "吃掉果实，别撞墙",
+      "overlayTitle": "吃掉果实，别撞墙",
+      "overlayKicker": "READY",
+      "statusText": null,
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 758,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "clientWidth": 294,
+        "clientHeight": 294,
+        "rect": {
+          "x": 13,
+          "y": -503.171875,
+          "width": 294,
+          "height": 294,
+          "top": -503.171875,
+          "bottom": -209.171875
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-tetris-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "a5e818bcf5b616cc56d8509bb85a54f04b5008b5ea724a26a67dd701b80b967a",
+      "bytes": 318659,
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "state": "READY",
+      "title": "堆出你的最高分",
+      "overlayTitle": "堆出你的最高分",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 68,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 348,
+        "height": 698,
+        "clientWidth": 348,
+        "clientHeight": 698,
+        "rect": {
+          "x": 387,
+          "y": 125.140625,
+          "width": 348,
+          "height": 698,
+          "top": 125.140625,
+          "bottom": 823.140625
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-tetris-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "61e96f7d0f424f3f451ef2f9a9b88cc3b0558dde0e29d0ecca10c0371eeb8854",
+      "bytes": 47274,
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "state": "READY",
+      "title": "堆出你的最高分",
+      "overlayTitle": "堆出你的最高分",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 1344,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 216,
+        "height": 433,
+        "clientWidth": 216,
+        "clientHeight": 433,
+        "rect": {
+          "x": 52.203125,
+          "y": -1089.171875,
+          "width": 215.59375,
+          "height": 433.1875,
+          "top": -1089.171875,
+          "bottom": -655.984375
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-2048-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "a1c0ac7724697e5cbf1c3a07d91a3c3788d05de0c9fcd191e3daec5a595a98d9",
+      "bytes": 401566,
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "state": "READY",
+      "title": "合并出 2048",
+      "overlayTitle": "合并出 2048",
+      "overlayKicker": "READY",
+      "statusText": "准备开始",
+      "lives": null,
+      "eyebrow": "2D · 益智 · Canvas 2D",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 478,
+        "height": 478,
+        "clientWidth": 478,
+        "clientHeight": 478,
+        "rect": {
+          "x": 322,
+          "y": 193.140625,
+          "width": 478,
+          "height": 478,
+          "top": 193.140625,
+          "bottom": 671.140625
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "2048",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-2048-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "cde738883ae77e6a7cc061e5505edd935a97c9786fa3253c3a68f38b632b5481",
+      "bytes": 39591,
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "state": "READY",
+      "title": "合并出 2048",
+      "overlayTitle": "合并出 2048",
+      "overlayKicker": "READY",
+      "statusText": "准备开始",
+      "lives": null,
+      "eyebrow": "2D · 益智 · Canvas 2D",
+      "scrollY": 600,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "clientWidth": 294,
+        "clientHeight": 294,
+        "rect": {
+          "x": 13,
+          "y": -345.171875,
+          "width": 294,
+          "height": 294,
+          "top": -345.171875,
+          "bottom": -51.171875
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-breakout-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "f8387b1374f0711526d3816f252f210f1f2bb42f9e1f33e400130a92dd6874a5",
+      "bytes": 393599,
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "state": "READY",
+      "title": "击碎整面砖墙",
+      "overlayTitle": "击碎整面砖墙",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": "3",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 428,
+        "height": 643,
+        "clientWidth": 428,
+        "clientHeight": 643,
+        "rect": {
+          "x": 347,
+          "y": 193.140625,
+          "width": 428,
+          "height": 643,
+          "top": 193.140625,
+          "bottom": 836.140625
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/before-breakout-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "79de86d38a209f94a24c3ddf5a7cf892e48d4bacbc8b61c11365c409200e07cc",
+      "bytes": 37278,
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "state": "READY",
+      "title": "击碎整面砖墙",
+      "overlayTitle": "击碎整面砖墙",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": "3",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 745,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRole": null,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null,
+      "canvas": {
+        "width": 292,
+        "height": 440,
+        "clientWidth": 292,
+        "clientHeight": 440,
+        "rect": {
+          "x": 13.796875,
+          "y": -490.171875,
+          "width": 292.390625,
+          "height": 439.578125,
+          "top": -490.171875,
+          "bottom": -50.59375
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-snake-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "0e4d83c5453a2636ba231a6019dfb34104c5e73f524b0ddd26e25748adf48f76",
+      "bytes": 372942,
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "state": "READY",
+      "title": "吃掉果实，别撞墙",
+      "overlayTitle": "吃掉果实，别撞墙",
+      "overlayKicker": "READY",
+      "statusText": null,
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 940,
+        "y": 684.453125,
+        "width": 258,
+        "height": 44,
+        "top": 684.453125,
+        "bottom": 728.453125
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 678,
+        "height": 678,
+        "clientWidth": 678,
+        "clientHeight": 678,
+        "rect": {
+          "x": 222,
+          "y": 193.140625,
+          "width": 678,
+          "height": 678,
+          "top": 193.140625,
+          "bottom": 871.140625
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "snake",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-snake-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "b2fa7da84878a0cacc7f362fa478720ee6a916e2a257c46a592adacb6a72d3cd",
+      "bytes": 32546,
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=11,10",
+      "state": "READY",
+      "title": "吃掉果实，别撞墙",
+      "overlayTitle": "吃掉果实，别撞墙",
+      "overlayKicker": "READY",
+      "statusText": null,
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 758,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 31,
+        "y": 486.140625,
+        "width": 258,
+        "height": 44,
+        "top": 486.140625,
+        "bottom": 530.140625
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "clientWidth": 294,
+        "clientHeight": 294,
+        "rect": {
+          "x": 13,
+          "y": -503.171875,
+          "width": 294,
+          "height": 294,
+          "top": -503.171875,
+          "bottom": -209.171875
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-tetris-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "5c95bb2b8dce15e8960dd3fbd6cccc5c5717846b98099b30ae8b666595e20847",
+      "bytes": 236109,
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "state": "READY",
+      "title": "堆出你的最高分",
+      "overlayTitle": "堆出你的最高分",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 224,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 810,
+        "y": 911,
+        "width": 258,
+        "height": 44,
+        "top": 911,
+        "bottom": 955
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 348,
+        "height": 698,
+        "clientWidth": 348,
+        "clientHeight": 698,
+        "rect": {
+          "x": 387,
+          "y": -30.859375,
+          "width": 348,
+          "height": 698,
+          "top": -30.859375,
+          "bottom": 667.140625
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-tetris-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "071c2622a4d7ab05303166aa5de4c97dfc6770c7389884fa945ead82cedd4500",
+      "bytes": 50023,
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=T&board=..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F..........%2F.LL....JJ.%2F.LLSSZZJJ.%2FIIIISSZZOO",
+      "state": "READY",
+      "title": "堆出你的最高分",
+      "overlayTitle": "堆出你的最高分",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": null,
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 1496,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 31,
+        "y": 267.875,
+        "width": 258,
+        "height": 44,
+        "top": 267.875,
+        "bottom": 311.875
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 216,
+        "height": 433,
+        "clientWidth": 216,
+        "clientHeight": 433,
+        "rect": {
+          "x": 52.203125,
+          "y": -1241.171875,
+          "width": 215.59375,
+          "height": 433.1875,
+          "top": -1241.171875,
+          "bottom": -807.984375
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-2048-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "004bdafbd0a3578dff65268e4a9fefaa7c23eb26ede5195499b669b00b380c34",
+      "bytes": 368481,
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "state": "READY",
+      "title": "合并出 2048",
+      "overlayTitle": "合并出 2048",
+      "overlayKicker": "READY",
+      "statusText": "准备开始",
+      "lives": null,
+      "eyebrow": "2D · 益智 · Canvas 2D",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 859,
+        "y": 695.625,
+        "width": 300,
+        "height": 143.5625,
+        "top": 695.625,
+        "bottom": 839.1875
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 478,
+        "height": 478,
+        "clientWidth": 478,
+        "clientHeight": 478,
+        "rect": {
+          "x": 322,
+          "y": 193.140625,
+          "width": 478,
+          "height": 478,
+          "top": 193.140625,
+          "bottom": 671.140625
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "2048",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-2048-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "747c9fb5848a66f21a7327d4410cf719a349fa76bc9cd3b00bc5417e0f7e2164",
+      "bytes": 32164,
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135",
+      "state": "READY",
+      "title": "合并出 2048",
+      "overlayTitle": "合并出 2048",
+      "overlayKicker": "READY",
+      "statusText": "准备开始",
+      "lives": null,
+      "eyebrow": "2D · 益智 · Canvas 2D",
+      "scrollY": 600,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 12,
+        "y": 495.28125,
+        "width": 296,
+        "height": 139.5625,
+        "top": 495.28125,
+        "bottom": 634.84375
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 294,
+        "height": 294,
+        "clientWidth": 294,
+        "clientHeight": 294,
+        "rect": {
+          "x": 13,
+          "y": -345.171875,
+          "width": 294,
+          "height": 294,
+          "top": -345.171875,
+          "bottom": -51.171875
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-breakout-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "d908729a143dc1721f4f71ab83e8358b4d9346bde4b51cd148a58e52aa69c56a",
+      "bytes": 357272,
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "state": "READY",
+      "title": "击碎整面砖墙",
+      "overlayTitle": "击碎整面砖墙",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": "3",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 880,
+        "y": 625.015625,
+        "width": 258,
+        "height": 44,
+        "top": 625.015625,
+        "bottom": 669.015625
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 428,
+        "height": 643,
+        "clientWidth": 428,
+        "clientHeight": 643,
+        "rect": {
+          "x": 347,
+          "y": 193.140625,
+          "width": 428,
+          "height": 643,
+          "top": 193.140625,
+          "bottom": 836.140625
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1271/after-breakout-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "eb8845476cbbe6700f1c875733a260bc52b238a780b3419f3f5aae2e1125f641",
+      "bytes": 34154,
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "state": "READY",
+      "title": "击碎整面砖墙",
+      "overlayTitle": "击碎整面砖墙",
+      "overlayKicker": "READY",
+      "statusText": "待开始",
+      "lives": "3",
+      "eyebrow": "2D · 街机 · Canvas 2D",
+      "scrollY": 745,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRole": "group",
+      "selectorRect": {
+        "x": 31,
+        "y": 427.25,
+        "width": 258,
+        "height": 44,
+        "top": 427.25,
+        "bottom": 471.25
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44,
+          "disabled": false
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44,
+          "disabled": false
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal",
+      "canvas": {
+        "width": 292,
+        "height": 440,
+        "clientWidth": 292,
+        "clientHeight": 440,
+        "rect": {
+          "x": 13.796875,
+          "y": -490.171875,
+          "width": 292.390625,
+          "height": 439.578125,
+          "top": -490.171875,
+          "bottom": -50.59375
+        }
+      }
+    }
+  ]
+}
