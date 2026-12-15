@@ -2,7 +2,18 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
-import type { ChallengeStartConfig } from '../../share/challenge-link';
+import type {
+  ChallengeDifficulty,
+  ChallengeStartConfig,
+} from '../../share/challenge-link';
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_LABELS,
+  DIFFICULTY_TIERS,
+  parseDifficulty,
+  readDifficulty,
+  writeDifficulty,
+} from '../../share/difficulty';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
@@ -16,6 +27,7 @@ import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { resolveDebugSeed } from './debug';
+import { difficultyConfigFor } from './difficulty';
 import {
   createSeededRng,
   Game2048Engine,
@@ -30,6 +42,20 @@ import './2048.css';
 const READY_TIMEOUT_MS = 12_000;
 const BEST_SCORE_KEY = '2048.best';
 const SWIPE_THRESHOLD = 24;
+
+const DIFFICULTY_SELECTOR_HTML = `
+        <div class="panel-card game-2048-difficulty" data-testid="difficulty-selector"
+          role="group" aria-labelledby="game-2048-difficulty-title">
+          <p class="panel-kicker">DIFFICULTY</p>
+          <h2 id="game-2048-difficulty-title">难度</h2>
+          <div class="game-2048-difficulty-buttons">
+            ${DIFFICULTY_TIERS.map(
+              (tier) => `<button class="button button--ghost game-2048-difficulty-button"
+              type="button" data-difficulty="${tier}" aria-pressed="false">${DIFFICULTY_LABELS[tier]}</button>`,
+            ).join('\n            ')}
+          </div>
+        </div>
+`;
 
 const VIEW_HTML = `
   <section class="game-2048" data-testid="2048-game" data-status="loading">
@@ -108,6 +134,8 @@ const VIEW_HTML = `
               data-testid="restart-button" disabled>重开</button>
           </div>
         </div>
+
+        ${DIFFICULTY_SELECTOR_HTML}
 
         <p class="game-2048-hint">
           每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。
@@ -245,17 +273,42 @@ function openingSeed(start: GameStart | undefined): number {
 }
 
 /**
- * Build the opening engine from the already-resolved seed.
+ * Build an engine from the resolved seed and the current difficulty tier.
  *
- * 2048 has no difficulty tiers, so the validated `start.config` is carried
- * through the mount call without changing rules or tuning; only the resolved
- * seed and the optional debug board affect the opening.
+ * Only the tier's `fourChance` and `initialTiles` are applied; the 4x4 board,
+ * scoring and spawn-position rules stay unchanged. The optional debug board
+ * still overrides the random starting tiles.
  */
-function createEngine(seed: number): Game2048Engine {
+function createEngine(
+  seed: number,
+  difficulty: ChallengeDifficulty,
+): Game2048Engine {
+  const config = difficultyConfigFor(difficulty);
   return new Game2048Engine({
     ...debugEngineOptions(),
+    fourChance: config.fourChance,
+    initialTiles: config.initialTiles,
     rng: createSeededRng(seed),
   });
+}
+
+/**
+ * Difficulty of the round this mount opens with.
+ *
+ * A `start` round (challenge / daily) owns its tier from `start.config` and
+ * never reads the local preference; an ordinary round reads the saved 2048
+ * preference and falls back to `normal` when it is missing or invalid.
+ */
+function initialDifficulty(
+  services: GameServices,
+  start: GameStart | undefined,
+): ChallengeDifficulty {
+  if (start !== undefined) {
+    return 'difficulty' in start.config
+      ? parseDifficulty(start.config.difficulty)
+      : DEFAULT_DIFFICULTY;
+  }
+  return readDifficulty(services.storage, '2048');
 }
 
 function maxTileOf(state: Game2048Snapshot): number {
@@ -359,7 +412,18 @@ export async function mount2048(
   const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
   const maxTileElement = query<HTMLElement>(root, '[data-testid="max-tile"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const difficultyButtons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] [data-difficulty]',
+    ),
+  );
 
+  /**
+   * Tier used by the current round. An ordinary mount reads the local
+   * preference; a `start` round takes its own tier. Switching tiers restarts
+   * this round and (only in an ordinary round) remembers the new choice.
+   */
+  let currentDifficulty = initialDifficulty(services, start);
   /**
    * Seed of the round currently on screen: the mount seed until the player
    * restarts, then the fresh seed drawn for each restarted round. The
@@ -367,13 +431,9 @@ export async function mount2048(
    * always describe the board the player is looking at.
    */
   let roundSeed = openingSeed(start);
-  const engine = createEngine(roundSeed);
-  /**
-   * Start configuration carried by this round's challenge link. 2048 has no
-   * difficulty tiers, so the codec-required default is the only meaningful
-   * value; it never changes the round's rules or tuning.
-   */
-  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  let engine = createEngine(roundSeed, currentDifficulty);
+  /** Start configuration carried by this round's challenge link. */
+  let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
   /**
@@ -395,6 +455,15 @@ export async function mount2048(
   const onMountAbort = (): void => controller.abort();
   mountSignal.addEventListener('abort', onMountAbort, { once: true });
 
+  function syncDifficultySelector(): void {
+    for (const button of difficultyButtons) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.difficulty === currentDifficulty),
+      );
+    }
+  }
+
   function sync(): void {
     const state = engine.state;
     const maxTile = maxTileOf(state);
@@ -410,6 +479,7 @@ export async function mount2048(
     setText(bestElement, String(best));
     setText(maxTileElement, String(maxTile));
     setText(statusElement, settled ? '已结束' : started ? '进行中' : '准备开始');
+    syncDifficultySelector();
     scene?.render(state);
 
     restartButton.disabled = !started;
@@ -525,12 +595,45 @@ export async function mount2048(
     // Every restart is a new round: draw a fresh uint32 seed and rebuild the
     // engine RNG from it. The settlement link then reproduces the board this
     // restart actually opened instead of continuing the previous RNG stream.
+    // The engine keeps the current difficulty tier across restarts.
     roundSeed = nextSeed();
     engine.restart(roundSeed);
+    roundConfig = { difficulty: currentDifficulty };
     started = true;
     setText(announcer, '游戏重新开始');
     services.audio.unlock();
     services.audio.play('start');
+    sync();
+  }
+
+  function selectDifficulty(raw: string | undefined): void {
+    const next = parseDifficulty(raw);
+    if (next === currentDifficulty) {
+      return;
+    }
+    // Ordinary rounds remember the preference; challenge and daily rounds keep
+    // their own tier for this round and must not overwrite the saved choice.
+    if (start === undefined) {
+      writeDifficulty(services.storage, '2048', next);
+    }
+    currentDifficulty = next;
+    roundConfig = { difficulty: currentDifficulty };
+    // Clear before rebuilding the engine so a finished run's settlement
+    // actions and first settlement time cannot leak into the new tier.
+    clearSettlementActions();
+    if (started) {
+      // A started round switches tier exactly like a restart: fresh seed,
+      // score back to zero and the new tier's starting layout.
+      roundSeed = nextSeed();
+      engine = createEngine(roundSeed, currentDifficulty);
+      setText(announcer, '难度已切换，游戏重新开始');
+      services.audio.unlock();
+      services.audio.play('start');
+    } else {
+      // Still on the ready screen: rebuild the opening board for the new tier
+      // but do not start playing just because the tier changed.
+      engine = createEngine(roundSeed, currentDifficulty);
+    }
     sync();
   }
 
@@ -559,6 +662,28 @@ export async function mount2048(
     }
     sync();
   }
+
+  const onDifficultyKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat) {
+      return;
+    }
+    const target =
+      event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('button[data-difficulty]')
+        : null;
+    if (
+      !target ||
+      !root.contains(target) ||
+      (event.key !== 'Enter' && event.key !== ' ' && event.code !== 'Space')
+    ) {
+      return;
+    }
+    // Native buttons also synthesize a click for Enter / Space. Handle it
+    // here so keyboard activation works in every environment and prevent the
+    // default action so one press selects a tier exactly once.
+    event.preventDefault();
+    selectDifficulty(target.dataset.difficulty);
+  };
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
@@ -665,6 +790,14 @@ export async function mount2048(
   root.addEventListener(
     'click',
     (event) => {
+      if (event.target instanceof Element) {
+        const difficultyTarget =
+          event.target.closest<HTMLButtonElement>('button[data-difficulty]');
+        if (difficultyTarget && root.contains(difficultyTarget)) {
+          selectDifficulty(difficultyTarget.dataset.difficulty);
+          return;
+        }
+      }
       const target =
         event.target instanceof Element
           ? event.target.closest<HTMLButtonElement>('button[data-action]')
@@ -682,6 +815,7 @@ export async function mount2048(
     { signal: listenerSignal },
   );
 
+  root.addEventListener('keydown', onDifficultyKeyDown, { signal: listenerSignal });
   window.addEventListener('keydown', onKeyDown, { signal: listenerSignal });
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
   bindSwipe(stageElement, performMove, listenerSignal);

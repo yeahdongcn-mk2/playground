@@ -170,6 +170,12 @@ interface Mounted {
 
 let mounted: Mounted | null = null;
 let createObjectURL: ReturnType<typeof vi.fn>;
+
+function closeMounted(): void {
+  mounted?.handle.destroy();
+  mounted?.root.remove();
+  mounted = null;
+}
 let clickedAnchors: HTMLAnchorElement[];
 
 const originalCreateObjectURL = URL.createObjectURL;
@@ -817,9 +823,7 @@ describe('2048 daily check-in', () => {
     expect(dailyHistory()).toHaveLength(0);
     expect(rawDailyHistory()).toBeNull();
 
-    mounted?.handle.destroy();
-    mounted?.root.remove();
-    mounted = null;
+    closeMounted();
 
     const challenge = await mount(STUCK_BOARD, new MemoryStore(), {
       seed: 135,
@@ -835,9 +839,7 @@ describe('2048 daily check-in', () => {
     await mountHash('#/games/2048?debug=1', new MemoryStore(), DAILY_START);
     const first = debugState().board;
 
-    mounted?.handle.destroy();
-    mounted?.root.remove();
-    mounted = null;
+    closeMounted();
 
     await mountHash('#/games/2048?debug=1', new MemoryStore(), DAILY_START);
     expect(debugState().board).toEqual(first);
@@ -1162,5 +1164,221 @@ describe('2048 Canvas 2D wiring', () => {
     expect(textOf(root, 'overlay-title')).toBe('合并出 2048');
     expect(viewHarness.configs[0]).toBeDefined();
     expect(viewHarness.configs[0]).not.toHaveProperty('renderer');
+  });
+});
+
+describe('2048 difficulty selector', () => {
+  const DIFFICULTY_KEY = 'playground:v1:2048.difficulty';
+
+  function difficultyButton(
+    root: HTMLElement,
+    tier: 'easy' | 'normal' | 'hard',
+  ): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  function pressedTiers(root: HTMLElement): string[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    )
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.dataset.difficulty ?? '');
+  }
+
+  function tileCount(): number {
+    return debugState().board.flat().filter((value) => value !== null).length;
+  }
+
+  it('renders the selector root with three labelled native buttons and one pressed tier', async () => {
+    const root = await mount(COLOR_BOARD);
+
+    const selector = root.querySelector<HTMLElement>(
+      '[data-testid="difficulty-selector"]',
+    );
+    expect(selector).not.toBeNull();
+    const buttons = Array.from(
+      selector?.querySelectorAll<HTMLButtonElement>('button[data-difficulty]') ?? [],
+    );
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    for (const button of buttons) {
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.type).toBe('button');
+      expect(button.disabled).toBe(false);
+      expect(button.tabIndex).toBe(0);
+    }
+    expect(pressedTiers(root)).toEqual(['normal']);
+  });
+
+  it('switches tiers with Enter and Space key presses', async () => {
+    const root = await mount(COLOR_BOARD);
+
+    const hard = difficultyButton(root, 'hard');
+    hard.focus();
+    hard.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(mounted?.store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    const easy = difficultyButton(root, 'easy');
+    easy.focus();
+    easy.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: ' ',
+        code: 'Space',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(pressedTiers(root)).toEqual(['easy']);
+    expect(mounted?.store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('persists a click and restarts a started round with score zero and the initial board', async () => {
+    const root = await mount(MERGE_BOARD);
+
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+
+    difficultyButton(root, 'hard').click();
+
+    expect(mounted?.store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(tileCount()).toBe(8);
+  });
+
+  it('switches tier on the ready screen without starting and uses the new starting tile count', async () => {
+    const root = await mountHash(`#/games/2048?debug=1&seed=${DEBUG_SEED}`);
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(tileCount()).toBe(2);
+
+    difficultyButton(root, 'hard').click();
+
+    expect(mounted?.store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(tileCount()).toBe(3);
+  });
+
+  it('restores the stored tier on a fresh mount and falls back to normal for invalid or missing values', async () => {
+    const hash = `#/games/2048?debug=1&seed=${DEBUG_SEED}`;
+    const store = new MemoryStore();
+    let root = await mountHash(hash, store);
+
+    difficultyButton(root, 'hard').click();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(tileCount()).toBe(3);
+
+    closeMounted();
+    root = await mountHash(hash, store);
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(tileCount()).toBe(3);
+
+    closeMounted();
+    const invalid = new MemoryStore();
+    invalid.setItem(DIFFICULTY_KEY, 'insane');
+    root = await mountHash(hash, invalid);
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(tileCount()).toBe(2);
+
+    closeMounted();
+    root = await mountHash(hash, new MemoryStore());
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(tileCount()).toBe(2);
+  });
+
+  it('uses start.config.difficulty over the local preference without overwriting it, and keeps the round tier on restart', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    const root = await mountHash('#/games/2048?debug=1', store, start);
+
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(tileCount()).toBe(3);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    restartButton(root).click();
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(tileCount()).toBe(3);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    difficultyButton(root, 'normal').click();
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(tileCount()).toBe(2);
+
+    restartButton(root).click();
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(tileCount()).toBe(2);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('encodes the current tier in the settlement challenge link', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const start: GameStart = {
+      seed: Number(DEBUG_SEED),
+      config: { difficulty: 'hard' },
+    };
+    const root = await mount(STUCK_BOARD, store, start);
+
+    finishStuckRun(root);
+
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('encodes a tier switched during an ordinary round in its challenge link', async () => {
+    const root = await mount(STUCK_BOARD);
+
+    difficultyButton(root, 'hard').click();
+    finishStuckRun(root);
+
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+  });
+});
+
+describe('2048 difficulty selector CSS contract', () => {
+  it('keeps the three buttons touch-friendly and narrow-screen safe', () => {
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-difficulty\s*\{[^}]*min-width:\s*0/,
+    );
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-difficulty-buttons\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)[^}]*min-width:\s*0/,
+    );
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-difficulty-button\s*\{[^}]*min-width:\s*0[^}]*min-height:\s*44px/,
+    );
   });
 });
