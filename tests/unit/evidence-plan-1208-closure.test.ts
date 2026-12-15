@@ -16,6 +16,13 @@ import {
 import type { BudgetReport } from '../../scripts/lib/budget.mjs';
 import { DOC_COUNT_PATHS, parseDocumentedCount } from '../../scripts/lib/doc-counts.mjs';
 import {
+  E2eDocCountsError,
+  PLAYWRIGHT_LIST_REPORT_PATH,
+  collectPlaywrightListSync,
+  parseDocumentedE2eCount,
+  parsePlaywrightList,
+} from '../../scripts/lib/e2e-doc-counts.mjs';
+import {
   EVIDENCE_MATRIX,
   PLAN_1208_CAPTURE_REPORT,
   PLAN_1208_EVIDENCE_DIR,
@@ -53,20 +60,6 @@ const EVIDENCE_README_PATH = join(EVIDENCE_DIR, 'README.md');
 const DOCS_SCREENSHOTS_README_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 const BASELINE_PATH = join(ROOT, 'docs', 'score-baseline.json');
 const VITE_BIN = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const PLAYWRIGHT_BIN = join(
-  ROOT,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'playwright.cmd' : 'playwright',
-);
-
-interface DocumentedE2eCount {
-  readonly line: number;
-  readonly total: number;
-  readonly chromium: number;
-  readonly mobile: number;
-  readonly mobileWebkit: number;
-}
 
 function read(path: string): string {
   return readFileSync(path, 'utf8');
@@ -91,70 +84,6 @@ function resolveLocalTarget(fromDir: string, target: string): string | null {
   const pathPart = target.split('#')[0] ?? '';
   if (pathPart === '' || /^[a-z][a-z0-9+.-]*:/i.test(pathPart)) return null;
   return resolve(fromDir, pathPart);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Read the documented `npm run test:e2e` total and per-project breakdown. */
-function parseDocumentedE2eCount(text: string, file: string): DocumentedE2eCount {
-  for (const [index, line] of text.split('\n').entries()) {
-    if (!/npm run test:e2e(?![\w:])/.test(line)) continue;
-    const totalMatch = /npm run test:e2e(?![\w:])[^\n]*?(\d+)\s+passed/.exec(line);
-    if (totalMatch?.[1] === undefined) continue;
-    const breakdown = /桌面\s*(\d+)\s*\+\s*手机\s*(\d+)\s*\+\s*WebKit\s*(\d+)/.exec(line);
-    if (breakdown === null) {
-      throw new Error(
-        `${file}:${index + 1}: npm run test:e2e 计数行缺少 "桌面 N + 手机 N + WebKit N" 分项：${line.trim()}`,
-      );
-    }
-    return {
-      line: index + 1,
-      total: Number(totalMatch[1]),
-      chromium: Number(breakdown[1]),
-      mobile: Number(breakdown[2]),
-      mobileWebkit: Number(breakdown[3]),
-    };
-  }
-  throw new Error(`${file}: 找不到 npm run test:e2e 的计数行`);
-}
-
-/** Count Playwright `--list` tests per project from the JSON reporter output. */
-function parsePlaywrightCounts(text: string): {
-  total: number;
-  byProject: Record<string, number>;
-} {
-  const report: unknown = JSON.parse(text);
-  if (!isRecord(report) || !Array.isArray(report.suites)) {
-    throw new Error('playwright test --list JSON is missing a suites array');
-  }
-  let total = 0;
-  const byProject: Record<string, number> = {};
-  const visit = (suites: unknown[]): void => {
-    for (const suite of suites) {
-      if (!isRecord(suite)) {
-        throw new Error('playwright test --list JSON contains a non-object suite');
-      }
-      if (Array.isArray(suite.specs)) {
-        for (const spec of suite.specs) {
-          if (!isRecord(spec) || !Array.isArray(spec.tests)) {
-            throw new Error('playwright test --list spec is missing tests');
-          }
-          for (const test of spec.tests) {
-            if (!isRecord(test) || typeof test.projectName !== 'string') {
-              throw new Error('playwright test --list test is missing its projectName');
-            }
-            total += 1;
-            byProject[test.projectName] = (byProject[test.projectName] ?? 0) + 1;
-          }
-        }
-      }
-      if (Array.isArray(suite.suites)) visit(suite.suites);
-    }
-  };
-  visit(report.suites);
-  return { total, byProject };
 }
 
 describe('evidence/plan-1208 closure entry and index', () => {
@@ -322,29 +251,31 @@ describe('Issue #1208 closure docs, budget and baseline', () => {
     }
   });
 
+  it('reuses the shared cached Playwright manifest instead of spawning again', () => {
+    const collection = collectPlaywrightListSync();
+
+    expect(collection.fromCache).toBe(true);
+    expect(collection.reportPath).toBe(PLAYWRIGHT_LIST_REPORT_PATH);
+    expect(collection.reportText).toContain('"suites"');
+
+    const measured = parsePlaywrightList(collection.reportText, collection.reportPath);
+    expect(measured.total).toBeGreaterThan(0);
+    expect(Object.keys(measured.byProject).sort()).toEqual([
+      'chromium',
+      'mobile',
+      'mobile-webkit',
+    ]);
+  });
+
   it('keeps the documented e2e counts in sync with playwright.config.ts and the listed suite', () => {
     const projects = (
       (playwrightConfig as unknown as { projects?: { name?: string }[] }).projects ?? []
     ).map((project) => project.name);
     expect(projects).toEqual(['chromium', 'mobile', 'mobile-webkit']);
 
-    const result = spawnSync(
-      PLAYWRIGHT_BIN,
-      ['test', '--list', '--reporter=json'],
-      {
-        cwd: ROOT,
-        encoding: 'utf8',
-        timeout: 60_000,
-        maxBuffer: 20 * 1024 * 1024,
-      },
-    );
-    expect(result.error).toBeUndefined();
-    expect(
-      result.status,
-      `playwright test --list 退出码 ${String(result.status)}：${result.stderr}`,
-    ).toBe(0);
-
-    const measured = parsePlaywrightCounts(result.stdout);
+    const collection = collectPlaywrightListSync();
+    expect(collection.reportPath).toBe(PLAYWRIGHT_LIST_REPORT_PATH);
+    const measured = parsePlaywrightList(collection.reportText, collection.reportPath);
     expect(Object.keys(measured.byProject).sort()).toEqual([...projects].sort());
     expect(
       (measured.byProject.chromium ?? 0) +
@@ -365,5 +296,17 @@ describe('Issue #1208 closure docs, budget and baseline', () => {
         measured.byProject['mobile-webkit'] ?? 0,
       );
     }
+  });
+
+  it('still fails on malformed documented counts and Playwright manifests', () => {
+    expect(() =>
+      parseDocumentedE2eCount('npm run test:e2e # 387 passed\n', 'README.md'),
+    ).toThrow(E2eDocCountsError);
+    expect(() =>
+      parseDocumentedE2eCount('运行 `npm run test:e2e` 即可。\n', 'docs/framework.md'),
+    ).toThrow(E2eDocCountsError);
+    expect(() => parsePlaywrightList('{}', 'fixture.json')).toThrow(
+      E2eDocCountsError,
+    );
   });
 });
