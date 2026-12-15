@@ -1473,6 +1473,41 @@ describe('breakout difficulty selector', () => {
     }
   });
 
+  it('keeps the debug speed override and clamps it to the active tier cap', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const easyRoot = await mount(
+      '#/games/breakout?debug=1&seed=99&speed=650',
+      store,
+    );
+
+    expect(pressedDifficulty(easyRoot)).toEqual(['easy']);
+    expect(requireEngine().state).toMatchObject({
+      lives: 5,
+      ballSpeed: 600,
+      status: 'ready',
+    });
+    expect(
+      easyRoot.querySelector('[data-testid="speed"]')?.textContent,
+    ).toBe('600');
+
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    const hardRoot = await remount(
+      '#/games/breakout?debug=1&seed=99&speed=650',
+      store,
+    );
+
+    expect(pressedDifficulty(hardRoot)).toEqual(['hard']);
+    expect(requireEngine().state).toMatchObject({
+      lives: 2,
+      ballSpeed: 650,
+      status: 'ready',
+    });
+    expect(
+      hardRoot.querySelector('[data-testid="speed"]')?.textContent,
+    ).toBe('650');
+  });
+
   it('activates the selector with the keyboard and resets to a ready round', async () => {
     const store = new MemoryStore();
     const root = await mount('#/games/breakout', store);
