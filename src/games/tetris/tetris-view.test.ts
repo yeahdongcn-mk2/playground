@@ -1261,6 +1261,7 @@ describe('tetris difficulty selector', () => {
     }
     expect(pressedTiers(view.root)).toEqual(['normal']);
     expect(currentEngine().state.gravityMs).toBe(800);
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
   });
 
   it('activates the selector with Enter and Space key presses', async () => {
@@ -1280,6 +1281,7 @@ describe('tetris difficulty selector', () => {
     expect(pressedTiers(view.root)).toEqual(['hard']);
     expect(view.store.getItem(DIFFICULTY_KEY)).toBe('hard');
     expect(currentEngine().state.gravityMs).toBe(550);
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
     // Focus returns to the game so Space/Enter shortcuts keep working.
     expect(document.activeElement).not.toBe(hard);
 
@@ -1296,6 +1298,7 @@ describe('tetris difficulty selector', () => {
     expect(pressedTiers(view.root)).toEqual(['easy']);
     expect(view.store.getItem(DIFFICULTY_KEY)).toBe('easy');
     expect(currentEngine().state.gravityMs).toBe(1100);
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
   });
 
   it('reads a stored tier on mount and falls back to normal for invalid or missing values', async () => {
@@ -1343,6 +1346,7 @@ describe('tetris difficulty selector', () => {
     expect(currentEngine().state.score).toBe(0);
     expect(currentEngine().state.status).toBe('ready');
     expect(currentEngine().state.gravityMs).toBe(550);
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
     // The debug starting board is restored verbatim: only the eight pre-filled
     // cells remain, with the played piece and cleared line gone.
     expect(
@@ -1376,9 +1380,28 @@ describe('tetris difficulty selector', () => {
     expect(textOf(view.root, 'status')).toBe('待开始');
     expect(currentEngine().state.status).toBe('ready');
     expect(currentEngine().state.gravityMs).toBe(550);
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
     expect(currentEngine().state.score).toBe(0);
     expect(currentEngine().state.board.flat().filter((cell) => cell !== null)).toHaveLength(0);
     expect(document.activeElement).not.toBe(hard);
+  });
+
+  it('keeps the running round and storage untouched when the current tier is clicked again', async () => {
+    const view = await mountView(READY_HASH);
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="overlay"] [data-action="primary"]')!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    const engineBefore = currentEngine();
+    expect(view.store.getItem(DIFFICULTY_KEY)).toBeNull();
+
+    difficultyButton(view.root, 'normal').click();
+
+    expect(currentEngine()).toBe(engineBefore);
+    expect(pressedTiers(view.root)).toEqual(['normal']);
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
+    expect(view.store.getItem(DIFFICULTY_KEY)).toBeNull();
   });
 
   it('uses start.config.difficulty over the local preference without overwriting it, and keeps the round tier on restart', async () => {
@@ -1398,6 +1421,7 @@ describe('tetris difficulty selector', () => {
     difficultyButton(view.root, 'normal').click();
     expect(pressedTiers(view.root)).toEqual(['normal']);
     expect(currentEngine().state.gravityMs).toBe(800);
+    expect(textOf(view.root, 'speed')).toBe('1.00×');
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
 
     view.root

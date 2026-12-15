@@ -8,7 +8,7 @@
 - **After**：改动 commit `eb5b45198c5d76388f88853afccd52973c84f10e`
   - 产品树摘要 `e8adc5e4caa6e851901e7055aa203037d3e9a33024dbb3c4aaffa511b588c7c6`（152 个文件）
   - 侧栏新增 `data-testid="difficulty-selector"`（「简单」「普通」「困难」），默认选中「普通」，`aria-pressed` 单选，普通档手感与基线逐项一致。
-  - 该 commit 位于 rebase 到最新 main 后的分支上（已并入打砖块难度选择器等 main 改动），在视图内重建引擎、不改引擎公共 API，并补齐选择器焦点与加载期状态；按该产品树重新校验并重采，俄罗斯方块选择器渲染结果不变。
+  - 该 commit 位于 rebase 到最新 main 后的分支上（已并入打砖块难度选择器等 main 改动），在视图内重建引擎、不改引擎公共 API，并补齐选择器焦点与加载期状态；按该产品树重新校验并重采，俄罗斯方块选择器渲染结果不变。后续提交仅追加测试、文档与证据守卫，产品树摘要保持不变。
 - **场景**：`#/games/tetris?debug=1&seed=135&piece=T&board=<固定棋盘>`，READY 遮罩状态，深色主题，`prefers-reduced-motion: reduce`，`zh-CN`，`UTC`，DPR 1，`scrollY = 0`。
 - **环境**：固定捕获容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`，Chromium，`data-testid="desktop"` 目标（`DPR 1`）。
 
@@ -43,4 +43,4 @@ git archive eb5b45198c5d76388f88853afccd52973c84f10e | tar -x -C .plan/plan-1269
 npm run screenshots:container -- evidence/plan-1269-tetris/capture.mjs
 ```
 
-脚本会校验两棵产品树的摘要 / 文件数 / 源码标记、READY 状态、HUD、无横向溢出、画布几何、PNG 尺寸与 sha256，再原子写入 `capture-report.json` 和四张 PNG；任一检查失败都会以非零退出。
+脚本会校验两棵产品树的摘要 / 文件数 / 源码标记、READY 状态、HUD、无横向溢出、画布几何与 PNG 尺寸，记录每张 PNG 的 sha256，再原子写入 `capture-report.json`（四张 PNG 由捕获运行时直接落盘，上表的 sha256 可与文件逐字节核对）；任一校验失败都会以非零退出。

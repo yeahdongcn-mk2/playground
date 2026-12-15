@@ -531,11 +531,11 @@ const afterRoot = resolve(REPO_ROOT, AFTER_ROOT);
 const beforeTree = prepareRoot(beforeRoot, 'before');
 const afterTree = prepareRoot(afterRoot, 'after');
 
-buildTree(beforeRoot, 'before (main 3b556a49)');
-buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} tetris difficulty)`);
-
 await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
 await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
+
+buildTree(beforeRoot, 'before (main 3b556a49)');
+buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)} tetris difficulty)`);
 
 mkdirSync(resolve(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
 const browser = await launchCaptureBrowser('chromium');
