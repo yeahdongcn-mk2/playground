@@ -409,6 +409,27 @@ describe('2048 Canvas 2D migration source guard', () => {
     return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   }
 
+  function readComments(file: string): string {
+    return [
+      ...readFileSync(join(DIR, file), 'utf8').matchAll(
+        /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+      ),
+    ]
+      .map((match) => match[0])
+      .join('\n');
+  }
+
+  it('keeps every 2048 non-test source comment free of Phaser wording', () => {
+    const files = readdirSync(DIR).filter(
+      (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const comments = readComments(file);
+      expect(comments, file).not.toMatch(/phaser/i);
+    }
+  });
+
   it('keeps every 2048 source free of legacy Phaser adapter references', () => {
     const files = readdirSync(DIR).filter((name) => name.endsWith('.ts'));
     expect(files.length).toBeGreaterThan(0);

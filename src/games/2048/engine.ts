@@ -1,11 +1,11 @@
 /**
  * Framework-agnostic 2048 rules.
  *
- * The engine never touches the DOM, Phaser, timers or storage. A renderer owns
- * input, animation and drawing, then calls move() and reads snapshots. Keeping
- * the rules pure makes compression, merging, scoring and game-over detection
- * fast to unit test and lets a Phaser scene and a DOM view share one state
- * machine.
+ * The engine never touches the DOM, Canvas 2D, timers or storage. A renderer
+ * owns input, animation and drawing, then calls move() and reads snapshots.
+ * Keeping the rules pure makes compression, merging, scoring and game-over
+ * detection fast to unit test and lets a Canvas 2D scene and a DOM view share
+ * one state machine.
  */
 
 /** Number of rows and columns on the fixed 4x4 board. */
