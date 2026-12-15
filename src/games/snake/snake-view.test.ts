@@ -1347,28 +1347,91 @@ describe('snake difficulty selector', () => {
     expect(remounted.scene.engine.state.stepMs).toBe(115);
   });
 
-  it('prefers start.config.difficulty without overwriting the saved preference', async () => {
-    store.setItem(DIFFICULTY_KEY, 'normal');
+  it('prefers start.config.difficulty and never writes the saved preference on enter, restart or finish', async () => {
+    store.setItem(DIFFICULTY_KEY, 'easy');
     const start: GameStart = {
       seed: 9_001,
       config: { difficulty: 'hard' },
     };
     const { root, scene } = await mount('#/games/snake?debug=1&food=0,0', start);
-    expect(store.values.get(DIFFICULTY_KEY)).toBe('normal');
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
     expect(pressedDifficulty(root)).toEqual(['hard']);
     expect(scene.engine.state.stepMs).toBe(115);
 
-    press(button(root, '[data-testid="difficulty-selector"] [data-difficulty="easy"]'));
-    expect(pressedDifficulty(root)).toEqual(['easy']);
-    expect(scene.engine.state.stepMs).toBe(190);
-    expect(store.values.get(DIFFICULTY_KEY)).toBe('normal');
-
-    // Restarting the same local round keeps the tier chosen in this round.
+    // Restarting the challenge round keeps its tier and leaves the preference
+    // untouched.
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
     press(button(root, '[data-action="restart"]'));
     expect(scene.engine.state.status).toBe('running');
+    expect(scene.engine.state.stepMs).toBe(115);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+
+    // Finishing the challenge round still does not write the preference, and
+    // the settlement link carries the round tier.
+    dieAgainstTopWall(scene);
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('writes an explicit tier switch inside a challenge round, restarts at the new tier and links it', async () => {
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    const start: GameStart = {
+      seed: 9_003,
+      config: { difficulty: 'hard' },
+    };
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0', start);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.state.status).toBe('running');
+
+    press(button(root, '[data-testid="difficulty-selector"] [data-difficulty="easy"]'));
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(scene.engine.state.status).toBe('ready');
     expect(scene.engine.state.stepMs).toBe(190);
-    expect(store.values.get(DIFFICULTY_KEY)).toBe('normal');
+    expect(scene.engine.state.score).toBe(0);
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+
+    // Restarting the challenge round keeps the explicitly chosen tier.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.state.status).toBe('running');
+    expect(scene.engine.state.stepMs).toBe(190);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('opens a daily round at its start tier without writing the saved preference and remembers an explicit switch', async () => {
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    const daily = await mount('#/games/snake?debug=1&food=0,0', dailyStart());
+    expect(pressedDifficulty(daily.root)).toEqual(['normal']);
+    expect(daily.scene.engine.state.stepMs).toBe(150);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('hard');
+
+    press(button(daily.root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(daily.scene);
+    expect(decodeSettlementAction(daily.root).config).toEqual({
+      difficulty: 'normal',
+    });
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('hard');
+
+    daily.handle.destroy();
+    daily.root.remove();
+    mounted = null;
+
+    const switched = await mount('#/games/snake?debug=1&food=0,0', dailyStart());
+    press(button(switched.root, '[data-testid="difficulty-selector"] [data-difficulty="easy"]'));
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+    expect(pressedDifficulty(switched.root)).toEqual(['easy']);
+    expect(switched.scene.engine.state.stepMs).toBe(190);
+
+    press(button(switched.root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(switched.scene);
+    expect(decodeSettlementAction(switched.root).config).toEqual({
+      difficulty: 'easy',
+    });
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
   });
 
   it('encodes the active difficulty in the round challenge link', async () => {

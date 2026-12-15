@@ -420,8 +420,9 @@ export async function mount2048(
 
   /**
    * Tier used by the current round. An ordinary mount reads the local
-   * preference; a `start` round takes its own tier. Switching tiers restarts
-   * this round and (only in an ordinary round) remembers the new choice.
+   * preference; a `start` round takes its own tier for this round without
+   * reading or writing the preference. An explicit switch always remembers
+   * the new choice and restarts the round.
    */
   let currentDifficulty = initialDifficulty(services, start);
   /**
@@ -611,11 +612,10 @@ export async function mount2048(
     if (next === currentDifficulty) {
       return;
     }
-    // Ordinary rounds remember the preference; challenge and daily rounds keep
-    // their own tier for this round and must not overwrite the saved choice.
-    if (start === undefined) {
-      writeDifficulty(services.storage, '2048', next);
-    }
+    // An explicit selector click always remembers the preference, including
+    // inside a challenge or daily round. Merely entering or finishing a `start`
+    // round never writes the saved choice.
+    writeDifficulty(services.storage, '2048', next);
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
     // Clear before rebuilding the engine so a finished run's settlement
