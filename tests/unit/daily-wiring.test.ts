@@ -9,7 +9,12 @@ import type {
 } from '../../src/core/game';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
 import type { Canvas2DConfig, Canvas2DRuntime } from '../../src/engine/canvas2d';
-import type { Game2048Snapshot } from '../../src/games/2048/engine';
+import { difficultyConfigFor } from '../../src/games/2048/difficulty';
+import {
+  createSeededRng,
+  Game2048Engine,
+  type Game2048Snapshot,
+} from '../../src/games/2048/engine';
 import type { BreakoutEngine } from '../../src/games/breakout/engine';
 import type { BreakoutSceneCallbacks } from '../../src/games/breakout/scene';
 import type { MinesweeperSnapshot } from '../../src/games/minesweeper/engine';
@@ -25,6 +30,11 @@ import {
   isDailyGameId,
   type DailyGameId,
 } from '../../src/share/daily';
+import {
+  DIFFICULTY_GAME_IDS,
+  difficultyStorageKey,
+  type DifficultyGameId,
+} from '../../src/share/difficulty';
 import {
   DAILY_RECORD_STORAGE_KEY,
   createDailyRecords,
@@ -299,6 +309,9 @@ const DAILY_HISTORY_KEY = `playground:v1:${DAILY_RECORD_STORAGE_KEY}`;
 /** Namespaced storage key the report history writes, as the browser sees it. */
 const REPORT_HISTORY_KEY = `playground:v1:${REPORT_HISTORY_STORAGE_KEY}`;
 
+/** Pinned debug seed for ordinary remounts so 2048's board is reproducible. */
+const ORDINARY_DEBUG_SEED = 3;
+
 /** Frozen instant of each settlement; the two rounds sit an hour apart. */
 const FIRST_SETTLEMENT_AT = new Date(2026, 11, 4, 8, 5, 30);
 const SECOND_SETTLEMENT_AT = new Date(2026, 11, 4, 9, 5, 30);
@@ -426,6 +439,20 @@ function textOf(root: HTMLElement, testId: string): string {
     root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.textContent?.trim() ??
     ''
   );
+}
+
+function pressedDifficulties(root: HTMLElement): string[] {
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] button[data-difficulty]',
+    ),
+  )
+    .filter((button) => button.getAttribute('aria-pressed') === 'true')
+    .map((button) => button.dataset.difficulty ?? '');
+}
+
+function difficultyPreferenceKey(gameId: DifficultyGameId): string {
+  return `playground:v1:${difficultyStorageKey(gameId)}`;
 }
 
 function pressKey(code: string): void {
@@ -605,6 +632,24 @@ async function mountGame(
   return mount;
 }
 
+/** Mount an ordinary round (no start) after a pinned debug seed. */
+async function mountOrdinaryGame(
+  harness: GameHarness,
+  services: GameServices,
+): Promise<MountedGame> {
+  window.location.hash = `#/games/${harness.gameId}?debug=1&seed=${ORDINARY_DEBUG_SEED}`;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handle = await harness.game.mount(
+    root,
+    services,
+    new AbortController().signal,
+  );
+  const mount = { root, handle };
+  liveMounts.push(mount);
+  return mount;
+}
+
 function destroyMount(mount: MountedGame): void {
   mount.handle.destroy();
   mount.root.remove();
@@ -621,6 +666,75 @@ function firstDailyRecord(entries: readonly DailyRecordEntry[]): DailyRecordEntr
 
 function reportCards(entries: readonly ReportHistoryEntry[]): readonly unknown[] {
   return entries.map((entry) => entry.card);
+}
+
+function harnessFor(gameId: DifficultyGameId): GameHarness {
+  const harness = HARNESSES.find((entry) => entry.gameId === gameId);
+  if (harness === undefined) {
+    throw new Error(`missing daily harness for ${gameId}`);
+  }
+  return harness;
+}
+
+function capturedDifficultyState(gameId: DifficultyGameId): unknown {
+  switch (gameId) {
+    case 'snake':
+      return lastSnakeScene().engine.state;
+    case 'tetris':
+      return lastTetrisScene().engine.state;
+    case 'breakout':
+      return lastBreakoutScene().engine.state;
+    case '2048': {
+      if (sceneHarness.game2048 === null) {
+        throw new Error('2048 should paint its opening snapshot');
+      }
+      return sceneHarness.game2048;
+    }
+  }
+}
+
+function expected2048Opening(
+  seed: number,
+  tier: 'easy' | 'normal' | 'hard',
+): Game2048Snapshot {
+  const config = difficultyConfigFor(tier);
+  return new Game2048Engine({
+    fourChance: config.fourChance,
+    initialTiles: config.initialTiles,
+    rng: createSeededRng(seed),
+  }).state;
+}
+
+function assertDifficultyEngine(
+  gameId: DifficultyGameId,
+  tier: 'easy' | 'normal' | 'hard',
+  snapshot: unknown,
+  seed: number,
+): void {
+  switch (gameId) {
+    case 'snake': {
+      const stepMs = { easy: 190, normal: 150, hard: 115 }[tier];
+      expect(snapshot).toMatchObject({ stepMs, baseStepMs: stepMs });
+      return;
+    }
+    case 'tetris': {
+      const gravityMs = { easy: 1100, normal: 800, hard: 550 }[tier];
+      expect(snapshot).toMatchObject({ gravityMs });
+      return;
+    }
+    case 'breakout': {
+      const expected = {
+        easy: { lives: 5, ballSpeed: 280, paddle: { width: 128 } },
+        normal: { lives: 3, ballSpeed: 320, paddle: { width: 96 } },
+        hard: { lives: 2, ballSpeed: 380, paddle: { width: 72 } },
+      }[tier];
+      expect(snapshot).toMatchObject(expected);
+      return;
+    }
+    case '2048':
+      expect(snapshot).toEqual(expected2048Opening(seed, tier));
+      return;
+  }
 }
 
 const ORIGINAL_GET_CONTEXT = Object.getOwnPropertyDescriptor(
@@ -775,6 +889,59 @@ describe('daily settlement wiring across the six games', () => {
 
       destroyMount(second);
     });
+  }
+});
+
+describe('daily settlement keeps local difficulty preferences', () => {
+  for (const gameId of DIFFICULTY_GAME_IDS) {
+    for (const tier of ['easy', 'hard'] as const) {
+      it(`keeps ${gameId}'s stored ${tier} preference after a daily settlement and ordinary remount`, async () => {
+        const harness = harnessFor(gameId);
+        const fixture = fixtureFor(gameId);
+        const dailyDate = fixture.date;
+        const plan = dailyPlanFor(dailyDate, gameId);
+        if (!plan.ok) {
+          throw new Error(`expected a valid daily plan for ${dailyDate}`);
+        }
+        const start: GameStart = {
+          seed: plan.seed,
+          config: plan.config,
+          daily: plan.date,
+        };
+        const store = new MemoryStore();
+        const key = difficultyPreferenceKey(gameId);
+        store.setItem(key, tier);
+        const seededWrites = store.writesFor(key);
+        const services = createServices(store);
+
+        vi.setSystemTime(FIRST_SETTLEMENT_AT);
+        const daily = await mountGame(harness, services, start);
+        // The daily round opens at normal even though the preference says otherwise.
+        expect(pressedDifficulties(daily.root)).toEqual(['normal']);
+        harness.settle(daily.root);
+        expect(store.getItem(key)).toBe(tier);
+        expect(store.writesFor(key), `${gameId} daily settlement`).toBe(
+          seededWrites,
+        );
+        destroyMount(daily);
+
+        // After the daily settlement, the ordinary entry (no start) still
+        // reads the original local preference and rebuilds that tier's engine.
+        const ordinary = await mountOrdinaryGame(harness, services);
+        expect(pressedDifficulties(ordinary.root)).toEqual([tier]);
+        assertDifficultyEngine(
+          gameId,
+          tier,
+          capturedDifficultyState(gameId),
+          ORDINARY_DEBUG_SEED,
+        );
+        expect(store.getItem(key)).toBe(tier);
+        expect(store.writesFor(key), `${gameId} ordinary entry`).toBe(
+          seededWrites,
+        );
+        destroyMount(ordinary);
+      });
+    }
   }
 });
 
