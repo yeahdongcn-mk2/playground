@@ -81,16 +81,12 @@ const SHARED_FACTS: readonly {
     fragments: ['按钮触控高度 44px'],
   },
   {
-    label: '本地偏好按游戏键记忆',
-    fragments: ['本地偏好按游戏键'],
-  },
-  {
     label: '只有显式切档才写入本地偏好',
-    fragments: ['只有显式切档才写入'],
+    fragments: ['只有显式切档才写入本地偏好'],
   },
   {
     label: '进入、重开或结束一局都不会改写本地偏好',
-    fragments: ['进入、重开或结束一局都不会改写'],
+    fragments: ['进入、重开或结束一局都不会改写本地偏好'],
   },
   {
     label: '缺失或非法值回退普通',
@@ -105,12 +101,10 @@ const SHARED_FACTS: readonly {
     fragments: ['打开后按链接档位开局与重开且不覆盖本地偏好'],
   },
   {
-    label: '每日一局固定以普通（normal）开局',
-    fragments: ['每日一局固定以普通（`normal`）开局'],
-  },
-  {
-    label: '每日一局不读取也不改写本地偏好',
-    fragments: ['不读取也不改写本地偏好'],
+    label: '每日一局固定以普通（normal）开局且不读取也不改写本地偏好',
+    fragments: [
+      '每日一局固定以普通（`normal`）开局，不读取也不改写本地偏好',
+    ],
   },
   {
     label: '挑战与每日对局中显式切档仍按共享规则写入本地偏好',
@@ -121,14 +115,35 @@ const SHARED_FACTS: readonly {
     fragments: ['上方规则表数值为普通（`normal`）档默认值'],
   },
   {
-    label: '引用共享难度契约小节',
-    fragments: ['共享难度契约'],
+    label: '三档差异链接到共享难度契约小节',
+    fragments: [
+      '三档差异见 [docs/framework.md](docs/framework.md) 的「共享难度契约」小节',
+    ],
   },
 ];
 
-/** Every literal fragment whose deletion must fail the guard. */
-function sharedFactFragments(): string[] {
-  return SHARED_FACTS.flatMap((fact) => [...fact.fragments]);
+/** Required local-preference clause, whose storage key is per game. */
+function localPreferenceFragment(game: GameDoc): string {
+  return `本地偏好按游戏键 \`${game.storageKey}\` 记忆`;
+}
+
+/** Every required fact for one game, including its own preference key clause. */
+function requiredFacts(game: GameDoc): readonly {
+  readonly label: string;
+  readonly fragments: readonly string[];
+}[] {
+  return [
+    {
+      label: '本地偏好按游戏键记忆',
+      fragments: [localPreferenceFragment(game)],
+    },
+    ...SHARED_FACTS,
+  ];
+}
+
+/** Every literal clause whose deletion must fail the guard for one game. */
+function gameFactFragments(game: GameDoc): string[] {
+  return requiredFacts(game).flatMap((fact) => [...fact.fragments]);
 }
 
 /** Heading level of one Markdown heading line, or `null` when not a heading. */
@@ -267,7 +282,7 @@ function collectProblems(readme: string): string[] {
       continue;
     }
 
-    for (const fact of SHARED_FACTS) {
+    for (const fact of requiredFacts(game)) {
       for (const fragment of fact.fragments) {
         if (!section.includes(fragment)) {
           problems.push(
@@ -299,7 +314,7 @@ function collectProblems(readme: string): string[] {
   }
 
   // docs/framework.md 的「共享难度契约」小节由同批 PR #1299 添加；
-  // 在该 PR 合并前这里只校验链接目标文件存在，待合并后再补小节标题断言。
+  // 在该 PR 合并前这里只校验链接文字与目标文件存在，待合并后再补小节标题断言。
   if (!existsSync(join(ROOT, 'docs', 'framework.md'))) {
     problems.push('共享难度契约链接目标不存在：docs/framework.md');
   }
@@ -355,9 +370,9 @@ describe('README 四款游戏难度文档守卫', () => {
     }
   });
 
-  it('逐项删除每款游戏的必需事实子句后守卫都会失败', () => {
+  it('逐项删除每款游戏的必需事实片段后守卫都会失败', () => {
     for (const game of GAMES) {
-      for (const fragment of sharedFactFragments()) {
+      for (const fragment of gameFactFragments(game)) {
         const mutated = replaceSectionBody(
           README_TEXT,
           game.heading,
@@ -388,43 +403,23 @@ describe('README 四款游戏难度文档守卫', () => {
         apply: (body) => body.split('（三档均可）').join(''),
       },
       {
-        label: '删掉挑战链接按链接档位开局与重开且不覆盖本地偏好',
-        apply: (body) =>
-          body
-            .split('打开后按链接档位开局与重开且不覆盖本地偏好；')
-            .join(''),
-      },
-      {
-        label: '删掉挑战 / 每日对局显式切档仍写入本地偏好',
-        apply: (body) =>
-          body
-            .split('；玩家在这两类对局中显式切档仍按共享规则写入本地偏好')
-            .join(''),
-      },
-      {
-        label: '删掉进入、重开或结束一局都不会改写',
-        apply: (body) =>
-          body.split('进入、重开或结束一局都不会改写；').join(''),
-      },
-      {
-        label: '删掉选中态用 aria-pressed 标记',
-        apply: (body) => body.split('选中态用 `aria-pressed` 标记，').join(''),
-      },
-      {
-        label: '删掉缺失或非法值回退普通',
-        apply: (body) => body.split('缺失或非法值回退普通。').join(''),
-      },
-      {
-        label: '把不读取也不改写本地偏好弱化为不改写本地偏好',
+        label: '把「不读取也不改写本地偏好」弱化为「不改写本地偏好」',
         apply: (body) =>
           body.split('不读取也不改写本地偏好').join('不改写本地偏好'),
       },
       {
-        label: '删掉规则表数值为普通档默认值',
+        label: '把「只有显式切档才写入本地偏好」弱化为写入缓存',
         apply: (body) =>
           body
-            .split('上方规则表数值为普通（`normal`）档默认值，')
-            .join(''),
+            .split('只有显式切档才写入本地偏好')
+            .join('只有显式切档才写入缓存'),
+      },
+      {
+        label: '把「进入、重开或结束一局都不会改写本地偏好」弱化为不会改写棋盘',
+        apply: (body) =>
+          body
+            .split('进入、重开或结束一局都不会改写本地偏好')
+            .join('进入、重开或结束一局都不会改写棋盘'),
       },
     ];
 
