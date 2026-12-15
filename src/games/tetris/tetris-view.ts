@@ -300,7 +300,17 @@ export async function mountTetris(
   // live, so both always describe the round the player is looking at. Debug
   // board/piece options still apply.
   let roundSeed = openingSeed(start);
-  const engine = createEngine(roundSeed, currentDifficulty);
+  // Switching difficulty rebuilds the engine from the new tier's config.
+  // The scene keeps a reference to this stable facade, so every renderer read
+  // and action follows the replacement engine instead of a stale instance.
+  let currentEngine = createEngine(roundSeed, currentDifficulty);
+  const engine = new Proxy(currentEngine, {
+    get(_target, property) {
+      const target = currentEngine;
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
   /** Start configuration carried by this round's challenge link. */
   let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
   /** Friend's card from the link that opened this round, if any. */
@@ -563,7 +573,7 @@ export async function mountTetris(
     roundConfig = { difficulty: currentDifficulty };
     clearSettlementActions();
     roundSeed = nextSeed();
-    engine.setConfig(tetrisConfigForDifficulty(next), roundSeed);
+    currentEngine = createEngine(roundSeed, currentDifficulty);
     scene?.resetRunState();
     syncDifficultySelector();
     sync();
