@@ -1280,6 +1280,8 @@ describe('tetris difficulty selector', () => {
     expect(pressedTiers(view.root)).toEqual(['hard']);
     expect(view.store.getItem(DIFFICULTY_KEY)).toBe('hard');
     expect(currentEngine().state.gravityMs).toBe(550);
+    // Focus returns to the game so Space/Enter shortcuts keep working.
+    expect(document.activeElement).not.toBe(hard);
 
     const easy = difficultyButton(view.root, 'easy');
     easy.focus();
@@ -1347,10 +1349,36 @@ describe('tetris difficulty selector', () => {
       currentEngine().state.board.flat().filter((cell) => cell !== null),
     ).toHaveLength(WIDTH - 2);
 
+    // Scene-driven actions after the switch must reach the replacement engine.
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(currentEngine().state.status).toBe('running');
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(
+      currentEngine().state.board.flat().filter((cell) => cell !== null).length,
+    ).toBeGreaterThan(WIDTH - 2);
+
     closeMounted();
     const remounted = await mountView(READY_HASH, view.store);
     expect(pressedTiers(remounted.root)).toEqual(['hard']);
     expect(currentEngine().state.gravityMs).toBe(550);
+  });
+
+  it('switches tier from the ready screen without starting the run', async () => {
+    const view = await mountView(READY_HASH);
+    expect(pressedTiers(view.root)).toEqual(['normal']);
+
+    const hard = difficultyButton(view.root, 'hard');
+    hard.focus();
+    hard.click();
+
+    expect(view.store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(pressedTiers(view.root)).toEqual(['hard']);
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(currentEngine().state.status).toBe('ready');
+    expect(currentEngine().state.gravityMs).toBe(550);
+    expect(currentEngine().state.score).toBe(0);
+    expect(currentEngine().state.board.flat().filter((cell) => cell !== null)).toHaveLength(0);
+    expect(document.activeElement).not.toBe(hard);
   });
 
   it('uses start.config.difficulty over the local preference without overwriting it, and keeps the round tier on restart', async () => {

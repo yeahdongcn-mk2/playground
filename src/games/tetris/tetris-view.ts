@@ -71,7 +71,7 @@ const DIFFICULTY_SELECTOR_HTML = `
             role="group" aria-label="难度">
             ${DIFFICULTY_TIERS.map(
               (tier) => `<button class="button button--ghost tetris-difficulty-button" type="button"
-              data-difficulty="${tier}" aria-pressed="false">${DIFFICULTY_LABELS[tier]}</button>`,
+              data-difficulty="${tier}" aria-pressed="false" disabled>${DIFFICULTY_LABELS[tier]}</button>`,
             ).join('\n            ')}
           </div>
         </div>
@@ -341,6 +341,7 @@ export async function mountTetris(
   mountSignal.addEventListener('abort', () => controller.abort(), { once: true });
 
   renderNext(engine.state.next);
+  syncDifficultySelector();
 
   function renderNext(type: TetrominoType): void {
     if (renderedNext === type) {
@@ -572,6 +573,9 @@ export async function mountTetris(
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
     clearSettlementActions();
+    // Return keyboard focus to the game so Space/Enter start shortcuts keep
+    // working after a selector click or key press.
+    blurActiveElement();
     roundSeed = nextSeed();
     currentEngine = createEngine(roundSeed, currentDifficulty);
     scene?.resetRunState();
@@ -849,6 +853,12 @@ export async function mountTetris(
       gameId: 'tetris',
       getState: () => engine.state,
     };
+  }
+
+  // The selector starts disabled in the initial markup; the scene and the
+  // delegated listeners above are ready now, so it can become interactive.
+  for (const button of difficultyButtons) {
+    button.disabled = false;
   }
 
   sync();
