@@ -4,6 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  CANVAS2D_GAME_IDS as MODULE_CANVAS2D_GAME_IDS,
+  DOM_GAME_IDS as MODULE_DOM_GAME_IDS,
+  assertCaptureState,
+} from '../../evidence/plan-1207-t2/capture-checks.mjs';
 
 /**
  * Structure and provenance guard for the #1207 t2 Before / After evidence
@@ -36,6 +41,7 @@ const BEFORE_COMMIT = '2bd16a4c368359e495341df91aac631a1ffec1f6';
 const BEFORE_SHORT = '2bd16a4c';
 const AFTER_COMMIT = '8f45d28046bab03dc88670dd8683d0d7c29ae563';
 const AFTER_SHORT = '8f45d280';
+const AFTER_COMMIT_FETCH = 'git fetch origin pull/1240/head';
 const BEFORE_TREE_SHA256 =
   'f3f888fabc72a359e00f49e16553f92db5da9a80fb03dffb07938f682b54df68';
 const AFTER_TREE_SHA256 =
@@ -159,6 +165,8 @@ const EVIDENCE_FILES = [
   ...SHOTS.map((shot) => shot.file),
   'README.md',
   'capture-report.json',
+  'capture-checks.d.mts',
+  'capture-checks.mjs',
   'capture.mjs',
 ].sort();
 
@@ -308,8 +316,84 @@ function reproSection(readme: string): string {
   return readme.slice(start, end === -1 ? undefined : end);
 }
 
+function labelsFor(phase: Phase): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const id of SVG_GAME_IDS) {
+    labels[id] = phase === 'before' ? 'Phaser 4' : 'Canvas 2D';
+  }
+  for (const id of DOM_GAME_IDS) {
+    labels[id] = 'DOM / Canvas';
+  }
+  return labels;
+}
+
+function emptyLabels(): Record<string, string> {
+  return Object.fromEntries(GAME_IDS.map((id) => [id, '']));
+}
+
+function hubState(phase: Phase) {
+  return {
+    hash: '#/',
+    title: HUB_TITLE,
+    viewport: { width: 1440, height: 1000 },
+    scrollY: 0,
+    scrollWidth: 1440,
+    clientWidth: 1440,
+    header: SHARED_HEADER,
+    footer: phase === 'before' ? BEFORE_FOOTER : AFTER_FOOTER,
+    labels: labelsFor(phase),
+    aboutFeatures: null,
+    aboutPage: null,
+  };
+}
+
+function aboutState(phase: Phase) {
+  return {
+    hash: '#/about',
+    title: ABOUT_TITLE,
+    viewport: { width: 1440, height: 1000 },
+    scrollY: 0,
+    scrollWidth: 1440,
+    clientWidth: 1440,
+    header: SHARED_HEADER,
+    footer: phase === 'before' ? BEFORE_FOOTER : AFTER_FOOTER,
+    labels: emptyLabels(),
+    aboutFeatures:
+      phase === 'before'
+        ? 'Phaser 游戏的 update 循环 2D 可用 Phaser 3D 预留给 Three.js'
+        : '自研 Canvas 2D 运行时 2D 使用自研 Canvas 2D 运行时或原生 DOM 3D 预留给 Three.js',
+    aboutPage:
+      phase === 'before'
+        ? 'Phaser 游戏的 update 循环 2D 可用 Phaser'
+        : '自研 Canvas 2D 运行时 2D 使用自研 Canvas 2D 运行时或原生 DOM',
+  };
+}
+
+const CHECK_VIEWPORT = { name: '1440x1000', width: 1440, height: 1000 };
+
+function validateState(
+  state: ReturnType<typeof hubState> | ReturnType<typeof aboutState>,
+  options: {
+    phase?: Phase;
+    routeName?: 'hub' | 'about';
+    routeHash?: string;
+    viewport?: { name: string; width: number; height: number };
+    errors?: string[];
+  } = {},
+): void {
+  const routeName = options.routeName ?? 'hub';
+  assertCaptureState({
+    state,
+    phase: options.phase ?? 'after',
+    routeName,
+    routeHash: options.routeHash ?? (routeName === 'hub' ? '#/' : '#/about'),
+    viewport: options.viewport ?? CHECK_VIEWPORT,
+    ...(options.errors === undefined ? {} : { errors: options.errors }),
+  });
+}
+
 describe('evidence/plan-1207-t2 file set', () => {
-  it('keeps exactly the eight PNGs, README, report and capture script', () => {
+  it('keeps exactly the eight PNGs, README, report, capture script, check module and declarations', () => {
     expect(readdirSync(EVIDENCE_DIR).sort()).toEqual(EVIDENCE_FILES);
   });
 
@@ -361,6 +445,11 @@ describe('evidence/plan-1207-t2 provenance', () => {
     expect(report.beforeCommit.commit).not.toBe(report.afterCommit.commit);
   });
 
+  it('pins the exported Canvas 2D and DOM game ids', () => {
+    expect(MODULE_CANVAS2D_GAME_IDS).toEqual(SVG_GAME_IDS);
+    expect(MODULE_DOM_GAME_IDS).toEqual(DOM_GAME_IDS);
+  });
+
   it('records the shared scenario and the fixed capture container', () => {
     const report = readReport();
 
@@ -394,6 +483,10 @@ describe('evidence/plan-1207-t2 provenance', () => {
       `const SCRIPT_NAME = '${SCRIPT_NAME}';`,
       `const BEFORE_COMMIT = '${BEFORE_COMMIT}';`,
       `const AFTER_COMMIT = '${AFTER_COMMIT}';`,
+      `const AFTER_COMMIT_FETCH = '${AFTER_COMMIT_FETCH}';`,
+      "from './capture-checks.mjs'",
+      'assertCaptureState({',
+      'prepareInstructions(phase)',
       BEFORE_TREE_SHA256,
       AFTER_TREE_SHA256,
       `const TREE_FILE_COUNT = ${TREE_FILE_COUNT};`,
@@ -416,6 +509,28 @@ describe('evidence/plan-1207-t2 provenance', () => {
       );
     }
     expect(script).not.toMatch(/git\s+rev-parse\s+HEAD/);
+  });
+
+  it('wires the extracted fail-closed state check and fetch hint into the capture flow', () => {
+    const script = readFileSync(SCRIPT_PATH, 'utf8');
+    const topLevelFunction = (marker: string): string => {
+      const start = script.indexOf(marker);
+      expect(start, `capture.mjs 缺少 ${marker}`).toBeGreaterThanOrEqual(0);
+      const end = script.indexOf('\n}', start);
+      expect(end, `${marker} 缺少顶层结束括号`).toBeGreaterThan(start);
+      return script.slice(start, end + 2);
+    };
+
+    const instructionsBody = topLevelFunction('function prepareInstructions(phase)');
+    expect(instructionsBody).toContain('${AFTER_COMMIT_FETCH}');
+
+    const prepareBody = topLevelFunction('function prepareRoot(');
+    expect(prepareBody.match(/prepareInstructions\(phase\)/g)).toHaveLength(2);
+
+    const sceneBody = topLevelFunction('async function captureScene(');
+    expect(sceneBody).toContain('assertCaptureState({');
+    expect(sceneBody).toContain('routeName: route.name,');
+    expect(sceneBody).toContain('routeHash: route.hash,');
   });
 
   it('declares the desktop target and preview port through the container entry', () => {
@@ -505,6 +620,147 @@ describe('evidence/plan-1207-t2 capture report results', () => {
   });
 });
 
+describe('evidence/plan-1207-t2 capture fail-closed checks', () => {
+  it('accepts matching Before and After hub/about states', () => {
+    expect(() => validateState(hubState('before'), { phase: 'before' })).not.toThrow();
+    expect(() => validateState(hubState('after'), { phase: 'after' })).not.toThrow();
+    expect(() =>
+      validateState(aboutState('before'), { phase: 'before', routeName: 'about' }),
+    ).not.toThrow();
+    expect(() =>
+      validateState(aboutState('after'), { phase: 'after', routeName: 'about' }),
+    ).not.toThrow();
+  });
+
+  it('rejects wrong engine labels on the hub', () => {
+    const wrongCanvas2d = hubState('after');
+    wrongCanvas2d.labels['2048'] = 'Phaser 4';
+    expect(() => validateState(wrongCanvas2d)).toThrow(/2048 card label/);
+
+    const wrongBefore = hubState('before');
+    wrongBefore.labels['2048'] = 'Canvas 2D';
+    expect(() => validateState(wrongBefore, { phase: 'before' })).toThrow(
+      /2048 card label/,
+    );
+
+    const wrongDom = hubState('before');
+    wrongDom.labels.minesweeper = 'Canvas 2D';
+    expect(() => validateState(wrongDom, { phase: 'before' })).toThrow(
+      /minesweeper card label/,
+    );
+  });
+
+  it('rejects wrong footer, header and about copy', () => {
+    const wrongFooter = hubState('after');
+    wrongFooter.footer = BEFORE_FOOTER;
+    expect(() => validateState(wrongFooter)).toThrow(
+      /footer is not the Canvas 2D footer/,
+    );
+
+    const phaserFooter = hubState('after');
+    phaserFooter.footer = `${AFTER_FOOTER} Phaser`;
+    expect(() => validateState(phaserFooter)).toThrow(
+      /footer is not the Canvas 2D footer/,
+    );
+
+    const plainAfterFooter = hubState('after');
+    plainAfterFooter.footer = 'Vite 8 · TypeScript 7';
+    expect(() => validateState(plainAfterFooter)).toThrow(
+      /footer is not the Canvas 2D footer/,
+    );
+
+    const wrongBeforeFooter = hubState('before');
+    wrongBeforeFooter.footer = AFTER_FOOTER;
+    expect(() => validateState(wrongBeforeFooter, { phase: 'before' })).toThrow(
+      /footer does not carry the Phaser label/,
+    );
+
+    const phaserHeader = hubState('after');
+    phaserHeader.header = 'Phaser 4';
+    expect(() => validateState(phaserHeader)).toThrow(/header still mentions Phaser/);
+
+    const wrongAbout = aboutState('after');
+    wrongAbout.aboutPage = 'old copy';
+    expect(() =>
+      validateState(wrongAbout, { routeName: 'about' }),
+    ).toThrow(/about page is not the Canvas 2D copy/);
+
+    const wrongFeatures = aboutState('before');
+    wrongFeatures.aboutFeatures = 'Canvas 2D';
+    expect(() =>
+      validateState(wrongFeatures, { phase: 'before', routeName: 'about' }),
+    ).toThrow(/about features do not carry the Phaser copy/);
+
+    const missingLoopPhrase = aboutState('before');
+    missingLoopPhrase.aboutFeatures = '2D 可用 Phaser';
+    expect(() =>
+      validateState(missingLoopPhrase, { phase: 'before', routeName: 'about' }),
+    ).toThrow(/about features do not carry the Phaser copy/);
+
+    const missingPhaserPhrase = aboutState('before');
+    missingPhaserPhrase.aboutFeatures = 'Phaser 游戏的 update 循环';
+    expect(() =>
+      validateState(missingPhaserPhrase, { phase: 'before', routeName: 'about' }),
+    ).toThrow(/about features do not carry the Phaser copy/);
+
+    const phaserAbout = aboutState('after');
+    phaserAbout.aboutPage = '自研 Canvas 2D 运行时 Phaser';
+    expect(() =>
+      validateState(phaserAbout, { routeName: 'about' }),
+    ).toThrow(/about page is not the Canvas 2D copy/);
+
+    const missingRuntimeCopy = aboutState('after');
+    missingRuntimeCopy.aboutPage = '2D 使用原生 DOM';
+    expect(() =>
+      validateState(missingRuntimeCopy, { routeName: 'about' }),
+    ).toThrow(/about page is not the Canvas 2D copy/);
+  });
+
+  it('rejects overflow, wrong viewport, scroll offset, hash, title and page errors', () => {
+    const overflow = hubState('after');
+    overflow.scrollWidth = 1442;
+    expect(() => validateState(overflow)).toThrow(/horizontal scroll 1442 > 1440/);
+
+    const narrow = { ...hubState('after'), viewport: { width: 320, height: 640 } };
+    expect(() => validateState(narrow)).toThrow(/viewport is 320x640/);
+
+    const scrolled = { ...hubState('after'), scrollY: 12 };
+    expect(() => validateState(scrolled)).toThrow(/scrollY=12/);
+
+    const wrongHash = { ...hubState('after'), hash: '#/about' };
+    expect(() => validateState(wrongHash)).toThrow(/hash is "#\/about"/);
+
+    const wrongTitle = { ...hubState('after'), title: 'other' };
+    expect(() => validateState(wrongTitle)).toThrow(/document title/);
+
+    expect(() =>
+      validateState(hubState('after'), { errors: ['console: boom'] }),
+    ).toThrow(/page errors console: boom/);
+  });
+
+  it('rejects unknown phases and routes', () => {
+    expect(() =>
+      assertCaptureState({
+        state: hubState('after'),
+        phase: 'bogus' as unknown as Phase,
+        routeName: 'hub',
+        routeHash: '#/',
+        viewport: CHECK_VIEWPORT,
+      }),
+    ).toThrow(/unknown phase "bogus"/);
+
+    expect(() =>
+      assertCaptureState({
+        state: hubState('after'),
+        phase: 'after',
+        routeName: 'bogus' as unknown as 'hub',
+        routeHash: '#/',
+        viewport: CHECK_VIEWPORT,
+      }),
+    ).toThrow(/unknown route "bogus"/);
+  });
+});
+
 describe('evidence/plan-1207-t2 README cross-check', () => {
   const readme = readFileSync(README_PATH, 'utf8');
   const report = readReport();
@@ -517,6 +773,7 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
       BEFORE_SHORT,
       AFTER_COMMIT,
       AFTER_SHORT,
+      AFTER_COMMIT_FETCH,
       BEFORE_TREE_SHA256,
       AFTER_TREE_SHA256,
       String(TREE_FILE_COUNT),
@@ -551,6 +808,8 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
         line.startsWith('| After (') && line.includes(`\`${AFTER_COMMIT}\``),
     );
     expect(afterRow, 'README 缺少 After 变更提交行').toBeDefined();
+    expect(afterRow).toContain('PR #1240');
+    expect(afterRow).not.toContain('ticket branch');
     expect(afterRow).toContain(`\`${AFTER_TREE_SHA256}\``);
     expect(afterRow).toContain(`| ${TREE_FILE_COUNT} |`);
   });
@@ -582,6 +841,7 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
       0,
     );
     for (const prerequisite of [
+      AFTER_COMMIT_FETCH,
       'mkdir -p .plan/plan-1207-t2-before .plan/plan-1207-t2-after',
       `git archive ${BEFORE_COMMIT}`,
       `git archive ${AFTER_COMMIT}`,
@@ -595,6 +855,9 @@ describe('evidence/plan-1207-t2 README cross-check', () => {
         commandIndex,
       );
     }
+    expect(repro.indexOf(AFTER_COMMIT_FETCH)).toBeLessThan(
+      repro.indexOf(`git archive ${AFTER_COMMIT}`),
+    );
     expect(repro).not.toMatch(/git\s+rev-parse\s+HEAD/);
     expect(repro).not.toMatch(/screenshots[:-]plan-/);
     expect(repro).not.toContain('package.json');
