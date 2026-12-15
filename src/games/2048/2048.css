@@ -194,6 +194,36 @@
   gap: 8px;
 }
 
+.game-2048-difficulty {
+  min-width: 0;
+}
+
+.game-2048-difficulty h2 {
+  margin-bottom: 4px;
+}
+
+.game-2048-difficulty-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.game-2048-difficulty-button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+}
+
+.game-2048-difficulty-button[aria-pressed="true"] {
+  border-color: rgba(251, 191, 36, 0.62);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.24);
+}
+
 .game-2048-row {
   display: flex;
   align-items: center;
@@ -254,6 +284,14 @@
 }
 
 @media (max-width: 560px) {
+  .game-2048-panel {
+    min-width: 0;
+  }
+
+  .game-2048-difficulty-button {
+    padding-inline: 4px;
+  }
+
   .game-2048-hud {
     gap: 6px;
   }
