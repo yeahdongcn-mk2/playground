@@ -131,8 +131,8 @@ async function settle(page) {
  * Deterministic first-paint seam for the WebKit READY capture (Issue #318).
  *
  * The READY overlay is static HTML, so WebKit snapshots its blurred
- * `backdrop-filter` backdrop before the Phaser scene has painted the brick
- * field. The screenshot then keeps the empty court behind the overlay even
+ * `backdrop-filter` backdrop before the Canvas 2D runtime has painted the
+ * brick field. The screenshot then keeps the empty court behind the overlay even
  * though the bricks are drawn on the canvas. Toggling the same filter off and
  * on again after the scene is ready forces a fresh backdrop snapshot; the final
  * style is the stylesheet's `blur(5px)`, so the state does not change. Only the

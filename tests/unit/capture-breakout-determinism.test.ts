@@ -63,6 +63,13 @@ function stripComments(source: string): string {
     .replace(/\/\/[^\n]*/g, '');
 }
 
+/** Extract block and line comments so the script wording can be guarded. */
+function extractComments(source: string): string {
+  return [...source.matchAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g)]
+    .map((match) => match[0])
+    .join('\n');
+}
+
 /**
  * Guard for the committed playing PNGs. The engine test proves 120 fixed steps
  * with seed 7 reach a deterministic state; these tests runtime-test the
@@ -200,6 +207,15 @@ describe('breakout screenshot determinism guard', () => {
     for (const name of ['openPlaying', 'openLevelClear', 'openGameOver']) {
       expect(functionBody(SCRIPT, name)).not.toContain('settleReadyBackdrop');
     }
+  });
+
+  it('describes the current runtime as Canvas 2D in its comments', () => {
+    // The READY backdrop seam comment used to describe the current runtime as
+    // a Phaser scene. Pin the script comments so that stale engine name cannot
+    // return to the capture script while the assertions above stay green.
+    const comments = extractComments(SCRIPT);
+    expect(comments).toContain('Canvas 2D');
+    expect(comments).not.toMatch(/phaser/i);
   });
 
   it('settles the shared header only on the WebKit playing path', () => {
