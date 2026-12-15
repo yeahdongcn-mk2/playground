@@ -78,7 +78,7 @@ export const WEBKIT_SCREENSHOT_ARTIFACTS = Object.freeze([
 
   // scores (`--webkit`): explicit 320x640 viewport, full-page screenshot.
   webkitArtifact('after-minesweeper-scores-webkit.png', WEBKIT_SCORES_VIEWPORT, {
-    fullPagePixelHeight: 4146,
+    fullPagePixelHeight: 4208,
   }),
 
   // webkit-narrow (`--webkit-narrow`): four explicit viewports at DPR 2.

@@ -144,3 +144,160 @@ describe('fixed-container historical overwrite docs (Issue #199)', () => {
     }
   });
 });
+
+describe('#1208 t3 Canvas 2D recapture evidence', () => {
+  const T3_HEADING =
+    '## #1208 t3：Canvas 2D 迁移与引擎 / 页脚文案后的截图重拍';
+  const T3 = section(SCREENSHOTS_README, T3_HEADING);
+  const CAPTURE_COMMIT = 'e879bfd5ed7955bc53acb68bfbb00b890dcdc830';
+
+  function manifests(): Array<{
+    captures: Array<{
+      file: string;
+      sha256: string;
+      command: string;
+      provenance: { captureCommit: string };
+    }>;
+  }> {
+    return [
+      'capture-sha256-manifest.json',
+      'capture-sha256-manifest-desktop.json',
+      'capture-sha256-manifest-mobile.json',
+    ].map(
+      (name) =>
+        JSON.parse(
+          readFileSync(join(ROOT, 'docs', 'screenshots', name), 'utf8'),
+        ) as {
+          captures: Array<{
+            file: string;
+            sha256: string;
+            command: string;
+            provenance: { captureCommit: string };
+          }>;
+        },
+    );
+  }
+
+  it('pins every recaptured manifest hash, command and capture commit', () => {
+    const captures = new Map(
+      manifests().flatMap((manifest) =>
+        manifest.captures.map((capture) => [capture.file, capture] as const),
+      ),
+    );
+    const expected = [
+      [
+        'after-blank-desktop.png',
+        '47a433396b02b843d36b7b44e1eb832f72a810b1350b2ffc5586bc9586293f18',
+        'npm run screenshots:container -- screenshots',
+      ],
+      [
+        'after-blank-mobile.png',
+        'fedf079af4a98057792d19d1029ccffce24a2752b705f894ffa0d1f1c999cd80',
+        'npm run screenshots:container -- screenshots',
+      ],
+      [
+        'after-blank-webkit.png',
+        '6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180',
+        'npm run screenshots:container -- screenshots:webkit',
+      ],
+      [
+        'after-hub-webkit.png',
+        '9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe',
+        'npm run screenshots:container -- screenshots:webkit',
+      ],
+      [
+        'after-snake-webkit.png',
+        '17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263',
+        'npm run screenshots:container -- screenshots:snake:webkit',
+      ],
+      [
+        'after-2048-playing-webkit.png',
+        '94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497',
+        'npm run screenshots:container -- screenshots:2048:webkit',
+      ],
+      [
+        'after-2048-gameover-webkit.png',
+        '286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794',
+        'npm run screenshots:container -- screenshots:2048:webkit',
+      ],
+      [
+        'after-breakout-playing-webkit.png',
+        '4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c',
+        'npm run screenshots:container -- screenshots:breakout:webkit',
+      ],
+      [
+        'after-breakout-ready-webkit.png',
+        '5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471',
+        'npm run screenshots:container -- screenshots:breakout:webkit',
+      ],
+      [
+        'after-breakout-levelclear-webkit.png',
+        '1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5',
+        'npm run screenshots:container -- screenshots:breakout:webkit',
+      ],
+      [
+        'after-breakout-gameover-webkit.png',
+        '7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761',
+        'npm run screenshots:container -- screenshots:breakout:webkit',
+      ],
+      [
+        'after-minesweeper-scores-webkit.png',
+        'b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61',
+        'npm run screenshots:container -- screenshots:minesweeper:scores:webkit',
+      ],
+    ] as const;
+
+    for (const [file, sha256, command] of expected) {
+      const capture = captures.get(file);
+      expect(capture, `missing manifest capture for ${file}`).toBeDefined();
+      expect(capture?.sha256).toBe(sha256);
+      expect(capture?.command).toBe(command);
+      expect(capture?.provenance.captureCommit).toBe(CAPTURE_COMMIT);
+      expect(T3).toContain(`\`${file}\``);
+      expect(T3).toContain(`\`${sha256}\``);
+      expect(T3).toContain(command);
+      const row = screenshotRow(SCREENSHOTS_README, file);
+      expect(row).toContain(`\`${sha256}\``);
+      expect(row).toContain(`\`${CAPTURE_COMMIT}\``);
+    }
+  });
+
+  it('updates hub / blank README tables and the current screenshot hashes', () => {
+    const hubDesktop = screenshotRow(SCREENSHOTS_README, 'after-hub-desktop.png');
+    const hubMobile = screenshotRow(SCREENSHOTS_README, 'after-hub-mobile.png');
+    expect(hubDesktop).toContain('整页 1440×2401');
+    expect(hubDesktop).toContain(
+      '9a35822ede97b80120906a69e2b1f6176fd56637db691d7f7310766e11f2329a',
+    );
+    expect(hubMobile).toContain('整页 780×9140');
+    expect(hubMobile).toContain(
+      'd2a1942f3aa57692f72562bffefe54b7cea2b7952bf5f35ff11c37bf5e59a8b5',
+    );
+    expect(SCREENSHOTS_README).toContain(
+      '47a433396b02b843d36b7b44e1eb832f72a810b1350b2ffc5586bc9586293f18',
+    );
+    expect(SCREENSHOTS_README).toContain(
+      'fedf079af4a98057792d19d1029ccffce24a2752b705f894ffa0d1f1c999cd80',
+    );
+    expect(T3).not.toContain('62a1773e0bd825bcef44a0b0e0e70b47bc434b84c36ea22647a0e109ed353046');
+    expect(T3).not.toContain('4230fb8c15285331686cedffae816e69dcaaa850443ab571b8ae9828a2446850');
+  });
+
+  it('records frozen historical evidence and the evidence/plan-1208 source index', () => {
+    expect(T3).toContain('冻结历史证据');
+    expect(T3).toContain('2048 ready 桌面 / 手机');
+    expect(T3).toContain('贪食蛇 ready / gameover 桌面、ready / gameover 手机');
+    expect(T3).toContain(
+      '打砖块 ready / levelclear / gameover 桌面、ready / gameover 手机',
+    );
+    expect(T3).toContain('扫雷 ready / playing / lost / won 桌面与手机');
+    expect(T3).toContain('所有 `before-*` 图');
+    expect(T3).toContain('evidence/plan-1208/README.md');
+    expect(SCREENSHOTS_README).toContain(
+      '[`evidence/plan-1208/`](../../evidence/plan-1208/README.md)',
+    );
+    expect(T3).toContain('after-minesweeper-clear-scores-desktop.png');
+    expect(T3).toContain('after-minesweeper-clear-scores-320x640.png');
+    expect(T3).toContain('npm run screenshots:container -- screenshots:minesweeper:scores-clear');
+  });
+});

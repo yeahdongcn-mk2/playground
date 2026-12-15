@@ -48,11 +48,11 @@
   "captures": [
     {
       "file": "after-blank-mobile.png",
-      "sha256": "5fde4b2657d17525894dec7aee66c16906b2d91fcbb7f99527a1fdfa8245aa7d",
+      "sha256": "fedf079af4a98057792d19d1029ccffce24a2752b705f894ffa0d1f1c999cd80",
       "command": "npm run screenshots:container -- screenshots",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "badc5fefa4d3a8a4810e5d944b75121ffb8c3761"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     }
   ]
