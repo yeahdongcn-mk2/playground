@@ -65,39 +65,64 @@ const SHARED_FACTS: readonly {
   readonly fragments: readonly string[];
 }[] = [
   {
-    label: '三档中文名称（简单 / 普通 / 困难）',
-    fragments: ['简单', '普通', '困难'],
-  },
-  {
-    label: '三档英文标识（easy / normal / hard）',
-    fragments: ['`easy`', '`normal`', '`hard`'],
+    label: '三档名称与英文标识（简单 / 普通 / 困难，easy / normal / hard）',
+    fragments: ['简单（`easy`）/ 普通（`normal`）/ 困难（`hard`）三档'],
   },
   {
     label: '默认普通',
     fragments: ['默认普通'],
   },
   {
-    label: '选择器触控高度 44px',
-    fragments: ['触控高度 44px'],
+    label: '选中态用 aria-pressed 标记',
+    fragments: ['选中态用 `aria-pressed` 标记'],
   },
   {
-    label: '显式切档才写入本地偏好',
-    fragments: ['显式切档', '写入'],
+    label: '选择器按钮触控高度 44px',
+    fragments: ['按钮触控高度 44px'],
   },
   {
-    label: '挑战链接携带并固定该局难度',
-    fragments: ['挑战链接', '携带并固定该局难度', '三档'],
+    label: '本地偏好按游戏键记忆',
+    fragments: ['本地偏好按游戏键'],
   },
   {
-    label: '每日一局固定普通且不改写本地偏好',
-    fragments: ['每日一局', '固定以普通', '不改写本地偏好'],
+    label: '只有显式切档才写入本地偏好',
+    fragments: ['只有显式切档才写入'],
   },
   {
-    label: '共享难度契约链接',
-    fragments: [
-      '[docs/framework.md](docs/framework.md)',
-      '共享难度契约',
-    ],
+    label: '进入、重开或结束一局都不会改写本地偏好',
+    fragments: ['进入、重开或结束一局都不会改写'],
+  },
+  {
+    label: '缺失或非法值回退普通',
+    fragments: ['缺失或非法值回退普通'],
+  },
+  {
+    label: '挑战链接携带并固定该局难度（三档均可）',
+    fragments: ['挑战链接携带并固定该局难度（三档均可）'],
+  },
+  {
+    label: '挑战链接打开后按链接档位开局与重开且不覆盖本地偏好',
+    fragments: ['打开后按链接档位开局与重开且不覆盖本地偏好'],
+  },
+  {
+    label: '每日一局固定以普通（normal）开局',
+    fragments: ['每日一局固定以普通（`normal`）开局'],
+  },
+  {
+    label: '每日一局不读取也不改写本地偏好',
+    fragments: ['不读取也不改写本地偏好'],
+  },
+  {
+    label: '挑战与每日对局中显式切档仍按共享规则写入本地偏好',
+    fragments: ['玩家在这两类对局中显式切档仍按共享规则写入本地偏好'],
+  },
+  {
+    label: '规则表数值为普通档默认值',
+    fragments: ['上方规则表数值为普通（`normal`）档默认值'],
+  },
+  {
+    label: '引用共享难度契约小节',
+    fragments: ['共享难度契约'],
   },
 ];
 
@@ -273,6 +298,8 @@ function collectProblems(readme: string): string[] {
     }
   }
 
+  // docs/framework.md 的「共享难度契约」小节由同批 PR #1299 添加；
+  // 在该 PR 合并前这里只校验链接目标文件存在，待合并后再补小节标题断言。
   if (!existsSync(join(ROOT, 'docs', 'framework.md'))) {
     problems.push('共享难度契约链接目标不存在：docs/framework.md');
   }
@@ -328,7 +355,7 @@ describe('README 四款游戏难度文档守卫', () => {
     }
   });
 
-  it('逐项删除每款游戏的必需事实片段后守卫都会失败', () => {
+  it('逐项删除每款游戏的必需事实子句后守卫都会失败', () => {
     for (const game of GAMES) {
       for (const fragment of sharedFactFragments()) {
         const mutated = replaceSectionBody(
@@ -340,6 +367,81 @@ describe('README 四款游戏难度文档守卫', () => {
         expect(
           problems,
           `从「${game.heading}」删除片段「${fragment}」后守卫没有失败`,
+        ).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining(
+              `README.md「${game.title}」玩法段缺少必需事实`,
+            ),
+          ]),
+        );
+      }
+    }
+  });
+
+  it('删除或弱化必需事实的局部片段后守卫也会失败', () => {
+    const mutations: readonly {
+      readonly label: string;
+      readonly apply: (body: string) => string;
+    }[] = [
+      {
+        label: '删掉挑战链接的「（三档均可）」',
+        apply: (body) => body.split('（三档均可）').join(''),
+      },
+      {
+        label: '删掉挑战链接按链接档位开局与重开且不覆盖本地偏好',
+        apply: (body) =>
+          body
+            .split('打开后按链接档位开局与重开且不覆盖本地偏好；')
+            .join(''),
+      },
+      {
+        label: '删掉挑战 / 每日对局显式切档仍写入本地偏好',
+        apply: (body) =>
+          body
+            .split('；玩家在这两类对局中显式切档仍按共享规则写入本地偏好')
+            .join(''),
+      },
+      {
+        label: '删掉进入、重开或结束一局都不会改写',
+        apply: (body) =>
+          body.split('进入、重开或结束一局都不会改写；').join(''),
+      },
+      {
+        label: '删掉选中态用 aria-pressed 标记',
+        apply: (body) => body.split('选中态用 `aria-pressed` 标记，').join(''),
+      },
+      {
+        label: '删掉缺失或非法值回退普通',
+        apply: (body) => body.split('缺失或非法值回退普通。').join(''),
+      },
+      {
+        label: '把不读取也不改写本地偏好弱化为不改写本地偏好',
+        apply: (body) =>
+          body.split('不读取也不改写本地偏好').join('不改写本地偏好'),
+      },
+      {
+        label: '删掉规则表数值为普通档默认值',
+        apply: (body) =>
+          body
+            .split('上方规则表数值为普通（`normal`）档默认值，')
+            .join(''),
+      },
+    ];
+
+    for (const game of GAMES) {
+      for (const mutation of mutations) {
+        const mutated = replaceSectionBody(README_TEXT, game.heading, (body) => {
+          const next = mutation.apply(body);
+          expect(
+            next,
+            `从「${game.heading}」做变异「${mutation.label}」没有产生改动`,
+          ).not.toBe(body);
+          return next;
+        });
+        const problems = collectProblems(mutated);
+        expect(
+          problems,
+          `从「${game.heading}」做变异「${mutation.label}」后守卫没有失败`,
         ).toEqual(
           expect.arrayContaining([
             expect.stringContaining(
