@@ -1,0 +1,193 @@
+{
+  "script": "evidence/plan-1269-breakout/capture.mjs",
+  "issue": 1269,
+  "title": "Breakout three-tier difficulty selector",
+  "beforeCommit": {
+    "commit": "3b556a49ab49dde302585df575a463c64077b802",
+    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
+    "fileCount": 147
+  },
+  "afterCommit": {
+    "commit": "d3c8ec6ef6f30d4dcc5e687d25754126f91bc832",
+    "sha256": "08b01a727d0dbeada4bb37aba17da6addb900824ac07c5336f5d7a72a158622d",
+    "fileCount": 152
+  },
+  "scenario": {
+    "routes": [
+      {
+        "game": "breakout",
+        "hash": "#/games/breakout?debug=1&seed=135"
+      }
+    ],
+    "state": "READY",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, stable frames",
+    "mobileScroll": "320x640 captures scroll the breakout side panel to the top so the selector is visible"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+  },
+  "captures": [
+    {
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1269-breakout/before-breakout-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "f8387b1374f0711526d3816f252f210f1f2bb42f9e1f33e400130a92dd6874a5",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "title": "击碎整面砖墙",
+      "lives": "3",
+      "gameStatus": "待开始",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null
+    },
+    {
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1269-breakout/before-breakout-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "79de86d38a209f94a24c3ddf5a7cf892e48d4bacbc8b61c11365c409200e07cc",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "title": "击碎整面砖墙",
+      "lives": "3",
+      "gameStatus": "待开始",
+      "scrollY": 745,
+      "overflow": 0,
+      "selectorCount": 0,
+      "selectorRect": null,
+      "selectorVisible": false,
+      "labels": [],
+      "pressedCount": 0,
+      "pressedDifficulty": null
+    },
+    {
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "target": "desktop",
+      "file": "evidence/plan-1269-breakout/after-breakout-difficulty-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "d908729a143dc1721f4f71ab83e8358b4d9346bde4b51cd148a58e52aa69c56a",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "title": "击碎整面砖墙",
+      "lives": "3",
+      "gameStatus": "待开始",
+      "scrollY": 0,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRect": {
+        "x": 880,
+        "y": 625.015625,
+        "width": 258,
+        "height": 44,
+        "top": 625.015625,
+        "bottom": 669.015625
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal"
+    },
+    {
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "320x640",
+      "target": "desktop",
+      "file": "evidence/plan-1269-breakout/after-breakout-difficulty-320x640.png",
+      "width": 320,
+      "height": 640,
+      "sha256": "eb8845476cbbe6700f1c875733a260bc52b238a780b3419f3f5aae2e1125f641",
+      "hash": "#/games/breakout?debug=1&seed=135",
+      "title": "击碎整面砖墙",
+      "lives": "3",
+      "gameStatus": "待开始",
+      "scrollY": 745,
+      "overflow": 0,
+      "selectorCount": 1,
+      "selectorRect": {
+        "x": 31,
+        "y": 427.25,
+        "width": 258,
+        "height": 44,
+        "top": 427.25,
+        "bottom": 471.25
+      },
+      "selectorVisible": true,
+      "labels": [
+        {
+          "difficulty": "easy",
+          "text": "简单",
+          "pressed": "false",
+          "height": 44
+        },
+        {
+          "difficulty": "normal",
+          "text": "普通",
+          "pressed": "true",
+          "height": 44
+        },
+        {
+          "difficulty": "hard",
+          "text": "困难",
+          "pressed": "false",
+          "height": 44
+        }
+      ],
+      "pressedCount": 1,
+      "pressedDifficulty": "normal"
+    }
+  ]
+}
