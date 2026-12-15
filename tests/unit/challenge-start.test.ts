@@ -355,7 +355,11 @@ const FIXTURES: readonly ChallengeLinkPayload[] = [
   },
   {
     gameId: '2048',
-    seed: 0x0000c0de,
+    // Seed 169's first six random values straddle all three tier thresholds
+    // (0.05 / 0.1 / 0.2), so easy spawns 2+2, normal 4+2 and hard 4+4+4. That
+    // makes the per-tier opening assert the fourChance wiring instead of
+    // passing for any threshold.
+    seed: 169,
     config: { difficulty: 'easy' },
     card: {
       gameId: '2048',
