@@ -37,7 +37,76 @@ import {
   captureSha256Manifest,
   evidenceMatrixEntry,
   parseCaptureReport,
+  // @ts-expect-error the shared JS contract module has no sibling `.d.mts`
+  // because that declaration path is outside this subtask's declared scope;
+  // the guard types the subset of values it inspects locally below.
 } from '../../scripts/lib/plan-1271-evidence.mjs';
+
+interface EvidenceMatrixEntry {
+  readonly file: string;
+  readonly phase: string;
+  readonly game: string;
+  readonly viewport: string;
+  readonly route: string;
+  readonly hash: string;
+  readonly target: string;
+  readonly deviceScaleFactor: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface EvidenceViewport {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface EvidenceLabel {
+  readonly difficulty: string;
+  readonly text: string;
+  readonly pressed: string;
+  readonly height?: number;
+  readonly disabled?: boolean;
+}
+
+interface EvidenceCapture {
+  readonly file: string;
+  readonly phase: string;
+  readonly game: string;
+  readonly viewport: string;
+  readonly target: string;
+  readonly width: number;
+  readonly height: number;
+  readonly sha256: string;
+  readonly bytes: number;
+  readonly state: string;
+  readonly route: string;
+  readonly hash: string;
+  readonly scrollY: number;
+  readonly overflow: number;
+  readonly canvas: { readonly width: number; readonly height: number };
+  readonly selectorCount: number;
+  readonly selectorRole: string | null;
+  readonly selectorRect: unknown;
+  readonly selectorVisible: boolean;
+  readonly labels: readonly EvidenceLabel[];
+  readonly pressedCount: number;
+  readonly pressedDifficulty: string | null;
+  readonly title: string;
+  readonly overlayTitle: string;
+  readonly overlayKicker: string;
+  readonly eyebrow: string;
+  readonly statusText: string | null;
+  readonly lives: string | null;
+}
+
+interface EvidenceManifestEntry {
+  readonly phase: string;
+  readonly game: string;
+  readonly viewport: string;
+  readonly file: string;
+  readonly sha256: string;
+}
 
 /**
  * Read-only structure and provenance guard for the Issue #1271 t2 evidence.
@@ -169,7 +238,9 @@ describe('evidence/plan-1271 committed file set', () => {
       'README.md',
       'capture.mjs',
       'capture-report.json',
-      ...EVIDENCE_MATRIX.map((entry) => basename(entry.file)),
+      ...EVIDENCE_MATRIX.map((entry: EvidenceMatrixEntry) =>
+        basename(entry.file),
+      ),
     ].sort();
     const actualFiles = readdirSync(EVIDENCE_DIR).sort();
     expect(actualFiles).toEqual(expectedFiles);
@@ -177,7 +248,7 @@ describe('evidence/plan-1271 committed file set', () => {
     expect(EVIDENCE_MATRIX).toHaveLength(16);
     expect(GAMES).toEqual(['snake', 'tetris', '2048', 'breakout']);
     expect(PHASES).toEqual(['before', 'after']);
-    expect(VIEWPORTS.map((viewport) => viewport.name)).toEqual([
+    expect(VIEWPORTS.map((viewport: EvidenceViewport) => viewport.name)).toEqual([
       '1440x1000',
       '320x640',
     ]);
@@ -191,15 +262,15 @@ describe('evidence/plan-1271 committed file set', () => {
   });
 
   it('builds the matrix in phase / game / viewport order with stable names', () => {
-    const expectedOrder = PHASES.flatMap((phase) =>
-      GAMES.flatMap((game) =>
+    const expectedOrder = PHASES.flatMap((phase: string) =>
+      GAMES.flatMap((game: string) =>
         VIEWPORTS.map(
-          (viewport) =>
+          (viewport: EvidenceViewport) =>
             `${PLAN_1271_EVIDENCE_DIR}/${phase}-${game}-difficulty-${viewport.name}.png`,
         ),
       ),
     );
-    expect(EVIDENCE_MATRIX.map((entry) => entry.file)).toEqual(expectedOrder);
+    expect(EVIDENCE_MATRIX.map((entry: EvidenceMatrixEntry) => entry.file)).toEqual(expectedOrder);
     for (const entry of EVIDENCE_MATRIX) {
       expect(entry.route).toBe(SCENARIO_ROUTES[entry.game]);
       expect(entry.hash).toBe(SCENARIO_HASHES[entry.game]);
@@ -246,7 +317,9 @@ describe('evidence/plan-1271 PNG bytes and report hashes', () => {
       expect(size.width).toBe(entry.width);
       expect(size.height).toBe(entry.height);
 
-      const capture = report.captures.find((item) => item.file === entry.file);
+      const capture = report.captures.find(
+        (item: EvidenceCapture) => item.file === entry.file,
+      );
       expect(capture, `capture-report.json 缺少 ${entry.file}`).toBeDefined();
       expect(capture?.phase).toBe(entry.phase);
       expect(capture?.game).toBe(entry.game);
@@ -256,6 +329,7 @@ describe('evidence/plan-1271 PNG bytes and report hashes', () => {
       expect(capture?.height).toBe(entry.height);
       expect(capture?.sha256).toBe(actual);
       expect(capture?.state).toBe('READY');
+      expect(capture?.overlayKicker).toBe('READY');
       expect(capture?.route).toBe(entry.route);
       expect(capture?.hash).toBe(entry.hash);
       expect(capture?.scrollY).toBeGreaterThanOrEqual(0);
@@ -264,6 +338,7 @@ describe('evidence/plan-1271 PNG bytes and report hashes', () => {
       expect(capture?.canvas.height).toBeGreaterThan(0);
       if (entry.phase === 'before') {
         expect(capture?.selectorCount).toBe(0);
+        expect(capture?.selectorRole).toBeNull();
         expect(capture?.selectorRect).toBeNull();
         expect(capture?.selectorVisible).toBe(false);
         expect(capture?.labels).toEqual([]);
@@ -274,15 +349,17 @@ describe('evidence/plan-1271 PNG bytes and report hashes', () => {
         expect(capture?.selectorRole).toBe('group');
         expect(capture?.selectorVisible).toBe(true);
         expect(
-          capture?.labels.map(({ difficulty, text, pressed }) => ({
-            difficulty,
-            text,
-            pressed,
-          })),
+          capture?.labels.map(
+            ({ difficulty, text, pressed }: EvidenceLabel) => ({
+              difficulty,
+              text,
+              pressed,
+            }),
+          ),
         ).toEqual(DIFFICULTY_SELECTOR_CONTRACT);
         expect(
           capture?.labels.every(
-            (label) =>
+            (label: EvidenceLabel) =>
               typeof label.height === 'number' &&
               label.height >= MIN_TOUCH_TARGET &&
               label.disabled === false,
@@ -304,7 +381,7 @@ describe('evidence/plan-1271 PNG bytes and report hashes', () => {
         expectedAfterCommit: AFTER_PRODUCT_COMMIT,
       }),
     ).toEqual(
-      EVIDENCE_MATRIX.map((entry) => ({
+      EVIDENCE_MATRIX.map((entry: EvidenceMatrixEntry) => ({
         phase: entry.phase,
         game: entry.game,
         viewport: entry.viewport,
@@ -400,13 +477,15 @@ describe('evidence/plan-1271 capture report contract', () => {
       source: PLAN_1271_CAPTURE_REPORT,
       expectedAfterCommit: AFTER_PRODUCT_COMMIT,
     });
-    expect(manifest.map((entry) => entry.file)).toEqual(
-      EVIDENCE_MATRIX.map((entry) => entry.file),
+    expect(manifest.map((entry: EvidenceManifestEntry) => entry.file)).toEqual(
+      EVIDENCE_MATRIX.map((entry: EvidenceMatrixEntry) => entry.file),
     );
     expect(report.captures).toHaveLength(16);
-    expect(new Set(report.captures.map((capture) => capture.file)).size).toBe(
-      16,
-    );
+    expect(
+      new Set(
+        report.captures.map((capture: EvidenceCapture) => capture.file),
+      ).size,
+    ).toBe(16);
   });
 
   it('rejects report drift and selector contract violations', () => {
@@ -458,6 +537,36 @@ describe('evidence/plan-1271 capture report contract', () => {
       }
     }
     expect(() => parseCaptureReport(afterContract)).toThrow(/pressed/);
+
+    const wrongKicker = raw();
+    const kickerCapture = (
+      wrongKicker.captures as Array<Record<string, unknown>>
+    ).find((capture) => capture.phase === 'before');
+    expect(kickerCapture).toBeDefined();
+    if (kickerCapture !== undefined) {
+      kickerCapture.overlayKicker = 'NOT-READY';
+    }
+    expect(() => parseCaptureReport(wrongKicker)).toThrow(/overlayKicker/);
+
+    const wrongSelectorRole = raw();
+    const roleCapture = (
+      wrongSelectorRole.captures as Array<Record<string, unknown>>
+    ).find((capture) => capture.phase === 'after');
+    expect(roleCapture).toBeDefined();
+    if (roleCapture !== undefined) {
+      roleCapture.selectorRole = null;
+    }
+    expect(() => parseCaptureReport(wrongSelectorRole)).toThrow(/selectorRole/);
+
+    const wrongBeforeRole = raw();
+    const beforeRoleCapture = (
+      wrongBeforeRole.captures as Array<Record<string, unknown>>
+    ).find((capture) => capture.phase === 'before');
+    expect(beforeRoleCapture).toBeDefined();
+    if (beforeRoleCapture !== undefined) {
+      beforeRoleCapture.selectorRole = 'group';
+    }
+    expect(() => parseCaptureReport(wrongBeforeRole)).toThrow(/selectorRole/);
 
     expect(() =>
       parseCaptureReport(original, {
@@ -520,7 +629,9 @@ describe('evidence/plan-1271 README and source index', () => {
     for (const entry of EVIDENCE_MATRIX) {
       const name = basename(entry.file);
       const row = screenshotRow(readme, name);
-      const capture = report.captures.find((item) => item.file === entry.file);
+      const capture = report.captures.find(
+        (item: EvidenceCapture) => item.file === entry.file,
+      );
       expect(capture, `report capture ${name}`).toBeDefined();
       expect(row).toContain(`${entry.width}×${entry.height}`);
       expect(row).toContain(`${String(capture?.bytes)} B`);
@@ -536,8 +647,11 @@ describe('evidence/plan-1271 README and source index', () => {
     }
     expect(readme).toContain('Before（`3b556a49`）');
     expect(readme).toContain('After（`08b1fe70`）');
-    expect(report.captures.every((capture) => typeof capture.bytes === 'number'))
-      .toBe(true);
+    expect(
+      report.captures.every(
+        (capture: EvidenceCapture) => typeof capture.bytes === 'number',
+      ),
+    ).toBe(true);
   });
 
   it('keeps the capture script wired to the shared contract and container entry', () => {
@@ -557,6 +671,7 @@ describe('evidence/plan-1271 README and source index', () => {
       'locale: LOCALE',
       'timezoneId: TIMEZONE',
       'assertPhaseMarkers(root, phase)',
+      'assertAllDeclaredCaptureTargets(DECLARED_TARGETS, { source: SCRIPT_NAME })',
     ]) {
       expect(script, `capture.mjs 缺少 ${literal}`).toContain(literal);
     }

@@ -627,6 +627,12 @@ function parseCapture(value, label, { phase, game, viewport }) {
         `expected ${describeValue(READY_TITLES[game])}.`,
     );
   }
+  if (capture.overlayKicker !== SCENARIO_CONTRACT.state) {
+    throw new Plan1271EvidenceError(
+      `${label}.overlayKicker is ${describeValue(capture.overlayKicker)}, ` +
+        `expected ${describeValue(SCENARIO_CONTRACT.state)}.`,
+    );
+  }
   if (capture.eyebrow !== EYEBROWS[game]) {
     throw new Plan1271EvidenceError(
       `${label}.eyebrow is ${describeValue(capture.eyebrow)}, expected ` +
@@ -680,6 +686,12 @@ function parseCapture(value, label, { phase, game, viewport }) {
         `${label}.selectorRect must be null in the Before baseline.`,
       );
     }
+    if (capture.selectorRole !== null) {
+      throw new Plan1271EvidenceError(
+        `${label}.selectorRole is ${describeValue(capture.selectorRole)}, ` +
+          'expected null in the Before baseline.',
+      );
+    }
     if (capture.selectorVisible !== false) {
       throw new Plan1271EvidenceError(
         `${label}.selectorVisible is ${describeValue(capture.selectorVisible)}, ` +
@@ -701,6 +713,12 @@ function parseCapture(value, label, { phase, game, viewport }) {
       throw new Plan1271EvidenceError(
         `${label}.selectorCount is ${describeValue(capture.selectorCount)}, ` +
           'expected 1 in the After build.',
+      );
+    }
+    if (capture.selectorRole !== 'group') {
+      throw new Plan1271EvidenceError(
+        `${label}.selectorRole is ${describeValue(capture.selectorRole)}, ` +
+          'expected "group" in the After build.',
       );
     }
     const selectorRect = parseSelectorRect(

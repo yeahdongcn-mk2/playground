@@ -56,6 +56,7 @@ import {
 import { join, relative, resolve, sep } from 'node:path';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
 import {
+  assertAllDeclaredCaptureTargets,
   captureScreenshot,
   closeCaptureBrowser,
   createDesktopContext,
@@ -752,6 +753,7 @@ const browser = await launchCaptureBrowser('chromium');
 try {
   const before = await captureTree(browser, beforeRoot, BEFORE_PORT, 'before');
   const after = await captureTree(browser, afterRoot, AFTER_PORT, 'after');
+  assertAllDeclaredCaptureTargets(DECLARED_TARGETS, { source: SCRIPT_NAME });
   check(
     before.length + after.length === EVIDENCE_MATRIX.length,
     `captured ${before.length + after.length} entries, expected ${EVIDENCE_MATRIX.length}.`,
