@@ -6,6 +6,7 @@ import {
   openSnake,
   readState,
   readStatus,
+  startGame,
 } from './snake-helpers';
 
 /**
@@ -133,6 +134,20 @@ export function defineSnakeMobileCases(): void {
       );
       await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
       expect((await readState(page)).stepMs).toBe(115);
+      await expectNoHorizontalOverflow(page);
+
+      // Restarting keeps the remembered tier and its pacing.
+      await startGame(page);
+      await page.keyboard.press('KeyR');
+      await expect.poll(() => readStatus(page)).toBe('running');
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect((await readState(page)).stepMs).toBe(115);
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('hard');
       await expectNoHorizontalOverflow(page);
     });
   });

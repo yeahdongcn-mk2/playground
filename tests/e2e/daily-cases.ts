@@ -7,6 +7,16 @@ import {
   playFixedWin,
   readState as readZhenShaState,
 } from './zhen-sha-helpers';
+import {
+  difficultySettleQuery,
+  expectDifficultySelector,
+  expectDifficultyTier,
+  readDifficultyPreference,
+  settleGameRound,
+  writeDifficultyPreference,
+  type DifficultyGameId,
+  type DifficultyTier,
+} from './difficulty-e2e';
 
 /**
  * Browser-level closed loop for the daily page (`#/daily`) and the hub's
@@ -45,6 +55,19 @@ const DAILY_GAME_TITLE = '镇煞';
 const DAILY_START_HREF = `#/games/${DAILY_GAME_ID}?daily=${DAILY_DATE}`;
 const DAILY_RECORD_KEY = 'playground:v1:daily.history';
 const MIN_TOUCH_TARGET = 44;
+
+/** One fresh rotation date per difficulty-enabled daily game. */
+const DAILY_DIFFICULTY_GAMES: ReadonlyArray<{
+  readonly gameId: DifficultyGameId;
+  readonly date: string;
+}> = [
+  { gameId: 'snake', date: '2026-12-15' },
+  { gameId: 'tetris', date: '2026-12-10' },
+  { gameId: '2048', date: '2026-12-11' },
+  { gameId: 'breakout', date: '2026-12-12' },
+];
+
+const PREFERRED_TIERS: readonly DifficultyTier[] = ['easy', 'hard'];
 
 /** The next rotation day: 2026-12-09 rotates back to snake. */
 const NEXT_DAILY_DATE = '2026-12-09';
@@ -365,7 +388,7 @@ export function defineDailyCases(): void {
   test('hub entry → #/daily → seed → fixed win → next-day rotation and streak, and replays cannot overwrite it', async ({
     page,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(420_000);
 
     // Guard the fixture against rotation drift before driving the browser.
     const plan = dailyPlanFor(DAILY_DATE);
@@ -538,6 +561,71 @@ export function defineDailyCases(): void {
 
     await expectNoNetworkCalls(page, 'the replayed next-day leg');
     await expectNoDebugSeam(page, 'the final next-day #/daily view');
+
+    // A daily round is always normal, whatever local preference each of the
+    // four difficulty games holds, and settling it never rewrites that
+    // preference. Each game gets a fresh rotation date and both non-normal
+    // local preferences.
+    for (const { gameId, date } of DAILY_DIFFICULTY_GAMES) {
+      const plan = dailyPlanFor(date);
+      if (!plan.ok) {
+        throw new Error(`the fixed daily date ${date} must resolve: ${plan.code}`);
+      }
+      expect(plan.gameId, `${date} must rotate to ${gameId}`).toBe(gameId);
+
+      for (const preferred of PREFERRED_TIERS) {
+        await test.step(`${gameId} daily is normal with ${preferred} preference`, async () => {
+          await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
+          await writeDifficultyPreference(page, gameId, preferred);
+
+          // Open the daily round normally through its debug seam and prove
+          // the tier is normal — not the stored preference.
+          await page.goto(`/#/games/${gameId}?daily=${date}&debug=1`);
+          // Hash-only navigations keep the previous route mounted until the
+          // shell handles hashchange; reload so this is a fresh daily mount.
+          await page.reload();
+          const root = page.getByTestId(`${gameId}-game`);
+          await expect(root).toBeVisible();
+          await expect
+            .poll(
+              () =>
+                page.evaluate(
+                  () =>
+                    (window as unknown as { __playground?: DebugSeam })
+                      .__playground?.gameId ?? null,
+                ),
+              { timeout: 20_000 },
+            )
+            .toBe(gameId);
+          await expectDifficultyTier(page, gameId, 'normal');
+          expect(
+            await readDifficultyPreference(page, gameId),
+            `${gameId} daily open must keep the local ${preferred} preference`,
+          ).toBe(preferred);
+
+          // Settle the daily round at normal; the local preference must still
+          // be untouched and the day's record must name this game.
+          await page.goto(
+            `/#/games/${gameId}?daily=${date}&${difficultySettleQuery(gameId)}`,
+          );
+          await page.reload();
+          await expect(root).toBeVisible();
+          await expectDifficultySelector(page, 'normal');
+          await settleGameRound(page, gameId);
+          expect(
+            await readDifficultyPreference(page, gameId),
+            `${gameId} daily settlement must keep the local ${preferred} preference`,
+          ).toBe(preferred);
+          const record = await readDailyRecord(page);
+          expect(
+            record?.entries.some(
+              (entry) => entry.date === date && entry.game === gameId,
+            ),
+            `${gameId} daily settlement must record ${date}`,
+          ).toBe(true);
+        });
+      }
+    }
   });
 
   test('fits 320x640, keeps a 44px CTA, and stays playable with corrupt storage', async ({
