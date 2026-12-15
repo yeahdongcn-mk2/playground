@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { parseDifficulty } from '../../src/share/difficulty';
 import {
   SAVE_FILE_APP,
   SAVE_FILE_FORMAT,
@@ -19,6 +21,33 @@ import {
 
 const NOW = Date.UTC(2026, 0, 2, 3, 4, 5);
 const PREFIX = SAVE_FILE_KEY_PREFIX;
+
+const DIFFICULTY_GAMES = ['snake', 'tetris', '2048', 'breakout'] as const;
+type DifficultyGame = (typeof DIFFICULTY_GAMES)[number];
+
+const DIFFICULTY_VALUES: Readonly<Record<DifficultyGame, string>> = {
+  snake: 'easy',
+  tetris: 'hard',
+  '2048': 'normal',
+  breakout: 'easy',
+};
+
+const SORTED_DIFFICULTY_ENTRIES = [
+  [`${PREFIX}2048.difficulty`, 'normal'],
+  [`${PREFIX}breakout.difficulty`, 'easy'],
+  [`${PREFIX}snake.difficulty`, 'easy'],
+  [`${PREFIX}tetris.difficulty`, 'hard'],
+] as const;
+
+function difficultyKey(gameId: DifficultyGame): string {
+  return `${PREFIX}${gameId}.difficulty`;
+}
+
+function difficultyEntries(): Array<readonly [string, string]> {
+  return DIFFICULTY_GAMES.map(
+    (gameId) => [difficultyKey(gameId), DIFFICULTY_VALUES[gameId]] as const,
+  );
+}
 
 class MemoryStorage implements SaveFileStorage {
   readonly values = new Map<string, string>();
@@ -228,6 +257,28 @@ describe('exportSaveFile', () => {
     expect(exportText(first)).toBe(exportText(second));
   });
 
+  it('collects and stably sorts all four game difficulty keys', () => {
+    const storage = new MemoryStorage();
+    seed(storage, difficultyEntries());
+
+    const text = exportText(storage);
+    const payload = JSON.parse(text) as { keys: Record<string, string> };
+
+    expect(Object.keys(payload.keys)).toEqual(
+      SORTED_DIFFICULTY_ENTRIES.map(([key]) => key),
+    );
+    expect(payload.keys).toEqual(
+      Object.fromEntries(SORTED_DIFFICULTY_ENTRIES),
+    );
+    expect(text).toContain(
+      `"keys":{"${PREFIX}2048.difficulty":"normal","${PREFIX}breakout.difficulty":"easy","${PREFIX}snake.difficulty":"easy","${PREFIX}tetris.difficulty":"hard"}`,
+    );
+
+    const reversed = new MemoryStorage();
+    seed(reversed, [...difficultyEntries()].reverse());
+    expect(exportText(reversed)).toBe(text);
+  });
+
   it('exports an empty store as a legal empty save', () => {
     const storage = new MemoryStorage();
     const result = expectExportOk(exportSaveFile(storage, { exportedAt: NOW }));
@@ -350,6 +401,16 @@ describe('parseSaveFile', () => {
       [`${PREFIX}daily.history`, '{"version":1,"entries":[]}'],
       [`${PREFIX}snake.highscore`, '12'],
     ]);
+  });
+
+  it('restores every game difficulty key verbatim', () => {
+    const parsed = parsedKeys(
+      saveText(Object.fromEntries(difficultyEntries())),
+    );
+
+    expect([...parsed.entries()]).toEqual(
+      SORTED_DIFFICULTY_ENTRIES.map(([key, value]) => [key, value]),
+    );
   });
 
   it('rejects malformed JSON', () => {
@@ -647,6 +708,95 @@ describe('applySaveFile replace', () => {
       [`${PREFIX}daily.history`, '{"version":1,"entries":[]}'],
       [`${PREFIX}snake.highscore`, '12'],
     ]);
+  });
+
+  it('restores all four game difficulty keys verbatim into an empty storage', () => {
+    const storage = new MemoryStorage();
+
+    const result = applySaveFile(
+      storage,
+      saveText(Object.fromEntries(difficultyEntries())),
+      { mode: 'replace' },
+    );
+
+    expect(result).toEqual({ ok: true, written: 4, removed: 0 });
+    expect(storage.values.size).toBe(4);
+    expect([...storage.values.entries()]).toEqual(
+      SORTED_DIFFICULTY_ENTRIES.map(([key, value]) => [key, value]),
+    );
+    for (const [key, value] of SORTED_DIFFICULTY_ENTRIES) {
+      expect(storage.getItem(key)).toBe(value);
+    }
+  });
+
+  it('keeps invalid stored difficulty strings verbatim and leaves fallback to parseDifficulty', () => {
+    const invalid: ReadonlyArray<readonly [DifficultyGame, string]> = [
+      ['snake', 'insane'],
+      ['tetris', 'HARD'],
+      ['2048', ''],
+      ['breakout', ' easy'],
+    ];
+    const storage = new MemoryStorage();
+    seed(
+      storage,
+      invalid.map(([gameId, value]) => [difficultyKey(gameId), value]),
+    );
+
+    const exported = exportText(storage);
+    const parsed = parsedKeys(exported);
+    for (const [gameId, value] of invalid) {
+      const key = difficultyKey(gameId);
+      expect(parsed.get(key)).toBe(value);
+      expect(parseDifficulty(parsed.get(key))).toBe('normal');
+      expect(parseDifficulty(storage.getItem(key))).toBe('normal');
+      expect(storage.getItem(key)).toBe(value);
+    }
+
+    const target = new MemoryStorage();
+    const applied = applySaveFile(target, exported, { mode: 'replace' });
+    expect(applied).toEqual({ ok: true, written: 4, removed: 0 });
+    for (const [gameId, value] of invalid) {
+      const key = difficultyKey(gameId);
+      expect(target.getItem(key)).toBe(value);
+      expect(parseDifficulty(target.getItem(key))).toBe('normal');
+    }
+  });
+
+  it('exports, parses and applies difficulty keys without touching the network', () => {
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch')
+        : null;
+    const xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const webSocketSendSpy = vi.spyOn(WebSocket.prototype, 'send');
+    try {
+      const source = new MemoryStorage();
+      seed(source, difficultyEntries());
+      const text = exportText(source);
+      const parsed = parseSaveFile(text);
+      expect(parsed.ok).toBe(true);
+      const target = new MemoryStorage();
+      const applied = applySaveFile(target, text, { mode: 'replace' });
+      expect(applied.ok).toBe(true);
+      for (const [key, value] of SORTED_DIFFICULTY_ENTRIES) {
+        expect(target.getItem(key)).toBe(value);
+      }
+
+      if (fetchSpy !== null) {
+        expect(fetchSpy).not.toHaveBeenCalled();
+      }
+      expect(xhrOpenSpy).not.toHaveBeenCalled();
+      expect(xhrSendSpy).not.toHaveBeenCalled();
+      expect(webSocketSendSpy).not.toHaveBeenCalled();
+    } finally {
+      if (fetchSpy !== null) {
+        fetchSpy.mockRestore();
+      }
+      xhrOpenSpy.mockRestore();
+      xhrSendSpy.mockRestore();
+      webSocketSendSpy.mockRestore();
+    }
   });
 
   it('reports unavailable storage without throwing', () => {
