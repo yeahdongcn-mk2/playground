@@ -496,6 +496,88 @@ describe('challenge link encoding', () => {
   });
 });
 
+describe('challenge link difficulty tiers for the four difficulty games', () => {
+  const GAME_IDS = ['snake', 'tetris', '2048', 'breakout'] as const;
+  const TIERS = ['easy', 'normal', 'hard'] as const;
+
+  function fixtureWithTier(
+    gameId: (typeof GAME_IDS)[number],
+    difficulty: (typeof TIERS)[number],
+  ): ChallengeLinkPayload {
+    const fixture = FIXTURES.find(
+      (challenge) => challenge.gameId === gameId,
+    );
+    if (fixture === undefined) {
+      throw new Error(`challenge-link tests need a ${gameId} fixture`);
+    }
+    return { ...fixture, config: { difficulty } };
+  }
+
+  it('round-trips every tier unchanged for snake, tetris, 2048 and breakout', () => {
+    for (const gameId of GAME_IDS) {
+      for (const difficulty of TIERS) {
+        const challenge = fixtureWithTier(gameId, difficulty);
+        const decoded = decodeChallengeLink(encodeChallengeLink(challenge));
+        expect(decoded.ok).toBe(true);
+        if (!decoded.ok) {
+          throw new Error(decoded.message);
+        }
+        expect(decoded.config).toEqual({ difficulty });
+        expect(decoded).toEqual({ ok: true, ...challenge });
+      }
+    }
+  });
+
+  it('keeps version 1 and the fixed wire fields for every tier', () => {
+    for (const gameId of GAME_IDS) {
+      for (const difficulty of TIERS) {
+        const challenge = fixtureWithTier(gameId, difficulty);
+        const payload = payloadFrom(encodeChallengeLink(challenge));
+        expect(CHALLENGE_LINK_VERSION).toBe(1);
+        expect(payload).toEqual(wireFor(challenge));
+        expect(Object.keys(payload)).toEqual([
+          'version',
+          'gameId',
+          'seed',
+          'config',
+          'card',
+        ]);
+        expect(Object.keys(payload.config as object)).toEqual(['difficulty']);
+        expect(payload.config).toEqual({ difficulty });
+      }
+    }
+  });
+
+  it('keeps normal legacy v1 links byte-identical and rejects unknown tiers', () => {
+    for (const gameId of GAME_IDS) {
+      const challenge = fixtureWithTier(gameId, 'normal');
+      const legacy = codeFor(wireFor(challenge));
+      expect(decodeChallengeLink(legacy)).toEqual({ ok: true, ...challenge });
+      expect(encodeChallengeLink(challenge)).toBe(legacy);
+
+      const payload = wireFor(challenge);
+      for (const difficulty of [
+        'insane',
+        'EASY',
+        'easy ',
+        '',
+        null,
+        42,
+        true,
+      ]) {
+        expect(
+          decodeChallengeLink(
+            codeFor({ ...payload, config: { difficulty } }),
+          ),
+        ).toMatchObject({ ok: false, code: 'invalid-field' });
+      }
+      expect(
+        decodeChallengeLink(codeFor({ ...payload, config: {} })),
+      ).toMatchObject({ ok: false, code: 'invalid-field' });
+    }
+  });
+});
+
 describe('challenge link decoding errors', () => {
   it('never throws for malformed input and returns a discriminated error', () => {
     const valid = encodeChallengeLink(FIXTURE);
