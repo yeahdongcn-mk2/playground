@@ -1,9 +1,21 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import {
   DEFAULT_BREAKOUT_CONFIG,
   type BreakoutSnapshot,
 } from '../../src/games/breakout/engine';
+
+export const DIFFICULTY_KEY = 'playground:v1:breakout.difficulty';
+
+/** One difficulty button inside the breakout selector. */
+export function difficultyButton(
+  page: Page,
+  tier: 'easy' | 'normal' | 'hard',
+): Locator {
+  return page
+    .getByTestId('difficulty-selector')
+    .locator(`[data-difficulty="${tier}"]`);
+}
 
 export interface BreakoutBrickSpec {
   readonly row: number;

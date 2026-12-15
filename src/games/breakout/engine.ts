@@ -500,7 +500,7 @@ export class BreakoutEngine {
   readonly width: number;
   readonly height: number;
 
-  private readonly config: BreakoutConfig;
+  private config: BreakoutConfig;
   private rng: () => number;
   private readonly initialLevel: number;
   private readonly initialBricks: readonly BrickSpec[] | null;
@@ -606,6 +606,30 @@ export class BreakoutEngine {
    * across restarts as before.
    */
   restart(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = createSeededRng(seed);
+    }
+    this.reset();
+  }
+
+  /**
+   * Replace the engine configuration and reset to a fresh initial round.
+   *
+   * Used when the player switches difficulty tier: only tuning fields change,
+   * so the current score, bricks, lives, ball and level are replaced with the
+   * new tier's initial state. The court size is fixed at construction and a
+   * size change is rejected before any state is touched. Invalid tuning is
+   * rejected by the resolver before the live configuration is replaced.
+   */
+  setConfig(config: Readonly<BreakoutConfig>, seed?: number): void {
+    if (config.width !== this.width || config.height !== this.height) {
+      throw new Error('Breakout court size cannot change after creation.');
+    }
+    const next = resolveConfig(config);
+    if (this.initialBricks) {
+      validateBrickSpecs(this.initialBricks, next);
+    }
+    this.config = next;
     if (seed !== undefined) {
       this.rng = createSeededRng(seed);
     }

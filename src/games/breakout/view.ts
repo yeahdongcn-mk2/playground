@@ -3,9 +3,21 @@ import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
+  DIFFICULTY_LABELS,
+  DIFFICULTY_TIERS,
+  parseDifficulty,
+  readDifficulty,
+  writeDifficulty,
+} from '../../share/difficulty';
+import {
+  applyBreakoutDifficulty,
+  type BreakoutDifficulty,
+} from './difficulty';
+import {
   BreakoutEngine,
   createSeededRng,
   DEFAULT_BREAKOUT_CONFIG,
+  type BreakoutConfig,
   type BreakoutEngineOptions,
   type BreakoutSnapshot,
   type BreakoutStatus,
@@ -24,7 +36,12 @@ import {
 } from '../report-save-action';
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
-import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
+import {
+  abortError,
+  blurActiveElement,
+  queryAll,
+  waitForReady,
+} from '../view-runtime';
 import type { BreakoutScene } from './scene';
 import './breakout.css';
 
@@ -36,6 +53,15 @@ const STATUS_LABELS: Readonly<Record<BreakoutStatus, string>> = {
   levelclear: '已过关',
   gameover: '已结束',
 };
+
+/** Render one selector button per difficulty tier, marking the active one. */
+function difficultyButtonsHtml(active: BreakoutDifficulty): string {
+  return DIFFICULTY_TIERS.map(
+    (tier) => `<button class="button button--ghost breakout-difficulty__button" type="button"
+      data-difficulty="${tier}" data-testid="difficulty-${tier}"
+      aria-pressed="${String(tier === active)}">${DIFFICULTY_LABELS[tier]}</button>`,
+  ).join('');
+}
 
 const VIEW_HTML = `
   <section class="breakout-game" data-testid="breakout-game" data-status="loading">
@@ -104,6 +130,13 @@ const VIEW_HTML = `
             <div><dt><kbd>R</kbd></dt><dd>重新开始</dd></div>
             <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>
           </dl>
+        </div>
+
+        <div class="panel-card breakout-difficulty" aria-labelledby="breakout-difficulty-title">
+          <p class="panel-kicker">DIFFICULTY</p>
+          <h2 id="breakout-difficulty-title">难度</h2>
+          <div class="breakout-difficulty-selector" data-testid="difficulty-selector"
+            role="group" aria-label="难度"></div>
         </div>
 
         <div class="panel-card">
@@ -277,22 +310,51 @@ function openingSeed(start?: GameStart): number {
 }
 
 /**
+ * Full engine configuration for one difficulty tier.
+ *
+ * `applyBreakoutDifficulty` overlays the tier's five tuning fields on top of
+ * the engine defaults, so `normal` stays field-for-field identical to
+ * `DEFAULT_BREAKOUT_CONFIG`. The debug seam's existing lives / speed query
+ * parameters still override those fields on top of the tier; speed is capped
+ * at the tier's `maxBallSpeed` so an older debug URL stays valid after a
+ * switch to a slower tier.
+ */
+function engineConfig(difficulty: BreakoutDifficulty): BreakoutConfig {
+  const base = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, difficulty);
+  if (!debugEnabled()) {
+    return { ...base };
+  }
+  const params = debugParams();
+  const lives = readDebugInt(params.get('lives'), 1, 9);
+  const speed = readDebugInt(
+    params.get('speed'),
+    100,
+    DEFAULT_BREAKOUT_CONFIG.maxBallSpeed,
+  );
+  return {
+    ...base,
+    ...(lives !== undefined ? { lives } : {}),
+    ...(speed !== undefined ? { ballSpeed: Math.min(speed, base.maxBallSpeed) } : {}),
+  };
+}
+
+/**
  * Engine options for one opening.
  *
- * The RNG comes from the already-resolved seed. Breakout has no difficulty
- * tiers, so the validated `start.config` is carried through the mount call
- * without changing rules or tuning; only the debug seam's level, lives, speed,
- * bricks and ball can override the opening state.
+ * The RNG comes from the already-resolved seed and the tuning comes from the
+ * current difficulty tier; the debug seam's level, bricks and ball still
+ * override the opening state.
  */
-function engineOptions(seed: number): BreakoutEngineOptions {
+function engineOptions(
+  seed: number,
+  difficulty: BreakoutDifficulty,
+): BreakoutEngineOptions {
   const options: {
     rng: () => number;
     initialLevel?: number;
-    lives?: number;
-    ballSpeed?: number;
     initialBricks?: BrickSpec[];
     initialBall?: InitialBall;
-  } = { rng: createSeededRng(seed) };
+  } = { ...engineConfig(difficulty), rng: createSeededRng(seed) };
   if (!debugEnabled()) {
     return options;
   }
@@ -301,14 +363,6 @@ function engineOptions(seed: number): BreakoutEngineOptions {
   const level = readDebugInt(params.get('level'), 1, 99);
   if (level !== undefined) {
     options.initialLevel = level;
-  }
-  const lives = readDebugInt(params.get('lives'), 1, 9);
-  if (lives !== undefined) {
-    options.lives = lives;
-  }
-  const speed = readDebugInt(params.get('speed'), 100, DEFAULT_BREAKOUT_CONFIG.maxBallSpeed);
-  if (speed !== undefined) {
-    options.ballSpeed = speed;
   }
   const bricks = parseDebugBricks(params.get('bricks'));
   if (bricks) {
@@ -321,13 +375,19 @@ function engineOptions(seed: number): BreakoutEngineOptions {
   return options;
 }
 
-function createEngine(seed: number): BreakoutEngine {
+function createEngine(
+  seed: number,
+  difficulty: BreakoutDifficulty,
+): BreakoutEngine {
   try {
-    return new BreakoutEngine(engineOptions(seed));
+    return new BreakoutEngine(engineOptions(seed, difficulty));
   } catch {
     // Invalid debug-only state must never break the normal route, and the
-    // recorded seed must still reproduce the opening.
-    return new BreakoutEngine({ rng: createSeededRng(seed) });
+    // recorded seed must still reproduce the opening at the current tier.
+    return new BreakoutEngine({
+      ...engineConfig(difficulty),
+      rng: createSeededRng(seed),
+    });
   }
 }
 
@@ -340,9 +400,25 @@ export async function mountBreakout(
   if (mountSignal.aborted) {
     throw abortError();
   }
+  // A challenge / daily start owns this round's tier; an ordinary entry reads
+  // the locally remembered preference, falling back to normal when invalid.
+  let currentDifficulty: BreakoutDifficulty = start
+    ? parseDifficulty(
+        'difficulty' in start.config ? start.config.difficulty : undefined,
+      )
+    : readDifficulty(services.storage, 'breakout');
   root.innerHTML = VIEW_HTML;
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="breakout-game"]');
+  const difficultySelector = query<HTMLElement>(
+    root,
+    '[data-testid="difficulty-selector"]',
+  );
+  difficultySelector.innerHTML = difficultyButtonsHtml(currentDifficulty);
+  const difficultyButtons = queryAll<HTMLButtonElement>(
+    difficultySelector,
+    'button[data-difficulty]',
+  );
   const boardElement = query<HTMLElement>(root, '[data-testid="breakout-board"]');
   const overlay = query<HTMLElement>(root, '[data-testid="overlay"]');
   const overlayKicker = query<HTMLElement>(root, '[data-testid="overlay-kicker"]');
@@ -370,13 +446,13 @@ export async function mountBreakout(
    * always describe the round the player is looking at.
    */
   let roundSeed = openingSeed(start);
-  const engine = createEngine(roundSeed);
+  const engine = createEngine(roundSeed, currentDifficulty);
   /**
-   * Start configuration carried by this round's challenge link. Breakout has
-   * no difficulty tiers, so the codec-required default is the only meaningful
-   * value; it never changes the round's rules or tuning.
+   * Start configuration carried by this round's challenge link. It always
+   * describes the tier the current round is actually using (including a tier
+   * switched from the selector), so a friend reopens the same difficulty.
    */
-  const roundConfig: ChallengeStartConfig = { difficulty: 'normal' };
+  let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
   /**
@@ -544,6 +620,38 @@ export async function mountBreakout(
     reportSaveStatus = null;
     challengeSettlement?.element.remove();
     challengeSettlement = null;
+  }
+
+  /** Keep exactly the current tier's button pressed. */
+  function syncDifficultySelector(): void {
+    for (const button of difficultyButtons) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.difficulty === currentDifficulty),
+      );
+    }
+  }
+
+  /**
+   * Switch difficulty tier: persist only for an ordinary entry, then reset
+   * the engine to the new tier's initial state with a fresh round seed and
+   * make the challenge link carry the tier now in play.
+   */
+  function applyDifficulty(next: BreakoutDifficulty): void {
+    if (next === currentDifficulty) {
+      return;
+    }
+    currentDifficulty = next;
+    if (start === undefined) {
+      writeDifficulty(services.storage, 'breakout', next);
+    }
+    roundConfig = { difficulty: next };
+    clearSettlementActions();
+    roundSeed = nextSeed();
+    engine.setConfig(engineConfig(next), roundSeed);
+    started = engine.currentStatus !== 'ready';
+    syncDifficultySelector();
+    sync();
   }
 
   function announce(status: BreakoutStatus): void {
@@ -774,6 +882,35 @@ export async function mountBreakout(
     },
     { signal: listenerSignal },
   );
+
+  for (const difficultyButton of difficultyButtons) {
+    const activate = (): void => {
+      applyDifficulty(parseDifficulty(difficultyButton.dataset.difficulty));
+    };
+    difficultyButton.addEventListener('click', activate, {
+      signal: listenerSignal,
+    });
+    // Native buttons already activate on Enter / Space; handle it explicitly
+    // and cancel the default so both the browser and keyboard-only test events
+    // switch exactly once.
+    difficultyButton.addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          event.repeat ||
+          (event.key !== 'Enter' &&
+            event.key !== ' ' &&
+            event.code !== 'Enter' &&
+            event.code !== 'Space')
+        ) {
+          return;
+        }
+        event.preventDefault();
+        activate();
+      },
+      { signal: listenerSignal },
+    );
+  }
 
   window.addEventListener('blur', onWindowBlur, { signal: listenerSignal });
   window.addEventListener('focus', onWindowFocus, { signal: listenerSignal });

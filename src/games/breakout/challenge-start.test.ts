@@ -240,4 +240,88 @@ describe('breakout challenge start', () => {
 
     expect(random).not.toHaveBeenCalled();
   });
+
+  it('applies the start config difficulty to every tier', async () => {
+    const tiers = [
+      { difficulty: 'easy', lives: 5, paddleWidth: 128, ballSpeed: 280 },
+      { difficulty: 'normal', lives: 3, paddleWidth: 96, ballSpeed: 320 },
+      { difficulty: 'hard', lives: 2, paddleWidth: 72, ballSpeed: 380 },
+    ] as const;
+
+    for (const tier of tiers) {
+      const opening = await mountFresh({
+        seed: 7,
+        config: { difficulty: tier.difficulty },
+      });
+      expect(opening.before.lives).toBe(tier.lives);
+      expect(opening.before.paddle.width).toBe(tier.paddleWidth);
+      expect(opening.before.ballSpeed).toBe(tier.ballSpeed);
+      expect(opening.after.lives).toBe(tier.lives);
+    }
+  });
+
+  it('uses start.config over local preference without overwriting it or losing it on restart', async () => {
+    const store = new MemoryStore();
+    const storageKey = 'playground:v1:breakout.difficulty';
+    store.setItem(storageKey, 'normal');
+    window.location.hash = '#/games/breakout?debug=1&seed=99';
+    const root = document.createElement('div');
+    document.body.append(root);
+    const start: GameStart = { seed: 7, config: { difficulty: 'hard' } };
+    const handle = await breakoutGame.mount(
+      root,
+      createServices(store),
+      new AbortController().signal,
+      start,
+    );
+
+    const pressedTier = (): string | null | undefined =>
+      root
+        .querySelector('[data-testid="difficulty-selector"] [aria-pressed="true"]')
+        ?.getAttribute('data-difficulty');
+    const button = <T extends HTMLButtonElement>(selector: string): T => {
+      const element = root.querySelector<T>(selector);
+      if (!element) {
+        throw new Error(`Expected ${selector}`);
+      }
+      return element;
+    };
+
+    try {
+      expect(sceneState.engine?.state).toMatchObject({
+        lives: 2,
+        ballSpeed: 380,
+        status: 'ready',
+      });
+      expect(sceneState.engine?.state.paddle.width).toBe(72);
+      expect(pressedTier()).toBe('hard');
+      expect(store.getItem(storageKey)).toBe('normal');
+
+      button('[data-testid="overlay"] [data-action="primary"]').click();
+      expect(sceneState.engine?.state.status).toBe('running');
+
+      button('[data-testid="restart-button"]').click();
+      expect(sceneState.engine?.state).toMatchObject({
+        lives: 2,
+        ballSpeed: 380,
+      });
+      expect(sceneState.engine?.state.paddle.width).toBe(72);
+      expect(pressedTier()).toBe('hard');
+      expect(store.getItem(storageKey)).toBe('normal');
+
+      button('[data-testid="difficulty-selector"] [data-difficulty="easy"]').click();
+      expect(pressedTier()).toBe('easy');
+      expect(sceneState.engine?.state).toMatchObject({
+        status: 'ready',
+        lives: 5,
+        ballSpeed: 280,
+      });
+      expect(sceneState.engine?.state.paddle.width).toBe(128);
+      expect(store.getItem(storageKey)).toBe('normal');
+    } finally {
+      handle.destroy();
+      root.remove();
+      sceneState.engine = null;
+    }
+  });
 });
