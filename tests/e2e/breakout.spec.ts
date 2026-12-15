@@ -126,6 +126,21 @@ test.describe('breakout gameplay', () => {
     expect(reopened).toMatchObject({ status: 'ready', lives: 5, ballSpeed: 280 });
     expect(reopened.paddle.width).toBe(128);
     await expectNoHorizontalOverflow(page);
+
+    // Restarting keeps the selected tier and its pacing.
+    await startGame(page);
+    await page.getByTestId('restart-button').click();
+    await expect.poll(() => readStatus(page)).toBe('running');
+    const restarted = await readState(page);
+    expect(restarted).toMatchObject({ lives: 5, ballSpeed: 280 });
+    expect(restarted.paddle.width).toBe(128);
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
   });
 
   test('arrow keys and A/D move the paddle', async ({ page }) => {

@@ -10,18 +10,26 @@ import {
   SAVE_FILE_KEY_PREFIX,
   SAVE_FILE_VERSION,
 } from '../../src/share/save-file';
+import {
+  DIFFICULTY_GAME_IDS,
+  difficultyKey,
+  expectDifficultyTier,
+  type DifficultyTier,
+} from './difficulty-e2e';
 
 /**
  * Browser-level save transfer, shared by every Playwright project that wires
  * `defineSaveTransferCases()` in.
  *
  * The first case is the whole product story: context A starts with a real
- * `report.history`, a three-day `daily.history` and a `snake.highscore`, exports
- * them from `#/records` through the real download path, and a brand-new context
- * B with the same origin and empty storage imports that exact file. B's
- * `#/records` then shows the imported record, `#/daily` shows the imported
- * three-day streak, the Snake page reads the imported best score back, and the
- * three stored keys are byte-for-byte the exported values.
+ * `report.history`, a three-day `daily.history`, a `snake.highscore` and the
+ * four games' `difficulty` preferences, exports them from `#/records` through
+ * the real download path, and a brand-new context B with the same origin and
+ * empty storage imports that exact file. B's `#/records` then shows the
+ * imported record, `#/daily` shows the imported three-day streak, all four
+ * game pages read the imported difficulty preference back, the Snake page
+ * reads the imported best score back, and all seven stored keys are
+ * byte-for-byte the exported values.
  *
  * The second case keeps proving the rejection contract from a populated store:
  * a truncated JSON file and a structurally valid file that carries a key
@@ -77,11 +85,27 @@ const DAILY_VALUE = JSON.stringify({
 
 const SCORE_VALUE = String(HIGH_SCORE);
 
-/** The three transfer keys exactly as they exist in context A. */
+/** One non-default tier per difficulty game, covering all three tiers. */
+const DIFFICULTY_VALUES: Readonly<Record<(typeof DIFFICULTY_GAME_IDS)[number], DifficultyTier>> = {
+  snake: 'easy',
+  tetris: 'normal',
+  '2048': 'hard',
+  breakout: 'hard',
+};
+
+const DIFFICULTY_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
+  DIFFICULTY_GAME_IDS.map((gameId) => [
+    difficultyKey(gameId),
+    DIFFICULTY_VALUES[gameId],
+  ]),
+);
+
+/** The seven transfer keys exactly as they exist in context A. */
 const SEEDED_KEYS: Readonly<Record<string, string>> = {
   [HISTORY_KEY]: HISTORY_VALUE,
   [DAILY_KEY]: DAILY_VALUE,
   [SCORE_KEY]: SCORE_VALUE,
+  ...DIFFICULTY_KEYS,
 };
 
 interface SaveFileDocument {
@@ -428,7 +452,7 @@ export function defineSaveTransferCases(): void {
     expect(await readStorageSnapshot(page)).toEqual(before);
     await expect(page.getByTestId('records-entry')).toHaveCount(1);
     await expect(page.getByTestId('save-export-status')).toHaveText(
-      '已导出 3 个键',
+      '已导出 7 个键',
     );
     await expectNoNetworkCalls(page, 'context A export');
 
@@ -463,10 +487,10 @@ export function defineSaveTransferCases(): void {
       });
       const dialog = pageB.getByRole('alertdialog');
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('将用存档里的 3 个键整份覆盖本机数据');
+      await expect(dialog).toContainText('将用存档里的 7 个键整份覆盖本机数据');
       await pageB.getByTestId('save-import-confirm').click();
       await expect(pageB.getByTestId('save-import-status')).toHaveText(
-        '已导入 3 个键',
+        '已导入 7 个键',
       );
       await expect(pageB.getByTestId('save-import-overlay')).toHaveCount(0);
 
@@ -491,12 +515,23 @@ export function defineSaveTransferCases(): void {
       );
       await expectNoNetworkCalls(pageB, 'context B daily readback');
 
-      // The imported best score is read back by the real Snake page.
-      await pageB.goto('/#/games/snake');
+      // The imported best score and difficulty preference are read back by
+      // the real Snake page.
+      await pageB.goto('/#/games/snake?debug=1');
       await expect(pageB.getByTestId('snake-game')).toBeVisible();
       await expect(pageB.getByTestId('best')).toHaveText(SCORE_VALUE, {
         timeout: 20_000,
       });
+      await expect
+        .poll(() =>
+          pageB.evaluate(
+            () =>
+              (window as unknown as { __playground?: { gameId?: string } })
+                .__playground?.gameId ?? null,
+          ),
+        )
+        .toBe('snake');
+      await expectDifficultyTier(pageB, 'snake', DIFFICULTY_VALUES.snake);
       expect(
         await pageB.evaluate(
           (storageKey) => localStorage.getItem(storageKey),
@@ -504,6 +539,39 @@ export function defineSaveTransferCases(): void {
         ),
         'the imported best score must stay stored',
       ).toBe(SCORE_VALUE);
+
+      // Every imported difficulty key drives its game page and stays stored.
+      for (const gameId of DIFFICULTY_GAME_IDS) {
+        if (gameId === 'snake') {
+          continue;
+        }
+        await pageB.goto(`/#/games/${gameId}?debug=1`);
+        await expect(pageB.getByTestId(`${gameId}-game`)).toBeVisible();
+        await expect
+          .poll(() =>
+            pageB.evaluate(
+              () =>
+                (
+                  window as unknown as {
+                    __playground?: { gameId?: string };
+                  }
+                ).__playground?.gameId ?? null,
+            ),
+          )
+          .toBe(gameId);
+        await expectDifficultyTier(
+          pageB,
+          gameId,
+          DIFFICULTY_VALUES[gameId],
+        );
+        expect(
+          await pageB.evaluate(
+            (storageKey) => localStorage.getItem(storageKey),
+            difficultyKey(gameId),
+          ),
+          `${gameId} imported difficulty must stay stored`,
+        ).toBe(DIFFICULTY_VALUES[gameId]);
+      }
 
       await expectNoNetworkCalls(pageB, 'context B import and readback');
       expect(pageErrors, 'context B must not throw').toEqual([]);

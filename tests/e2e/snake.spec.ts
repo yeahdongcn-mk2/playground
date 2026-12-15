@@ -323,5 +323,18 @@ test.describe('additional input paths', () => {
     await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
     expect((await readState(page)).stepMs).toBe(190);
     await expectNoHorizontalOverflow(page);
+
+    // Restarting keeps the remembered tier and its pacing.
+    await startGame(page);
+    await page.keyboard.press('KeyR');
+    await expect.poll(() => readStatus(page)).toBe('running');
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect((await readState(page)).stepMs).toBe(190);
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
   });
 });

@@ -375,5 +375,17 @@ test.describe('2048 rendering and teardown', () => {
     await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
     expect(await countTiles(page)).toBe(2);
     await expectNoHorizontalOverflow(page);
+
+    // Restarting keeps the selected tier and its opening tile count.
+    await startGame(page);
+    await page.keyboard.press('KeyR');
+    await expect.poll(() => countTiles(page)).toBe(2);
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
   });
 });

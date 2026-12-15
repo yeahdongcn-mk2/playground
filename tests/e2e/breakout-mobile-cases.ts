@@ -5,6 +5,7 @@ import {
   expectNoHorizontalOverflow,
   openBreakout,
   readState,
+  startGame,
 } from './breakout-helpers';
 import { endTouch, moveTouch, startTouch } from './touch-input';
 
@@ -105,6 +106,24 @@ export function defineBreakoutMobileCases(): void {
       const reopened = await readState(page);
       expect(reopened).toMatchObject({ status: 'ready', lives: 2, ballSpeed: 380 });
       expect(reopened.paddle.width).toBe(72);
+      await expectNoHorizontalOverflow(page);
+
+      // Restarting keeps the selected tier and its pacing.
+      await startGame(page);
+      await page.getByTestId('restart-button').click();
+      await expect
+        .poll(async () => (await readState(page)).status)
+        .toBe('running');
+      const restarted = await readState(page);
+      expect(restarted).toMatchObject({ lives: 2, ballSpeed: 380 });
+      expect(restarted.paddle.width).toBe(72);
+      await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('hard');
       await expectNoHorizontalOverflow(page);
     });
   });

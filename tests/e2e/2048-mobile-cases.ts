@@ -8,6 +8,7 @@ import {
   open2048,
   readState,
   readStatus,
+  startGame,
 } from './2048-helpers';
 import { endTouch, moveTouch, startTouch } from './touch-input';
 
@@ -91,6 +92,19 @@ export function define2048MobileCases(): void {
       );
       await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
       expect(await countTiles(page)).toBe(3);
+      await expectNoHorizontalOverflow(page);
+
+      // Restarting keeps the selected tier and its opening tile count.
+      await startGame(page);
+      await page.keyboard.press('KeyR');
+      await expect.poll(() => countTiles(page)).toBe(3);
+      await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('hard');
       await expectNoHorizontalOverflow(page);
     });
   });

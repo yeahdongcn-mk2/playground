@@ -5,6 +5,7 @@ import {
   openTetris,
   readState,
   readStatus,
+  startGame,
 } from './tetris-helpers';
 
 /**
@@ -101,6 +102,20 @@ export function defineTetrisMobileCases(): void {
       );
       await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
       expect((await readState(page)).gravityMs).toBe(550);
+      await expectNoHorizontalOverflow(page);
+
+      // Restarting keeps the selected tier and its gravity.
+      await startGame(page);
+      await page.keyboard.press('KeyR');
+      await expect.poll(() => readStatus(page)).toBe('running');
+      await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect((await readState(page)).gravityMs).toBe(550);
+      expect(
+        await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
+      ).toBe('hard');
       await expectNoHorizontalOverflow(page);
     });
 

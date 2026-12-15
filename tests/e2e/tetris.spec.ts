@@ -170,6 +170,18 @@ test.describe('tetris gameplay', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect((await readState(page)).gravityMs).toBe(550);
 
+    // Restarting keeps the selected tier and its gravity.
+    await startGame(page);
+    await page.keyboard.press('KeyR');
+    await expect.poll(() => readStatus(page)).toBe('running');
+    await expect(
+      page.getByTestId('difficulty-selector').locator('[data-difficulty="hard"]'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect((await readState(page)).gravityMs).toBe(550);
+    expect(
+      await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
+    ).toBe('hard');
+
     // The buttons are keyboard operable and persist the chosen tier too.
     const easy = page
       .getByTestId('difficulty-selector')

@@ -6,6 +6,16 @@ import {
   encodeChallengeLink,
 } from '../../src/share/challenge-link';
 import {
+  DIFFICULTY_GAME_IDS,
+  DIFFICULTY_TIERS,
+  cleanContextOptions,
+  difficultyKey,
+  difficultySettleQuery,
+  expectDifficultySelector,
+  expectDifficultyTier,
+  settleGameRound,
+} from './difficulty-e2e';
+import {
   createSeededRng,
   DEFAULT_SNAKE_CONFIG,
   SnakeEngine,
@@ -78,6 +88,38 @@ const CROSS_GAME_CODE = encodeChallengeLink({
     accent: '#c084fc',
   },
 });
+
+const DIFFICULTY_CHALLENGE_SEED = 0x1234abcd;
+
+/** Titles for the friend card attached to each deterministic difficulty link. */
+const DIFFICULTY_GAME_TITLES = {
+  snake: '贪食蛇',
+  tetris: '俄罗斯方块',
+  '2048': '2048',
+  breakout: '打砖块',
+} as const;
+
+/** Build a production challenge hash requesting one game at one tier. */
+function difficultyChallengeHref(
+  gameId: (typeof DIFFICULTY_GAME_IDS)[number],
+  tier: (typeof DIFFICULTY_TIERS)[number],
+): string {
+  const code = encodeChallengeLink({
+    gameId,
+    seed: DIFFICULTY_CHALLENGE_SEED,
+    config: { difficulty: tier },
+    card: {
+      gameId,
+      gameTitle: DIFFICULTY_GAME_TITLES[gameId],
+      result: 'lost',
+      primaryNumber: 0,
+      secondaryNumbers: [3, 150],
+      timeLabel: FIXTURE_TIME_LABEL,
+      accent: '#a3e635',
+    },
+  });
+  return challengeHref(gameId, code);
+}
 
 interface DebugSeam {
   readonly gameId?: string;
@@ -513,9 +555,10 @@ export function defineChallengeCases(): void {
     });
 
     test('a settled round hands over a link that replays the seed and wins the comparison', async ({
+      browser,
       page,
     }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(360_000);
 
       // Guard the fixture itself: if an engine change moves the first fruit, the
       // replay script below would no longer eat it without steering.
@@ -706,6 +749,97 @@ export function defineChallengeCases(): void {
         expect(friendPageErrors, 'the challenge page must not throw').toEqual([]);
       } finally {
         await friendPage.close();
+      }
+
+      // Every difficulty-enabled game and every tier: a fresh context opens
+      // the challenge link at the requested tier, and its settlement link
+      // carries the tier that was actually in play.
+      for (const gameId of DIFFICULTY_GAME_IDS) {
+        for (const tier of DIFFICULTY_TIERS) {
+          await test.step(`${gameId} challenge at ${tier}`, async () => {
+            const href = difficultyChallengeHref(gameId, tier);
+            const browserName = browser.browserType().name();
+            const context = await browser.newContext(cleanContextOptions());
+            if (browserName === 'chromium') {
+              await context.grantPermissions([
+                'clipboard-read',
+                'clipboard-write',
+              ]);
+            }
+            const freshPage = await context.newPage();
+            try {
+              // Observe the opening through the debug seam in a clean context;
+              // no stored preference exists, so the tier can only come from
+              // the challenge start configuration.
+              await freshPage.goto(`/${href}&debug=1`);
+              const root = freshPage.getByTestId(`${gameId}-game`);
+              await expect(root).toBeVisible();
+              await expect
+                .poll(() =>
+                  freshPage.evaluate(
+                    () =>
+                      (window as unknown as { __playground?: DebugSeam })
+                        .__playground?.gameId ?? null,
+                  ),
+                )
+                .toBe(gameId);
+              await expectDifficultyTier(freshPage, gameId, tier);
+              expect(
+                await freshPage.evaluate(
+                  (key) => localStorage.getItem(key),
+                  difficultyKey(gameId),
+                ),
+                `${gameId} challenge open must not write a local preference`,
+              ).toBeNull();
+
+              // Settle the round at the same tier and replay the settlement
+              // link: the current tier must be written back into it.
+              await freshPage.goto(
+                `/${href}&${difficultySettleQuery(gameId)}`,
+              );
+              // The URL only changes its hash, so reload to guarantee a fresh
+              // mount at the deterministic settlement configuration.
+              await freshPage.reload();
+              await expect(root).toBeVisible();
+              await expectDifficultySelector(freshPage, tier);
+              await settleGameRound(freshPage, gameId);
+              await expect(
+                freshPage.getByTestId('challenge-compare-view'),
+              ).toBeVisible();
+              await freshPage
+                .getByTestId('overlay-actions')
+                .getByTestId('challenge-button')
+                .click();
+              const link = await readChallengeLink(freshPage);
+              const linkUrl = new URL(link);
+              expect(linkUrl.hash).toMatch(
+                new RegExp(`^#/games/${gameId}\\?`),
+              );
+              const query = new URLSearchParams(
+                linkUrl.hash.slice(linkUrl.hash.indexOf('?') + 1),
+              );
+              const decoded = decodeChallengeLink(query.get('challenge') ?? '');
+              if (!decoded.ok) {
+                throw new Error(
+                  `the ${gameId}/${tier} challenge code must decode: ${decoded.code} ${decoded.message}`,
+                );
+              }
+              expect(decoded.gameId).toBe(gameId);
+              expect(decoded.seed).toBe(DIFFICULTY_CHALLENGE_SEED);
+              expect(decoded.config).toEqual({ difficulty: tier });
+              expect(decoded.card.gameId).toBe(gameId);
+              expect(
+                await freshPage.evaluate(
+                  (key) => localStorage.getItem(key),
+                  difficultyKey(gameId),
+                ),
+                `${gameId} challenge settlement must not write a local preference`,
+              ).toBeNull();
+            } finally {
+              await context.close();
+            }
+          });
+        }
       }
     });
 
