@@ -1,5 +1,5 @@
 /**
- * Engine-agnostic input primitives shared by Phaser, Three.js and DOM games.
+ * Engine-agnostic input primitives shared by the Canvas 2D and DOM games.
  * Games keep their own gesture rules, but key mapping and direction math should
  * stay consistent so muscle memory carries across games.
  */

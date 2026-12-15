@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   clampPoint,
@@ -46,6 +47,16 @@ describe('normalizeVector', () => {
     expect(normalizeVector(0, 0)).toEqual({ x: 0, y: 0 });
     expect(normalizeVector(3, 4)).toEqual({ x: 0.6, y: 0.8 });
     expect(normalizeVector(Number.NaN, 1)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('input source comments', () => {
+  it('does not attribute the input primitives to Phaser', () => {
+    const source = readFileSync(new URL('./input.ts', import.meta.url), 'utf8');
+    const comments = [...source.matchAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g)]
+      .map((match) => match[0])
+      .join('\n');
+    expect(comments).not.toMatch(/phaser/i);
   });
 });
 
