@@ -297,10 +297,15 @@ describe('tetris challenge difficulty', () => {
     expect(store.getItem(DIFFICULTY_KEY)).toBeNull();
   });
 
-  it('keeps the round tier on restart and never overwrites the local preference', async () => {
+  it('writes an explicit switch into the local preference and keeps that tier on restart', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'easy');
     const view = await mountTetrisGame('#/games/tetris', START, store);
+
+    // Entering with a start tier never overwrites local memory.
+    expect(pressedTiers(view.root)).toEqual(['hard']);
+    expect(view.engine.state.gravityMs).toBe(550);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
 
     const normal = view.root.querySelector<HTMLButtonElement>(
       '[data-testid="difficulty-selector"] [data-difficulty="normal"]',
@@ -308,13 +313,31 @@ describe('tetris challenge difficulty', () => {
     normal?.click();
     expect(pressedTiers(view.root)).toEqual(['normal']);
     expect(view.engine.state.gravityMs).toBe(800);
-    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
 
     view.root
       .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!
       .click();
     expect(pressedTiers(view.root)).toEqual(['normal']);
     expect(view.engine.state.gravityMs).toBe(800);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+  });
+
+  it('does not write local preference when a start round finishes', async () => {
+    const rows = Array.from({ length: 20 }, () => 'I'.repeat(10));
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const view = await mountTetrisGame(
+      `#/games/tetris?debug=1&board=${rows.join('/')}`,
+      START,
+      store,
+    );
+
+    expect(
+      view.root.querySelector('[data-testid="tetris-game"]')?.getAttribute('data-status'),
+    ).toBe('gameover');
+    expect(pressedTiers(view.root)).toEqual(['hard']);
+    expect(view.engine.state.gravityMs).toBe(550);
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
   });
 });

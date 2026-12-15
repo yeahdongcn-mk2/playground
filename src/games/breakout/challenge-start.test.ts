@@ -260,7 +260,7 @@ describe('breakout challenge start', () => {
     }
   });
 
-  it('uses start.config over local preference without overwriting it or losing it on restart', async () => {
+  it('uses start.config over local preference, never writes on entry or restart, and writes an explicit switch', async () => {
     const store = new MemoryStore();
     const storageKey = 'playground:v1:breakout.difficulty';
     store.setItem(storageKey, 'normal');
@@ -317,7 +317,44 @@ describe('breakout challenge start', () => {
         ballSpeed: 280,
       });
       expect(sceneState.engine?.state.paddle.width).toBe(128);
-      expect(store.getItem(storageKey)).toBe('normal');
+      expect(store.getItem(storageKey)).toBe('easy');
+    } finally {
+      handle.destroy();
+      root.remove();
+      sceneState.engine = null;
+    }
+  });
+
+  it('does not write local preference when a start round finishes', async () => {
+    const store = new MemoryStore();
+    const storageKey = 'playground:v1:breakout.difficulty';
+    store.setItem(storageKey, 'easy');
+    window.location.hash = '#/games/breakout?debug=1&lives=1&ball=240,700,0,600';
+    const root = document.createElement('div');
+    document.body.append(root);
+    const handle = await breakoutGame.mount(
+      root,
+      createServices(store),
+      new AbortController().signal,
+      { seed: 7, config: { difficulty: 'hard' } },
+    );
+    try {
+      const engine = sceneState.engine;
+      if (!engine) {
+        throw new Error('Expected the mocked scene to receive the engine');
+      }
+      const primary = root.querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      );
+      if (!primary) {
+        throw new Error('Expected the overlay primary button');
+      }
+      primary.click();
+      for (let step = 0; step < 2_000 && engine.currentStatus !== 'gameover'; step += 1) {
+        engine.update(1000 / 120);
+      }
+      expect(engine.currentStatus).toBe('gameover');
+      expect(store.getItem(storageKey)).toBe('easy');
     } finally {
       handle.destroy();
       root.remove();

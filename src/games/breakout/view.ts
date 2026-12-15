@@ -633,18 +633,18 @@ export async function mountBreakout(
   }
 
   /**
-   * Switch difficulty tier: persist only for an ordinary entry, then reset
-   * the engine to the new tier's initial state with a fresh round seed and
-   * make the challenge link carry the tier now in play.
+   * Switch difficulty tier: an explicit switch always updates the local
+   * preference, including inside a challenge or daily round. Then reset the
+   * engine to the new tier's initial state with a fresh round seed and make
+   * the challenge link carry the tier now in play. Entering or finishing a
+   * `start` round itself never writes the preference.
    */
   function applyDifficulty(next: BreakoutDifficulty): void {
     if (next === currentDifficulty) {
       return;
     }
     currentDifficulty = next;
-    if (start === undefined) {
-      writeDifficulty(services.storage, 'breakout', next);
-    }
+    writeDifficulty(services.storage, 'breakout', next);
     roundConfig = { difficulty: next };
     clearSettlementActions();
     roundSeed = nextSeed();

@@ -1628,7 +1628,7 @@ describe('breakout difficulty selector', () => {
     expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
   });
 
-  it('honours start.config over local preference and keeps it on restart', async () => {
+  it('honours start.config over local preference, writes an explicit switch and keeps the tier on restart', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'normal');
     const start: GameStart = { seed: 7, config: { difficulty: 'hard' } };
@@ -1645,6 +1645,7 @@ describe('breakout difficulty selector', () => {
 
     advanceUntil('levelclear');
     expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
 
     root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
     expect(pressedDifficulty(root)).toEqual(['hard']);
@@ -1656,10 +1657,37 @@ describe('breakout difficulty selector', () => {
     expect(pressedDifficulty(root)).toEqual(['easy']);
     expect(requireEngine().state).toMatchObject({ lives: 5, ballSpeed: 280 });
     expect(requireEngine().state.paddle.width).toBe(128);
-    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
 
     advanceUntil('levelclear');
     expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'easy' });
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('does not write or overwrite local preference when a daily start is entered or finished', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    const dailyStart: GameStart = {
+      seed: 7,
+      config: { difficulty: 'normal' },
+      daily: '1970-01-04',
+    };
+    const root = await mount('#/games/breakout?debug=1', store, dailyStart);
+
+    expect(pressedDifficulty(root)).toEqual(['normal']);
+    expect(requireEngine().state).toMatchObject({ lives: 3, ballSpeed: 320 });
+    expect(requireEngine().state.paddle.width).toBe(96);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    // Finish the same daily start from a deterministic debug ball; the debug
+    // lives override only shortens the run and leaves the tier untouched.
+    const finished = await remount(GAMEOVER_HASH, store, dailyStart);
+    primaryButton(finished).click();
+    advanceUntil('gameover');
+    expect(decodeSettlementAction(finished).config).toEqual({
+      difficulty: 'normal',
+    });
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
   });
 });
 
