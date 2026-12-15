@@ -1404,7 +1404,7 @@ describe('tetris difficulty selector', () => {
     expect(view.store.getItem(DIFFICULTY_KEY)).toBeNull();
   });
 
-  it('uses start.config.difficulty over the local preference without overwriting it, and keeps the round tier on restart', async () => {
+  it('prefers start.config.difficulty, persists an explicit in-round switch and keeps it on restart', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'easy');
     const start: GameStart = {
@@ -1413,16 +1413,19 @@ describe('tetris difficulty selector', () => {
     };
     const view = await mountView(READY_HASH, store, start);
 
+    // The start tier wins over local memory and entering the round leaves the
+    // saved preference untouched.
     expect(pressedTiers(view.root)).toEqual(['hard']);
     expect(currentEngine().state.gravityMs).toBe(550);
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
 
-    // Switching tier inside a challenge round changes this round only.
+    // An explicit selector click always writes the local preference, including
+    // inside a challenge round, and restarts at the new tier.
     difficultyButton(view.root, 'normal').click();
     expect(pressedTiers(view.root)).toEqual(['normal']);
     expect(currentEngine().state.gravityMs).toBe(800);
     expect(textOf(view.root, 'speed')).toBe('1.00×');
-    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
 
     view.root
       .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!
@@ -1430,7 +1433,30 @@ describe('tetris difficulty selector', () => {
     expect(pressedTiers(view.root)).toEqual(['normal']);
     expect(currentEngine().state.gravityMs).toBe(800);
     expect(textOf(view.root, 'status')).toBe('进行中');
-    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+  });
+
+  it('does not write or overwrite the local preference when a start round is entered or finished', async () => {
+    const challengeStore = new MemoryStore();
+    challengeStore.setItem(DIFFICULTY_KEY, 'easy');
+    const challenge = await mountView(fullBoardHash(), challengeStore, {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    });
+    expect(pressedTiers(challenge.root)).toEqual(['hard']);
+    expect(decodeSettlementAction(challenge.root).config).toEqual({
+      difficulty: 'hard',
+    });
+    expect(challengeStore.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    closeMounted();
+    const dailyStore = new MemoryStore();
+    const daily = await mountView(fullBoardHash(), dailyStore, dailyStart());
+    expect(pressedTiers(daily.root)).toEqual(['normal']);
+    expect(decodeSettlementAction(daily.root).config).toEqual({
+      difficulty: 'normal',
+    });
+    expect(dailyStore.getItem(DIFFICULTY_KEY)).toBeNull();
   });
 
   it('encodes the current tier in the settlement challenge link', async () => {
@@ -1441,6 +1467,11 @@ describe('tetris difficulty selector', () => {
     const challenge = await mountView(`${fullBoardHash()}&seed=7`, new MemoryStore(), start);
     expect(decodeSettlementAction(challenge.root).config).toEqual({
       difficulty: 'hard',
+    });
+
+    difficultyButton(challenge.root, 'easy').click();
+    expect(decodeSettlementAction(challenge.root).config).toEqual({
+      difficulty: 'easy',
     });
 
     closeMounted();

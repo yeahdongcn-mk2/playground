@@ -560,16 +560,16 @@ export async function mountTetris(
 
   /**
    * Switch difficulty tier, reset the engine to the new tier's initial ready
-   * state, and persist the choice only for an ordinary (non-start) mount.
+   * state, and persist the choice. A player's explicit switch always updates
+   * the local preference, including inside a challenge or daily round; only
+   * entering or finishing a `start` round leaves the saved preference alone.
    */
   function selectDifficulty(raw: string | undefined): void {
     const next = parseDifficulty(raw);
     if (next === currentDifficulty) {
       return;
     }
-    if (start === undefined) {
-      writeDifficulty(services.storage, 'tetris', next);
-    }
+    writeDifficulty(services.storage, 'tetris', next);
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
     clearSettlementActions();
