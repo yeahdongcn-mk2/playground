@@ -1169,6 +1169,170 @@ describe('snake restart seed', () => {
   });
 });
 
+describe('snake difficulty selector', () => {
+  const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
+
+  function difficultyButtons(root: HTMLElement): HTMLButtonElement[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    );
+  }
+
+  function pressedDifficulty(root: HTMLElement): string[] {
+    return difficultyButtons(root)
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.dataset.difficulty ?? '');
+  }
+
+  it('renders three labelled buttons with a single pressed tier', async () => {
+    const { root, scene } = await mount();
+    const selector = root.querySelector('[data-testid="difficulty-selector"]');
+    expect(selector).not.toBeNull();
+    expect(selector?.getAttribute('role')).toBe('group');
+
+    const buttons = difficultyButtons(root);
+    expect(buttons.map((item) => item.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    expect(buttons.map((item) => item.textContent)).toEqual([
+      '简单',
+      '普通',
+      '困难',
+    ]);
+    for (const item of buttons) {
+      expect(item.tagName).toBe('BUTTON');
+      expect(item.type).toBe('button');
+      expect(item.disabled).toBe(false);
+    }
+    expect(pressedDifficulty(root)).toEqual(['normal']);
+    expect(scene.engine.state.stepMs).toBe(150);
+  });
+
+  it('activates the selector with the keyboard', async () => {
+    const { root, scene } = await mount();
+    const [easy, , hard] = difficultyButtons(root);
+    expect(easy).toBeDefined();
+    expect(hard).toBeDefined();
+
+    hard?.focus();
+    expect(document.activeElement).toBe(hard);
+    hard?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+      }),
+    );
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(scene.engine.state.stepMs).toBe(115);
+
+    easy?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: ' ',
+        code: 'Space',
+        bubbles: true,
+      }),
+    );
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(scene.engine.state.stepMs).toBe(190);
+  });
+
+  it('reads a valid stored preference and falls back to normal for invalid values', async () => {
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    const hard = await mount();
+    expect(pressedDifficulty(hard.root)).toEqual(['hard']);
+    expect(hard.scene.engine.state.stepMs).toBe(115);
+
+    hard.handle.destroy();
+    hard.root.remove();
+    mounted = null;
+
+    store.setItem(DIFFICULTY_KEY, 'insane');
+    const invalid = await mount();
+    expect(pressedDifficulty(invalid.root)).toEqual(['normal']);
+    expect(invalid.scene.engine.state.stepMs).toBe(150);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('insane');
+  });
+
+  it('persists a clicked tier, resets the round, and survives a remount', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=11,10');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(scene.engine.state.score).toBe(10);
+    expect(scene.engine.state.snake).toHaveLength(4);
+
+    press(button(root, '[data-testid="difficulty-selector"] [data-difficulty="hard"]'));
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('hard');
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(scene.engine.state.status).toBe('ready');
+    expect(scene.engine.state.score).toBe(0);
+    expect(scene.engine.state.snake).toHaveLength(3);
+    expect(scene.engine.state.stepMs).toBe(115);
+    expect(scene.engine.state.baseStepMs).toBe(115);
+    expect(textOf(root, 'score')).toBe('0');
+
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+
+    const remounted = await mount('#/games/snake?debug=1');
+    expect(pressedDifficulty(remounted.root)).toEqual(['hard']);
+    expect(remounted.scene.engine.state.stepMs).toBe(115);
+  });
+
+  it('prefers start.config.difficulty without overwriting the saved preference', async () => {
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    const start: GameStart = {
+      seed: 9_001,
+      config: { difficulty: 'hard' },
+    };
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0', start);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('normal');
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(scene.engine.state.stepMs).toBe(115);
+
+    press(button(root, '[data-testid="difficulty-selector"] [data-difficulty="easy"]'));
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(scene.engine.state.stepMs).toBe(190);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('normal');
+
+    // Restarting the same local round keeps the tier chosen in this round.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    press(button(root, '[data-action="restart"]'));
+    expect(scene.engine.state.status).toBe('running');
+    expect(scene.engine.state.stepMs).toBe(190);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('normal');
+  });
+
+  it('encodes the active difficulty in the round challenge link', async () => {
+    const start: GameStart = {
+      seed: 9_002,
+      config: { difficulty: 'hard' },
+    };
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0', start);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+
+    // An ordinary round that switches tier also links the current tier.
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    store.values.clear();
+    const ordinary = await mount('#/games/snake?debug=1&food=0,0');
+    press(button(ordinary.root, '[data-testid="difficulty-selector"] [data-difficulty="easy"]'));
+    press(button(ordinary.root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(ordinary.scene);
+    expect(decodeSettlementAction(ordinary.root).config).toEqual({
+      difficulty: 'easy',
+    });
+  });
+});
+
 /** Body of the `@media (max-width: 560px)` block that contains `needle`. */
 function narrowMediaBlock(needle: string): string {
   let cursor = 0;
@@ -1270,6 +1434,20 @@ describe('snake terminal overlay CSS contract', () => {
     // overlay and the existing phone look.
     expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-overlay\s*\{[^}]*position:\s*fixed/m);
     expect(SNAKE_CSS).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index:\s*30/m);
+  });
+});
+
+describe('snake difficulty selector CSS contract', () => {
+  it('keeps three shrinkable buttons with 44px touch targets at 320px', () => {
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-difficulty\s*\{[^}]*min-width:\s*0/,
+    );
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-difficulty-selector\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)[^}]*min-width:\s*0/,
+    );
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-difficulty__button\s*\{[^}]*min-width:\s*0[^}]*min-height:\s*44px/,
+    );
   });
 });
 

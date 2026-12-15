@@ -119,7 +119,7 @@ export class SnakeEngine {
   readonly width: number;
   readonly height: number;
 
-  private readonly config: SnakeConfig;
+  private config: SnakeConfig;
   private rng: () => number;
   private readonly initialLayout: readonly Cell[] | null;
   private readonly initialDirection: Direction;
@@ -206,6 +206,33 @@ export class SnakeEngine {
    * advancing, preserving the old restart behaviour.
    */
   restart(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = createSeededRng(seed);
+    }
+    this.reset();
+  }
+
+  /**
+   * Replace the engine configuration and reset to a fresh ready round.
+   *
+   * Used when the player switches difficulty tier: only the tuning fields
+   * change, so the existing board and settle state are replaced with the new
+   * tier's initial state. A different board size is rejected before any state
+   * is touched because width and height are fixed at construction.
+   */
+  setConfig(config: Readonly<SnakeConfig>, seed?: number): void {
+    if (config.width !== this.width || config.height !== this.height) {
+      throw new Error('Snake board size cannot change after creation.');
+    }
+    const previous = this.config;
+    this.config = { ...config };
+    try {
+      this.validateConfig();
+      this.validateInitialLayout();
+    } catch (error) {
+      this.config = previous;
+      throw error;
+    }
     if (seed !== undefined) {
       this.rng = createSeededRng(seed);
     }
