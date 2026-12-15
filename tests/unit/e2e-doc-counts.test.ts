@@ -1,8 +1,20 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  E2eDocCountsError,
+  PLAYWRIGHT_LIST_REPORT_PATH,
+  collectPlaywrightListSync,
+  parseDocumentedE2eCount,
+  parsePlaywrightList,
+  verifyE2eDocCounts,
+} from '../../scripts/lib/e2e-doc-counts.mjs';
+import type {
+  E2eCounts,
+  E2eDocument,
+  PlaywrightListCounts,
+} from '../../scripts/lib/e2e-doc-counts.mjs';
 
 /**
  * Guard the whole-project e2e count documented next to `npm run test:e2e`.
@@ -14,12 +26,6 @@ import { describe, expect, it } from 'vitest';
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PLAYWRIGHT_BIN = join(
-  ROOT,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'playwright.cmd' : 'playwright',
-);
 
 /** Documents that record the whole-project `npm run test:e2e` count. */
 const E2E_DOC_PATHS = ['README.md', 'docs/framework.md'] as const;
@@ -38,299 +44,8 @@ const EXPECTED_E2E_COUNTS = {
   mobileWebkit: 92,
 } as const;
 
-type E2eField = 'total' | 'chromium' | 'mobile' | 'mobile-webkit';
-
-interface E2eCounts {
-  total: number;
-  chromium: number;
-  mobile: number;
-  mobileWebkit: number;
-}
-
-interface E2eDocument {
-  path: string;
-  text: string;
-}
-
-interface DocumentedE2eCount extends E2eCounts {
-  line: number;
-}
-
-interface PlaywrightMeasurement {
-  total: number;
-  byProject: Record<string, number>;
-}
-
-interface E2eProblem {
-  kind: 'measured-mismatch' | 'documented-mismatch' | 'missing-count';
-  file: string;
-  line: number | null;
-  field: E2eField | null;
-  documented: number | null;
-  measured: number | null;
-  reason: string;
-}
-
-const E2E_COMMAND_PATTERN = /npm run test:e2e(?![\w:])/;
-// Anchor the count to the e2e command: docs/framework.md also records the
-// unit-test count on the same line, before `npm run test:e2e`.
-const TOTAL_PATTERN = /npm run test:e2e(?![\w:])[^\r\n]*?(\d+)\s+passed/;
-const BREAKDOWN_PATTERN = /桌面\s*(\d+)\s*\+\s*手机\s*(\d+)\s*\+\s*WebKit\s*(\d+)/;
-
-class E2eDocCountsError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'E2eDocCountsError';
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function fieldLabel(field: E2eField): string {
-  switch (field) {
-    case 'total':
-      return '总数';
-    case 'chromium':
-      return '桌面（chromium）分项';
-    case 'mobile':
-      return '手机（mobile）分项';
-    case 'mobile-webkit':
-      return 'WebKit（mobile-webkit）分项';
-  }
-}
-
-function projectCount(measurement: PlaywrightMeasurement, project: string): number {
+function projectCount(measurement: PlaywrightListCounts, project: string): number {
   return measurement.byProject[project] ?? 0;
-}
-
-function formatMeasured(measurement: PlaywrightMeasurement): string {
-  return `总数 ${measurement.total}（桌面 ${projectCount(measurement, 'chromium')} + 手机 ${projectCount(measurement, 'mobile')} + WebKit ${projectCount(measurement, 'mobile-webkit')}）`;
-}
-
-function formatExpected(expected: E2eCounts): string {
-  return `总数 ${expected.total}（桌面 ${expected.chromium} + 手机 ${expected.mobile} + WebKit ${expected.mobileWebkit}）`;
-}
-
-/** Find the documented e2e count on the same line as `npm run test:e2e`. */
-function parseDocumentedE2eCount(
-  text: string,
-  file = 'document',
-): DocumentedE2eCount {
-  const lines = text.split(/\r?\n/);
-  let sawCommand = false;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? '';
-    if (!E2E_COMMAND_PATTERN.test(line)) continue;
-    sawCommand = true;
-
-    const totalMatch = TOTAL_PATTERN.exec(line);
-    // Command tables / usage blocks mention the command without a count.
-    if (totalMatch?.[1] === undefined) continue;
-
-    const breakdown = BREAKDOWN_PATTERN.exec(line);
-    if (breakdown === null) {
-      throw new E2eDocCountsError(
-        `${file}:${index + 1}: \`npm run test:e2e\` 计数行缺少分项 "桌面 N + 手机 N + WebKit N"（文档行：${line.trim()}）`,
-      );
-    }
-
-    return {
-      line: index + 1,
-      total: Number(totalMatch[1]),
-      chromium: Number(breakdown[1]),
-      mobile: Number(breakdown[2]),
-      mobileWebkit: Number(breakdown[3]),
-    };
-  }
-
-  if (sawCommand) {
-    throw new E2eDocCountsError(
-      `${file}: npm run test:e2e 同行缺少 "N passed" 计数`,
-    );
-  }
-  throw new E2eDocCountsError(`${file}: 找不到 npm run test:e2e 的计数行`);
-}
-
-/** Recursively count `--list` specs and their tests per Playwright project. */
-function parsePlaywrightList(
-  text: string,
-  source = 'Playwright --list JSON',
-): PlaywrightMeasurement {
-  let report: unknown;
-  try {
-    report = JSON.parse(text);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new E2eDocCountsError(`${source}: 不是合法的 JSON（${detail}）`);
-  }
-
-  if (!isRecord(report) || !Array.isArray(report.suites)) {
-    throw new E2eDocCountsError(`${source}: 顶层缺少 suites 数组`);
-  }
-
-  const byProject: Record<string, number> = {};
-  let total = 0;
-
-  const visitSuites = (suites: unknown[], parent: string): void => {
-    for (const suite of suites) {
-      if (!isRecord(suite)) {
-        throw new E2eDocCountsError(`${source}: suites 中的条目不是对象`);
-      }
-      const suiteTitle = typeof suite.title === 'string' ? suite.title : parent;
-
-      if (suite.specs !== undefined) {
-        if (!Array.isArray(suite.specs)) {
-          throw new E2eDocCountsError(`${source}: ${suiteTitle} 的 specs 不是数组`);
-        }
-        for (const spec of suite.specs) {
-          if (!isRecord(spec) || !Array.isArray(spec.tests)) {
-            throw new E2eDocCountsError(`${source}: ${suiteTitle} 的 spec 缺少 tests 数组`);
-          }
-          for (const test of spec.tests) {
-            if (!isRecord(test) || typeof test.projectName !== 'string') {
-              throw new E2eDocCountsError(
-                `${source}: ${suiteTitle} 中的 test 缺少 projectName`,
-              );
-            }
-            const projectName = test.projectName;
-            if (projectName === '') {
-              throw new E2eDocCountsError(
-                `${source}: ${suiteTitle} 中的 test 的 projectName 为空`,
-              );
-            }
-            // `results` may contain retries; only the listed test is counted.
-            total += 1;
-            byProject[projectName] = (byProject[projectName] ?? 0) + 1;
-          }
-        }
-      }
-
-      if (suite.suites !== undefined) {
-        if (!Array.isArray(suite.suites)) {
-          throw new E2eDocCountsError(`${source}: ${suiteTitle} 的 suites 不是数组`);
-        }
-        visitSuites(suite.suites, suiteTitle);
-      }
-    }
-  };
-
-  visitSuites(report.suites, 'root');
-  return { total, byProject };
-}
-
-function verifyE2eDocCounts({
-  documents,
-  reportText,
-  reportPath = 'Playwright --list JSON',
-  expected,
-}: {
-  documents: E2eDocument[];
-  reportText: string;
-  reportPath?: string;
-  expected: E2eCounts;
-}): {
-  measured: PlaywrightMeasurement;
-  documented: Array<DocumentedE2eCount & { file: string }>;
-  problems: E2eProblem[];
-} {
-  if (!Array.isArray(documents)) {
-    throw new E2eDocCountsError('documents 必须是文档数组');
-  }
-
-  const measured = parsePlaywrightList(reportText, reportPath);
-  const measuredLabel = formatMeasured(measured);
-  const expectedLabel = formatExpected(expected);
-  const problems: E2eProblem[] = [];
-
-  const compareMeasured = (field: E2eField, actual: number, wanted: number): void => {
-    if (actual === wanted) return;
-    problems.push({
-      kind: 'measured-mismatch',
-      file: reportPath,
-      line: null,
-      field,
-      documented: null,
-      measured: actual,
-      reason: `${reportPath}: Playwright 清单${fieldLabel(field)}实测 ${actual} 条，与锁定的 ${wanted} 条不一致（实测：${measuredLabel}；锁定：${expectedLabel}）`,
-    });
-  };
-
-  compareMeasured('total', measured.total, expected.total);
-  compareMeasured('chromium', projectCount(measured, 'chromium'), expected.chromium);
-  compareMeasured('mobile', projectCount(measured, 'mobile'), expected.mobile);
-  compareMeasured(
-    'mobile-webkit',
-    projectCount(measured, 'mobile-webkit'),
-    expected.mobileWebkit,
-  );
-
-  for (const [projectName, count] of Object.entries(measured.byProject)) {
-    if (count === 0) continue;
-    if (
-      projectName === 'chromium' ||
-      projectName === 'mobile' ||
-      projectName === 'mobile-webkit'
-    ) {
-      continue;
-    }
-    problems.push({
-      kind: 'measured-mismatch',
-      file: reportPath,
-      line: null,
-      field: null,
-      documented: null,
-      measured: count,
-      reason: `${reportPath}: Playwright 清单新增了未纳入计数的项目 ${projectName}（${count} 条），请同步 README/docs 与锁定值（实测：${measuredLabel}；锁定：${expectedLabel}）`,
-    });
-  }
-
-  const documented: Array<DocumentedE2eCount & { file: string }> = [];
-
-  for (const document of documents) {
-    let parsed: DocumentedE2eCount;
-    try {
-      parsed = parseDocumentedE2eCount(document.text, document.path);
-    } catch (error) {
-      if (!(error instanceof E2eDocCountsError)) throw error;
-      problems.push({
-        kind: 'missing-count',
-        file: document.path,
-        line: null,
-        field: null,
-        documented: null,
-        measured: measured.total,
-        reason: error.message,
-      });
-      continue;
-    }
-
-    documented.push({ file: document.path, ...parsed });
-
-    const comparisons: Array<[E2eField, number, number]> = [
-      ['total', parsed.total, measured.total],
-      ['chromium', parsed.chromium, projectCount(measured, 'chromium')],
-      ['mobile', parsed.mobile, projectCount(measured, 'mobile')],
-      ['mobile-webkit', parsed.mobileWebkit, projectCount(measured, 'mobile-webkit')],
-    ];
-
-    for (const [field, documentedCount, measuredCount] of comparisons) {
-      if (documentedCount === measuredCount) continue;
-      problems.push({
-        kind: 'documented-mismatch',
-        file: document.path,
-        line: parsed.line,
-        field,
-        documented: documentedCount,
-        measured: measuredCount,
-        reason: `${document.path}:${parsed.line}: 文档${fieldLabel(field)}写 ${documentedCount} 条，Playwright 清单实测 ${measuredCount} 条（文档：${parsed.total} passed（桌面 ${parsed.chromium} + 手机 ${parsed.mobile} + WebKit ${parsed.mobileWebkit}）；实测：${measuredLabel}）`,
-      });
-    }
-  }
-
-  return { measured, documented, problems };
 }
 
 function docsWithE2eCounts(counts: E2eCounts): E2eDocument[] {
@@ -659,22 +374,14 @@ describe('verifyE2eDocCounts', () => {
 
 describe('committed e2e documentation', () => {
   it('matches the actual Playwright --list manifest and the locked counts', () => {
-    const result = spawnSync(
-      PLAYWRIGHT_BIN,
-      ['test', '--list', '--reporter=json'],
-      {
-        cwd: ROOT,
-        encoding: 'utf8',
-        timeout: 60_000,
-        maxBuffer: 20 * 1024 * 1024,
-      },
-    );
+    const collection = collectPlaywrightListSync();
 
-    expect(result.error).toBeUndefined();
+    expect(collection.reportPath).toBe(PLAYWRIGHT_LIST_REPORT_PATH);
     expect(
-      result.status,
-      `playwright test --list 退出码 ${String(result.status)}：${result.stderr}`,
-    ).toBe(0);
+      collection.fromCache,
+      '应复用 Vitest globalSetup 缓存的 Playwright 清单',
+    ).toBe(true);
+    expect(collection.reportText.length).toBeGreaterThan(0);
 
     const documents = E2E_DOC_PATHS.map((path) => ({
       path,
@@ -682,8 +389,8 @@ describe('committed e2e documentation', () => {
     }));
     const verification = verifyE2eDocCounts({
       documents,
-      reportText: result.stdout,
-      reportPath: 'playwright test --list --reporter=json',
+      reportText: collection.reportText,
+      reportPath: collection.reportPath,
       expected: EXPECTED_E2E_COUNTS,
     });
 
