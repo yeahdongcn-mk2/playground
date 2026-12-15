@@ -63,7 +63,7 @@ function environmentSection(): string {
   return section(FRAMEWORK, '## 13. ');
 }
 
-/** Section 14 (性能与已知限制), which records the missing Phaser chunk state. */
+/** Section 14 (性能与已知限制), which records the removed Phaser adapter state. */
 function performanceSection(): string {
   return section(FRAMEWORK, '## 14. ');
 }
@@ -97,7 +97,7 @@ function budgetBullet(): string {
 describe('framework check:budget documentation', () => {
   it('keeps the three documented limits in sync with the budget implementation', () => {
     expect(ENTRY_LIMIT).toBe(50 * KB);
-    expect(TOTAL_JS_LIMIT).toBe(480 * KB);
+    expect(TOTAL_JS_LIMIT).toBe(180 * KB);
     expect(PER_GAME_LIMIT).toBe(35 * KB);
   });
 
@@ -263,23 +263,26 @@ describe('framework check:budget documentation', () => {
     expect(allJs?.[2]).toBe(readmeAllJs?.[1]);
   });
 
-  it('documents that no Phaser chunk is built and keeps README in sync', () => {
+  it('documents that the Phaser adapter and dependency are removed and keeps README in sync', () => {
     const line = uniqueLine(
       performanceSection(),
-      'Phaser chunk',
+      '旧 Phaser 适配层',
       'docs/framework.md 第 14 节',
     );
-    expect(line, '第 14 节应说明旧 Phaser 适配层已无游戏引用').toContain(
-      '旧 Phaser 适配层已无游戏引用',
+    expect(line, '第 14 节应说明旧 Phaser 适配层与依赖已移除').toContain(
+      '旧 Phaser 适配层与依赖已移除',
     );
-    expect(line, '第 14 节应说明旧 Phaser 适配层待 #1207 移除').toContain('#1207');
-    expect(line, '第 14 节应说明构建不再产出 Phaser chunk').toContain('missing');
+    expect(line, '第 14 节不应再保留待 #1207 的旧口径').not.toContain('#1207');
+    expect(line, '第 14 节应说明构建不再产出 Phaser chunk').toContain(
+      '构建不再产出 Phaser chunk',
+    );
 
-    // README pastes the real `npm run check:budget` output; the docs must not
-    // drift away from that copy.
-    const readmePhaser = /Phaser chunk: ([^\n]+)/.exec(section(README, '## 验证'));
-    expect(readmePhaser?.[1], 'README 应粘贴 check:budget 的 Phaser chunk 实测行').toBe(
-      'missing (expected dist/assets/phaser-arcade-physics-*.js)',
+    // README pastes the real `npm run check:budget` output; the dedicated
+    // Phaser chunk line was removed together with the reporting code.
+    const verification = section(README, '## 验证');
+    expect(verification, 'README 不应再粘贴 check:budget 的 Phaser chunk 报告行').not.toMatch(
+      /Phaser chunk:/,
     );
+    expect(verification, 'README 不应再保留待 #1207 移除的旧口径').not.toContain('#1207');
   });
 });

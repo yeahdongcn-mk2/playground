@@ -1,5 +1,5 @@
 import { formatBudgetMetricsLine } from './lib/budget-metrics.mjs';
-import { BudgetError, formatGzipKb, measureBudget } from './lib/budget.mjs';
+import { BudgetError, formatGzipKb, measureBudget, TOTAL_JS_LIMIT } from './lib/budget.mjs';
 
 let report;
 try {
@@ -16,19 +16,9 @@ console.log(
   `Entry JS: ${formatGzipKb(report.entry.bytes)} (${formatGzipKb(report.entry.gzipBytes)} gzip)`,
 );
 console.log(
-  `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget 480 KB)`,
+  `All JS chunks: ${formatGzipKb(report.allJs.gzipBytes)} gzip (2D game budget ${TOTAL_JS_LIMIT / 1024} KB)`,
 );
 console.log(`CSS: ${formatGzipKb(report.cssGzipBytes)} gzip`);
-
-// Reporting only: the Phaser chunk has no budget threshold yet, and an empty
-// match is a normal state instead of a failure.
-if (report.phaser.chunks.length === 0) {
-  console.log('Phaser chunk: missing (expected dist/assets/phaser-arcade-physics-*.js)');
-} else {
-  console.log(
-    `Phaser chunk: ${formatGzipKb(report.phaser.bytes)} (${formatGzipKb(report.phaser.gzipBytes)} gzip)`,
-  );
-}
 
 const zhenShaChunks = report.zhenSha.chunks;
 if (zhenShaChunks.length === 0) {
