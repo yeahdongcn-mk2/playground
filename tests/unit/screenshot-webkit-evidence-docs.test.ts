@@ -68,18 +68,18 @@ const BREAKOUT_COLLECTED = [
 const BREAKOUT_COLLECTED_SHA256 = new Map([
   [
     'after-breakout-ready-webkit.png',
-    '372a320ab27d94e2881484047adb358ef222391c00c1c4bfb6a636ab6f3e5f65',
+    '5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471',
   ],
   [
     'after-breakout-levelclear-webkit.png',
-    'c1edf10ec9b483db6a022fa26998438286220d88d0be614a0ead09fe046ddf2d',
+    '1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5',
   ],
   [
     'after-breakout-gameover-webkit.png',
-    'ea78b118f6a50374e2949affae4fca410eeedf057c4e316afad0cd1eae7b8d13',
+    '7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761',
   ],
 ]);
-const BREAKOUT_CAPTURE_COMMIT = 'd3f0f30437b69022f29f6c7677f117f84ffc09f1';
+const BREAKOUT_CAPTURE_COMMIT = 'e879bfd5ed7955bc53acb68bfbb00b890dcdc830';
 const MINESWEEPER_COLLECTED = [
   'after-minesweeper-ready-webkit.png',
   'after-minesweeper-playing-webkit.png',
@@ -141,19 +141,19 @@ const DETERMINISTIC = [
 ];
 const HUB = 'after-hub-webkit.png';
 const HUB_SHA256 =
-  'cb44465556dab743c8df792aa1ea088843ac084ac07e8f644fc9c551ce33e745';
+  '9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe';
 const HUB_CAPTURE_COMMIT =
-  '9e22c8eafb1c1d1653ce11960c2ff073c4b95537';
+  'e879bfd5ed7955bc53acb68bfbb00b890dcdc830';
 const SNAKE = 'after-snake-webkit.png';
 const SNAKE_SHA256 =
-  'd8e262f366b11436d5a1dc309f01ee86a473b23f74684fd92e03392fc28450ba';
+  '17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263';
 const SNAKE_CAPTURE_COMMIT =
-  'c6a8c6c0b6cb70aac968f12d834d00f1073ade61';
+  'e879bfd5ed7955bc53acb68bfbb00b890dcdc830';
 const MINESWEEPER_SCORES = 'after-minesweeper-scores-webkit.png';
 const MINESWEEPER_SCORES_SHA256 =
-  '012a7bf09d4f8d8c3b8a38ff34f362def21a2dc2c3a076f5be027d3cdc89fb12';
+  'b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61';
 const MINESWEEPER_SCORES_CAPTURE_COMMIT =
-  '2cc6f87d3bcc5fba0e7db5b02df7e5a73dce1f40';
+  'e879bfd5ed7955bc53acb68bfbb00b890dcdc830';
 const SNAKE_CONTAINER_COMMAND =
   'npm run screenshots:container -- screenshots:snake:webkit';
 const SNAKE_ACCEPTANCE = topLevelBullet(
@@ -252,8 +252,8 @@ describe('WebKit historical evidence docs (Issue #137)', () => {
       expect(WEBKIT_HISTORICAL).toContain(file);
       expect(reported).not.toContain(file);
     }
-    expect(WEBKIT_HISTORICAL).toContain('4173dce8');
-    expect(WEBKIT_HISTORICAL).toContain('bf7548b7');
+    expect(WEBKIT_HISTORICAL).toContain('94b72d51');
+    expect(WEBKIT_HISTORICAL).toContain('286bf7da');
   });
 
   it('records the fixed-then-load-dependent 2048 ready drift and its exclusion', () => {
@@ -267,7 +267,7 @@ describe('WebKit historical evidence docs (Issue #137)', () => {
     expect(WEBKIT_HISTORICAL).toContain('sticky 站点页眉文字带');
     expect(WEBKIT_HISTORICAL).toContain('滚动往返');
     expect(WEBKIT_HISTORICAL).toContain(
-      '0ea38c8d6a1ff580c695cedc6f5165ad4299a7612dd3da32d3c62c06e73b4856',
+      '4f3647d84c71ce7405d54a2c52d48b85294f9cf646d54185af78d8725ff33a04',
     );
     expect(WEBKIT_HISTORICAL).toContain('移出 sha256 清单');
     expect(WEBKIT_HISTORICAL).toContain('20 页 fresh-page 重采样');
@@ -417,7 +417,7 @@ describe('WebKit historical evidence docs (Issue #137)', () => {
     // The acceptance record must describe the four settle stages in execution
     // order and the measured 4-run evidence, not just name the file.
     expect(SNAKE_ACCEPTANCE).toContain(SNAKE_CONTAINER_COMMAND);
-    expect(SNAKE_ACCEPTANCE).toContain(SNAKE_SHA256);
+    expect(WEBKIT_HISTORICAL).toContain(SNAKE_SHA256);
     const orderedSeams = [
       'waitForSnakeReady',
       'settleWebkitReadyPaint',

@@ -132,7 +132,7 @@ describe('Chromium blank-canvas sha256 manifests (Issue #439)', () => {
       expect(capture?.provenance.container).toBe(IMAGE_REFERENCE);
       expect(capture?.provenance.captureCommit).toMatch(/^[0-9a-f]{40}$/);
       expect(capture?.provenance.captureCommit).toBe(
-        'badc5fefa4d3a8a4810e5d944b75121ffb8c3761',
+        'e879bfd5ed7955bc53acb68bfbb00b890dcdc830',
       );
     }
   });

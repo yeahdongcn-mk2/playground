@@ -92,7 +92,7 @@ describe('parsePng', () => {
   it('reads the signature and IHDR size of committed WebKit captures', () => {
     expect(parsePng(pngBytes(HUB))).toEqual({ width: 750, height: 1334 });
     expect(parsePng(pngBytes(NARROW))).toEqual({ width: 720, height: 1280 });
-    expect(parsePng(pngBytes(SCORES))).toEqual({ width: 640, height: 4146 });
+    expect(parsePng(pngBytes(SCORES))).toEqual({ width: 640, height: 4208 });
   });
 
   it('rejects a PNG truncated after a valid IHDR chunk', () => {
@@ -127,7 +127,7 @@ describe('WebKit artifact manifest', () => {
     );
     // The scores panel is a full-page capture: the width follows the 320x640
     // viewport, while the committed full-page height is pinned.
-    expect(expectedPixelSize(artifactByFile(SCORES))).toEqual({ width: 640, height: 4146 });
+    expect(expectedPixelSize(artifactByFile(SCORES))).toEqual({ width: 640, height: 4208 });
     expect(WEBKIT_DEVICE_SCALE_FACTOR).toBe(2);
   });
 

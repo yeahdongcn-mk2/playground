@@ -50,29 +50,29 @@
 
 | 文件 | sha256 | 固定容器内重拍命令 | 捕获 commit |
 | --- | --- | --- | --- |
-| `after-blank-webkit.png` | `cd4ed3fea1e0a068661c8102ee0b58b0601b3a249e480d76224d22782a0e088f` | `npm run screenshots:container -- screenshots:webkit` | `f5b87c05b3c55694c3605530de4bcf8e20097a80`（#162） |
-| `after-hub-webkit.png` | `cb44465556dab743c8df792aa1ea088843ac084ac07e8f644fc9c551ce33e745` | `npm run screenshots:container -- screenshots:webkit` | `9e22c8eafb1c1d1653ce11960c2ff073c4b95537`（#252 t1） |
-| `after-snake-webkit.png` | `d8e262f366b11436d5a1dc309f01ee86a473b23f74684fd92e03392fc28450ba` | `npm run screenshots:container -- screenshots:snake:webkit` | `c6a8c6c0b6cb70aac968f12d834d00f1073ade61`（#318 t3） |
-| `after-2048-playing-webkit.png` | `4173dce84c814f2573fa506360f95bab477c985b37a2dfe2d5b0d1c2c5992a91` | `npm run screenshots:container -- screenshots:2048:webkit` | `8dbe3e7e40e1a17ac84f5b715ce6383cbf039187`（#145） |
-| `after-2048-gameover-webkit.png` | `bf7548b7c7fc696b89e9d1ed00c48f0d1bdb2274575c278240e6c801630ba837` | `npm run screenshots:container -- screenshots:2048:webkit` | `8dbe3e7e40e1a17ac84f5b715ce6383cbf039187`（#145） |
-| `after-breakout-playing-webkit.png` | `27297f5f79792511e1d2a56cc1a1c5565922ba10e7fda3de798c663769147704` | `npm run screenshots:container -- screenshots:breakout:webkit` | `bc7759432d66034141261a483a50454ee0631235`（#159） |
-| `after-breakout-ready-webkit.png` | `372a320ab27d94e2881484047adb358ef222391c00c1c4bfb6a636ab6f3e5f65` | `npm run screenshots:container -- screenshots:breakout:webkit` | `d3f0f30437b69022f29f6c7677f117f84ffc09f1`（#318 t4） |
-| `after-breakout-levelclear-webkit.png` | `c1edf10ec9b483db6a022fa26998438286220d88d0be614a0ead09fe046ddf2d` | `npm run screenshots:container -- screenshots:breakout:webkit` | `d3f0f30437b69022f29f6c7677f117f84ffc09f1`（#318 t4） |
-| `after-breakout-gameover-webkit.png` | `ea78b118f6a50374e2949affae4fca410eeedf057c4e316afad0cd1eae7b8d13` | `npm run screenshots:container -- screenshots:breakout:webkit` | `d3f0f30437b69022f29f6c7677f117f84ffc09f1`（#318 t4） |
+| `after-blank-webkit.png` | `6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180` | `npm run screenshots:container -- screenshots:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-hub-webkit.png` | `9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe` | `npm run screenshots:container -- screenshots:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-snake-webkit.png` | `17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263` | `npm run screenshots:container -- screenshots:snake:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-2048-playing-webkit.png` | `94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497` | `npm run screenshots:container -- screenshots:2048:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-2048-gameover-webkit.png` | `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794` | `npm run screenshots:container -- screenshots:2048:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-breakout-playing-webkit.png` | `4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-breakout-ready-webkit.png` | `5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-breakout-levelclear-webkit.png` | `1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-breakout-gameover-webkit.png` | `7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 | `after-minesweeper-ready-webkit.png` | `56c3f68d51c643d9e23a3e5a17d99b44b9da47c52d0cca451080ec3dc878fe0a` | `npm run screenshots:container -- screenshots:minesweeper:webkit` | `5115db16d93a75636de679102a65f83e50c4cf6b`（#318 t1 返工） |
 | `after-minesweeper-playing-webkit.png` | `b64d959f12a3b8a08a0757d8cf1ae4875a21a3d96a6df8a28c4a81ca9290d9fb` | `npm run screenshots:container -- screenshots:minesweeper:webkit` | `5115db16d93a75636de679102a65f83e50c4cf6b`（#318 t1 返工） |
 | `after-minesweeper-lost-webkit.png` | `a17e0dc97a7e618c414e9c1974ce312dcc894e0cc0fd8b090ac68dd612df6c4b` | `npm run screenshots:container -- screenshots:minesweeper:webkit` | `9c3a7c520d016db3f781a567ec5b3e3ac7aa3f58`（#825 重采；基线 #826） |
 | `after-minesweeper-won-webkit.png` | `6f39d5d1d4118d87e310f6497f524682400c3433392840fe27dfee7c1eb59eeb` | `npm run screenshots:container -- screenshots:minesweeper:webkit` | `9c3a7c520d016db3f781a567ec5b3e3ac7aa3f58`（#825 重采；基线 #826） |
-| `after-minesweeper-scores-webkit.png` | `012a7bf09d4f8d8c3b8a38ff34f362def21a2dc2c3a076f5be027d3cdc89fb12` | `npm run screenshots:container -- screenshots:minesweeper:scores:webkit` | `2cc6f87d3bcc5fba0e7db5b02df7e5a73dce1f40`（#318 t2 / #341 t3） |
+| `after-minesweeper-scores-webkit.png` | `b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61` | `npm run screenshots:container -- screenshots:minesweeper:scores:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 
 - Chromium 空白画布清单（每个捕获目标一份；两张图由同一条 `npm run screenshots:container -- screenshots` 写出，并分别校验到所属清单）：
 
 | 文件 | 所属清单 | sha256 | 固定容器内重拍命令 | 捕获 commit |
 | --- | --- | --- | --- | --- |
-| `after-blank-desktop.png` | `docs/screenshots/capture-sha256-manifest-desktop.json` | `e8b5ec8bf0da1687dcc103cd5e4c5b67ba10cf1a06662e22b641a370e1507184` | `npm run screenshots:container -- screenshots` | `badc5fefa4d3a8a4810e5d944b75121ffb8c3761`（#429） |
-| `after-blank-mobile.png` | `docs/screenshots/capture-sha256-manifest-mobile.json` | `5fde4b2657d17525894dec7aee66c16906b2d91fcbb7f99527a1fdfa8245aa7d` | `npm run screenshots:container -- screenshots` | `badc5fefa4d3a8a4810e5d944b75121ffb8c3761`（#429） |
+| `after-blank-desktop.png` | `docs/screenshots/capture-sha256-manifest-desktop.json` | `47a433396b02b843d36b7b44e1eb832f72a810b1350b2ffc5586bc9586293f18` | `npm run screenshots:container -- screenshots` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-blank-mobile.png` | `docs/screenshots/capture-sha256-manifest-mobile.json` | `fedf079af4a98057792d19d1029ccffce24a2752b705f894ffa0d1f1c999cd80` | `npm run screenshots:container -- screenshots` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 
-这两张图在 2026-11-25 的固定容器内用该命令连续两跑，逐字节一致且等于已提交 PNG（desktop `e8b5ec8b…` / mobile `5fde4b26…`）；两跑日志的 `capture-env:` 指纹分别匹配所属清单的 `target=desktop dpr=1` 与 `target=mobile dpr=2`。逐份校验命令为 `npm run verify:screenshots:sha256 -- --manifest docs/screenshots/capture-sha256-manifest-desktop.json` 与 `npm run verify:screenshots:sha256 -- --manifest docs/screenshots/capture-sha256-manifest-mobile.json`（带 `--log <捕获日志>` 时同时校验对应环境指纹）；不带 `--manifest` 的默认命令会连同 WebKit 清单一起校验 3 份 / 16 个 capture。`npm run screenshots:container -- screenshots` 还会写出 `after-hub-desktop.png` / `after-hub-mobile.png`，重拍后提交前必须用 `git checkout -- docs/screenshots/after-hub-*.png` 还原，保持未受影响的已提交产物不变。
+2026-11-25 的固定容器两跑记录（desktop `e8b5ec8b…` / mobile `5fde4b26…`）在 Issue #1208 t3 因 Canvas 2D 迁移与引擎 / 页脚文案变化重拍后为 desktop `47a43339…` / mobile `fedf079a…`（捕获 commit `e879bfd5…`，详见本页「#1208 t3」）；重拍日志的 `capture-env:` 指纹分别匹配所属清单的 `target=desktop dpr=1` 与 `target=mobile dpr=2`。逐份校验命令为 `npm run verify:screenshots:sha256 -- --manifest docs/screenshots/capture-sha256-manifest-desktop.json` 与 `npm run verify:screenshots:sha256 -- --manifest docs/screenshots/capture-sha256-manifest-mobile.json`（带 `--log <捕获日志>` 时同时校验对应环境指纹）；不带 `--manifest` 的默认命令会连同 WebKit 清单一起校验 3 份 / 16 个 capture。`npm run screenshots:container -- screenshots` 还会写出 `after-hub-desktop.png` / `after-hub-mobile.png`，重拍后提交前必须用 `git checkout -- docs/screenshots/after-hub-*.png` 还原，保持未受影响的已提交产物不变。
 
 - 有意不收录音像：`after-2048-ready-webkit.png` 自 Issue #374 起不在上表 / 清单内。它在并发负载下会稳定落在 `672285de…`（仅页眉 1833 px）、`d8a808b0…`（10728 px：页眉 1833 px + READY 卡片 / 背板 8895 px）等 1-LSB 变体；fresh page 重采样、重启 browser 进程与更长的 settle 等待都不能可靠回到已提交的 `0ea38c8d…`（证据见「2048 ready 的负载相关栅格与清单外口径」）。该 PNG 仍是当前 UI 的视觉证据，捕获时保留预热页、两条接缝与 `{ stable: true }` 两帧门禁；写盘前用同一 `webkit` 环境的已收录 `after-2048-playing-webkit.png` 条目做环境护栏，所以宿主命令会在写 ready 前因环境校验失败而中止（清单 / playing 条目缺失时 `requireRecorded` 也会直接失败），但它不参与 `verify:screenshots:sha256` / `verify:screenshots:repro` 的逐字节验收。
 - 每份清单顶层 `environment` 记录该清单共用的固定环境指纹：平台 `linux/amd64`（`environment.platform`，必须与 `scripts/lib/capture-env.mjs` 的 `CAPTURE_PLATFORM` 一致；字段只接受 `<os>/<arch>` 或带 variant 的 `<os>/<arch>/<variant>`，`unavailable` 不是合法清单平台），镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`，`EGL_PLATFORM=surfaceless`、`LIBGL_ALWAYS_SOFTWARE=1`、`__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json`，字体版本与上文容器日志记录一致（`fonts-freefont-ttf@20211204+svn4273-2`、`fonts-ipafont-gothic@00303-21ubuntu1`、`fonts-liberation@1:2.1.5-3`、`fonts-noto-color-emoji@2.047-0ubuntu0.24.04.1`、`fonts-tlwg-loma-otf@1:0.7.3-1`、`fonts-unifont@1:15.1.01-1build1`、`fonts-wqy-zenhei@0.9.45-8`）；三份清单共用同一镜像 / 平台 / EGL / 字体契约，只有 `target` 与 `dpr` 按捕获目标不同（WebKit `webkit` / 2、Chromium 桌面 `desktop` / 1、Chromium 手机 `mobile` / 2）。每条 capture 记录还带 `provenance.container`（镜像 tag / digest）与捕获 commit。
@@ -84,6 +84,40 @@
 - 刷新流程（固定容器重拍后显式更新清单，不静默改写）：在临时工作副本（不要在准备提交的 worktree 里直接覆盖已提交 PNG）用上表的固定容器命令重拍所需目标，连续两次运行并对每份日志分别执行带 `--log` 的校验；只有两次 sha256 相同且环境指纹一致时，才在同一改动里显式更新清单的 `sha256` / `provenance` 与本节表格，并说明重拍原因。固定容器内指纹一致但新哈希与清单不同时，写前护栏会直接打印清单 / 文档同步 checklist：先按 checklist 更新 `captures[].sha256`、`captures[].provenance.captureCommit` 与本节表格，再重跑 `npm run verify:screenshots:sha256`，不要把清单留在旧哈希上。若目标属于 #137 标记的历史 After 证据，替换已提交 PNG 还必须走 #137 的显式刷新口径（`--allow-historical-overwrite` 等护栏）；本清单收录的当前 WebKit 证据不在历史清单内，按上表命令重拍并显式更新清单即可。校验器本身只读清单和 PNG，不会改写文件。
 - 平台门禁：重拍前先确认入口的 `--platform linux/amd64` 与镜像 `Os` / `Architecture` 断言通过，日志中 `platform=linux/amd64`；带 `--log` 校验出现 `Platform mismatch`（例如 `linux/arm64`）时先修正运行平台，单独的平台漂移按退出码 1 处理，若清单同时还有其它固定契约不一致则按退出码 2 处理；不能通过改清单 / 更新 sha256 掩盖。arm64 成为受支持平台时按上一段的拆分流程新增独立清单与文档，而不是把本清单的 `environment.platform` 改成 arm64；新增清单前先按上一段扩展校验器。
 - 单测：`tests/unit/screenshot-sha256.test.ts` 用临时目录构造 PNG / 日志夹具，覆盖清单解析（非法条目、控制字符路径、大小写重复文件、非 64 位 hex）、全部一致时的退出 0、缺文件 / 哈希漂移 / 环境指纹漂移 / 非法日志（缺字段、重复或未知字段、非规范十进制 DPR）的可读报错与退出码、`capture-env: unavailable (...)` 回退行按环境不可用处理、`--log` 的 sha256 drift 记录（按 `Wrote <path>` basename 关联清单，`captured sha256` 与清单不同或文件不在清单退出 1，块头存在但字段缺失 / 重复 / 非法 hex 退出 2，同一文件多条记录、多文件、磁盘哈希或环境指纹与日志哈希同时漂移都有覆盖，旧日志没有 drift checklist 时保持退出 0），以及清单环境 / `provenance.container` / 重拍命令与固定契约不一致时经 CLI 退出 2；平台字段单独覆盖：清单缺少 / 非法 `environment.platform` 退出 2，清单平台与日志平台漂移（期望 `linux/amd64`、实际 `linux/arm64`）单独报告期望 / 实际平台、镜像 tag / digest 与重拍命令并退出 1，PNG 哈希一致但平台不一致时仍失败。测试还断言清单的镜像 tag / 平台 / EGL / 目标 DPR 与 `scripts/lib/capture-env.mjs` 常量一致、字体版本与 README 的容器 `capture-env:` 示例一致。不依赖真实浏览器或 Docker。`tests/unit/capture-write-guard.test.ts` 覆盖写前护栏：指纹一致时原子写入、rename 失败时目标保持旧字节且不残留临时文件、指纹 / 宿主不符时在写出任何字节前失败且不改动目标 PNG、未收录文件保持原写入路径、固定环境下哈希漂移时打印清单 / 文档 checklist 且校验器仍以退出码 1 失败、截图编码失败不留下临时文件、畸形清单与清单存在但不可读时 fail-closed，以及清单缺失按未收录处理。`tests/unit/capture-minesweeper-determinism.test.ts` 另外覆盖扫雷 WebKit ready 的一次性预热页（含 `try/finally` 关闭路径）、首屏重绘接缝（滚动往返、字体等待与双 rAF settle）、整幅连续两帧的接线，以及 lost 的 loss overlay 背板重绘接缝（仅 WebKit after），还有四张 PNG 与清单 / README 表格 / 历史证据列表之间的契约；`expectedRecaptureCommand` 对扫雷命令的映射在 `tests/unit/screenshot-sha256.test.ts`。`tests/unit/capture-write-guard.test.ts` 同时覆盖整幅稳定帧：连续两帧一致才写、瞬时帧后重试、超出尝试预算时不写并保留旧 PNG、未收录文件走同一稳定检查，以及非法 `stableFrames` / `stableAttempts` / `stableIntervalMs` 参数。`tests/unit/screenshot-platform-docs.test.ts` 另外钉住本 README 的平台文档契约：固定捕获环境写明 `linux/amd64`、`--platform`、平台指纹字段与 arm64 主机拒绝行为；清单章节写明 `environment.platform`、平台差异单独报告及退出码、重拍流程与未来按平台拆分清单；容器 `capture-env:` 示例可被 `parseCaptureEnvironmentFingerprintLine` 解析，且示例平台与清单 `environment.platform`、`CAPTURE_PLATFORM` 一致。`tests/unit/screenshot-webkit-evidence-docs.test.ts` 另外钉住扫雷最高用时榜的固定容器两跑记录、旧 PNG 像素差与 `capture-sha256-manifest.json` 条目（Issue #318 t2），以及扫雷四态的固定容器连续 3 跑记录、旧 PNG 像素差与清单条目（Issue #318 t1）。`tests/unit/screenshot-blank-manifest.test.ts` 另外钉住 Chromium 桌面 / 手机两份清单的 target / DPR / 固定镜像 / 重拍命令 / 捕获 commit 与 PNG 字节，断言 README 表格、底层 WebKit 清单与两份空白清单一致，并检查 16 个 capture 跨清单无重复、两张空白图不在 WebKit 清单内。
+
+## #1208 t3：Canvas 2D 迁移与引擎 / 页脚文案后的截图重拍
+
+Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以及引擎 / 页脚文案变化（四款 2D 游戏页 eyebrow、大厅卡片引擎标签、页脚「六款游戏已上线 / Canvas 2D」、关于页文案）影响的已发布当前截图。产品树与捕获 commit 为 `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`；全部 PNG 由 `npm run screenshots:container -- <target>` 在固定 Playwright 容器内生成，清单 `sha256` / `provenance.captureCommit`、本页大厅 / 空白 / 清单表格与各节尺寸一并同步。
+
+- `after-hub-desktop.png`：整页 1440×2401（1440×1000 / 深色 / DPR 1，含页脚）；sha256 见「通用大厅整页证据」表；复现命令 `npm run screenshots:container -- screenshots`。
+- `after-hub-mobile.png`：整页 780×9140（390×844 / 深色 / DPR 2）；sha256 见「通用大厅整页证据」表；复现命令 `npm run screenshots:container -- screenshots`。
+- `after-blank-desktop.png`：1440×1000 视口；sha256 `47a433396b02b843d36b7b44e1eb832f72a810b1350b2ffc5586bc9586293f18`；复现命令 `npm run screenshots:container -- screenshots`。
+- `after-blank-mobile.png`：780×1688 视口；sha256 `fedf079af4a98057792d19d1029ccffce24a2752b705f894ffa0d1f1c999cd80`；复现命令 `npm run screenshots:container -- screenshots`。
+- `after-hub-webkit.png`：750×1334 视口；sha256 `9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe`；复现命令 `npm run screenshots:container -- screenshots:webkit`。
+- `after-blank-webkit.png`：750×1334 视口；sha256 `6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180`；复现命令 `npm run screenshots:container -- screenshots:webkit`。
+- `after-snake-playing.png`：1440×1081（1440×1000 整页）；sha256 `4da654301a3d8450cbc3f842295365692f8c9e6756c50cfd24fdfb5b6f5a0bb6`；复现命令 `npm run screenshots:container -- screenshots:snake`。
+- `after-snake-webkit.png`：750×1334 视口；sha256 `17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263`；复现命令 `npm run screenshots:container -- screenshots:snake:webkit`。
+- `after-2048-ready-webkit.png`：750×1334 视口（清单外）；sha256 `4f3647d84c71ce7405d54a2c52d48b85294f9cf646d54185af78d8725ff33a04`；复现命令 `npm run screenshots:container -- screenshots:2048:webkit`。
+- `after-2048-playing-desktop.png`：1440×1000（fullPage: true）；sha256 `8f3e98ccb8de8771ed9bcef89028bd9dd1220cdad979ba8ffbffc8749cd0a2df`；复现命令 `npm run screenshots:container -- screenshots:2048`。
+- `after-2048-playing-mobile.png`：780×1688 视口（fullPage: false）；sha256 `995ccec7973bbd42981b8928642806110fca8ad30a69a78e97e282cbfe35d38b`；复现命令 `npm run screenshots:container -- screenshots:2048`。
+- `after-2048-playing-webkit.png`：750×1334 视口；sha256 `94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497`；复现命令 `npm run screenshots:container -- screenshots:2048:webkit`。
+- `after-2048-gameover-desktop.png`：1440×1000（fullPage: true）；sha256 `93820da8edeb9c95b172a2d6d1ec79183cb0260a86546a57dc2ff5623b7407ea`；复现命令 `npm run screenshots:container -- screenshots:2048`。
+- `after-2048-gameover-mobile.png`：780×1688 视口（fullPage: false）；sha256 `2902f82adbf8a0a0af8807318929b71b077d93180704979759bd7c0177217884`；复现命令 `npm run screenshots:container -- screenshots:2048`。
+- `after-2048-gameover-webkit.png`：750×1334 视口；sha256 `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794`；复现命令 `npm run screenshots:container -- screenshots:2048:webkit`。
+- `after-breakout-playing-desktop.png`：1440×1055（1440×1000 整页）；sha256 `ee7dd44e0f2df568e1e5af33dd58ba239570878ac93b6eb2f581739ef906c287`；复现命令 `npm run screenshots:container -- screenshots:breakout`。
+- `after-breakout-playing-mobile.png`：780×1688 视口；sha256 `1c8b08eca6cccad35281daaec4e8663d66e386dabd4115f718d112b8a7bb8ba4`；复现命令 `npm run screenshots:container -- screenshots:breakout`。
+- `after-breakout-playing-webkit.png`：750×1334 视口；sha256 `4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c`；复现命令 `npm run screenshots:container -- screenshots:breakout:webkit`。
+- `after-breakout-ready-webkit.png`：750×1334 视口；sha256 `5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471`；复现命令 `npm run screenshots:container -- screenshots:breakout:webkit`。
+- `after-breakout-levelclear-webkit.png`：750×1334 视口；sha256 `1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5`；复现命令 `npm run screenshots:container -- screenshots:breakout:webkit`。
+- `after-breakout-gameover-webkit.png`：750×1334 视口；sha256 `7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761`；复现命令 `npm run screenshots:container -- screenshots:breakout:webkit`。
+- `after-minesweeper-scores-webkit.png`：640×4208（320×640 DPR 2 整页，含页脚）；sha256 `b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61`；复现命令 `npm run screenshots:container -- screenshots:minesweeper:scores:webkit`。
+- `after-minesweeper-clear-scores-desktop.png`：1440×1661（1440×1000 整页）；sha256 `6662ac31066d2fd37e7d4e08fbf0d2ff2a17e39efb64283c1f3e3baaa3d9d3d6`；复现命令 `npm run screenshots:container -- screenshots:minesweeper:scores-clear`。
+- `after-minesweeper-clear-scores-320x640.png`：640×4210（320×640 DPR 2 整页）；sha256 `1622f7b58a9c0fd2ef53b13197033501e1a8b8a115103a0ee3df83c2fb412d35`；复现命令 `npm run screenshots:container -- screenshots:minesweeper:scores-clear`。
+
+- 复现与校验：上述每行命令都在固定容器入口执行；`after-2048-playing-webkit.png` / `after-2048-gameover-webkit.png` 与 `after-minesweeper-scores-webkit.png` 因字节随本次文案 / 布局变化刻意变更，重拍时用了 `--allow-new-bytes` 退出旧清单重采样，更新清单后按上述命令重跑即与清单逐字节一致。完成后执行 `npm run verify:screenshots:sha256`、`npm run verify:screenshots:doc-dims`、`npm run verify:screenshots:webkit` 与 `npm run test:unit`。
+- 未受影响：DOM 游戏（扫雷、镇煞）的非整页视口截图与 WebKit 窄屏矩阵不含页脚且页面文案未变，保持已提交字节不变；扫雷历史成绩榜 `after-minesweeper-scores-desktop.png` / `after-minesweeper-scores-320x640.png` 仍按 #45 口径冻结。
+- 冻结历史证据：#137 列出的全部历史 After 图（2048 ready 桌面 / 手机；贪食蛇 ready / gameover 桌面、ready / gameover 手机；打砖块 ready / levelclear / gameover 桌面、ready / gameover 手机；扫雷 ready / playing / lost / won 桌面与手机）与所有 `before-*` 图按既有口径不重拍、不提交新字节。
+- 范围说明：文档只覆盖 `docs/screenshots/` 的已发布当前图；俄罗斯方块（Canvas 2D）此前未在 `docs/screenshots/` 发布截图，关于页 `#/about` 的已发布视觉证据在 `evidence/plan-1141-about/`，两者均不在本次重拍范围。本次四款游戏与空白示例的 Before/After 证据入口为 [`evidence/plan-1208/`](../../evidence/plan-1208/README.md)。
 
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
@@ -126,7 +160,7 @@
 - 目的：`scripts/capture-screenshots.mjs` 已为 Chromium 大厅显式补上 `fullPage: true`；本节记录重拍后的两张共享整页证据，并让 `npm run verify:screenshots:doc-dims` 逐张校验它们。
 - 单一 owner（Issue #221）：`after-hub-desktop.png` / `after-hub-mobile.png` 只由 `scripts/capture-screenshots.mjs` 经 `npm run screenshots:container -- screenshots` 写入；`npm run screenshots:2048`、`npm run screenshots:breakout`、`npm run screenshots:minesweeper`、`npm run screenshots:snake` 及其 WebKit / before / 窄屏变体都不再重写这两张共享证据。游戏 PR 改大厅卡片时必须单独跑上面的 owner 命令重拍，并在同一改动中同步本表的捕获命令、sha256 与整页尺寸。
 - 捕获环境 / 命令：固定 Playwright 容器（镜像 tag / digest、字体与 EGL 变量见「固定捕获环境」）内执行 `npm run screenshots:container -- screenshots`（生产构建 + `vite preview`，端口 4174）。同一构建、端口空闲时连跑两次。
-- 捕获提交：`9c40640483f4d9ac6ced12fb6b7af7d9d234416a`（分支 `agent/plan-250-t0`，该提交只含这两张 PNG；文档与测试在后续提交。Issue #250 t1 的镇煞卡面改动触发了本次重拍）。
+- 捕获提交：`e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（Issue #1208 t3 在 Canvas 2D 迁移与引擎 / 页脚文案变化后重拍；此前 #250 t1 的捕获提交为 `9c40640483f4d9ac6ced12fb6b7af7d9d234416a`）。
 - 确定性口径：两次运行写出的两张图 sha256 完全一致，并与该提交的 PNG 一致；桌面 / 手机的完整 sha256 记录在下方表格的「捕获命令 / sha256」列，由 `npm run verify:screenshots:doc-dims` 一并校验。这是同一构建、同一捕获环境的确定性结果，不是跨构建的像素基准。
 - 页脚漂移：桌面整页图会截入共享页脚，旧提交捕获的桌面 After 图带旧页脚，用当前构建重跑必然不同；按「历史 After 证据与当前构建不一致（Issue #137）」的口径，不要求新图等于历史 PNG，本节 sha256 只对上述两次同构建运行有效。
 - 视口 / 主题：桌面 1440×1000 CSS px、DPR 1；手机 390×844 CSS px、DPR 2、`isMobile: true`、`hasTouch: true`；深色主题、`reducedMotion: reduce`。两张均为整页截图（`fullPage: true`），手机整页高度按同一次捕获实测记录。
@@ -134,8 +168,8 @@
 
 | 文件 | 场景 | 视口 / 主题 | 整页尺寸 | 捕获命令 / sha256 |
 | --- | --- | --- | --- | --- |
-| `after-hub-desktop.png` | 大厅（Chromium 桌面，含页脚） | 1440×1000 / 深色 / DPR 1，fullPage: true | 整页 1440×3496 | `npm run screenshots:container -- screenshots` / `62a1773e0bd825bcef44a0b0e0e70b47bc434b84c36ea22647a0e109ed353046` |
-| `after-hub-mobile.png` | 大厅（Chromium 手机） | 390×844（DPR 2）/ 深色，fullPage: true | 整页 780×13658 | `npm run screenshots:container -- screenshots` / `4230fb8c15285331686cedffae816e69dcaaa850443ab571b8ae9828a2446850` |
+| `after-hub-desktop.png` | 大厅（Chromium 桌面，含页脚；#1208 t3 重拍） | 1440×1000 / 深色 / DPR 1，fullPage: true | 整页 1440×2401 | `npm run screenshots:container -- screenshots` / `9a35822ede97b80120906a69e2b1f6176fd56637db691d7f7310766e11f2329a` |
+| `after-hub-mobile.png` | 大厅（Chromium 手机；#1208 t3 重拍） | 390×844（DPR 2）/ 深色，fullPage: true | 整页 780×9140 | `npm run screenshots:container -- screenshots` / `d2a1942f3aa57692f72562bffefe54b7cea2b7952bf5f35ff11c37bf5e59a8b5` |
 
 ## zhen-sha：镇煞游戏首屏命名证据（Issue #274 / t1）
 
@@ -586,6 +620,8 @@ node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webk
 - 权威口径：`after-minesweeper-scores-webkit.png`、`after-hub-webkit.png`、`after-snake-webkit.png`、`after-breakout-playing-webkit.png`、`after-breakout-ready-webkit.png`、`after-breakout-levelclear-webkit.png`、`after-breakout-gameover-webkit.png` 与扫雷 `after-minesweeper-ready-webkit.png` / `after-minesweeper-playing-webkit.png` / `after-minesweeper-lost-webkit.png` / `after-minesweeper-won-webkit.png` 已收录 sha256 清单；`after-2048-ready-webkit.png` 与其余未被清单收录的 WebKit 图（窄屏矩阵）不作为「重跑必须等于已提交 PNG」的验收基准；逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要哈希级复现时，先固定捕获环境（容器镜像、字体包、EGL / 软件渲染参数、DPR），见后续单 [#199](https://github.com/yeahdongcn-mk2/playground/issues/199)。
 - `webkit-narrow` 的权威校验不是 sha256，而是 CI 的清单校验：`WebKit narrow screenshot smoke test` 用 `docs/screenshots/ci-webkit-narrow-manifest.json` 校验 4 张 `after-minesweeper-webkit-narrow-*.png` 的 PNG 签名 / IHDR 尺寸（DPR 2）、`-webkit-narrow-<W>x<H>.png` 命名，以及捕获日志中逐文件的 `engine=webkit` / 视口记录。CI 的窄屏步骤包含重拍与校验两半（见上文「复现命令（本地等价于 CI 步骤）」）；其中校验半段等价的本地命令是 `node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webkit-narrow-manifest.json --log <log>`，`<log>` 用本地重拍时 tee 出的捕获日志。`npm run verify:screenshots:webkit` 则是另一条命令：它用内置的 23 个 WebKit 产物清单校验 PNG 签名 / IHDR 尺寸与命名（该清单已包含这 4 张窄屏图，但不是 `ci-webkit-narrow-manifest.json` 的 4 文件清单），不带 `--log` 时不校验日志中的 `engine=webkit` / 视口。
 
+- Issue #1208 t3 重拍（Canvas 2D 迁移与引擎 / 页脚文案）：`after-hub-webkit.png` `9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe`、`after-snake-webkit.png` `17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263`、`after-2048-playing-webkit.png` `94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497`、`after-2048-gameover-webkit.png` `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794`、`after-breakout-playing-webkit.png` `4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c`、`after-breakout-ready-webkit.png` `5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471`、`after-breakout-levelclear-webkit.png` `1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5`、`after-breakout-gameover-webkit.png` `7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761`、`after-minesweeper-scores-webkit.png` `b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61`、`after-blank-webkit.png` `6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180`，捕获 commit 均为 `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`；清单外的 `after-2048-ready-webkit.png` 重拍为 `4f3647d84c71ce7405d54a2c52d48b85294f9cf646d54185af78d8725ff33a04`。
+
 ### 证据限制
 
 - 这是当前 head 的静态视觉证据，不是 UI 改动的 Before / After 对比；t1–t3 原任务没有改变页面渲染，目的是让已稳定的手机端场景在 WebKit 引擎下可复现地留下截图。#318 t3 返工只固定 READY 标题的过渡起点、不改变其最终渲染；`before-snake-ready-black-title.png` 是该返工的 pre-fix 实拍对比图，不作为长期证据或 sha256 清单条目。#318 t4 的 READY 接缝也不改变最终样式：它只在截图前关闭再恢复同一 `backdrop-filter`，强制 WebKit 用当前球场内容重新合成背景，因此入库画面仍是真实 READY 状态的渲染。
@@ -975,7 +1011,7 @@ node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webk
   两次运行的 6 个 sha256 应完全一致，且等于已提交产物（`after-2048-ready-webkit.png` 自 Issue #374 起不在逐字节清单内，不参与这条断言）。本 PR 只改动 `after-2048-ready-webkit.png`，playing / gameover 的已提交产物保持不变；After 守卫会跳过 ready 桌面 / 手机历史图，WebKit ready 已由 #199 t1 移出历史清单并曾纳入固定环境 sha256 清单，Issue #374 起又移出逐字节清单（保留单页两帧门禁与 playing 条目环境校验）。该命令不再写共享大厅证据（共享大厅图由 `scripts/capture-screenshots.mjs` 写出，`after-hub-webkit.png` 是独立的 WebKit 视口证据），因此提交时不需要再还原这两张共享图。WebKit 产物在官方 Playwright 容器（`mcr.microsoft.com/playwright:v1.64.1-noble`，与仓库的 Playwright 1.64.1 对应）内捕获，避免宿主 EGL / 字体环境差异。
 - 等待条件：所有状态先等待 `document.fonts.ready` 与两个 `requestAnimationFrame`（让最后的状态变更完成画布绘制）；playing / gameover 另等 gameover 的 `本局 4 分 · 最大方块 16` 结算文本。WebKit ready 还先做一次滚动往返（离开页面顶部再回到顶部）强制定格 sticky 页眉，再把 READY overlay 隐藏两帧后恢复（`repaintWebkitReadyOverlay`），最后用 `captureStableBytes()` 等到连续两张截图逐字节一致才落盘；仍不稳定就失败，不写抖动帧。Issue #374 随后为 ready 增加一次性预热页并把它移出清单：提交页仍重跑上述滚动往返 / overlay 重绘，并以 `captureStableBytes` 连续两帧门禁单页落盘；写盘前用已收录的 `after-2048-playing-webkit.png` 条目做 `checkOnly` 固定环境校验，ready 不参与 fresh-page 清单字节重采样。
 - 共享 header 接缝（Issue #341 t3）：WebKit playing 在 `settle(playing)` 之后、截图之前调用 `settleSharedHeaderCompositing(playing)`；gameover 在 `settle(over)` 之后用 `settleBackdropLayersCompositing(over)` 在同一帧重建共享页眉与 game-over 卡片的半透明背板，不再额外调用 header-only 接缝。playing / gameover 再从 fresh page 有界重采样直到整幅 sha256 命中清单；ready 不在清单内，也不再重采样。同一 12+ `yes` 负载下 playing / gameover 4/4 跑为 `4173dce8` / `bf7548b7`，ready 的 4 次捕获则是 `d8a808b0` / `d8a808b0` / `0ea38c8d` / `672285de`，见「2048 playing/gameover 与扫雷 lost 等状态的共享 header 接缝（Issue #341 t3）」与「2048 ready 的负载相关栅格与清单外口径」。
-- 页脚：`after-2048-playing-desktop.png` / `after-2048-gameover-desktop.png` 是 `fullPage` 截图，包含当前页脚「五款游戏已上线」。这两张按本次确定性接缝重新生成，所以与 t4 时（页脚仍为「四款游戏已上线」）的历史证据不同；ready 桌面图不在本次范围，保持历史产物，其对照口径见「历史 After 证据与当前构建不一致（Issue #137）」。
+- 页脚：`after-2048-playing-desktop.png` / `after-2048-gameover-desktop.png` 是视口截图（1440×1000），Issue #1208 t3 重拍后已按当前引擎 / 页脚文案（Canvas 2D / 六款游戏已上线）更新字节；ready 桌面图不在本次范围，保持历史产物，其对照口径见「历史 After 证据与当前构建不一致（Issue #137）」。
 
 ### 证据限制
 
@@ -1028,7 +1064,7 @@ node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webk
   ```
   两次运行生成的 `after-snake-playing.png` sha256 应完全一致并等于已提交产物。本子任务实测旧产物（Before）`fe38ad4f0f4d8d8f1fb86895159e3d9ab5dc5ceb687bdc80b9784c55446ca367`，新产物（After，两次运行相同）`b0c8e07878fe1e4573a7aaf52e2591d5759b083970a76e34fc65a12f47c4b058`。
 - 提交范围：After 守卫会跳过 ready / gameover / mobile 历史图；该命令不再写共享大厅证据（`after-hub-*.png` 只由 `npm run screenshots:container -- screenshots` 写入），提交时只保留本任务的 `after-snake-playing.png` 与文档 / 测试改动，未受影响的已提交产物保持不变。
-- 页脚：`after-snake-playing.png` 是桌面整页图，重生成后带当前页脚「五款游戏已上线」；ready / gameover 桌面图与手机图仍是历史产物，页脚漂移由 #137 统一跟踪，不计入本次确定性修复。
+- 页脚：`after-snake-playing.png` 是桌面整页图，Issue #1208 t3 重生成后带当前页脚「六款游戏已上线 / Canvas 2D」；ready / gameover 桌面图与手机图仍是历史产物，页脚漂移由 #137 统一跟踪，不计入本次确定性修复。
 - 历史证据：`after-snake-ready.png` / `after-snake-gameover.png` / `after-snake-mobile.png` 最后捕获于 `048fe5a`（#14）；桌面整页图除页脚外画布区域还有每通道差 1 的像素（bbox 约 x 245–876、y 218–847），手机图重跑仍有约 54596 个像素每通道差 1。它们只代表 #14 时点的 UI，不能作为当前构建「重跑必须逐字节一致」的基准；权威对照口径见「历史 After 证据与当前构建不一致（Issue #137）」。
 
 ### 证据限制
@@ -1057,8 +1093,8 @@ npm run screenshots:baseline
 
 | 文件 | 场景 | CSS 视口 / PNG 尺寸 | sha256 |
 | --- | --- | --- | --- |
-| `after-blank-desktop.png` | 空白画布游戏（指针移动并停稳后；深色 / DPR 1，视口截图） | 1440×1000 / 1440×1000 | `e8b5ec8bf0da1687dcc103cd5e4c5b67ba10cf1a06662e22b641a370e1507184` |
-| `after-blank-mobile.png` | 空白画布游戏（触屏移动并停稳后；深色 / DPR 2，视口截图） | 390×844 / 780×1688 | `5fde4b2657d17525894dec7aee66c16906b2d91fcbb7f99527a1fdfa8245aa7d` |
+| `after-blank-desktop.png` | 空白画布游戏（指针移动并停稳后；深色 / DPR 1，视口截图） | 1440×1000 / 1440×1000 | `47a433396b02b843d36b7b44e1eb832f72a810b1350b2ffc5586bc9586293f18` |
+| `after-blank-mobile.png` | 空白画布游戏（触屏移动并停稳后；深色 / DPR 2，视口截图） | 390×844 / 780×1688 | `fedf079af4a98057792d19d1029ccffce24a2752b705f894ffa0d1f1c999cd80` |
 
 这两行的 PNG 尺寸与完整 sha256 既由 `npm run verify:screenshots:doc-dims` 从文档表格校验，也分别由 `docs/screenshots/capture-sha256-manifest-desktop.json` / `capture-sha256-manifest-mobile.json` 的 sha256、target、DPR 与重拍命令校验（`npm run verify:screenshots:sha256`）；doc-dims 不再是这两张图的唯一自动来源。
 

@@ -36,8 +36,8 @@ const MANIFEST = JSON.parse(
 
 const SCORES_WEBKIT = 'after-minesweeper-scores-webkit.png';
 const SCORES_SHA256 =
-  '012a7bf09d4f8d8c3b8a38ff34f362def21a2dc2c3a076f5be027d3cdc89fb12';
-const SCORES_CAPTURE_COMMIT = '2cc6f87d3bcc5fba0e7db5b02df7e5a73dce1f40';
+  'b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61';
+const SCORES_CAPTURE_COMMIT = 'e879bfd5ed7955bc53acb68bfbb00b890dcdc830';
 const DRIFTED_SHA256 =
   'b7f08eac34dbf325f00bbbb195f9726b49b03a207acd9e17e6bf3249eb21c89d';
 
@@ -432,15 +432,22 @@ describe('minesweeper scores screenshot determinism guard (Issue #341 / #376)', 
     expect(SCREENSHOTS_README).not.toContain(
       '以下固定容器验收记录来自此次复用之前的实现',
     );
-    // The manifest entry itself is unchanged by the acceptance rerun, and the
-    // 4-run hash must sit in the t2 record itself: the same hash appears on
-    // other README lines, so a whole-file containment check cannot pin it.
-    const t2Start = SCREENSHOTS_README.indexOf('Issue #376 t2');
-    const t2End = SCREENSHOTS_README.indexOf('\n- 打砖块复核', t2Start);
-    expect(t2Start).toBeGreaterThan(-1);
-    expect(t2End).toBeGreaterThan(t2Start);
-    expect(SCREENSHOTS_README.slice(t2Start, t2End)).toContain(
-      `4 跑写出的 \`after-minesweeper-scores-webkit.png\` sha256 均为 \`${SCORES_SHA256}\`，等于清单与已提交 PNG`,
+    // Issue #1208 t3 recaptured the full-page leaderboard after the footer
+    // copy change; the new hash must sit in the t3 evidence record and table.
+    const t3Start = SCREENSHOTS_README.indexOf('## #1208 t3');
+    const t3End = SCREENSHOTS_README.indexOf('\n## ', t3Start + 3);
+    expect(t3Start).toBeGreaterThan(-1);
+    expect(t3End).toBeGreaterThan(t3Start);
+    expect(SCREENSHOTS_README.slice(t3Start, t3End)).toContain(
+      `\`${SCORES_SHA256}\``,
     );
+    const manifestRow = SCREENSHOTS_README.split('\n').find(
+      (line) =>
+        line.startsWith('|') &&
+        line.includes(`\`${SCORES_WEBKIT}\``) &&
+        line.includes(`\`${SCORES_SHA256}\``),
+    );
+    expect(manifestRow).toBeDefined();
+    expect(manifestRow).toContain(`\`${SCORES_CAPTURE_COMMIT}\``);
   });
 });

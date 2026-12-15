@@ -48,83 +48,83 @@
   "captures": [
     {
       "file": "after-blank-webkit.png",
-      "sha256": "cd4ed3fea1e0a068661c8102ee0b58b0601b3a249e480d76224d22782a0e088f",
+      "sha256": "6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180",
       "command": "npm run screenshots:container -- screenshots:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "f5b87c05b3c55694c3605530de4bcf8e20097a80"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-hub-webkit.png",
-      "sha256": "cb44465556dab743c8df792aa1ea088843ac084ac07e8f644fc9c551ce33e745",
+      "sha256": "9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe",
       "command": "npm run screenshots:container -- screenshots:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "9e22c8eafb1c1d1653ce11960c2ff073c4b95537"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-snake-webkit.png",
-      "sha256": "d8e262f366b11436d5a1dc309f01ee86a473b23f74684fd92e03392fc28450ba",
+      "sha256": "17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263",
       "command": "npm run screenshots:container -- screenshots:snake:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "c6a8c6c0b6cb70aac968f12d834d00f1073ade61"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-2048-playing-webkit.png",
-      "sha256": "4173dce84c814f2573fa506360f95bab477c985b37a2dfe2d5b0d1c2c5992a91",
+      "sha256": "94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497",
       "command": "npm run screenshots:container -- screenshots:2048:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "8dbe3e7e40e1a17ac84f5b715ce6383cbf039187"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-2048-gameover-webkit.png",
-      "sha256": "bf7548b7c7fc696b89e9d1ed00c48f0d1bdb2274575c278240e6c801630ba837",
+      "sha256": "286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794",
       "command": "npm run screenshots:container -- screenshots:2048:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "8dbe3e7e40e1a17ac84f5b715ce6383cbf039187"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-breakout-playing-webkit.png",
-      "sha256": "27297f5f79792511e1d2a56cc1a1c5565922ba10e7fda3de798c663769147704",
+      "sha256": "4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c",
       "command": "npm run screenshots:container -- screenshots:breakout:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "bc7759432d66034141261a483a50454ee0631235"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-breakout-ready-webkit.png",
-      "sha256": "372a320ab27d94e2881484047adb358ef222391c00c1c4bfb6a636ab6f3e5f65",
+      "sha256": "5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471",
       "command": "npm run screenshots:container -- screenshots:breakout:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "d3f0f30437b69022f29f6c7677f117f84ffc09f1"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-breakout-levelclear-webkit.png",
-      "sha256": "c1edf10ec9b483db6a022fa26998438286220d88d0be614a0ead09fe046ddf2d",
+      "sha256": "1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5",
       "command": "npm run screenshots:container -- screenshots:breakout:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "d3f0f30437b69022f29f6c7677f117f84ffc09f1"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
       "file": "after-breakout-gameover-webkit.png",
-      "sha256": "ea78b118f6a50374e2949affae4fca410eeedf057c4e316afad0cd1eae7b8d13",
+      "sha256": "7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761",
       "command": "npm run screenshots:container -- screenshots:breakout:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "d3f0f30437b69022f29f6c7677f117f84ffc09f1"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     },
     {
@@ -165,11 +165,11 @@
     },
     {
       "file": "after-minesweeper-scores-webkit.png",
-      "sha256": "012a7bf09d4f8d8c3b8a38ff34f362def21a2dc2c3a076f5be027d3cdc89fb12",
+      "sha256": "b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61",
       "command": "npm run screenshots:container -- screenshots:minesweeper:scores:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "2cc6f87d3bcc5fba0e7db5b02df7e5a73dce1f40"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     }
   ]

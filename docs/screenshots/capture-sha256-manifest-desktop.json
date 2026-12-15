@@ -48,11 +48,11 @@
   "captures": [
     {
       "file": "after-blank-desktop.png",
-      "sha256": "e8b5ec8bf0da1687dcc103cd5e4c5b67ba10cf1a06662e22b641a370e1507184",
+      "sha256": "47a433396b02b843d36b7b44e1eb832f72a810b1350b2ffc5586bc9586293f18",
       "command": "npm run screenshots:container -- screenshots",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "badc5fefa4d3a8a4810e5d944b75121ffb8c3761"
+        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
       }
     }
   ]
