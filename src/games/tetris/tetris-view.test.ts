@@ -1924,6 +1924,59 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(BEST_KEYS.normal)).toBe('100');
   });
 
+  it('reports a new record at settlement after a successful write survives a later same-score sync', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+
+    // A same-score sync after the write must keep this run's record flag
+    // instead of mistaking its own stored value for another tab's tie.
+    sceneState.callbacks?.onStep('idle');
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('reports a new record after switching from a tier with a higher stored record', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_KEYS.easy, '500');
+    store.setItem(BEST_KEYS.normal, '50');
+    store.setItem(BEST_KEYS.hard, '33');
+    const view = await mountView(SCORE_HASH, store);
+    expect(pressedTier(view.root)).toBe('easy');
+    expect(textOf(view.root, 'best')).toBe('500');
+
+    difficultyButton(view.root, 'hard').click();
+    expect(pressedTier(view.root)).toBe('hard');
+    expect(textOf(view.root, 'best')).toBe('33');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('33');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('100');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('500');
+
+    playUntilGameOver(view);
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+  });
+
   it('does not overwrite a higher stored record when the round scores less', async () => {
     const store = new MemoryStore();
     store.setItem(BEST_KEYS.normal, '150');
