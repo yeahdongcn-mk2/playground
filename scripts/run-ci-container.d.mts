@@ -11,6 +11,10 @@ export const CI_E2E_STEP: string;
 /** Short spellings accepted by `--steps`. */
 export const CI_STEP_ALIASES: Readonly<Record<string, string>>;
 export const CI_USAGE: string;
+/** curl connect timeout, in seconds, for the bounded get-pip.py download. */
+export const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS: number;
+/** curl total timeout, in seconds, for the bounded get-pip.py download. */
+export const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS: number;
 
 export interface CiArgs {
   readonly e2e: boolean;

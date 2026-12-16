@@ -24,6 +24,8 @@ import {
   CI_E2E_STEP,
   CI_STEPS,
   CI_STEP_NAMES,
+  PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
+  PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS,
   buildCiDockerArgs,
   ciInnerScript,
   currentCallerIdentity,
@@ -65,9 +67,6 @@ const E2E_STEP_COMMAND = 'npm run test:e2e';
 const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
 /** The exact pre-commit version both the remote and local entries install. */
 const PRE_COMMIT_VERSION = '4.7.0';
-/** curl connect / total timeouts for the bounded get-pip.py download. */
-const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
-const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
 /** Stderr line the installer prints when any bootstrap/install command fails. */
 const PRE_COMMIT_INSTALL_FAILURE_MESSAGE =
   'run-ci-container: pre-commit bootstrap/install failed: could not download ' +
@@ -982,6 +981,9 @@ describe('buildCiDockerArgs', () => {
 
     expect(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS).toBeGreaterThan(0);
     expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThan(0);
+    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThanOrEqual(
+      PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
+    );
     expect(script).toContain(
       'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
         `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
