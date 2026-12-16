@@ -8,7 +8,9 @@ import {
 } from '../../src/games/breakout/difficulty';
 import { DEFAULT_BREAKOUT_CONFIG } from '../../src/games/breakout/engine';
 import {
+  DEFAULT_GAME_2048_DIFFICULTY,
   DIFFICULTY_CONFIGS as GAME_2048_DIFFICULTY_CONFIGS,
+  GAME_2048_DIFFICULTY_TIERS,
   difficultyConfigFor as game2048ConfigForDifficulty,
 } from '../../src/games/2048/difficulty';
 import {
@@ -33,6 +35,7 @@ import {
   DIFFICULTY_STORAGE_KEYS,
   DIFFICULTY_TIERS,
   difficultyStorageKey,
+  parseDifficulty,
 } from '../../src/share/difficulty';
 
 /**
@@ -47,10 +50,10 @@ import {
  * assertions also require each core fact to stay in the paragraph that owns
  * it, so a duplicate word elsewhere cannot mask a deleted or weakened claim.
  * The source behaviour test pins the per-game parser / fallback contract,
- * including the documented 2048 lookup difference tracked in #1300. The
- * mutation cases at the bottom run the same checker against deliberately
- * edited copies, proving that deleting or weakening any required fact, table
- * row or the README link fails.
+ * including 2048 reusing the shared `parseDifficulty` and falling back to
+ * `normal` for invalid input. The mutation cases at the bottom run the same
+ * checker against deliberately edited copies, proving that deleting or
+ * weakening any required fact, table row or the README link fails.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -156,12 +159,12 @@ const REQUIRED_FACTS = [
   'src/games/2048/difficulty.ts',
   'DIFFICULTY_CONFIGS',
   'difficultyConfigFor',
-  '`DIFFICULTY_CONFIGS[difficulty]`',
-  '2048 当前未复用共享解析',
+  'GAME_2048_DIFFICULTY_TIERS',
+  'DEFAULT_GAME_2048_DIFFICULTY',
+  '复用共享档位与 `parseDifficulty`',
+  '经共享解析选择档位',
+  '非法输入不抛异常并回退 `normal`',
   '`normal` 与该游戏引擎默认配置逐项一致',
-  '未导入共享 `parseDifficulty`',
-  '查表未命中时返回 `undefined`',
-  '不会回退 `normal`',
   'src/games/breakout/difficulty.ts',
   'BREAKOUT_DIFFICULTY_CONFIGS',
   'breakoutConfigForDifficulty',
@@ -232,13 +235,10 @@ const REQUIRED_CONTEXTS: readonly RequiredContext[] = [
     label: '四款游戏参数表',
     anchor: '**四款游戏参数表**',
     facts: [
-      '贪食蛇、俄罗斯方块与打砖块',
+      '贪食蛇、俄罗斯方块、2048 与打砖块',
       '复用共享档位与 `parseDifficulty`',
       '未知输入回退 `normal`',
       '`normal` 与该游戏引擎默认配置逐项一致',
-      '2048 当前未复用共享解析',
-      '下方 2048 参数说明',
-      '#1300',
     ],
   },
   {
@@ -246,11 +246,9 @@ const REQUIRED_CONTEXTS: readonly RequiredContext[] = [
     anchor: '2048（`src/games/2048/difficulty.ts`）',
     facts: [
       '`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）',
-      '未导入共享 `parseDifficulty`',
-      '直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表',
-      '查表未命中时返回 `undefined`',
-      '不会回退 `normal`',
-      '#1300',
+      '复用共享档位与 `parseDifficulty`',
+      '经共享解析选择档位',
+      '非法输入不抛异常并回退 `normal`',
     ],
   },
   {
@@ -280,8 +278,10 @@ const REQUIRED_CONTEXTS: readonly RequiredContext[] = [
 
 /** False claims that must never return to the subsection. */
 const FORBIDDEN_FACTS = [
-  '每款游戏的 `src/games/<id>/difficulty.ts` 都复用共享档位与 `parseDifficulty`',
-  '四款游戏都复用共享档位与 `parseDifficulty`',
+  '2048 当前未复用共享解析',
+  '2048 未导入共享 `parseDifficulty`',
+  '查表未命中时返回 `undefined`',
+  '不会回退 `normal`',
 ] as const;
 
 interface ForbiddenContext {
@@ -296,10 +296,11 @@ const FORBIDDEN_CONTEXTS: readonly ForbiddenContext[] = [
     label: '2048 参数说明',
     anchor: '2048（`src/games/2048/difficulty.ts`）',
     facts: [
-      '未知输入回退 `normal`',
-      '非法输入回退 `normal`',
-      '复用共享档位与 `parseDifficulty`',
-      '复用共享 `parseDifficulty`',
+      '2048 当前未复用共享解析',
+      '未导入共享 `parseDifficulty`',
+      '直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表',
+      '查表未命中时返回 `undefined`',
+      '不会回退 `normal`',
     ],
   },
 ];
@@ -704,6 +705,8 @@ describe('framework 共享难度契约文档守卫', () => {
   });
 
   it('pins each game config lookup and invalid-input behavior described in the docs', () => {
+    expect(GAME_2048_DIFFICULTY_TIERS).toBe(DIFFICULTY_TIERS);
+    expect(DEFAULT_GAME_2048_DIFFICULTY).toBe(DEFAULT_DIFFICULTY);
     const invalidInputs: readonly unknown[] = [
       undefined,
       null,
@@ -711,8 +714,11 @@ describe('framework 共享难度契约文档守卫', () => {
       'insane',
       'EASY',
       ' easy',
+      ' easy ',
       1,
       {},
+      [],
+      Symbol('easy'),
     ];
     for (const invalid of invalidInputs) {
       expect(snakeConfigForDifficulty(invalid)).toEqual(
@@ -724,9 +730,12 @@ describe('framework 共享难度契约文档守卫', () => {
       expect(breakoutConfigForDifficulty(invalid)).toEqual(
         BREAKOUT_DIFFICULTY_CONFIGS.normal,
       );
-      // Documented current 2048 difference, tracked by #1300: direct lookup
-      // returns undefined and does not fall back to normal.
-      expect(game2048ConfigForDifficulty(invalid as never)).toBeUndefined();
+      expect(game2048ConfigForDifficulty(invalid)).toBe(
+        GAME_2048_DIFFICULTY_CONFIGS.normal,
+      );
+      expect(game2048ConfigForDifficulty(invalid)).toBe(
+        GAME_2048_DIFFICULTY_CONFIGS[parseDifficulty(invalid)],
+      );
     }
     for (const tier of EXPECTED_TIERS) {
       expect(snakeConfigForDifficulty(tier)).toEqual(
@@ -737,6 +746,9 @@ describe('framework 共享难度契约文档守卫', () => {
       );
       expect(breakoutConfigForDifficulty(tier)).toEqual(
         BREAKOUT_DIFFICULTY_CONFIGS[tier],
+      );
+      expect(game2048ConfigForDifficulty(tier)).toBe(
+        GAME_2048_DIFFICULTY_CONFIGS[parseDifficulty(tier)],
       );
       expect(game2048ConfigForDifficulty(tier)).toEqual(
         GAME_2048_DIFFICULTY_CONFIGS[tier],
@@ -842,8 +854,8 @@ describe('framework 共享难度契约文档守卫', () => {
       '不读写共享难度键',
       '无效幽灵不改动本地开局',
       '`normal` 与该游戏引擎默认配置逐项一致',
-      '2048 当前未复用共享解析',
-      '不会回退 `normal`',
+      '复用共享档位与 `parseDifficulty`',
+      '非法输入不抛异常并回退 `normal`',
     ];
     for (const fact of previouslyUncovered) {
       const mutated = replaceSectionBody(FRAMEWORK_TEXT, FRAMEWORK_HEADING, (body) =>
@@ -884,12 +896,12 @@ describe('framework 共享难度契约文档守卫', () => {
     );
   });
 
-  it('fails when any forbidden claim that all four games reuse the shared parser returns', () => {
+  it('fails when any stale 2048 lookup-difference claim returns', () => {
     for (const claim of FORBIDDEN_FACTS) {
       const mutated = replaceParagraph(
         FRAMEWORK_TEXT,
-        '**四款游戏参数表**',
-        (paragraph) => `${paragraph} ${claim}，未知输入回退 \`normal\`。`,
+        '2048（`src/games/2048/difficulty.ts`）',
+        (paragraph) => `${paragraph} ${claim}。`,
       );
       expect(mutated, `插入禁止声称「${claim}」后文档没有变化`).not.toBe(
         FRAMEWORK_TEXT,
@@ -905,42 +917,39 @@ describe('framework 共享难度契约文档守卫', () => {
     }
   });
 
-  it('fails when the 2048 difference is rewritten as a normal fallback', () => {
+  it('fails when the 2048 reuse statement is replaced by the old lookup difference', () => {
     const rewritten = replaceParagraph(
       FRAMEWORK_TEXT,
       '2048（`src/games/2048/difficulty.ts`）',
       (paragraph) =>
         paragraph
-          .replace('未导入共享 `parseDifficulty`', '复用共享 `parseDifficulty`')
-          .replace('直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表', '经共享解析选择档位')
-          .replace('查表未命中时返回 `undefined`', '未知输入回退 `normal`')
-          .replace('不会回退 `normal`', '不会抛异常'),
+          .replace('复用共享档位与 `parseDifficulty`', '未导入共享 `parseDifficulty`')
+          .replace('经共享解析选择档位', '直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表')
+          .replace(
+            '非法输入不抛异常并回退 `normal`',
+            '查表未命中时返回 `undefined`，不会回退 `normal`',
+          ),
     );
     expect(rewritten).not.toBe(FRAMEWORK_TEXT);
     expect(collectProblems(rewritten)).toEqual(
       expect.arrayContaining([
         expect.stringContaining(
-          '「2048 参数说明」段落缺少上下文内容：未导入共享 `parseDifficulty`',
+          '「2048 参数说明」段落缺少上下文内容：复用共享档位与 `parseDifficulty`',
         ),
         expect.stringContaining(
-          '「2048 参数说明」段落缺少上下文内容：查表未命中时返回 `undefined`',
+          '「2048 参数说明」段落缺少上下文内容：经共享解析选择档位',
         ),
         expect.stringContaining(
-          '「2048 参数说明」段落缺少上下文内容：不会回退 `normal`',
+          '「2048 参数说明」段落缺少上下文内容：非法输入不抛异常并回退 `normal`',
         ),
-      ]),
-    );
-
-    const contradictory = replaceParagraph(
-      FRAMEWORK_TEXT,
-      '2048（`src/games/2048/difficulty.ts`）',
-      (paragraph) => `${paragraph} 未知输入回退 \`normal\`。`,
-    );
-    expect(contradictory).not.toBe(FRAMEWORK_TEXT);
-    expect(collectProblems(contradictory)).toEqual(
-      expect.arrayContaining([
         expect.stringContaining(
-          '「2048 参数说明」段落不得声称：未知输入回退 `normal`',
+          '「2048 参数说明」段落不得声称：未导入共享 `parseDifficulty`',
+        ),
+        expect.stringContaining(
+          '「2048 参数说明」段落不得声称：查表未命中时返回 `undefined`',
+        ),
+        expect.stringContaining(
+          '「2048 参数说明」段落不得声称：不会回退 `normal`',
         ),
       ]),
     );

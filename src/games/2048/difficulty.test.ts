@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ChallengeDifficulty } from '../../share/challenge-link';
 import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_TIERS,
+  parseDifficulty,
+} from '../../share/difficulty';
+import {
+  DEFAULT_GAME_2048_DIFFICULTY,
   DIFFICULTY_CONFIGS,
+  GAME_2048_DIFFICULTY_TIERS,
   difficultyConfigFor,
 } from './difficulty';
 import {
@@ -37,6 +44,32 @@ describe('2048 difficulty parameter table', () => {
       expect(Object.isFrozen(DIFFICULTY_CONFIGS[tier])).toBe(true);
       expect(difficultyConfigFor(tier)).toBe(DIFFICULTY_CONFIGS[tier]);
     }
+  });
+});
+
+describe('2048 difficulty shared contract reuse', () => {
+  it('reuses the shared tier list and default tier', () => {
+    expect(GAME_2048_DIFFICULTY_TIERS).toBe(DIFFICULTY_TIERS);
+    expect(DEFAULT_GAME_2048_DIFFICULTY).toBe(DEFAULT_DIFFICULTY);
+    expect(Object.keys(DIFFICULTY_CONFIGS)).toEqual([...DIFFICULTY_TIERS]);
+  });
+
+  it.each([
+    ['unknown tier', 'insane'],
+    ['undefined', undefined],
+    ['null', null],
+    ['wrong case', 'EASY'],
+    ['empty string', ''],
+    ['whitespace-padded tier', ' easy '],
+    ['number', 1],
+    ['object', { difficulty: 'easy' }],
+    ['symbol', Symbol('easy')],
+  ] as const)('falls back to normal for %s without throwing', (_label, invalid) => {
+    expect(() => difficultyConfigFor(invalid)).not.toThrow();
+    expect(difficultyConfigFor(invalid)).toBe(DIFFICULTY_CONFIGS.normal);
+    expect(difficultyConfigFor(invalid)).toBe(
+      DIFFICULTY_CONFIGS[parseDifficulty(invalid)],
+    );
   });
 });
 
