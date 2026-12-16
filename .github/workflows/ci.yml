@@ -74,6 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 3 --retry-delay 2 \
+            --connect-timeout 10 --max-time 60 \
             https://bootstrap.pypa.io/get-pip.py --output "$RUNNER_TEMP/get-pip.py"
           /usr/bin/python3 "$RUNNER_TEMP/get-pip.py" --break-system-packages
           /usr/bin/python3 -m pip install --break-system-packages --disable-pip-version-check --no-cache-dir pre-commit==4.7.0
