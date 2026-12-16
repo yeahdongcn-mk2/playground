@@ -432,6 +432,24 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1103.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段和本节索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 战绩册本机最高分区 Before/After 来源（Issue #1316 / 子任务 1）
+
+本节只索引 [`evidence/plan-1316-records/`](../../evidence/plan-1316-records/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为 Issue #1316 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`，还没有本机最高分区与 `src/share/best-scores.ts`）；After 为继续 PR #1323 并同步当前 main 后的固定产品提交 `c3e2b679807a622219d60a397451fcfeffeb749d`（`c3e2b679`，含「本机最高分」四游戏 × 三档 12 个值与窄屏布局；后续只改证据 / 文档 / 测试的提交保持同一产品树）。两版分别从 `git archive c304abcd` / `git archive c3e2b679` 展开的固定产品树构建，不构建当前 checkout；4 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless，视口 1440×1000 / 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。
+- 场景：`#/records` 预置两条有效战报（snake 胜、tetris 结束，与 e2e 固定卡片一致）以及 12 个分难度最高分；同时预置普通档旧键 `playground:v1:snake.highscore = 90`（低于新键 120）和 `playground:v1:2048.best = 65536`（高于新键 4096），验证 legacy 回退与 `max(old, new)` 两个方向。Before 只有战绩列表与动作区；After 在动作区与战绩列表之间新增「本机最高分」分区，12 个值带中文游戏名（贪食蛇 / 俄罗斯方块 / 2048 / 打砖块）与难度标签（简单 / 普通 / 困难），实际值为 snake `12/120/2048`、tetris `640/1280/2560`、2048 `512/65536/8192`、breakout `100/250/500`。
+- 320×640 几何：After 无横向滚动（`scrollWidth === clientWidth === 320`），五个动作控件高度约 45.55px（≥44px）且完整位于视口内；「本机最高分」分区为 `y=494.23..627.33`，12 个值完整可读且互不重叠，也不与动作区或战绩列表重叠；战绩列表从 `y=641.33` 开始。Before 在同一视口下没有最高分区，且动作区位于战绩列表之后。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1316-records/before-product-tree.json) 的 digest 为 `e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df`（152 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1316-records/after-product-tree.json) 的 digest 为 `8d520b5b761a2724ecdcac004d3724d3d34de1a180e700437182bbb80ae4bdad`（153 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；构建前还会校验阶段源码标记，漂移则在 `vite build` 前失败；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1316-records-before .plan/plan-1316-records-after`、`git archive c304abcd | tar -x -C .plan/plan-1316-records-before`、`git archive c3e2b679 | tar -x -C .plan/plan-1316-records-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1316-records/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1316-records/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1316-records/`）：
+  - `before-records-1440x1000.png` — `671ed5e5c639d0f961c5a5bc0aa3b6651e27ca0f9ce814f3b2106c3c187f4098`
+  - `before-records-320x640.png` — `4f19405267ca4e56862df4fa622bf97dd1407da19349427515387282d2440835`
+  - `after-records-1440x1000.png` — `dfa8268ca9c514ef23b2e52c086b463365acaff1e013c55eb10358434c58918f`
+  - `after-records-320x640.png` — `fc99fb908b5f7d5f3c15c59b69ea4cfb0a2e96acc3740ab2e5b3b97dc332d7e8`
+
+结构守卫是 `tests/unit/evidence-plan-1316.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段、阶段源码标记与本节目录索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 新大厅与收口合并 Before/After 来源（Issue #1143）
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
