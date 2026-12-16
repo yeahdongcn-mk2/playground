@@ -13,6 +13,10 @@ import { WEBKIT_SCREENSHOT_ARTIFACTS } from '../../scripts/lib/screenshot-artifa
 import type { ScreenshotArtifact } from '../../scripts/lib/screenshot-artifacts.mjs';
 import { DEFAULT_E2E_REPORT_PATH } from '../../scripts/lib/e2e-flakes.mjs';
 import {
+  PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
+  PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS,
+} from '../../scripts/run-ci-container.mjs';
+import {
   AFTER_PRODUCT_COMMIT,
   BEFORE_PRODUCT_COMMIT,
 } from '../../evidence/plan-632-minesweeper/provenance.mjs';
@@ -188,14 +192,6 @@ const isPreCommitInstall = (step: WorkflowStep): boolean =>
   PRE_COMMIT_INSTALL_PATTERN.test(step.run ?? '');
 /** pip's official bootstrap script; required because the image has no pip. */
 const PIP_BOOTSTRAP_URL = 'https://bootstrap.pypa.io/get-pip.py';
-/**
- * curl connect / total timeouts for the bounded get-pip.py download. These
- * match the local `ci:container` entry (scripts/run-ci-container.mjs) so a
- * hung bootstrap endpoint fails in finite time instead of the 20-minute job
- * timeout.
- */
-const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
-const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
 const isPipBootstrap = (command: string): boolean => command.includes(PIP_BOOTSTRAP_URL);
 /** `python3 -m pip install` against the image's own interpreter. */
 const IMAGE_PIP_INSTALL_PATTERN = /(?:^|\s)\/usr\/bin\/python3\s+-m\s+pip\s+install\b/;
@@ -788,7 +784,7 @@ describe('CI workflow', () => {
     ).toBe(false);
   });
 
-  it('bounds the get-pip.py download with connect and total timeouts', () => {
+  it('bounds the get-pip.py download with timeouts that match the local container entry', () => {
     const install = requireStep(isPreCommitInstall, 'a pre-commit install step');
     const bootstrap = logicalCommandsOf(install).find(isPipBootstrap);
     expect(bootstrap, 'the install step should curl get-pip.py').toBeDefined();
@@ -808,18 +804,46 @@ describe('CI workflow', () => {
       expect(command, `get-pip.py curl is missing ${option}`).toContain(option);
     }
 
-    // The numeric timeout flags must stay explicit: an unreachable or hung
-    // bootstrap.pypa.io has to fail the curl command in finite time rather
-    // than waiting for the verify job's 20-minute timeout.
+    // Parse the actual numeric flags from the workflow command instead of
+    // matching imported constants directly: a drift in either file must fail
+    // with both concrete values in the message.
+    const ciConnectMatch = /(?:^|\s)--connect-timeout\s+(\d+)(?=\s|$)/.exec(command);
+    const ciMaxTimeMatch = /(?:^|\s)--max-time\s+(\d+)(?=\s|$)/.exec(command);
+    expect(
+      ciConnectMatch,
+      'the get-pip.py curl in .github/workflows/ci.yml must set an explicit numeric --connect-timeout',
+    ).not.toBeNull();
+    expect(
+      ciMaxTimeMatch,
+      'the get-pip.py curl in .github/workflows/ci.yml must set an explicit numeric --max-time',
+    ).not.toBeNull();
+    const ciConnectTimeout = Number(ciConnectMatch?.[1]);
+    const ciMaxTime = Number(ciMaxTimeMatch?.[1]);
+
+    // The local entry and the remote workflow each bound the download; changing
+    // one value without the other fails here and names both files and numbers.
+    expect(
+      ciConnectTimeout,
+      `.github/workflows/ci.yml --connect-timeout is ${ciConnectTimeout}s, but ` +
+        `scripts/run-ci-container.mjs exports PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS=` +
+        `${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS}s; the two files must match`,
+    ).toBe(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS);
+    expect(
+      ciMaxTime,
+      `.github/workflows/ci.yml --max-time is ${ciMaxTime}s, but ` +
+        `scripts/run-ci-container.mjs exports PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS=` +
+        `${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS}s; the two files must match`,
+    ).toBe(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS);
+
+    // Values must stay positive and the total timeout must cover the connect
+    // timeout in both the workflow and the local entry.
+    expect(ciConnectTimeout).toBeGreaterThan(0);
+    expect(ciMaxTime).toBeGreaterThan(0);
+    expect(ciMaxTime).toBeGreaterThanOrEqual(ciConnectTimeout);
     expect(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS).toBeGreaterThan(0);
     expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThan(0);
-    expect(command).toMatch(
-      new RegExp(
-        `(?:^|\\s)--connect-timeout\\s+${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS}(?=\\s|$)`,
-      ),
-    );
-    expect(command).toMatch(
-      new RegExp(`(?:^|\\s)--max-time\\s+${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS}(?=\\s|$)`),
+    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThanOrEqual(
+      PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
     );
   });
 
