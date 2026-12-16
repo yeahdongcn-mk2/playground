@@ -53,8 +53,8 @@
 | `after-blank-webkit.png` | `6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180` | `npm run screenshots:container -- screenshots:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 | `after-hub-webkit.png` | `9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe` | `npm run screenshots:container -- screenshots:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 | `after-snake-webkit.png` | `17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263` | `npm run screenshots:container -- screenshots:snake:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
-| `after-2048-playing-webkit.png` | `94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497` | `npm run screenshots:container -- screenshots:2048:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
-| `after-2048-gameover-webkit.png` | `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794` | `npm run screenshots:container -- screenshots:2048:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
+| `after-2048-playing-webkit.png` | `ac0ae4cbee6da268245ac7d5db327deb0f2fa6177a23210db49c77d1fdaf9208` | `npm run screenshots:container -- screenshots:2048:webkit` | `53d9038d35cebea278cbe07ace101cc99d2ffc49`（#1358 t2 重拍；产品树 #1359） |
+| `after-2048-gameover-webkit.png` | `4d235d6dfaf10bd8c63ea544759e8c71d381a9ee807017aec2ac1fd988c4a0a1` | `npm run screenshots:container -- screenshots:2048:webkit` | `53d9038d35cebea278cbe07ace101cc99d2ffc49`（#1358 t2 重拍；产品树 #1359） |
 | `after-breakout-playing-webkit.png` | `4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 | `after-breakout-ready-webkit.png` | `5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
 | `after-breakout-levelclear-webkit.png` | `1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5` | `npm run screenshots:container -- screenshots:breakout:webkit` | `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`（#1208 t3） |
@@ -115,9 +115,28 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - `after-minesweeper-clear-scores-320x640.png`：640×4210（320×640 DPR 2 整页）；sha256 `1622f7b58a9c0fd2ef53b13197033501e1a8b8a115103a0ee3df83c2fb412d35`；复现命令 `npm run screenshots:container -- screenshots:minesweeper:scores-clear`。
 
 - 复现与校验：上述每行命令都在固定容器入口执行；`after-2048-playing-webkit.png` / `after-2048-gameover-webkit.png` 与 `after-minesweeper-scores-webkit.png` 因字节随本次文案 / 布局变化刻意变更，重拍时用了 `--allow-new-bytes` 退出旧清单重采样，更新清单后按上述命令重跑即与清单逐字节一致。完成后执行 `npm run verify:screenshots:sha256`、`npm run verify:screenshots:doc-dims`、`npm run verify:screenshots:webkit` 与 `npm run test:unit`。
+- 后续重拍：#1358 t2 因 2048 新纪录结算文案（#1353/t2）与 #1276 的三档难度 / 最高分 HUD 变更重拍了 2048 的 playing / gameover（桌面、手机、WebKit）与 WebKit ready，当前哈希、尺寸与捕获 commit 见「2048 新纪录结算文案后的截图重拍（Issue #1358 / 子任务 2）」；本节列出的 2048 旧哈希与 `e879bfd5…` 保留为 #1208 t3 当时的历史记录。
 - 未受影响：DOM 游戏（扫雷、镇煞）的非整页视口截图与 WebKit 窄屏矩阵不含页脚且页面文案未变，保持已提交字节不变；扫雷历史成绩榜 `after-minesweeper-scores-desktop.png` / `after-minesweeper-scores-320x640.png` 仍按 #45 口径冻结。
 - 冻结历史证据：#137 列出的全部历史 After 图（2048 ready 桌面 / 手机；贪食蛇 ready / gameover 桌面、ready / gameover 手机；打砖块 ready / levelclear / gameover 桌面、ready / gameover 手机；扫雷 ready / playing / lost / won 桌面与手机）与所有 `before-*` 图按既有口径不重拍、不提交新字节。
 - 范围说明：文档只覆盖 `docs/screenshots/` 的已发布当前图；俄罗斯方块（Canvas 2D）此前未在 `docs/screenshots/` 发布截图，关于页 `#/about` 的已发布视觉证据在 `evidence/plan-1141-about/`，两者均不在本次重拍范围。本次四款游戏与空白示例的 Before/After 证据入口为 [`evidence/plan-1208/`](../../evidence/plan-1208/README.md)。
+
+## 2048 新纪录结算文案后的截图重拍（Issue #1358 / 子任务 2）
+
+- 目的：2048 结算文案改为与贪食蛇 / 俄罗斯方块一致：本局刷新当前档纪录时标题为「新纪录！」、正文为「这局刷新了你的最高分。」，overlay-score 含「最高 <best> 分」；未刷新时仍为「无路可走」。截图脚本显式覆盖两种结算状态并钉住等待条件，同时重拍受影响的 2048 当前证据。
+- Before 基线：`73faf5a2a3f889f0df924483a36347b33776e1af`（main；改动前已提交的三张旧 `after-2048-gameover-*.png` 等待并显示旧「无路可走」「本局 4 分 · 最大方块 16」、无最高分文案）：`after-2048-gameover-desktop.png` `93820da8edeb9c95b172a2d6d1ec79183cb0260a86546a57dc2ff5623b7407ea`、`after-2048-gameover-mobile.png` `2902f82adbf8a0a0af8807318929b71b077d93180704979759bd7c0177217884`、`after-2048-gameover-webkit.png` `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794`。
+- After 产品树 / 捕获 commit：`53d9038d35cebea278cbe07ace101cc99d2ffc49`（#1353/t2，PR #1359 的 2048 新纪录结算实现；本子任务不改产品代码）。After 截图在固定容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 内由 `npm run screenshots:container -- screenshots:2048` 与 `npm run screenshots:container -- screenshots:2048:webkit --allow-new-bytes` 写出；同一次捕获也刷新了因 #1276 难度选择器 / 最高分 HUD 已滞后的 playing 与 WebKit ready 证据。
+- 场景与等待条件：
+  - gameover 空存储：`STUCK_BOARD` 左移一局得 4 分，等待标题「新纪录！」、正文「这局刷新了你的最高分。」与 overlay-score `本局 4 分 · 最高 4 分 · 最大方块 16`；该状态作为 `after-2048-gameover-{desktop,mobile,webkit}.png` 的当前画面。
+  - gameover 预置更高当前档纪录：桌面、手机与 WebKit 各另开一页，把 normal 档最高分预置为 `100` 后重跑同一 `STUCK_BOARD`，等待标题「无路可走」与 overlay-score `本局 4 分 · 最高 100 分 · 最大方块 16`；该状态只做断言，不写入截图。
+- 重拍结果：
+  - `after-2048-ready-webkit.png`：750×1334 视口（清单外）；sha256 `b22ab6a22c451d695eb0a82194b1e91bb5e285eaea14b0e0ef52ebb7a8dc342e`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+  - `after-2048-playing-desktop.png`：1440×1084（1440×1000 视口整页）；sha256 `83fde057f4a50073a509ad112b67e7f8aa415d0d45bf5f7cecd7cc91ae6f45fb`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+  - `after-2048-playing-mobile.png`：780×1688 视口（fullPage: false）；sha256 `6134e87166a8ad4a7ffdb6f8aa53356d2fc70112095b6fa0902b424f4cbb39fa`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+  - `after-2048-playing-webkit.png`：750×1334 视口；sha256 `ac0ae4cbee6da268245ac7d5db327deb0f2fa6177a23210db49c77d1fdaf9208`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+  - `after-2048-gameover-desktop.png`：1440×1084（1440×1000 视口整页）；sha256 `417bbf39cac718cd7f26f7599ac0f58f86812f677e497acf4666448fec875514`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+  - `after-2048-gameover-mobile.png`：780×1688 视口（fullPage: false）；sha256 `1344faae7aae6c584224739381f1defada9bd2001d35eaabec70e4567dabcd5a`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+  - `after-2048-gameover-webkit.png`：750×1334 视口；sha256 `4d235d6dfaf10bd8c63ea544759e8c71d381a9ee807017aec2ac1fd988c4a0a1`；捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`。
+- 复现与校验：同一固定容器连续两跑 7 张结果的 sha256 完全一致；`npm run verify:screenshots:sha256`、`npm run verify:screenshots:doc-dims`、`npm run verify:screenshots:webkit` 与 `npm run verify:screenshots:repro -- --target screenshots:2048:webkit --runs 2`（在含 #1359 产品树与本分支脚本 / 清单的捕获树内）通过，清单 `sha256` / `provenance.captureCommit` 与本节哈希同步。
 
 ## 四款游戏难度 Before/After 来源（Issue #1271 / 子任务 2）
 
@@ -634,7 +653,7 @@ node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webk
 | `after-snake-webkit.png` | 贪食蛇 READY（手机；一次性预热页 + 四段落定 + 连续两帧） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:snake:webkit` |
 | `after-2048-ready-webkit.png` | 2048 READY（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:2048:webkit` |
 | `after-2048-playing-webkit.png` | 2048 合并计分中（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:2048:webkit` |
-| `after-2048-gameover-webkit.png` | 2048 无路可走（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:2048:webkit` |
+| `after-2048-gameover-webkit.png` | 2048 新纪录结算（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:2048:webkit` |
 | `after-breakout-ready-webkit.png` | 打砖块 READY（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:breakout:webkit` |
 | `after-breakout-playing-webkit.png` | 打砖块游玩中（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:breakout:webkit` |
 | `after-breakout-levelclear-webkit.png` | 打砖块过关（手机） | WebKit / 375×667 / 深色 | `npm run screenshots:container -- screenshots:breakout:webkit` |
@@ -670,7 +689,8 @@ node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webk
 - 权威口径：`after-minesweeper-scores-webkit.png`、`after-hub-webkit.png`、`after-snake-webkit.png`、`after-breakout-playing-webkit.png`、`after-breakout-ready-webkit.png`、`after-breakout-levelclear-webkit.png`、`after-breakout-gameover-webkit.png` 与扫雷 `after-minesweeper-ready-webkit.png` / `after-minesweeper-playing-webkit.png` / `after-minesweeper-lost-webkit.png` / `after-minesweeper-won-webkit.png` 已收录 sha256 清单；`after-2048-ready-webkit.png` 与其余未被清单收录的 WebKit 图（窄屏矩阵）不作为「重跑必须等于已提交 PNG」的验收基准；逐字节比较只在同一构建、同一捕获环境下的确定性产物之间成立。需要哈希级复现时，先固定捕获环境（容器镜像、字体包、EGL / 软件渲染参数、DPR），见后续单 [#199](https://github.com/yeahdongcn-mk2/playground/issues/199)。
 - `webkit-narrow` 的权威校验不是 sha256，而是 CI 的清单校验：`WebKit narrow screenshot smoke test` 用 `docs/screenshots/ci-webkit-narrow-manifest.json` 校验 4 张 `after-minesweeper-webkit-narrow-*.png` 的 PNG 签名 / IHDR 尺寸（DPR 2）、`-webkit-narrow-<W>x<H>.png` 命名，以及捕获日志中逐文件的 `engine=webkit` / 视口记录。CI 的窄屏步骤包含重拍与校验两半（见上文「复现命令（本地等价于 CI 步骤）」）；其中校验半段等价的本地命令是 `node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webkit-narrow-manifest.json --log <log>`，`<log>` 用本地重拍时 tee 出的捕获日志。`npm run verify:screenshots:webkit` 则是另一条命令：它用内置的 23 个 WebKit 产物清单校验 PNG 签名 / IHDR 尺寸与命名（该清单已包含这 4 张窄屏图，但不是 `ci-webkit-narrow-manifest.json` 的 4 文件清单），不带 `--log` 时不校验日志中的 `engine=webkit` / 视口。
 
-- Issue #1208 t3 重拍（Canvas 2D 迁移与引擎 / 页脚文案）：`after-hub-webkit.png` `9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe`、`after-snake-webkit.png` `17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263`、`after-2048-playing-webkit.png` `94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497`、`after-2048-gameover-webkit.png` `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794`、`after-breakout-playing-webkit.png` `4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c`、`after-breakout-ready-webkit.png` `5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471`、`after-breakout-levelclear-webkit.png` `1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5`、`after-breakout-gameover-webkit.png` `7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761`、`after-minesweeper-scores-webkit.png` `b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61`、`after-blank-webkit.png` `6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180`，捕获 commit 均为 `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`；清单外的 `after-2048-ready-webkit.png` 重拍为 `4f3647d84c71ce7405d54a2c52d48b85294f9cf646d54185af78d8725ff33a04`。
+- Issue #1208 t3 重拍（Canvas 2D 迁移与引擎 / 页脚文案）：`after-hub-webkit.png` `9f34bbd572baff94e78da26e2f8bee3012cac58687049d497d136d2bd9f304fe`、`after-snake-webkit.png` `17f5b15af8a9967f265681e7b85b317715783530f37ac5e7ab89f4323f369263`、`after-2048-playing-webkit.png` `94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497`、`after-2048-gameover-webkit.png` `286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794`、`after-breakout-playing-webkit.png` `4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c`、`after-breakout-ready-webkit.png` `5d4bc49262d3f0ca8c7a889a6b96c173a7dde01f584dd23d69aab89f7b8b2471`、`after-breakout-levelclear-webkit.png` `1b9b358396397a4c7bdec2c15ce092e437adf026bb508708701008acb71e06d5`、`after-breakout-gameover-webkit.png` `7ea0a97a63d22859fb6c5c27b7af26425516330bbb7768fe9ec9659b5ae9c761`、`after-minesweeper-scores-webkit.png` `b96cd4e713a53795bed7e048678246fbc70f93ecc084a2f71191ded4dc8cbe61`、`after-blank-webkit.png` `6bbbfb9329925b4b8fbd621811fc83d75317f7e9a3c0fddc82b13108637d7180`，捕获 commit 均为 `e879bfd5ed7955bc53acb68bfbb00b890dcdc830`；清单外的 `after-2048-ready-webkit.png` 重拍为 `4f3647d84c71ce7405d54a2c52d48b85294f9cf646d54185af78d8725ff33a04`。（以下为 #1208 t3 当时记录；2048 playing / gameover 与 ready 已由 #1358 t2 重拍，当前哈希见下条与「2048 新纪录结算文案后的截图重拍（Issue #1358 / 子任务 2）」）
+- 2048 结算文案更新后的重拍（Issue #1358 t2，产品树 / 捕获 commit `53d9038d35cebea278cbe07ace101cc99d2ffc49`）：`after-2048-playing-webkit.png` `ac0ae4cbee6da268245ac7d5db327deb0f2fa6177a23210db49c77d1fdaf9208`、`after-2048-gameover-webkit.png` `4d235d6dfaf10bd8c63ea544759e8c71d381a9ee807017aec2ac1fd988c4a0a1`、`after-2048-ready-webkit.png` `b22ab6a22c451d695eb0a82194b1e91bb5e285eaea14b0e0ef52ebb7a8dc342e`（ready 仍在清单外）；同次容器重拍还刷新了 `after-2048-playing-desktop.png` / `after-2048-playing-mobile.png`，见前述重拍节与清单表。
 
 ### 证据限制
 
@@ -1041,27 +1061,27 @@ node scripts/verify-screenshot-artifacts.mjs --manifest docs/screenshots/ci-webk
 | `after-hub-mobile.png` | 大厅（手机） | 390×844（DPR 2）/ 深色 | 整页单列布局，含 2048 卡片。 |
 | `after-2048-ready-desktop.png` | 2048 READY | 1440×1000 / 深色 | 棋盘、方块、HUD 与开始遮罩。 |
 | `after-2048-playing-desktop.png` | 2048 游玩中 | 1440×1000 / 深色 | 合并后的分数、棋盘与侧栏。 |
-| `after-2048-gameover-desktop.png` | 2048 GAME OVER | 1440×1000 / 深色 | 无路可走结算与重开入口。 |
+| `after-2048-gameover-desktop.png` | 2048 GAME OVER（新纪录） | 1440×1000 / 深色 | 空存储 4 分新纪录结算（「新纪录！」/最高 4 分）与重开入口。 |
 | `after-2048-ready-mobile.png` | 2048 READY（手机） | 390×844（DPR 2）/ 深色 | 手机端棋盘与开始遮罩。 |
 | `after-2048-playing-mobile.png` | 2048 游玩中（手机） | 390×844（DPR 2）/ 深色 | 手机端棋盘、HUD 与滑动提示。 |
-| `after-2048-gameover-mobile.png` | 2048 GAME OVER（手机） | 390×844（DPR 2）/ 深色 | 手机端结算与重开入口。 |
+| `after-2048-gameover-mobile.png` | 2048 GAME OVER（手机，新纪录） | 390×844（DPR 2）/ 深色 | 手机端空存储 4 分新纪录结算与重开入口。 |
 
 ### 确定性重截（ready / playing / gameover）
 
 - 调试接缝：生产构建在 URL 带 `debug` 参数时启用（例如 `?debug=1`），开发服务器默认启用（与 `README.md` 的说明一致）。`seed` 是有限数字时按其播种，缺省或非法（空白、`abc`、`Infinity`、`NaN`）回退 `1`。生产构建不带 `debug` 时保持原有的随机初始局面与随机生成；开发服务器即使不带 `debug` / `seed` 也会启用调试接缝并使用默认 seed `1`，因此初始局面是固定的。
 - 固定参数：`seed=135`，playing / gameover 都只按一次 `ArrowLeft`。
   - playing：`MERGE_BOARD` = `2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.`，合并后得分 `60`，seed 135 在 `(0,3)` 生成 `2`。
-  - gameover：`STUCK_BOARD` = `2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8`，左移后只剩 `(0,3)` 空格，seed 135 生成 `2`，结算文本为 `本局 4 分 · 最大方块 16`。
+  - gameover：`STUCK_BOARD` = `2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8`，左移后只剩 `(0,3)` 空格，seed 135 生成 `2`；空存储 4 分一局结算为标题「新纪录！」、正文「这局刷新了你的最高分。」与 `本局 4 分 · 最高 4 分 · 最大方块 16`，预置更高 normal 档纪录 100 分时结算为标题「无路可走」与 `本局 4 分 · 最高 100 分 · 最大方块 16`。
 - 复现命令（同一构建、预览端口空闲；Chromium 与 WebKit 分开执行并各跑两次）：
   ```sh
   npm run screenshots:2048
   npm run screenshots:container -- screenshots:2048:webkit
   sha256sum docs/screenshots/after-2048-{playing,gameover}-{desktop,mobile,webkit}.png
   ```
-  两次运行的 6 个 sha256 应完全一致，且等于已提交产物（`after-2048-ready-webkit.png` 自 Issue #374 起不在逐字节清单内，不参与这条断言）。本 PR 只改动 `after-2048-ready-webkit.png`，playing / gameover 的已提交产物保持不变；After 守卫会跳过 ready 桌面 / 手机历史图，WebKit ready 已由 #199 t1 移出历史清单并曾纳入固定环境 sha256 清单，Issue #374 起又移出逐字节清单（保留单页两帧门禁与 playing 条目环境校验）。该命令不再写共享大厅证据（共享大厅图由 `scripts/capture-screenshots.mjs` 写出，`after-hub-webkit.png` 是独立的 WebKit 视口证据），因此提交时不需要再还原这两张共享图。WebKit 产物在官方 Playwright 容器（`mcr.microsoft.com/playwright:v1.64.1-noble`，与仓库的 Playwright 1.64.1 对应）内捕获，避免宿主 EGL / 字体环境差异。
-- 等待条件：所有状态先等待 `document.fonts.ready` 与两个 `requestAnimationFrame`（让最后的状态变更完成画布绘制）；playing / gameover 另等 gameover 的 `本局 4 分 · 最大方块 16` 结算文本。WebKit ready 还先做一次滚动往返（离开页面顶部再回到顶部）强制定格 sticky 页眉，再把 READY overlay 隐藏两帧后恢复（`repaintWebkitReadyOverlay`），最后用 `captureStableBytes()` 等到连续两张截图逐字节一致才落盘；仍不稳定就失败，不写抖动帧。Issue #374 随后为 ready 增加一次性预热页并把它移出清单：提交页仍重跑上述滚动往返 / overlay 重绘，并以 `captureStableBytes` 连续两帧门禁单页落盘；写盘前用已收录的 `after-2048-playing-webkit.png` 条目做 `checkOnly` 固定环境校验，ready 不参与 fresh-page 清单字节重采样。
+  两次运行的 6 个 sha256 应完全一致，且等于已提交产物（`after-2048-ready-webkit.png` 自 Issue #374 起不在逐字节清单内，不参与这条断言）。本次 #1358 t2 同时更新了 playing / gameover 与 WebKit ready 的当前证据（见「2048 新纪录结算文案后的截图重拍（Issue #1358 / 子任务 2）」）；After 守卫会跳过 ready 桌面 / 手机历史图，WebKit ready 已由 #199 t1 移出历史清单并曾纳入固定环境 sha256 清单，Issue #374 起又移出逐字节清单（保留单页两帧门禁与 playing 条目环境校验）。该命令不再写共享大厅证据（共享大厅图由 `scripts/capture-screenshots.mjs` 写出，`after-hub-webkit.png` 是独立的 WebKit 视口证据），因此提交时不需要再还原这两张共享图。WebKit 产物在官方 Playwright 容器（`mcr.microsoft.com/playwright:v1.64.1-noble`，与仓库的 Playwright 1.64.1 对应）内捕获，避免宿主 EGL / 字体环境差异。
+- 等待条件：所有状态先等待 `document.fonts.ready` 与两个 `requestAnimationFrame`（让最后的状态变更完成画布绘制）；gameover 另等对应结算状态：空存储 4 分一局等待「新纪录！」、正文「这局刷新了你的最高分。」与 `本局 4 分 · 最高 4 分 · 最大方块 16`，预置更高当前档纪录时等待「无路可走」与 `本局 4 分 · 最高 100 分 · 最大方块 16`。WebKit ready 还先做一次滚动往返（离开页面顶部再回到顶部）强制定格 sticky 页眉，再把 READY overlay 隐藏两帧后恢复（`repaintWebkitReadyOverlay`），最后用 `captureStableBytes()` 等到连续两张截图逐字节一致才落盘；仍不稳定就失败，不写抖动帧。Issue #374 随后为 ready 增加一次性预热页并把它移出清单：提交页仍重跑上述滚动往返 / overlay 重绘，并以 `captureStableBytes` 连续两帧门禁单页落盘；写盘前用已收录的 `after-2048-playing-webkit.png` 条目做 `checkOnly` 固定环境校验，ready 不参与 fresh-page 清单字节重采样。
 - 共享 header 接缝（Issue #341 t3）：WebKit playing 在 `settle(playing)` 之后、截图之前调用 `settleSharedHeaderCompositing(playing)`；gameover 在 `settle(over)` 之后用 `settleBackdropLayersCompositing(over)` 在同一帧重建共享页眉与 game-over 卡片的半透明背板，不再额外调用 header-only 接缝。playing / gameover 再从 fresh page 有界重采样直到整幅 sha256 命中清单；ready 不在清单内，也不再重采样。同一 12+ `yes` 负载下 playing / gameover 4/4 跑为 `4173dce8` / `bf7548b7`，ready 的 4 次捕获则是 `d8a808b0` / `d8a808b0` / `0ea38c8d` / `672285de`，见「2048 playing/gameover 与扫雷 lost 等状态的共享 header 接缝（Issue #341 t3）」与「2048 ready 的负载相关栅格与清单外口径」。
-- 页脚：`after-2048-playing-desktop.png` / `after-2048-gameover-desktop.png` 是视口截图（1440×1000），Issue #1208 t3 重拍后已按当前引擎 / 页脚文案（Canvas 2D / 六款游戏已上线）更新字节；ready 桌面图不在本次范围，保持历史产物，其对照口径见「历史 After 证据与当前构建不一致（Issue #137）」。
+- 页脚：`after-2048-playing-desktop.png` / `after-2048-gameover-desktop.png` 是 1440×1000 视口的整页截图（当前 PNG 1440×1084）；Issue #1358 t2 已按当前引擎 / 页脚文案与结算文案重拍，ready 桌面图不在本次范围，保持历史产物，其对照口径见「历史 After 证据与当前构建不一致（Issue #137）」。
 
 ### 证据限制
 

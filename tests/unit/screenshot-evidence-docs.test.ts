@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -211,16 +212,6 @@ describe('#1208 t3 Canvas 2D recapture evidence', () => {
         'npm run screenshots:container -- screenshots:snake:webkit',
       ],
       [
-        'after-2048-playing-webkit.png',
-        '94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497',
-        'npm run screenshots:container -- screenshots:2048:webkit',
-      ],
-      [
-        'after-2048-gameover-webkit.png',
-        '286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794',
-        'npm run screenshots:container -- screenshots:2048:webkit',
-      ],
-      [
         'after-breakout-playing-webkit.png',
         '4f63eeb016c2a3def1b4fc6e6a727a63e81eb8b241291e9bd827badb2913388c',
         'npm run screenshots:container -- screenshots:breakout:webkit',
@@ -260,6 +251,81 @@ describe('#1208 t3 Canvas 2D recapture evidence', () => {
       expect(row).toContain(`\`${sha256}\``);
       expect(row).toContain(`\`${CAPTURE_COMMIT}\``);
     }
+
+    // #1208 t3 keeps its original 2048 records as history even though the
+    // current manifest moved on with #1358 t2.
+    expect(T3).toContain(
+      '94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497',
+    );
+    expect(T3).toContain(
+      '286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794',
+    );
+    expect(T3).toContain(CAPTURE_COMMIT);
+  });
+
+  it('records the #1358 t2 2048 settlement recapture with its baseline and capture commit', () => {
+    const RECAPTURE_HEADING =
+      '## 2048 新纪录结算文案后的截图重拍（Issue #1358 / 子任务 2）';
+    const RECAPTURE = section(SCREENSHOTS_README, RECAPTURE_HEADING);
+    const BEFORE = '73faf5a2a3f889f0df924483a36347b33776e1af';
+    const CAPTURE_COMMIT = '53d9038d35cebea278cbe07ace101cc99d2ffc49';
+    expect(RECAPTURE).toContain(BEFORE);
+    expect(RECAPTURE).toContain(CAPTURE_COMMIT);
+    expect(RECAPTURE).toContain('新纪录！');
+    expect(RECAPTURE).toContain('这局刷新了你的最高分。');
+    expect(RECAPTURE).toContain('最高 4 分');
+    expect(RECAPTURE).toContain('无路可走');
+    expect(RECAPTURE).toContain('最高 100 分');
+    expect(RECAPTURE).toContain('93820da8edeb9c95b172a2d6d1ec79183cb0260a86546a57dc2ff5623b7407ea');
+    expect(RECAPTURE).toContain('2902f82adbf8a0a0af8807318929b71b077d93180704979759bd7c0177217884');
+    expect(RECAPTURE).toContain('286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794');
+
+    const captures = new Map(
+      manifests().flatMap((manifest) =>
+        manifest.captures.map((capture) => [capture.file, capture] as const),
+      ),
+    );
+    const expected = [
+      [
+        'after-2048-playing-webkit.png',
+        'ac0ae4cbee6da268245ac7d5db327deb0f2fa6177a23210db49c77d1fdaf9208',
+      ],
+      [
+        'after-2048-gameover-webkit.png',
+        '4d235d6dfaf10bd8c63ea544759e8c71d381a9ee807017aec2ac1fd988c4a0a1',
+      ],
+    ] as const;
+    for (const [file, sha256] of expected) {
+      const capture = captures.get(file);
+      expect(capture, `missing manifest capture for ${file}`).toBeDefined();
+      expect(capture?.sha256).toBe(sha256);
+      expect(capture?.command).toBe(
+        'npm run screenshots:container -- screenshots:2048:webkit',
+      );
+      expect(capture?.provenance.captureCommit).toBe(CAPTURE_COMMIT);
+      expect(RECAPTURE).toContain(`\`${sha256}\``);
+      expect(SCREENSHOTS_README).toContain(`\`${sha256}\``);
+      const row = screenshotRow(SCREENSHOTS_README, file);
+      expect(row).toContain(`\`${sha256}\``);
+      expect(row).toContain(`\`${CAPTURE_COMMIT}\``);
+    }
+
+    const desktopGameover = createHash('sha256')
+      .update(
+        readFileSync(
+          join(ROOT, 'docs', 'screenshots', 'after-2048-gameover-desktop.png'),
+        ),
+      )
+      .digest('hex');
+    const mobileGameover = createHash('sha256')
+      .update(
+        readFileSync(
+          join(ROOT, 'docs', 'screenshots', 'after-2048-gameover-mobile.png'),
+        ),
+      )
+      .digest('hex');
+    expect(RECAPTURE).toContain(desktopGameover);
+    expect(RECAPTURE).toContain(mobileGameover);
   });
 
   it('updates hub / blank README tables and the current screenshot hashes', () => {

@@ -75,20 +75,20 @@
     },
     {
       "file": "after-2048-playing-webkit.png",
-      "sha256": "94b72d519e477efdce5517c04ee4dfb61fc85608121d3beca23007798e9d8497",
+      "sha256": "ac0ae4cbee6da268245ac7d5db327deb0f2fa6177a23210db49c77d1fdaf9208",
       "command": "npm run screenshots:container -- screenshots:2048:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
+        "captureCommit": "53d9038d35cebea278cbe07ace101cc99d2ffc49"
       }
     },
     {
       "file": "after-2048-gameover-webkit.png",
-      "sha256": "286bf7da0fc81d10ff777c8cd39f74f36b1d0f1a312b48b971cf218318af5794",
+      "sha256": "4d235d6dfaf10bd8c63ea544759e8c71d381a9ee807017aec2ac1fd988c4a0a1",
       "command": "npm run screenshots:container -- screenshots:2048:webkit",
       "provenance": {
         "container": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
-        "captureCommit": "e879bfd5ed7955bc53acb68bfbb00b890dcdc830"
+        "captureCommit": "53d9038d35cebea278cbe07ace101cc99d2ffc49"
       }
     },
     {
