@@ -275,9 +275,16 @@ export async function mountSnake(
    * every record in memory or storage when it was reached. A score that merely
    * ties a record another tab raised mid-run is not a new record; the flag is
    * cleared at each run start, on a tier switch, and whenever a sync finds the
-   * stored record at or above the current score.
+   * stored record above the current score, or equal to it unless this run's own
+   * successful write set that stored value.
    */
   let runRaisedBest = false;
+  /**
+   * Highest score this run successfully persisted. A stored record equal to the
+   * current score is this run's own write only when it matches this value; an
+   * equal value after a failed write is another tab's tie.
+   */
+  let runRecordedBest = 0;
   let lastStatus = engine.currentStatus;
 
   const controller = new AbortController();
@@ -385,6 +392,7 @@ export async function mountSnake(
     writeDifficulty(services.storage, 'snake', next);
     best = readBestScore(services.storage, 'snake', next);
     runRaisedBest = false;
+    runRecordedBest = 0;
     clearSettlementActions();
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
@@ -396,47 +404,63 @@ export async function mountSnake(
   function sync(result?: StepResult): void {
     const state = engine.state;
 
-    if (state.score > best) {
+    // Reconcile with storage on every sync, not only when the score grows:
+    // another tab can raise this tier's record after this run already wrote its
+    // own best, and the HUD / settlement must then follow the stored value
+    // instead of keeping a stale in-memory best and new-record flag.
+    const storedBest = readBestScore(
+      services.storage,
+      'snake',
+      currentDifficulty,
+    );
+    const standingBest = Math.max(best, storedBest);
+    if (state.score > standingBest) {
       // The HUD, settlement copy and new-record check always follow the
       // in-memory best, even when storage is unavailable (private mode, quota).
       // Persistence is attempted once per new in-memory maximum, not on every
-      // sync; the stored value stays authoritative across restarts. Another
-      // tab may have raised the stored record meanwhile, so never let the
-      // in-memory best fall below what storage still holds. Read the stored
-      // record before writing so a score that only ties an externally raised
-      // record is neither written nor reported as a new record.
-      const storedBest = readBestScore(
+      // sync; the stored value stays authoritative across restarts. The sync
+      // pre-read above, together with recordBestScore's own pre-write read,
+      // keeps a score that only ties an externally raised record unwritten and
+      // out of the new-record copy.
+      const recorded = recordBestScore(
+        services.storage,
+        'snake',
+        currentDifficulty,
+        state.score,
+      );
+      // Another tab may still raise the record between the pre-read and
+      // recordBestScore's own write/verification, so re-read and let the
+      // highest stored value win. A rejected write still counts when storage
+      // itself is unavailable: the HUD and new-record copy follow the
+      // in-memory best even then.
+      const persistedBest = readBestScore(
         services.storage,
         'snake',
         currentDifficulty,
       );
-      const standingBest = Math.max(best, storedBest);
-      if (state.score > standingBest) {
-        const recorded = recordBestScore(
-          services.storage,
-          'snake',
-          currentDifficulty,
-          state.score,
-        );
-        // Another tab may still have raised the record between the read above
-        // and recordBestScore's own read, so verify the outcome before
-        // claiming a new record. A rejected write still counts when storage
-        // itself is unavailable: the HUD and new-record copy follow the
-        // in-memory best even then.
-        const persistedBest = readBestScore(
-          services.storage,
-          'snake',
-          currentDifficulty,
-        );
-        if (recorded || persistedBest < state.score) {
-          best = state.score;
-          runRaisedBest = true;
-        } else {
-          best = persistedBest;
-          runRaisedBest = false;
-        }
+      if (recorded) {
+        runRecordedBest = state.score;
+      }
+      if (persistedBest > state.score) {
+        best = persistedBest;
+        runRaisedBest = false;
+      } else if (recorded || persistedBest < state.score) {
+        best = state.score;
+        runRaisedBest = true;
       } else {
-        best = standingBest;
+        // Another tab holds exactly this score, so this run only tied it.
+        best = persistedBest;
+        runRaisedBest = false;
+      }
+    } else {
+      best = standingBest;
+      // Keep the flag when storage merely equals the score this run wrote
+      // itself; a higher stored record, or an equal one after this run's write
+      // failed, belongs to another tab and is only a tie.
+      if (
+        storedBest > state.score ||
+        (storedBest === state.score && runRecordedBest !== state.score)
+      ) {
         runRaisedBest = false;
       }
     }
@@ -557,6 +581,7 @@ export async function mountSnake(
     engine.start();
     runStartBest = best;
     runRaisedBest = false;
+    runRecordedBest = 0;
     if (turn) {
       engine.turn(turn);
     }
