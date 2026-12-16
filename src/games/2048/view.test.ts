@@ -133,6 +133,11 @@ const DEBUG_SEED = '135';
 const CYCLE_START_SEED = 2749;
 const CYCLE_RESTART_SEED = 2024;
 const BEST_KEY = 'playground:v1:2048.best';
+const BEST_TIER_KEYS = {
+  easy: 'playground:v1:2048.best.easy',
+  normal: 'playground:v1:2048.best.normal',
+  hard: 'playground:v1:2048.best.hard',
+} as const;
 
 /** Comments removed, so prose cannot satisfy a declaration assertion. */
 const OVERLAY_CSS = readFileSync(
@@ -148,12 +153,14 @@ const SHARED_SAVE_CSS = readFileSync(
 
 class MemoryStore implements KeyValueStore {
   readonly values = new Map<string, string>();
+  readonly sets: string[] = [];
 
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
   }
 
   setItem(key: string, value: string): void {
+    this.sets.push(key);
     this.values.set(key, value);
   }
 
@@ -638,6 +645,7 @@ describe('2048 restart after a finished run', () => {
     finishStuckRun(root);
     expect(textOf(root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEY)).toBe('100');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
   });
 
   it('records a new best score from the finished run', async () => {
@@ -648,7 +656,10 @@ describe('2048 restart after a finished run', () => {
     finishStuckRun(root);
 
     expect(textOf(root, 'best')).toBe('4');
-    expect(store.getItem(BEST_KEY)).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBeNull();
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBeNull();
   });
 });
 
@@ -1427,6 +1438,345 @@ describe('2048 difficulty selector', () => {
     finishStuckRun(root);
 
     expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+  });
+});
+
+describe('2048 per-difficulty best scores', () => {
+  const DIFFICULTY_KEY = 'playground:v1:2048.difficulty';
+  const TIERS = ['easy', 'normal', 'hard'] as const;
+  type Tier = (typeof TIERS)[number];
+
+  function difficultyButton(root: HTMLElement, tier: Tier): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  function pressedTiers(root: HTMLElement): string[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    )
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.dataset.difficulty ?? '');
+  }
+
+  it('reads each tier independently and shows the legacy normal score only for normal', async () => {
+    const store = new MemoryStore();
+    store.setItem(BEST_KEY, '120');
+    store.setItem(BEST_TIER_KEYS.normal, '80');
+    store.setItem(BEST_TIER_KEYS.easy, '11');
+    store.setItem(BEST_TIER_KEYS.hard, '33');
+
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    let root = await mount(STUCK_BOARD, store);
+    expect(textOf(root, 'best')).toBe('120');
+    closeMounted();
+
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    root = await mount(STUCK_BOARD, store);
+    expect(textOf(root, 'best')).toBe('11');
+    closeMounted();
+
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    root = await mount(STUCK_BOARD, store);
+    expect(textOf(root, 'best')).toBe('33');
+  });
+
+  it('falls back to the legacy normal score without rewriting it and starts easy and hard at zero', async () => {
+    const store = new MemoryStore();
+    store.setItem(BEST_KEY, '120');
+    store.setItem(DIFFICULTY_KEY, 'normal');
+
+    let root = await mount(STUCK_BOARD, store);
+    expect(textOf(root, 'best')).toBe('120');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('120');
+    expect(store.getItem(BEST_KEY)).toBe('120');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
+    closeMounted();
+
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    root = await mount(STUCK_BOARD, store);
+    expect(textOf(root, 'best')).toBe('0');
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('4');
+    expect(store.getItem(BEST_KEY)).toBe('120');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBeNull();
+    closeMounted();
+
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    root = await mount(STUCK_BOARD, store);
+    expect(textOf(root, 'best')).toBe('0');
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('4');
+    expect(store.getItem(BEST_KEY)).toBe('120');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('4');
+  });
+
+  it('writes a new normal key above the legacy score while leaving the legacy and other tiers untouched', async () => {
+    const store = new MemoryStore();
+    store.setItem(BEST_KEY, '3');
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.sets.length = 0;
+    const root = await mount(STUCK_BOARD, store);
+
+    expect(textOf(root, 'best')).toBe('3');
+    finishStuckRun(root);
+
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+    expect(store.getItem(BEST_KEY)).toBe('3');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBeNull();
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBeNull();
+    expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([
+      BEST_TIER_KEYS.normal,
+    ]);
+  });
+
+  it('switches tiers immediately to that tier record and restarts a started round without writing best keys', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.easy, '11');
+    store.setItem(BEST_TIER_KEYS.normal, '500');
+    store.setItem(BEST_TIER_KEYS.hard, '33');
+    store.sets.length = 0;
+    const root = await mount(MERGE_BOARD, store);
+
+    expect(textOf(root, 'best')).toBe('500');
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('60');
+    // 60 is below the stored normal record, so the merge does not write.
+    expect(textOf(root, 'best')).toBe('500');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('500');
+
+    difficultyButton(root, 'hard').click();
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(textOf(root, 'best')).toBe('33');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'status')).toBe('进行中');
+
+    difficultyButton(root, 'easy').click();
+    expect(pressedTiers(root)).toEqual(['easy']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(textOf(root, 'best')).toBe('11');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'status')).toBe('进行中');
+
+    difficultyButton(root, 'normal').click();
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(textOf(root, 'best')).toBe('500');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('11');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('500');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('33');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([]);
+  });
+
+  it('switches tiers on the ready screen and displays each tier record without starting', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.easy, '11');
+    store.setItem(BEST_TIER_KEYS.normal, '22');
+    store.setItem(BEST_TIER_KEYS.hard, '33');
+    store.sets.length = 0;
+    const root = await mountHash(`#/games/2048?debug=1&seed=${DEBUG_SEED}`, store);
+
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(textOf(root, 'best')).toBe('22');
+
+    difficultyButton(root, 'easy').click();
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'best')).toBe('11');
+
+    difficultyButton(root, 'hard').click();
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'best')).toBe('33');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('11');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('22');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('33');
+    expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([]);
+  });
+
+  it('immediately records a score above the current tier best while the round is in progress', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.easy, '99');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    store.setItem(BEST_TIER_KEYS.hard, '88');
+    store.sets.length = 0;
+    const root = await mount(MERGE_BOARD, store);
+
+    expect(textOf(root, 'best')).toBe('10');
+    press('ArrowLeft');
+
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('99');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('88');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([
+      BEST_TIER_KEYS.normal,
+    ]);
+  });
+
+  it('does not rewrite the current tier key when the score only equals its record', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '60');
+    store.sets.length = 0;
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([]);
+  });
+
+  it('records each tier on settlement and keeps the record across restart and refresh', async () => {
+    for (const tier of TIERS) {
+      const store = new MemoryStore();
+      store.setItem(DIFFICULTY_KEY, tier);
+      store.setItem(BEST_TIER_KEYS[tier], '3');
+
+      let root = await mount(STUCK_BOARD, store);
+      expect(textOf(root, 'best')).toBe('3');
+      finishStuckRun(root);
+      expect(textOf(root, 'best')).toBe('4');
+      expect(store.getItem(BEST_TIER_KEYS[tier])).toBe('4');
+      expect(store.getItem(BEST_KEY)).toBeNull();
+      for (const other of TIERS) {
+        if (other !== tier) {
+          expect(store.getItem(BEST_TIER_KEYS[other])).toBeNull();
+        }
+      }
+
+      restartButton(root).click();
+      expect(textOf(root, 'score')).toBe('0');
+      expect(textOf(root, 'best')).toBe('4');
+      expect(store.getItem(BEST_TIER_KEYS[tier])).toBe('4');
+      closeMounted();
+
+      root = await mount(STUCK_BOARD, store);
+      expect(textOf(root, 'best')).toBe('4');
+      expect(store.getItem(BEST_TIER_KEYS[tier])).toBe('4');
+      closeMounted();
+    }
+  });
+
+  it('reads and records the challenge start tier without overwriting the local preference or other tiers', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_TIER_KEYS.easy, '77');
+    store.setItem(BEST_TIER_KEYS.normal, '88');
+    store.setItem(BEST_TIER_KEYS.hard, '3');
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    const root = await mount(STUCK_BOARD, store, start);
+
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(textOf(root, 'best')).toBe('3');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('77');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('88');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    restartButton(root).click();
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    closeMounted();
+
+    const refreshed = await mount(STUCK_BOARD, store, start);
+    expect(pressedTiers(refreshed)).toEqual(['hard']);
+    expect(textOf(refreshed, 'best')).toBe('4');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('opens a daily round at normal and records the normal tier without overwriting the saved preference', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    store.setItem(BEST_TIER_KEYS.easy, '60');
+    store.setItem(BEST_TIER_KEYS.normal, '3');
+    store.setItem(BEST_TIER_KEYS.hard, '50');
+    const daily: GameStart = {
+      seed: 12_345,
+      config: { difficulty: 'normal' },
+      daily: '1970-01-03',
+    };
+    const root = await mount(STUCK_BOARD, store, daily);
+
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(textOf(root, 'best')).toBe('3');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('50');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    restartButton(root).click();
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+  });
+
+  it('switches to the chosen tier record inside a challenge round and records only that tier', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_TIER_KEYS.easy, '2');
+    store.setItem(BEST_TIER_KEYS.hard, '30');
+    const start: GameStart = {
+      seed: Number(DEBUG_SEED),
+      config: { difficulty: 'hard' },
+    };
+    const root = await mount(STUCK_BOARD, store, start);
+
+    expect(pressedTiers(root)).toEqual(['hard']);
+    expect(textOf(root, 'best')).toBe('30');
+
+    difficultyButton(root, 'easy').click();
+    expect(pressedTiers(root)).toEqual(['easy']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(textOf(root, 'best')).toBe('2');
+    expect(textOf(root, 'score')).toBe('0');
+
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('30');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
   });
 });
 
