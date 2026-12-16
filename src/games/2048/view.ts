@@ -6,6 +6,7 @@ import type {
   ChallengeDifficulty,
   ChallengeStartConfig,
 } from '../../share/challenge-link';
+import { readBestScore, recordBestScore } from '../../share/best-scores';
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
@@ -40,7 +41,6 @@ import type { Game2048Scene } from './scene';
 import './2048.css';
 
 const READY_TIMEOUT_MS = 12_000;
-const BEST_SCORE_KEY = '2048.best';
 const SWIPE_THRESHOLD = 24;
 
 const DIFFICULTY_SELECTOR_HTML = `
@@ -445,7 +445,7 @@ export async function mount2048(
   const dailyDate = start?.daily ?? null;
 
   let started = false;
-  let best = services.storage.getNumber(BEST_SCORE_KEY, 0);
+  let best = readBestScore(services.storage, '2048', currentDifficulty);
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
   let reportSaveAction: ReportSaveAction | null = null;
@@ -472,7 +472,7 @@ export async function mount2048(
 
     if (state.score > best) {
       best = state.score;
-      services.storage.set(BEST_SCORE_KEY, best);
+      recordBestScore(services.storage, '2048', currentDifficulty, best);
     }
 
     gameRoot.dataset.status = settled ? 'gameover' : started ? 'playing' : 'ready';
@@ -600,6 +600,7 @@ export async function mount2048(
     roundSeed = nextSeed();
     engine.restart(roundSeed);
     roundConfig = { difficulty: currentDifficulty };
+    best = readBestScore(services.storage, '2048', currentDifficulty);
     started = true;
     setText(announcer, '游戏重新开始');
     services.audio.unlock();
@@ -618,6 +619,7 @@ export async function mount2048(
     writeDifficulty(services.storage, '2048', next);
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
+    best = readBestScore(services.storage, '2048', currentDifficulty);
     // Clear before rebuilding the engine so a finished run's settlement
     // actions and first settlement time cannot leak into the new tier.
     clearSettlementActions();
