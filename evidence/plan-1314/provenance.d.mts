@@ -14,6 +14,11 @@ export interface ProductTreeDiff {
   readonly modified: string[];
 }
 
+export interface ComputeProductTreeDigestOptions {
+  /** Command appended to the missing-tree error, for example a `git archive | tar -x` restore. */
+  readonly prepareCommand?: string;
+}
+
 export interface ProductTreeAssertOptions {
   /** Already-computed digest, so the caller does not hash the tree twice. */
   readonly actual?: ProductTreeDigest;
@@ -56,7 +61,10 @@ export const AFTER_PRODUCT_TREE: ProductTree;
 export function digestProductTreeFiles(
   files: Readonly<Record<string, string>>,
 ): string;
-export function computeProductTreeDigest(root: string): ProductTreeDigest;
+export function computeProductTreeDigest(
+  root: string,
+  options?: ComputeProductTreeDigestOptions,
+): ProductTreeDigest;
 export function diffProductTree(
   expected: Readonly<Record<string, string>>,
   actual: Readonly<Record<string, string>>,
@@ -72,6 +80,6 @@ export function assertAfterProductTree(
   options?: ProductTreeAssertOptions,
 ): string;
 export function assertProductTrees(
-  input?: AssertProductTreesInput,
+  input: AssertProductTreesInput,
 ): ProductTreesDigest;
 export function assertPhaseMarkers(root: string, phase: string): void;

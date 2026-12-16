@@ -1139,6 +1139,8 @@ describe('evidence/plan-1314 README and docs source index', () => {
       '320×2136',
       '1440×1445',
       '不是 mockup',
+      '固定产品提交',
+      '仍可从两棵固定归档重采，不是冻结',
       '没有 `[data-testid="best"]`',
       'playground:v1:snake.highscore',
       'snake.highscore',
@@ -1236,6 +1238,7 @@ describe('evidence/plan-1314 capture script guards', () => {
     expect(buildAfter).toBeGreaterThanOrEqual(0);
     expect(declaration).toBeLessThan(prepareBefore);
     expect(prepareBefore).toBeLessThan(buildBefore);
+    expect(prepareAfter).toBeLessThan(buildBefore);
     expect(prepareAfter).toBeLessThan(buildAfter);
     expect(buildBefore).toBeLessThan(buildAfter);
     expect(source.indexOf('assertProductTrees(')).toBeGreaterThanOrEqual(0);

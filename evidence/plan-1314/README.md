@@ -20,7 +20,7 @@
 | After | `20a151f71a9ab7b35c8f7b88b02e78497a63bfa0` | `20a151f7` | `8e25f3c8880cbdc57179373d16261f9874dde28f5285e2a30be654520dfdee67` | 157 |
 
 - Before 是 Issue #1314 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`），尚无 `src/share/best-scores.ts` 与分档最高分：贪食蛇只读写单个旧键 `snake.highscore`，俄罗斯方块还没有「最高分」HUD。两款游戏此时都已经有难度选择器与本地难度偏好。
-- After 是包含贪食蛇（`325766f4` / 后续跨标签页修正 `0703b04b`）与俄罗斯方块（`fa786b86`）分档最高分实现、单测与三套浏览器断言的当前 main head `20a151f71a9ab7b35c8f7b88b02e78497a63bfa0`（`20a151f7`）；其后的本收尾提交只改证据 / 文档 / 测试，不碰产品源码，因此 After 构建对应最终 PR head 的产品树。
+- After 是包含贪食蛇（`325766f4` / 后续跨标签页修正 `0703b04b`）与俄罗斯方块（`fa786b86`）分档最高分实现、单测与三套浏览器断言的固定产品提交 `20a151f71a9ab7b35c8f7b88b02e78497a63bfa0`（`20a151f7`）；其后的本收尾提交只改证据 / 文档 / 测试，不碰产品源码，因此 After 构建对应最终 PR head 的产品树。
 - 共享 `PRODUCT_TREE_ROOTS` 还包含受控的 `scripts/` 构建输入（`scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`），其它 `scripts/` 截图 / CI / 工具脚本不计入。
 - 两棵树都在构建前通过 `evidence/plan-1314/provenance.mjs` 校验固定 manifest 与聚合 digest，并检查阶段源码标记：Before 不存在 `src/share/best-scores.ts`、`src/games/snake/snake-view.ts` 保留 `snake.highscore` 且不含 `readBestScore` / `recordBestScore`、`src/games/tetris/tetris-view.ts` 不含 `data-testid="best"` 与 HUD 的 `<dt>最高分</dt>`；After 必须存在共享 `readBestScore` / `recordBestScore` 契约，贪食蛇与俄罗斯方块视图都包含分档读写、`data-testid="best"` 与难度选择器，并保留「最高分」文案。任一漂移都会在 `vite build` 之前失败，不会覆盖现有 PNG 或报告。
 - 复核一棵已展开的固定归档（只读，不启动浏览器）：
