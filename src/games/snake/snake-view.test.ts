@@ -404,6 +404,15 @@ function dieAgainstTopWall(scene: CapturedScene): void {
   expect(scene.engine.currentStatus).toBe('gameover');
 }
 
+/**
+ * `Math.random()` value that makes the view's next `nextSeed()` draw return
+ * `seed`: the view hashes `Date.now() ^ floor(Math.random() * 0xffffffff)`
+ * under the fake clock, so solve that expression for the random draw.
+ */
+function randomForSeed(seed: number): number {
+  return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
+}
+
 /** Flush the click handler's export promise and its deferred URL release. */
 async function settleSave(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
@@ -1067,15 +1076,6 @@ describe('snake restart seed', () => {
    */
   const RESTART_SEED = 1;
 
-  /**
-   * `Math.random()` value that makes the view's next `nextSeed()` draw return
-   * `seed`: the view hashes `Date.now() ^ floor(Math.random() * 0xffffffff)`
-   * under the fake clock, so solve that expression for the random draw.
-   */
-  function randomForSeed(seed: number): number {
-    return (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
-  }
-
   function restartButton(root: HTMLElement): HTMLButtonElement {
     return button(root, '[data-action="restart"]');
   }
@@ -1271,12 +1271,6 @@ describe('snake difficulty selector', () => {
     const MOUNT_SEED = 99;
     /** Seed the mocked `Math.random()` makes the difficulty switch draw. */
     const SWITCH_SEED = 1;
-    /**
-     * `Math.random()` value that makes the view's next `nextSeed()` draw return
-     * `seed` under the fake clock (same helper as the restart seed tests).
-     */
-    const randomForSeed = (seed: number): number =>
-      (((Date.now() ^ seed) >>> 0) + 0.5) / 0xffffffff;
     // No debug food: the opening fruit comes from the engine RNG, so a switch
     // that keeps the old RNG stream lands on seed 99's next fruit instead of
     // the fresh round seed's opening fruit.
@@ -1468,6 +1462,14 @@ describe('snake difficulty selector', () => {
 
 describe('snake per-difficulty best scores', () => {
   const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
+  /**
+   * Restart seed pinned through `Math.random()` so the second fruit stays off
+   * the straight-up death path: with a debug opening fruit restored as-is,
+   * the restarted round reliably scores only that fruit before hitting the top
+   * wall. An unpinned draw could land the second fruit on the path and turn a
+   * tie into an accidental new record.
+   */
+  const RESTART_SEED = 1;
 
   function pressedDifficulty(root: HTMLElement): string[] {
     return Array.from(
@@ -1613,7 +1615,11 @@ describe('snake per-difficulty best scores', () => {
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
     expect(store.values.get(HIGH_SCORE_KEY)).toBe('70');
 
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
     press(button(root, '[data-action="restart"]'));
+    expect(random).toHaveBeenCalledTimes(1);
     expect(scene.engine.currentStatus).toBe('running');
     expect(scene.engine.state.score).toBe(0);
     expect(textOf(root, 'best')).toBe('10');
@@ -1706,7 +1712,11 @@ describe('snake per-difficulty best scores', () => {
     expect(overlayTitle(root)).toBe('新纪录！');
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
 
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(random).toHaveBeenCalledTimes(1);
     expect(scene.engine.currentStatus).toBe('running');
     expect(stepOnce(scene)).toBe('ate');
     dieAgainstTopWall(scene);
