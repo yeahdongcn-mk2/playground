@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
@@ -122,6 +122,18 @@ const EVIDENCE_FILES = [
 
 const README_TABLE_HEADER = '| 文件 | 版本 | 视口 / PNG 尺寸 | 主 CTA | sha256 |';
 const AFTER_TITLE = 'Playground Arcade · 六款游戏，打开就玩';
+
+/**
+ * Per-file timeout for the archive-parity guard that expands both pinned
+ * commits with `git archive` and digests their product trees.
+ *
+ * On a busy host (1-minute load average above 20) the two archive extractions
+ * can overrun vitest's 5000ms default. The 20s budget only relaxes how long
+ * the test waits: every assertion still runs, so a genuinely hung archive
+ * still fails instead of being hidden.
+ */
+const ARCHIVE_PARITY_TEST_TIMEOUT_MS = 20_000;
+vi.setConfig({ testTimeout: ARCHIVE_PARITY_TEST_TIMEOUT_MS });
 
 interface CaptureBox {
   readonly x: number;
