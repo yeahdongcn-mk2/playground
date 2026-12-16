@@ -1803,7 +1803,7 @@ describe('tetris per-difficulty best score', () => {
       /@media \(max-width: 560px\)[\s\S]*\.tetris-stat dd\s*\{[^}]*overflow-wrap:\s*anywhere/,
     );
     expect(TETRIS_CSS).toMatch(
-      /\.tetris-difficulty-button\s*\{[^}]*min-width:\s*0[^}]*min-height:\s*44px/,
+      /@media \(max-width: 560px\)[\s\S]*\.tetris-stat dt\s*\{[^}]*white-space:\s*nowrap/,
     );
   });
 });
