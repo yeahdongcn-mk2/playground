@@ -3,6 +3,11 @@ import { expect } from './fixtures';
 import type { SnakeSnapshot } from '../../src/games/snake/engine';
 
 export const HIGH_SCORE_KEY = 'playground:v1:snake.highscore';
+export const BEST_SCORE_KEYS = {
+  easy: 'playground:v1:snake.best.easy',
+  normal: 'playground:v1:snake.best.normal',
+  hard: 'playground:v1:snake.best.hard',
+} as const;
 export const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
 export const SOUND_KEY = 'playground:v1:settings.sound';
 
@@ -21,6 +26,8 @@ export interface OpenSnakeOptions {
   food?: string;
   /** Seed an existing best score once per browser context. */
   best?: number;
+  /** Storage key seeded by `best`; defaults to the legacy `snake.highscore` key. */
+  bestKey?: string;
 }
 
 export async function openSnake(page: Page, options: OpenSnakeOptions = {}): Promise<void> {
@@ -32,7 +39,7 @@ export async function openSnake(page: Page, options: OpenSnakeOptions = {}): Pro
           sessionStorage.setItem('snake-best-seeded', '1');
         }
       },
-      { key: HIGH_SCORE_KEY, value: options.best },
+      { key: options.bestKey ?? HIGH_SCORE_KEY, value: options.best },
     );
   }
 
