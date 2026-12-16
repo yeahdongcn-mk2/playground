@@ -391,9 +391,15 @@ export async function mountSnake(
       // The HUD, settlement copy and new-record check always follow the
       // in-memory best, even when storage is unavailable (private mode, quota).
       // Persistence is attempted once per new in-memory maximum, not on every
-      // sync; the stored value stays authoritative across restarts.
+      // sync; the stored value stays authoritative across restarts. Another
+      // tab may have raised the stored record meanwhile, so never let the
+      // in-memory best fall below what storage still holds.
       recordBestScore(services.storage, 'snake', currentDifficulty, state.score);
-      best = state.score;
+      best = Math.max(
+        best,
+        readBestScore(services.storage, 'snake', currentDifficulty),
+        state.score,
+      );
     }
 
     gameRoot.dataset.status = state.status;
@@ -420,7 +426,10 @@ export async function mountSnake(
 
     overlay.hidden = state.status === 'running';
     if (state.status !== 'running') {
-      const isNewRecord = state.score > runStartBest && state.score > 0;
+      const isNewRecord =
+        state.score > runStartBest &&
+        state.score > 0 &&
+        state.score >= best;
       switch (state.status) {
         case 'ready':
           setText(overlayKicker, 'READY');
