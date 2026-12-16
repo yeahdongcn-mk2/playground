@@ -10,11 +10,21 @@ import {
   type SaveExportResult,
   type SaveExportSuccess,
 } from '../../src/app/save-export';
+import { StorageService } from '../../src/core/storage';
+import {
+  BEST_SCORE_GAME_IDS,
+  readBestScore,
+  readBestScores,
+  type BestScoreDifficulty,
+  type BestScoreGameId,
+} from '../../src/share/best-scores';
+import { DIFFICULTY_TIERS } from '../../src/share/difficulty';
 import {
   SAVE_FILE_APP,
   SAVE_FILE_FORMAT,
   SAVE_FILE_KEY_PREFIX,
   SAVE_FILE_VERSION,
+  applySaveFile,
   type SaveFileStorage,
 } from '../../src/share/save-file';
 
@@ -144,6 +154,41 @@ function seed(
   for (const [key, value] of entries) {
     storage.values.set(key, value);
   }
+}
+
+const BEST_SCORE_VALUES: Readonly<
+  Record<BestScoreGameId, Readonly<Record<BestScoreDifficulty, number>>>
+> = {
+  snake: { easy: 111, normal: 222, hard: 333 },
+  tetris: { easy: 444, normal: 555, hard: 666 },
+  '2048': { easy: 777, normal: 888, hard: 999 },
+  breakout: { easy: 1001, normal: 2002, hard: 3003 },
+};
+
+function bestScoreKey(
+  gameId: BestScoreGameId,
+  tier: BestScoreDifficulty,
+): string {
+  return `${PREFIX}${gameId}.best.${tier}`;
+}
+
+function bestScoreEntries(): Array<readonly [string, string]> {
+  const entries: Array<readonly [string, string]> = [];
+  for (const gameId of BEST_SCORE_GAME_IDS) {
+    for (const tier of DIFFICULTY_TIERS) {
+      entries.push([
+        bestScoreKey(gameId, tier),
+        String(BEST_SCORE_VALUES[gameId][tier]),
+      ]);
+    }
+  }
+  return entries;
+}
+
+function sortedBestScoreEntries(): Array<readonly [string, string]> {
+  return [...bestScoreEntries()].sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
 }
 
 function expectFailure<T extends { readonly ok: boolean }>(
@@ -380,6 +425,84 @@ describe('exportCurrentSave', () => {
 
     expect(storage.writes).toEqual([]);
     expect(new Map(storage.values)).toEqual(before);
+  });
+
+  it('downloads all four games and three tiers of best-score keys and round-trips them', async () => {
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch')
+        : null;
+    const xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const webSocketSendSpy = vi.spyOn(WebSocket.prototype, 'send');
+    const storage = new RecordingStorage();
+    seed(storage, bestScoreEntries());
+    const before = new Map(storage.values);
+    const harness = installDownloadHarness();
+
+    const result = expectSuccess(
+      exportCurrentSave(storage, exportOptions(harness)),
+    );
+
+    expect(result.filename).toBe('playground-arcade-save-20260102-030405.json');
+    expect(result.keyCount).toBe(12);
+    expect(storage.writes).toEqual([]);
+    expect(new Map(storage.values)).toEqual(before);
+
+    const blobText = await downloadedBlob(harness).text();
+    const payload = JSON.parse(blobText) as {
+      readonly format: string;
+      readonly version: number;
+      readonly app: string;
+      readonly exportedAt: number;
+      readonly keys: Record<string, string>;
+    };
+    expect(payload).toMatchObject({
+      format: SAVE_FILE_FORMAT,
+      version: SAVE_FILE_VERSION,
+      app: SAVE_FILE_APP,
+      exportedAt: EXPORTED_AT,
+    });
+    const expected = sortedBestScoreEntries();
+    expect(Object.keys(payload.keys)).toEqual(expected.map(([key]) => key));
+    expect(payload.keys).toEqual(Object.fromEntries(expected));
+
+    const target = new MemoryStorage();
+    seed(target, [
+      [`${PREFIX}snake.best.easy`, '1'],
+      ['other:key', 'keep me'],
+    ]);
+    const applied = applySaveFile(target, blobText, { mode: 'replace' });
+    expect(applied).toEqual({ ok: true, written: 12, removed: 1 });
+    expect(target.getItem('other:key')).toBe('keep me');
+    expect(
+      [...target.values.entries()].filter(([key]) => key.startsWith(PREFIX)),
+    ).toEqual(expected);
+
+    const service = new StorageService(target);
+    for (const gameId of BEST_SCORE_GAME_IDS) {
+      expect(readBestScores(service, gameId)).toEqual(
+        BEST_SCORE_VALUES[gameId],
+      );
+      for (const tier of DIFFICULTY_TIERS) {
+        const key = bestScoreKey(gameId, tier);
+        const expectedValue = String(BEST_SCORE_VALUES[gameId][tier]);
+        expect(target.getItem(key)).toBe(expectedValue);
+        expect(readBestScore(service, gameId, tier)).toBe(
+          BEST_SCORE_VALUES[gameId][tier],
+        );
+      }
+    }
+
+    await vi.waitFor(() => {
+      expect(harness.revokeObjectURL).toHaveBeenCalledTimes(1);
+    });
+    if (fetchSpy !== null) {
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }
+    expect(xhrOpenSpy).not.toHaveBeenCalled();
+    expect(xhrSendSpy).not.toHaveBeenCalled();
+    expect(webSocketSendSpy).not.toHaveBeenCalled();
   });
 
   it('reports unreadable storage without starting a download', () => {
