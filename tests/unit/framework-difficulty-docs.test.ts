@@ -2,10 +2,29 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BREAKOUT_DIFFICULTY_CONFIGS } from '../../src/games/breakout/difficulty';
-import { DIFFICULTY_CONFIGS as GAME_2048_DIFFICULTY_CONFIGS } from '../../src/games/2048/difficulty';
-import { SNAKE_DIFFICULTY_CONFIGS } from '../../src/games/snake/difficulty';
-import { TETRIS_DIFFICULTY_CONFIGS } from '../../src/games/tetris/difficulty';
+import {
+  BREAKOUT_DIFFICULTY_CONFIGS,
+  breakoutConfigForDifficulty,
+} from '../../src/games/breakout/difficulty';
+import { DEFAULT_BREAKOUT_CONFIG } from '../../src/games/breakout/engine';
+import {
+  DIFFICULTY_CONFIGS as GAME_2048_DIFFICULTY_CONFIGS,
+  difficultyConfigFor as game2048ConfigForDifficulty,
+} from '../../src/games/2048/difficulty';
+import {
+  DEFAULT_FOUR_CHANCE,
+  STARTING_TILES,
+} from '../../src/games/2048/engine';
+import {
+  SNAKE_DIFFICULTY_CONFIGS,
+  snakeConfigForDifficulty,
+} from '../../src/games/snake/difficulty';
+import { DEFAULT_SNAKE_CONFIG } from '../../src/games/snake/engine';
+import {
+  TETRIS_DIFFICULTY_CONFIGS,
+  tetrisConfigForDifficulty,
+} from '../../src/games/tetris/difficulty';
+import { DEFAULT_TETRIS_CONFIG } from '../../src/games/tetris/engine';
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_GAME_IDS,
@@ -24,9 +43,14 @@ import {
  * labels, default tier, the four storage keys, all four per-game parameter
  * tables, the challenge > daily > local-preference priority, the write timing
  * and the test coverage map. Table values are compared with the source
- * difficulty tables so a doc edit or a source drift fails loudly. The mutation
- * cases at the bottom run the same checker against deliberately edited copies,
- * proving that deleting any required fact, table row or the README link fails.
+ * difficulty tables so a doc edit or a source drift fails loudly. Contextual
+ * assertions also require each core fact to stay in the paragraph that owns
+ * it, so a duplicate word elsewhere cannot mask a deleted or weakened claim.
+ * The source behaviour test pins the per-game parser / fallback contract,
+ * including the documented 2048 lookup difference tracked in #1300. The
+ * mutation cases at the bottom run the same checker against deliberately
+ * edited copies, proving that deleting or weakening any required fact, table
+ * row or the README link fails.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -116,9 +140,13 @@ const REQUIRED_FACTS = [
   '回退 `normal`',
   '不写入',
   '不改写原始存储值',
+  '不修改或删除任何其它键',
   '只写所选游戏的键',
   '返回实际写入的档位',
   '静默不阻塞游戏',
+  '随存档导出 / 导入逐字节往返',
+  '扫雷保留自己的初级 / 中级 / 高级预设与 5–30 行 / 列自定义棋盘',
+  '不读写共享难度键',
   'src/games/snake/difficulty.ts',
   'SNAKE_DIFFICULTY_CONFIGS',
   'snakeConfigForDifficulty',
@@ -128,6 +156,12 @@ const REQUIRED_FACTS = [
   'src/games/2048/difficulty.ts',
   'DIFFICULTY_CONFIGS',
   'difficultyConfigFor',
+  '`DIFFICULTY_CONFIGS[difficulty]`',
+  '2048 当前未复用共享解析',
+  '`normal` 与该游戏引擎默认配置逐项一致',
+  '未导入共享 `parseDifficulty`',
+  '查表未命中时返回 `undefined`',
+  '不会回退 `normal`',
   'src/games/breakout/difficulty.ts',
   'BREAKOUT_DIFFICULTY_CONFIGS',
   'breakoutConfigForDifficulty',
@@ -141,12 +175,178 @@ const REQUIRED_FACTS = [
   '按本地偏好，缺失或非法则 `normal`',
   '幽灵同场与本地开局正交',
   '不替换本地 `seed` / `config`',
+  '无效幽灵不改动本地开局',
   '只有玩家显式选择档位',
   '仅进入游戏、进行中、重开、结束 / 结算、挑战或每日开局展示链接档位都不写本地偏好',
   '显式切到当前档位也不写',
   '结算后发出的挑战链接携带实际进行档位',
   README_LINK,
 ] as const;
+
+interface RequiredContext {
+  readonly label: string;
+  readonly anchor: string;
+  readonly facts: readonly string[];
+}
+
+/**
+ * Core facts that must stay in the paragraph that owns them. Checking only
+ * the whole subsection lets a repeated word in another paragraph hide a
+ * deleted claim (for example removing the four-game parser statement while
+ * the read/write paragraph still mentions `parseDifficulty`).
+ */
+const REQUIRED_CONTEXTS: readonly RequiredContext[] = [
+  {
+    label: '范围与扫雷边界',
+    anchor: '贪食蛇、俄罗斯方块、2048 与打砖块共用同一套三档难度契约与本地偏好记忆',
+    facts: [
+      '扫雷保留自己的初级 / 中级 / 高级预设与 5–30 行 / 列自定义棋盘',
+      '不读写共享难度键',
+    ],
+  },
+  {
+    label: '共享契约',
+    anchor: '**共享契约**',
+    facts: [
+      "`DIFFICULTY_TIERS` 按由易到难固定为 `['easy', 'normal', 'hard']`",
+      '`DIFFICULTY_GAME_IDS` 按 `snake`、`tetris`、`2048`、`breakout` 列出四款游戏',
+      '`playground:v1:<gameId>.difficulty`',
+    ],
+  },
+  {
+    label: '读写契约',
+    anchor: '**读写契约**',
+    facts: [
+      '`parseDifficulty(value)` 只接受三个精确小写档位字符串并原样返回',
+      '缺失、空串、大小写不同、带空白、数字、对象等其它输入一律不抛异常并回退 `normal`',
+      '`readDifficulty(storage, gameId)` 只读取所选游戏的键',
+      '键缺失、存储不可用 / 抛错或存储值非法时都返回 `normal` 且不写入，也不改写原始存储值',
+      '`writeDifficulty(storage, gameId, difficulty)` 先用 `parseDifficulty` 归一化（非法运行值写成 `normal`）再只写所选游戏的键',
+      '不修改或删除任何其它键',
+      '返回实际写入的档位',
+      '存储抛错或不可用时静默不阻塞游戏',
+      '随存档导出 / 导入逐字节往返',
+    ],
+  },
+  {
+    label: '四款游戏参数表',
+    anchor: '**四款游戏参数表**',
+    facts: [
+      '贪食蛇、俄罗斯方块与打砖块',
+      '复用共享档位与 `parseDifficulty`',
+      '未知输入回退 `normal`',
+      '`normal` 与该游戏引擎默认配置逐项一致',
+      '2048 当前未复用共享解析',
+      '下方 2048 参数说明',
+      '#1300',
+    ],
+  },
+  {
+    label: '2048 参数说明',
+    anchor: '2048（`src/games/2048/difficulty.ts`）',
+    facts: [
+      '`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）',
+      '未导入共享 `parseDifficulty`',
+      '直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表',
+      '查表未命中时返回 `undefined`',
+      '不会回退 `normal`',
+      '#1300',
+    ],
+  },
+  {
+    label: '开局优先级',
+    anchor: '**开局优先级**',
+    facts: [
+      'challenge 有效链接 > daily 每日一局（固定 normal）> 本地偏好',
+      '有效的 `?challenge=` 使用链接携带的 `seed` 与 `config.difficulty` 开局并覆盖每日参数和本地偏好',
+      "有效的 `?daily=` 固定使用 `{ difficulty: 'normal' }`（每日开局忽略并保留本地偏好）",
+      '挑战参数存在但无效时仍优先于每日参数',
+      '回退普通随机开局（按本地偏好，缺失或非法则 `normal`）',
+      '无效幽灵不改动本地开局',
+    ],
+  },
+  {
+    label: '写入时机',
+    anchor: '**写入时机**',
+    facts: [
+      '只有玩家显式选择档位',
+      '仅进入游戏、进行中、重开、结束 / 结算、挑战或每日开局展示链接档位都不写本地偏好',
+      '显式切到当前档位也不写',
+      '挑战或每日局中显式切档仍会写入新偏好，并按新档位重建当前局',
+      '结算后发出的挑战链接携带实际进行档位',
+    ],
+  },
+];
+
+/** False claims that must never return to the subsection. */
+const FORBIDDEN_FACTS = [
+  '每款游戏的 `src/games/<id>/difficulty.ts` 都复用共享档位与 `parseDifficulty`',
+  '四款游戏都复用共享档位与 `parseDifficulty`',
+] as const;
+
+interface ForbiddenContext {
+  readonly label: string;
+  readonly anchor: string;
+  readonly facts: readonly string[];
+}
+
+/** False claims that are only forbidden inside the paragraph they contradict. */
+const FORBIDDEN_CONTEXTS: readonly ForbiddenContext[] = [
+  {
+    label: '2048 参数说明',
+    anchor: '2048（`src/games/2048/difficulty.ts`）',
+    facts: [
+      '未知输入回退 `normal`',
+      '非法输入回退 `normal`',
+      '复用共享档位与 `parseDifficulty`',
+      '复用共享 `parseDifficulty`',
+    ],
+  },
+];
+
+interface WeakenedFact {
+  readonly label: string;
+  readonly anchor: string;
+  readonly fact: string;
+  readonly weakened: string;
+}
+
+/**
+ * Weak edits to the previously uncovered facts. Each still reads like a
+ * guarantee but drops the required wording, so the contextual guard must fail.
+ */
+const WEAKENED_FACTS: readonly WeakenedFact[] = [
+  {
+    label: '读写契约',
+    anchor: '**读写契约**',
+    fact: '不修改或删除任何其它键',
+    weakened: '不修改任何其它键',
+  },
+  {
+    label: '读写契约',
+    anchor: '**读写契约**',
+    fact: '随存档导出 / 导入逐字节往返',
+    weakened: '随存档导出 / 导入往返',
+  },
+  {
+    label: '范围与扫雷边界',
+    anchor: '贪食蛇、俄罗斯方块、2048 与打砖块共用同一套三档难度契约与本地偏好记忆',
+    fact: '不读写共享难度键',
+    weakened: '按需读写共享难度键',
+  },
+  {
+    label: '开局优先级',
+    anchor: '**开局优先级**',
+    fact: '无效幽灵不改动本地开局',
+    weakened: '无效幽灵通常不改动本地开局',
+  },
+  {
+    label: '四款游戏参数表',
+    anchor: '**四款游戏参数表**',
+    fact: '`normal` 与该游戏引擎默认配置逐项一致',
+    weakened: '`normal` 与该游戏引擎默认配置大致一致',
+  },
+];
 
 interface DocTable {
   readonly header: readonly string[];
@@ -281,6 +481,31 @@ function replaceSectionBody(
   return [...lines.slice(0, start + 1), replace(body), ...lines.slice(end)].join('\n');
 }
 
+/** Find the paragraph that starts with `anchor`, split on blank lines. */
+function paragraphStartingWith(body: string, anchor: string): string | null {
+  return (
+    body
+      .split(/\n\s*\n/u)
+      .find((paragraph) => paragraph.trim().startsWith(anchor)) ?? null
+  );
+}
+
+/** Mutate only the paragraph that starts with `anchor` inside the subsection. */
+function replaceParagraph(
+  text: string,
+  anchor: string,
+  mutate: (paragraph: string) => string,
+): string {
+  return replaceSectionBody(text, FRAMEWORK_HEADING, (body) =>
+    body
+      .split(/\n\s*\n/u)
+      .map((paragraph) =>
+        paragraph.trim().startsWith(anchor) ? mutate(paragraph) : paragraph,
+      )
+      .join('\n\n'),
+  );
+}
+
 function splitTableRow(line: string): string[] {
   return line
     .trim()
@@ -375,6 +600,40 @@ function collectProblems(framework: string): string[] {
       problems.push(`docs/framework.md「共享难度契约」小节缺少必需内容：${fact}`);
     }
   }
+  for (const context of REQUIRED_CONTEXTS) {
+    const paragraph = paragraphStartingWith(body, context.anchor);
+    if (paragraph === null) {
+      problems.push(
+        `docs/framework.md「共享难度契约」缺少「${context.label}」段落（应以「${context.anchor}」开头）`,
+      );
+      continue;
+    }
+    for (const fact of context.facts) {
+      if (!paragraph.includes(fact)) {
+        problems.push(
+          `docs/framework.md「共享难度契约」「${context.label}」段落缺少上下文内容：${fact}`,
+        );
+      }
+    }
+  }
+  for (const fact of FORBIDDEN_FACTS) {
+    if (body.includes(fact)) {
+      problems.push(`docs/framework.md「共享难度契约」不得声称：${fact}`);
+    }
+  }
+  for (const context of FORBIDDEN_CONTEXTS) {
+    const paragraph = paragraphStartingWith(body, context.anchor);
+    if (paragraph === null) {
+      continue;
+    }
+    for (const fact of context.facts) {
+      if (paragraph.includes(fact)) {
+        problems.push(
+          `docs/framework.md「共享难度契约」「${context.label}」段落不得声称：${fact}`,
+        );
+      }
+    }
+  }
   for (const file of COVERAGE_FILES) {
     if (!body.includes(file)) {
       problems.push(`docs/framework.md「共享难度契约」小节缺少测试覆盖文件：${file}`);
@@ -444,6 +703,63 @@ describe('framework 共享难度契约文档守卫', () => {
     }
   });
 
+  it('pins each game config lookup and invalid-input behavior described in the docs', () => {
+    const invalidInputs: readonly unknown[] = [
+      undefined,
+      null,
+      '',
+      'insane',
+      'EASY',
+      ' easy',
+      1,
+      {},
+    ];
+    for (const invalid of invalidInputs) {
+      expect(snakeConfigForDifficulty(invalid)).toEqual(
+        SNAKE_DIFFICULTY_CONFIGS.normal,
+      );
+      expect(tetrisConfigForDifficulty(invalid)).toEqual(
+        TETRIS_DIFFICULTY_CONFIGS.normal,
+      );
+      expect(breakoutConfigForDifficulty(invalid)).toEqual(
+        BREAKOUT_DIFFICULTY_CONFIGS.normal,
+      );
+      // Documented current 2048 difference, tracked by #1300: direct lookup
+      // returns undefined and does not fall back to normal.
+      expect(game2048ConfigForDifficulty(invalid as never)).toBeUndefined();
+    }
+    for (const tier of EXPECTED_TIERS) {
+      expect(snakeConfigForDifficulty(tier)).toEqual(
+        SNAKE_DIFFICULTY_CONFIGS[tier],
+      );
+      expect(tetrisConfigForDifficulty(tier)).toEqual(
+        TETRIS_DIFFICULTY_CONFIGS[tier],
+      );
+      expect(breakoutConfigForDifficulty(tier)).toEqual(
+        BREAKOUT_DIFFICULTY_CONFIGS[tier],
+      );
+      expect(game2048ConfigForDifficulty(tier)).toEqual(
+        GAME_2048_DIFFICULTY_CONFIGS[tier],
+      );
+    }
+  });
+
+  it('keeps every documented normal config aligned with its engine defaults', () => {
+    expect(SNAKE_DIFFICULTY_CONFIGS.normal).toBe(DEFAULT_SNAKE_CONFIG);
+    expect(TETRIS_DIFFICULTY_CONFIGS.normal).toEqual(DEFAULT_TETRIS_CONFIG);
+    expect(BREAKOUT_DIFFICULTY_CONFIGS.normal).toEqual({
+      lives: DEFAULT_BREAKOUT_CONFIG.lives,
+      paddleWidth: DEFAULT_BREAKOUT_CONFIG.paddleWidth,
+      ballSpeed: DEFAULT_BREAKOUT_CONFIG.ballSpeed,
+      ballSpeedGain: DEFAULT_BREAKOUT_CONFIG.ballSpeedGain,
+      maxBallSpeed: DEFAULT_BREAKOUT_CONFIG.maxBallSpeed,
+    });
+    expect(GAME_2048_DIFFICULTY_CONFIGS.normal).toEqual({
+      fourChance: DEFAULT_FOUR_CHANCE,
+      initialTiles: STARTING_TILES,
+    });
+  });
+
   it('contains the complete shared difficulty contract subsection in section 9', () => {
     expect(collectProblems(FRAMEWORK_TEXT)).toEqual([]);
   });
@@ -469,6 +785,165 @@ describe('framework 共享难度契约文档守卫', () => {
         ]),
       );
     }
+  });
+
+  it('fails when any contextual contract fact is deleted from its paragraph', () => {
+    for (const context of REQUIRED_CONTEXTS) {
+      for (const fact of context.facts) {
+        const mutated = replaceParagraph(
+          FRAMEWORK_TEXT,
+          context.anchor,
+          (paragraph) => paragraph.split(fact).join(''),
+        );
+        expect(
+          mutated,
+          `删除「${context.label}」段落中的「${fact}」后文档没有变化`,
+        ).not.toBe(FRAMEWORK_TEXT);
+        expect(
+          collectProblems(mutated),
+          `删除「${context.label}」段落中的必需事实「${fact}」后守卫没有失败`,
+        ).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining(
+              `「${context.label}」段落缺少上下文内容：${fact}`,
+            ),
+          ]),
+        );
+      }
+    }
+  });
+
+  it('fails when any core contract fact is weakened instead of stated', () => {
+    for (const { label, anchor, fact, weakened } of WEAKENED_FACTS) {
+      const mutated = replaceParagraph(FRAMEWORK_TEXT, anchor, (paragraph) =>
+        paragraph.replace(fact, weakened),
+      );
+      expect(
+        mutated,
+        `弱化「${label}」段落中的「${fact}」后文档没有变化`,
+      ).not.toBe(FRAMEWORK_TEXT);
+      expect(
+        collectProblems(mutated),
+        `弱化「${label}」段落中的必需事实「${fact}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(
+            `「${label}」段落缺少上下文内容：${fact}`,
+          ),
+        ]),
+      );
+    }
+  });
+
+  it('fails when one of the previously uncovered contract facts is deleted', () => {
+    const previouslyUncovered = [
+      '不修改或删除任何其它键',
+      '随存档导出 / 导入逐字节往返',
+      '不读写共享难度键',
+      '无效幽灵不改动本地开局',
+      '`normal` 与该游戏引擎默认配置逐项一致',
+      '2048 当前未复用共享解析',
+      '不会回退 `normal`',
+    ];
+    for (const fact of previouslyUncovered) {
+      const mutated = replaceSectionBody(FRAMEWORK_TEXT, FRAMEWORK_HEADING, (body) =>
+        body.split(fact).join(''),
+      );
+      expect(mutated, `删除「${fact}」后文档没有变化`).not.toBe(FRAMEWORK_TEXT);
+      expect(
+        collectProblems(mutated),
+        `删除先前漏测的契约事实「${fact}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(
+            `docs/framework.md「共享难度契约」小节缺少必需内容：${fact}`,
+          ),
+        ]),
+      );
+    }
+  });
+
+  it('fails when the four-game parser claim is deleted while parseDifficulty remains elsewhere', () => {
+    const mutated = replaceParagraph(
+      FRAMEWORK_TEXT,
+      '**四款游戏参数表**',
+      (paragraph) =>
+        paragraph.replace(
+          '复用共享档位与 `parseDifficulty`，未知输入回退 `normal`',
+          '各有参数表',
+        ),
+    );
+    expect(mutated).not.toBe(FRAMEWORK_TEXT);
+    expect(mutated).toContain('`parseDifficulty(value)`');
+    expect(collectProblems(mutated)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          '「四款游戏参数表」段落缺少上下文内容：复用共享档位与 `parseDifficulty`',
+        ),
+      ]),
+    );
+  });
+
+  it('fails when any forbidden claim that all four games reuse the shared parser returns', () => {
+    for (const claim of FORBIDDEN_FACTS) {
+      const mutated = replaceParagraph(
+        FRAMEWORK_TEXT,
+        '**四款游戏参数表**',
+        (paragraph) => `${paragraph} ${claim}，未知输入回退 \`normal\`。`,
+      );
+      expect(mutated, `插入禁止声称「${claim}」后文档没有变化`).not.toBe(
+        FRAMEWORK_TEXT,
+      );
+      expect(
+        collectProblems(mutated),
+        `插入禁止声称「${claim}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`不得声称：${claim}`),
+        ]),
+      );
+    }
+  });
+
+  it('fails when the 2048 difference is rewritten as a normal fallback', () => {
+    const rewritten = replaceParagraph(
+      FRAMEWORK_TEXT,
+      '2048（`src/games/2048/difficulty.ts`）',
+      (paragraph) =>
+        paragraph
+          .replace('未导入共享 `parseDifficulty`', '复用共享 `parseDifficulty`')
+          .replace('直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表', '经共享解析选择档位')
+          .replace('查表未命中时返回 `undefined`', '未知输入回退 `normal`')
+          .replace('不会回退 `normal`', '不会抛异常'),
+    );
+    expect(rewritten).not.toBe(FRAMEWORK_TEXT);
+    expect(collectProblems(rewritten)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          '「2048 参数说明」段落缺少上下文内容：未导入共享 `parseDifficulty`',
+        ),
+        expect.stringContaining(
+          '「2048 参数说明」段落缺少上下文内容：查表未命中时返回 `undefined`',
+        ),
+        expect.stringContaining(
+          '「2048 参数说明」段落缺少上下文内容：不会回退 `normal`',
+        ),
+      ]),
+    );
+
+    const contradictory = replaceParagraph(
+      FRAMEWORK_TEXT,
+      '2048（`src/games/2048/difficulty.ts`）',
+      (paragraph) => `${paragraph} 未知输入回退 \`normal\`。`,
+    );
+    expect(contradictory).not.toBe(FRAMEWORK_TEXT);
+    expect(collectProblems(contradictory)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          '「2048 参数说明」段落不得声称：未知输入回退 `normal`',
+        ),
+      ]),
+    );
   });
 
   it('fails when a required game parameter table row is deleted or changed', () => {
