@@ -99,9 +99,11 @@ test.describe('2048 gameplay', () => {
     await expect(page.getByTestId('overlay')).toBeHidden();
     await expect(page.getByTestId('best')).toHaveText('16');
 
-    // The best score lives in namespaced storage and survives a reload.
+    // The normal tier best score lives in namespaced storage and survives a reload.
     expect(
-      await page.evaluate(() => localStorage.getItem('playground:v1:2048.best')),
+      await page.evaluate(() =>
+        localStorage.getItem('playground:v1:2048.best.normal'),
+      ),
     ).toBe('16');
     await page.reload();
     await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
