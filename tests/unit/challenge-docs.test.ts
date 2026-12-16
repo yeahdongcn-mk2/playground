@@ -55,6 +55,11 @@ const README_KEYWORDS = [
   '`challenge-notice`',
   '扫雷是唯一 lower-is-better',
   '越小越好',
+  '四款难度游戏（贪食蛇、俄罗斯方块、2048 与打砖块）',
+  '挑战链接携带并固定该局难度（简单（`easy`）/ 普通（`normal`）/ 困难（`hard`）三档）',
+  '打开后按链接档位开局与重开且不覆盖本地难度偏好',
+  '结算后发出的挑战链接携带实际进行档位',
+  '「共享难度契约」小节',
   'docs/challenge-link-test.md',
   'evidence/plan-751',
   'docs/screenshots/README.md',
@@ -393,6 +398,52 @@ describe('挑战链接文档结构守卫', () => {
       expect(
         problems,
         `删除 README 关键词「${keyword}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('README.md「挑战链接」小节缺少必需内容'),
+        ]),
+      );
+    }
+  });
+
+  it('弱化 README 挑战链接难度说明后守卫失败', () => {
+    const weakeningCases = [
+      {
+        label: '缩小四款难度游戏范围',
+        from: '四款难度游戏（贪食蛇、俄罗斯方块、2048 与打砖块）',
+        to: '部分游戏',
+      },
+      {
+        label: '把固定难度与三档弱化为只携带难度',
+        from: '挑战链接携带并固定该局难度（简单（`easy`）/ 普通（`normal`）/ 困难（`hard`）三档）',
+        to: '挑战链接携带该局难度',
+      },
+      {
+        label: '删掉重开也按链接档位',
+        from: '打开后按链接档位开局与重开',
+        to: '打开后按链接档位开局',
+      },
+      {
+        label: '把不覆盖本地难度偏好改成覆盖',
+        from: '打开后按链接档位开局与重开且不覆盖本地难度偏好',
+        to: '打开后按链接档位开局与重开且覆盖本地难度偏好',
+      },
+      {
+        label: '把结算链接携带实际进行档位改成默认档位',
+        from: '结算后发出的挑战链接携带实际进行档位',
+        to: '结算后发出的挑战链接固定为默认档位',
+      },
+    ] as const;
+
+    for (const { label, from, to } of weakeningCases) {
+      const mutated = replaceSectionBody(README_TEXT, README_HEADING, (body) => {
+        expect(body, `README 挑战链接小节缺少待弱化片段：${from}`).toContain(from);
+        return body.split(from).join(to);
+      });
+      const problems = collectProblems(mutated, FRAMEWORK_TEXT);
+      expect(
+        problems,
+        `弱化 README 挑战链接难度说明（${label}）后守卫没有失败`,
       ).toEqual(
         expect.arrayContaining([
           expect.stringContaining('README.md「挑战链接」小节缺少必需内容'),

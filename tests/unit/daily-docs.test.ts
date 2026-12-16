@@ -47,6 +47,11 @@ const README_KEYWORDS = [
   '连续 N 天',
   '每天只记首条',
   '重放不覆盖',
+  '四款难度游戏（贪食蛇、俄罗斯方块、2048 与打砖块）',
+  '每日一局固定以普通（`normal`）难度开局',
+  '不读取也不改写本地难度偏好',
+  '（本机偏好保持原值）',
+  '「共享难度契约」小节',
   '跨到次日',
   '320×640',
   '44px',
@@ -376,6 +381,57 @@ describe('每日一局文档结构守卫', () => {
       expect(
         problems,
         `删除 README 关键词「${keyword}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('README.md「每日一局」小节缺少必需内容'),
+        ]),
+      );
+    }
+  });
+
+  it('弱化 README 每日一局难度说明后守卫失败', () => {
+    const weakeningCases = [
+      {
+        label: '缩小四款难度游戏范围',
+        from: '四款难度游戏（贪食蛇、俄罗斯方块、2048 与打砖块）',
+        to: '部分游戏',
+      },
+      {
+        label: '把固定普通难度改成按本地偏好',
+        from: '每日一局固定以普通（`normal`）难度开局',
+        to: '每日一局按本地难度偏好开局',
+      },
+      {
+        label: '把不读取也不改写改成读取并改写',
+        from: '不读取也不改写本地难度偏好',
+        to: '读取并改写本地难度偏好',
+      },
+      {
+        label: '只保留不读取而删掉不改写',
+        from: '不读取也不改写本地难度偏好',
+        to: '不读取本地难度偏好',
+      },
+      {
+        label: '删掉本机偏好保持原值',
+        from: '（本机偏好保持原值）',
+        to: '',
+      },
+      {
+        label: '把共享难度契约链接改成每日一局链接',
+        from: '「共享难度契约」小节',
+        to: '「每日一局」小节',
+      },
+    ] as const;
+
+    for (const { label, from, to } of weakeningCases) {
+      const mutated = replaceSectionBody(README_TEXT, README_HEADING, (body) => {
+        expect(body, `README 每日一局小节缺少待弱化片段：${from}`).toContain(from);
+        return body.split(from).join(to);
+      });
+      const problems = collectProblems(mutated, FRAMEWORK_TEXT);
+      expect(
+        problems,
+        `弱化 README 每日一局难度说明（${label}）后守卫没有失败`,
       ).toEqual(
         expect.arrayContaining([
           expect.stringContaining('README.md「每日一局」小节缺少必需内容'),
