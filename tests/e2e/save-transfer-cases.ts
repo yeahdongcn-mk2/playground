@@ -11,7 +11,13 @@ import {
   SAVE_FILE_VERSION,
 } from '../../src/share/save-file';
 import {
+  BEST_SCORE_GAME_IDS,
+  bestScoreStorageKey,
+  type BestScoreGameId,
+} from '../../src/share/best-scores';
+import {
   DIFFICULTY_GAME_IDS,
+  DIFFICULTY_TIERS,
   difficultyKey,
   expectDifficultyTier,
   type DifficultyTier,
@@ -22,14 +28,20 @@ import {
  * `defineSaveTransferCases()` in.
  *
  * The first case is the whole product story: context A starts with a real
- * `report.history`, a three-day `daily.history`, a `snake.highscore` and the
- * four games' `difficulty` preferences, exports them from `#/records` through
- * the real download path, and a brand-new context B with the same origin and
- * empty storage imports that exact file. B's `#/records` then shows the
- * imported record, `#/daily` shows the imported three-day streak, all four
- * game pages read the imported difficulty preference back, the Snake page
- * reads the imported best score back, and all seven stored keys are
- * byte-for-byte the exported values.
+ * `report.history`, a three-day `daily.history`, a `snake.highscore`, the four
+ * games' `difficulty` preferences and all four games × three tiers of
+ * `playground:v1:<gameId>.best.<difficulty>` keys, exports them from
+ * `#/records` through the real download path, and a brand-new context B with
+ * the same origin and empty storage imports that exact file. B's `#/records`
+ * then shows the imported record, the twelve `records-best-<gameId>-<difficulty>`
+ * values match the imported per-tier keys item by item, `#/daily` shows the
+ * imported three-day streak, all four game pages read the imported difficulty
+ * preference back, the Snake page reads the imported legacy best score back,
+ * and all stored keys are byte-for-byte the exported values. The same context B
+ * then imports a legacy save carrying only `snake.highscore` and `2048.best` to
+ * prove normal-tier fallback only, and an invalid / negative save to prove every
+ * best-score board value falls back to `0`; export, imports and readbacks stay
+ * at zero network.
  *
  * The second case keeps proving the rejection contract from a populated store:
  * a truncated JSON file and a structurally valid file that carries a key
@@ -100,13 +112,101 @@ const DIFFICULTY_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
   ]),
 );
 
-/** The seven transfer keys exactly as they exist in context A. */
+/** One distinct best score per game and tier, covering all 4 × 3 keys. */
+const BEST_SCORE_VALUES: Readonly<
+  Record<BestScoreGameId, Readonly<Record<DifficultyTier, number>>>
+> = {
+  snake: { easy: 101, normal: 654, hard: 901 },
+  tetris: { easy: 112, normal: 223, hard: 334 },
+  '2048': { easy: 445, normal: 556, hard: 667 },
+  breakout: { easy: 778, normal: 889, hard: 990 },
+};
+
+type BestScoreBoard = Readonly<
+  Record<BestScoreGameId, Readonly<Record<DifficultyTier, number>>>
+>;
+
+/** The 2048 legacy single best-score key, still owned by the save namespace. */
+const LEGACY_2048_KEY = `${NAMESPACE}2048.best`;
+
+function bestScoreKey(
+  gameId: BestScoreGameId,
+  difficulty: DifficultyTier,
+): string {
+  return `${NAMESPACE}${bestScoreStorageKey(gameId, difficulty)}`;
+}
+
+/** The twelve per-tier best-score keys exactly as they exist in context A. */
+const BEST_SCORE_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
+  BEST_SCORE_GAME_IDS.flatMap((gameId) =>
+    DIFFICULTY_TIERS.map((difficulty): readonly [string, string] => [
+      bestScoreKey(gameId, difficulty),
+      String(BEST_SCORE_VALUES[gameId][difficulty]),
+    ]),
+  ),
+);
+
+/** All transfer keys exactly as they exist in context A. */
 const SEEDED_KEYS: Readonly<Record<string, string>> = {
   [HISTORY_KEY]: HISTORY_VALUE,
   [DAILY_KEY]: DAILY_VALUE,
   [SCORE_KEY]: SCORE_VALUE,
   ...DIFFICULTY_KEYS,
+  ...BEST_SCORE_KEYS,
 };
+
+const SEEDED_KEY_COUNT = Object.keys(SEEDED_KEYS).length;
+
+/** A legacy save carries only the two old single best-score keys. */
+const LEGACY_SNAKE_SCORE = 4321;
+const LEGACY_2048_SCORE = 8765;
+const LEGACY_SAVE_KEYS: Readonly<Record<string, string>> = {
+  [SCORE_KEY]: String(LEGACY_SNAKE_SCORE),
+  [LEGACY_2048_KEY]: String(LEGACY_2048_SCORE),
+};
+
+const LEGACY_EXPECTED_BEST_SCORES: BestScoreBoard = {
+  snake: { easy: 0, normal: LEGACY_SNAKE_SCORE, hard: 0 },
+  tetris: { easy: 0, normal: 0, hard: 0 },
+  '2048': { easy: 0, normal: LEGACY_2048_SCORE, hard: 0 },
+  breakout: { easy: 0, normal: 0, hard: 0 },
+};
+
+const ZERO_BEST_SCORES: BestScoreBoard = {
+  snake: { easy: 0, normal: 0, hard: 0 },
+  tetris: { easy: 0, normal: 0, hard: 0 },
+  '2048': { easy: 0, normal: 0, hard: 0 },
+  breakout: { easy: 0, normal: 0, hard: 0 },
+};
+
+/** Non-canonical, non-numeric, negative and unsafe values all display as 0. */
+const INVALID_BEST_SCORE_VALUES = [
+  '-1',
+  '-99',
+  '',
+  'abc',
+  '1.5',
+  ' 7 ',
+  '9007199254740992',
+] as const;
+
+function invalidBestScoreSaveKeys(): Record<string, string> {
+  const keys: Record<string, string> = {};
+  let index = 0;
+  for (const gameId of BEST_SCORE_GAME_IDS) {
+    for (const difficulty of DIFFICULTY_TIERS) {
+      keys[bestScoreKey(gameId, difficulty)] =
+        INVALID_BEST_SCORE_VALUES[index % INVALID_BEST_SCORE_VALUES.length] ??
+        '';
+      index += 1;
+    }
+  }
+  keys[SCORE_KEY] = '-5';
+  keys[LEGACY_2048_KEY] = 'not-a-number';
+  return keys;
+}
+
+const INVALID_SAVE_KEYS = invalidBestScoreSaveKeys();
 
 interface SaveFileDocument {
   readonly format: string;
@@ -368,6 +468,45 @@ async function importThroughInput(
   await page.setInputFiles('[data-testid="save-import-input"]', file);
 }
 
+/** Import a save document through the real input and confirmation dialog. */
+async function importSaveKeys(
+  page: Page,
+  filename: string,
+  keys: Readonly<Record<string, string>>,
+): Promise<void> {
+  const keyCount = Object.keys(keys).length;
+  await importThroughInput(page, {
+    name: filename,
+    mimeType: 'application/json',
+    buffer: Buffer.from(saveFileText(keys), 'utf8'),
+  });
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(
+    `将用存档里的 ${keyCount} 个键整份覆盖本机数据`,
+  );
+  await page.getByTestId('save-import-confirm').click();
+  await expect(page.getByTestId('save-import-status')).toHaveText(
+    `已导入 ${keyCount} 个键`,
+  );
+  await expect(page.getByTestId('save-import-overlay')).toHaveCount(0);
+}
+
+/** Assert all twelve rendered best-score values match the expected board. */
+async function expectBestScoreBoard(
+  page: Page,
+  expected: BestScoreBoard,
+): Promise<void> {
+  for (const gameId of BEST_SCORE_GAME_IDS) {
+    for (const difficulty of DIFFICULTY_TIERS) {
+      await expect(
+        page.getByTestId(`records-best-${gameId}-${difficulty}`),
+        `records best score for ${gameId} ${difficulty}`,
+      ).toHaveText(String(expected[gameId][difficulty]));
+    }
+  }
+}
+
 /**
  * Build the context B options from the running project.
  *
@@ -421,7 +560,7 @@ export function defineSaveTransferCases(): void {
   // a future date-sensitive assertion must not depend on the CI host.
   test.use({ timezoneId: 'UTC' });
 
-  test('exports from a seeded context and restores records, streak and best score in a clean context', async ({
+  test('exports from a seeded context and restores records, streak and tiered best scores in a clean context', async ({
     browser,
     page,
   }) => {
@@ -430,6 +569,7 @@ export function defineSaveTransferCases(): void {
     await page.clock.setFixedTime(FIXED_TIME);
     await openSeededTransferPage(page);
     await expect(page.getByTestId('records-entry')).toContainText('贪食蛇');
+    await expectBestScoreBoard(page, BEST_SCORE_VALUES);
     const before = await readStorageSnapshot(page);
 
     const saved = await captureExportDownload(page);
@@ -444,6 +584,9 @@ export function defineSaveTransferCases(): void {
     expect(Object.keys(save.keys).sort()).toEqual(
       Object.keys(SEEDED_KEYS).sort(),
     );
+    expect(Object.keys(save.keys)).toEqual(
+      expect.arrayContaining(Object.keys(BEST_SCORE_KEYS)),
+    );
     for (const [key, value] of expectedSnapshot(SEEDED_KEYS)) {
       expect(save.keys[key], `exported value for ${key}`).toBe(value);
     }
@@ -452,7 +595,7 @@ export function defineSaveTransferCases(): void {
     expect(await readStorageSnapshot(page)).toEqual(before);
     await expect(page.getByTestId('records-entry')).toHaveCount(1);
     await expect(page.getByTestId('save-export-status')).toHaveText(
-      '已导出 7 个键',
+      `已导出 ${SEEDED_KEY_COUNT} 个键`,
     );
     await expectNoNetworkCalls(page, 'context A export');
 
@@ -487,20 +630,29 @@ export function defineSaveTransferCases(): void {
       });
       const dialog = pageB.getByRole('alertdialog');
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('将用存档里的 7 个键整份覆盖本机数据');
+      await expect(dialog).toContainText(
+        `将用存档里的 ${SEEDED_KEY_COUNT} 个键整份覆盖本机数据`,
+      );
       await pageB.getByTestId('save-import-confirm').click();
       await expect(pageB.getByTestId('save-import-status')).toHaveText(
-        '已导入 7 个键',
+        `已导入 ${SEEDED_KEY_COUNT} 个键`,
       );
       await expect(pageB.getByTestId('save-import-overlay')).toHaveCount(0);
 
       // The imported record is visible, and the stored namespace is exactly the
-      // file's three keys, byte-for-byte.
+      // exported keys, byte-for-byte, including every tiered best score.
       await expect(pageB.getByTestId('records-entry')).toHaveCount(1);
       await expect(pageB.getByTestId('records-entry')).toContainText('贪食蛇');
       expect(await readStorageSnapshot(pageB, NAMESPACE)).toEqual(
         expectedSnapshot(SEEDED_KEYS),
       );
+      for (const [key, value] of expectedSnapshot(BEST_SCORE_KEYS)) {
+        expect(
+          await pageB.evaluate((storageKey) => localStorage.getItem(storageKey), key),
+          `${key} must match the exported bytes`,
+        ).toBe(value);
+      }
+      await expectBestScoreBoard(pageB, BEST_SCORE_VALUES);
       await expectNoNetworkCalls(pageB, 'context B import');
 
       // The imported daily history drives the real streak on `#/daily`.
@@ -539,6 +691,7 @@ export function defineSaveTransferCases(): void {
         ),
         'the imported best score must stay stored',
       ).toBe(SCORE_VALUE);
+      await expectNoNetworkCalls(pageB, 'context B snake readback');
 
       // Every imported difficulty key drives its game page and stays stored.
       for (const gameId of DIFFICULTY_GAME_IDS) {
@@ -571,7 +724,36 @@ export function defineSaveTransferCases(): void {
           ),
           `${gameId} imported difficulty must stay stored`,
         ).toBe(DIFFICULTY_VALUES[gameId]);
+        await expectNoNetworkCalls(pageB, `context B ${gameId} readback`);
       }
+
+      // Back on `#/records`, a legacy save restores only the normal tiers of
+      // Snake and 2048 while every other game/tier falls back to 0.
+      await openRecords(pageB);
+      await expectBestScoreBoard(pageB, BEST_SCORE_VALUES);
+      await importSaveKeys(
+        pageB,
+        'legacy-best-scores.json',
+        LEGACY_SAVE_KEYS,
+      );
+      await expect(pageB.getByTestId('records-empty')).toBeVisible();
+      expect(await readStorageSnapshot(pageB, NAMESPACE)).toEqual(
+        expectedSnapshot(LEGACY_SAVE_KEYS),
+      );
+      await expectBestScoreBoard(pageB, LEGACY_EXPECTED_BEST_SCORES);
+      await expectNoNetworkCalls(pageB, 'context B legacy import');
+
+      // Invalid and negative stored values are preserved in storage but every
+      // rendered best-score value falls back to 0.
+      await importSaveKeys(pageB, 'invalid-best-scores.json', INVALID_SAVE_KEYS);
+      expect(await readStorageSnapshot(pageB, NAMESPACE)).toEqual(
+        expectedSnapshot(INVALID_SAVE_KEYS),
+      );
+      await expectBestScoreBoard(pageB, ZERO_BEST_SCORES);
+      await expectNoNetworkCalls(
+        pageB,
+        'context B invalid best-score import',
+      );
 
       await expectNoNetworkCalls(pageB, 'context B import and readback');
       expect(pageErrors, 'context B must not throw').toEqual([]);
