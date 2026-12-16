@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import {
+  BEST_SCORE_KEYS,
   DIFFICULTY_KEY,
   difficultyButton,
   expectNoHorizontalOverflow,
@@ -30,8 +31,11 @@ test.describe('snake gameplay', () => {
     expect(state.score).toBe(10);
     expect(state.stepMs).toBe(144);
     expect(
-      await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY),
+      await page.evaluate((key) => localStorage.getItem(key), BEST_SCORE_KEYS.normal),
     ).toBe('10');
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY),
+    ).toBeNull();
 
     await page.reload();
     await expect(page.locator('[data-testid="snake-board"] canvas')).toBeVisible();
@@ -153,6 +157,7 @@ test.describe('snake gameplay', () => {
 
     await expect(page.getByTestId('best')).toHaveText('100');
     await expect(page.getByTestId('overlay-title')).toHaveText('撞上了');
+    expect(await page.evaluate((key) => localStorage.getItem(key), BEST_SCORE_KEYS.normal)).toBeNull();
     expect(await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY)).toBe('100');
   });
 
@@ -166,7 +171,8 @@ test.describe('snake gameplay', () => {
     await expect.poll(() => readStatus(page)).toBe('paused');
 
     await expect(page.getByTestId('best')).toHaveText('10');
-    expect(await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY)).toBe('10');
+    expect(await page.evaluate((key) => localStorage.getItem(key), BEST_SCORE_KEYS.normal)).toBe('10');
+    expect(await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY)).toBe('5');
   });
 
   test('restarts immediately with R', async ({ page }) => {
