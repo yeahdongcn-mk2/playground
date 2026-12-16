@@ -446,6 +446,23 @@ export async function mount2048(
 
   let started = false;
   let best = readBestScore(services.storage, '2048', currentDifficulty);
+  /** Record shown when the current run starts, for the settlement copy. */
+  let runStartBest = best;
+  /**
+   * Whether this run's current score set a new record by strictly exceeding
+   * every record in memory or storage when it was reached. A score that merely
+   * ties a record another tab raised mid-run is not a new record; the flag is
+   * cleared at each run start, on a tier switch, and whenever a sync finds the
+   * stored record above the current score, or equal to it unless this run's own
+   * successful write set that stored value.
+   */
+  let runRaisedBest = false;
+  /**
+   * Highest score this run successfully persisted. A stored record equal to the
+   * current score is this run's own write only when it matches this value; an
+   * equal value after a failed write is another tab's tie.
+   */
+  let runRecordedBest = 0;
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
   let reportSaveAction: ReportSaveAction | null = null;
@@ -470,9 +487,65 @@ export async function mount2048(
     const maxTile = maxTileOf(state);
     const settled = state.status === 'gameover';
 
-    if (state.score > best) {
-      best = state.score;
-      recordBestScore(services.storage, '2048', currentDifficulty, best);
+    // Reconcile with storage on every sync, not only when the score grows:
+    // another tab can raise this tier's record after this run already wrote its
+    // own best, and the HUD / settlement must then follow the stored value
+    // instead of keeping a stale in-memory best and new-record flag.
+    const storedBest = readBestScore(
+      services.storage,
+      '2048',
+      currentDifficulty,
+    );
+    const standingBest = Math.max(best, storedBest);
+    if (state.score > standingBest) {
+      // The HUD, settlement copy and new-record check always follow the
+      // in-memory best, even when storage is unavailable (private mode, quota).
+      // Persistence is attempted once per new in-memory maximum, not on every
+      // sync; the stored value stays authoritative across restarts. The sync
+      // pre-read above, together with recordBestScore's own pre-write read,
+      // keeps a score that only ties an externally raised record unwritten and
+      // out of the new-record copy.
+      const recorded = recordBestScore(
+        services.storage,
+        '2048',
+        currentDifficulty,
+        state.score,
+      );
+      // Another tab may still raise the record between the pre-read and
+      // recordBestScore's own write/verification, so re-read and let the
+      // highest stored value win. A rejected write still counts when storage
+      // itself is unavailable: the HUD and new-record copy follow the
+      // in-memory best even then.
+      const persistedBest = readBestScore(
+        services.storage,
+        '2048',
+        currentDifficulty,
+      );
+      if (recorded) {
+        runRecordedBest = state.score;
+      }
+      if (persistedBest > state.score) {
+        best = persistedBest;
+        runRaisedBest = false;
+      } else if (recorded || persistedBest < state.score) {
+        best = state.score;
+        runRaisedBest = true;
+      } else {
+        // Another tab holds exactly this score, so this run only tied it.
+        best = persistedBest;
+        runRaisedBest = false;
+      }
+    } else {
+      best = standingBest;
+      // Keep the flag when storage merely equals the score this run wrote
+      // itself; a higher stored record, or an equal one after this run's write
+      // failed, belongs to another tab and is only a tie.
+      if (
+        storedBest > state.score ||
+        (storedBest === state.score && runRecordedBest !== state.score)
+      ) {
+        runRaisedBest = false;
+      }
     }
 
     gameRoot.dataset.status = settled ? 'gameover' : started ? 'playing' : 'ready';
@@ -494,10 +567,22 @@ export async function mount2048(
       overlayScore.hidden = true;
       setText(primaryButton, '开始游戏');
     } else if (settled) {
+      const isNewRecord =
+        state.score > runStartBest &&
+        state.score > 0 &&
+        runRaisedBest;
       setText(overlayKicker, 'GAME OVER');
-      setText(overlayTitle, '无路可走');
-      setText(overlayBody, '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。');
-      setText(overlayScore, `本局 ${state.score} 分 · 最大方块 ${maxTile}`);
+      setText(overlayTitle, isNewRecord ? '新纪录！' : '无路可走');
+      setText(
+        overlayBody,
+        isNewRecord
+          ? '这局刷新了你的最高分。'
+          : '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+      );
+      setText(
+        overlayScore,
+        `本局 ${state.score} 分 · 最高 ${best} 分 · 最大方块 ${maxTile}`,
+      );
       overlayScore.hidden = false;
       setText(primaryButton, '再来一局');
     }
@@ -581,6 +666,9 @@ export async function mount2048(
   function startRun(): void {
     blurActiveElement();
     started = true;
+    runStartBest = best;
+    runRaisedBest = false;
+    runRecordedBest = 0;
     setText(announcer, '游戏开始');
     services.audio.unlock();
     services.audio.play('start');
@@ -602,6 +690,9 @@ export async function mount2048(
     roundConfig = { difficulty: currentDifficulty };
     best = readBestScore(services.storage, '2048', currentDifficulty);
     started = true;
+    runStartBest = best;
+    runRaisedBest = false;
+    runRecordedBest = 0;
     setText(announcer, '游戏重新开始');
     services.audio.unlock();
     services.audio.play('start');
@@ -620,6 +711,9 @@ export async function mount2048(
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
     best = readBestScore(services.storage, '2048', currentDifficulty);
+    runStartBest = best;
+    runRaisedBest = false;
+    runRecordedBest = 0;
     // Clear before rebuilding the engine so a finished run's settlement
     // actions and first settlement time cannot leak into the new tier.
     clearSettlementActions();
