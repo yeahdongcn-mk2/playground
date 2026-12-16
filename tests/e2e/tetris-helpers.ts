@@ -5,6 +5,72 @@ import type { TetrisSnapshot, TetrominoType } from '../../src/games/tetris/engin
 export const TETRIS_WIDTH = 10;
 export const TETRIS_HEIGHT = 20;
 
+export type BestScoreTier = 'easy' | 'normal' | 'hard';
+
+const BEST_SCORE_KEY_PREFIX = 'playground:v1:tetris.best.';
+const BEST_SCORE_SEED_MARKER = 'playground:e2e:tetris-best-seeded';
+
+/** Namespaced localStorage key for one tier's tetris best score. */
+export function bestScoreKey(tier: BestScoreTier): string {
+  return `${BEST_SCORE_KEY_PREFIX}${tier}`;
+}
+
+/** Read one tier's raw best-score value from localStorage. */
+export function readStoredBestScore(
+  page: Page,
+  tier: BestScoreTier,
+): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), bestScoreKey(tier));
+}
+
+export interface SeedTetrisBestScoresOptions {
+  readonly easy?: number;
+  readonly normal?: number;
+  readonly hard?: number;
+}
+
+/**
+ * Seed per-tier best scores once per browser context before the tetris view
+ * mounts. `addInitScript` also runs on later reloads, so the sessionStorage
+ * marker stops a reload from restoring the seeded value over a score the test
+ * just recorded.
+ */
+export async function seedTetrisBestScores(
+  page: Page,
+  scores: SeedTetrisBestScoresOptions,
+): Promise<void> {
+  const pairs: Array<[string, string]> = [];
+  for (const tier of ['easy', 'normal', 'hard'] as const) {
+    const score = scores[tier];
+    if (score !== undefined) {
+      pairs.push([bestScoreKey(tier), String(score)]);
+    }
+  }
+  if (pairs.length === 0) {
+    return;
+  }
+  await page.addInitScript(
+    ({ marker, entries }) => {
+      if (sessionStorage.getItem(marker) !== null) {
+        return;
+      }
+      for (const [key, value] of entries) {
+        localStorage.setItem(key, value);
+      }
+      sessionStorage.setItem(marker, '1');
+    },
+    { marker: BEST_SCORE_SEED_MARKER, entries: pairs },
+  );
+}
+
+/** A bottom row with a two-cell gap so an O piece completes it. */
+export function boardWithBottomGap(): string[] {
+  const gap = 2;
+  const emptyRow = '.'.repeat(TETRIS_WIDTH);
+  const bottom = `${'I'.repeat(TETRIS_WIDTH - gap)}${'.'.repeat(gap)}`;
+  return [...Array.from({ length: TETRIS_HEIGHT - 1 }, () => emptyRow), bottom];
+}
+
 export interface OpenTetrisOptions {
   /** Dev-only first piece, e.g. "T". */
   piece?: TetrominoType;
