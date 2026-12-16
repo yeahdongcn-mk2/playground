@@ -361,4 +361,58 @@ describe('breakout challenge start', () => {
       sceneState.engine = null;
     }
   });
+
+  it('shows the start tier best score without overwriting the local preference', async () => {
+    const store = new MemoryStore();
+    const storageKey = 'playground:v1:breakout.difficulty';
+    const bestKey = (tier: string): string =>
+      `playground:v1:breakout.best.${tier}`;
+    store.setItem(bestKey('easy'), '120');
+    store.setItem(bestKey('normal'), '45');
+    store.setItem(bestKey('hard'), '90');
+    window.location.hash = '#/games/breakout?debug=1&seed=99';
+
+    const mountAndRead = async (
+      start: GameStart,
+      preference: string,
+    ): Promise<{ readonly best: string | null | undefined; readonly pressed: string | null | undefined }> => {
+      store.setItem(storageKey, preference);
+      const root = document.createElement('div');
+      document.body.append(root);
+      const handle = await breakoutGame.mount(
+        root,
+        createServices(store),
+        new AbortController().signal,
+        start,
+      );
+      try {
+        return {
+          best: root.querySelector('[data-testid="best"]')?.textContent,
+          pressed: root
+            .querySelector(
+              '[data-testid="difficulty-selector"] [aria-pressed="true"]',
+            )
+            ?.getAttribute('data-difficulty'),
+        };
+      } finally {
+        handle.destroy();
+        root.remove();
+        sceneState.engine = null;
+      }
+    };
+
+    const challenge = await mountAndRead(
+      { seed: 7, config: { difficulty: 'hard' } },
+      'normal',
+    );
+    expect(challenge).toEqual({ best: '90', pressed: 'hard' });
+    expect(store.getItem(storageKey)).toBe('normal');
+
+    const daily = await mountAndRead(
+      { seed: 7, config: { difficulty: 'normal' }, daily: '1970-01-04' },
+      'hard',
+    );
+    expect(daily).toEqual({ best: '45', pressed: 'normal' });
+    expect(store.getItem(storageKey)).toBe('hard');
+  });
 });

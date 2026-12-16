@@ -36,11 +36,24 @@
  * route can cancel an open import. The import seam and clock are injectable so
  * jsdom unit tests can drive both without a real file picker.
  *
+ * The page also always renders a「本机最高分」section (empty or non-empty
+ * history) with the four local games × three difficulties. Every value comes
+ * from the shared {@link readBestScores} contract over the injected
+ * {@link StorageService}: the normal tier keeps its legacy-key fallback and
+ * `max`, and missing, invalid or negative stored values paint as `0`. Each
+ * value carries the stable `records-best-<gameId>-<difficulty>` test id and
+ * readable Chinese game/tier labels. Rendering and clearing never write a
+ * best-score key, and a confirmed import repaint re-reads the section so it
+ * shows the imported scores immediately. The action area is painted before the
+ * best-scores board and the list / empty state so the export / import CTAs stay
+ * inside the initial 320 x 640 viewport.
+ *
  * The page is deliberately lazy: `src/app/app.ts` imports it only for the
  * `#/records` route, so the history list and its CSS stay out of the eagerly
  * loaded shell chunk. It reads the injected history (a `ReportHistory` by
- * default) and nothing else: no clock beyond constructing that history, no
- * game mount, no high-score or last-played key.
+ * default) and the injected storage for best scores: no clock beyond
+ * constructing that history or an import confirmation, no game mount, no
+ * network request and no last-played key.
  *
  * Stored cards are untrusted input. Every card text reaches the DOM through
  * {@link escapeHtml}, and a card whose game is unknown or whose link cannot be
@@ -49,6 +62,15 @@
 
 import { escapeHtml } from '../core/dom';
 import { createBrowserStorage, type StorageService } from '../core/storage';
+import {
+  BEST_SCORE_GAME_IDS,
+  readBestScores,
+  type BestScoreGameId,
+} from '../share/best-scores';
+import {
+  DIFFICULTY_LABELS,
+  DIFFICULTY_TIERS,
+} from '../share/difficulty';
 import type { ReportCard } from '../share/report-card';
 import {
   createReportHistory,
@@ -89,6 +111,19 @@ const RESULT_LABELS: Readonly<Record<ReportCard['result'], string>> = {
 const REPORTABLE_GAMES: ReadonlySet<string> = new Set(REPORT_SUMMARY_GAME_IDS);
 
 /**
+ * Chinese display title for each game in the best-scores section.
+ *
+ * Kept local to the page like the achievements wall: this is a presentation
+ * choice, so the shared best-score contract does not grow a display field.
+ */
+const BEST_SCORE_GAME_TITLES: Readonly<Record<BestScoreGameId, string>> = {
+  snake: '贪食蛇',
+  tetris: '俄罗斯方块',
+  '2048': '2048',
+  breakout: '打砖块',
+};
+
+/**
  * Data seam the page needs; a real {@link ReportHistory} satisfies it.
  *
  * Narrowing to the two public methods keeps the page independent of how the
@@ -114,7 +149,13 @@ export interface RecordsPageOptions {
   readonly document?: Document;
   /** History to read and clear. Defaults to a browser-backed one. */
   readonly history?: RecordsHistory;
-  /** Storage seam used only when `history` is omitted. */
+  /**
+   * Namespaced storage seam.
+   *
+   * Read-only for the always-rendered「本机最高分」section on every paint, even
+   * when `history` is injected, and the backing store of the default history
+   * when `history` is omitted.
+   */
   readonly storage?: StorageService;
   /** Clock seam used only when the default history is constructed. */
   readonly now?: ReportHistoryClock;
@@ -458,42 +499,90 @@ function achievementsEntryMarkup(): string {
   return '<a class="button button--ghost" href="#/achievements" data-testid="enter-achievements">成就墙</a>';
 }
 
-function emptyMarkup(probe: SaveStorageProbe): string {
-  return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
-    <p class="records-page__empty-title">还没有战绩</p>
-    <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
-    <div class="records-page__actions">
-      ${exportButtonMarkup(probe)}
-      ${importControlsMarkup(probe)}
-      ${achievementsEntryMarkup()}
-      <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
-      ${exportFeedbackMarkup(probe)}
-      ${importReasonMarkup(probe)}
-    </div>
-  </div>`;
+/** Format one best score defensively as a non-negative integer. */
+function bestScoreText(value: unknown): string {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? `${value}`
+    : '0';
 }
 
-function listMarkup(
-  entries: readonly ReportHistoryEntry[],
+/**
+ * The「本机最高分」section: four games × three tiers, always rendered.
+ *
+ * Every value is read through {@link readBestScores} over the injected
+ * storage, so normal-tier legacy fallback and `max`, and the `0` fallback for
+ * missing/invalid/negative stored values stay owned by the shared contract.
+ * The page only reads here: it never writes a best-score key.
+ */
+function bestScoresMarkup(storage: StorageService): string {
+  const games = BEST_SCORE_GAME_IDS.map((gameId) => {
+    const scores = readBestScores(storage, gameId);
+    const tiers = DIFFICULTY_TIERS.map((difficulty) => {
+      const value = bestScoreText(scores[difficulty]);
+      return `<div class="records-page__best-row">
+        <dt class="records-page__best-tier">${escapeHtml(DIFFICULTY_LABELS[difficulty])}</dt>
+        <dd class="records-page__best-value" data-testid="records-best-${gameId}-${difficulty}">${value}</dd>
+      </div>`;
+    }).join('');
+    return `<li class="records-page__best-game" data-testid="records-best-game-${gameId}">
+      <h3 class="records-page__best-game-title">${escapeHtml(BEST_SCORE_GAME_TITLES[gameId])}</h3>
+      <dl class="records-page__best-scores">${tiers}</dl>
+    </li>`;
+  }).join('');
+  return `<section class="records-page__best" data-testid="records-best" aria-labelledby="records-best-title">
+    <div class="records-page__best-header">
+      <h2 class="records-page__best-title" id="records-best-title">本机最高分</h2>
+      <p class="records-page__best-note">按游戏与难度分档保存在本机。</p>
+    </div>
+    <ul class="records-page__best-list">${games}</ul>
+  </section>`;
+}
+
+/**
+ * The action area shared by the empty and the list states.
+ *
+ * It is painted above the best-scores board and the list / empty state, so the
+ * export and import CTAs keep their place in the initial 320 x 640 viewport
+ * even though the always-rendered best-scores board now sits on the same page.
+ * The clear action exists only when there is history to clear.
+ */
+function actionsMarkup(
+  hasEntries: boolean,
   probe: SaveStorageProbe,
 ): string {
-  return `<ul class="records-page__list" data-testid="records-list">
-    ${entries.map(entryMarkup).join('')}
-  </ul>
-  <div class="records-page__actions">
+  const clear = hasEntries
+    ? '<button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>'
+    : '';
+  const homeClass = hasEntries ? 'button button--ghost' : 'button button--primary';
+  return `<div class="records-page__actions">
     ${exportButtonMarkup(probe)}
     ${importControlsMarkup(probe)}
-    <button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>
+    ${clear}
     ${achievementsEntryMarkup()}
-    <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
+    <a class="${homeClass}" href="#/" data-testid="records-home">返回大厅</a>
     ${exportFeedbackMarkup(probe)}
     ${importReasonMarkup(probe)}
   </div>`;
 }
 
+function emptyMarkup(): string {
+  return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
+    <p class="records-page__empty-title">还没有战绩</p>
+    <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
+  </div>`;
+}
+
+function listMarkup(entries: readonly ReportHistoryEntry[]): string {
+  return `<ul class="records-page__list" data-testid="records-list">
+    ${entries.map(entryMarkup).join('')}
+  </ul>`;
+}
+
 /** Everything one painted body needs to bind its actions. */
 interface PaintContext {
   readonly history: RecordsHistory;
+  /** Namespaced storage used read-only for the best-scores section. */
+  readonly storage: StorageService;
   readonly saveStorage: SaveFileStorage | null | undefined;
   readonly exportSave: RecordsSaveExporter;
   readonly exportDocument: Document | null;
@@ -795,25 +884,29 @@ function paintBody(
   }
   const entries = sortedEntries(context.history);
   const probe = probeSaveStorage(context.saveStorage);
-  if (entries.length === 0) {
-    content.innerHTML = emptyMarkup(probe);
-  } else {
-    content.innerHTML = listMarkup(entries, probe);
-    content
-      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
-      ?.addEventListener('click', () => {
-        try {
-          context.history.clear();
-        } catch {
-          // A throwing history seam must not break the page; repaint below sees
-          // whatever the history still returns.
-        }
-        // The import regions are outside the repaint; clear stale success or
-        // failure copy so it does not outlive the history it described.
-        paintImportFeedback(body, null, '');
-        paintBody(body, context, true);
-      });
-  }
+  // The action area comes first so the export / import CTAs stay in the first
+  // 320 x 640 screen, then the always-rendered best-scores section, then the
+  // list or empty state. Clearing keeps the action area and best-scores section
+  // in place and repaints the list as the empty state; a confirmed import
+  // repaint refreshes best scores from the same storage.
+  const actions = actionsMarkup(entries.length > 0, probe);
+  const best = bestScoresMarkup(context.storage);
+  const tail = entries.length === 0 ? emptyMarkup() : listMarkup(entries);
+  content.innerHTML = `${actions}${best}${tail}`;
+  content
+    .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+    ?.addEventListener('click', () => {
+      try {
+        context.history.clear();
+      } catch {
+        // A throwing history seam must not break the page; repaint below sees
+        // whatever the history still returns.
+      }
+      // The import regions are outside the repaint; clear stale success or
+      // failure copy so it does not outlive the history it described.
+      paintImportFeedback(body, null, '');
+      paintBody(body, context, true);
+    });
   bindExportAction(body, context, probe);
   bindImportAction(body, context, probe);
 
@@ -835,14 +928,12 @@ export function renderRecordsPage(
   options: RecordsPageOptions = {},
 ): RenderedRecordsPage {
   const doc = requireDocument(options.document);
+  const storage = options.storage ?? createBrowserStorage();
   const history =
-    options.history ??
-    createReportHistory(
-      options.storage ?? createBrowserStorage(),
-      options.now ?? null,
-    );
+    options.history ?? createReportHistory(storage, options.now ?? null);
   const context: PaintContext = {
     history,
+    storage,
     saveStorage: options.saveStorage,
     exportSave: options.exportSave ?? downloadSaveFile,
     exportDocument:
