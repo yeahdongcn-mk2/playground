@@ -1715,6 +1715,39 @@ describe('snake per-difficulty best scores', () => {
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
   });
 
+  it('keeps HUD and settlement copy consistent when storage rejects writes', async () => {
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const originalSetItem = store.setItem.bind(store);
+    let bestWriteAttempts = 0;
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === BEST_SCORE_KEYS.normal) {
+          bestWriteAttempts += 1;
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    expect(textOf(root, 'best')).toBe('5');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(bestWriteAttempts).toBe(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('5');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 10 分');
+    expect(bestWriteAttempts).toBe(1);
+    setItem.mockRestore();
+  });
+
   it('records a tier best at settlement as well', async () => {
     store.setItem(DIFFICULTY_KEY, 'hard');
     store.setItem(BEST_SCORE_KEYS.hard, '30');

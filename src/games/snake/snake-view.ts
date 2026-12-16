@@ -388,10 +388,12 @@ export async function mountSnake(
   function sync(result?: StepResult): void {
     const state = engine.state;
 
-    if (
-      state.score > best &&
-      recordBestScore(services.storage, 'snake', currentDifficulty, state.score)
-    ) {
+    if (state.score > best) {
+      // The HUD, settlement copy and new-record check always follow the
+      // in-memory best, even when storage is unavailable (private mode, quota).
+      // Persistence is attempted once per new in-memory maximum, not on every
+      // sync; the stored value stays authoritative across restarts.
+      recordBestScore(services.storage, 'snake', currentDifficulty, state.score);
       best = state.score;
     }
 
