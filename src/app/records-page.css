@@ -187,6 +187,112 @@ a.records-page__entry:hover {
   text-decoration: underline;
 }
 
+/*
+ * The「本机最高分」section is always present, in the empty and the list states.
+ * Every grid child keeps `min-width: 0`, the three tier cells share one
+ * `minmax(0, 1fr)` track each and values wrap anywhere, so all 12 numbers stay
+ * readable at 320 x 640 without a horizontal scrollbar and the section flows
+ * above the list / empty state and the action controls without overlapping.
+ */
+.records-page__best {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(12px, 3vw, 18px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(11, 18, 32, 0.55);
+}
+
+.records-page__best-header {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.records-page__best-title {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: clamp(1.05rem, 3vw, 1.2rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.records-page__best-note {
+  margin: 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.records-page__best-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.records-page__best-game {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.records-page__best-game:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.records-page__best-game-title {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: 0.98rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.records-page__best-scores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.records-page__best-row {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(11, 18, 32, 0.5);
+}
+
+.records-page__best-tier {
+  min-width: 0;
+  color: var(--dim);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.records-page__best-value {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(0.95rem, 3vw, 1.08rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .records-page__empty {
   display: grid;
   justify-items: start;

@@ -17,6 +17,11 @@ import type {
   SaveImportResult,
 } from '../../src/app/save-import';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
+import { BEST_SCORE_GAME_IDS } from '../../src/share/best-scores';
+import {
+  DIFFICULTY_LABELS,
+  DIFFICULTY_TIERS,
+} from '../../src/share/difficulty';
 import type { ReportCard } from '../../src/share/report-card';
 import {
   ReportHistory,
@@ -174,6 +179,17 @@ function rows(element: HTMLElement): Element[] {
 function mount(page: RenderedRecordsPage): HTMLElement {
   document.body.append(page.element);
   return page.element;
+}
+
+function bestValue(
+  page: HTMLElement,
+  gameId: string,
+  difficulty: string,
+): string {
+  return (
+    page.querySelector(`[data-testid="records-best-${gameId}-${difficulty}"]`)
+      ?.textContent ?? ''
+  );
 }
 
 afterEach(() => {
@@ -1367,6 +1383,46 @@ describe('renderRecordsPage save import', () => {
     expect(valueSetter).toHaveBeenCalledWith('');
   });
 
+  it('refreshes the best-scores section after a confirmed import repaint', async () => {
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.best.easy`, '3');
+    const storage = new StorageService(store, PLAYGROUND.slice(0, -1));
+    const history = new ReportHistory(storage, () => NOW);
+    const page = mount(
+      renderRecordsPage({ document, history, storage, saveStorage: store }),
+    );
+    expect(bestValue(page, 'snake', 'easy')).toBe('3');
+    expect(bestValue(page, 'tetris', 'normal')).toBe('0');
+
+    const imported = saveText({
+      [`${PLAYGROUND}snake.best.easy`]: '15',
+      [`${PLAYGROUND}snake.best.normal`]: '8',
+      [`${PLAYGROUND}snake.highscore`]: '20',
+      [`${PLAYGROUND}2048.best`]: '44',
+      [`${PLAYGROUND}breakout.best.hard`]: '99',
+    });
+    selectFile(importInput(page), testFile(imported));
+    const layer = await waitForOverlay();
+    layer
+      .querySelector<HTMLButtonElement>('[data-testid="save-import-confirm"]')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(
+        page.querySelector('[data-testid="save-import-status"]')?.textContent,
+      ).toBe('已导入 5 个键');
+    });
+
+    expect(bestValue(page, 'snake', 'easy')).toBe('15');
+    // Normal takes the larger of the imported new key and legacy key.
+    expect(bestValue(page, 'snake', 'normal')).toBe('20');
+    expect(bestValue(page, 'snake', 'hard')).toBe('0');
+    // 2048 normal falls back to the imported legacy key.
+    expect(bestValue(page, '2048', 'normal')).toBe('44');
+    expect(bestValue(page, 'breakout', 'hard')).toBe('99');
+    expect(bestValue(page, 'tetris', 'normal')).toBe('0');
+    expect(page.querySelector('[data-testid="records-best"]')).not.toBeNull();
+  });
+
   it('keeps the success live region mounted and focuses the repainted import button', async () => {
     const page = mount(
       renderRecordsPage({
@@ -1951,6 +2007,233 @@ describe('renderRecordsPage save import', () => {
     });
 
     expect(calls).toEqual([]);
+  });
+});
+
+describe('renderRecordsPage local best scores', () => {
+  const GAME_TITLES: Readonly<Record<string, string>> = {
+    snake: '贪食蛇',
+    tetris: '俄罗斯方块',
+    '2048': '2048',
+    breakout: '打砖块',
+  };
+
+  it('always renders the local best-scores section with 12 test ids and Chinese labels', () => {
+    for (const history of [
+      new FakeHistory([]),
+      new FakeHistory([entry(NOW)]),
+    ]) {
+      const page = mount(
+        renderRecordsPage({
+          document,
+          history,
+          storage: new StorageService(new MemoryStore(), PLAYGROUND.slice(0, -1)),
+        }),
+      );
+
+      const section = page.querySelector('[data-testid="records-best"]');
+      expect(section).not.toBeNull();
+      expect(section?.textContent).toContain('本机最高分');
+      expect(
+        section?.querySelectorAll('.records-page__best-tier'),
+      ).toHaveLength(12);
+      for (const gameId of BEST_SCORE_GAME_IDS) {
+        expect(section?.textContent).toContain(GAME_TITLES[gameId]);
+        for (const difficulty of DIFFICULTY_TIERS) {
+          const cell = section?.querySelector(
+            `[data-testid="records-best-${gameId}-${difficulty}"]`,
+          );
+          expect(cell).not.toBeNull();
+          expect(cell?.textContent).toBe('0');
+          // Each tier cell sits beside its readable Chinese tier label.
+          expect(cell?.parentElement?.textContent).toContain(
+            DIFFICULTY_LABELS[difficulty],
+          );
+        }
+      }
+      expect(
+        section?.querySelectorAll('.records-page__best-value'),
+      ).toHaveLength(12);
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('reads tiered scores with normal legacy fallback, max and 0 fallback', () => {
+    const store = new MemoryStore();
+    const storage = new StorageService(store, PLAYGROUND.slice(0, -1));
+    // snake normal: legacy 12 beats new 7; hard: valid 9; easy: 5.
+    store.setItem(`${PLAYGROUND}snake.best.easy`, '5');
+    store.setItem(`${PLAYGROUND}snake.best.normal`, '7');
+    store.setItem(`${PLAYGROUND}snake.best.hard`, '9');
+    store.setItem(`${PLAYGROUND}snake.highscore`, '12');
+    // 2048 normal: new 80 beats legacy 77; easy: valid zero; hard: negative.
+    store.setItem(`${PLAYGROUND}2048.best`, '77');
+    store.setItem(`${PLAYGROUND}2048.best.easy`, '0');
+    store.setItem(`${PLAYGROUND}2048.best.normal`, '80');
+    store.setItem(`${PLAYGROUND}2048.best.hard`, '-1');
+    // tetris: missing, non-numeric and negative all paint as 0.
+    store.setItem(`${PLAYGROUND}tetris.best.normal`, 'abc');
+    store.setItem(`${PLAYGROUND}tetris.best.hard`, '-5');
+    // breakout: exponent notation, whitespace and negative are invalid.
+    store.setItem(`${PLAYGROUND}breakout.best.easy`, '-3');
+    store.setItem(`${PLAYGROUND}breakout.best.normal`, '1e3');
+    store.setItem(`${PLAYGROUND}breakout.best.hard`, '12 ');
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        storage,
+      }),
+    );
+
+    expect(bestValue(page, 'snake', 'easy')).toBe('5');
+    expect(bestValue(page, 'snake', 'normal')).toBe('12');
+    expect(bestValue(page, 'snake', 'hard')).toBe('9');
+    expect(bestValue(page, 'tetris', 'easy')).toBe('0');
+    expect(bestValue(page, 'tetris', 'normal')).toBe('0');
+    expect(bestValue(page, 'tetris', 'hard')).toBe('0');
+    expect(bestValue(page, '2048', 'easy')).toBe('0');
+    expect(bestValue(page, '2048', 'normal')).toBe('80');
+    expect(bestValue(page, '2048', 'hard')).toBe('0');
+    expect(bestValue(page, 'breakout', 'easy')).toBe('0');
+    expect(bestValue(page, 'breakout', 'normal')).toBe('0');
+    expect(bestValue(page, 'breakout', 'hard')).toBe('0');
+
+    // With no new normal key, the legacy key supplies the normal score.
+    document.body.innerHTML = '';
+    const legacyOnly = new MemoryStore();
+    legacyOnly.setItem(`${PLAYGROUND}snake.highscore`, '31');
+    legacyOnly.setItem(`${PLAYGROUND}2048.best`, '44');
+    const fallback = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([]),
+        storage: new StorageService(legacyOnly, PLAYGROUND.slice(0, -1)),
+      }),
+    );
+    expect(bestValue(fallback, 'snake', 'normal')).toBe('31');
+    expect(bestValue(fallback, '2048', 'normal')).toBe('44');
+    expect(bestValue(fallback, 'snake', 'easy')).toBe('0');
+    expect(bestValue(fallback, 'snake', 'hard')).toBe('0');
+  });
+
+  it('keeps the best-scores section and best-score keys across clearing history', () => {
+    const store = new SaveStore();
+    const storage = new StorageService(store, PLAYGROUND.slice(0, -1));
+    store.setItem(`${PLAYGROUND}snake.best.easy`, '11');
+    store.setItem(`${PLAYGROUND}snake.best.normal`, '7');
+    store.setItem(`${PLAYGROUND}snake.highscore`, '12');
+    store.setItem(`${PLAYGROUND}2048.best`, '21');
+    const history = new ReportHistory(storage, () => NOW);
+    history.append(card({ gameTitle: '要清掉的战绩' }), NOW);
+    store.writes.length = 0;
+
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history,
+        storage,
+        saveStorage: store,
+      }),
+    );
+    expect(rows(page)).toHaveLength(1);
+    expect(bestValue(page, 'snake', 'easy')).toBe('11');
+    expect(bestValue(page, 'snake', 'normal')).toBe('12');
+    expect(bestValue(page, '2048', 'normal')).toBe('21');
+    // Rendering only reads the injected storage, including the best scores.
+    expect(store.writes).toEqual([]);
+
+    page
+      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+      ?.click();
+
+    expect(rows(page)).toHaveLength(0);
+    expect(page.querySelector('[data-testid="records-empty"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="records-best"]')).not.toBeNull();
+    expect(bestValue(page, 'snake', 'easy')).toBe('11');
+    expect(bestValue(page, 'snake', 'normal')).toBe('12');
+    expect(bestValue(page, '2048', 'normal')).toBe('21');
+    expect(store.getItem(`${PLAYGROUND}report.history`)).toBeNull();
+    expect(store.getItem(`${PLAYGROUND}snake.best.easy`)).toBe('11');
+    expect(store.getItem(`${PLAYGROUND}snake.best.normal`)).toBe('7');
+    expect(store.getItem(`${PLAYGROUND}snake.highscore`)).toBe('12');
+    expect(store.getItem(`${PLAYGROUND}2048.best`)).toBe('21');
+    expect(store.writes).toEqual([
+      `remove:${PLAYGROUND}report.history`,
+    ]);
+    expect(
+      store.writes.filter((write) => /\.best(\.|$)|highscore/.test(write)),
+    ).toEqual([]);
+  });
+
+  it('renders best scores without writing keys, reading the clock or using the network', () => {
+    const calls: string[] = [];
+    const fetchSpy = vi.fn(() => {
+      calls.push('fetch');
+      return Promise.reject(new Error('network blocked'));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(XMLHttpRequest.prototype, 'open').mockImplementation(() => {
+      calls.push('xhr');
+    });
+    vi.stubGlobal(
+      'WebSocket',
+      class LockedWebSocket {
+        constructor() {
+          calls.push('websocket');
+        }
+      },
+    );
+    const dateNow = vi.spyOn(Date, 'now');
+
+    const store = new SaveStore();
+    store.setItem(`${PLAYGROUND}snake.best.easy`, '8');
+    store.writes.length = 0;
+    const page = mount(
+      renderRecordsPage({
+        document,
+        history: new FakeHistory([entry(NOW)]),
+        storage: new StorageService(store, PLAYGROUND.slice(0, -1)),
+        saveStorage: store,
+      }),
+    );
+
+    expect(bestValue(page, 'snake', 'easy')).toBe('8');
+    expect(store.writes).toEqual([]);
+    expect(dateNow).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('styles the best-scores section for 320 x 640 without shrinking CTA targets', () => {
+    const css = repositoryFile('src/app/records-page.css');
+    expect(css).toContain('.records-page__best');
+    expect(css).toContain('.records-page__best-list');
+    expect(css).toContain('.records-page__best-game');
+    expect(css).toContain('.records-page__best-scores');
+    expect(css).toContain('.records-page__best-row');
+    expect(css).toContain('.records-page__best-tier');
+    expect(css).toContain('.records-page__best-value');
+
+    const bestRule = /\.records-page__best \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(bestRule).toContain('min-width: 0');
+    const scoresRule =
+      /\.records-page__best-scores \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(scoresRule).toContain(
+      'grid-template-columns: repeat(3, minmax(0, 1fr))',
+    );
+    expect(scoresRule).toContain('min-width: 0');
+    const rowRule = /\.records-page__best-row \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(rowRule).toContain('min-width: 0');
+    const valueRule =
+      /\.records-page__best-value \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(valueRule).toContain('min-width: 0');
+    expect(valueRule).toContain('overflow-wrap: anywhere');
+    // Existing CTA touch targets stay at least 44px tall.
+    const actionButtonRule =
+      /\.records-page__actions \.button \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(actionButtonRule).toContain('min-height: 44px');
   });
 });
 
