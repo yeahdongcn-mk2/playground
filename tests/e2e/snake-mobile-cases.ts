@@ -6,6 +6,9 @@ import {
   openSnake,
   readState,
   readStatus,
+  readStoredBestScore,
+  readStoredLegacyBestScore,
+  seedSnakeBestScores,
   startGame,
 } from './snake-helpers';
 
@@ -148,6 +151,78 @@ export function defineSnakeMobileCases(): void {
       expect(
         await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
       ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('shows each tier best score, keeps it after reload and records a higher current-tier score', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await seedSnakeBestScores(page, { easy: 5, legacy: 7 });
+      await openSnake(page, { food: '11,10' });
+      await expectNoHorizontalOverflow(page);
+      const selector = page.getByTestId('difficulty-selector');
+      await selector.scrollIntoViewIfNeeded();
+
+      // The default normal tier shows its legacy fallback while easy has its
+      // own record and hard has none.
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('7');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'easy')).toBe('5');
+      expect(await readStoredBestScore(page, 'hard')).toBeNull();
+      expect(await readStoredLegacyBestScore(page)).toBe('7');
+
+      // Switching to hard, which has no record, immediately shows 0 without
+      // borrowing another tier's score or creating a key.
+      await difficultyButton(page, 'hard').tap();
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('best')).toHaveText('0');
+      await expect(page.getByTestId('score')).toHaveText('0');
+      await expect.poll(() => readStatus(page)).toBe('ready');
+      expect(await readStoredBestScore(page, 'hard')).toBeNull();
+      await expectNoHorizontalOverflow(page);
+
+      // Switching to easy shows its own 5 immediately.
+      await difficultyButton(page, 'easy').tap();
+      await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+      await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('best')).toHaveText('5');
+      await expect(page.getByTestId('score')).toHaveText('0');
+      expect(await readStoredBestScore(page, 'easy')).toBe('5');
+
+      // The deterministic fruit scores 10, strictly above easy's 5: the HUD
+      // updates immediately, only easy's key is rewritten and neither the other
+      // tiers nor the legacy snake.highscore key is touched.
+      const dpad = page.getByTestId('dpad');
+      await dpad.scrollIntoViewIfNeeded();
+      await dpad.locator('.snake-key--center').tap();
+      await expect.poll(() => readStatus(page)).toBe('running');
+      await expect(page.getByTestId('score')).toHaveText('10', { timeout: 4000 });
+      await expect(page.getByTestId('best')).toHaveText('10');
+      expect(await readStoredBestScore(page, 'easy')).toBe('10');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBeNull();
+      expect(await readStoredLegacyBestScore(page)).toBe('7');
+      await expectNoHorizontalOverflow(page);
+
+      // A reload keeps the selected tier and its updated record.
+      await page.reload();
+      await expect(page.locator('[data-testid="snake-board"] canvas')).toBeVisible();
+      await expect.poll(() => readStatus(page)).toBe('ready');
+      const reloaded = page.getByTestId('difficulty-selector');
+      await reloaded.scrollIntoViewIfNeeded();
+      await expect(reloaded.locator('[data-difficulty="easy"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('best')).toHaveText('10');
+      expect(await readStoredBestScore(page, 'easy')).toBe('10');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBeNull();
+      expect(await readStoredLegacyBestScore(page)).toBe('7');
       await expectNoHorizontalOverflow(page);
     });
   });

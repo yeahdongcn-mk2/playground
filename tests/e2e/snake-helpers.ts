@@ -11,10 +11,77 @@ export const BEST_SCORE_KEYS = {
 export const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
 export const SOUND_KEY = 'playground:v1:settings.sound';
 
+export type BestScoreTier = 'easy' | 'normal' | 'hard';
+
+const BEST_SCORE_SEED_MARKER = 'playground:e2e:snake-best-seeded';
+
+/** Namespaced localStorage key for one tier's snake best score. */
+export function bestScoreKey(tier: BestScoreTier): string {
+  return BEST_SCORE_KEYS[tier];
+}
+
+/** Read one tier's raw best-score value from localStorage. */
+export function readStoredBestScore(
+  page: Page,
+  tier: BestScoreTier,
+): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), bestScoreKey(tier));
+}
+
+/** Read the legacy single-key high score, which tier writes must not touch. */
+export function readStoredLegacyBestScore(page: Page): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY);
+}
+
+export interface SeedSnakeBestScoresOptions {
+  readonly easy?: number;
+  readonly normal?: number;
+  readonly hard?: number;
+  /** Legacy `snake.highscore`; normal-tier reads fall back to it, writes never touch it. */
+  readonly legacy?: number;
+}
+
+/**
+ * Seed tiered and legacy best scores once per browser context before the snake
+ * view mounts. `addInitScript` also runs on later reloads, so the sessionStorage
+ * marker stops a reload from restoring a seeded value over a score the test
+ * just recorded.
+ */
+export async function seedSnakeBestScores(
+  page: Page,
+  scores: SeedSnakeBestScoresOptions,
+): Promise<void> {
+  const pairs: Array<[string, string]> = [];
+  for (const tier of ['easy', 'normal', 'hard'] as const) {
+    const score = scores[tier];
+    if (score !== undefined) {
+      pairs.push([bestScoreKey(tier), String(score)]);
+    }
+  }
+  if (scores.legacy !== undefined) {
+    pairs.push([HIGH_SCORE_KEY, String(scores.legacy)]);
+  }
+  if (pairs.length === 0) {
+    return;
+  }
+  await page.addInitScript(
+    ({ marker, entries }) => {
+      if (sessionStorage.getItem(marker) !== null) {
+        return;
+      }
+      for (const [key, value] of entries) {
+        localStorage.setItem(key, value);
+      }
+      sessionStorage.setItem(marker, '1');
+    },
+    { marker: BEST_SCORE_SEED_MARKER, entries: pairs },
+  );
+}
+
 /** One difficulty button inside the snake selector. */
 export function difficultyButton(
   page: Page,
-  tier: 'easy' | 'normal' | 'hard',
+  tier: BestScoreTier,
 ): Locator {
   return page
     .getByTestId('difficulty-selector')
