@@ -397,7 +397,7 @@ const vector = directions.vector(); // 对角线已归一化
 
 **读写契约**：`parseDifficulty(value)` 只接受三个精确小写档位字符串并原样返回；缺失、空串、大小写不同、带空白、数字、对象等其它输入一律不抛异常并回退 `normal`。`readDifficulty(storage, gameId)` 只读取所选游戏的键，键缺失、存储不可用 / 抛错或存储值非法时都返回 `normal` 且不写入，也不改写原始存储值。`writeDifficulty(storage, gameId, difficulty)` 先用 `parseDifficulty` 归一化（非法运行值写成 `normal`）再只写所选游戏的键，不修改或删除任何其它键，返回实际写入的档位；存储抛错或不可用时静默不阻塞游戏。存储键本身在 `playground:v1:` 命名空间内，随存档导出 / 导入逐字节往返。
 
-**四款游戏参数表**：每款游戏的 `src/games/<id>/difficulty.ts` 都复用共享档位与 `parseDifficulty`，未知输入回退 `normal`，且 `normal` 与该游戏引擎默认配置逐项一致。
+**四款游戏参数表**：贪食蛇、俄罗斯方块与打砖块的 `src/games/<id>/difficulty.ts` 复用共享档位与 `parseDifficulty`，未知输入回退 `normal`，且 `normal` 与该游戏引擎默认配置逐项一致。2048 当前未复用共享解析，差异见下方 2048 参数说明与 #1300。
 
 贪食蛇（`src/games/snake/difficulty.ts`）导出 `SNAKE_DIFFICULTY_CONFIGS`、`SNAKE_DIFFICULTIES`、`DEFAULT_SNAKE_DIFFICULTY` 与 `snakeConfigForDifficulty`；只改节奏参数，20×20 棋盘、初始长度 3 与每果 10 分在三档不变，`normal` 直接引用 `DEFAULT_SNAKE_CONFIG`。
 
@@ -415,7 +415,7 @@ const vector = directions.vector(); // 对角线已归一化
 | `normal` | 10 | 20 | 10 | 800 | 70 | 80 |
 | `hard` | 10 | 20 | 10 | 550 | 80 | 60 |
 
-2048（`src/games/2048/difficulty.ts`）导出 `DIFFICULTY_CONFIGS` 与 `difficultyConfigFor`；只改生成 4 的概率与开局方块数，4×4 棋盘、计分与生成位置规则不变，`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）。
+2048（`src/games/2048/difficulty.ts`）导出 `DIFFICULTY_CONFIGS` 与 `difficultyConfigFor`；只改生成 4 的概率与开局方块数，4×4 棋盘、计分与生成位置规则不变，`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）。该模块目前未导入共享 `parseDifficulty`，`difficultyConfigFor` 直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表，查表未命中时返回 `undefined`（如传入 `'insane'`、`undefined`、`'EASY'`），不会回退 `normal`（见 #1300）。
 
 | 档位 | `fourChance` | `initialTiles` |
 | --- | --- | --- |
