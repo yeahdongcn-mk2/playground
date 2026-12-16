@@ -5,6 +5,7 @@ import type {
   ChallengeDifficulty,
   ChallengeStartConfig,
 } from '../../share/challenge-link';
+import { readBestScore, recordBestScore } from '../../share/best-scores';
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
@@ -91,6 +92,10 @@ const VIEW_HTML = `
         <div class="tetris-stat">
           <dt>得分</dt>
           <dd data-testid="score">0</dd>
+        </div>
+        <div class="tetris-stat">
+          <dt>最高分</dt>
+          <dd data-testid="best">0</dd>
         </div>
         <div class="tetris-stat">
           <dt>等级</dt>
@@ -276,6 +281,7 @@ export async function mountTetris(
   const pauseButton = query<HTMLButtonElement>(root, '[data-testid="pause-button"]');
   const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
   const scoreElement = query<HTMLElement>(root, '[data-testid="score"]');
+  const bestElement = query<HTMLElement>(root, '[data-testid="best"]');
   const levelElement = query<HTMLElement>(root, '[data-testid="level"]');
   const linesElement = query<HTMLElement>(root, '[data-testid="lines"]');
   const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
@@ -294,6 +300,11 @@ export async function mountTetris(
    * this round and (only in an ordinary round) remembers the new choice.
    */
   let currentDifficulty = initialDifficulty(services, start);
+  // Best score of the tier this round plays in, owned by the shared
+  // per-difficulty contract. It is read again after a tier switch, raised in
+  // `sync` whenever the round strictly beats it, and never touches another
+  // tier's key or any legacy Tetris key.
+  let bestScore = readBestScore(services.storage, 'tetris', currentDifficulty);
   // Seed of the round currently on screen: the mount seed until the player
   // restarts, then the fresh seed drawn for each restarted round. The engine
   // is built (and restarted) from this value and the settlement link reads it
@@ -447,7 +458,18 @@ export async function mountTetris(
     const state = engine.state;
 
     gameRoot.dataset.status = state.status;
+    if (state.score > bestScore) {
+      // A strictly higher score is persisted to the current tier's key right
+      // away, whether the round is still running or just settled, and the HUD
+      // shows the new record immediately.
+      if (
+        recordBestScore(services.storage, 'tetris', currentDifficulty, state.score)
+      ) {
+        bestScore = state.score;
+      }
+    }
     setText(scoreElement, String(state.score));
+    setText(bestElement, String(bestScore));
     setText(levelElement, String(state.level));
     setText(linesElement, String(state.lines));
     setText(
@@ -571,6 +593,7 @@ export async function mountTetris(
     }
     writeDifficulty(services.storage, 'tetris', next);
     currentDifficulty = next;
+    bestScore = readBestScore(services.storage, 'tetris', currentDifficulty);
     roundConfig = { difficulty: currentDifficulty };
     clearSettlementActions();
     // Return keyboard focus to the game so Space/Enter start shortcuts keep
