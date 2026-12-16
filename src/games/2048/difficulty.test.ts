@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { ChallengeDifficulty } from '../../share/challenge-link';
 import {
@@ -19,6 +22,10 @@ import {
 } from './engine';
 
 const TIERS: readonly ChallengeDifficulty[] = ['easy', 'normal', 'hard'];
+const SOURCE_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'difficulty.ts',
+);
 
 function tileValues(engine: Game2048Engine): number[] {
   return engine.board.flat().filter((value): value is number => value !== null);
@@ -51,7 +58,19 @@ describe('2048 difficulty shared contract reuse', () => {
   it('reuses the shared tier list and default tier', () => {
     expect(GAME_2048_DIFFICULTY_TIERS).toBe(DIFFICULTY_TIERS);
     expect(DEFAULT_GAME_2048_DIFFICULTY).toBe(DEFAULT_DIFFICULTY);
+    expect(DEFAULT_GAME_2048_DIFFICULTY).toBe('normal');
     expect(Object.keys(DIFFICULTY_CONFIGS)).toEqual([...DIFFICULTY_TIERS]);
+  });
+
+  it('imports and calls the shared parser instead of a local fallback', () => {
+    const source = readFileSync(SOURCE_PATH, 'utf8');
+    expect(source).toMatch(/from ['"]\.\.\/\.\.\/share\/difficulty['"]/);
+    for (const symbol of ['DEFAULT_DIFFICULTY', 'DIFFICULTY_TIERS', 'parseDifficulty']) {
+      expect(source).toMatch(new RegExp(`\\b${symbol}\\b`));
+    }
+    expect(source).toMatch(
+      /DIFFICULTY_CONFIGS\[\s*parseDifficulty\(\s*difficulty\s*\)\s*\]/,
+    );
   });
 
   it.each([
