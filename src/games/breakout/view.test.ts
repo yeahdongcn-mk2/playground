@@ -1691,7 +1691,271 @@ describe('breakout difficulty selector', () => {
   });
 });
 
+describe('breakout per-difficulty best score', () => {
+  const STORAGE_PREFIX = 'playground:v1:';
+  const DIFFICULTY_KEY = `${STORAGE_PREFIX}breakout.difficulty`;
+  const bestKey = (tier: 'easy' | 'normal' | 'hard'): string =>
+    `${STORAGE_PREFIX}breakout.best.${tier}`;
+  /**
+   * Two bricks: the ball at x=44 hits the col-0 brick first, which leaves the
+   * col-1 brick in play so the round keeps running with score 10.
+   */
+  const LIVE_HASH =
+    '#/games/breakout?debug=1&seed=99&bricks=0,0;0,1&ball=44,130,0,-600';
+  const CROSS_LEVEL_HASH =
+    '#/games/breakout?debug=1&seed=99&lives=9&bricks=0,0&ball=44,130,0,-600';
+
+  class TrackingStore extends MemoryStore {
+    readonly writes: Array<{ key: string; value: string }> = [];
+
+    override setItem(key: string, value: string): void {
+      this.writes.push({ key, value });
+      super.setItem(key, value);
+    }
+  }
+
+  function bestText(root: HTMLElement): string {
+    return root.querySelector<HTMLElement>('[data-testid="best"]')?.textContent ?? '';
+  }
+
+  function tierButton(
+    root: HTMLElement,
+    tier: 'easy' | 'normal' | 'hard',
+  ): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] [data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  async function remount(
+    hash: string,
+    store: MemoryStore,
+    start?: GameStart,
+  ): Promise<HTMLElement> {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    return mount(hash, store, start);
+  }
+
+  function advanceUntilScoreAtLeast(target: number): void {
+    const engine = requireEngine();
+    for (let step = 0; step < 2_000; step += 1) {
+      if (engine.state.score >= target) {
+        return;
+      }
+      const result = engine.update(1000 / 120);
+      sceneState.callbacks?.onStep(result);
+    }
+    throw new Error(`Breakout did not reach a score of ${target}`);
+  }
+
+  function bestWriteKeys(store: TrackingStore): string[] {
+    return store.writes
+      .map((write) => write.key)
+      .filter((key) => key.includes('.best'));
+  }
+
+  it('renders the 最高分 stat beside score, lives and level and starts every tier at zero', async () => {
+    const store = new TrackingStore();
+    // Breakout has no legacy single-score key: an old-style key must be ignored
+    // and left untouched.
+    const legacyKey = `${STORAGE_PREFIX}breakout.best`;
+    store.setItem(legacyKey, '999');
+    store.writes.length = 0;
+    const root = await mount('#/games/breakout?debug=1&seed=99', store);
+
+    const best = root.querySelector<HTMLElement>('[data-testid="best"]');
+    expect(best).not.toBeNull();
+    expect(best?.textContent).toBe('0');
+    expect(best?.textContent).toMatch(/^\d+$/);
+    expect(best?.closest('.breakout-stat')?.querySelector('dt')?.textContent).toBe(
+      '最高分',
+    );
+    const hud = best?.closest('.breakout-hud');
+    expect(hud).not.toBeNull();
+    for (const id of ['score', 'lives', 'level', 'best']) {
+      expect(hud?.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
+    }
+
+    for (const tier of ['easy', 'normal', 'hard'] as const) {
+      tierButton(root, tier).click();
+      expect(bestText(root)).toBe('0');
+      expect(store.getItem(bestKey(tier))).toBeNull();
+    }
+    expect(store.getItem(legacyKey)).toBe('999');
+    expect(bestWriteKeys(store)).toEqual([]);
+  });
+
+  it('reads each tier record independently and shows it immediately on an explicit switch', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('easy'), '120');
+    store.setItem(bestKey('normal'), '45');
+    store.setItem(bestKey('hard'), '90');
+    store.writes.length = 0;
+
+    let root = await mount('#/games/breakout?debug=1&seed=99', store);
+    // Ordinary entry reads the local preference tier (normal by default).
+    expect(bestText(root)).toBe('45');
+    expect(store.getItem(DIFFICULTY_KEY)).toBeNull();
+
+    tierButton(root, 'hard').click();
+    expect(bestText(root)).toBe('90');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    tierButton(root, 'easy').click();
+    expect(bestText(root)).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    // A refresh reads the remembered tier again without rewriting any record.
+    root = await remount('#/games/breakout?debug=1&seed=99', store);
+    expect(bestText(root)).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(store.getItem(bestKey('easy'))).toBe('120');
+    expect(store.getItem(bestKey('normal'))).toBe('45');
+    expect(store.getItem(bestKey('hard'))).toBe('90');
+    expect(bestWriteKeys(store)).toEqual([]);
+  });
+
+  it('records the current tier live while playing and keeps it across refresh and restart', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('easy'), '120');
+    store.setItem(bestKey('normal'), '5');
+    store.setItem(bestKey('hard'), '90');
+    store.writes.length = 0;
+
+    let root = await mount(LIVE_HASH, store);
+    expect(bestText(root)).toBe('5');
+    expect(requireEngine().currentStatus).toBe('running');
+
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().state.score).toBe(10);
+    expect(requireEngine().currentStatus).toBe('running');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(store.getItem(bestKey('easy'))).toBe('120');
+    expect(store.getItem(bestKey('hard'))).toBe('90');
+    expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
+
+    // A refresh keeps the record for the same tier.
+    root = await remount(LIVE_HASH, store);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+
+    // Matching the record is not strictly greater, so it is not rewritten.
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().state.score).toBe(10);
+    expect(bestText(root)).toBe('10');
+    expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
+
+    // A restart keeps the record and does not rewrite an equal score.
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    expect(requireEngine().state.score).toBe(0);
+    expect(bestText(root)).toBe('10');
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().state.score).toBe(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
+    expect(store.getItem(bestKey('easy'))).toBe('120');
+    expect(store.getItem(bestKey('hard'))).toBe('90');
+  });
+
+  it('keeps a cross-level accumulated score on the same tier record', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('easy'), '100');
+    store.setItem(bestKey('normal'), '5');
+    store.setItem(bestKey('hard'), '100');
+    store.writes.length = 0;
+
+    const root = await mount(CROSS_LEVEL_HASH, store);
+    advanceUntil('levelclear');
+    const firstScore = requireEngine().state.score;
+    expect(firstScore).toBe(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+
+    primaryButton(root).click();
+    expect(requireEngine().state.level).toBe(2);
+    expect(requireEngine().state.score).toBe(10);
+    advanceUntilScoreAtLeast(firstScore + 1);
+    const secondScore = requireEngine().state.score;
+    expect(secondScore).toBeGreaterThan(firstScore);
+    expect(requireEngine().state.level).toBe(2);
+    expect(bestText(root)).toBe(String(secondScore));
+    expect(store.getItem(bestKey('normal'))).toBe(String(secondScore));
+    expect(store.getItem(bestKey('easy'))).toBe('100');
+    expect(store.getItem(bestKey('hard'))).toBe('100');
+    expect(new Set(bestWriteKeys(store))).toEqual(new Set([bestKey('normal')]));
+  });
+
+  it('reads and writes the start tier for challenge and daily rounds without touching the preference', async () => {
+    const store = new TrackingStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(bestKey('easy'), '120');
+    store.setItem(bestKey('normal'), '45');
+    store.setItem(bestKey('hard'), '5');
+    store.writes.length = 0;
+
+    // Challenge start: hard round reads / writes the hard key.
+    let root = await mount(LIVE_HASH, store, {
+      seed: 7,
+      config: { difficulty: 'hard' },
+    });
+    expect(bestText(root)).toBe('5');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+    advanceUntilScoreAtLeast(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('hard'))).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('45');
+    expect(store.getItem(bestKey('easy'))).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+    expect(bestWriteKeys(store)).toEqual([bestKey('hard')]);
+
+    // Daily start: normal round while the local preference is hard.
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    store.setItem(bestKey('easy'), '120');
+    store.setItem(bestKey('normal'), '5');
+    store.setItem(bestKey('hard'), '100');
+    store.writes.length = 0;
+
+    root = await remount(LIVE_HASH, store, {
+      seed: 7,
+      config: { difficulty: 'normal' },
+      daily: '1970-01-04',
+    });
+    expect(bestText(root)).toBe('5');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    advanceUntilScoreAtLeast(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(store.getItem(bestKey('hard'))).toBe('100');
+    expect(store.getItem(bestKey('easy'))).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
+
+    // An explicit switch inside a start round still writes the preference and
+    // shows the newly selected tier's record.
+    tierButton(root, 'easy').click();
+    expect(bestText(root)).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(requireEngine().state.score).toBe(0);
+    expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
+  });
+});
+
 describe('breakout difficulty selector CSS contract', () => {
+  it('keeps the HUD stats shrinkable so four stats fit at 320px', () => {
+    expect(BREAKOUT_CSS).toMatch(/\.breakout-hud\s*\{[^}]*display:\s*flex/);
+    expect(BREAKOUT_CSS).toMatch(
+      /@media \(max-width: 560px\)[\s\S]*\.breakout-stat\s*\{[^}]*min-width:\s*0[^}]*flex:\s*1/,
+    );
+  });
+
   it('keeps three shrinkable buttons with 44px touch targets at 320px', () => {
     expect(BREAKOUT_CSS).toMatch(
       /\.breakout-difficulty\s*\{[^}]*min-width:\s*0/,
