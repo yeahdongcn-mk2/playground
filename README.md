@@ -282,6 +282,8 @@ npm run demo
 
 打开挑战链接后会按同一个 seed 与开局配置复现同一局，并把朋友的战报卡带到结算页比较。扫雷是唯一 lower-is-better 的游戏：`primaryNumber` 是完成用时秒数，越小越好；其余五款比分数，越大越好。
 
+四款难度游戏（贪食蛇、俄罗斯方块、2048 与打砖块）的挑战链接携带并固定该局难度（简单（`easy`）/ 普通（`normal`）/ 困难（`hard`）三档），打开后按链接档位开局与重开且不覆盖本地难度偏好；结算后发出的挑战链接携带实际进行档位，三档差异见 [docs/framework.md](docs/framework.md) 的「共享难度契约」小节。
+
 空 code、损坏 code、非挑战游戏与跨游戏 code 都不会阻止进入游戏，而是回退普通随机开局，并在页面上用 `challenge-notice` 说明原因（例如「挑战码已损坏」「链接属于另一款游戏」）。
 
 真人试玩入口与记录模板见 [docs/challenge-link-test.md](docs/challenge-link-test.md)（3 条真人记录由 #749 填写，模板本身不预填结论）；挑战结果的 Before / After 截图来源见 [docs/screenshots/README.md](docs/screenshots/README.md) 的「挑战结果 Before/After 来源」索引，证据文件在 [evidence/plan-751/](evidence/plan-751/README.md)。编解码、开局配置、路由三态与比较方向的实现契约见 [docs/framework.md](docs/framework.md) 的「挑战链接」小节。
@@ -324,6 +326,8 @@ npm run demo
 大厅「今日一局」入口与 `#/daily` 都进入同一个「每日一局」页面：入口直接显示当天轮到的游戏名与今天是否已打（`今日一局 · 未打` / `今日一局 · 已打`），点进去可以查看已打时的成绩与连续天数。
 
 当天游戏、seed 与固定开局配置均由本机 `YYYY-MM-DD` 日期键经 `dailyPlanFor(date)` 决定：六款游戏按 `DAILY_GAME_IDS` 顺序逐日轮换，同一天永远得到同一款游戏、同一个 seed 与同一份固定开局配置。页面与共享模块都不读时钟、不掷随机数，也不发起网络请求。
+
+四款难度游戏（贪食蛇、俄罗斯方块、2048 与打砖块）的每日一局固定以普通（`normal`）难度开局，不读取也不改写本地难度偏好（本机偏好保持原值）；详见 [docs/framework.md](docs/framework.md) 的「共享难度契约」小节。
 
 `#/daily` 的主 CTA 把当天日期以 `?daily=<YYYY-MM-DD>` 透传到 `#/games/<id>`，例如 `#/games/zhen-sha?daily=2026-12-08`。`?daily=` 只作当天身份，不改变 seed 与开局配置：它让结算知道这局属于哪一天，从而只写那一天的打卡；参数损坏或不属于当天轮换时回退普通随机开局，并在页面上提示原因。
 

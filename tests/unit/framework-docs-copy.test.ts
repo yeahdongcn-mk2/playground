@@ -6,6 +6,52 @@ import { games } from '../../src/games/registry';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
+const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
+
+const SERVICES_HEADING = '## 9. 共享服务';
+const DIFFICULTY_HEADING =
+  '### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）';
+const README_SHARED_DIFFICULTY_LINK =
+  '[docs/framework.md](docs/framework.md) 的「共享难度契约」小节';
+const FRAMEWORK_README_LINK = '[README.md](../README.md)';
+
+/** README user-facing sections that cross-link to the shared difficulty contract. */
+const README_DIFFICULTY_LINK_SECTIONS = [
+  '## 贪食蛇玩法',
+  '## 俄罗斯方块玩法',
+  '## 2048 玩法',
+  '## 打砖块玩法',
+  '## 挑战链接',
+  '## 每日一局',
+] as const;
+
+/** README sections the framework difficulty contract points back to. */
+const FRAMEWORK_README_LINK_LABELS = [
+  '「贪食蛇玩法」',
+  '「俄罗斯方块玩法」',
+  '「2048 玩法」',
+  '「打砖块玩法」',
+  '「挑战链接」',
+  '「每日一局」',
+  '「幽灵同场」',
+] as const;
+
+/** Stable contract facts inside the section 9 shared difficulty subsection. */
+const DIFFICULTY_CONTRACT_FACTS = [
+  'DIFFICULTY_TIERS',
+  "['easy', 'normal', 'hard']",
+  'DIFFICULTY_LABELS',
+  'DEFAULT_DIFFICULTY',
+  'DIFFICULTY_GAME_IDS',
+  'challenge 有效链接 > daily 每日一局（固定 normal）> 本地偏好',
+  '?challenge=',
+  '?daily=',
+  "{ difficulty: 'normal' }",
+  '每日开局忽略并保留本地偏好',
+  '只有玩家显式选择档位',
+  '挑战或每日局中显式切档仍会写入新偏好',
+  '结算后发出的挑战链接携带实际进行档位',
+] as const;
 
 /** Complete games shipped in the registry; blank only demonstrates the shell. */
 const shippedGames = games.filter((game) => game.meta.id !== 'blank');
@@ -82,6 +128,119 @@ function domSeamSection(source: string): string {
     throw new Error('docs/framework.md is missing section 10.1 (DOM 游戏)');
   }
   return source.slice(start, end);
+}
+
+/** Heading level of one Markdown heading line, or `null` when not a heading. */
+function headingLevel(line: string): number | null {
+  const match = /^(#{1,6})\s+\S/u.exec(line.trim());
+  return match?.[1] === undefined ? null : match[1].length;
+}
+
+/** Body of one heading-delimited section, excluding the heading itself. */
+function sectionBody(text: string, heading: string): string | null {
+  const lines = text.split(/\r?\n/u);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start === -1) {
+    return null;
+  }
+  const level = headingLevel(heading);
+  if (level === null) {
+    return null;
+  }
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const candidate = headingLevel(lines[index] ?? '');
+    if (candidate !== null && candidate <= level) {
+      end = index;
+      break;
+    }
+  }
+  return lines.slice(start + 1, end).join('\n').trim();
+}
+
+/** Replace one section body while keeping the heading and the rest of the doc. */
+function replaceSectionBody(
+  text: string,
+  heading: string,
+  replace: (body: string) => string,
+): string {
+  const body = sectionBody(text, heading);
+  if (body === null) {
+    throw new Error(`找不到小节：${heading}`);
+  }
+  const lines = text.split(/\r?\n/u);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  const level = headingLevel(heading);
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const candidate = headingLevel(lines[index] ?? '');
+    if (level !== null && candidate !== null && candidate <= level) {
+      end = index;
+      break;
+    }
+  }
+  return [...lines.slice(0, start + 1), replace(body), ...lines.slice(end)].join('\n');
+}
+
+/** Remove one section (heading and body) from a document. */
+function removeSection(text: string, heading: string): string {
+  const body = sectionBody(text, heading);
+  if (body === null) {
+    throw new Error(`找不到小节：${heading}`);
+  }
+  const index = text.indexOf(heading);
+  const bodyStart = index + heading.length;
+  return text.slice(0, index) + text.slice(bodyStart + body.length);
+}
+
+/**
+ * Collect every structural problem in the section 9 shared difficulty contract
+ * and its README cross-links.
+ *
+ * Shared by the mutation tests so the same checker must fail when the heading,
+ * a contract fact, or either direction of the README cross-link disappears.
+ */
+function collectDifficultyContractProblems(readme: string, framework: string): string[] {
+  const problems: string[] = [];
+  const services = sectionBody(framework, SERVICES_HEADING);
+  if (services === null) {
+    problems.push('docs/framework.md 缺少第 9 节「共享服务」');
+  } else if (!services.includes(DIFFICULTY_HEADING)) {
+    problems.push('docs/framework.md 第 9 节缺少「共享难度契约」小节');
+  }
+
+  const difficulty = sectionBody(framework, DIFFICULTY_HEADING);
+  if (difficulty === null) {
+    problems.push('docs/framework.md 缺少「共享难度契约」小节');
+  } else {
+    if (difficulty.length === 0) {
+      problems.push('docs/framework.md「共享难度契约」小节正文为空');
+    }
+    for (const fact of DIFFICULTY_CONTRACT_FACTS) {
+      if (!difficulty.includes(fact)) {
+        problems.push(`docs/framework.md「共享难度契约」小节缺少必需内容：${fact}`);
+      }
+    }
+    if (!difficulty.includes(FRAMEWORK_README_LINK)) {
+      problems.push('docs/framework.md「共享难度契约」小节缺少 README 交叉链接');
+    }
+    for (const label of FRAMEWORK_README_LINK_LABELS) {
+      if (!difficulty.includes(label)) {
+        problems.push(`docs/framework.md「共享难度契约」小节缺少 README 小节引用：${label}`);
+      }
+    }
+  }
+
+  for (const heading of README_DIFFICULTY_LINK_SECTIONS) {
+    const body = sectionBody(readme, heading);
+    if (body === null) {
+      problems.push(`README.md 缺少「${heading}」小节`);
+    } else if (!body.includes(README_SHARED_DIFFICULTY_LINK)) {
+      problems.push(`README.md「${heading}」小节缺少共享难度契约交叉链接`);
+    }
+  }
+
+  return problems;
 }
 
 describe('framework docs game copy', () => {
@@ -173,5 +332,99 @@ describe('framework docs game copy', () => {
     );
     expect(unitLine, 'section 12 should keep the test:unit summary').toBeDefined();
     expect(unitLine).toContain('六个游戏');
+  });
+});
+
+describe('framework section 9 shared difficulty contract docs', () => {
+  it('keeps the shared difficulty contract inside section 9 and cross-linked with README', () => {
+    expect(collectDifficultyContractProblems(README, FRAMEWORK)).toEqual([]);
+  });
+
+  it('fails when the shared difficulty contract heading is removed, renamed or moved out of section 9', () => {
+    expect(FRAMEWORK).toContain(DIFFICULTY_HEADING);
+    const renamed = FRAMEWORK.replace(DIFFICULTY_HEADING, '### 已改名小节');
+    expect(renamed).not.toBe(FRAMEWORK);
+    expect(collectDifficultyContractProblems(README, renamed)).toEqual(
+      expect.arrayContaining([expect.stringContaining('缺少「共享难度契约」小节')]),
+    );
+
+    const removed = removeSection(FRAMEWORK, DIFFICULTY_HEADING);
+    expect(removed).not.toBe(FRAMEWORK);
+    expect(collectDifficultyContractProblems(README, removed)).toEqual(
+      expect.arrayContaining([expect.stringContaining('第 9 节缺少「共享难度契约」小节')]),
+    );
+
+    const body = sectionBody(FRAMEWORK, DIFFICULTY_HEADING) ?? '';
+    const moved = `${removeSection(FRAMEWORK, DIFFICULTY_HEADING).trimEnd()}\n\n${DIFFICULTY_HEADING}\n\n${body}\n`;
+    expect(collectDifficultyContractProblems(README, moved)).toEqual(
+      expect.arrayContaining([expect.stringContaining('第 9 节缺少「共享难度契约」小节')]),
+    );
+  });
+
+  it('fails when any shared difficulty contract fact is deleted or weakened', () => {
+    for (const fact of DIFFICULTY_CONTRACT_FACTS) {
+      const mutated = replaceSectionBody(FRAMEWORK, DIFFICULTY_HEADING, (body) =>
+        body.split(fact).join(''),
+      );
+      expect(
+        collectDifficultyContractProblems(README, mutated),
+        `删除共享难度契约必需内容「${fact}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('「共享难度契约」小节缺少必需内容'),
+        ]),
+      );
+    }
+  });
+
+  it('fails when the framework difficulty contract drops its README cross-links', () => {
+    const withoutLink = replaceSectionBody(FRAMEWORK, DIFFICULTY_HEADING, (body) =>
+      body.split(FRAMEWORK_README_LINK).join('missing-link'),
+    );
+    expect(collectDifficultyContractProblems(README, withoutLink)).toEqual(
+      expect.arrayContaining([expect.stringContaining('缺少 README 交叉链接')]),
+    );
+
+    for (const label of FRAMEWORK_README_LINK_LABELS) {
+      const mutated = replaceSectionBody(FRAMEWORK, DIFFICULTY_HEADING, (body) =>
+        body.split(label).join(''),
+      );
+      expect(
+        collectDifficultyContractProblems(README, mutated),
+        `删除 README 小节引用「${label}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('缺少 README 小节引用'),
+        ]),
+      );
+    }
+  });
+
+  it('fails when any README section drops or weakens the shared difficulty contract link', () => {
+    for (const heading of README_DIFFICULTY_LINK_SECTIONS) {
+      const removed = replaceSectionBody(README, heading, (body) =>
+        body.split(README_SHARED_DIFFICULTY_LINK).join('docs/framework.md'),
+      );
+      expect(
+        collectDifficultyContractProblems(removed, FRAMEWORK),
+        `删除 README「${heading}」的共享难度契约链接后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`README.md「${heading}」小节缺少共享难度契约交叉链接`),
+        ]),
+      );
+
+      const weakened = replaceSectionBody(README, heading, (body) =>
+        body.split('「共享难度契约」小节').join('「共享难度」小节'),
+      );
+      expect(
+        collectDifficultyContractProblems(weakened, FRAMEWORK),
+        `弱化 README「${heading}」的共享难度契约链接后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`README.md「${heading}」小节缺少共享难度契约交叉链接`),
+        ]),
+      );
+    }
   });
 });
