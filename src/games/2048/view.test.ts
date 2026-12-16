@@ -1683,6 +1683,34 @@ describe('2048 per-difficulty best scores', () => {
     }
   });
 
+  it('re-reads the current tier record from storage when restarting', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.easy, '99');
+    store.setItem(BEST_TIER_KEYS.normal, '3');
+    store.setItem(BEST_TIER_KEYS.hard, '88');
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+    expect(textOf(root, 'best')).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+
+    // Another tab can update the current tier between settlement and restart.
+    // The in-memory record is stale after that external write, so restarting
+    // must read the current tier's stored value rather than keep the old one.
+    store.setItem(BEST_TIER_KEYS.normal, '27');
+    store.sets.length = 0;
+    restartButton(root).click();
+
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'best')).toBe('27');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('27');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('99');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('88');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([]);
+  });
+
   it('reads and records the challenge start tier without overwriting the local preference or other tiers', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'easy');
