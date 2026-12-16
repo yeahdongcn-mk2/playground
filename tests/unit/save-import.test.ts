@@ -7,7 +7,15 @@ import {
   type SaveImportOptions,
 } from '../../src/app/save-import';
 import { StorageService } from '../../src/core/storage';
+import {
+  BEST_SCORE_GAME_IDS,
+  readBestScore,
+  readBestScores,
+  type BestScoreDifficulty,
+  type BestScoreGameId,
+} from '../../src/share/best-scores';
 import { createDailyRecords } from '../../src/share/daily-record';
+import { DIFFICULTY_TIERS } from '../../src/share/difficulty';
 import type { ReportCard } from '../../src/share/report-card';
 import { createReportHistory } from '../../src/share/report-history';
 import {
@@ -17,6 +25,7 @@ import {
   SAVE_FILE_MAX_BYTES,
   SAVE_FILE_MAX_KEYS,
   SAVE_FILE_VERSION,
+  exportSaveFile,
   type SaveFileErrorCode,
   type SaveFileStorage,
 } from '../../src/share/save-file';
@@ -97,6 +106,41 @@ const KEY_VALUES: Readonly<Record<string, string>> = {
   }),
   [`${PREFIX}snake.highscore`]: '42',
 };
+
+const BEST_SCORE_VALUES: Readonly<
+  Record<BestScoreGameId, Readonly<Record<BestScoreDifficulty, number>>>
+> = {
+  snake: { easy: 121, normal: 232, hard: 343 },
+  tetris: { easy: 454, normal: 565, hard: 676 },
+  '2048': { easy: 787, normal: 898, hard: 909 },
+  breakout: { easy: 1111, normal: 2222, hard: 3333 },
+};
+
+function bestScoreKey(
+  gameId: BestScoreGameId,
+  tier: BestScoreDifficulty,
+): string {
+  return `${PREFIX}${gameId}.best.${tier}`;
+}
+
+function bestScoreEntries(): Array<readonly [string, string]> {
+  const entries: Array<readonly [string, string]> = [];
+  for (const gameId of BEST_SCORE_GAME_IDS) {
+    for (const tier of DIFFICULTY_TIERS) {
+      entries.push([
+        bestScoreKey(gameId, tier),
+        String(BEST_SCORE_VALUES[gameId][tier]),
+      ]);
+    }
+  }
+  return entries;
+}
+
+function sortedBestScoreEntries(): Array<readonly [string, string]> {
+  return [...bestScoreEntries()].sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+}
 
 interface SavePayload {
   readonly keys: Readonly<Record<string, string>>;
@@ -661,6 +705,175 @@ describe('importSaveFile storage contract', () => {
     expect(createReportHistory(service).list()).toEqual([REPORT_ENTRY]);
     expect(createDailyRecords(service).list()).toEqual([DAILY_ENTRY]);
     expect(service.getNumber('snake.highscore', 0)).toBe(42);
+  });
+
+  it('round-trips exported best-score keys for four games and three tiers byte-for-byte', async () => {
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch')
+        : null;
+    const xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
+    const webSocketSendSpy = vi.spyOn(WebSocket.prototype, 'send');
+
+    const source = new MemoryStorage();
+    for (const [key, value] of bestScoreEntries()) {
+      source.setItem(key, value);
+    }
+    const exported = exportSaveFile(source, { exportedAt: EXPORTED_AT });
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) {
+      throw new Error(exported.reason);
+    }
+
+    const target = new MemoryStorage();
+    target.setItem(`${PREFIX}old.best`, 'old');
+    target.setItem('other:key', 'keep');
+    target.mutations.length = 0;
+
+    const pending = importSaveFile(
+      fileFor(exported.text),
+      importOptions(target),
+    );
+    await openDialog();
+    control('confirm').click();
+    const result = await pending;
+
+    expect(result).toMatchObject({ ok: true, keyCount: 12, removed: 1 });
+    expect(target.getItem(`${PREFIX}old.best`)).toBeNull();
+    expect(target.getItem('other:key')).toBe('keep');
+    expect(
+      [...target.snapshot().entries()].filter(([key]) =>
+        key.startsWith(PREFIX),
+      ),
+    ).toEqual(sortedBestScoreEntries());
+
+    const service = new StorageService(target);
+    for (const gameId of BEST_SCORE_GAME_IDS) {
+      expect(readBestScores(service, gameId)).toEqual(
+        BEST_SCORE_VALUES[gameId],
+      );
+      for (const tier of DIFFICULTY_TIERS) {
+        const key = bestScoreKey(gameId, tier);
+        const expectedValue = String(BEST_SCORE_VALUES[gameId][tier]);
+        expect(target.getItem(key)).toBe(expectedValue);
+        expect(readBestScore(service, gameId, tier)).toBe(
+          BEST_SCORE_VALUES[gameId][tier],
+        );
+      }
+    }
+    for (const [key] of sortedBestScoreEntries()) {
+      expect(target.mutations).toContain(`set:${key}`);
+    }
+    if (fetchSpy !== null) {
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }
+    expect(xhrOpenSpy).not.toHaveBeenCalled();
+    expect(xhrSendSpy).not.toHaveBeenCalled();
+    expect(webSocketSendSpy).not.toHaveBeenCalled();
+  });
+
+  it('restores legacy snake and 2048 best scores to the normal tier only', async () => {
+    const storage = new MemoryStorage();
+    const keys = {
+      [`${PREFIX}snake.highscore`]: '42',
+      [`${PREFIX}2048.best`]: '2048',
+    };
+
+    const pending = importSaveFile(
+      fileFor(saveText({ keys })),
+      importOptions(storage),
+    );
+    await openDialog();
+    control('confirm').click();
+    const result = await pending;
+
+    expect(result).toMatchObject({ ok: true, keyCount: 2, removed: 0 });
+    expect([...storage.snapshot().entries()].sort()).toEqual(
+      Object.entries(keys).sort(),
+    );
+
+    const service = new StorageService(storage);
+    expect(readBestScores(service, 'snake')).toEqual({
+      easy: 0,
+      normal: 42,
+      hard: 0,
+    });
+    expect(readBestScores(service, '2048')).toEqual({
+      easy: 0,
+      normal: 2048,
+      hard: 0,
+    });
+    expect(readBestScores(service, 'tetris')).toEqual({
+      easy: 0,
+      normal: 0,
+      hard: 0,
+    });
+    expect(readBestScores(service, 'breakout')).toEqual({
+      easy: 0,
+      normal: 0,
+      hard: 0,
+    });
+    for (const [gameId, expected] of [
+      ['snake', 42],
+      ['2048', 2048],
+    ] as const) {
+      expect(readBestScore(service, gameId, 'normal')).toBe(expected);
+      expect(readBestScore(service, gameId, 'easy')).toBe(0);
+      expect(readBestScore(service, gameId, 'hard')).toBe(0);
+    }
+  });
+
+  it('preserves invalid and negative best-score bytes while readers fall back to 0', async () => {
+    const invalidValues = [
+      '-1',
+      '-99',
+      '',
+      'abc',
+      '1.5',
+      ' 7 ',
+      '9007199254740992',
+    ];
+    const keys: Record<string, string> = {};
+    let index = 0;
+    for (const gameId of BEST_SCORE_GAME_IDS) {
+      for (const tier of DIFFICULTY_TIERS) {
+        keys[bestScoreKey(gameId, tier)] =
+          invalidValues[index % invalidValues.length] ?? '';
+        index += 1;
+      }
+    }
+    keys[`${PREFIX}snake.highscore`] = '-5';
+    keys[`${PREFIX}2048.best`] = 'not-a-number';
+
+    const storage = new MemoryStorage();
+    const pending = importSaveFile(
+      fileFor(saveText({ keys })),
+      importOptions(storage),
+    );
+    await openDialog();
+    control('confirm').click();
+    const result = await pending;
+
+    expect(result).toMatchObject({
+      ok: true,
+      keyCount: Object.keys(keys).length,
+      removed: 0,
+    });
+    for (const [key, value] of Object.entries(keys)) {
+      expect(storage.getItem(key)).toBe(value);
+    }
+    const service = new StorageService(storage);
+    for (const gameId of BEST_SCORE_GAME_IDS) {
+      expect(readBestScores(service, gameId)).toEqual({
+        easy: 0,
+        normal: 0,
+        hard: 0,
+      });
+      for (const tier of DIFFICULTY_TIERS) {
+        expect(readBestScore(service, gameId, tier)).toBe(0);
+      }
+    }
   });
 
   it('keeps the previous data and reports storage-unavailable when a write fails', async () => {
