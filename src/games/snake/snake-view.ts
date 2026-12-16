@@ -270,6 +270,14 @@ export async function mountSnake(
 
   let best = readBestScore(services.storage, 'snake', currentDifficulty);
   let runStartBest = best;
+  /**
+   * Whether this run's current score set a new record by strictly exceeding
+   * every record in memory or storage when it was reached. A score that merely
+   * ties a record another tab raised mid-run is not a new record; the flag is
+   * cleared at each run start, on a tier switch, and whenever a sync finds the
+   * stored record at or above the current score.
+   */
+  let runRaisedBest = false;
   let lastStatus = engine.currentStatus;
 
   const controller = new AbortController();
@@ -376,6 +384,7 @@ export async function mountSnake(
     currentDifficulty = next;
     writeDifficulty(services.storage, 'snake', next);
     best = readBestScore(services.storage, 'snake', next);
+    runRaisedBest = false;
     clearSettlementActions();
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
@@ -393,13 +402,43 @@ export async function mountSnake(
       // Persistence is attempted once per new in-memory maximum, not on every
       // sync; the stored value stays authoritative across restarts. Another
       // tab may have raised the stored record meanwhile, so never let the
-      // in-memory best fall below what storage still holds.
-      recordBestScore(services.storage, 'snake', currentDifficulty, state.score);
-      best = Math.max(
-        best,
-        readBestScore(services.storage, 'snake', currentDifficulty),
-        state.score,
+      // in-memory best fall below what storage still holds. Read the stored
+      // record before writing so a score that only ties an externally raised
+      // record is neither written nor reported as a new record.
+      const storedBest = readBestScore(
+        services.storage,
+        'snake',
+        currentDifficulty,
       );
+      const standingBest = Math.max(best, storedBest);
+      if (state.score > standingBest) {
+        const recorded = recordBestScore(
+          services.storage,
+          'snake',
+          currentDifficulty,
+          state.score,
+        );
+        // Another tab may still have raised the record between the read above
+        // and recordBestScore's own read, so verify the outcome before
+        // claiming a new record. A rejected write still counts when storage
+        // itself is unavailable: the HUD and new-record copy follow the
+        // in-memory best even then.
+        const persistedBest = readBestScore(
+          services.storage,
+          'snake',
+          currentDifficulty,
+        );
+        if (recorded || persistedBest < state.score) {
+          best = state.score;
+          runRaisedBest = true;
+        } else {
+          best = persistedBest;
+          runRaisedBest = false;
+        }
+      } else {
+        best = standingBest;
+        runRaisedBest = false;
+      }
     }
 
     gameRoot.dataset.status = state.status;
@@ -429,7 +468,7 @@ export async function mountSnake(
       const isNewRecord =
         state.score > runStartBest &&
         state.score > 0 &&
-        state.score >= best;
+        runRaisedBest;
       switch (state.status) {
         case 'ready':
           setText(overlayKicker, 'READY');
@@ -517,6 +556,7 @@ export async function mountSnake(
     scene?.resetRunState();
     engine.start();
     runStartBest = best;
+    runRaisedBest = false;
     if (turn) {
       engine.turn(turn);
     }
