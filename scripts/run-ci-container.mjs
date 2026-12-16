@@ -47,7 +47,13 @@
  * The container is ephemeral, so both the pip bootstrap and the pre-commit
  * hook environments are downloaded on every run instead of reusing the remote
  * `actions/cache`: this entry needs network access to bootstrap.pypa.io, PyPI
- * and the hook repository.
+ * and the hook repository. The get-pip.py bootstrap download is bounded: curl
+ * keeps its retries and adds `--connect-timeout` / `--max-time`, so an
+ * unreachable or hung bootstrap.pypa.io fails the step in finite time instead
+ * of waiting forever. A failure anywhere in the bootstrap / install chain
+ * prints a stderr line that names the pre-commit bootstrap/install stage and
+ * re-exits with the failing command's non-zero status, so the host receives a
+ * non-zero exit code and can tell which stage failed.
  *
  * `test:unit` writes the Vitest JSON report under the gitignored
  * `test-results/`, and the `verify:doc-counts` step reuses that report with
@@ -166,21 +172,47 @@ const PRE_COMMIT_USER_PREFIX = `${CONTAINER_FIXED_ENV.HOME}/.local`;
 const PRE_COMMIT_BIN = `${PRE_COMMIT_USER_PREFIX}/bin/pre-commit`;
 const PRE_COMMIT_GET_PIP = `${CONTAINER_FIXED_ENV.HOME}/get-pip.py`;
 
+/** curl connect / total timeouts for the bounded get-pip.py download. */
+const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
+const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
+
+/**
+ * Stderr message that identifies the failing stage. It is printed by the
+ * bootstrap/install command wrapper below so a timeout or install failure is
+ * not mistaken for a later CI step.
+ */
+const PRE_COMMIT_INSTALL_FAILURE_MESSAGE =
+  'run-ci-container: pre-commit bootstrap/install failed: could not download ' +
+  'get-pip.py or install pre-commit (see the command error above); exiting ' +
+  'with the failing status';
+
 /**
  * Bootstrap pip for the image interpreter without touching the root-owned
  * system Python, then install the pinned pre-commit into the caller's user
  * site. The remote job uses the same interpreter and `--break-system-packages`
  * because it runs as root; as the caller we add `--user` so the install lands
  * in the writable HOME. `--version` proves the binary runs with that site.
+ *
+ * The get-pip.py download has bounded connect and total timeouts; the retries
+ * remain, so an unreachable endpoint cannot hang the install step forever.
+ * The chain is wrapped so any failure prints a stage-specific stderr message
+ * and exits with the failing command's non-zero status.
  */
-const PRE_COMMIT_INSTALL_COMMAND = [
-  'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
-    `https://bootstrap.pypa.io/get-pip.py --output ${PRE_COMMIT_GET_PIP}`,
-  `/usr/bin/python3 ${PRE_COMMIT_GET_PIP} --user --break-system-packages`,
-  '/usr/bin/python3 -m pip install --user --break-system-packages ' +
-    `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
-  `${PRE_COMMIT_BIN} --version`,
-].join(' && ');
+const PRE_COMMIT_INSTALL_COMMAND =
+  '{ ' +
+  [
+    'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
+      `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
+      `--max-time ${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS} ` +
+      `https://bootstrap.pypa.io/get-pip.py --output ${PRE_COMMIT_GET_PIP}`,
+    `/usr/bin/python3 ${PRE_COMMIT_GET_PIP} --user --break-system-packages`,
+    '/usr/bin/python3 -m pip install --user --break-system-packages ' +
+      `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
+    `${PRE_COMMIT_BIN} --version`,
+  ].join(' && ') +
+  '; } || { status=$?; ' +
+  `printf "%s\\n" "${PRE_COMMIT_INSTALL_FAILURE_MESSAGE}" >&2; ` +
+  'exit "$status"; }';
 
 /** The same all-files run the remote "Run pre-commit checks" step uses. */
 const PRE_COMMIT_RUN_COMMAND = `${PRE_COMMIT_BIN} run --all-files --show-diff-on-failure`;
