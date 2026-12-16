@@ -50,9 +50,11 @@
 
 /*
  * The bulk of the body is the only part a success import repaints. Keeping it
- * as `display: contents` leaves the list / empty state and the action area as
- * direct grid items of `.records-page__body`, while the import live regions
- * beside it stay mounted across the repaint.
+ * as `display: contents` leaves the action area, the best-scores board and the
+ * list / empty state as direct grid items of `.records-page__body`, while the
+ * import live regions beside it stay mounted across the repaint. The action
+ * area comes first so the export / import CTAs stay inside the initial 320 x
+ * 640 viewport above the always-rendered best-scores board.
  */
 .records-page__content {
   display: contents;
@@ -188,11 +190,15 @@ a.records-page__entry:hover {
 }
 
 /*
- * The「本机最高分」section is always present, in the empty and the list states.
- * Every grid child keeps `min-width: 0`, the three tier cells share one
+ * The「本机最高分」section is always present, in the empty and the list states,
+ * painted after the action controls and before the list / empty state. Every
+ * grid child keeps `min-width: 0`, the three tier cells share one
  * `minmax(0, 1fr)` track each and values wrap anywhere, so all 12 numbers stay
- * readable at 320 x 640 without a horizontal scrollbar and the section flows
- * above the list / empty state and the action controls without overlapping.
+ * readable at 320 x 640 without a horizontal scrollbar and the grid flow keeps
+ * the section clear of the list, empty state and action controls. The narrow
+ * block below switches the four games to four compact columns so the board
+ * stays short below the CTA area at 320 x 640; long values wrap inside their
+ * cell instead of causing horizontal scroll.
  */
 .records-page__best {
   display: grid;
@@ -325,9 +331,6 @@ a.records-page__entry:hover {
   min-width: 0;
 }
 
-.records-page__empty .records-page__actions {
-  width: 100%;
-}
 
 .records-page__actions .button {
   min-width: 0;
@@ -446,6 +449,75 @@ a.records-page__entry:hover {
 
   .records-page__time {
     font-size: 0.76rem;
+  }
+
+  /* Shorten the board below the CTAs at 320 x 640 without horizontal scroll. */
+  .records-page__best {
+    gap: 4px;
+    padding: 6px;
+    border-radius: 10px;
+  }
+
+  .records-page__best-header {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .records-page__best-title {
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+
+  .records-page__best-note {
+    display: none;
+  }
+
+  .records-page__best-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .records-page__best-game,
+  .records-page__best-game:first-child {
+    gap: 2px;
+    padding: 4px 3px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .records-page__best-game-title {
+    font-size: 0.7rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .records-page__best-scores {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .records-page__best-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 1px 2px;
+    border: 0;
+    border-radius: 4px;
+    background: rgba(11, 18, 32, 0.45);
+  }
+
+  .records-page__best-tier {
+    font-size: 0.62rem;
+    line-height: 1.25;
+  }
+
+  .records-page__best-value {
+    font-size: 0.78rem;
+    line-height: 1.25;
   }
 }
 

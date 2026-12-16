@@ -44,7 +44,9 @@
  * value carries the stable `records-best-<gameId>-<difficulty>` test id and
  * readable Chinese game/tier labels. Rendering and clearing never write a
  * best-score key, and a confirmed import repaint re-reads the section so it
- * shows the imported scores immediately.
+ * shows the imported scores immediately. The action area is painted before the
+ * best-scores board and the list / empty state so the export / import CTAs stay
+ * inside the initial 320 x 640 viewport.
  *
  * The page is deliberately lazy: `src/app/app.ts` imports it only for the
  * `#/records` route, so the history list and its CSS stay out of the eagerly
@@ -147,7 +149,13 @@ export interface RecordsPageOptions {
   readonly document?: Document;
   /** History to read and clear. Defaults to a browser-backed one. */
   readonly history?: RecordsHistory;
-  /** Storage seam used only when `history` is omitted. */
+  /**
+   * Namespaced storage seam.
+   *
+   * Read-only for the always-rendered「本机最高分」section on every paint, even
+   * when `history` is injected, and the backing store of the default history
+   * when `history` is omitted.
+   */
   readonly storage?: StorageService;
   /** Clock seam used only when the default history is constructed. */
   readonly now?: ReportHistoryClock;
@@ -530,37 +538,44 @@ function bestScoresMarkup(storage: StorageService): string {
   </section>`;
 }
 
-function emptyMarkup(probe: SaveStorageProbe): string {
-  return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
-    <p class="records-page__empty-title">还没有战绩</p>
-    <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
-    <div class="records-page__actions">
-      ${exportButtonMarkup(probe)}
-      ${importControlsMarkup(probe)}
-      ${achievementsEntryMarkup()}
-      <a class="button button--primary" href="#/" data-testid="records-home">返回大厅</a>
-      ${exportFeedbackMarkup(probe)}
-      ${importReasonMarkup(probe)}
-    </div>
-  </div>`;
-}
-
-function listMarkup(
-  entries: readonly ReportHistoryEntry[],
+/**
+ * The action area shared by the empty and the list states.
+ *
+ * It is painted above the best-scores board and the list / empty state, so the
+ * export and import CTAs keep their place in the initial 320 x 640 viewport
+ * even though the always-rendered best-scores board now sits on the same page.
+ * The clear action exists only when there is history to clear.
+ */
+function actionsMarkup(
+  hasEntries: boolean,
   probe: SaveStorageProbe,
 ): string {
-  return `<ul class="records-page__list" data-testid="records-list">
-    ${entries.map(entryMarkup).join('')}
-  </ul>
-  <div class="records-page__actions">
+  const clear = hasEntries
+    ? '<button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>'
+    : '';
+  const homeClass = hasEntries ? 'button button--ghost' : 'button button--primary';
+  return `<div class="records-page__actions">
     ${exportButtonMarkup(probe)}
     ${importControlsMarkup(probe)}
-    <button class="button button--ghost" type="button" data-testid="records-clear">清空战绩</button>
+    ${clear}
     ${achievementsEntryMarkup()}
-    <a class="button button--ghost" href="#/" data-testid="records-home">返回大厅</a>
+    <a class="${homeClass}" href="#/" data-testid="records-home">返回大厅</a>
     ${exportFeedbackMarkup(probe)}
     ${importReasonMarkup(probe)}
   </div>`;
+}
+
+function emptyMarkup(): string {
+  return `<div class="records-page__empty" data-testid="records-empty" tabindex="-1">
+    <p class="records-page__empty-title">还没有战绩</p>
+    <p class="records-page__empty-text">玩完一局后，战报会自动保存在本机，方便随时回看。</p>
+  </div>`;
+}
+
+function listMarkup(entries: readonly ReportHistoryEntry[]): string {
+  return `<ul class="records-page__list" data-testid="records-list">
+    ${entries.map(entryMarkup).join('')}
+  </ul>`;
 }
 
 /** Everything one painted body needs to bind its actions. */
@@ -869,28 +884,29 @@ function paintBody(
   }
   const entries = sortedEntries(context.history);
   const probe = probeSaveStorage(context.saveStorage);
-  // The best-scores section is part of every paint, so clearing leaves it in
-  // place and a confirmed import repaint refreshes it from the same storage.
+  // The action area comes first so the export / import CTAs stay in the first
+  // 320 x 640 screen, then the always-rendered best-scores section, then the
+  // list or empty state. Clearing keeps the action area and best-scores section
+  // in place and repaints the list as the empty state; a confirmed import
+  // repaint refreshes best scores from the same storage.
+  const actions = actionsMarkup(entries.length > 0, probe);
   const best = bestScoresMarkup(context.storage);
-  if (entries.length === 0) {
-    content.innerHTML = `${best}${emptyMarkup(probe)}`;
-  } else {
-    content.innerHTML = `${best}${listMarkup(entries, probe)}`;
-    content
-      .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
-      ?.addEventListener('click', () => {
-        try {
-          context.history.clear();
-        } catch {
-          // A throwing history seam must not break the page; repaint below sees
-          // whatever the history still returns.
-        }
-        // The import regions are outside the repaint; clear stale success or
-        // failure copy so it does not outlive the history it described.
-        paintImportFeedback(body, null, '');
-        paintBody(body, context, true);
-      });
-  }
+  const tail = entries.length === 0 ? emptyMarkup() : listMarkup(entries);
+  content.innerHTML = `${actions}${best}${tail}`;
+  content
+    .querySelector<HTMLButtonElement>('[data-testid="records-clear"]')
+    ?.addEventListener('click', () => {
+      try {
+        context.history.clear();
+      } catch {
+        // A throwing history seam must not break the page; repaint below sees
+        // whatever the history still returns.
+      }
+      // The import regions are outside the repaint; clear stale success or
+      // failure copy so it does not outlive the history it described.
+      paintImportFeedback(body, null, '');
+      paintBody(body, context, true);
+    });
   bindExportAction(body, context, probe);
   bindImportAction(body, context, probe);
 

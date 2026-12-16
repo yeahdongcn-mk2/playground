@@ -2206,7 +2206,35 @@ describe('renderRecordsPage local best scores', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('styles the best-scores section for 320 x 640 without shrinking CTA targets', () => {
+  it('paints the action area before the best-scores board and the list or empty state', () => {
+    for (const scenario of [
+      { history: new FakeHistory([]), tail: 'records-empty' },
+      { history: new FakeHistory([entry(NOW)]), tail: 'records-list' },
+    ]) {
+      const page = mount(
+        renderRecordsPage({
+          document,
+          history: scenario.history,
+          saveStorage: new SaveStore(),
+        }),
+      );
+      const actions = page.querySelector('.records-page__actions');
+      const best = page.querySelector('[data-testid="records-best"]');
+      const tail = page.querySelector(`[data-testid="${scenario.tail}"]`);
+      expect(actions).not.toBeNull();
+      expect(best).not.toBeNull();
+      expect(tail).not.toBeNull();
+      const ordered = [
+        ...page.querySelectorAll(
+          '.records-page__actions, [data-testid="records-best"], [data-testid="records-empty"], [data-testid="records-list"]',
+        ),
+      ];
+      expect(ordered).toEqual([actions, best, tail]);
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('declares the best-scores CSS contracts and keeps CTA touch targets at least 44px', () => {
     const css = repositoryFile('src/app/records-page.css');
     expect(css).toContain('.records-page__best');
     expect(css).toContain('.records-page__best-list');
@@ -2230,6 +2258,21 @@ describe('renderRecordsPage local best scores', () => {
       /\.records-page__best-value \{[^}]*\}/.exec(css)?.[0] ?? '';
     expect(valueRule).toContain('min-width: 0');
     expect(valueRule).toContain('overflow-wrap: anywhere');
+    // The narrow media block compacts the board to four game columns so the
+    // 12 values stay readable below the CTA area at 320 x 640.
+    const narrowRecordsCss = css.slice(
+      css.indexOf('@media (max-width: 560px) {\n  .records-page__entry'),
+      css.indexOf('/* ---------- save import confirmation layer'),
+    );
+    expect(narrowRecordsCss).toContain('.records-page__best-list');
+    expect(narrowRecordsCss).toContain(
+      'grid-template-columns: repeat(4, minmax(0, 1fr))',
+    );
+    const narrowScoresRule =
+      /\.records-page__best-scores \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*\}/.exec(
+        narrowRecordsCss,
+      )?.[0] ?? '';
+    expect(narrowScoresRule).toContain('min-width: 0');
     // Existing CTA touch targets stay at least 44px tall.
     const actionButtonRule =
       /\.records-page__actions \.button \{[^}]*\}/.exec(css)?.[0] ?? '';
