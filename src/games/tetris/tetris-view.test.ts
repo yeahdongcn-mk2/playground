@@ -1924,6 +1924,49 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(BEST_KEYS.normal)).toBe('100');
   });
 
+  it('does not report a new record when a failed-write round is restarted and settles lower', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    const originalSetItem = store.setItem.bind(store);
+    const rejecting = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === BEST_KEYS.normal) {
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('0');
+
+    // An empty store whose best-score write is rejected leaves this round's
+    // in-memory best and new-record flag raised.
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBeNull();
+
+    // Restarting without changing tier must clear the previous round's record
+    // state, otherwise the lower settlement below inherits its raised flag.
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(textOf(view.root, 'best')).toBe('100');
+
+    settleAtScore(50);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-body')).toBe('按 R 或点击按钮，再来一局。');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 50 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+    expect(store.getItem(BEST_KEYS.normal)).toBeNull();
+
+    rejecting.mockRestore();
+  });
+
   it('reports a new record at settlement after a successful write survives a later same-score sync', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'normal');
