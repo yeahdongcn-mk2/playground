@@ -3,6 +3,10 @@ import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeDifficulty } from '../../share/challenge-link';
 import {
+  readBestScore,
+  recordBestScore,
+} from '../../share/best-scores';
+import {
   DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
   parseDifficulty,
@@ -44,7 +48,6 @@ import {
 } from '../view-runtime';
 import './snake.css';
 
-const HIGH_SCORE_KEY = 'snake.highscore';
 const READY_TIMEOUT_MS = 12_000;
 
 const VIEW_HTML = `
@@ -265,7 +268,7 @@ export async function mountSnake(
    */
   const dailyDate = start?.daily;
 
-  let best = services.storage.getNumber(HIGH_SCORE_KEY, 0);
+  let best = readBestScore(services.storage, 'snake', currentDifficulty);
   let runStartBest = best;
   let lastStatus = engine.currentStatus;
 
@@ -372,6 +375,8 @@ export async function mountSnake(
     }
     currentDifficulty = next;
     writeDifficulty(services.storage, 'snake', next);
+    best = readBestScore(services.storage, 'snake', next);
+    runStartBest = best;
     clearSettlementActions();
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
@@ -383,9 +388,11 @@ export async function mountSnake(
   function sync(result?: StepResult): void {
     const state = engine.state;
 
-    if (state.score > best) {
+    if (
+      state.score > best &&
+      recordBestScore(services.storage, 'snake', currentDifficulty, state.score)
+    ) {
       best = state.score;
-      services.storage.set(HIGH_SCORE_KEY, best);
     }
 
     gameRoot.dataset.status = state.status;
