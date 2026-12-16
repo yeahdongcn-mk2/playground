@@ -1590,6 +1590,26 @@ describe('snake per-difficulty best scores', () => {
     expect(textOf(root, 'best')).toBe('30');
   });
 
+  it('switches to a tier without a stored record and shows 0 immediately', async () => {
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    store.setItem(BEST_SCORE_KEYS.hard, '50');
+
+    const { root } = await mount('#/games/snake?debug=1');
+    expect(textOf(root, 'best')).toBe('5');
+
+    press(difficultyButton(root, 'hard'));
+    expect(textOf(root, 'best')).toBe('50');
+
+    press(difficultyButton(root, 'easy'));
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(textOf(root, 'best')).toBe('0');
+    expect(store.values.has(BEST_SCORE_KEYS.easy)).toBe(false);
+
+    press(difficultyButton(root, 'normal'));
+    expect(textOf(root, 'best')).toBe('5');
+  });
+
   it('records only the current tier while running and keeps the record across restart and remount', async () => {
     store.setItem(DIFFICULTY_KEY, 'hard');
     store.setItem(BEST_SCORE_KEYS.easy, '30');
@@ -1756,6 +1776,30 @@ describe('snake per-difficulty best scores', () => {
     expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 10 分');
     expect(bestWriteAttempts).toBe(1);
     setItem.mockRestore();
+  });
+
+  it('keeps the HUD and settlement at a stored record raised by another tab mid-run', async () => {
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    expect(textOf(root, 'best')).toBe('5');
+
+    // Simulate another tab raising this tier's stored record after mount.
+    store.setItem(BEST_SCORE_KEYS.normal, '100');
+    store.sets.length = 0;
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(textOf(root, 'best')).toBe('100');
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('100');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(textOf(root, 'best')).toBe('100');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 100 分');
   });
 
   it('records a tier best at settlement as well', async () => {
