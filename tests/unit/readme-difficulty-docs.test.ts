@@ -18,6 +18,12 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const README_PATH = join(ROOT, 'README.md');
+const FRAMEWORK_PATH = join(ROOT, 'docs', 'framework.md');
+
+/** Section 9 and the difficulty contract subsection that README links to. */
+const SERVICES_HEADING = '## 9. 共享服务';
+const DIFFICULTY_SUBSECTION_HEADING =
+  '### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）';
 
 interface GameDoc {
   readonly id: 'snake' | 'tetris' | '2048' | 'breakout';
@@ -249,7 +255,32 @@ function localLinkTargets(markdown: string): string[] {
  * Shared by the mutation tests so the same checker must fail when a section,
  * fact, storage key or link disappears.
  */
-function collectProblems(readme: string): string[] {
+function frameworkProblems(framework: string | null): string[] {
+  if (framework === null) {
+    return ['共享难度契约链接目标不存在：docs/framework.md'];
+  }
+  const problems: string[] = [];
+  const headingCount = headingLines(framework, DIFFICULTY_SUBSECTION_HEADING).length;
+  if (headingCount !== 1) {
+    problems.push(
+      `docs/framework.md 应恰好有一个「共享难度契约」小节标题，实际 ${headingCount} 个：${DIFFICULTY_SUBSECTION_HEADING}`,
+    );
+  }
+  const services = sectionBody(framework, SERVICES_HEADING);
+  if (services === null) {
+    problems.push('docs/framework.md 缺少第 9 节「共享服务」');
+  } else if (headingLines(services, DIFFICULTY_SUBSECTION_HEADING).length === 0) {
+    problems.push(
+      `docs/framework.md 第 9 节「共享服务」缺少小节标题：${DIFFICULTY_SUBSECTION_HEADING}`,
+    );
+  }
+  return problems;
+}
+
+function collectProblems(
+  readme: string,
+  framework: string | null = FRAMEWORK_TEXT,
+): string[] {
   const problems: string[] = [];
   let previousStart = -1;
 
@@ -313,11 +344,7 @@ function collectProblems(readme: string): string[] {
     }
   }
 
-  // docs/framework.md 的「共享难度契约」小节由同批 PR #1299 添加；
-  // 在该 PR 合并前这里只校验链接文字与目标文件存在，待合并后再补小节标题断言。
-  if (!existsSync(join(ROOT, 'docs', 'framework.md'))) {
-    problems.push('共享难度契约链接目标不存在：docs/framework.md');
-  }
+  problems.push(...frameworkProblems(framework));
   if (readme.includes('难度只来自砖块行数与球速')) {
     problems.push(
       'README.md 仍保留过时表述：打砖块难度只来自砖块行数与球速',
@@ -327,6 +354,9 @@ function collectProblems(readme: string): string[] {
 }
 
 const README_TEXT = readFileSync(README_PATH, 'utf8');
+const FRAMEWORK_TEXT = existsSync(FRAMEWORK_PATH)
+  ? readFileSync(FRAMEWORK_PATH, 'utf8')
+  : null;
 
 describe('README 四款游戏难度文档守卫', () => {
   it('四款玩法段都写明难度选择器、本地偏好、挑战链接与每日固定普通', () => {
@@ -353,7 +383,92 @@ describe('README 四款游戏难度文档守卫', () => {
   });
 
   it('链接目标 docs/framework.md 存在', () => {
-    expect(existsSync(join(ROOT, 'docs', 'framework.md'))).toBe(true);
+    expect(existsSync(FRAMEWORK_PATH)).toBe(true);
+  });
+
+  it('docs/framework.md 第 9 节有唯一的共享难度契约小节标题', () => {
+    const framework = FRAMEWORK_TEXT;
+    expect(framework).not.toBeNull();
+    const text = framework ?? '';
+    const services = sectionBody(text, SERVICES_HEADING);
+    expect(services).not.toBeNull();
+    expect(headingLines(services ?? '', DIFFICULTY_SUBSECTION_HEADING)).toHaveLength(1);
+    expect(headingLines(text, DIFFICULTY_SUBSECTION_HEADING)).toHaveLength(1);
+  });
+
+  it('删掉 docs/framework.md 的共享难度契约小节标题后守卫失败', () => {
+    const framework = FRAMEWORK_TEXT ?? '';
+    const mutated = framework.replace(DIFFICULTY_SUBSECTION_HEADING, '');
+    expect(mutated).not.toBe(framework);
+    const problems = collectProblems(README_TEXT, mutated);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md 应恰好有一个「共享难度契约」小节标题，实际 0 个',
+        ),
+      ]),
+    );
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md 第 9 节「共享服务」缺少小节标题',
+        ),
+      ]),
+    );
+  });
+
+  it('改名 docs/framework.md 的共享难度契约小节标题后守卫失败', () => {
+    const framework = FRAMEWORK_TEXT ?? '';
+    const renamed = '### 共享难度契约（`docs/framework.md`）';
+    const mutated = framework.replace(DIFFICULTY_SUBSECTION_HEADING, renamed);
+    expect(mutated).not.toBe(framework);
+    const problems = collectProblems(README_TEXT, mutated);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md 应恰好有一个「共享难度契约」小节标题，实际 0 个',
+        ),
+      ]),
+    );
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md 第 9 节「共享服务」缺少小节标题',
+        ),
+      ]),
+    );
+  });
+
+  it('重复 docs/framework.md 的共享难度契约小节标题后守卫失败', () => {
+    const framework = FRAMEWORK_TEXT ?? '';
+    const mutated = framework.replace(
+      DIFFICULTY_SUBSECTION_HEADING,
+      `${DIFFICULTY_SUBSECTION_HEADING}\n\n${DIFFICULTY_SUBSECTION_HEADING}`,
+    );
+    expect(mutated).not.toBe(framework);
+    expect(collectProblems(README_TEXT, mutated)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md 应恰好有一个「共享难度契约」小节标题，实际 2 个',
+        ),
+      ]),
+    );
+  });
+
+  it('把共享难度契约小节标题移出第 9 节后守卫失败', () => {
+    const framework = FRAMEWORK_TEXT ?? '';
+    const mutated = `${framework.replace(
+      DIFFICULTY_SUBSECTION_HEADING,
+      '',
+    )}\n${DIFFICULTY_SUBSECTION_HEADING}\n`;
+    expect(mutated).not.toBe(framework);
+    expect(collectProblems(README_TEXT, mutated)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'docs/framework.md 第 9 节「共享服务」缺少小节标题',
+        ),
+      ]),
+    );
   });
 
   it('删掉任一款游戏的玩法小节后守卫失败', () => {
