@@ -1,0 +1,1694 @@
+{
+  "script": "evidence/plan-1316-records/capture.mjs",
+  "issue": 1316,
+  "subtask": "t1",
+  "title": "Records page local best-scores section Before / After",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1316-records/capture.mjs",
+  "baselineCommit": "c304abcd9914dae5b18b99178b43da2b229076b7",
+  "baselineShort": "c304abcd",
+  "afterCommit": "c3e2b679807a622219d60a397451fcfeffeb749d",
+  "afterShort": "c3e2b679",
+  "provenance": {
+    "before": {
+      "commit": "c304abcd9914dae5b18b99178b43da2b229076b7",
+      "sha256": "e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df",
+      "fileCount": 152
+    },
+    "after": {
+      "commit": "c3e2b679807a622219d60a397451fcfeffeb749d",
+      "sha256": "8d520b5b761a2724ecdcac004d3724d3d34de1a180e700437182bbb80ae4bdad",
+      "fileCount": 153
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1316-records-after",
+    "productTreeSha256": "8d520b5b761a2724ecdcac004d3724d3d34de1a180e700437182bbb80ae4bdad",
+    "fileCount": 153
+  },
+  "scenario": {
+    "page": "#/records",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "viewport, stable frames",
+    "seededHistoryKey": "playground:v1:report.history",
+    "seededRecords": [
+      {
+        "at": 1800000000000,
+        "card": {
+          "gameId": "snake",
+          "gameTitle": "贪食蛇",
+          "result": "won",
+          "primaryNumber": 42,
+          "secondaryNumbers": [
+            12.5,
+            3
+          ],
+          "timeLabel": "2026-12-05 21:30",
+          "accent": "#22d3ee"
+        }
+      },
+      {
+        "at": 1799000000000,
+        "card": {
+          "gameId": "tetris",
+          "gameTitle": "俄罗斯方块",
+          "result": "ended",
+          "primaryNumber": 1280,
+          "secondaryNumbers": [
+            8
+          ],
+          "timeLabel": "2026-12-04 19:05",
+          "accent": "#f0abfc"
+        }
+      }
+    ],
+    "seededBestScores": {
+      "playground:v1:snake.best.easy": "12",
+      "playground:v1:snake.best.normal": "120",
+      "playground:v1:snake.best.hard": "2048",
+      "playground:v1:snake.highscore": "90",
+      "playground:v1:tetris.best.easy": "640",
+      "playground:v1:tetris.best.normal": "1280",
+      "playground:v1:tetris.best.hard": "2560",
+      "playground:v1:2048.best.easy": "512",
+      "playground:v1:2048.best.normal": "4096",
+      "playground:v1:2048.best.hard": "8192",
+      "playground:v1:2048.best": "65536",
+      "playground:v1:breakout.best.easy": "100",
+      "playground:v1:breakout.best.normal": "250",
+      "playground:v1:breakout.best.hard": "500"
+    },
+    "expectedBestScores": {
+      "2048": {
+        "easy": "512",
+        "normal": "65536",
+        "hard": "8192"
+      },
+      "snake": {
+        "easy": "12",
+        "normal": "120",
+        "hard": "2048"
+      },
+      "tetris": {
+        "easy": "640",
+        "normal": "1280",
+        "hard": "2560"
+      },
+      "breakout": {
+        "easy": "100",
+        "normal": "250",
+        "hard": "500"
+      }
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-records-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 301802,
+      "sha256": "671ed5e5c639d0f961c5a5bc0aa3b6651e27ca0f9ce814f3b2106c3c187f4098",
+      "assertions": [
+        "no-console-or-page-errors",
+        "records-page-route",
+        "title",
+        "single-h1",
+        "records-page-mounted",
+        "two-seeded-records",
+        "seeded-record-order",
+        "records-list-or-empty-state",
+        "no-horizontal-scroll",
+        "scroll-at-top",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "storage-not-rewritten",
+        "action-controls-present",
+        "cta-touch-targets-44",
+        "best-section-absent",
+        "best-values-absent",
+        "best-copy-absent",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "gameId": "snake",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "gameId": "tetris",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsList": {
+          "x": 340,
+          "y": 257.921875,
+          "width": 760,
+          "height": 251.3125,
+          "right": 1100,
+          "bottom": 509.234375
+        },
+        "recordsEmptyCount": 0,
+        "actionsContainer": {
+          "x": 340,
+          "y": 523.234375,
+          "width": 760,
+          "height": 45.546875,
+          "right": 1100,
+          "bottom": 568.78125
+        },
+        "actions": [
+          {
+            "testId": "save-export",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导出存档",
+            "box": {
+              "x": 340,
+              "y": 523.234375,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 436.875,
+              "bottom": 568.78125
+            }
+          },
+          {
+            "testId": "save-import",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导入存档",
+            "box": {
+              "x": 446.875,
+              "y": 523.234375,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 543.75,
+              "bottom": 568.78125
+            }
+          },
+          {
+            "testId": "records-clear",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "清空战绩",
+            "box": {
+              "x": 553.75,
+              "y": 523.234375,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 650.625,
+              "bottom": 568.78125
+            }
+          },
+          {
+            "testId": "enter-achievements",
+            "found": true,
+            "tag": "A",
+            "text": "成就墙",
+            "box": {
+              "x": 660.625,
+              "y": 523.234375,
+              "width": 82.15625,
+              "height": 45.546875,
+              "right": 742.78125,
+              "bottom": 568.78125
+            }
+          },
+          {
+            "testId": "records-home",
+            "found": true,
+            "tag": "A",
+            "text": "返回大厅",
+            "box": {
+              "x": 752.78125,
+              "y": 523.234375,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 849.65625,
+              "bottom": 568.78125
+            }
+          }
+        ],
+        "bestSectionCount": 0,
+        "bestSection": null,
+        "bestTitle": "",
+        "bestNote": "",
+        "bestValues": [
+          {
+            "gameId": "snake",
+            "difficulty": "easy",
+            "testId": "records-best-snake-easy",
+            "found": false,
+            "value": "",
+            "expected": "12",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "normal",
+            "testId": "records-best-snake-normal",
+            "found": false,
+            "value": "",
+            "expected": "120",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "hard",
+            "testId": "records-best-snake-hard",
+            "found": false,
+            "value": "",
+            "expected": "2048",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "easy",
+            "testId": "records-best-tetris-easy",
+            "found": false,
+            "value": "",
+            "expected": "640",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "normal",
+            "testId": "records-best-tetris-normal",
+            "found": false,
+            "value": "",
+            "expected": "1280",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "hard",
+            "testId": "records-best-tetris-hard",
+            "found": false,
+            "value": "",
+            "expected": "2560",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "easy",
+            "testId": "records-best-2048-easy",
+            "found": false,
+            "value": "",
+            "expected": "512",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "normal",
+            "testId": "records-best-2048-normal",
+            "found": false,
+            "value": "",
+            "expected": "65536",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "hard",
+            "testId": "records-best-2048-hard",
+            "found": false,
+            "value": "",
+            "expected": "8192",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "easy",
+            "testId": "records-best-breakout-easy",
+            "found": false,
+            "value": "",
+            "expected": "100",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "normal",
+            "testId": "records-best-breakout-normal",
+            "found": false,
+            "value": "",
+            "expected": "250",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "hard",
+            "testId": "records-best-breakout-hard",
+            "found": false,
+            "value": "",
+            "expected": "500",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          }
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 导出存档 导入存档 清空战绩 成就墙 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "hash": "#/records",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "historyValue": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "seededHistoryText": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "bestStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        },
+        "allStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        }
+      }
+    },
+    {
+      "file": "before-records-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 108091,
+      "sha256": "4f19405267ca4e56862df4fa622bf97dd1407da19349427515387282d2440835",
+      "assertions": [
+        "no-console-or-page-errors",
+        "records-page-route",
+        "title",
+        "single-h1",
+        "records-page-mounted",
+        "two-seeded-records",
+        "seeded-record-order",
+        "records-list-or-empty-state",
+        "no-horizontal-scroll",
+        "scroll-at-top",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "storage-not-rewritten",
+        "action-controls-present",
+        "cta-touch-targets-44",
+        "best-section-absent",
+        "best-values-absent",
+        "best-copy-absent",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "gameId": "snake",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "gameId": "tetris",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsList": {
+          "x": 12,
+          "y": 212.5,
+          "width": 296,
+          "height": 282.09375,
+          "right": 308,
+          "bottom": 494.59375
+        },
+        "recordsEmptyCount": 0,
+        "actionsContainer": {
+          "x": 12,
+          "y": 508.59375,
+          "width": 296,
+          "height": 267.734375,
+          "right": 308,
+          "bottom": 776.328125
+        },
+        "actions": [
+          {
+            "testId": "save-export",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导出存档",
+            "box": {
+              "x": 12,
+              "y": 508.59375,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 554.140625
+            }
+          },
+          {
+            "testId": "save-import",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导入存档",
+            "box": {
+              "x": 12,
+              "y": 564.140625,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 609.6875
+            }
+          },
+          {
+            "testId": "records-clear",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "清空战绩",
+            "box": {
+              "x": 12,
+              "y": 619.6875,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 665.234375
+            }
+          },
+          {
+            "testId": "enter-achievements",
+            "found": true,
+            "tag": "A",
+            "text": "成就墙",
+            "box": {
+              "x": 12,
+              "y": 675.234375,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 720.78125
+            }
+          },
+          {
+            "testId": "records-home",
+            "found": true,
+            "tag": "A",
+            "text": "返回大厅",
+            "box": {
+              "x": 12,
+              "y": 730.78125,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 776.328125
+            }
+          }
+        ],
+        "bestSectionCount": 0,
+        "bestSection": null,
+        "bestTitle": "",
+        "bestNote": "",
+        "bestValues": [
+          {
+            "gameId": "snake",
+            "difficulty": "easy",
+            "testId": "records-best-snake-easy",
+            "found": false,
+            "value": "",
+            "expected": "12",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "normal",
+            "testId": "records-best-snake-normal",
+            "found": false,
+            "value": "",
+            "expected": "120",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "hard",
+            "testId": "records-best-snake-hard",
+            "found": false,
+            "value": "",
+            "expected": "2048",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "easy",
+            "testId": "records-best-tetris-easy",
+            "found": false,
+            "value": "",
+            "expected": "640",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "normal",
+            "testId": "records-best-tetris-normal",
+            "found": false,
+            "value": "",
+            "expected": "1280",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "hard",
+            "testId": "records-best-tetris-hard",
+            "found": false,
+            "value": "",
+            "expected": "2560",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "easy",
+            "testId": "records-best-2048-easy",
+            "found": false,
+            "value": "",
+            "expected": "512",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "normal",
+            "testId": "records-best-2048-normal",
+            "found": false,
+            "value": "",
+            "expected": "65536",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "hard",
+            "testId": "records-best-2048-hard",
+            "found": false,
+            "value": "",
+            "expected": "8192",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "easy",
+            "testId": "records-best-breakout-easy",
+            "found": false,
+            "value": "",
+            "expected": "100",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "normal",
+            "testId": "records-best-breakout-normal",
+            "found": false,
+            "value": "",
+            "expected": "250",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "hard",
+            "testId": "records-best-breakout-hard",
+            "found": false,
+            "value": "",
+            "expected": "500",
+            "gameTitle": "",
+            "tierLabel": "",
+            "visible": false,
+            "box": null
+          }
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → 导出存档 导入存档 清空战绩 成就墙 返回大厅 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "hash": "#/records",
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "historyValue": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "seededHistoryText": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "bestStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        },
+        "allStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        }
+      }
+    },
+    {
+      "file": "after-records-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 245318,
+      "sha256": "dfa8268ca9c514ef23b2e52c086b463365acaff1e013c55eb10358434c58918f",
+      "assertions": [
+        "no-console-or-page-errors",
+        "records-page-route",
+        "title",
+        "single-h1",
+        "records-page-mounted",
+        "two-seeded-records",
+        "seeded-record-order",
+        "records-list-or-empty-state",
+        "no-horizontal-scroll",
+        "scroll-at-top",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "storage-not-rewritten",
+        "action-controls-present",
+        "cta-touch-targets-44",
+        "best-section-present",
+        "best-section-title",
+        "best-values-12",
+        "best-values-exact",
+        "best-labels-readable",
+        "best-values-visible",
+        "best-values-inside-section",
+        "best-values-non-overlapping",
+        "best-section-not-overlapping-actions",
+        "best-section-not-overlapping-list",
+        "best-values-in-viewport",
+        "best-section-in-viewport",
+        "actions-in-viewport",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "gameId": "snake",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "gameId": "tetris",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsList": {
+          "x": 340,
+          "y": 873.171875,
+          "width": 760,
+          "height": 251.3125,
+          "right": 1100,
+          "bottom": 1124.484375
+        },
+        "recordsEmptyCount": 0,
+        "actionsContainer": {
+          "x": 340,
+          "y": 257.921875,
+          "width": 760,
+          "height": 45.546875,
+          "right": 1100,
+          "bottom": 303.46875
+        },
+        "actions": [
+          {
+            "testId": "save-export",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导出存档",
+            "box": {
+              "x": 340,
+              "y": 257.921875,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 436.875,
+              "bottom": 303.46875
+            }
+          },
+          {
+            "testId": "save-import",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导入存档",
+            "box": {
+              "x": 446.875,
+              "y": 257.921875,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 543.75,
+              "bottom": 303.46875
+            }
+          },
+          {
+            "testId": "records-clear",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "清空战绩",
+            "box": {
+              "x": 553.75,
+              "y": 257.921875,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 650.625,
+              "bottom": 303.46875
+            }
+          },
+          {
+            "testId": "enter-achievements",
+            "found": true,
+            "tag": "A",
+            "text": "成就墙",
+            "box": {
+              "x": 660.625,
+              "y": 257.921875,
+              "width": 82.15625,
+              "height": 45.546875,
+              "right": 742.78125,
+              "bottom": 303.46875
+            }
+          },
+          {
+            "testId": "records-home",
+            "found": true,
+            "tag": "A",
+            "text": "返回大厅",
+            "box": {
+              "x": 752.78125,
+              "y": 257.921875,
+              "width": 96.875,
+              "height": 45.546875,
+              "right": 849.65625,
+              "bottom": 303.46875
+            }
+          }
+        ],
+        "bestSectionCount": 1,
+        "bestSection": {
+          "x": 340,
+          "y": 317.46875,
+          "width": 760,
+          "height": 541.703125,
+          "right": 1100,
+          "bottom": 859.171875
+        },
+        "bestTitle": "本机最高分",
+        "bestNote": "按游戏与难度分档保存在本机。",
+        "bestValues": [
+          {
+            "gameId": "snake",
+            "difficulty": "easy",
+            "testId": "records-best-snake-easy",
+            "found": true,
+            "value": "12",
+            "expected": "12",
+            "gameTitle": "贪食蛇",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 368,
+              "y": 458.015625,
+              "width": 218.65625,
+              "height": 27.640625,
+              "right": 586.65625,
+              "bottom": 485.65625
+            }
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "normal",
+            "testId": "records-best-snake-normal",
+            "found": true,
+            "value": "120",
+            "expected": "120",
+            "gameTitle": "贪食蛇",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 610.65625,
+              "y": 458.015625,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 829.328125,
+              "bottom": 485.65625
+            }
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "hard",
+            "testId": "records-best-snake-hard",
+            "found": true,
+            "value": "2048",
+            "expected": "2048",
+            "gameTitle": "贪食蛇",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 853.328125,
+              "y": 458.015625,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 1072,
+              "bottom": 485.65625
+            }
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "easy",
+            "testId": "records-best-tetris-easy",
+            "found": true,
+            "value": "640",
+            "expected": "640",
+            "gameTitle": "俄罗斯方块",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 368,
+              "y": 573.1875,
+              "width": 218.65625,
+              "height": 27.640625,
+              "right": 586.65625,
+              "bottom": 600.828125
+            }
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "normal",
+            "testId": "records-best-tetris-normal",
+            "found": true,
+            "value": "1280",
+            "expected": "1280",
+            "gameTitle": "俄罗斯方块",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 610.65625,
+              "y": 573.1875,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 829.328125,
+              "bottom": 600.828125
+            }
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "hard",
+            "testId": "records-best-tetris-hard",
+            "found": true,
+            "value": "2560",
+            "expected": "2560",
+            "gameTitle": "俄罗斯方块",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 853.328125,
+              "y": 573.1875,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 1072,
+              "bottom": 600.828125
+            }
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "easy",
+            "testId": "records-best-2048-easy",
+            "found": true,
+            "value": "512",
+            "expected": "512",
+            "gameTitle": "2048",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 368,
+              "y": 688.359375,
+              "width": 218.65625,
+              "height": 27.640625,
+              "right": 586.65625,
+              "bottom": 716
+            }
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "normal",
+            "testId": "records-best-2048-normal",
+            "found": true,
+            "value": "65536",
+            "expected": "65536",
+            "gameTitle": "2048",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 610.65625,
+              "y": 688.359375,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 829.328125,
+              "bottom": 716
+            }
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "hard",
+            "testId": "records-best-2048-hard",
+            "found": true,
+            "value": "8192",
+            "expected": "8192",
+            "gameTitle": "2048",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 853.328125,
+              "y": 688.359375,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 1072,
+              "bottom": 716
+            }
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "easy",
+            "testId": "records-best-breakout-easy",
+            "found": true,
+            "value": "100",
+            "expected": "100",
+            "gameTitle": "打砖块",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 368,
+              "y": 803.53125,
+              "width": 218.65625,
+              "height": 27.640625,
+              "right": 586.65625,
+              "bottom": 831.171875
+            }
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "normal",
+            "testId": "records-best-breakout-normal",
+            "found": true,
+            "value": "250",
+            "expected": "250",
+            "gameTitle": "打砖块",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 610.65625,
+              "y": 803.53125,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 829.328125,
+              "bottom": 831.171875
+            }
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "hard",
+            "testId": "records-best-breakout-hard",
+            "found": true,
+            "value": "500",
+            "expected": "500",
+            "gameTitle": "打砖块",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 853.328125,
+              "y": 803.53125,
+              "width": 218.671875,
+              "height": 27.640625,
+              "right": 1072,
+              "bottom": 831.171875
+            }
+          }
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 导出存档 导入存档 清空战绩 成就墙 返回大厅 本机最高分 按游戏与难度分档保存在本机。 贪食蛇 简单 12 普通 120 困难 2048 俄罗斯方块 简单 640 普通 1280 困难 2560 2048 简单 512 普通 65536 困难 8192 打砖块 简单 100 普通 250 困难 500 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "hash": "#/records",
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "historyValue": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "seededHistoryText": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "bestStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        },
+        "allStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        }
+      }
+    },
+    {
+      "file": "after-records-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 115405,
+      "sha256": "fc99fb908b5f7d5f3c15c59b69ea4cfb0a2e96acc3740ab2e5b3b97dc332d7e8",
+      "assertions": [
+        "no-console-or-page-errors",
+        "records-page-route",
+        "title",
+        "single-h1",
+        "records-page-mounted",
+        "two-seeded-records",
+        "seeded-record-order",
+        "records-list-or-empty-state",
+        "no-horizontal-scroll",
+        "scroll-at-top",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "storage-not-rewritten",
+        "action-controls-present",
+        "cta-touch-targets-44",
+        "best-section-present",
+        "best-section-title",
+        "best-values-12",
+        "best-values-exact",
+        "best-labels-readable",
+        "best-values-visible",
+        "best-values-inside-section",
+        "best-values-non-overlapping",
+        "best-section-not-overlapping-actions",
+        "best-section-not-overlapping-list",
+        "best-values-in-viewport",
+        "best-section-in-viewport",
+        "actions-in-viewport",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "title": "战绩册 · Playground Arcade",
+        "h1Count": 1,
+        "h1": "战绩册",
+        "recordsPageCount": 1,
+        "recordsEntryCount": 2,
+        "recordsEntries": [
+          {
+            "gameId": "snake",
+            "href": "#/report/snake/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJzbmFrZSIsImdhbWVUaXRsZSI6Iui0qumjn-ibhyIsInJlc3VsdCI6IndvbiIsInByaW1hcnlOdW1iZXIiOjQyLCJzZWNvbmRhcnlOdW1iZXJzIjpbMTIuNSwzXSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNSAyMTozMCIsImFjY2VudCI6IiMyMmQzZWUifQ",
+            "text": "贪食蛇 胜利 主数字42附加数字12.5、3 2026-12-05 21:30 查看战报 →"
+          },
+          {
+            "gameId": "tetris",
+            "href": "#/report/tetris/eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiJ0ZXRyaXMiLCJnYW1lVGl0bGUiOiLkv4TnvZfmlq_mlrnlnZciLCJyZXN1bHQiOiJlbmRlZCIsInByaW1hcnlOdW1iZXIiOjEyODAsInNlY29uZGFyeU51bWJlcnMiOls4XSwidGltZUxhYmVsIjoiMjAyNi0xMi0wNCAxOTowNSIsImFjY2VudCI6IiNmMGFiZmMifQ",
+            "text": "俄罗斯方块 结束 主数字1280附加数字8 2026-12-04 19:05 查看战报 →"
+          }
+        ],
+        "recordsList": {
+          "x": 12,
+          "y": 641.328125,
+          "width": 296,
+          "height": 282.09375,
+          "right": 308,
+          "bottom": 923.421875
+        },
+        "recordsEmptyCount": 0,
+        "actionsContainer": {
+          "x": 12,
+          "y": 212.5,
+          "width": 296,
+          "height": 267.734375,
+          "right": 308,
+          "bottom": 480.234375
+        },
+        "actions": [
+          {
+            "testId": "save-export",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导出存档",
+            "box": {
+              "x": 12,
+              "y": 212.5,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 258.046875
+            }
+          },
+          {
+            "testId": "save-import",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "导入存档",
+            "box": {
+              "x": 12,
+              "y": 268.046875,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 313.59375
+            }
+          },
+          {
+            "testId": "records-clear",
+            "found": true,
+            "tag": "BUTTON",
+            "text": "清空战绩",
+            "box": {
+              "x": 12,
+              "y": 323.59375,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 369.140625
+            }
+          },
+          {
+            "testId": "enter-achievements",
+            "found": true,
+            "tag": "A",
+            "text": "成就墙",
+            "box": {
+              "x": 12,
+              "y": 379.140625,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 424.6875
+            }
+          },
+          {
+            "testId": "records-home",
+            "found": true,
+            "tag": "A",
+            "text": "返回大厅",
+            "box": {
+              "x": 12,
+              "y": 434.6875,
+              "width": 296,
+              "height": 45.546875,
+              "right": 308,
+              "bottom": 480.234375
+            }
+          }
+        ],
+        "bestSectionCount": 1,
+        "bestSection": {
+          "x": 12,
+          "y": 494.234375,
+          "width": 296,
+          "height": 133.09375,
+          "right": 308,
+          "bottom": 627.328125
+        },
+        "bestTitle": "本机最高分",
+        "bestNote": "按游戏与难度分档保存在本机。",
+        "bestValues": [
+          {
+            "gameId": "snake",
+            "difficulty": "easy",
+            "testId": "records-best-snake-easy",
+            "found": true,
+            "value": "12",
+            "expected": "12",
+            "gameTitle": "贪食蛇",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 65.546875,
+              "y": 551.75,
+              "width": 14.953125,
+              "height": 15.59375,
+              "right": 80.5,
+              "bottom": 567.34375
+            }
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "normal",
+            "testId": "records-best-snake-normal",
+            "found": true,
+            "value": "120",
+            "expected": "120",
+            "gameTitle": "贪食蛇",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 58.0625,
+              "y": 573.9375,
+              "width": 22.4375,
+              "height": 15.59375,
+              "right": 80.5,
+              "bottom": 589.53125
+            }
+          },
+          {
+            "gameId": "snake",
+            "difficulty": "hard",
+            "testId": "records-best-snake-hard",
+            "found": true,
+            "value": "2048",
+            "expected": "2048",
+            "gameTitle": "贪食蛇",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 50.59375,
+              "y": 596.125,
+              "width": 29.90625,
+              "height": 15.59375,
+              "right": 80.5,
+              "bottom": 611.71875
+            }
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "easy",
+            "testId": "records-best-tetris-easy",
+            "found": true,
+            "value": "640",
+            "expected": "640",
+            "gameTitle": "俄罗斯方块",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 129.5625,
+              "y": 551.75,
+              "width": 22.4375,
+              "height": 15.59375,
+              "right": 152,
+              "bottom": 567.34375
+            }
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "normal",
+            "testId": "records-best-tetris-normal",
+            "found": true,
+            "value": "1280",
+            "expected": "1280",
+            "gameTitle": "俄罗斯方块",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 122.09375,
+              "y": 573.9375,
+              "width": 29.90625,
+              "height": 15.59375,
+              "right": 152,
+              "bottom": 589.53125
+            }
+          },
+          {
+            "gameId": "tetris",
+            "difficulty": "hard",
+            "testId": "records-best-tetris-hard",
+            "found": true,
+            "value": "2560",
+            "expected": "2560",
+            "gameTitle": "俄罗斯方块",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 122.09375,
+              "y": 596.125,
+              "width": 29.90625,
+              "height": 15.59375,
+              "right": 152,
+              "bottom": 611.71875
+            }
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "easy",
+            "testId": "records-best-2048-easy",
+            "found": true,
+            "value": "512",
+            "expected": "512",
+            "gameTitle": "2048",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 201.0625,
+              "y": 543.953125,
+              "width": 22.4375,
+              "height": 15.59375,
+              "right": 223.5,
+              "bottom": 559.546875
+            }
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "normal",
+            "testId": "records-best-2048-normal",
+            "found": true,
+            "value": "65536",
+            "expected": "65536",
+            "gameTitle": "2048",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 188.53125,
+              "y": 563.546875,
+              "width": 34.96875,
+              "height": 31.1875,
+              "right": 223.5,
+              "bottom": 594.734375
+            }
+          },
+          {
+            "gameId": "2048",
+            "difficulty": "hard",
+            "testId": "records-best-2048-hard",
+            "found": true,
+            "value": "8192",
+            "expected": "8192",
+            "gameTitle": "2048",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 193.59375,
+              "y": 598.734375,
+              "width": 29.90625,
+              "height": 15.59375,
+              "right": 223.5,
+              "bottom": 614.328125
+            }
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "easy",
+            "testId": "records-best-breakout-easy",
+            "found": true,
+            "value": "100",
+            "expected": "100",
+            "gameTitle": "打砖块",
+            "tierLabel": "简单",
+            "visible": true,
+            "box": {
+              "x": 272.5625,
+              "y": 551.75,
+              "width": 22.4375,
+              "height": 15.59375,
+              "right": 295,
+              "bottom": 567.34375
+            }
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "normal",
+            "testId": "records-best-breakout-normal",
+            "found": true,
+            "value": "250",
+            "expected": "250",
+            "gameTitle": "打砖块",
+            "tierLabel": "普通",
+            "visible": true,
+            "box": {
+              "x": 272.5625,
+              "y": 573.9375,
+              "width": 22.4375,
+              "height": 15.59375,
+              "right": 295,
+              "bottom": 589.53125
+            }
+          },
+          {
+            "gameId": "breakout",
+            "difficulty": "hard",
+            "testId": "records-best-breakout-hard",
+            "found": true,
+            "value": "500",
+            "expected": "500",
+            "gameTitle": "打砖块",
+            "tierLabel": "困难",
+            "visible": true,
+            "box": {
+              "x": 272.5625,
+              "y": 596.125,
+              "width": 22.4375,
+              "height": 15.59375,
+              "right": 295,
+              "bottom": 611.71875
+            }
+          }
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ARCHIVE · 战绩册 战绩册 最近保存的战绩，最新在前。点一条即可重看战报。 导出存档 导入存档 清空战绩 成就墙 返回大厅 本机最高分 贪食蛇 简单 12 普通 120 困难 2048 俄罗斯方块 简单 640 普通 1280 困难 2560 2048 简单 512 普通 65536 困难 8192 打砖块 简单 100 普通 250 困难 500 贪食蛇 胜利 主数字 42 附加数字 12.5、3 2026-12-05 21:30 查看战报 → 俄罗斯方块 结束 主数字 1280 附加数字 8 2026-12-04 19:05 查看战报 → Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "hash": "#/records",
+        "scrollY": 0,
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "historyValue": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "seededHistoryText": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+        "bestStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        },
+        "allStorage": {
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:2048.best.hard": "8192",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"at\":1800000000000,\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"won\",\"primaryNumber\":42,\"secondaryNumbers\":[12.5,3],\"timeLabel\":\"2026-12-05 21:30\",\"accent\":\"#22d3ee\"}},{\"at\":1799000000000,\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"ended\",\"primaryNumber\":1280,\"secondaryNumbers\":[8],\"timeLabel\":\"2026-12-04 19:05\",\"accent\":\"#f0abfc\"}}]}",
+          "playground:v1:tetris.best.normal": "1280",
+          "playground:v1:tetris.best.easy": "640",
+          "playground:v1:2048.best": "65536",
+          "playground:v1:snake.highscore": "90",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:snake.best.hard": "2048",
+          "playground:v1:2048.best.normal": "4096",
+          "playground:v1:snake.best.easy": "12",
+          "playground:v1:snake.best.normal": "120",
+          "playground:v1:tetris.best.hard": "2560"
+        }
+      }
+    }
+  ]
+}
