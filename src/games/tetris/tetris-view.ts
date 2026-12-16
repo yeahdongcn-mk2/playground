@@ -305,6 +305,23 @@ export async function mountTetris(
   // `sync` whenever the round strictly beats it, and never touches another
   // tier's key or any legacy Tetris key.
   let bestScore = readBestScore(services.storage, 'tetris', currentDifficulty);
+  /** Record shown when the current run starts, for the settlement copy. */
+  let runStartBest = bestScore;
+  /**
+   * Whether this run's current score set a new record by strictly exceeding
+   * every record in memory or storage when it was reached. A score that merely
+   * ties a record another tab raised mid-run is not a new record; the flag is
+   * cleared at each run start, on a tier switch, and whenever a sync finds the
+   * stored record above the current score, or equal to it unless this run's own
+   * successful write set that stored value.
+   */
+  let runRaisedBest = false;
+  /**
+   * Highest score this run successfully persisted. A stored record equal to the
+   * current score is this run's own write only when it matches this value; an
+   * equal value after a failed write is another tab's tie.
+   */
+  let runRecordedBest = 0;
   // Seed of the round currently on screen: the mount seed until the player
   // restarts, then the fresh seed drawn for each restarted round. The engine
   // is built (and restarted) from this value and the settlement link reads it
@@ -458,19 +475,65 @@ export async function mountTetris(
     const state = engine.state;
 
     gameRoot.dataset.status = state.status;
-    if (state.score > bestScore) {
-      // A strictly higher score updates the HUD immediately, whether the round
-      // is still running or just settled. Persistence is attempted once per
-      // new in-memory maximum, even when storage rejects writes (private mode,
-      // quota), so a failed write is not retried on every sync. Another tab
-      // may have raised the stored record meanwhile, so never let the
-      // in-memory best fall below what storage still holds.
-      bestScore = state.score;
-      recordBestScore(services.storage, 'tetris', currentDifficulty, bestScore);
-      bestScore = Math.max(
-        bestScore,
-        readBestScore(services.storage, 'tetris', currentDifficulty),
+    // Reconcile with storage on every sync, not only when the score grows:
+    // another tab can raise this tier's record after this run already wrote its
+    // own best, and the HUD / settlement must then follow the stored value
+    // instead of keeping a stale in-memory best and new-record flag.
+    const storedBest = readBestScore(
+      services.storage,
+      'tetris',
+      currentDifficulty,
+    );
+    const standingBest = Math.max(bestScore, storedBest);
+    if (state.score > standingBest) {
+      // The HUD, settlement copy and new-record check always follow the
+      // in-memory best, even when storage is unavailable (private mode, quota).
+      // Persistence is attempted once per new in-memory maximum, not on every
+      // sync; the stored value stays authoritative across restarts. The sync
+      // pre-read above, together with recordBestScore's own pre-write read,
+      // keeps a score that only ties an externally raised record unwritten and
+      // out of the new-record copy.
+      const recorded = recordBestScore(
+        services.storage,
+        'tetris',
+        currentDifficulty,
+        state.score,
       );
+      // Another tab may still raise the record between the pre-read and
+      // recordBestScore's own write/verification, so re-read and let the
+      // highest stored value win. A rejected write still counts when storage
+      // itself is unavailable: the HUD and new-record copy follow the
+      // in-memory best even then.
+      const persistedBest = readBestScore(
+        services.storage,
+        'tetris',
+        currentDifficulty,
+      );
+      if (recorded) {
+        runRecordedBest = state.score;
+      }
+      if (persistedBest > state.score) {
+        bestScore = persistedBest;
+        runRaisedBest = false;
+      } else if (recorded || persistedBest < state.score) {
+        bestScore = state.score;
+        runRaisedBest = true;
+      } else {
+        // Another tab holds exactly this score, so this run only tied it.
+        bestScore = persistedBest;
+        runRaisedBest = false;
+      }
+    } else {
+      bestScore = standingBest;
+      // Keep the flag when storage merely equals the score this run wrote
+      // itself; a higher stored record, or an equal one after this run's write
+      // failed, belongs to another tab and is only a tie.
+      if (
+        storedBest > state.score ||
+        (storedBest === state.score && runRecordedBest !== state.score)
+      ) {
+        runRaisedBest = false;
+      }
     }
     setText(scoreElement, String(state.score));
     setText(bestElement, String(bestScore));
@@ -510,18 +573,28 @@ export async function mountTetris(
           overlayScore.hidden = true;
           setText(primaryButton, '继续游戏');
           break;
-        case 'gameover':
+        case 'gameover': {
+          const isNewRecord =
+            state.score > runStartBest &&
+            state.score > 0 &&
+            runRaisedBest;
           setText(overlayKicker, 'GAME OVER');
-          setText(overlayTitle, '堆到顶了');
-          setText(overlayBody, '按 R 或点击按钮，再来一局。');
+          setText(overlayTitle, isNewRecord ? '新纪录！' : '堆到顶了');
+          setText(
+            overlayBody,
+            isNewRecord
+              ? '这局刷新了你的最高分。'
+              : '按 R 或点击按钮，再来一局。',
+          );
           setText(
             overlayScore,
-            `本局 ${state.score} 分 · 等级 ${state.level} · 消行 ${state.lines}`,
+            `本局 ${state.score} 分 · 最高 ${bestScore} 分 · 等级 ${state.level} · 消行 ${state.lines}`,
           );
           overlayScore.hidden = false;
           setText(primaryButton, '再来一局');
           ensureSettlementActions();
           break;
+        }
       }
     }
 
@@ -566,6 +639,9 @@ export async function mountTetris(
     blurActiveElement();
     scene?.resetRunState();
     engine.start();
+    runStartBest = bestScore;
+    runRaisedBest = false;
+    runRecordedBest = 0;
     services.audio.unlock();
     services.audio.play('start');
     sync();
@@ -598,6 +674,9 @@ export async function mountTetris(
     writeDifficulty(services.storage, 'tetris', next);
     currentDifficulty = next;
     bestScore = readBestScore(services.storage, 'tetris', currentDifficulty);
+    runStartBest = bestScore;
+    runRaisedBest = false;
+    runRecordedBest = 0;
     roundConfig = { difficulty: currentDifficulty };
     clearSettlementActions();
     // Return keyboard focus to the game so Space/Enter start shortcuts keep

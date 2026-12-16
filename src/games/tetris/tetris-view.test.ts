@@ -1791,6 +1791,139 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(BEST_KEYS.normal)).toBe('500');
   });
 
+  function settleAtScore(score: number): void {
+    const engine = currentEngine();
+    const base = engine.state;
+    Object.defineProperty(engine, 'state', {
+      configurable: true,
+      get: () => ({
+        ...base,
+        status: 'gameover' as const,
+        score,
+        lines: 1,
+        level: 1,
+      }),
+    });
+    sceneState.callbacks?.onStep('idle');
+  }
+
+  it('drops a new-record settlement when another tab raises the stored record after this run wrote its own best', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    store.setItem(BEST_KEYS.easy, '7');
+    store.setItem(BEST_KEYS.hard, '9');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+
+    // Another tab raises this tier's record after this run already wrote 100.
+    store.setItem(BEST_KEYS.normal, '500');
+    const setItem = vi.spyOn(store, 'setItem');
+    sceneState.callbacks?.onStep('idle');
+
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(setItem).not.toHaveBeenCalledWith(BEST_KEYS.normal, expect.anything());
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 500 分 · 等级 1 · 消行 1',
+    );
+    expect(setItem).not.toHaveBeenCalledWith(BEST_KEYS.normal, expect.anything());
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('7');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('9');
+  });
+
+  it('follows a higher stored record when another tab raises it after the write is verified', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const originalGetItem = store.getItem.bind(store);
+    const originalSetItem = store.setItem.bind(store);
+    let wroteBest = false;
+    let readsAfterWrite = 0;
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      originalSetItem(key, value);
+      if (key === BEST_KEYS.normal) {
+        wroteBest = true;
+      }
+    });
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (wroteBest && key === BEST_KEYS.normal) {
+        readsAfterWrite += 1;
+        if (readsAfterWrite === 2) {
+          originalSetItem(key, '500');
+        }
+      }
+      return originalGetItem(key);
+    });
+
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    // recordBestScore writes 100 and its verification read must still see 100;
+    // another tab raises the stored record to 500 before sync's post-write
+    // re-read (the second tier-key read after the write). The write was
+    // recorded, yet the HUD and settlement must follow the now-higher stored
+    // record and not claim a new record.
+    clearOneLine(view);
+    expect(wroteBest).toBe(true);
+    expect(readsAfterWrite).toBeGreaterThanOrEqual(2);
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(textOf(view.root, 'best')).toBe('500');
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 500 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('does not report a new record when another tab ties a score whose write failed', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const originalSetItem = store.setItem.bind(store);
+    const rejecting = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === BEST_KEYS.normal) {
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+
+    rejecting.mockRestore();
+    // Storage is readable again and another tab has raised the record to this
+    // run's score, so the in-memory best is now only a tie.
+    store.setItem(BEST_KEYS.normal, '100');
+    const setItem = vi.spyOn(store, 'setItem');
+    sceneState.callbacks?.onStep('idle');
+    settleAtScore(100);
+
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+    expect(setItem).not.toHaveBeenCalledWith(BEST_KEYS.normal, expect.anything());
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+  });
+
   it('does not overwrite a higher stored record when the round scores less', async () => {
     const store = new MemoryStore();
     store.setItem(BEST_KEYS.normal, '150');
