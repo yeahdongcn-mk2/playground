@@ -97,6 +97,33 @@ function commandsOf(step: WorkflowStep): string[] {
     .filter((line) => line.length > 0);
 }
 
+/** Commands of a `run` step with backslash line continuations joined. */
+function logicalCommandsOf(step: WorkflowStep): string[] {
+  const commands: string[] = [];
+  let pending = '';
+  for (const rawLine of (step.run ?? '').split('\n')) {
+    const line = rawLine.trim();
+    if (line.length === 0) {
+      if (pending.length > 0) {
+        commands.push(pending);
+        pending = '';
+      }
+      continue;
+    }
+    if (line.endsWith('\\')) {
+      const fragment = line.slice(0, -1).trimEnd();
+      pending = pending.length === 0 ? fragment : `${pending} ${fragment}`;
+      continue;
+    }
+    commands.push(pending.length === 0 ? line : `${pending} ${line}`);
+    pending = '';
+  }
+  if (pending.length > 0) {
+    commands.push(pending);
+  }
+  return commands;
+}
+
 /** The ordered verify steps documented under `### CI 检查顺序` in README.md. */
 function readmeCiCheckOrder(): string[] {
   const readme = readFileSync(README_PATH, 'utf8');
@@ -161,6 +188,14 @@ const isPreCommitInstall = (step: WorkflowStep): boolean =>
   PRE_COMMIT_INSTALL_PATTERN.test(step.run ?? '');
 /** pip's official bootstrap script; required because the image has no pip. */
 const PIP_BOOTSTRAP_URL = 'https://bootstrap.pypa.io/get-pip.py';
+/**
+ * curl connect / total timeouts for the bounded get-pip.py download. These
+ * match the local `ci:container` entry (scripts/run-ci-container.mjs) so a
+ * hung bootstrap endpoint fails in finite time instead of the 20-minute job
+ * timeout.
+ */
+const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
+const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
 const isPipBootstrap = (command: string): boolean => command.includes(PIP_BOOTSTRAP_URL);
 /** `python3 -m pip install` against the image's own interpreter. */
 const IMAGE_PIP_INSTALL_PATTERN = /(?:^|\s)\/usr\/bin\/python3\s+-m\s+pip\s+install\b/;
@@ -739,6 +774,7 @@ describe('CI workflow', () => {
     ).toBeGreaterThan(bootstrapIndex);
     expect(commands[pipInstallIndex]).toContain('--break-system-packages');
     expect(commands[pipInstallIndex]).toContain('pre-commit==4.7.0');
+    expect(pinnedPreCommitVersion(commands[pipInstallIndex] ?? '')).toBe('4.7.0');
     // The interpreter check runs after the install, so a missing console
     // script fails with a clear error instead of a later command-not-found.
     expect(commands.indexOf('pre-commit --version')).toBeGreaterThan(pipInstallIndex);
@@ -750,6 +786,41 @@ describe('CI workflow', () => {
       commands.some((candidate) => candidate.includes('"$pythonLocation/bin/python"')),
       'the setup-python toolcache interpreter has no usable ssl module in the container',
     ).toBe(false);
+  });
+
+  it('bounds the get-pip.py download with connect and total timeouts', () => {
+    const install = requireStep(isPreCommitInstall, 'a pre-commit install step');
+    const bootstrap = logicalCommandsOf(install).find(isPipBootstrap);
+    expect(bootstrap, 'the install step should curl get-pip.py').toBeDefined();
+    const command = bootstrap ?? '';
+
+    expect(command.startsWith('curl ')).toBe(true);
+    expect(command).toContain(PIP_BOOTSTRAP_URL);
+    expect(command).toContain('--output "$RUNNER_TEMP/get-pip.py"');
+    for (const option of [
+      '--fail',
+      '--silent',
+      '--show-error',
+      '--location',
+      '--retry 3',
+      '--retry-delay 2',
+    ]) {
+      expect(command, `get-pip.py curl is missing ${option}`).toContain(option);
+    }
+
+    // The numeric timeout flags must stay explicit: an unreachable or hung
+    // bootstrap.pypa.io has to fail the curl command in finite time rather
+    // than waiting for the verify job's 20-minute timeout.
+    expect(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS).toBeGreaterThan(0);
+    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThan(0);
+    expect(command).toMatch(
+      new RegExp(
+        `(?:^|\\s)--connect-timeout\\s+${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS}(?=\\s|$)`,
+      ),
+    );
+    expect(command).toMatch(
+      new RegExp(`(?:^|\\s)--max-time\\s+${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS}(?=\\s|$)`),
+    );
   });
 
   it('pins one exact pre-commit version and ties the cache key to it', () => {
