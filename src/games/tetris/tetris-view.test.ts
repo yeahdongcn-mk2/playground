@@ -1737,6 +1737,60 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(BEST_KEYS.hard)).toBe('9');
   });
 
+  it('keeps the HUD at the new record and writes once when storage rejects writes', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const originalSetItem = store.setItem.bind(store);
+    let bestWriteAttempts = 0;
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === BEST_KEYS.normal) {
+          bestWriteAttempts += 1;
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+    expect(bestWriteAttempts).toBe(1);
+
+    // Later syncs at the same score must not retry the rejected write.
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+    expect(bestWriteAttempts).toBe(1);
+
+    setItem.mockRestore();
+  });
+
+  it('keeps the HUD at a stored record raised by another tab mid-run', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    // Simulate another tab raising this tier's stored record while playing.
+    store.setItem(BEST_KEYS.normal, '500');
+
+    clearOneLine(view);
+
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+  });
+
   it('does not overwrite a higher stored record when the round scores less', async () => {
     const store = new MemoryStore();
     store.setItem(BEST_KEYS.normal, '150');

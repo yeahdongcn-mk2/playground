@@ -459,14 +459,18 @@ export async function mountTetris(
 
     gameRoot.dataset.status = state.status;
     if (state.score > bestScore) {
-      // A strictly higher score is persisted to the current tier's key right
-      // away, whether the round is still running or just settled, and the HUD
-      // shows the new record immediately.
-      if (
-        recordBestScore(services.storage, 'tetris', currentDifficulty, state.score)
-      ) {
-        bestScore = state.score;
-      }
+      // A strictly higher score updates the HUD immediately, whether the round
+      // is still running or just settled. Persistence is attempted once per
+      // new in-memory maximum, even when storage rejects writes (private mode,
+      // quota), so a failed write is not retried on every sync. Another tab
+      // may have raised the stored record meanwhile, so never let the
+      // in-memory best fall below what storage still holds.
+      bestScore = state.score;
+      recordBestScore(services.storage, 'tetris', currentDifficulty, bestScore);
+      bestScore = Math.max(
+        bestScore,
+        readBestScore(services.storage, 'tetris', currentDifficulty),
+      );
     }
     setText(scoreElement, String(state.score));
     setText(bestElement, String(bestScore));
