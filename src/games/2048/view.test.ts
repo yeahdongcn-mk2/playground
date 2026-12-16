@@ -1679,6 +1679,32 @@ describe('2048 per-difficulty best scores', () => {
     ]);
   });
 
+  it('keeps the new-record flag when the same score syncs again after this run wrote its own best', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+
+    // A second left press leaves the score at 60 and triggers another sync;
+    // the stored record this run just wrote must stay this run's own record.
+    store.sets.length = 0;
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.sets).not.toContain(BEST_TIER_KEYS.normal);
+
+    settleAtScore(60);
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 60 分');
+  });
+
   it('follows a higher stored record when another tab raises it after this run wrote its own best', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'normal');
