@@ -1657,6 +1657,62 @@ describe('snake per-difficulty best scores', () => {
     expect(store.values.get(HIGH_SCORE_KEY)).toBe('70');
   });
 
+  it('records the easy tier record while running and keeps it across restart and remount', async () => {
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_SCORE_KEYS.easy, '5');
+    store.setItem(BEST_SCORE_KEYS.normal, '20');
+    store.setItem(BEST_SCORE_KEYS.hard, '30');
+    store.setItem(HIGH_SCORE_KEY, '70');
+
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    expect(pressedDifficulty(root)).toEqual(['easy']);
+    expect(textOf(root, 'best')).toBe('5');
+    store.sets.length = 0;
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(store.sets).toContain(BEST_SCORE_KEYS.easy);
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.hard);
+    expect(store.sets).not.toContain(HIGH_SCORE_KEY);
+    expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('10');
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('30');
+    expect(store.values.get(HIGH_SCORE_KEY)).toBe('70');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 10 分');
+    expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('10');
+
+    store.sets.length = 0;
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(scene.engine.state.score).toBe(0);
+    expect(textOf(root, 'best')).toBe('10');
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.easy);
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.hard);
+    expect(store.sets).not.toContain(HIGH_SCORE_KEY);
+    expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('10');
+
+    await unmount();
+    const remounted = await mount('#/games/snake?debug=1');
+    expect(pressedDifficulty(remounted.root)).toEqual(['easy']);
+    expect(textOf(remounted.root, 'best')).toBe('10');
+    expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('10');
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('30');
+    expect(store.values.get(HIGH_SCORE_KEY)).toBe('70');
+  });
+
   it('writes only the normal tier key when a run beats the legacy value', async () => {
     store.setItem(DIFFICULTY_KEY, 'normal');
     store.setItem(HIGH_SCORE_KEY, '5');
