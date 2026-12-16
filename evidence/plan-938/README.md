@@ -39,13 +39,14 @@
 
 三棵产品树都由 `git archive` 展开的固定提交构建，构建前先按
 `evidence/plan-938/provenance.mjs` 重导出的
-`scripts/lib/product-tree-provenance.mjs` 校验：
+`scripts/lib/product-tree-provenance.mjs` 校验（`PRODUCT_TREE_ROOTS` 含受控
+`scripts/` 构建输入；这些归档早于 `scripts/lib/pages-deploy.mjs`，缺失根跳过）：
 
 | 车道 | 产品 commit | 产品树清单 | productTreeSha256 | 文件数 |
 | --- | --- | --- | --- | --- |
-| `before-route` | `d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c` | `before-route-product-tree.json` | `dbd6d7fcae94c0a49dff40b0cd07cf9e1fd2c7b9abfffbb6157553afa97367ab` | 130 |
-| `before-focus` | `da847c977a4ba390db14747b201fb7b0edc0f4f3` | `before-focus-product-tree.json` | `0726d3f792d23cef9841feebad802d240e1d1cc111b0c8c7f2782ef759c85f06` | 130 |
-| `after` | `1607a6b7359be575ca92d3f74ac52138bd096bbe` | `after-product-tree.json` | `d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d` | 130 |
+| `before-route` | `d3324d11d16d1c6fe3a9baf7b1b00b9c7e6c836c` | `before-route-product-tree.json` | `0ae1954b216a1c09ce8010f3d8ddfd3b24fd9e77fde7ca31575fe603d5ea959c` | 133 |
+| `before-focus` | `da847c977a4ba390db14747b201fb7b0edc0f4f3` | `before-focus-product-tree.json` | `87c3cb646745aca572a40d3f00f3aecf726123c784864d0750a62f2d9c2707b9` | 133 |
+| `after` | `1607a6b7359be575ca92d3f74ac52138bd096bbe` | `after-product-tree.json` | `0851977909be02e2ebaeab8bb2321e90ea40d6a9bbc2da294d55e52ef0752704` | 133 |
 
 合并后的 main 已经漂移过 After 产品提交，所以三棵树都不能用当前 checkout 代替。
 `capture.mjs` 在**任何 `vite build` 之前**对三棵树执行 `assertProductTrees`：任一

@@ -65,9 +65,9 @@ const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 /** `main` at capture time: the product commit the PNG describes. */
 const CAPTURE_COMMIT = '84a5b936b6a2fa5576d59a39907af5856fa982b2';
 
-/** Aggregate sha256 of the product files Vite builds (133 files on main). */
+/** Aggregate sha256 of the product files Vite builds (136 files at 84a5b936). */
 const PRODUCT_TREE_SHA256 =
-  '8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c';
+  '469ba145d4f39ecdbae7085a142879519c6b0884f1043c8fa17fa042d3914800';
 
 const VIEWPORT = { width: 1440, height: 1000, deviceScaleFactor: 1 };
 const SETTLE_MS = 400;

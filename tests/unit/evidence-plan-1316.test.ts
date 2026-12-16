@@ -821,13 +821,13 @@ describe('evidence/plan-1316-records provenance and environment', () => {
     );
     expect(BEFORE_PRODUCT_SHORT).toBe('c304abcd');
     expect(AFTER_PRODUCT_SHORT).toBe('c3e2b679');
-    expect(BEFORE_FILE_COUNT).toBe(152);
-    expect(AFTER_FILE_COUNT).toBe(153);
+    expect(BEFORE_FILE_COUNT).toBe(156);
+    expect(AFTER_FILE_COUNT).toBe(157);
     expect(BEFORE_PRODUCT_TREE_SHA256).toBe(
-      'e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df',
+      '4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df',
     );
     expect(AFTER_PRODUCT_TREE_SHA256).toBe(
-      '8d520b5b761a2724ecdcac004d3724d3d34de1a180e700437182bbb80ae4bdad',
+      'd2bd77b9928781b15b10576fd3932bb4777f579369786a2081737a59fa52aa6b',
     );
     expect(AFTER_PRODUCT_TREE_SHA256).not.toBe(BEFORE_PRODUCT_TREE_SHA256);
 
@@ -865,6 +865,10 @@ describe('evidence/plan-1316-records provenance and environment', () => {
       'vite.config.ts',
       'public',
       'src',
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
     ]);
 
     const isProductPath = (path: string): boolean =>

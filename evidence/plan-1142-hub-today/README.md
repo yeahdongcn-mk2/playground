@@ -17,11 +17,11 @@ Before 与 After 使用同一路由 `#/`、同一固定时钟、同一存储预�
 
 | 产品树 | 提交 | 文件数 | `computeProductTreeDigest` sha256 |
 | --- | --- | --- | --- |
-| Before | `81b6b8de0ff30fb805a50f885780825585093b62` | 147 | `fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395` |
-| After | `99705e5d572d5a84dc06e49f9b91478043a805b0` | 147 | `16926264009d546a1f3dd454302316989a1a69a4ac8c21561d45e80e0c587ca7` |
+| Before | `81b6b8de0ff30fb805a50f885780825585093b62` | 151 | `5b906c23b272810f0cc64d552f2d58db22c2710c9a39335220110e7dc29e8ae3` |
+| After | `99705e5d572d5a84dc06e49f9b91478043a805b0` | 151 | `085b7c0630cd1af64776b81a6d82894c1b9536ec9eafaa0ec684f77ee90f5c51` |
 
 脚本在 `vite build` 之前用 `scripts/lib/product-tree-provenance.mjs` 的
-`computeProductTreeDigest` 校验产品树摘要，并按阶段检查 `src/app/hub.ts` /
+`computeProductTreeDigest` 校验产品树摘要（`PRODUCT_TREE_ROOTS`，含受控 `scripts/` 构建输入），并按阶段检查 `src/app/hub.ts` /
 `src/app/app.ts` 的源码标记。旧树、错提交或产品树漂移都会在构建前失败，不会写出
 新截图覆盖已提交的证据。
 

@@ -112,7 +112,8 @@ rename 为最终名；任何断言失败都会删除临时文件，不会覆盖�
 
 产品树指纹由共享的 `scripts/lib/product-tree-provenance.mjs` 计算，覆盖
 `index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、
-`vite.config.ts`、`public/`、`src/` 与工作区里存在的 `.env*`；测试源与
+`vite.config.ts`、`public/`、`src/`、受控的 `scripts/` 构建输入（缺失的历史
+构建脚本根跳过；这两棵归档早于这些脚本）与工作区里存在的 `.env*`；测试源与
 `.DS_Store` 不计入，因为 Vite 不会打包它们。两份清单由
 `git archive <commit> | tar -x` 展开后运行共享 CLI 生成，提交在本目录，因此
 容器内不需要 git 历史。

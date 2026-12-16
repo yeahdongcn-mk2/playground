@@ -58,6 +58,10 @@ import {
  * non-zero before any Vite build starts.
  */
 
+const MISSING_HISTORICAL_BUILD_ROOTS = new Set(
+  ['scripts/lib/pages-deploy.mjs'],
+);
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_DIR = join(ROOT, 'evidence', 'plan-938');
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
@@ -85,12 +89,12 @@ const IMAGE_DIGEST =
 
 /** Pinned aggregate digests and file count for the three product trees. */
 const ROUTE_BEFORE_TREE_SHA256 =
-  'dbd6d7fcae94c0a49dff40b0cd07cf9e1fd2c7b9abfffbb6157553afa97367ab';
+  '0ae1954b216a1c09ce8010f3d8ddfd3b24fd9e77fde7ca31575fe603d5ea959c';
 const FOCUS_BEFORE_TREE_SHA256 =
-  '0726d3f792d23cef9841feebad802d240e1d1cc111b0c8c7f2782ef759c85f06';
+  '87c3cb646745aca572a40d3f00f3aecf726123c784864d0750a62f2d9c2707b9';
 const AFTER_TREE_SHA256 =
-  'd1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d';
-const PINNED_FILE_COUNT = 130;
+  '0851977909be02e2ebaeab8bb2321e90ea40d6a9bbc2da294d55e52ef0752704';
+const PINNED_FILE_COUNT = 133;
 const PROVENANCE_SCRIPT_PATH = join(EVIDENCE_DIR, 'provenance.mjs');
 const PROVENANCE_TYPES_PATH = join(EVIDENCE_DIR, 'provenance.d.mts');
 
@@ -1129,6 +1133,10 @@ const FIXTURE_FILES: Readonly<Record<string, string>> = {
   'vite.config.ts': 'export default {};\n',
   'public/favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
   'src/app/main.ts': 'export const main = 1;\n',
+  'scripts/lib/pages-deploy.mjs': 'export const fixture = "pages-deploy";\n',
+  'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
+  'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
+  'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
 };
 
 interface ExpectedTree {
@@ -1258,6 +1266,10 @@ describe('evidence/plan-938/provenance', () => {
       'vite.config.ts',
       'public',
       'src',
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
     ]);
 
     for (const [files, label] of [
@@ -1271,10 +1283,14 @@ describe('evidence/plan-938/provenance', () => {
       );
       expect(paths.filter((file) => EXCLUDED_FILE.test(file))).toEqual([]);
       for (const root of PRODUCT_TREE_ROOTS) {
-        expect(
-          paths.some((file) => file === root || file.startsWith(`${root}/`)),
-          `${label} 固定清单缺少构建输入 ${root}`,
-        ).toBe(true);
+        const present = paths.some(
+          (file) => file === root || file.startsWith(`${root}/`),
+        );
+        if (MISSING_HISTORICAL_BUILD_ROOTS.has(root)) {
+          expect(present, `${label} 历史归档不应包含 ${root}`).toBe(false);
+          continue;
+        }
+        expect(present, `${label} 固定清单缺少构建输入 ${root}`).toBe(true);
       }
       for (const [file, fileSha256] of Object.entries(files)) {
         expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);

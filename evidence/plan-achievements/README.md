@@ -159,14 +159,14 @@ Before 的操作区只有「导出存档」「导入存档」「返回大厅」�
 
 两个相位在构建前都由 `scripts/lib/product-tree-provenance.mjs` 对决定构建产物的
 产品输入（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、
-`public/`、`src/`）计算 sha256；逐文件清单分别保存在
+`public/`、`src/` 与受控 `scripts/` 构建输入）计算 sha256；逐文件清单分别保存在
 [before-product-tree.json](before-product-tree.json) 和
 [after-product-tree.json](after-product-tree.json)。
 
 | 相位 | commit | productTreeSha256 | fileCount |
 | --- | --- | --- | --- |
-| Before | `e876509bee11f32f018b1905e4f96d491442e4eb` | `a0fe85fb3912ed35697a76ecb2563bdaab7c511a72391b560b6975f4333d2858` | 131 |
-| After | `e6c8fc860b02c0062d5bfbc304af29969c82f649` | `8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c` | 133 |
+| Before | `e876509bee11f32f018b1905e4f96d491442e4eb` | `b28cb4e59a23ee4409148d0202986ed433c2320a77c34796c32b3baef901bb36` | 134 |
+| After | `e6c8fc860b02c0062d5bfbc304af29969c82f649` | `469ba145d4f39ecdbae7085a142879519c6b0884f1043c8fa17fa042d3914800` | 136 |
 
 Before 的清单没有 `src/app/achievements-page.ts` / `.css`，After 的清单包含它们，
 所以 Before / After 的差异不是只靠目录名标注。重新采集时脚本会先读这两份清单并逐

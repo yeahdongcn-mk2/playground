@@ -16,11 +16,12 @@
 
 | 阶段 | 产品提交 | 简短 | 产品树 digest | 文件数 |
 | --- | --- | --- | --- | --- |
-| Before | `c304abcd9914dae5b18b99178b43da2b229076b7` | `c304abcd` | `e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df` | 152 |
-| After | `4d3d90a5edbef3262ea876a11396220efab4a056` | `4d3d90a5` | `d54f628a0a508b27303f37bb23bb268806b376497e70657f65fa4d106a7d3281` | 153 |
+| Before | `c304abcd9914dae5b18b99178b43da2b229076b7` | `c304abcd` | `4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df` | 156 |
+| After | `4d3d90a5edbef3262ea876a11396220efab4a056` | `4d3d90a5` | `2ff0973ee87eaa82224a774f9c9408dd211b84fd184f1a8c088832ffa545f333` | 157 |
 
 - Before 是 Issue #1315 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`），尚无 `src/share/best-scores.ts` 与分档最高分：2048 只读写单个旧键 `2048.best`，打砖块还没有「最高分」HUD。两款游戏此时都已经有难度选择器与本地难度偏好。
 - After 是包含 2048（PR #1322，`4d3d90a5`）与打砖块（PR #1325，`b52bea3d`）分档最高分实现、单测与三套浏览器断言的固定产品提交 `4d3d90a5edbef3262ea876a11396220efab4a056`；其后的 `1fe76bac` 只同步生成计数文档，产品树相同，本收尾的后续提交只改证据 / 文档 / 测试，因此 After 构建仍对应最终 PR head 的产品源码。
+- 共享 `PRODUCT_TREE_ROOTS` 还包含受控的 `scripts/` 构建输入（`scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`），其它 `scripts/` 截图 / CI / 工具脚本不计入。
 - 两棵树都在构建前通过 `evidence/plan-1315/provenance.mjs` 校验固定 manifest 与聚合 digest，并检查阶段源码标记：Before 不存在 `src/share/best-scores.ts`、`src/games/2048/view.ts` 保留 `BEST_SCORE_KEY = '2048.best'` 且不含 `readBestScore` / `recordBestScore`、`src/games/breakout/view.ts` 不含 `data-testid="best"` / `最高分`；After 必须存在共享 `readBestScore` / `recordBestScore` 契约，2048 与打砖块视图都包含分档读写、`data-testid="best"` 与难度选择器，打砖块 HUD 还包含「最高分」。任一漂移都会在 `vite build` 之前失败，不会覆盖现有 PNG 或报告。
 - 复核一棵已展开的固定归档（只读，不启动浏览器）：
 

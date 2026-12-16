@@ -75,6 +75,7 @@ export interface RunProductTreeProvenanceCliOptions {
   name?: string;
 }
 
+export const BUILD_SCRIPT_ROOTS: readonly string[];
 export const PRODUCT_TREE_ROOTS: readonly string[];
 export const PRODUCT_TREE_SHA256_PATTERN: RegExp;
 export const PRODUCT_TREE_COMMIT_PATTERN: RegExp;

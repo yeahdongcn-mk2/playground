@@ -24,19 +24,22 @@ Before 树由 `git archive 95110869` 展开，After 树由 `git archive 629239ab
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**，也不把工作树
 HEAD 当提交标签。两棵树在 `vite build` 前都会用 `computeProductTreeDigest`
 校验 `src/`、`index.html`、`package.json`、`package-lock.json`、
-`tsconfig.json`、`vite.config.ts`、根 `.env*` 与 `public/` 的聚合摘要（按
+`tsconfig.json`、`vite.config.ts`、根 `.env*`、`public/` 与受控 `scripts/` 构建输入
+（`scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、
+`scripts/lib/pwa-build.mjs`、`scripts/pwa/`）的聚合摘要（按
 `PRODUCT_TREE_ROOTS`，测试文件除外）：
 
 | 车道 | 产品文件数 | 产品树摘要 |
 | --- | --- | --- |
-| Before | 146 | `329f335ac8f48a80444d13d844b1e0b5a68fec2ac2c904b2836f818d269bd651` |
-| After | 147 | `fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395` |
+| Before | 150 | `0e2113b831438595c01a48aeda2dbdc41912f42195e6dfd514e3feeebc8da49f` |
+| After | 151 | `5b906c23b272810f0cc64d552f2d58db22c2710c9a39335220110e7dc29e8ae3` |
 
 树漂移、复用旧 `.plan` 树或用错提交都会在构建前失败，不会覆盖已提交证据。
 After 的产品树摘要与 `evidence/plan-1141-hub` 的 After 相同：内容任务早已
 合入，大厅任务只改了同一产品树里的 `hub.ts` 与 `about-page.ts` 注释，因此
 两个证据共享同一 After 产品树。两棵树的 `scripts/` 由 `git archive` 的固定
-提交一并展开，但不在产品摘要的覆盖范围内；摘要只约束决定预览的产品输入。
+提交一并展开；其中决定构建的受控脚本已纳入产品摘要，其它截图 / CI / 工具
+脚本不纳入。
 
 ## 场景与断言
 

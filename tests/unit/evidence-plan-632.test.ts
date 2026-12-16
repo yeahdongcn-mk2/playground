@@ -35,6 +35,11 @@ import {
   assertRecordedAfterCommit,
   digestProductTreeFiles,
 } from '../../evidence/plan-632-minesweeper/provenance.mjs';
+import { BUILD_SCRIPT_ROOTS } from '../../scripts/lib/product-tree-provenance.mjs';
+
+const MISSING_HISTORICAL_BUILD_ROOTS = new Set(
+  BUILD_SCRIPT_ROOTS,
+);
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE_ROOT = join(ROOT, 'evidence');
@@ -641,6 +646,10 @@ describe('evidence/plan-632-minesweeper provenance', () => {
       'vite.config.ts',
       'public',
       'src',
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
     ]);
 
     const excludedFile = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
@@ -655,10 +664,14 @@ describe('evidence/plan-632-minesweeper provenance', () => {
         `${tree} 固定清单不应包含测试源`,
       ).toEqual([]);
       for (const root of PRODUCT_TREE_ROOTS) {
-        expect(
-          paths.some((file) => file === root || file.startsWith(`${root}/`)),
-          `${tree} 固定清单缺少构建输入 ${root}`,
-        ).toBe(true);
+        const present = paths.some(
+          (file) => file === root || file.startsWith(`${root}/`),
+        );
+        if (MISSING_HISTORICAL_BUILD_ROOTS.has(root)) {
+          expect(present, `${tree} 历史归档不应包含 ${root}`).toBe(false);
+          continue;
+        }
+        expect(present, `${tree} 固定清单缺少构建输入 ${root}`).toBe(true);
       }
       for (const [file, fileSha256] of Object.entries(files)) {
         expect(file.startsWith('/'), `${file} 必须是相对 POSIX 路径`).toBe(false);
@@ -800,6 +813,10 @@ const PLAN632_FIXTURE_FILES = {
   'vite.config.ts': 'export default {};\n',
   'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
   'src/app/main.ts': 'export const answer = 42;\n',
+  'scripts/lib/pages-deploy.mjs': 'export const fixture = "pages-deploy";\n',
+  'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
+  'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
+  'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
 } as const;
 
 interface Plan632FixtureTree {

@@ -69,16 +69,16 @@ export const AFTER_PRODUCT_COMMIT =
 /** Short form of the final product-tree commit used in prose. */
 export const AFTER_PRODUCT_SHORT = '08b1fe70';
 
-/** Product-tree digest of the Before baseline (147 files). */
+/** Product-tree digest of the Before baseline (151 files). */
 export const BEFORE_TREE_SHA256 =
-  'f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07';
-/** Product-tree digest of the After product tree (152 files). */
+  '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
+/** Product-tree digest of the After product tree (156 files). */
 export const AFTER_TREE_SHA256 =
-  '8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327';
+  '31ec9a6831cae0088e6f71b84ee1242b0acfc0ce6ec83f1736b748621d46ab95';
 /** Number of product-tree files in the Before baseline. */
-export const BEFORE_FILE_COUNT = 147;
+export const BEFORE_FILE_COUNT = 151;
 /** Number of product-tree files in the After product tree. */
-export const AFTER_FILE_COUNT = 152;
+export const AFTER_FILE_COUNT = 156;
 
 /** The four games the difficulty evidence covers, in contract order. */
 export const GAMES = Object.freeze([

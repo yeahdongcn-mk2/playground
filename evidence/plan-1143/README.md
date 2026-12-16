@@ -9,7 +9,7 @@
 - **B「本次收口合并」**：Before 是 `14b7a094`，After 是接着合入 t1/t2 文档、
   两份文档守卫单测（`tests/unit/framework-lobby-docs.test.ts`、
   `tests/unit/readme-lobby-docs.test.ts`）与生成计数的 `bbcd28b5`。两者产品树
-  逐文件相同（同一个 `computeProductTreeDigest` sha256 与 147 个文件），因此
+  逐文件相同（同一个 `computeProductTreeDigest` sha256 与 151 个文件），因此
   两张 PNG 预期逐字节一致；B 证明本次收口（文档、文档守卫测试与生成计数，
   均不属于产品树）没有改 UI。
 
@@ -34,13 +34,13 @@
 
 产品树在 `vite build` 之前用 `scripts/lib/product-tree-provenance.mjs` 的
 `computeProductTreeDigest` 校验（`src/`、`index.html`、`package.json`、
-`package-lock.json`、`tsconfig.json`、`vite.config.ts`、根 `.env*` 与
-`public/`，测试文件除外）：
+`package-lock.json`、`tsconfig.json`、`vite.config.ts`、根 `.env*`、
+`public/` 与受控 `scripts/` 构建输入，测试文件除外）：
 
 | 产品树 | 提交 | 文件数 | `computeProductTreeDigest` sha256 |
 | --- | --- | --- | --- |
-| 旧大厅 | `59376313` | 145 | `69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0` |
-| 新大厅 / 收口合并 | `14b7a094` / `bbcd28b5` | 147 | `25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54` |
+| 旧大厅 | `59376313` | 149 | `a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae` |
+| 新大厅 / 收口合并 | `14b7a094` / `bbcd28b5` | 151 | `c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e` |
 
 旧树由 `git archive 59376313` 展开，新树由 `git archive 14b7a094` 展开；B 的
 After 树由 `git archive bbcd28b5` 独立展开并独立构建。采集脚本**不构建当前
@@ -106,8 +106,8 @@ After（`14b7a094`，`at-docs-merge-1440x1000.png`）：
 ## B：收口合并没有改 UI
 
 `14b7a094` 与 `bbcd28b5` 的产品树摘要同为
-`25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54`
-（147 文件），所以 `at-docs-merge-1440x1000.png` 与
+`c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e`
+（151 文件），所以 `at-docs-merge-1440x1000.png` 与
 `after-docs-merge-1440x1000.png` 的 sha256 都是
 `649c4ce845dfb0821c3f2a2adb3c19be22e62f61082b5f51a8a9737a8b5e4907`，像素差
 为 `0`。这不是复制文件：脚本从两棵独立的 `git archive` 树分别构建、分别

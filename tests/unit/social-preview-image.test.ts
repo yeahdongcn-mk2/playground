@@ -71,9 +71,9 @@ const BEFORE_BYTES = 276_189;
 
 /** Product commit the #1150 capture was built from (#1151 merged to main). */
 const CAPTURE_COMMIT = '977777c26c31bcb76b10c51e399ff5fab42a66f4';
-/** Aggregate digest of that commit's product tree (145 product files). */
+/** Aggregate digest of that commit's product tree (149 product files). */
 const CAPTURE_TREE_SHA256 =
-  '0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77';
+  'bfa3db504057a3fac968321bd47918b5e6da86986de7a34acc0a953a4baf1f4d';
 
 /** Shared flags `parseCaptureEngine` maps to WebKit; this script rejects them. */
 const WEBKIT_FLAGS = [

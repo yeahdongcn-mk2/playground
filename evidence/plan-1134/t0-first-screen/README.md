@@ -19,8 +19,8 @@ checkout 的未提交状态。证据文件本身在 After 产品提交之后加�
 
 | 产品树 | 提交 | `computeProductTreeDigest` sha256 |
 | --- | --- | --- |
-| Before | `e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea` | `16926264009d546a1f3dd454302316989a1a69a4ac8c21561d45e80e0c587ca7` |
-| After | `01b5824f1afdf4258a46c2c590d41a0d40a66472` | `25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54` |
+| Before | `e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea` | `085b7c0630cd1af64776b81a6d82894c1b9536ec9eafaa0ec684f77ee90f5c51` |
+| After | `01b5824f1afdf4258a46c2c590d41a0d40a66472` | `c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e` |
 
 脚本在 `vite build` 之前校验产品树摘要与 `src/app/hub.ts` 的 hero 标记，并断言
 Before 的次入口行在 featured card 之后、After 的在之前；旧树、错提交或产品树漂移

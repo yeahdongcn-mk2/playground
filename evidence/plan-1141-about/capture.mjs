@@ -84,14 +84,15 @@ const BEFORE_COMMIT = '95110869ddb63266dfbc99bae658b16263716492';
 // directory has the same product tree, so the digest stays stable.
 const PINNED_AFTER_COMMIT = '629239ab4062fc5520e90ea5c5190c605e0d5e9f';
 // Aggregate digests of each pinned product tree (src/, index.html, package
-// files, vite config, public/; test files excluded). They stop a stale
-// `.plan` extraction from being built under a new commit.
+// files, vite config, public/, plus the controlled scripts/ build inputs;
+// test files excluded). They stop a stale `.plan` extraction from being built
+// under a new commit.
 const BEFORE_TREE_SHA256 =
-  '329f335ac8f48a80444d13d844b1e0b5a68fec2ac2c904b2836f818d269bd651';
+  '0e2113b831438595c01a48aeda2dbdc41912f42195e6dfd514e3feeebc8da49f';
 const AFTER_TREE_SHA256 =
-  'fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395';
-const BEFORE_FILE_COUNT = 146;
-const AFTER_FILE_COUNT = 147;
+  '5b906c23b272810f0cc64d552f2d58db22c2710c9a39335220110e7dc29e8ae3';
+const BEFORE_FILE_COUNT = 150;
+const AFTER_FILE_COUNT = 151;
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const SETTLE_MS = 300;
 const ABOUT_TIMEOUT_MS = 20_000;

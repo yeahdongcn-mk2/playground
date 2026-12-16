@@ -113,14 +113,14 @@ Before 的操作区只有「导出存档」「导入存档」「返回大厅」�
 
 两个相位在构建前都由 `scripts/lib/product-tree-provenance.mjs` 对决定构建产物的
 产品输入（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、
-`public/`、`src/`）计算 sha256；逐文件清单分别保存在
+`public/`、`src/` 与受控 `scripts/` 构建输入）计算 sha256；逐文件清单分别保存在
 [before-product-tree.json](before-product-tree.json) 和
 [after-product-tree.json](after-product-tree.json)。
 
 | 相位 | commit | productTreeSha256 | fileCount |
 | --- | --- | --- | --- |
-| Before | `636f1ae63869f66f332ce85c6efbb5583236be89` | `6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490` | 133 |
-| After | `80ca76680878ba87845fa90f1429de97984e220a` | `8c178821a7e571880ccf8bfeb8eb9a601ac291b098928d209040ade9577c0a8c` | 133 |
+| Before | `636f1ae63869f66f332ce85c6efbb5583236be89` | `114562bb9531b4ac9fc7b993a08855edceb85de7f7b1aa208c6794b7dcfaaa20` | 136 |
+| After | `80ca76680878ba87845fa90f1429de97984e220a` | `469ba145d4f39ecdbae7085a142879519c6b0884f1043c8fa17fa042d3914800` | 136 |
 
 重新采集时脚本会先读这两份清单并逐文件比对；树漂移会列出新增 / 删除 / 修改的
 路径并失败，而不是把另一棵树标成记录的 commit。显式 `--after-commit` 换成新

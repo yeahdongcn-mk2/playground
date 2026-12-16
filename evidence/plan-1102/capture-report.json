@@ -6,13 +6,13 @@
   "provenance": {
     "before": {
       "commit": "55ade0831744afcdbf97c94ab7ff87fb48eca8e9",
-      "productTreeSha256": "ac072861de4cc51d9aa5e2036c51a4ec3b8e1e705ec7b7508d83806bd8d22ba3",
-      "fileCount": 143
+      "productTreeSha256": "be80b24c866ead5d654e076f7a651670f096c16db83570a8b3eb50755b931e44",
+      "fileCount": 147
     },
     "after": {
       "commit": "c6d7f7b866e21728b248e671409e81269d4b9079",
-      "productTreeSha256": "bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e",
-      "fileCount": 145
+      "productTreeSha256": "4575a95297cf19321b12cc297db5313efef56b245ebe3eafe4da0c2b16e2d1d1",
+      "fileCount": 149
     },
     "productTreeRoots": [
       "index.html",
@@ -21,13 +21,17 @@
       "tsconfig.json",
       "vite.config.ts",
       "public",
-      "src"
+      "src",
+      "scripts/lib/pages-deploy.mjs",
+      "scripts/generate-pwa.mjs",
+      "scripts/lib/pwa-build.mjs",
+      "scripts/pwa"
     ]
   },
   "afterBuildTree": {
     "root": ".plan/plan-1102-after",
-    "productTreeSha256": "bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e",
-    "fileCount": 145
+    "productTreeSha256": "4575a95297cf19321b12cc297db5313efef56b245ebe3eafe4da0c2b16e2d1d1",
+    "fileCount": 149
   },
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",

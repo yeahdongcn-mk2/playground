@@ -8,8 +8,8 @@ the branch commit that adds Snake's tiers on top of main's 2048 tiers.
 
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
-| Before (main) | `3b556a49ab49dde302585df575a463c64077b802` | `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07` | 147 |
-| After (branch) | `3e1a653e8d4ce80a14db7c348ef771db841ef254` | `cb42f1b1344432830a279af12b987bad820d12676da998501642463dce22bef0` | 152 |
+| Before (main) | `3b556a49ab49dde302585df575a463c64077b802` | `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f` | 151 |
+| After (branch) | `3e1a653e8d4ce80a14db7c348ef771db841ef254` | `0f85cd18c0516239643186c4ef1e0f11f63844b66e6de1e324af975548d86a14` | 156 |
 
 Both commits are checked against the pinned product-tree digest and
 phase-specific source markers before building: Before has no

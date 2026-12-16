@@ -42,12 +42,12 @@
 
 After 树在构建前由 `scripts/lib/product-tree-provenance.mjs` 对决定构建产物的
 产品输入（`index.html`、`package*.json`、`tsconfig.json`、`vite.config.ts`、
-`public/`、`src/`）计算 sha256；逐文件清单保存在
+`public/`、`src/` 与受控 `scripts/` 构建输入）计算 sha256；逐文件清单保存在
 [after-product-tree.json](after-product-tree.json)：
 
 - `commit`: `5dc93b9b5fb152055ad382127be7b318c9da66e6`
-- `productTreeSha256`: `6d587d29cc758ba37586f2951b206554908ca9999982128a0fd686cfeab63490`
-- `fileCount`: 133
+- `productTreeSha256`: `114562bb9531b4ac9fc7b993a08855edceb85de7f7b1aa208c6794b7dcfaaa20`
+- `fileCount`: 136
 
 重新采集时脚本会先读这份清单并逐文件比对；树漂移会列出新增 / 删除 / 修改的
 路径并失败，而不是把另一棵树标成 `5dc93b9b`。复核命令：

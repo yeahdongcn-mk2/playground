@@ -9,8 +9,8 @@
     },
     "after": {
       "commit": "1607a6b7359be575ca92d3f74ac52138bd096bbe",
-      "productTreeSha256": "d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d",
-      "fileCount": 130
+      "productTreeSha256": "0851977909be02e2ebaeab8bb2321e90ea40d6a9bbc2da294d55e52ef0752704",
+      "fileCount": 133
     },
     "productTreeRoots": [
       "index.html",
@@ -19,13 +19,17 @@
       "tsconfig.json",
       "vite.config.ts",
       "public",
-      "src"
+      "src",
+      "scripts/lib/pages-deploy.mjs",
+      "scripts/generate-pwa.mjs",
+      "scripts/lib/pwa-build.mjs",
+      "scripts/pwa"
     ]
   },
   "afterBuildTree": {
     "root": ".plan/plan-905-after",
-    "productTreeSha256": "d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d",
-    "fileCount": 130
+    "productTreeSha256": "0851977909be02e2ebaeab8bb2321e90ea40d6a9bbc2da294d55e52ef0752704",
+    "fileCount": 133
   },
   "engine": "Chromium",
   "browserVersion": "156.0.8078.80",

@@ -3,10 +3,10 @@
 同一场景、同一主题、同一初始状态的真实构建截图，用于证明俄罗斯方块视图接入三档难度选择器后普通入口的 READY 画面变化，以及 320×640 下选择器不横向溢出且触控高度 ≥44px。
 
 - **Before**：main 基线 `3b556a49ab49dde302585df575a463c64077b802`
-  - 产品树摘要 `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07`（147 个文件）
+  - 产品树摘要 `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f`（151 个文件）
   - 此时 `tetris-view.ts` 忽略 `start.config.difficulty`，侧栏没有难度选择器。
 - **After**：改动 commit `eb5b45198c5d76388f88853afccd52973c84f10e`
-  - 产品树摘要 `e8adc5e4caa6e851901e7055aa203037d3e9a33024dbb3c4aaffa511b588c7c6`（152 个文件）
+  - 产品树摘要 `81eee012c61cdc9533de1d98babbb289fffdd894aa475fc91c50730dc0c69cce`（156 个文件）
   - 侧栏新增 `data-testid="difficulty-selector"`（「简单」「普通」「困难」），默认选中「普通」，`aria-pressed` 单选，普通档手感与基线逐项一致。
   - 该 commit 位于 rebase 到最新 main 后的分支上（已并入打砖块难度选择器等 main 改动），在视图内重建引擎、不改引擎公共 API，并补齐选择器焦点与加载期状态；按该产品树重新校验并重采，俄罗斯方块选择器渲染结果不变。后续提交仅追加测试、文档与证据守卫，产品树摘要保持不变。
 - **场景**：`#/games/tetris?debug=1&seed=135&piece=T&board=<固定棋盘>`，READY 遮罩状态，深色主题，`prefers-reduced-motion: reduce`，`zh-CN`，`UTC`，DPR 1，`scrollY = 0`。

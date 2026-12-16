@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | 产品代码 | `da8ceedb74fde6efcf0b6468401b1b383ce2553b`（#909 合入导出模块后的提交；战绩册操作区没有导出按钮） | `5e1221fca82763fb351b15874ffbf3294bd04a79`（视觉 After；之后的证据、文档与评审修补提交不改变页面外观） |
 | 构建来源 | `.plan/plan-903-before`，由 `git archive da8ceedb` 展开的固定产品树 | `.plan/plan-903-after`，由 `git archive 5e1221fc` 展开的固定产品树 |
-| 产品树 digest | `9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb`（`before-product-tree.json`，127 个文件） | `eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3`（`after-product-tree.json`，128 个文件） |
+| 产品树 digest | `ed69c009061a6b478543b1db1f36acd7f99bea3f69e15967edf153ed4e46438c`（`before-product-tree.json`，130 个文件） | `d493c45a06291312ececbdcced489303fed85d02a61f5865285cb605d398d47b`（`after-product-tree.json`，131 个文件） |
 | 页面场景 | `/#/records` | 同左 |
 | 预置数据 | `localStorage` 键 `playground:v1:report.history` 中 2 条真实战绩（snake / tetris） | 同左 |
 | 视口 | 1440×1000、320×640（DPR 1） | 同左 |
@@ -33,9 +33,14 @@
 各自的产品树 digest 与逐文件清单：
 
 - `before-product-tree.json`：`da8ceedb` 的产品树清单，聚合 digest
-  `9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb`，127 个文件。
+  `ed69c009061a6b478543b1db1f36acd7f99bea3f69e15967edf153ed4e46438c`，130 个文件。
 - `after-product-tree.json`：`5e1221fc` 的产品树清单，聚合 digest
-  `eddf68b0a85dc3a29745d6fe5e2a5baed339d4ef701c8e4546c44878f1dc02d3`，128 个文件。
+  `d493c45a06291312ececbdcced489303fed85d02a61f5865285cb605d398d47b`，131 个文件。
+
+共享 `PRODUCT_TREE_ROOTS` 还包含这些固定归档中存在的受控 `scripts/` 构建输入
+（`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；两棵归档
+早于 `scripts/lib/pages-deploy.mjs`，缺失的构建脚本根跳过），其它 `scripts/`
+截图 / CI / 工具脚本不计入。
 
 采集脚本在**任何 `vite build` 之前**对两棵树执行 `assertProductTrees`：任一归档
 漂移（包括根级 `.env*` 构建输入）都会拒绝采集，并按 `added` / `removed` /
@@ -151,5 +156,5 @@ Chromium `156.0.8078.80`）内按上面的复现步骤重采：分别构建
 再抓取 2 个视口。4 张 PNG 的 IHDR 尺寸（1440×1000 / 320×640）和 sha256 与提交值
 逐字节一致，断言全部通过，`capture-report.json` 重新生成。报告中的
 `provenance.before.productTreeSha256` 与 `provenance.after.productTreeSha256`
-分别是 `9d0679a5…aad4fb` 与 `eddf68b0…dc02d3`，`afterBuildTree` 的 digest 与
+分别是 `ed69c009…4e46438c` 与 `d493c45a…d398d47b`，`afterBuildTree` 的 digest 与
 After 固定清单一致，`afterBuildTree.root` 为 `.plan/plan-903-after`。

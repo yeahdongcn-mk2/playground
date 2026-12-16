@@ -11,8 +11,8 @@ eyebrow is intentionally `2D · 益智 · Phaser 4` in both phases.
 
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
-| Before (main, Phaser) | `56fc6fbc4a431f4598515e7ac54448d291200dde` | `30fe3e5df14162191865eb32965679842b3a7fba179d575fb696eb5cbfbe8027` | 148 |
-| After (branch, Canvas 2D) | `0cded1201b4ddfee3427a4ff073f877bc77730fa` | `315a6960e6b77dbb1a04b0e44756ad8eec906f16bb479906596a50d04366d98a` | 148 |
+| Before (main, Phaser) | `56fc6fbc4a431f4598515e7ac54448d291200dde` | `b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f` | 152 |
+| After (branch, Canvas 2D) | `0cded1201b4ddfee3427a4ff073f877bc77730fa` | `aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6` | 152 |
 
 The After commit contains the production and test changes; this evidence
 directory is excluded from the product-tree digest. Both commits are checked

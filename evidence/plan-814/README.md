@@ -13,8 +13,9 @@
   的证据提交只新增证据与结构守卫，不改变被构建的产品源码。
 - 产品树 provenance：`--after-commit` 不是只写进报告的标签。`capture.mjs` 在构建前用
   [`provenance.mjs`](provenance.mjs) 对两棵树做确定性 sha256 校验：构建输入根见该模块的
-  `PRODUCT_TREE_ROOTS`，另外计入工作区里存在的 `.env*`（Vite 会读取它）；`*.test.ts` /
-  `*.spec.ts` 与 `.DS_Store` 不参与构建，也不计入指纹。
+  `PRODUCT_TREE_ROOTS`（含受控的 `scripts/` 构建输入；本 lane 的两棵历史归档早于这些
+  脚本，缺失的构建脚本根跳过），另外计入工作区里存在的 `.env*`（Vite 会读取它）；
+  `*.test.ts` / `*.spec.ts` 与 `.DS_Store` 不参与构建，也不计入指纹。
   - Before 产品树 sha256：`5f7078316e16dfcfd626e5d1001c1a3a7048100994e9305e1c8a2f57df7cc079`
     （`6b4bbe3e` 的构建输入）。
   - After 产品树 sha256：`db68e73565f6e8dbf51c854796c1d013bffcf26aedea885088d20b7151cef8fa`

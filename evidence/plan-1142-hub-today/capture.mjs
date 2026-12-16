@@ -92,14 +92,15 @@ const BEFORE_COMMIT = '81b6b8de0ff30fb805a50f885780825585093b62';
 // the evidence commit has the same product tree, so the digest stays stable.
 const PINNED_AFTER_COMMIT = '99705e5d572d5a84dc06e49f9b91478043a805b0';
 // Aggregate digests of each pinned product tree (src/, index.html, package
-// files, vite config, public/; test files excluded). They stop a stale
-// `.plan` extraction from being built under a new commit.
+// files, vite config, public/, plus the controlled scripts/ build inputs;
+// test files excluded). They stop a stale `.plan` extraction from being built
+// under a new commit.
 const BEFORE_TREE_SHA256 =
-  'fe13214f584bdd5d0fdda26cb13ecce8d0c774b1569e19b4dba9ca9c1c540395';
+  '5b906c23b272810f0cc64d552f2d58db22c2710c9a39335220110e7dc29e8ae3';
 const AFTER_TREE_SHA256 =
-  '16926264009d546a1f3dd454302316989a1a69a4ac8c21561d45e80e0c587ca7';
-const BEFORE_FILE_COUNT = 147;
-const AFTER_FILE_COUNT = 147;
+  '085b7c0630cd1af64776b81a6d82894c1b9536ec9eafaa0ec684f77ee90f5c51';
+const BEFORE_FILE_COUNT = 151;
+const AFTER_FILE_COUNT = 151;
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const DAILY_DATE_KEY = '2026-12-12';
 const DAILY_GAME_ID = 'breakout';

@@ -437,8 +437,8 @@ describe('evidence/plan-1271 capture report contract', () => {
     );
     expect(BEFORE_BASELINE_SHORT).toBe('3b556a49');
     expect(AFTER_PRODUCT_SHORT).toBe('08b1fe70');
-    expect(BEFORE_FILE_COUNT).toBe(147);
-    expect(AFTER_FILE_COUNT).toBe(152);
+    expect(BEFORE_FILE_COUNT).toBe(151);
+    expect(AFTER_FILE_COUNT).toBe(156);
     expect(report.afterCommit.commit).not.toBe(report.beforeCommit.commit);
     expect(report.afterCommit.sha256).not.toBe(report.beforeCommit.sha256);
   });

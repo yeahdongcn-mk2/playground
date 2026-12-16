@@ -4,13 +4,13 @@
   "title": "Snake and 2048 three-tier difficulty selectors",
   "beforeCommit": {
     "commit": "3b556a49ab49dde302585df575a463c64077b802",
-    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
-    "fileCount": 147
+    "sha256": "5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f",
+    "fileCount": 151
   },
   "afterCommit": {
     "commit": "3e1a653e8d4ce80a14db7c348ef771db841ef254",
-    "sha256": "cb42f1b1344432830a279af12b987bad820d12676da998501642463dce22bef0",
-    "fileCount": 152
+    "sha256": "0f85cd18c0516239643186c4ef1e0f11f63844b66e6de1e324af975548d86a14",
+    "fileCount": 156
   },
   "scenario": {
     "routes": [

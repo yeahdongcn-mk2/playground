@@ -13,7 +13,7 @@
 | 车道 | 产品提交 | 说明 |
 | --- | --- | --- |
 | Before | `e22d5879fe730a645f54751f886fe5ebd8a0e9d2`（`e22d5879`） | 改版前的 main：hero 是「一块画布，无限种玩法。」，带 `Vite 8 + TypeScript 7 + Phaser 4` 底座说明、`hero-stats` 术语栏和「看看框架能力」按钮。 |
-| After | `977777c26c31bcb76b10c51e399ff5fab42a66f4`（`977777c2`） | #1151 合入 `main` 后的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。产品树摘要为 `0a551725…`，与合并前分支提交 `729331be` 相同，所以 2 张 After PNG 无需重采，4 张已提交 PNG 字节不变。 |
+| After | `977777c26c31bcb76b10c51e399ff5fab42a66f4`（`977777c2`） | #1151 合入 `main` 后的产品提交：hero 改写为「街机厅开场，今天这一局。」，保留六款游戏、今日一局和唯一主 CTA；标题与生成产物同步。产品树摘要为 `bfa3db50…`，与合并前分支提交 `729331be` 相同，所以 2 张 After PNG 无需重采，4 张已提交 PNG 字节不变。 |
 
 Before 树由 `git archive e22d5879` 展开，After 树由 `git archive 977777c2`
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**，也不读取
@@ -22,8 +22,8 @@ Before 树由 `git archive e22d5879` 展开，After 树由 `git archive 977777c2
 `729331be` 不是 `origin/main` 祖先，只作为历史说明保留，不再是可复采 pin。
 `--after-commit` 必填且必须等于固定的
 After 提交；两棵树在构建前都会用 `computeProductTreeDigest` 校验 `src/`、
-`index.html`、`package*.json`、`vite.config.ts` 与 `public/` 的聚合摘要（Before
-`fe4859ba…`、After `0a551725…`，各 145 个产品文件），并检查产品标记，树漂移
+`index.html`、`package*.json`、`vite.config.ts`、`public/` 与受控 `scripts/`
+构建输入的聚合摘要（Before `acbc4576…`、After `bfa3db50…`，各 149 个产品文件），并检查产品标记，树漂移
 或复用旧 `.plan` 树即在构建前失败，不会覆盖已提交证据。
 
 ## 场景与断言

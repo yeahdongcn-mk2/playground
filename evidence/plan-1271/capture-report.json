@@ -5,13 +5,13 @@
   "title": "Four-game difficulty Before / After evidence (#1271 t2)",
   "beforeCommit": {
     "commit": "3b556a49ab49dde302585df575a463c64077b802",
-    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
-    "fileCount": 147
+    "sha256": "5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f",
+    "fileCount": 151
   },
   "afterCommit": {
     "commit": "08b1fe70a8399ce59eafe019579361977ea0195a",
-    "sha256": "8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327",
-    "fileCount": 152
+    "sha256": "31ec9a6831cae0088e6f71b84ee1242b0acfc0ce6ec83f1736b748621d46ab95",
+    "fileCount": 156
   },
   "scenario": {
     "state": "READY",
