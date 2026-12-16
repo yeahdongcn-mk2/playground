@@ -36,8 +36,9 @@ import {
  * then shows the imported record, the twelve `records-best-<gameId>-<difficulty>`
  * values match the imported per-tier keys item by item, `#/daily` shows the
  * imported three-day streak, all four game pages read the imported difficulty
- * preference back, the Snake page reads the imported legacy best score back,
- * and all stored keys are byte-for-byte the exported values. The same context B
+ * preference back, the Snake page reads the imported tier selected by its
+ * difficulty key back while the legacy key stays stored, and all stored keys
+ * are byte-for-byte the exported values. The same context B
  * then imports a legacy save carrying only `snake.highscore` and `2048.best` to
  * prove normal-tier fallback only, and an invalid / negative save to prove every
  * best-score board value falls back to `0`; export, imports and readbacks stay
@@ -125,6 +126,11 @@ const BEST_SCORE_VALUES: Readonly<
 type BestScoreBoard = Readonly<
   Record<BestScoreGameId, Readonly<Record<DifficultyTier, number>>>
 >;
+
+/** The Snake page must show the imported best score for its selected tier. */
+const SNAKE_BEST_VALUE = String(
+  BEST_SCORE_VALUES.snake[DIFFICULTY_VALUES.snake],
+);
 
 /** The 2048 legacy single best-score key, still owned by the save namespace. */
 const LEGACY_2048_KEY = `${NAMESPACE}2048.best`;
@@ -667,11 +673,11 @@ export function defineSaveTransferCases(): void {
       );
       await expectNoNetworkCalls(pageB, 'context B daily readback');
 
-      // The imported best score and difficulty preference are read back by
-      // the real Snake page.
+      // The imported difficulty preference and that tier's best score are
+      // read back by the real Snake page; the legacy key stays stored.
       await pageB.goto('/#/games/snake?debug=1');
       await expect(pageB.getByTestId('snake-game')).toBeVisible();
-      await expect(pageB.getByTestId('best')).toHaveText(SCORE_VALUE, {
+      await expect(pageB.getByTestId('best')).toHaveText(SNAKE_BEST_VALUE, {
         timeout: 20_000,
       });
       await expect
