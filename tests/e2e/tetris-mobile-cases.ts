@@ -1,10 +1,13 @@
 import { expect, test } from './fixtures';
 import {
+  boardWithBottomGap,
   expectNoHorizontalOverflow,
   lockedCellCount,
   openTetris,
   readState,
   readStatus,
+  readStoredBestScore,
+  seedTetrisBestScores,
   startGame,
 } from './tetris-helpers';
 
@@ -61,7 +64,8 @@ export function defineTetrisMobileCases(): void {
       page,
     }) => {
       await page.setViewportSize({ width: 320, height: 640 });
-      await openTetris(page, { piece: 'T' });
+      await seedTetrisBestScores(page, { easy: 5, hard: 90 });
+      await openTetris(page, { piece: 'O', board: boardWithBottomGap() });
       await expectNoHorizontalOverflow(page);
 
       const selector = page.getByTestId('difficulty-selector');
@@ -82,9 +86,18 @@ export function defineTetrisMobileCases(): void {
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320.5);
       }
 
+      // The normal tier has no record while easy / hard do: it shows 0 and
+      // never borrows another tier's record.
+      await expect(page.getByTestId('best')).toHaveText('0');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'easy')).toBe('5');
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
+
       await buttons.nth(2).tap();
       await expect(buttons.nth(2)).toHaveAttribute('aria-pressed', 'true');
       await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      // Switching to hard shows its own record immediately.
+      await expect(page.getByTestId('best')).toHaveText('90');
       await expectNoHorizontalOverflow(page);
       expect(
         await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
@@ -101,10 +114,13 @@ export function defineTetrisMobileCases(): void {
         'true',
       );
       await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
+      // The selected tier's record survives a reload.
+      await expect(page.getByTestId('best')).toHaveText('90');
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
       expect((await readState(page)).gravityMs).toBe(550);
       await expectNoHorizontalOverflow(page);
 
-      // Restarting keeps the selected tier and its gravity.
+      // Restarting keeps the selected tier, its gravity and its record.
       await startGame(page);
       await page.keyboard.press('KeyR');
       await expect.poll(() => readStatus(page)).toBe('running');
@@ -112,10 +128,53 @@ export function defineTetrisMobileCases(): void {
         'aria-pressed',
         'true',
       );
+      await expect(page.getByTestId('best')).toHaveText('90');
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
       expect((await readState(page)).gravityMs).toBe(550);
       expect(
         await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
       ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+
+      // Switch to easy: its own 5 appears immediately, not hard's 90.
+      await reloaded.locator('[data-difficulty="easy"]').tap();
+      await expect(reloaded.locator('[data-difficulty="easy"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('best')).toHaveText('5');
+
+      // easy's seeded 5 is strictly beaten by the deterministic 100-point line
+      // clear: the HUD updates immediately, only easy's key is rewritten and
+      // the other tiers keep their own records.
+      const controls = page.getByTestId('touch-controls');
+      await controls.scrollIntoViewIfNeeded();
+      for (let step = 0; step < 4; step += 1) {
+        await controls.locator('[data-action="right"]').click();
+      }
+      await expect.poll(async () => (await readState(page)).active?.x).toBe(8);
+      await controls.locator('[data-action="hardDrop"]').click();
+      await expect(page.getByTestId('score')).toHaveText('100');
+      await expect(page.getByTestId('best')).toHaveText('100');
+      expect(await readStoredBestScore(page, 'easy')).toBe('100');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
+      await expectNoHorizontalOverflow(page);
+
+      await page.reload();
+      await expect(page.locator('[data-testid="tetris-board"] canvas')).toBeVisible();
+      await expect(page.getByTestId('overlay-title')).toHaveText('堆出你的最高分');
+      await expect.poll(() => readStatus(page)).toBe('ready');
+      const afterScore = page.getByTestId('difficulty-selector');
+      await afterScore.scrollIntoViewIfNeeded();
+      await expect(afterScore.locator('[data-difficulty="easy"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('best')).toHaveText('100');
+      expect(await readStoredBestScore(page, 'easy')).toBe('100');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
       await expectNoHorizontalOverflow(page);
     });
 

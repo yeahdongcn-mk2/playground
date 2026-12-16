@@ -1,23 +1,17 @@
 import { expect, test } from './fixtures';
 import {
+  boardWithBottomGap,
   expectNoHorizontalOverflow,
   lockedCellCount,
   openTetris,
   readState,
   readStatus,
+  readStoredBestScore,
+  seedTetrisBestScores,
   startGame,
   TETRIS_HEIGHT,
   TETRIS_WIDTH,
 } from './tetris-helpers';
-
-const EMPTY_ROW = '.'.repeat(TETRIS_WIDTH);
-
-/** A bottom row with a two-cell gap so an O piece completes it. */
-function boardWithBottomGap(): string[] {
-  const gap = 2;
-  const bottom = `${'I'.repeat(TETRIS_WIDTH - gap)}${'.'.repeat(gap)}`;
-  return [...Array.from({ length: TETRIS_HEIGHT - 1 }, () => EMPTY_ROW), bottom];
-}
 
 test.describe('tetris gameplay', () => {
   test('hub card opens the game and the back link returns to the hub', async ({ page }) => {
@@ -120,6 +114,7 @@ test.describe('tetris gameplay', () => {
   test('difficulty selector switches tiers, restarts the run and persists across reload', async ({
     page,
   }) => {
+    await seedTetrisBestScores(page, { easy: 5, hard: 90 });
     await openTetris(page, { piece: 'O', board: boardWithBottomGap() });
     const selector = page.getByTestId('difficulty-selector');
     const buttons = selector.locator('button[data-difficulty]');
@@ -139,6 +134,13 @@ test.describe('tetris gameplay', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
 
+    // The normal tier has no record while easy / hard do: it shows 0 and
+    // never borrows another tier's record.
+    await expect(page.getByTestId('best')).toHaveText('0');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
+    expect(await readStoredBestScore(page, 'easy')).toBe('5');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
+
     // Clear a line so switching tiers has a score to reset.
     await startGame(page);
     for (let step = 0; step < 4; step += 1) {
@@ -146,6 +148,12 @@ test.describe('tetris gameplay', () => {
     }
     await page.keyboard.press('Space');
     await expect(page.getByTestId('score')).toHaveText('100');
+    // The score strictly beats normal's empty record: the HUD updates at once
+    // and only normal's key is written.
+    await expect(page.getByTestId('best')).toHaveText('100');
+    expect(await readStoredBestScore(page, 'normal')).toBe('100');
+    expect(await readStoredBestScore(page, 'easy')).toBe('5');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
 
     await selector.locator('[data-difficulty="hard"]').click();
     await expect(selector.locator('[data-difficulty="hard"]')).toHaveAttribute(
@@ -153,6 +161,8 @@ test.describe('tetris gameplay', () => {
       'true',
     );
     await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    // Switching tiers shows hard's own 90 immediately, not normal's new 100.
+    await expect(page.getByTestId('best')).toHaveText('90');
     await expect(page.getByTestId('score')).toHaveText('0');
     await expect(page.getByTestId('status')).toHaveText('待开始');
     expect(
@@ -168,15 +178,20 @@ test.describe('tetris gameplay', () => {
     await expect(
       page.getByTestId('difficulty-selector').locator('[data-difficulty="hard"]'),
     ).toHaveAttribute('aria-pressed', 'true');
+    // The selected tier's record survives a reload.
+    await expect(page.getByTestId('best')).toHaveText('90');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
     expect((await readState(page)).gravityMs).toBe(550);
 
-    // Restarting keeps the selected tier and its gravity.
+    // Restarting keeps the selected tier, its gravity and its record.
     await startGame(page);
     await page.keyboard.press('KeyR');
     await expect.poll(() => readStatus(page)).toBe('running');
     await expect(
       page.getByTestId('difficulty-selector').locator('[data-difficulty="hard"]'),
     ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('90');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
     expect((await readState(page)).gravityMs).toBe(550);
     expect(
       await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
@@ -192,10 +207,38 @@ test.describe('tetris gameplay', () => {
     await expect(
       page.getByTestId('difficulty-selector').locator('[aria-pressed="true"]'),
     ).toHaveCount(1);
+    // easy shows its own 5, not hard's 90 or normal's 100.
+    await expect(page.getByTestId('best')).toHaveText('5');
     expect((await readState(page)).gravityMs).toBe(1100);
     expect(
       await page.evaluate(() => localStorage.getItem('playground:v1:tetris.difficulty')),
     ).toBe('easy');
+
+    // easy's seeded 5 is strictly beaten by the deterministic 100-point line
+    // clear: the HUD updates immediately, only easy's key is rewritten and the
+    // other tiers keep their own records.
+    await startGame(page);
+    for (let step = 0; step < 4; step += 1) {
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('score')).toHaveText('100');
+    await expect(page.getByTestId('best')).toHaveText('100');
+    expect(await readStoredBestScore(page, 'easy')).toBe('100');
+    expect(await readStoredBestScore(page, 'normal')).toBe('100');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
+
+    await page.reload();
+    await expect(page.locator('[data-testid="tetris-board"] canvas')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('堆出你的最高分');
+    await expect.poll(() => readStatus(page)).toBe('ready');
+    await expect(
+      page.getByTestId('difficulty-selector').locator('[data-difficulty="easy"]'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('100');
+    expect(await readStoredBestScore(page, 'easy')).toBe('100');
+    expect(await readStoredBestScore(page, 'normal')).toBe('100');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
   });
 
   test('stacks to the top, ends the run and restarts from the overlay', async ({ page }) => {
