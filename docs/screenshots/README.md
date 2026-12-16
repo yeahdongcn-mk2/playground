@@ -450,6 +450,29 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1316.test.ts`：它校验 4 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段、阶段源码标记与本节目录索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 2048 与打砖块分档最高分 Before/After 来源（Issue #1315 / 子任务 1）
+
+本节只索引 [`evidence/plan-1315/`](../../evidence/plan-1315/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为 Issue #1315 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`，尚无 `src/share/best-scores.ts` 与分档最高分：2048 只有旧单键 `2048.best`，打砖块还没有最高分 HUD）；After 为包含 2048（PR #1322）与打砖块（PR #1325，`b52bea3d`）分档最高分实现、单测与三套浏览器断言的固定产品提交 `4d3d90a5edbef3262ea876a11396220efab4a056`（`4d3d90a5`；其后的 `1fe76bac` 只同步生成计数文档，产品树相同，本收尾只改证据 / 文档 / 测试，保持同一产品树）。两版分别从 `git archive c304abcd` / `git archive 4d3d90a5` 展开的固定产品树构建，不构建当前 checkout；8 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless，视口 1440×1000 与 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。
+- 场景：2048 与打砖块各在 READY 初始状态打开 `#/games/2048?debug=1&seed=135` 与 `#/games/breakout?debug=1&seed=135`，预置难度偏好 `hard`、三档最高分（2048 为 512 / 1024 / 4096，打砖块为 100 / 250 / 500）以及 2048 旧键 `playground:v1:2048.best = 777`。Before 2048 显示旧单键 `777`（不随难度档变化），Before 打砖块没有 `[data-testid="best"]`（基线本来就没有最高分 HUD），两款难度选择器都选中「困难」；After 2048 在困难档显示 `4096`（忽略 legacy 旧键），After 打砖块显示 `500`，两款的「最高分」HUD 与难度选择器都完整可见。桌面为 1440×1000 视口截图，320px 为 320×640 视口整页截图（PNG 分别为 320×1544 / 320×1826，让 HUD 与侧栏难度选择器同框）。
+- 320px 几何：无横向滚动（`scrollWidth === clientWidth === 320`），两阶段 44px 难度按钮与「困难」选中状态一致；After 两款游戏的 `[data-testid="best"]` 与难度选择器均完整位于画面内且互不重叠，HUD 最高分 y≈196.70，难度选择器从 y≈1095.28（2048）/ 1172.25（打砖块）开始。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1315/before-product-tree.json) 的 digest 为 `e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df`（152 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1315/after-product-tree.json) 的 digest 为 `d54f628a0a508b27303f37bb23bb268806b376497e70657f65fa4d106a7d3281`（153 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；构建前还会校验阶段源码标记，漂移则在 `vite build` 前失败；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1315-before .plan/plan-1315-after`、`git archive c304abcd | tar -x -C .plan/plan-1315-before`、`git archive 4d3d90a5 | tar -x -C .plan/plan-1315-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1315/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1315/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1315/`）：
+  - `before-2048-best-1440x1000.png` — `57ed9c892b137e4068997a1d0bde7433950252093663d9d036d496b9a5b0c026`
+  - `before-2048-best-320x640.png` — `6d3ed7fc8d26e297faebda3cd39166f27b5055084064b111144aabfbe73d6e54`
+  - `before-breakout-best-1440x1000.png` — `b0136ccb1f576bcfd5288fa6909b5361080fa110f090cdf9080069ffe4763045`
+  - `before-breakout-best-320x640.png` — `318b275694fd9c79cb7696da82b6780e0f3c5158157bce74b719d398e480014d`
+  - `after-2048-best-1440x1000.png` — `58b8523054d5192c453ef2aee6bd55ffbc980bb50fdcaff5c25317f9fce61004`
+  - `after-2048-best-320x640.png` — `a3a5f61216378200c4ee77fff0e872c38b4249d2a8c27c0dd3ece91899138c3d`
+  - `after-breakout-best-1440x1000.png` — `c6d96df8c51efcf80c88a30b7a885b6febbb999ead25314bcfff6f83f2de6d62`
+  - `after-breakout-best-320x640.png` — `e042a207241a5168558ba42b541dbc04be90c718badb1e838207becddd4cd642`
+
+结构守卫是 `tests/unit/evidence-plan-1315.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段、阶段源码标记与本节目录索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
+
 ## 新大厅与收口合并 Before/After 来源（Issue #1143）
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。

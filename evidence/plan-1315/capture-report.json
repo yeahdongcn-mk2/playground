@@ -1,0 +1,1460 @@
+{
+  "script": "evidence/plan-1315/capture.mjs",
+  "issue": 1315,
+  "subtask": "t1",
+  "title": "2048 and Breakout per-difficulty best scores Before / After",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1315/capture.mjs",
+  "baselineCommit": "c304abcd9914dae5b18b99178b43da2b229076b7",
+  "baselineShort": "c304abcd",
+  "afterCommit": "4d3d90a5edbef3262ea876a11396220efab4a056",
+  "afterShort": "4d3d90a5",
+  "provenance": {
+    "before": {
+      "commit": "c304abcd9914dae5b18b99178b43da2b229076b7",
+      "sha256": "e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df",
+      "fileCount": 152
+    },
+    "after": {
+      "commit": "4d3d90a5edbef3262ea876a11396220efab4a056",
+      "sha256": "d54f628a0a508b27303f37bb23bb268806b376497e70657f65fa4d106a7d3281",
+      "fileCount": 153
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1315-after",
+    "productTreeSha256": "d54f628a0a508b27303f37bb23bb268806b376497e70657f65fa4d106a7d3281",
+    "fileCount": 153
+  },
+  "scenario": {
+    "routes": [
+      {
+        "game": "2048",
+        "hash": "#/games/2048?debug=1&seed=135"
+      },
+      {
+        "game": "breakout",
+        "hash": "#/games/breakout?debug=1&seed=135"
+      }
+    ],
+    "state": "READY",
+    "difficulty": "hard",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "fullPage": false
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640,
+        "fullPage": true
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "desktop viewport 1440x1000; mobile full page at a 320x640 viewport",
+    "seededDifficulty": {
+      "playground:v1:2048.difficulty": "hard",
+      "playground:v1:breakout.difficulty": "hard"
+    },
+    "seededBestScores": {
+      "playground:v1:2048.best": "777",
+      "playground:v1:2048.best.easy": "512",
+      "playground:v1:2048.best.normal": "1024",
+      "playground:v1:2048.best.hard": "4096",
+      "playground:v1:breakout.best.easy": "100",
+      "playground:v1:breakout.best.normal": "250",
+      "playground:v1:breakout.best.hard": "500"
+    },
+    "expectedBestScores": {
+      "before": {
+        "2048": "777",
+        "breakout": null
+      },
+      "after": {
+        "2048": "4096",
+        "breakout": "500"
+      }
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-2048-best-1440x1000.png",
+      "phase": "before",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 371565,
+      "sha256": "57ed9c892b137e4068997a1d0bde7433950252093663d9d036d496b9a5b0c026",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "legacy-single-best",
+        "both-selector-and-best-visible",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "gameId": "2048",
+        "hash": "#/games/2048?debug=1&seed=135",
+        "title": "2048 · Playground Arcade",
+        "h1": "2048 Twenty Forty-Eight",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "准备开始",
+        "overlayTitle": "合并出 2048",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1084,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 859,
+            "y": 695.625,
+            "width": 300,
+            "height": 143.5625,
+            "right": 1159,
+            "bottom": 839.1875
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 880,
+                "y": 774.1875,
+                "width": 82,
+                "height": 44,
+                "right": 962,
+                "bottom": 818.1875
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 968,
+                "y": 774.1875,
+                "width": 82,
+                "height": 44,
+                "right": 1050,
+                "bottom": 818.1875
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 1056,
+                "y": 774.1875,
+                "width": 82,
+                "height": 44,
+                "right": 1138,
+                "bottom": 818.1875
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "777",
+          "expected": "777",
+          "visible": true,
+          "box": {
+            "x": 1238.265625,
+            "y": 129.390625,
+            "width": 50,
+            "height": 31.75,
+            "right": 1288.265625,
+            "bottom": 161.140625
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 益智 · CANVAS 2D 2048 Twenty Forty-Eight 得分 0 最高分 777 状态 准备开始 READY 合并出 2048 方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。 开始游戏 CONTROLS 操作 ↑ ↓ ← → / W A S D 滑动并合并 触屏 在棋盘上滑动 R 开始 / 重新开始 STATUS 本局 最大方块 2 重开 DIFFICULTY 难度 简单 普通 困难 每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true
+      }
+    },
+    {
+      "file": "before-2048-best-320x640.png",
+      "phase": "before",
+      "game": "2048",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 1544
+      },
+      "bytes": 189656,
+      "sha256": "6d3ed7fc8d26e297faebda3cd39166f27b5055084064b111144aabfbe73d6e54",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "legacy-single-best",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "2048",
+        "hash": "#/games/2048?debug=1&seed=135",
+        "title": "2048 · Playground Arcade",
+        "h1": "2048 Twenty Forty-Eight",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "准备开始",
+        "overlayTitle": "合并出 2048",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 1544,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 12,
+            "y": 1095.28125,
+            "width": 296,
+            "height": 139.5625,
+            "right": 308,
+            "bottom": 1234.84375
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1171.84375,
+                "width": 82,
+                "height": 44,
+                "right": 113,
+                "bottom": 1215.84375
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119,
+                "y": 1171.84375,
+                "width": 82,
+                "height": 44,
+                "right": 201,
+                "bottom": 1215.84375
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 207,
+                "y": 1171.84375,
+                "width": 82,
+                "height": 44,
+                "right": 289,
+                "bottom": 1215.84375
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "777",
+          "expected": "777",
+          "visible": true,
+          "box": {
+            "x": 123.65625,
+            "y": 196.703125,
+            "width": 72.671875,
+            "height": 27.125,
+            "right": 196.328125,
+            "bottom": 223.828125
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 益智 · CANVAS 2D 2048 Twenty Forty-Eight 得分 0 最高分 777 状态 准备开始 READY 合并出 2048 方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。 开始游戏 在棋盘上向任意方向滑动，相同数字相撞会合并。 CONTROLS 操作 ↑ ↓ ← → / W A S D 滑动并合并 触屏 在棋盘上滑动 R 开始 / 重新开始 STATUS 本局 最大方块 2 重开 DIFFICULTY 难度 简单 普通 困难 每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true
+      }
+    },
+    {
+      "file": "before-breakout-best-1440x1000.png",
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 357432,
+      "sha256": "b0136ccb1f576bcfd5288fa6909b5361080fa110f090cdf9080069ffe4763045",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-absent",
+        "best-copy-absent",
+        "both-selector-and-best-visible",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "gameId": "breakout",
+        "hash": "#/games/breakout?debug=1&seed=135",
+        "title": "打砖块 · Playground Arcade",
+        "h1": "打砖块 Breakout",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "击碎整面砖墙",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1220,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 880,
+            "y": 625.015625,
+            "width": 258,
+            "height": 44,
+            "right": 1138,
+            "bottom": 669.015625
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 880,
+                "y": 625.015625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 960.65625,
+                "bottom": 669.015625
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 968.65625,
+                "y": 625.015625,
+                "width": 80.671875,
+                "height": 44,
+                "right": 1049.328125,
+                "bottom": 669.015625
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 1057.328125,
+                "y": 625.015625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1137.984375,
+                "bottom": 669.015625
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": false,
+          "value": "",
+          "expected": null,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "label": "",
+          "labelMatches": false,
+          "inHud": false
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 街机 · CANVAS 2D 打砖块 Breakout 得分 0 生命 2 关卡 1 READY 击碎整面砖墙 ← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。 开始游戏 CONTROLS 操作 ← → / A D 移动挡板 空格 / Enter 发球 / 继续 R 重新开始 触屏 在球场上拖动挡板 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 状态 待开始 球速 380 剩余砖块 40 重开 挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": false
+      }
+    },
+    {
+      "file": "before-breakout-best-320x640.png",
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 1826
+      },
+      "bytes": 212047,
+      "sha256": "318b275694fd9c79cb7696da82b6780e0f3c5158157bce74b719d398e480014d",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-absent",
+        "best-copy-absent",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "breakout",
+        "hash": "#/games/breakout?debug=1&seed=135",
+        "title": "打砖块 · Playground Arcade",
+        "h1": "打砖块 Breakout",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "击碎整面砖墙",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 1826,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 31,
+            "y": 1172.25,
+            "width": 258,
+            "height": 44,
+            "right": 289,
+            "bottom": 1216.25
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1172.25,
+                "width": 80.65625,
+                "height": 44,
+                "right": 111.65625,
+                "bottom": 1216.25
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119.65625,
+                "y": 1172.25,
+                "width": 80.671875,
+                "height": 44,
+                "right": 200.328125,
+                "bottom": 1216.25
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 208.328125,
+                "y": 1172.25,
+                "width": 80.65625,
+                "height": 44,
+                "right": 288.984375,
+                "bottom": 1216.25
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": false,
+          "value": "",
+          "expected": null,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "label": "",
+          "labelMatches": false,
+          "inHud": false
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 街机 · CANVAS 2D 打砖块 Breakout 得分 0 生命 2 关卡 1 READY 击碎整面砖墙 ← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。 开始游戏 在球场上拖动或按住左右两侧，挡板会跟着移动。 CONTROLS 操作 ← → / A D 移动挡板 空格 / Enter 发球 / 继续 R 重新开始 触屏 在球场上拖动挡板 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 状态 待开始 球速 380 剩余砖块 40 重开 挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": false
+      }
+    },
+    {
+      "file": "after-2048-best-1440x1000.png",
+      "phase": "after",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 372755,
+      "sha256": "58b8523054d5192c453ef2aee6bd55ffbc980bb50fdcaff5c25317f9fce61004",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "hard-tier-ignores-legacy-key",
+        "both-selector-and-best-visible",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "gameId": "2048",
+        "hash": "#/games/2048?debug=1&seed=135",
+        "title": "2048 · Playground Arcade",
+        "h1": "2048 Twenty Forty-Eight",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "准备开始",
+        "overlayTitle": "合并出 2048",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1084,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 859,
+            "y": 695.625,
+            "width": 300,
+            "height": 143.5625,
+            "right": 1159,
+            "bottom": 839.1875
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 880,
+                "y": 774.1875,
+                "width": 82,
+                "height": 44,
+                "right": 962,
+                "bottom": 818.1875
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 968,
+                "y": 774.1875,
+                "width": 82,
+                "height": 44,
+                "right": 1050,
+                "bottom": 818.1875
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 1056,
+                "y": 774.1875,
+                "width": 82,
+                "height": 44,
+                "right": 1138,
+                "bottom": 818.1875
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "4096",
+          "expected": "4096",
+          "visible": true,
+          "box": {
+            "x": 1238.265625,
+            "y": 129.390625,
+            "width": 50,
+            "height": 31.75,
+            "right": 1288.265625,
+            "bottom": 161.140625
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 益智 · CANVAS 2D 2048 Twenty Forty-Eight 得分 0 最高分 4096 状态 准备开始 READY 合并出 2048 方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。 开始游戏 CONTROLS 操作 ↑ ↓ ← → / W A S D 滑动并合并 触屏 在棋盘上滑动 R 开始 / 重新开始 STATUS 本局 最大方块 2 重开 DIFFICULTY 难度 简单 普通 困难 每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true
+      }
+    },
+    {
+      "file": "after-2048-best-320x640.png",
+      "phase": "after",
+      "game": "2048",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 1544
+      },
+      "bytes": 190316,
+      "sha256": "a3a5f61216378200c4ee77fff0e872c38b4249d2a8c27c0dd3ece91899138c3d",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "hard-tier-ignores-legacy-key",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "2048",
+        "hash": "#/games/2048?debug=1&seed=135",
+        "title": "2048 · Playground Arcade",
+        "h1": "2048 Twenty Forty-Eight",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "准备开始",
+        "overlayTitle": "合并出 2048",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 1544,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 12,
+            "y": 1095.28125,
+            "width": 296,
+            "height": 139.5625,
+            "right": 308,
+            "bottom": 1234.84375
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1171.84375,
+                "width": 82,
+                "height": 44,
+                "right": 113,
+                "bottom": 1215.84375
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119,
+                "y": 1171.84375,
+                "width": 82,
+                "height": 44,
+                "right": 201,
+                "bottom": 1215.84375
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 207,
+                "y": 1171.84375,
+                "width": 82,
+                "height": 44,
+                "right": 289,
+                "bottom": 1215.84375
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "4096",
+          "expected": "4096",
+          "visible": true,
+          "box": {
+            "x": 123.65625,
+            "y": 196.703125,
+            "width": 72.671875,
+            "height": 27.125,
+            "right": 196.328125,
+            "bottom": 223.828125
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 益智 · CANVAS 2D 2048 Twenty Forty-Eight 得分 0 最高分 4096 状态 准备开始 READY 合并出 2048 方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。 开始游戏 在棋盘上向任意方向滑动，相同数字相撞会合并。 CONTROLS 操作 ↑ ↓ ← → / W A S D 滑动并合并 触屏 在棋盘上滑动 R 开始 / 重新开始 STATUS 本局 最大方块 2 重开 DIFFICULTY 难度 简单 普通 困难 每步都会在空格生成 2 或 4。填满且无法合并时结束，最高分保存在本机。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true
+      }
+    },
+    {
+      "file": "after-breakout-best-1440x1000.png",
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 358514,
+      "sha256": "c6d96df8c51efcf80c88a30b7a885b6febbb999ead25314bcfff6f83f2de6d62",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "both-selector-and-best-visible",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "gameId": "breakout",
+        "hash": "#/games/breakout?debug=1&seed=135",
+        "title": "打砖块 · Playground Arcade",
+        "h1": "打砖块 Breakout",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "击碎整面砖墙",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1220,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 880,
+            "y": 625.015625,
+            "width": 258,
+            "height": 44,
+            "right": 1138,
+            "bottom": 669.015625
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 880,
+                "y": 625.015625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 960.65625,
+                "bottom": 669.015625
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 968.65625,
+                "y": 625.015625,
+                "width": 80.671875,
+                "height": 44,
+                "right": 1049.328125,
+                "bottom": 669.015625
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 1057.328125,
+                "y": 625.015625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1137.984375,
+                "bottom": 669.015625
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "500",
+          "expected": "500",
+          "visible": true,
+          "box": {
+            "x": 1352,
+            "y": 129.390625,
+            "width": 50,
+            "height": 31.75,
+            "right": 1402,
+            "bottom": 161.140625
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 街机 · CANVAS 2D 打砖块 Breakout 得分 0 生命 2 关卡 1 最高分 500 READY 击碎整面砖墙 ← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。 开始游戏 CONTROLS 操作 ← → / A D 移动挡板 空格 / Enter 发球 / 继续 R 重新开始 触屏 在球场上拖动挡板 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 状态 待开始 球速 380 剩余砖块 40 重开 挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true
+      }
+    },
+    {
+      "file": "after-breakout-best-320x640.png",
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 1826
+      },
+      "bytes": 213780,
+      "sha256": "e042a207241a5168558ba42b541dbc04be90c718badb1e838207becddd4cd642",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "storage-not-rewritten",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "breakout",
+        "hash": "#/games/breakout?debug=1&seed=135",
+        "title": "打砖块 · Playground Arcade",
+        "h1": "打砖块 Breakout",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "击碎整面砖墙",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 1826,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 31,
+            "y": 1172.25,
+            "width": 258,
+            "height": 44,
+            "right": 289,
+            "bottom": 1216.25
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1172.25,
+                "width": 80.65625,
+                "height": 44,
+                "right": 111.65625,
+                "bottom": 1216.25
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119.65625,
+                "y": 1172.25,
+                "width": 80.671875,
+                "height": 44,
+                "right": 200.328125,
+                "bottom": 1216.25
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 208.328125,
+                "y": 1172.25,
+                "width": 80.65625,
+                "height": 44,
+                "right": 288.984375,
+                "bottom": 1216.25
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "500",
+          "expected": "500",
+          "visible": true,
+          "box": {
+            "x": 249.5,
+            "y": 196.703125,
+            "width": 47.5,
+            "height": 27.125,
+            "right": 297,
+            "bottom": 223.828125
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true
+        },
+        "bestStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250"
+        },
+        "allStorage": {
+          "playground:v1:2048.best": "777",
+          "playground:v1:2048.best.easy": "512",
+          "playground:v1:2048.best.hard": "4096",
+          "playground:v1:2048.best.normal": "1024",
+          "playground:v1:2048.difficulty": "hard",
+          "playground:v1:breakout.best.easy": "100",
+          "playground:v1:breakout.best.hard": "500",
+          "playground:v1:breakout.best.normal": "250",
+          "playground:v1:breakout.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 街机 · CANVAS 2D 打砖块 Breakout 得分 0 生命 2 关卡 1 最高分 500 READY 击碎整面砖墙 ← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。 开始游戏 在球场上拖动或按住左右两侧，挡板会跟着移动。 CONTROLS 操作 ← → / A D 移动挡板 空格 / Enter 发球 / 继续 R 重新开始 触屏 在球场上拖动挡板 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 状态 待开始 球速 380 剩余砖块 40 重开 挡板接住小球并弹回，击碎所有砖块过关。每过一关砖块更多、球速更快；漏球扣一条命。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true
+      }
+    }
+  ]
+}
