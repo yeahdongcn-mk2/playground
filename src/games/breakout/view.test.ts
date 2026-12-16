@@ -1190,10 +1190,14 @@ describe('breakout Canvas 2D runtime wiring', () => {
     expect(gameRoot(root).dataset.status).toBe('running');
     expect(requireEngine().currentStatus).toBe('running');
 
-    vi.spyOn(Math, 'random').mockReturnValue(
-      (((Date.now() ^ restartSeed) >>> 0) + 0.5) / 0xffffffff,
+    const restartNow = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(restartNow);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(
+      (((restartNow ^ restartSeed) >>> 0) + 0.5) / 0xffffffff,
     );
     sceneState.callbacks?.onRestart?.();
+    random.mockRestore();
+    now.mockRestore();
     expect(debugState().seed).toBe(restartSeed);
     expect(debugState().score).toBe(0);
     expect(gameRoot(root).dataset.status).toBe('running');
@@ -2137,11 +2141,14 @@ describe('breakout per-difficulty best score', () => {
     expect(overlayTitle(root)).toBe('新纪录！');
 
     const restartSeed = 99;
+    const restartNow = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(restartNow);
     const random = vi
       .spyOn(Math, 'random')
-      .mockReturnValue((((Date.now() ^ restartSeed) >>> 0) + 0.5) / 0xffffffff);
+      .mockReturnValue((((restartNow ^ restartSeed) >>> 0) + 0.5) / 0xffffffff);
     root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
     random.mockRestore();
+    now.mockRestore();
 
     expect(requireEngine().state.score).toBe(0);
     expect(bestText(root)).toBe('10');
