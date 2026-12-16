@@ -376,7 +376,6 @@ export async function mountSnake(
     currentDifficulty = next;
     writeDifficulty(services.storage, 'snake', next);
     best = readBestScore(services.storage, 'snake', next);
-    runStartBest = best;
     clearSettlementActions();
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
