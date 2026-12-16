@@ -385,9 +385,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 373369,
+    bytes: 373407,
     sha256:
-      '01c57012594ee78135eee92b6f7a8d007c70ee724c2662fd9bd1d55d47b2cb3a',
+      '9f87b7bff14896667738c8fa34019a1c5a3fb9d9c9e5f0a4543a53eb9ba358a2',
   },
   {
     file: 'before-snake-best-320x640.png',
@@ -396,9 +396,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '320x640',
     width: 320,
     height: 1864,
-    bytes: 188932,
+    bytes: 188884,
     sha256:
-      '771c4fb5cfc3a5ced1aff729e0558f26f1eb34b53c226c3f423fb9b0a6b417dc',
+      '39745069d97f8314225df51b0d8e5d7c5974617d4e9c52f6434d8ab697aec5a0',
   },
   {
     file: 'before-tetris-best-1440x1000.png',
@@ -407,9 +407,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '1440x1000',
     width: 1440,
     height: 1445,
-    bytes: 405979,
+    bytes: 405720,
     sha256:
-      '90e0eebcef8402af79c3d311f253f99fc6eb2488f0d687165aff127d8d695842',
+      'b240e41ece43d791c6e086b2664075135a1e8538c226c9e126d1c3cd049109db',
   },
   {
     file: 'before-tetris-best-320x640.png',
@@ -418,9 +418,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '320x640',
     width: 320,
     height: 2136,
-    bytes: 208815,
+    bytes: 209126,
     sha256:
-      '7a0a789f812c1362b3e30a167abe4230c098bacd55579a510ebec92c9b27fd19',
+      '9de2196034c2654af4bc2999347e6cb2598b248502bb3752b9ef624b57ebd773',
   },
   {
     file: 'after-snake-best-1440x1000.png',
@@ -429,9 +429,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 373461,
+    bytes: 372477,
     sha256:
-      '6fb993ef0f1aefe5433f2cd20795868d778f3e8d543996f3fb7be663c904bff4',
+      '48ff9beae6f6b4d99eb134ed3803a2d3f1dc08e35401fe1aca3433d77bd62ed7',
   },
   {
     file: 'after-snake-best-320x640.png',
@@ -440,9 +440,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '320x640',
     width: 320,
     height: 1864,
-    bytes: 188741,
+    bytes: 188729,
     sha256:
-      '584932d973bdd2bd7070cb5b9149e8bae482b12614c946912c6a4f4c3c843120',
+      'e70709030249f642cc387d23fa9a9a3ea441d2e02574486574b472a50cd4cc0d',
   },
   {
     file: 'after-tetris-best-1440x1000.png',
@@ -451,9 +451,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '1440x1000',
     width: 1440,
     height: 1445,
-    bytes: 406247,
+    bytes: 406407,
     sha256:
-      '3e8275fe00760fe4000cb6ec74bc05a3c1479ce6b18ca2eac2cb93586f0e7c85',
+      '204af0519abaca6db4eccd49ae3701ad34cf49bd7653aa55264c3ec6efd564ea',
   },
   {
     file: 'after-tetris-best-320x640.png',
@@ -462,9 +462,9 @@ const SHOTS: readonly ShotContract[] = [
     viewport: '320x640',
     width: 320,
     height: 2134,
-    bytes: 212734,
+    bytes: 212908,
     sha256:
-      '60d7ed5d1cb0a3f6b52c922071b8190e314e033c554cb4e681e5971d9ed480a2',
+      '97bfc58c59774dbc64db3e8a02cbaba1b77316efd3099b566a0a8bdc5d490b67',
   },
 ];
 const BASE_ASSERTIONS = [
@@ -479,7 +479,7 @@ const BASE_ASSERTIONS = [
   'locale-timezone',
   'scroll-at-top',
   'no-horizontal-scroll',
-  'storage-not-rewritten',
+  'tracked-storage-preserved',
   'difficulty-selector-present',
   'difficulty-selector-three-tiers',
   'difficulty-hard-selected',
@@ -1246,7 +1246,7 @@ describe('evidence/plan-1314 capture script guards', () => {
     expect(source).toContain("launchCaptureBrowser('chromium')");
     expect(source).toContain("createHash('sha256')");
     expect(source).toContain('renameSync(temp, target)');
-    expect(source).toContain('storage-not-rewritten');
+    expect(source).toContain('tracked-storage-preserved');
     expect(source).toContain('best-hud-value');
     expect(source).toContain('difficulty-hard-selected');
     expect(source).toContain('both-selector-and-best-visible');

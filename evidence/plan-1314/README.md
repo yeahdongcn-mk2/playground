@@ -42,7 +42,7 @@ node evidence/plan-1314/provenance.mjs .plan/plan-1314-after --lane after --mani
   - Before 俄罗斯方块：三档都没有 `[data-testid="best"]`，HUD 也没有「最高分」标签（基线本来就没有最高分 HUD；页面上的「堆出你的最高分」只是基线既有 READY 标题，不是最高分 HUD）。
   - After 贪食蛇：简单 `0`、普通 `777`（旧键回退）、困难 `0`；旧键 `snake.highscore` 未被删除或改写。
   - After 俄罗斯方块：简单 / 普通 / 困难三档都是 `0`。
-- 截图初始状态：两阶段最终都停在同一个「困难」档 READY 初始状态；页面加载后只读取最高分，不改写任何已预置的存储键，只新增既有的 `.lastPlayed` 游玩元数据。两阶段均无 `console.error` / `pageerror`。
+- 截图初始状态：两阶段最终都停在同一个「困难」档 READY 初始状态；页面加载后先只读最高分，难度档探针真实点击选择器时会把所选难度偏好写回同一值。截图前最终 tracked 存储值与预置一致：`snake.highscore` 与最终难度值保持不变，分档最高分新键保持缺失，只新增既有的 `.lastPlayed` 游玩元数据。两阶段均无 `console.error` / `pageerror`。
 - 真实构建与截图：Before 和 After 都由固定 Playwright 容器
   `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`）内的真实 Chromium headless（`156.0.8078.80`）分别构建并截图；`source=container`、`target=desktop`、`engine=chromium`、DPR 1。**不是 mockup**，没有裁切、没有拼接，也没有复用旧截图。
@@ -72,14 +72,14 @@ node evidence/plan-1314/provenance.mjs .plan/plan-1314-after --lane after --mani
 
 | 文件 | 阶段 / 游戏 | 视口 / PNG 尺寸 | 字节数 | sha256 |
 | --- | --- | --- | --- | --- |
-| [`before-snake-best-1440x1000.png`](./before-snake-best-1440x1000.png) | Before · 贪食蛇 | 1440x1000 / 1440×1000 | 373369 | `01c57012594ee78135eee92b6f7a8d007c70ee724c2662fd9bd1d55d47b2cb3a` |
-| [`before-snake-best-320x640.png`](./before-snake-best-320x640.png) | Before · 贪食蛇 | 320x640 / 320×1864 | 188932 | `771c4fb5cfc3a5ced1aff729e0558f26f1eb34b53c226c3f423fb9b0a6b417dc` |
-| [`before-tetris-best-1440x1000.png`](./before-tetris-best-1440x1000.png) | Before · 俄罗斯方块 | 1440x1000 / 1440×1445 | 405979 | `90e0eebcef8402af79c3d311f253f99fc6eb2488f0d687165aff127d8d695842` |
-| [`before-tetris-best-320x640.png`](./before-tetris-best-320x640.png) | Before · 俄罗斯方块 | 320x640 / 320×2136 | 208815 | `7a0a789f812c1362b3e30a167abe4230c098bacd55579a510ebec92c9b27fd19` |
-| [`after-snake-best-1440x1000.png`](./after-snake-best-1440x1000.png) | After · 贪食蛇 | 1440x1000 / 1440×1000 | 373461 | `6fb993ef0f1aefe5433f2cd20795868d778f3e8d543996f3fb7be663c904bff4` |
-| [`after-snake-best-320x640.png`](./after-snake-best-320x640.png) | After · 贪食蛇 | 320x640 / 320×1864 | 188741 | `584932d973bdd2bd7070cb5b9149e8bae482b12614c946912c6a4f4c3c843120` |
-| [`after-tetris-best-1440x1000.png`](./after-tetris-best-1440x1000.png) | After · 俄罗斯方块 | 1440x1000 / 1440×1445 | 406247 | `3e8275fe00760fe4000cb6ec74bc05a3c1479ce6b18ca2eac2cb93586f0e7c85` |
-| [`after-tetris-best-320x640.png`](./after-tetris-best-320x640.png) | After · 俄罗斯方块 | 320x640 / 320×2134 | 212734 | `60d7ed5d1cb0a3f6b52c922071b8190e314e033c554cb4e681e5971d9ed480a2` |
+| [`before-snake-best-1440x1000.png`](./before-snake-best-1440x1000.png) | Before · 贪食蛇 | 1440x1000 / 1440×1000 | 373407 | `9f87b7bff14896667738c8fa34019a1c5a3fb9d9c9e5f0a4543a53eb9ba358a2` |
+| [`before-snake-best-320x640.png`](./before-snake-best-320x640.png) | Before · 贪食蛇 | 320x640 / 320×1864 | 188884 | `39745069d97f8314225df51b0d8e5d7c5974617d4e9c52f6434d8ab697aec5a0` |
+| [`before-tetris-best-1440x1000.png`](./before-tetris-best-1440x1000.png) | Before · 俄罗斯方块 | 1440x1000 / 1440×1445 | 405720 | `b240e41ece43d791c6e086b2664075135a1e8538c226c9e126d1c3cd049109db` |
+| [`before-tetris-best-320x640.png`](./before-tetris-best-320x640.png) | Before · 俄罗斯方块 | 320x640 / 320×2136 | 209126 | `9de2196034c2654af4bc2999347e6cb2598b248502bb3752b9ef624b57ebd773` |
+| [`after-snake-best-1440x1000.png`](./after-snake-best-1440x1000.png) | After · 贪食蛇 | 1440x1000 / 1440×1000 | 372477 | `48ff9beae6f6b4d99eb134ed3803a2d3f1dc08e35401fe1aca3433d77bd62ed7` |
+| [`after-snake-best-320x640.png`](./after-snake-best-320x640.png) | After · 贪食蛇 | 320x640 / 320×1864 | 188729 | `e70709030249f642cc387d23fa9a9a3ea441d2e02574486574b472a50cd4cc0d` |
+| [`after-tetris-best-1440x1000.png`](./after-tetris-best-1440x1000.png) | After · 俄罗斯方块 | 1440x1000 / 1440×1445 | 406407 | `204af0519abaca6db4eccd49ae3701ad34cf49bd7653aa55264c3ec6efd564ea` |
+| [`after-tetris-best-320x640.png`](./after-tetris-best-320x640.png) | After · 俄罗斯方块 | 320x640 / 320×2134 | 212908 | `97bfc58c59774dbc64db3e8a02cbaba1b77316efd3099b566a0a8bdc5d490b67` |
 
 ## 复现命令
 

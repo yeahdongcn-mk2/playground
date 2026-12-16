@@ -44,7 +44,8 @@
  * tier and its >=44px buttons, the expected best-score value (Before Snake's
  * legacy 777, Before Tetris's absent HUD, After both games' hard 0), visibility
  * of both the selector and the best HUD where present, no horizontal overflow,
- * and that the page did not rewrite any seeded storage key. Every PNG and the
+ * and that the final tracked storage values still match the seeded state
+ * (the difficulty probe itself writes the selected difficulty back). Every PNG and the
  * report are published only after all eight captures and their assertions
  * passed.
  */
@@ -655,8 +656,9 @@ async function captureShot(browser, game, viewport, origin, phase) {
           bestElement?.closest(hudSelector) ?? null;
         const bestBox = rect(bestElement);
         const bestLabel = text(bestStat?.querySelector('dt') ?? null);
-        const hudBestLabelCount = bestHud
-          ? Array.from(bestHud.querySelectorAll('dt')).filter(
+        const hudRoot = document.querySelector(hudSelector);
+        const hudBestLabelCount = hudRoot
+          ? Array.from(hudRoot.querySelectorAll('dt')).filter(
               (element) => text(element) === '最高分',
             ).length
           : 0;
@@ -814,7 +816,7 @@ async function captureShot(browser, game, viewport, origin, phase) {
       `${probe.documentWidth} != ${probe.clientWidth}`,
     );
     assert(
-      'storage-not-rewritten',
+      'tracked-storage-preserved',
       JSON.stringify(sortedEntries(probe.allStorage)) ===
         JSON.stringify(sortedEntries(SEEDED_STORAGE)) &&
         probe.untrackedStorageKeys.every((key) =>

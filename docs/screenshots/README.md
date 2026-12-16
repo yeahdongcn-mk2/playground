@@ -484,14 +484,14 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 - 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1314-before .plan/plan-1314-after`、`git archive c304abcd | tar -x -C .plan/plan-1314-before`、`git archive 20a151f7 | tar -x -C .plan/plan-1314-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1314/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
 - 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1314/capture.mjs`
 - 文件与 sha256（文件均在 `evidence/plan-1314/`）：
-  - `before-snake-best-1440x1000.png` — `01c57012594ee78135eee92b6f7a8d007c70ee724c2662fd9bd1d55d47b2cb3a`
-  - `before-snake-best-320x640.png` — `771c4fb5cfc3a5ced1aff729e0558f26f1eb34b53c226c3f423fb9b0a6b417dc`
-  - `before-tetris-best-1440x1000.png` — `90e0eebcef8402af79c3d311f253f99fc6eb2488f0d687165aff127d8d695842`
-  - `before-tetris-best-320x640.png` — `7a0a789f812c1362b3e30a167abe4230c098bacd55579a510ebec92c9b27fd19`
-  - `after-snake-best-1440x1000.png` — `6fb993ef0f1aefe5433f2cd20795868d778f3e8d543996f3fb7be663c904bff4`
-  - `after-snake-best-320x640.png` — `584932d973bdd2bd7070cb5b9149e8bae482b12614c946912c6a4f4c3c843120`
-  - `after-tetris-best-1440x1000.png` — `3e8275fe00760fe4000cb6ec74bc05a3c1479ce6b18ca2eac2cb93586f0e7c85`
-  - `after-tetris-best-320x640.png` — `60d7ed5d1cb0a3f6b52c922071b8190e314e033c554cb4e681e5971d9ed480a2`
+  - `before-snake-best-1440x1000.png` — `9f87b7bff14896667738c8fa34019a1c5a3fb9d9c9e5f0a4543a53eb9ba358a2`
+  - `before-snake-best-320x640.png` — `39745069d97f8314225df51b0d8e5d7c5974617d4e9c52f6434d8ab697aec5a0`
+  - `before-tetris-best-1440x1000.png` — `b240e41ece43d791c6e086b2664075135a1e8538c226c9e126d1c3cd049109db`
+  - `before-tetris-best-320x640.png` — `9de2196034c2654af4bc2999347e6cb2598b248502bb3752b9ef624b57ebd773`
+  - `after-snake-best-1440x1000.png` — `48ff9beae6f6b4d99eb134ed3803a2d3f1dc08e35401fe1aca3433d77bd62ed7`
+  - `after-snake-best-320x640.png` — `e70709030249f642cc387d23fa9a9a3ea441d2e02574486574b472a50cd4cc0d`
+  - `after-tetris-best-1440x1000.png` — `204af0519abaca6db4eccd49ae3701ad34cf49bd7653aa55264c3ec6efd564ea`
+  - `after-tetris-best-320x640.png` — `97bfc58c59774dbc64db3e8a02cbaba1b77316efd3099b566a0a8bdc5d490b67`
 
 结构守卫是 `tests/unit/evidence-plan-1314.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
