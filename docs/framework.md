@@ -397,7 +397,7 @@ const vector = directions.vector(); // 对角线已归一化
 
 **读写契约**：`parseDifficulty(value)` 只接受三个精确小写档位字符串并原样返回；缺失、空串、大小写不同、带空白、数字、对象等其它输入一律不抛异常并回退 `normal`。`readDifficulty(storage, gameId)` 只读取所选游戏的键，键缺失、存储不可用 / 抛错或存储值非法时都返回 `normal` 且不写入，也不改写原始存储值。`writeDifficulty(storage, gameId, difficulty)` 先用 `parseDifficulty` 归一化（非法运行值写成 `normal`）再只写所选游戏的键，不修改或删除任何其它键，返回实际写入的档位；存储抛错或不可用时静默不阻塞游戏。存储键本身在 `playground:v1:` 命名空间内，随存档导出 / 导入逐字节往返。
 
-**四款游戏参数表**：贪食蛇、俄罗斯方块与打砖块的 `src/games/<id>/difficulty.ts` 复用共享档位与 `parseDifficulty`，未知输入回退 `normal`，且 `normal` 与该游戏引擎默认配置逐项一致。2048 当前未复用共享解析，差异见下方 2048 参数说明与 #1300。
+**四款游戏参数表**：贪食蛇、俄罗斯方块、2048 与打砖块的 `src/games/<id>/difficulty.ts` 复用共享档位与 `parseDifficulty`，未知输入回退 `normal`，且 `normal` 与该游戏引擎默认配置逐项一致。
 
 贪食蛇（`src/games/snake/difficulty.ts`）导出 `SNAKE_DIFFICULTY_CONFIGS`、`SNAKE_DIFFICULTIES`、`DEFAULT_SNAKE_DIFFICULTY` 与 `snakeConfigForDifficulty`；只改节奏参数，20×20 棋盘、初始长度 3 与每果 10 分在三档不变，`normal` 直接引用 `DEFAULT_SNAKE_CONFIG`。
 
@@ -415,7 +415,7 @@ const vector = directions.vector(); // 对角线已归一化
 | `normal` | 10 | 20 | 10 | 800 | 70 | 80 |
 | `hard` | 10 | 20 | 10 | 550 | 80 | 60 |
 
-2048（`src/games/2048/difficulty.ts`）导出 `DIFFICULTY_CONFIGS` 与 `difficultyConfigFor`；只改生成 4 的概率与开局方块数，4×4 棋盘、计分与生成位置规则不变，`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）。该模块目前未导入共享 `parseDifficulty`，`difficultyConfigFor` 直接按 `DIFFICULTY_CONFIGS[difficulty]` 查表，查表未命中时返回 `undefined`（如传入 `'insane'`、`undefined`、`'EASY'`），不会回退 `normal`（见 #1300）。
+2048（`src/games/2048/difficulty.ts`）导出 `DIFFICULTY_CONFIGS`、`difficultyConfigFor`、`GAME_2048_DIFFICULTY_TIERS` 与 `DEFAULT_GAME_2048_DIFFICULTY`；只改生成 4 的概率与开局方块数，4×4 棋盘、计分与生成位置规则不变，`normal` 的 `fourChance` / `initialTiles` 等于 `DEFAULT_FOUR_CHANCE` / `STARTING_TILES`（0.1 / 2）。该模块复用共享档位与 `parseDifficulty`，`difficultyConfigFor` 经共享解析选择档位，非法输入不抛异常并回退 `normal`。
 
 | 档位 | `fourChance` | `initialTiles` |
 | --- | --- | --- |
@@ -522,7 +522,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 6366 个用例（含 skipped）；`npm run test:e2e` 399 passed（桌面 199 + 手机 104 + WebKit 96）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 6376 个用例（含 skipped）；`npm run test:e2e` 399 passed（桌面 199 + 手机 104 + WebKit 96）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
