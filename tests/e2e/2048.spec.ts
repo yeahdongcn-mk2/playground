@@ -19,6 +19,9 @@ import {
   readCanvasPixelCount,
   readState,
   readStatus,
+  readStoredBestScore,
+  readStoredLegacyBestScore,
+  seed2048BestScores,
   startGame,
 } from './2048-helpers';
 import { COLORS, TILE_STYLES } from '../../src/games/2048/palette';
@@ -99,10 +102,12 @@ test.describe('2048 gameplay', () => {
     await expect(page.getByTestId('overlay')).toBeHidden();
     await expect(page.getByTestId('best')).toHaveText('16');
 
-    // The best score lives in namespaced storage and survives a reload.
-    expect(
-      await page.evaluate(() => localStorage.getItem('playground:v1:2048.best')),
-    ).toBe('16');
+    // The normal tier best score lives in the current tier's namespaced
+    // storage, never the legacy single key or another tier, and survives a reload.
+    expect(await readStoredBestScore(page, 'normal')).toBe('16');
+    expect(await readStoredLegacyBestScore(page)).toBeNull();
+    expect(await readStoredBestScore(page, 'easy')).toBeNull();
+    expect(await readStoredBestScore(page, 'hard')).toBeNull();
     await page.reload();
     await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
     await expect(page.getByTestId('overlay-title')).toHaveText('合并出 2048');
@@ -387,5 +392,75 @@ test.describe('2048 rendering and teardown', () => {
     expect(
       await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
     ).toBe('easy');
+  });
+
+  test('shows each tier best score, keeps it after reload and records a higher current-tier score', async ({
+    page,
+  }) => {
+    await seed2048BestScores(page, { easy: 5, hard: 90 });
+    await open2048(page, { seed: 135 });
+    const selector = page.getByTestId('difficulty-selector');
+    // The default normal tier has no record: it shows 0 and does not borrow
+    // another tier's score.
+    await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('0');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
+    expect(await readStoredBestScore(page, 'easy')).toBe('5');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
+    expect(await readStoredLegacyBestScore(page)).toBeNull();
+
+    // Switching tiers shows that tier's record immediately without starting
+    // the round.
+    await difficultyButton(page, 'hard').click();
+    await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('best')).toHaveText('90');
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('status')).toHaveText('准备开始');
+
+    await difficultyButton(page, 'easy').focus();
+    await page.keyboard.press('Enter');
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('5');
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('status')).toHaveText('准备开始');
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
+
+    await difficultyButton(page, 'normal').click();
+    await expect(page.getByTestId('best')).toHaveText('0');
+    await difficultyButton(page, 'easy').click();
+    await expect(page.getByTestId('best')).toHaveText('5');
+    expect(await readStoredBestScore(page, 'easy')).toBe('5');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
+
+    await page.reload();
+    await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('5');
+    expect(await readStoredBestScore(page, 'easy')).toBe('5');
+
+    // A deterministic merge scores 8, strictly above easy's 5: the HUD updates
+    // immediately, only easy's key is written and the other keys stay untouched.
+    await open2048(page, { board: MERGE_BOARD });
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('score')).toHaveText('8');
+    await expect(page.getByTestId('best')).toHaveText('8');
+    expect(await readStoredBestScore(page, 'easy')).toBe('8');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
+    expect(await readStoredLegacyBestScore(page)).toBeNull();
+
+    await page.reload();
+    await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('8');
+    expect(await readStoredBestScore(page, 'easy')).toBe('8');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
+    await expectNoHorizontalOverflow(page);
   });
 });

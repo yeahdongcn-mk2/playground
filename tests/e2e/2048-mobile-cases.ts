@@ -8,6 +8,9 @@ import {
   open2048,
   readState,
   readStatus,
+  readStoredBestScore,
+  readStoredLegacyBestScore,
+  seed2048BestScores,
   startGame,
 } from './2048-helpers';
 import { endTouch, moveTouch, startTouch } from './touch-input';
@@ -105,6 +108,82 @@ export function define2048MobileCases(): void {
       expect(
         await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
       ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('shows each tier best on a phone screen, keeps it after reload and records a higher current-tier score', async ({
+      page,
+    }) => {
+      await seed2048BestScores(page, { easy: 5, hard: 90 });
+      await open2048(page, { seed: 135 });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const selector = page.getByTestId('difficulty-selector');
+      await selector.scrollIntoViewIfNeeded();
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('0');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'easy')).toBe('5');
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
+      expect(await readStoredLegacyBestScore(page)).toBeNull();
+      await expectNoHorizontalOverflow(page);
+
+      await difficultyButton(page, 'hard').tap();
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('90');
+      await expect(page.getByTestId('score')).toHaveText('0');
+      await expect(page.getByTestId('status')).toHaveText('准备开始');
+
+      await difficultyButton(page, 'easy').tap();
+      await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('5');
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('easy');
+
+      await difficultyButton(page, 'normal').tap();
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('0');
+      await difficultyButton(page, 'easy').tap();
+      await expect(page.getByTestId('best')).toHaveText('5');
+      expect(await readStoredBestScore(page, 'easy')).toBe('5');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
+
+      await page.reload();
+      await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+      const reloaded = page.getByTestId('difficulty-selector');
+      await reloaded.scrollIntoViewIfNeeded();
+      await expect(reloaded.locator('[data-difficulty="easy"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('best')).toHaveText('5');
+      expect(await readStoredBestScore(page, 'easy')).toBe('5');
+
+      // A deterministic merge scores 8, strictly above easy's 5: the HUD updates
+      // immediately, only easy's key is written and the other keys stay untouched.
+      await open2048(page, { board: MERGE_BOARD });
+      await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('ArrowLeft');
+      await expect(page.getByTestId('score')).toHaveText('8');
+      await expect(page.getByTestId('best')).toHaveText('8');
+      expect(await readStoredBestScore(page, 'easy')).toBe('8');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
+      expect(await readStoredLegacyBestScore(page)).toBeNull();
+
+      await page.reload();
+      await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+      const afterScore = page.getByTestId('difficulty-selector');
+      await afterScore.scrollIntoViewIfNeeded();
+      await expect(afterScore.locator('[data-difficulty="easy"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('best')).toHaveText('8');
+      expect(await readStoredBestScore(page, 'easy')).toBe('8');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      expect(await readStoredBestScore(page, 'hard')).toBe('90');
       await expectNoHorizontalOverflow(page);
     });
   });
