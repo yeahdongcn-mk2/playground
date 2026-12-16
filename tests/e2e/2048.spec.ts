@@ -179,15 +179,22 @@ test.describe('2048 gameplay', () => {
     ]);
   });
 
-  test('ends when no move is possible and restarts three ways', async ({ page }) => {
+  test('ends when no move is possible with a new record and restarts three ways', async ({
+    page,
+  }) => {
     await open2048(page, { board: NEAR_STUCK_BOARD });
     await startGame(page);
 
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => readStatus(page)).toBe('gameover');
     await expect(page.getByTestId('overlay')).toBeVisible();
+    // Empty storage: the 4-point run beats the standing 0 record, so the
+    // settlement overlay announces the new record and shows the best score.
     await expect(page.getByTestId('overlay-title')).toHaveText('新纪录！');
-    await expect(page.getByTestId('overlay-score')).toContainText('本局 4 分');
+    await expect(page.getByTestId('overlay-body')).toHaveText('这局刷新了你的最高分。');
+    await expect(page.getByTestId('overlay-score')).toHaveText(
+      '本局 4 分 · 最高 4 分 · 最大方块 16',
+    );
     await expect(page.getByTestId('status')).toHaveText('已结束');
 
     // 1. The overlay's primary action.
@@ -215,6 +222,29 @@ test.describe('2048 gameplay', () => {
     await expect.poll(() => readStatus(page)).toBe('playing');
     await expect(page.getByTestId('score')).toHaveText('0');
     await expect(page.getByTestId('overlay')).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('keeps the no-moves settlement when the current tier record is higher', async ({
+    page,
+  }) => {
+    await seed2048BestScores(page, { normal: 64 });
+    await open2048(page, { board: NEAR_STUCK_BOARD });
+    await startGame(page);
+
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => readStatus(page)).toBe('gameover');
+    await expect(page.getByTestId('overlay')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('无路可走');
+    await expect(page.getByTestId('overlay-body')).toHaveText(
+      '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+    );
+    await expect(page.getByTestId('overlay-score')).toHaveText(
+      '本局 4 分 · 最高 64 分 · 最大方块 16',
+    );
+    await expect(page.getByTestId('best')).toHaveText('64');
+    await expect(page.getByTestId('status')).toHaveText('已结束');
+    expect(await readStoredBestScore(page, 'normal')).toBe('64');
     await expectNoHorizontalOverflow(page);
   });
 });
