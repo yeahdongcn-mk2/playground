@@ -65,15 +65,30 @@ const E2E_STEP_COMMAND = 'npm run test:e2e';
 const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
 /** The exact pre-commit version both the remote and local entries install. */
 const PRE_COMMIT_VERSION = '4.7.0';
+/** curl connect / total timeouts for the bounded get-pip.py download. */
+const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
+const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
+/** Stderr line the installer prints when any bootstrap/install command fails. */
+const PRE_COMMIT_INSTALL_FAILURE_MESSAGE =
+  'run-ci-container: pre-commit bootstrap/install failed: could not download ' +
+  'get-pip.py or install pre-commit (see the command error above); exiting ' +
+  'with the failing status';
 /** pip bootstrap + user-site install under the container's fixed HOME (/tmp). */
-const PRE_COMMIT_INSTALL_COMMAND = [
-  'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
-    'https://bootstrap.pypa.io/get-pip.py --output /tmp/get-pip.py',
-  '/usr/bin/python3 /tmp/get-pip.py --user --break-system-packages',
-  '/usr/bin/python3 -m pip install --user --break-system-packages ' +
-    `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
-  '/tmp/.local/bin/pre-commit --version',
-].join(' && ');
+const PRE_COMMIT_INSTALL_COMMAND =
+  '{ ' +
+  [
+    'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
+      `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
+      `--max-time ${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS} ` +
+      'https://bootstrap.pypa.io/get-pip.py --output /tmp/get-pip.py',
+    '/usr/bin/python3 /tmp/get-pip.py --user --break-system-packages',
+    '/usr/bin/python3 -m pip install --user --break-system-packages ' +
+      `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
+    '/tmp/.local/bin/pre-commit --version',
+  ].join(' && ') +
+  '; } || { status=$?; ' +
+  `printf "%s\\n" "${PRE_COMMIT_INSTALL_FAILURE_MESSAGE}" >&2; ` +
+  'exit "$status"; }';
 /** The all-files run the remote "Run pre-commit checks" step performs. */
 const PRE_COMMIT_RUN_COMMAND =
   '/tmp/.local/bin/pre-commit run --all-files --show-diff-on-failure';
@@ -948,7 +963,77 @@ describe('buildCiDockerArgs', () => {
     expect(header).toContain(
       'The only remote-only gate left is the WebKit narrow smoke test',
     );
+    // The header describes the bounded get-pip.py bootstrap and its readable
+    // stage failure, matching what the installer command actually does.
+    expect(header).toContain('--connect-timeout');
+    expect(header).toContain('--max-time');
+    expect(header).toContain('pre-commit bootstrap/install');
   });
+
+  it('bounds the get-pip.py curl download with connect and total timeouts', () => {
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps: ['install:pre-commit'],
+        uid: UID,
+        gid: GID,
+      }),
+    );
+
+    expect(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS).toBeGreaterThan(0);
+    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThan(0);
+    expect(script).toContain(
+      'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
+        `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
+        `--max-time ${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS} ` +
+        'https://bootstrap.pypa.io/get-pip.py --output /tmp/get-pip.py',
+    );
+    // The existing retry policy stays in place; the new per-attempt timeouts
+    // make the total wait bounded.
+    expect(script).toContain('--retry 3 --retry-delay 2');
+    expect(script).toContain(PRE_COMMIT_INSTALL_COMMAND);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'prints a readable pre-commit bootstrap error and preserves the failing exit code',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'run-ci-container-install-'));
+      try {
+        const binDir = join(root, 'bin');
+        const fakeCurl = join(binDir, 'curl');
+        mkdirSync(binDir);
+        writeFileSync(
+          fakeCurl,
+          [
+            '#!/bin/sh',
+            'printf "%s\\n" "curl: (28) Operation timed out after 60000 milliseconds" >&2',
+            'exit 28',
+            '',
+          ].join('\n'),
+        );
+        chmodSync(fakeCurl, 0o755);
+        const path =
+          process.env.PATH === undefined
+            ? binDir
+            : `${binDir}${delimiter}${process.env.PATH}`;
+        const script = ciInnerScript(['install:pre-commit']);
+
+        const result = spawnSync(
+          'bash',
+          ['-e', '-u', '-o', 'pipefail', '-c', script],
+          { encoding: 'utf8', env: { ...process.env, PATH: path } },
+        );
+
+        expect(result.error).toBeUndefined();
+        expect(result.status).toBe(28);
+        expect(result.stderr).toContain('curl: (28) Operation timed out');
+        expect(result.stderr).toContain(PRE_COMMIT_INSTALL_FAILURE_MESSAGE);
+        expect(result.stderr).toContain('pre-commit bootstrap/install failed');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('installs pre-commit before running it when only pre-commit is selected', () => {
     const steps = resolveCiSteps({ steps: ['pre-commit'] });
