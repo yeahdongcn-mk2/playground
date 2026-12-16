@@ -347,6 +347,12 @@ const WEAKENED_FACTS: readonly WeakenedFact[] = [
     fact: '`normal` 与该游戏引擎默认配置逐项一致',
     weakened: '`normal` 与该游戏引擎默认配置大致一致',
   },
+  {
+    label: '2048 参数说明',
+    anchor: '2048（`src/games/2048/difficulty.ts`）',
+    fact: '非法输入不抛异常并回退 `normal`',
+    weakened: '保持当前档位',
+  },
 ];
 
 interface DocTable {
