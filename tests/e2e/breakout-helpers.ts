@@ -7,10 +7,68 @@ import {
 
 export const DIFFICULTY_KEY = 'playground:v1:breakout.difficulty';
 
+export type BreakoutTier = 'easy' | 'normal' | 'hard';
+
+const BEST_SCORE_KEY_PREFIX = 'playground:v1:breakout.best.';
+const BEST_SCORE_SEED_MARKER = 'playground:e2e:breakout-best-seeded';
+
+/** Namespaced localStorage key for one tier's breakout best score. */
+export function bestScoreKey(tier: BreakoutTier): string {
+  return `${BEST_SCORE_KEY_PREFIX}${tier}`;
+}
+
+export interface SeedBreakoutBestScoresOptions {
+  readonly easy?: number;
+  readonly normal?: number;
+  readonly hard?: number;
+}
+
+/**
+ * Seed per-tier best scores once per browser context before the breakout view
+ * mounts. `addInitScript` also runs on later reloads, so the sessionStorage
+ * marker stops a reload from restoring the seeded value over a score the test
+ * just recorded.
+ */
+export async function seedBreakoutBestScores(
+  page: Page,
+  scores: SeedBreakoutBestScoresOptions,
+): Promise<void> {
+  const pairs: Array<[string, string]> = [];
+  for (const tier of ['easy', 'normal', 'hard'] as const) {
+    const score = scores[tier];
+    if (score !== undefined) {
+      pairs.push([bestScoreKey(tier), String(score)]);
+    }
+  }
+  if (pairs.length === 0) {
+    return;
+  }
+  await page.addInitScript(
+    ({ marker, entries }) => {
+      if (sessionStorage.getItem(marker) !== null) {
+        return;
+      }
+      for (const [key, value] of entries) {
+        localStorage.setItem(key, value);
+      }
+      sessionStorage.setItem(marker, '1');
+    },
+    { marker: BEST_SCORE_SEED_MARKER, entries: pairs },
+  );
+}
+
+/** Read one tier's raw best-score value from localStorage. */
+export function readStoredBestScore(
+  page: Page,
+  tier: BreakoutTier,
+): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), bestScoreKey(tier));
+}
+
 /** One difficulty button inside the breakout selector. */
 export function difficultyButton(
   page: Page,
-  tier: 'easy' | 'normal' | 'hard',
+  tier: BreakoutTier,
 ): Locator {
   return page
     .getByTestId('difficulty-selector')

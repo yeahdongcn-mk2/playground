@@ -1,10 +1,13 @@
 import { expect, test } from './fixtures';
 import {
+  BALL_UNDER_FIRST_BRICK,
   DIFFICULTY_KEY,
   difficultyButton,
   expectNoHorizontalOverflow,
   openBreakout,
   readState,
+  readStoredBestScore,
+  seedBreakoutBestScores,
   startGame,
 } from './breakout-helpers';
 import { endTouch, moveTouch, startTouch } from './touch-input';
@@ -57,6 +60,10 @@ export function defineBreakoutMobileCases(): void {
     test('selects a difficulty on a 320px screen and keeps it after reload', async ({
       page,
     }) => {
+      // Seed easy and hard so the default normal tier proves both that a
+      // missing record shows 0 and that other tiers' records never leak. The
+      // hard tier starts at 5 so the deterministic 10-point hit can beat it.
+      await seedBreakoutBestScores(page, { easy: 120, hard: 5 });
       await openBreakout(page, { seed: 99 });
       await page.setViewportSize({ width: 320, height: 640 });
       const selector = page.getByTestId('difficulty-selector');
@@ -67,6 +74,8 @@ export function defineBreakoutMobileCases(): void {
       await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
       await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
       await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId('best')).toHaveText('0');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
       const initial = await readState(page);
       expect(initial.lives).toBe(3);
       expect(initial.paddle.width).toBe(96);
@@ -83,6 +92,7 @@ export function defineBreakoutMobileCases(): void {
       await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
       await expect(page.getByTestId('status')).toHaveText('待开始');
       await expect(page.getByTestId('score')).toHaveText('0');
+      await expect(page.getByTestId('best')).toHaveText('5');
       await expect(page.getByTestId('lives')).toHaveText('2');
       const hard = await readState(page);
       expect(hard).toMatchObject({ status: 'ready', score: 0, lives: 2, ballSpeed: 380 });
@@ -90,6 +100,16 @@ export function defineBreakoutMobileCases(): void {
       expect(
         await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
       ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+
+      // Switching to the unrecorded normal tier shows 0, then switching back
+      // restores the hard record.
+      await difficultyButton(page, 'normal').tap();
+      await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('0');
+      await difficultyButton(page, 'hard').tap();
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('best')).toHaveText('5');
       await expectNoHorizontalOverflow(page);
 
       await page.reload();
@@ -103,6 +123,10 @@ export function defineBreakoutMobileCases(): void {
       );
       await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
       await expect(page.getByTestId('lives')).toHaveText('2');
+      await expect(page.getByTestId('best')).toHaveText('5');
+      expect(await readStoredBestScore(page, 'hard')).toBe('5');
+      expect(await readStoredBestScore(page, 'easy')).toBe('120');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
       const reopened = await readState(page);
       expect(reopened).toMatchObject({ status: 'ready', lives: 2, ballSpeed: 380 });
       expect(reopened.paddle.width).toBe(72);
@@ -124,6 +148,33 @@ export function defineBreakoutMobileCases(): void {
       expect(
         await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
       ).toBe('hard');
+      await expectNoHorizontalOverflow(page);
+
+      // A deterministic 10-point hit strictly beats the hard-tier record of 5:
+      // the HUD updates immediately, only hard's key is written, and the new
+      // record survives a reload without the seed overwriting it.
+      await openBreakout(page, {
+        bricks: [
+          { row: 0, col: 0 },
+          { row: 0, col: 1 },
+        ],
+        ball: BALL_UNDER_FIRST_BRICK,
+      });
+      await expect(page.getByTestId('score')).toHaveText('10');
+      await expect(page.getByTestId('best')).toHaveText('10');
+      expect(await readStoredBestScore(page, 'hard')).toBe('10');
+      expect(await readStoredBestScore(page, 'easy')).toBe('120');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await page.reload();
+      await expect(page.locator('[data-testid="breakout-board"] canvas')).toBeVisible();
+      await expect(page.getByTestId('score')).toHaveText('10');
+      await expect(page.getByTestId('best')).toHaveText('10');
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
+      expect(await readStoredBestScore(page, 'hard')).toBe('10');
+      expect(await readStoredBestScore(page, 'easy')).toBe('120');
+      expect(await readStoredBestScore(page, 'normal')).toBeNull();
       await expectNoHorizontalOverflow(page);
     });
   });
