@@ -22,7 +22,9 @@ import {
   readStableCanvasColorCounts,
   readState,
   readStatus,
+  readStoredBestScore,
   restorePageVisibility,
+  seedBreakoutBestScores,
   setPageHidden,
   startGame,
 } from './breakout-helpers';
@@ -74,6 +76,9 @@ test.describe('breakout gameplay', () => {
   test('selects a difficulty, restarts with its tier pacing and keeps it after reload', async ({
     page,
   }) => {
+    // Seed easy and hard so the default normal tier proves both that a missing
+    // record shows 0 and that another tier's record never leaks into it.
+    await seedBreakoutBestScores(page, { easy: 120, hard: 90 });
     await openBreakout(page, { seed: 99 });
     const selector = page.getByTestId('difficulty-selector');
     await expect(selector).toBeVisible();
@@ -82,6 +87,8 @@ test.describe('breakout gameplay', () => {
     await expect(selector.locator('[data-difficulty="hard"]')).toHaveText('困难');
     await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
     await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('best')).toHaveText('0');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
     const initial = await readState(page);
     expect(initial.lives).toBe(3);
     expect(initial.paddle.width).toBe(96);
@@ -93,6 +100,7 @@ test.describe('breakout gameplay', () => {
     await expect(page.getByTestId('status')).toHaveText('待开始');
     await expect(page.getByTestId('score')).toHaveText('0');
     await expect(page.getByTestId('lives')).toHaveText('2');
+    await expect(page.getByTestId('best')).toHaveText('90');
     const hard = await readState(page);
     expect(hard).toMatchObject({ status: 'ready', score: 0, lives: 2, ballSpeed: 380 });
     expect(hard.paddle.width).toBe(72);
@@ -105,12 +113,24 @@ test.describe('breakout gameplay', () => {
     await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
     await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(page.getByTestId('lives')).toHaveText('5');
+    await expect(page.getByTestId('best')).toHaveText('120');
     const easy = await readState(page);
     expect(easy).toMatchObject({ status: 'ready', score: 0, lives: 5, ballSpeed: 280 });
     expect(easy.paddle.width).toBe(128);
     expect(
       await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
     ).toBe('easy');
+
+    // Switching to the unrecorded tier shows 0, then switching back restores
+    // the easy record.
+    await difficultyButton(page, 'normal').click();
+    await expect(difficultyButton(page, 'normal')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('0');
+    await difficultyButton(page, 'easy').click();
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('best')).toHaveText('120');
+    expect(await readStoredBestScore(page, 'easy')).toBe('120');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
 
     await page.reload();
     await expect(page.getByTestId('breakout-game')).toBeVisible();
@@ -122,6 +142,10 @@ test.describe('breakout gameplay', () => {
     );
     await expect(reloaded.locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(page.getByTestId('lives')).toHaveText('5');
+    await expect(page.getByTestId('best')).toHaveText('120');
+    expect(await readStoredBestScore(page, 'easy')).toBe('120');
+    expect(await readStoredBestScore(page, 'normal')).toBeNull();
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
     const reopened = await readState(page);
     expect(reopened).toMatchObject({ status: 'ready', lives: 5, ballSpeed: 280 });
     expect(reopened.paddle.width).toBe(128);
@@ -134,6 +158,7 @@ test.describe('breakout gameplay', () => {
     const restarted = await readState(page);
     expect(restarted).toMatchObject({ lives: 5, ballSpeed: 280 });
     expect(restarted.paddle.width).toBe(128);
+    await expect(page.getByTestId('best')).toHaveText('120');
     await expect(difficultyButton(page, 'easy')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -141,6 +166,7 @@ test.describe('breakout gameplay', () => {
     expect(
       await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
     ).toBe('easy');
+    expect(await readStoredBestScore(page, 'easy')).toBe('120');
   });
 
   test('arrow keys and A/D move the paddle', async ({ page }) => {
@@ -178,6 +204,9 @@ test.describe('breakout gameplay', () => {
   });
 
   test('a brick hit scores before the level is cleared', async ({ page }) => {
+    // The normal tier starts at 5, so the 10-point hit strictly beats it while
+    // the easy and hard records must remain untouched.
+    await seedBreakoutBestScores(page, { easy: 120, normal: 5, hard: 90 });
     await openBreakout(page, {
       bricks: [
         { row: 0, col: 0 },
@@ -187,6 +216,10 @@ test.describe('breakout gameplay', () => {
     });
 
     await expect(page.getByTestId('score')).toHaveText('10');
+    await expect(page.getByTestId('best')).toHaveText('10');
+    expect(await readStoredBestScore(page, 'normal')).toBe('10');
+    expect(await readStoredBestScore(page, 'easy')).toBe('120');
+    expect(await readStoredBestScore(page, 'hard')).toBe('90');
     // Pause the loop before the remaining assertions. A hit ball falls off the
     // court after a few seconds, so a slow CI could otherwise reach the
     // ready/game-over overlay while these assertions are still running.
@@ -204,6 +237,14 @@ test.describe('breakout gameplay', () => {
     expect(state.status).toBe('running');
     expect(state.score).toBe(10);
     expect(state.bricks).toHaveLength(1);
+
+    // The record written by the live score survives a reload; the seeded value
+    // of 5 must not be restored over it.
+    await page.reload();
+    await expect(page.locator('[data-testid="breakout-board"] canvas')).toBeVisible();
+    await expect(page.getByTestId('score')).toHaveText('10');
+    await expect(page.getByTestId('best')).toHaveText('10');
+    expect(await readStoredBestScore(page, 'normal')).toBe('10');
   });
 
   test('Space starts and continues, R and the side button restart', async ({ page }) => {
