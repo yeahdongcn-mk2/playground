@@ -173,8 +173,8 @@ const PRE_COMMIT_BIN = `${PRE_COMMIT_USER_PREFIX}/bin/pre-commit`;
 const PRE_COMMIT_GET_PIP = `${CONTAINER_FIXED_ENV.HOME}/get-pip.py`;
 
 /** curl connect / total timeouts for the bounded get-pip.py download. */
-const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
-const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
+export const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
+export const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
 
 /**
  * Stderr message that identifies the failing stage. It is printed by the
