@@ -1884,6 +1884,44 @@ describe('snake per-difficulty best scores', () => {
     expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 10 分');
   });
 
+  it('does not report a new record when another tab raises the record between the pre-read and the write check', async () => {
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    expect(textOf(root, 'best')).toBe('5');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+
+    // Another tab raises the record to this run's score after sync's pre-read
+    // has seen 5 but before recordBestScore reads it. The write check then
+    // observes the raised record without writing, and the run must neither
+    // report a new record nor drop the HUD back to the stale best.
+    const originalGetItem = store.getItem.bind(store);
+    let raised = false;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      const value = originalGetItem(key);
+      if (!raised && key === BEST_SCORE_KEYS.normal) {
+        raised = true;
+        store.values.set(key, '10');
+      }
+      return value;
+    });
+    store.sets.length = 0;
+
+    expect(stepOnce(scene)).toBe('ate');
+    expect(raised).toBe(true);
+    expect(textOf(root, 'best')).toBe('10');
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 10 分');
+  });
+
   it('records a tier best at settlement as well', async () => {
     store.setItem(DIFFICULTY_KEY, 'hard');
     store.setItem(BEST_SCORE_KEYS.hard, '30');
