@@ -2031,6 +2031,210 @@ describe('breakout per-difficulty best score', () => {
     expect(store.getItem(bestKey('normal'))).toBe('10');
   });
 
+  it('reports a new record after switching to a tier whose record is below the new score even when the previous tier was higher', async () => {
+    const store = new TrackingStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(bestKey('easy'), '500');
+    store.setItem(bestKey('hard'), '5');
+    store.writes.length = 0;
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    expect(bestText(root)).toBe('500');
+
+    // Switching tiers moves the run baseline from easy's 500 to hard's 5.
+    tierButton(root, 'hard').click();
+    expect(bestText(root)).toBe('5');
+    expect(requireEngine().state.score).toBe(0);
+
+    advanceUntilScoreAtLeast(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('hard'))).toBe('10');
+    expect(store.getItem(bestKey('easy'))).toBe('500');
+
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.textContent,
+    ).toBe('这局刷新了你的最高分。');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('hard'))).toBe('10');
+    expect(store.getItem(bestKey('easy'))).toBe('500');
+  });
+
+  it('does not report a new record after restarting from a run whose failed write left an in-memory best', async () => {
+    const store = new TrackingStore();
+    // A zero stored record means the restart sync at score 0 cannot clear the
+    // stale flag on its own, so only the restart reset keeps the next
+    // settlement from claiming the inherited in-memory best as a new record.
+    store.setItem(bestKey('normal'), '0');
+    store.writes.length = 0;
+    const originalSetItem = store.setItem.bind(store);
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === bestKey('normal')) {
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('0');
+
+    setItem.mockRestore();
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('新纪录！');
+
+    // The failed write left an in-memory best of 10 while storage stayed at 0.
+    // Restarting must start the new run from the in-memory best instead of
+    // carrying the previous run's new-record flag into the next settlement.
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    expect(requireEngine().state.score).toBe(0);
+    expect(bestText(root)).toBe('10');
+
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().state.score).toBe(10);
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.textContent,
+    ).toBe('按 R 或点击按钮，再来一局。');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('0');
+  });
+
+  it('does not report a new record after a normal ready-state restart from a failed-write run', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('normal'), '0');
+    store.writes.length = 0;
+    const originalSetItem = store.setItem.bind(store);
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === bestKey('normal')) {
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    // No injected ball: the engine serves from the paddle and a restart resets
+    // to the ready state, so the restart reset happens in startRun().
+    const root = await mount(
+      '#/games/breakout?debug=1&seed=99&lives=1&bricks=0,0;5,0',
+      store,
+    );
+    primaryButton(root).click();
+    advanceUntilScoreAtLeast(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('0');
+
+    setItem.mockRestore();
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('新纪录！');
+
+    const restartSeed = 99;
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValue((((Date.now() ^ restartSeed) >>> 0) + 0.5) / 0xffffffff);
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    random.mockRestore();
+
+    expect(requireEngine().state.score).toBe(0);
+    expect(bestText(root)).toBe('10');
+
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().state.score).toBe(10);
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('0');
+  });
+
+  it('does not report a new record when another tab ties the score between the pre-read and the write', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('normal'), '5');
+    store.writes.length = 0;
+
+    // At score 10, sync's pre-read sees 5, then the second tier-key read inside
+    // recordBestScore observes a foreign write of exactly 10, so recordBestScore
+    // returns false without writing and the post-write re-read also sees 10.
+    const originalGetItem = store.getItem.bind(store);
+    let scoreTenReads = 0;
+    const getItem = vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (
+        key === bestKey('normal') &&
+        sceneState.engine?.state.score === 10
+      ) {
+        scoreTenReads += 1;
+        if (scoreTenReads === 2) {
+          store.prime(key, '10');
+        }
+      }
+      return originalGetItem(key);
+    });
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().currentStatus).toBe('running');
+    expect(scoreTenReads).toBeGreaterThanOrEqual(3);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(bestWriteKeys(store)).toEqual([]);
+    getItem.mockRestore();
+
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.textContent,
+    ).toBe('按 R 或点击按钮，再来一局。');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(bestWriteKeys(store)).toEqual([]);
+  });
+
+  it('does not report a new record for a tied race score even if the tied stored record is later removed', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('normal'), '5');
+    store.writes.length = 0;
+
+    const originalGetItem = store.getItem.bind(store);
+    let scoreTenReads = 0;
+    const getItem = vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (
+        key === bestKey('normal') &&
+        sceneState.engine?.state.score === 10
+      ) {
+        scoreTenReads += 1;
+        if (scoreTenReads === 2) {
+          store.prime(key, '10');
+        }
+      }
+      return originalGetItem(key);
+    });
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    expect(scoreTenReads).toBeGreaterThanOrEqual(3);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(bestWriteKeys(store)).toEqual([]);
+    getItem.mockRestore();
+
+    // The other tab's tied record disappears before this run settles; the
+    // earlier tie must still not flip into a new record.
+    store.removeItem(bestKey('normal'));
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBeNull();
+    expect(bestWriteKeys(store)).toEqual([]);
+  });
+
   it('reads and writes the start tier for challenge and daily rounds without touching the preference', async () => {
     const store = new TrackingStore();
     store.setItem(DIFFICULTY_KEY, 'normal');
