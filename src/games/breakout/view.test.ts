@@ -1702,6 +1702,9 @@ describe('breakout per-difficulty best score', () => {
    */
   const LIVE_HASH =
     '#/games/breakout?debug=1&seed=99&bricks=0,0;0,1&ball=44,130,0,-600';
+  /** Same two bricks, but one life so the run settles after scoring 10. */
+  const LIVE_LIVES_ONE_HASH =
+    '#/games/breakout?debug=1&seed=99&lives=1&bricks=0,0;0,1&ball=44,130,0,-600';
   const CROSS_LEVEL_HASH =
     '#/games/breakout?debug=1&seed=99&lives=9&bricks=0,0&ball=44,130,0,-600';
 
@@ -1710,6 +1713,11 @@ describe('breakout per-difficulty best score', () => {
 
     override setItem(key: string, value: string): void {
       this.writes.push({ key, value });
+      super.setItem(key, value);
+    }
+
+    /** Simulate another tab changing storage without logging a view write. */
+    prime(key: string, value: string): void {
       super.setItem(key, value);
     }
   }
@@ -1891,6 +1899,136 @@ describe('breakout per-difficulty best score', () => {
     expect(store.getItem(bestKey('easy'))).toBe('100');
     expect(store.getItem(bestKey('hard'))).toBe('100');
     expect(new Set(bestWriteKeys(store))).toEqual(new Set([bestKey('normal')]));
+  });
+
+  it('reports a new record at settlement when this run strictly raises the stored record', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('normal'), '5');
+    store.writes.length = 0;
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.textContent,
+    ).toBe('这局刷新了你的最高分。');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+  });
+
+  it('drops a new-record settlement when another tab raises the stored record after this run wrote its own best', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('easy'), '120');
+    store.setItem(bestKey('normal'), '5');
+    store.setItem(bestKey('hard'), '90');
+    store.writes.length = 0;
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().currentStatus).toBe('running');
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+
+    // Another tab raises this tier's record after this run already wrote 10.
+    store.prime(bestKey('normal'), '100');
+    store.writes.length = 0;
+
+    advanceUntil('gameover');
+    expect(bestText(root)).toBe('100');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.textContent,
+    ).toBe('按 R 或点击按钮，再来一局。');
+    expect(store.getItem(bestKey('normal'))).toBe('100');
+    expect(bestWriteKeys(store)).toEqual([]);
+    expect(store.getItem(bestKey('easy'))).toBe('120');
+    expect(store.getItem(bestKey('hard'))).toBe('90');
+  });
+
+  it('follows a higher stored record when another tab raises it after the write is verified', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('normal'), '5');
+    store.writes.length = 0;
+
+    // recordBestScore writes 10 and its verification read must still see 10;
+    // another tab raises the stored record to 100 before sync's post-write
+    // re-read (the second tier-key read after the write). The write was
+    // recorded, yet the HUD and settlement must follow the now-higher stored
+    // record and not claim a new record.
+    const originalGetItem = store.getItem.bind(store);
+    const originalSetItem = store.setItem.bind(store);
+    let wroteBest = false;
+    let readsAfterWrite = 0;
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      originalSetItem(key, value);
+      if (key === bestKey('normal')) {
+        wroteBest = true;
+      }
+    });
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (wroteBest && key === bestKey('normal')) {
+        readsAfterWrite += 1;
+        if (readsAfterWrite === 2) {
+          store.prime(key, '100');
+        }
+      }
+      return originalGetItem(key);
+    });
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().currentStatus).toBe('running');
+    expect(wroteBest).toBe(true);
+    expect(readsAfterWrite).toBeGreaterThanOrEqual(2);
+    expect(bestWriteKeys(store)).toContain(bestKey('normal'));
+    expect(store.getItem(bestKey('normal'))).toBe('100');
+    expect(bestText(root)).toBe('100');
+
+    store.writes.length = 0;
+    advanceUntil('gameover');
+    expect(bestText(root)).toBe('100');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(bestWriteKeys(store)).toEqual([]);
+    expect(store.getItem(bestKey('normal'))).toBe('100');
+  });
+
+  it('does not report a new record when another tab ties a score whose write failed', async () => {
+    const store = new TrackingStore();
+    store.setItem(bestKey('normal'), '5');
+    store.writes.length = 0;
+    const originalSetItem = store.setItem.bind(store);
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === bestKey('normal')) {
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+    advanceUntilScoreAtLeast(10);
+    // The failed write still counts in memory; the stored record stays at 5.
+    expect(bestText(root)).toBe('10');
+    expect(store.getItem(bestKey('normal'))).toBe('5');
+
+    setItem.mockRestore();
+    // Storage is readable again and another tab has raised the record to this
+    // run's score, so the in-memory best is now only a tie.
+    store.prime(bestKey('normal'), '10');
+    store.writes.length = 0;
+
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('生命用完了');
+    expect(bestText(root)).toBe('10');
+    expect(bestWriteKeys(store)).toEqual([]);
+    expect(store.getItem(bestKey('normal'))).toBe('10');
   });
 
   it('reads and writes the start tier for challenge and daily rounds without touching the preference', async () => {
