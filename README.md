@@ -292,13 +292,19 @@ npm run demo
 
 完成一局后，六款完整游戏会把本局战报卡追加到本机「战绩册」（`#/records`）；大厅 hero 的「战绩册」入口也可直接进入（桌面与 320×640 首屏均可见）。整份列表只存在一个带命名空间的本地键 `playground:v1:report.history`（`REPORT_HISTORY_STORAGE_KEY = 'report.history'` 再加 `playground:v1:` 前缀），内容为 `{ version: 1, entries: [{ at, card }] }`，页面按保存时间从新到旧展示。
 
+`#/records` 始终渲染「本机最高分」区（战绩为空与非空都渲染）：按四款难度游戏（贪食蛇、俄罗斯方块、2048、打砖块）× 三档（简单、普通、困难）展示 12 个非负整数，每项带稳定 `records-best-<gameId>-<difficulty>` testid 与中文游戏名 / 档位标签。
+
 - 最多保留 30 条（`REPORT_HISTORY_LIMIT`），超出后丢弃最旧的记录。
 - 按卡片内容去重：同一张卡（游戏、结果、主 / 附加数字、时间文本与强调色都相同）再次写入会被忽略，即使保存时间不同也不会新增一条。
-- 「清空战绩」只删除 `playground:v1:report.history` 这一个键，音效开关、最近游玩与各游戏最高分等其它键保持不变；刷新后清空结果仍然生效。旧版本、损坏 JSON 或非法字段会被视为空列表并移除该键，页面不会因此报错。
+- 最高分区只经 `src/share/best-scores.ts` 只读读取：普通档遵守旧键 `snake.highscore` / `2048.best` 回退并取新旧较大值，缺失、非法或负值显示 `0`；页面不写入任何最高分键、不读时钟、不联网。
+- 「清空战绩」只删除 `playground:v1:report.history` 这一个键，音效开关、最近游玩与各游戏最高分等其它键保持不变；刷新后清空结果仍然生效。旧版本、损坏 JSON 或非法字段会被视为空列表并移除该键，页面不会因此报错。「本机最高分」区与各游戏最高分键同样不受影响。
 - 每条记录链接到只读战报深链 `#/report/<game>/<code>`；打开后「再玩一局」回到同一款游戏的 `#/games/<game>`（例如记录页点开贪食蛇战报再点「再玩一局」会回到贪食蛇），「返回大厅」回到 `#/`。深链本身不读取本机存档，战绩册也不会因打开战报而写回记录。
 - 战绩册上的「导入存档」确认层遵守同一套模态契约：打开时背景 `inert`、Tab / Shift+Tab 只在「取消」「确认导入」之间循环，Esc / 取消 / 路由变化都会取消并清理，取消与成功后焦点回到「导入存档」，成功由 `role="status"` 播报「已导入 N 个键」；详见下文「存档导出与导入」。
+- 导入存档成功后重绘并更新最高分区。
 
 三套 Playwright 项目跑同一组战绩册用例：桌面 `tests/e2e/records.spec.ts` 与 `tests/e2e/records-record.spec.ts`、Chromium 手机 `tests/e2e/records.mobile.spec.ts` 与 `tests/e2e/records-record.mobile.spec.ts`、WebKit 手机 `tests/e2e/records.mobile.webkit.spec.ts` 与 `tests/e2e/records-record.mobile.webkit.spec.ts`。桌面与两个手机入口共用 `tests/e2e/records-cases.ts`（记录页流程）、`tests/e2e/records-record-cases.ts`（固定胜利写入一条记录）与 `tests/e2e/records-page.ts`（seed、网络探针、深链与清空断言）。
+
+`records-cases.ts` 的用例覆盖：战绩为空与非空时都始终渲染「本机最高分」区，12 个 `records-best-<gameId>-<difficulty>` 值与中文游戏名 / 档位标签展示正确；320×640 下无横向滚动，12 个值不与动作控件或战绩列表重叠，既有 CTA 触控高度 ≥44px；「清空战绩」只删除 `playground:v1:report.history` 且最高分区与最高分键不受影响；刷新后值仍保留；全程零 fetch / XHR / WebSocket。
 
 ## 存档导出与导入
 
@@ -624,6 +630,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 三套入口 `tests/e2e/pwa-offline.spec.ts`（桌面 Chromium）、`tests/e2e/pwa-offline.mobile.spec.ts`（Pixel 7）与 `tests/e2e/pwa-offline.mobile.webkit.spec.ts`（WebKit）只接线，全部断言共用 `tests/e2e/pwa-offline-cases.ts`；Playwright WebKit 通过不等于真实 iOS Safari 的离线验收，WebKit 入口若必须 `test.skip`，要在测试文件写明 skip 原因并注明真实 iOS 需人工验收。
 
 存档导出 / 导入由三套入口覆盖同一组流程：桌面 `tests/e2e/save-transfer.spec.ts`、Chromium 手机 `tests/e2e/save-transfer.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/save-transfer.mobile.webkit.spec.ts`；三个入口只接线，全部断言共用 `tests/e2e/save-transfer-cases.ts` 的 `defineSaveTransferCases()`。覆盖上下文 A 预置 `report.history` / `daily.history` / `snake.highscore` 后从 `#/records` 导出，再在全新空上下文导入并读回 `#/records`、`#/daily` 连续天数与最高分，以及损坏 / 越界文件被拒绝且 storage 不变、全程零 fetch / XHR / WebSocket。Chromium 桌面与 Pixel 7 必须通过；WebKit 若受下载或文件选择 API 限制可显式 `test.skip` 并写明具体原因与真实 Safari 需人工验收，不得把 skip 写成通过。
+
+其中存档往返覆盖 12 个 `playground:v1:<gameId>.best.<difficulty>` 键（四款难度游戏 × 简单 / 普通 / 困难）的导出；同一份存档在全新上下文导入后这些键值逐字节一致，`#/records` 的 12 个 `records-best-<gameId>-<difficulty>` 值逐项还原。仅含旧 `snake.highscore` / `2048.best` 的旧存档只让贪食蛇与 2048 普通档显示旧值，其余 10 个档位为 `0`；非法 / 负值显示 `0`；导出 / 导入 / 回读全程零 fetch / XHR / WebSocket。
 
 导入确认层的可访问性由桌面 `tests/e2e/save-import-a11y.spec.ts` 与 Chromium 手机 `tests/e2e/save-import-a11y.mobile.spec.ts` 覆盖，两个入口只接线，全部断言共用 `tests/e2e/save-import-a11y-helpers.ts` 的 `defineSaveImportA11yCases()`：打开后背景 `#app` 为 `inert` 且 Tab / Shift+Tab 只在「取消」「确认导入」之间循环（焦点被强制移到对话框外也会被拉回）；Esc、取消、浏览器后退、`hashchange` 与页面内「返回大厅」都会关闭并取消确认层、移除 `document` 的 keydown 监听、恢复背景 `inert` 且 `playground:v1:` 键逐字节不变；取消后焦点回到「导入存档」，成功重绘后焦点落在新的「导入存档」按钮并由 `role="status"` 播报「已导入 N 个键」；确认层打开期间再次选择文件、以及成功后再导入，都只有一层 `alertdialog`，全程零 fetch / XHR / WebSocket。
 
