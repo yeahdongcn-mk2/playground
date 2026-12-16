@@ -9,6 +9,7 @@ import {
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
+import { readBestScore, recordBestScore } from '../../share/best-scores';
 import {
   applyBreakoutDifficulty,
   type BreakoutDifficulty,
@@ -85,6 +86,10 @@ const VIEW_HTML = `
         <div class="breakout-stat">
           <dt>关卡</dt>
           <dd data-testid="level">1</dd>
+        </div>
+        <div class="breakout-stat">
+          <dt>最高分</dt>
+          <dd data-testid="best">0</dd>
         </div>
       </dl>
     </div>
@@ -434,6 +439,7 @@ export async function mountBreakout(
   const scoreElement = query<HTMLElement>(root, '[data-testid="score"]');
   const livesElement = query<HTMLElement>(root, '[data-testid="lives"]');
   const levelElement = query<HTMLElement>(root, '[data-testid="level"]');
+  const bestElement = query<HTMLElement>(root, '[data-testid="best"]');
   const statusElement = query<HTMLElement>(root, '[data-testid="status"]');
   const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
   const bricksLeftElement = query<HTMLElement>(root, '[data-testid="bricks-left"]');
@@ -446,6 +452,16 @@ export async function mountBreakout(
    * always describe the round the player is looking at.
    */
   let roundSeed = openingSeed(start);
+  /**
+   * Best score for the active tier. Breakout keeps one record per difficulty
+   * tier with no legacy key, so all three start at zero and only the current
+   * tier's key is ever written.
+   */
+  let bestScore = readBestScore(
+    services.storage,
+    'breakout',
+    currentDifficulty,
+  );
   const engine = createEngine(roundSeed, currentDifficulty);
   /**
    * Start configuration carried by this round's challenge link. It always
@@ -491,6 +507,18 @@ export async function mountBreakout(
     }
     gameRoot.dataset.status = state.status;
     setText(scoreElement, String(state.score));
+    // Write and show the new tier record as soon as this round's score passes
+    // it, both while playing and on a settlement overlay.
+    if (state.score > bestScore) {
+      bestScore = state.score;
+      recordBestScore(
+        services.storage,
+        'breakout',
+        currentDifficulty,
+        bestScore,
+      );
+    }
+    setText(bestElement, String(bestScore));
     setText(livesElement, String(state.lives));
     setText(levelElement, String(state.level));
     setText(statusElement, STATUS_LABELS[state.status]);
@@ -645,6 +673,7 @@ export async function mountBreakout(
     }
     currentDifficulty = next;
     writeDifficulty(services.storage, 'breakout', next);
+    bestScore = readBestScore(services.storage, 'breakout', next);
     roundConfig = { difficulty: next };
     clearSettlementActions();
     roundSeed = nextSeed();
