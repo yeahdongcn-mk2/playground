@@ -1576,10 +1576,12 @@ describe('tetris per-difficulty best score', () => {
     );
     expect(best).not.toBeNull();
     expect(best?.textContent?.trim()).toBe('12');
+    expect(best?.textContent?.trim()).toMatch(/^\d+$/);
 
     closeMounted();
     const fresh = await mountView(READY_HASH);
     expect(textOf(fresh.root, 'best')).toBe('0');
+    expect(textOf(fresh.root, 'best')).toMatch(/^\d+$/);
   });
 
   it('reads each tier record separately on mount', async () => {
@@ -1599,6 +1601,58 @@ describe('tetris per-difficulty best score', () => {
       expect(textOf(view.root, 'best')).toBe(expected[tier]);
       closeMounted();
     }
+  });
+
+  it('writes each tier record independently when that tier sets a new score', async () => {
+    for (const tier of TIERS) {
+      const store = new MemoryStore();
+      store.setItem(DIFFICULTY_KEY, tier);
+      const view = await mountView(SCORE_HASH, store);
+      expect(textOf(view.root, 'best')).toBe('0');
+
+      clearOneLine(view);
+
+      expect(textOf(view.root, 'status')).toBe('进行中');
+      expect(textOf(view.root, 'score')).toBe('100');
+      expect(textOf(view.root, 'best')).toBe('100');
+      expect(textOf(view.root, 'best')).toMatch(/^\d+$/);
+      expect(store.getItem(BEST_KEYS[tier])).toBe('100');
+      for (const other of TIERS) {
+        if (other === tier) continue;
+        expect(store.getItem(BEST_KEYS[other]), `${tier} 不应写入 ${other}`).toBeNull();
+      }
+      expect(store.getItem(DIFFICULTY_KEY)).toBe(tier);
+      closeMounted();
+    }
+  });
+
+  it('shows the new tier record after an explicit switch inside a challenge round', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_KEYS.easy, '11');
+    store.setItem(BEST_KEYS.normal, '22');
+    store.setItem(BEST_KEYS.hard, '33');
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    const view = await mountView(SCORE_HASH, store, start);
+    expect(textOf(view.root, 'best')).toBe('33');
+
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+
+    difficultyButton(view.root, 'normal').click();
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(textOf(view.root, 'best')).toBe('22');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('11');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('33');
   });
 
   it('switches the displayed record immediately when the tier changes and restarts', async () => {
