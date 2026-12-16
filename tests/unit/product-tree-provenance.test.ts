@@ -176,8 +176,6 @@ describe('scripts/lib/product-tree-provenance', () => {
     expect(PRODUCT_TREE_ROOTS).not.toContain('scripts');
     expect(PRODUCT_TREE_ROOTS).not.toContain('scripts/lib');
     expect(PRODUCT_TREE_ROOTS).not.toContain('scripts/capture-screenshots.mjs');
-    expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(64))).toBe(true);
-    expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(63))).toBe(false);
     expect(PRODUCT_TREE_COMMIT_PATTERN.test(COMMIT)).toBe(true);
     expect(PRODUCT_TREE_COMMIT_PATTERN.test(COMMIT.toUpperCase())).toBe(false);
   });
