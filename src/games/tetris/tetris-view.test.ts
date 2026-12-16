@@ -1497,3 +1497,421 @@ describe('tetris difficulty selector', () => {
     );
   });
 });
+
+describe('tetris per-difficulty best score', () => {
+  type Tier = 'easy' | 'normal' | 'hard';
+  const TIERS: readonly Tier[] = ['easy', 'normal', 'hard'];
+  const DIFFICULTY_KEY = 'playground:v1:tetris.difficulty';
+  const BEST_KEYS: Readonly<Record<Tier, string>> = {
+    easy: 'playground:v1:tetris.best.easy',
+    normal: 'playground:v1:tetris.best.normal',
+    hard: 'playground:v1:tetris.best.hard',
+  };
+
+  function bottomGapBoard(): string {
+    const empty = '.'.repeat(WIDTH);
+    const bottom = `${'I'.repeat(WIDTH - 2)}..`;
+    return [...Array.from({ length: HEIGHT - 1 }, () => empty), bottom].join('/');
+  }
+
+  /** Debug URL with an O piece that clears the bottom line for 100 points. */
+  const SCORE_HASH = `${READY_HASH}&piece=O&board=${bottomGapBoard()}`;
+
+  function difficultyButton(root: HTMLElement, tier: Tier): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  function pressedTier(root: HTMLElement): string {
+    return (
+      root.querySelector<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] [aria-pressed="true"]',
+      )?.dataset.difficulty ?? ''
+    );
+  }
+
+  function currentEngine(): TetrisEngine {
+    return sceneState.engine as TetrisEngine;
+  }
+
+  function closeMounted(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  /** Start the score-hash round, move the O piece into the gap and drop it. */
+  function clearOneLine(view: MountedView): void {
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    for (let step = 0; step < 4; step += 1) {
+      sceneState.callbacks?.onAction('right');
+    }
+    sceneState.callbacks?.onAction('hardDrop');
+  }
+
+  it('renders the 最高分 HUD item beside the other three stats', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_KEYS.easy, '12');
+    store.setItem(BEST_KEYS.normal, '345');
+    store.setItem(BEST_KEYS.hard, '6789');
+    const view = await mountView(READY_HASH, store);
+
+    const stats = [...view.root.querySelectorAll<HTMLElement>('.tetris-hud .tetris-stat')];
+    expect(stats).toHaveLength(4);
+    expect(
+      stats.map((stat) => stat.querySelector('dt')?.textContent?.trim()),
+    ).toEqual(['得分', '最高分', '等级', '消行']);
+    const best = view.root.querySelector<HTMLElement>(
+      '.tetris-hud .tetris-stat [data-testid="best"]',
+    );
+    expect(best).not.toBeNull();
+    expect(best?.textContent?.trim()).toBe('12');
+    expect(best?.textContent?.trim()).toMatch(/^\d+$/);
+
+    closeMounted();
+    const fresh = await mountView(READY_HASH);
+    expect(textOf(fresh.root, 'best')).toBe('0');
+    expect(textOf(fresh.root, 'best')).toMatch(/^\d+$/);
+  });
+
+  it('reads each tier record separately on mount', async () => {
+    const expected: Record<Tier, string> = {
+      easy: '11',
+      normal: '22',
+      hard: '33',
+    };
+    for (const tier of TIERS) {
+      const store = new MemoryStore();
+      store.setItem(DIFFICULTY_KEY, tier);
+      store.setItem(BEST_KEYS.easy, expected.easy);
+      store.setItem(BEST_KEYS.normal, expected.normal);
+      store.setItem(BEST_KEYS.hard, expected.hard);
+      const view = await mountView(READY_HASH, store);
+      expect(pressedTier(view.root)).toBe(tier);
+      expect(textOf(view.root, 'best')).toBe(expected[tier]);
+      closeMounted();
+    }
+  });
+
+  it('writes each tier record independently when that tier sets a new score', async () => {
+    for (const tier of TIERS) {
+      const store = new MemoryStore();
+      store.setItem(DIFFICULTY_KEY, tier);
+      const view = await mountView(SCORE_HASH, store);
+      expect(textOf(view.root, 'best')).toBe('0');
+
+      clearOneLine(view);
+
+      expect(textOf(view.root, 'status')).toBe('进行中');
+      expect(textOf(view.root, 'score')).toBe('100');
+      expect(textOf(view.root, 'best')).toBe('100');
+      expect(textOf(view.root, 'best')).toMatch(/^\d+$/);
+      expect(store.getItem(BEST_KEYS[tier])).toBe('100');
+      for (const other of TIERS) {
+        if (other === tier) continue;
+        expect(store.getItem(BEST_KEYS[other]), `${tier} 不应写入 ${other}`).toBeNull();
+      }
+      expect(store.getItem(DIFFICULTY_KEY)).toBe(tier);
+      closeMounted();
+    }
+  });
+
+  it('shows the new tier record after an explicit switch inside a challenge round', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_KEYS.easy, '11');
+    store.setItem(BEST_KEYS.normal, '22');
+    store.setItem(BEST_KEYS.hard, '33');
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    const view = await mountView(SCORE_HASH, store, start);
+    expect(textOf(view.root, 'best')).toBe('33');
+
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+
+    difficultyButton(view.root, 'normal').click();
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(textOf(view.root, 'best')).toBe('22');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('11');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('33');
+  });
+
+  it('switches the displayed record immediately when the tier changes and restarts', async () => {
+    const store = new MemoryStore();
+    store.setItem(BEST_KEYS.easy, '11');
+    store.setItem(BEST_KEYS.normal, '22');
+    store.setItem(BEST_KEYS.hard, '33');
+    const view = await mountView(SCORE_HASH, store);
+    expect(pressedTier(view.root)).toBe('normal');
+    expect(textOf(view.root, 'best')).toBe('22');
+
+    // Start the round so the switch has something to reset.
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+
+    difficultyButton(view.root, 'hard').click();
+    expect(pressedTier(view.root)).toBe('hard');
+    expect(textOf(view.root, 'best')).toBe('33');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(currentEngine().state.gravityMs).toBe(550);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    difficultyButton(view.root, 'easy').click();
+    expect(pressedTier(view.root)).toBe('easy');
+    expect(textOf(view.root, 'best')).toBe('11');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(currentEngine().state.gravityMs).toBe(1100);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    // Switching between unrecorded tiers shows zero, not another tier's record.
+    closeMounted();
+    const empty = await mountView(READY_HASH, new MemoryStore());
+    expect(textOf(empty.root, 'best')).toBe('0');
+    difficultyButton(empty.root, 'hard').click();
+    expect(textOf(empty.root, 'best')).toBe('0');
+    difficultyButton(empty.root, 'easy').click();
+    expect(textOf(empty.root, 'best')).toBe('0');
+  });
+
+  it('writes a strictly higher running score to the current tier key immediately and keeps it across restart and remount', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.easy, '7');
+    store.setItem(BEST_KEYS.normal, '50');
+    store.setItem(BEST_KEYS.hard, '9');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+
+    // The round is still running; the new record is already shown and stored.
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('7');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('9');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+
+    // Restarting clears the round but keeps the record and its display.
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+
+    // A fresh mount (page refresh) reads the same tier record back.
+    closeMounted();
+    const refreshed = await mountView(READY_HASH, store);
+    expect(pressedTier(refreshed.root)).toBe('normal');
+    expect(textOf(refreshed.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('7');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('9');
+  });
+
+  it('keeps the HUD at the new record and writes once when storage rejects writes', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const originalSetItem = store.setItem.bind(store);
+    let bestWriteAttempts = 0;
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === BEST_KEYS.normal) {
+          bestWriteAttempts += 1;
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+    expect(bestWriteAttempts).toBe(1);
+
+    // Later syncs at the same score must not retry the rejected write.
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+    expect(bestWriteAttempts).toBe(1);
+
+    setItem.mockRestore();
+  });
+
+  it('keeps the HUD at a stored record raised by another tab mid-run', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    // Simulate another tab raising this tier's stored record while playing.
+    store.setItem(BEST_KEYS.normal, '500');
+
+    clearOneLine(view);
+
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+  });
+
+  it('does not overwrite a higher stored record when the round scores less', async () => {
+    const store = new MemoryStore();
+    store.setItem(BEST_KEYS.normal, '150');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('150');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('150');
+    expect(store.getItem(BEST_KEYS.easy)).toBeNull();
+    expect(store.getItem(BEST_KEYS.hard)).toBeNull();
+  });
+
+  it('records a challenge settlement under start.config.difficulty without touching the preference or other tiers', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_KEYS.easy, '30');
+    store.setItem(BEST_KEYS.hard, '45');
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    const view = await mountView(READY_HASH, store, start);
+    expect(pressedTier(view.root)).toBe('hard');
+    expect(textOf(view.root, 'best')).toBe('45');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    // Drive the round's settlement path with a finished 500-point snapshot.
+    const engine = currentEngine();
+    const base = engine.state;
+    Object.defineProperty(engine, 'state', {
+      configurable: true,
+      get: () => ({
+        ...base,
+        status: 'gameover' as const,
+        score: 500,
+        lines: 4,
+        level: 2,
+      }),
+    });
+    sceneState.callbacks?.onStep('idle');
+
+    expect(textOf(view.root, 'status')).toBe('已结束');
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('500');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('30');
+    expect(store.getItem(BEST_KEYS.normal)).toBeNull();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('reads and writes the normal tier for a daily start without overwriting the preference', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    store.setItem(BEST_KEYS.easy, '5');
+    store.setItem(BEST_KEYS.normal, '20');
+    store.setItem(BEST_KEYS.hard, '300');
+    const view = await mountView(SCORE_HASH, store, dailyStart());
+    expect(pressedTier(view.root)).toBe('normal');
+    expect(textOf(view.root, 'best')).toBe('20');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('5');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('300');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    // Finishing the daily round still leaves the local preference untouched
+    // and writes nothing into the other tiers.
+    playUntilGameOver(view);
+    expect(textOf(view.root, 'status')).toBe('已结束');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(store.getItem(BEST_KEYS.easy)).toBe('5');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('300');
+  });
+
+  it('ignores legacy Tetris keys and only writes the current tier key', async () => {
+    const store = new MemoryStore();
+    const legacyKeys = {
+      oldTetris: 'playground:v1:tetris.highscore',
+      oldSnake: 'playground:v1:snake.highscore',
+      old2048: 'playground:v1:2048.best',
+    };
+    store.setItem(legacyKeys.oldTetris, '999');
+    store.setItem(legacyKeys.oldSnake, '888');
+    store.setItem(legacyKeys.old2048, '777');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('0');
+
+    clearOneLine(view);
+
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(store.getItem(BEST_KEYS.easy)).toBeNull();
+    expect(store.getItem(BEST_KEYS.hard)).toBeNull();
+    for (const [key, value] of Object.entries(legacyKeys)) {
+      expect(store.getItem(value), key).toMatch(/^\d+$/);
+    }
+    expect(store.getItem(legacyKeys.oldTetris)).toBe('999');
+    expect(store.getItem(legacyKeys.oldSnake)).toBe('888');
+    expect(store.getItem(legacyKeys.old2048)).toBe('777');
+  });
+
+  it('keeps the four HUD stats shrinkable without horizontal overflow at 320px', () => {
+    expect(TETRIS_CSS).toMatch(/\.tetris-hud\s*\{[^}]*min-width:\s*0/);
+    expect(TETRIS_CSS).toMatch(
+      /@media \(max-width: 560px\)[\s\S]*\.tetris-hud\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)[^}]*min-width:\s*0/,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /@media \(max-width: 560px\)[\s\S]*\.tetris-stat\s*\{[^}]*min-width:\s*0/,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /@media \(max-width: 560px\)[\s\S]*\.tetris-stat dd\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /@media \(max-width: 560px\)[\s\S]*\.tetris-stat dt\s*\{[^}]*white-space:\s*nowrap/,
+    );
+  });
+});
