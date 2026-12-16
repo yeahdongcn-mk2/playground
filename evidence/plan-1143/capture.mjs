@@ -79,7 +79,7 @@ const OLD_LOBBY_ROOT = '.plan/plan-1143-old-lobby';
 const AT_DOCS_MERGE_ROOT = '.plan/plan-1143-at-docs-merge';
 const AFTER_DOCS_MERGE_ROOT = '.plan/plan-1143-after-docs-merge';
 // The merged main right before the new-lobby work; its product tree is the
-// old lobby baseline (145 files, digest 69c97cca…).
+// old lobby baseline (149 files, digest a9731328…).
 const OLD_LOBBY_COMMIT = '59376313063010e9e4821390f01bded171542ccb';
 // The merged main that contains #1140 / #1141 / #1142 / #1134 and t1/t2's
 // documentation. Captured once and shared by Lane A (After) and Lane B
@@ -93,11 +93,11 @@ const PINNED_AFTER_COMMIT = 'bbcd28b530122c02a23b81442f4a054bab55e487';
 // Product-tree provenance. `src/`, `index.html`, package files, tsconfig, the
 // Vite config, root `.env*` and `public/` are covered; test files are excluded.
 const OLD_LOBBY_TREE_SHA256 =
-  '69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0';
+  'a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae';
 const NEW_LOBBY_TREE_SHA256 =
-  '25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54';
-const OLD_LOBBY_FILE_COUNT = 145;
-const NEW_LOBBY_FILE_COUNT = 147;
+  'c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e';
+const OLD_LOBBY_FILE_COUNT = 149;
+const NEW_LOBBY_FILE_COUNT = 151;
 
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const DAILY_DATE_KEY = '2026-12-12';

@@ -309,9 +309,9 @@ describe('#1271 t2 four-game difficulty evidence source index', () => {
   const BEFORE_COMMIT = '3b556a49ab49dde302585df575a463c64077b802';
   const AFTER_COMMIT = '08b1fe70a8399ce59eafe019579361977ea0195a';
   const BEFORE_TREE =
-    'f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07';
+    '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
   const AFTER_TREE =
-    '8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327';
+    '31ec9a6831cae0088e6f71b84ee1242b0acfc0ce6ec83f1736b748621d46ab95';
   const CAPTURE_COMMAND =
     'npm run screenshots:container -- evidence/plan-1271/capture.mjs';
 

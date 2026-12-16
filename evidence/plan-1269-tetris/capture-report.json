@@ -5,13 +5,13 @@
   "title": "Tetris difficulty selector, local preference and challenge round config",
   "beforeCommit": {
     "commit": "3b556a49ab49dde302585df575a463c64077b802",
-    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
-    "fileCount": 147
+    "sha256": "5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f",
+    "fileCount": 151
   },
   "afterCommit": {
     "commit": "eb5b45198c5d76388f88853afccd52973c84f10e",
-    "sha256": "e8adc5e4caa6e851901e7055aa203037d3e9a33024dbb3c4aaffa511b588c7c6",
-    "fileCount": 152
+    "sha256": "81eee012c61cdc9533de1d98babbb289fffdd894aa475fc91c50730dc0c69cce",
+    "fileCount": 156
   },
   "scenario": {
     "route": "#/games/tetris",

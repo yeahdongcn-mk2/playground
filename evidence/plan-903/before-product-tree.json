@@ -1,7 +1,7 @@
 {
   "commit": "da8ceedb74fde6efcf0b6468401b1b383ce2553b",
-  "productTreeSha256": "9d0679a5ae23cf5446bd03346679f17bab2cdad916c19b3ab77731a972aad4fb",
-  "fileCount": 127,
+  "productTreeSha256": "ed69c009061a6b478543b1db1f36acd7f99bea3f69e15967edf153ed4e46438c",
+  "fileCount": 130,
   "files": {
     "index.html": "6f65d079898e6aee1088bbf8483bca381679c26e52d369851bfe07fe8f0ae3cb",
     "package-lock.json": "7dcd978dfb30f7f3ce503122a3216fba4d4e20f4742123266849759ca8df1a0d",
@@ -12,6 +12,9 @@
     "public/icons/icon-512-maskable.png": "4e16c3a7b6896f1ead5b2e4017c3f2b8cbcfa293b1625ced1946c12ef95f19d7",
     "public/icons/icon-512.png": "4e16c3a7b6896f1ead5b2e4017c3f2b8cbcfa293b1625ced1946c12ef95f19d7",
     "public/manifest.webmanifest": "fb64bb69c8521efbf91e91a1b78758276c74cd5a8bf5d88acda243c4e6d53cdd",
+    "scripts/generate-pwa.mjs": "329c3d09be8ead30c73bd55de3fd0f64ee00bbda3f7485b27327aefd96164305",
+    "scripts/lib/pwa-build.mjs": "ed62f32cda5c10477f25910fc9ce35a43827ec4c7c08aadf11a09eabcee5d506",
+    "scripts/pwa/sw-template.js": "66eacffb316eb408eedd8351a76c671c0974f818231045ca433ac2fa76c6af33",
     "src/app/app.ts": "105b5b477c359ad6d8c3ca9a41607702c5bae37e619844faac1696f186fbb29d",
     "src/app/daily-page.css": "b6cfdedc95ea07d680580ff70034b3e8e386fcb0385ffc7b6e457dad45669b61",
     "src/app/daily-page.ts": "e465673ea69a1f8b8e739ff8af7826fa3eaa35dbdb3d24fce0b2d96f6b301fa3",

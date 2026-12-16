@@ -57,14 +57,16 @@ fixture 的原始 run 与 `tests/e2e/ghosts-cases.ts` / `tests/unit/ghosts-page.
 `--after-commit` 与固定 After 提交不符、或任一归档树漂移（added / removed /
 modified）时，脚本非 0 退出并列出差异文件，**不会构建、不会写出或覆盖已提交证据**。
 
-- Before 产品树：`ac072861de4cc51d9aa5e2036c51a4ec3b8e1e705ec7b7508d83806bd8d22ba3`（143 个文件），清单 [before-product-tree.json](before-product-tree.json)
-- After 产品树：`bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e`（145 个文件），清单 [after-product-tree.json](after-product-tree.json)
+- Before 产品树：`be80b24c866ead5d654e076f7a651670f096c16db83570a8b3eb50755b931e44`（147 个文件），清单 [before-product-tree.json](before-product-tree.json)
+- After 产品树：`4575a95297cf19321b12cc297db5313efef56b245ebe3eafe4da0c2b16e2d1d1`（149 个文件），清单 [after-product-tree.json](after-product-tree.json)
 - `capture-report.json` 的 `provenance` 记录证据对应的两个产品提交，`afterBuildTree`
   单独记录实际构建并校验过的 After 归档树；二者不能互相冒充。
 
 产品树只覆盖 Vite 构建输入（`index.html`、`package.json`、`package-lock.json`、
-`tsconfig.json`、`vite.config.ts`、`public/`、`src/` 以及根目录 `.env*`），测试源码
-不计入。该 lane **可从两棵固定归档重采，不是冻结**。
+`tsconfig.json`、`vite.config.ts`、`public/`、`src/`、受控的 `scripts/` 构建输入
+`scripts/lib/pages-deploy.mjs` / `scripts/generate-pwa.mjs` /
+`scripts/lib/pwa-build.mjs` / `scripts/pwa/` 以及根目录 `.env*`），测试源码与
+其它截图 / CI / 工具脚本不计入。该 lane **可从两棵固定归档重采，不是冻结**。
 
 ## 复采命令
 

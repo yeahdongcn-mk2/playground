@@ -39,11 +39,11 @@ const AT_DOCS_MERGE_SHORT = '14b7a094';
 const FINAL_COMMIT = 'bbcd28b530122c02a23b81442f4a054bab55e487';
 const FINAL_SHORT = 'bbcd28b5';
 const OLD_TREE_SHA256 =
-  '69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0';
+  'a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae';
 const NEW_TREE_SHA256 =
-  '25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54';
-const OLD_FILE_COUNT = 145;
-const NEW_FILE_COUNT = 147;
+  'c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e';
+const OLD_FILE_COUNT = 149;
+const NEW_FILE_COUNT = 151;
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const DAILY_DATE_KEY = '2026-12-12';
 const DAILY_GAME_TITLE = '打砖块';
@@ -932,8 +932,8 @@ describe('evidence/plan-1143 capture script guards', () => {
       FINAL_COMMIT,
       OLD_TREE_SHA256,
       NEW_TREE_SHA256,
-      'const OLD_LOBBY_FILE_COUNT = 145;',
-      'const NEW_LOBBY_FILE_COUNT = 147;',
+      'const OLD_LOBBY_FILE_COUNT = 149;',
+      'const NEW_LOBBY_FILE_COUNT = 151;',
       "const OLD_LOBBY_ROOT = '.plan/plan-1143-old-lobby';",
       "const AT_DOCS_MERGE_ROOT = '.plan/plan-1143-at-docs-merge';",
       "const AFTER_DOCS_MERGE_ROOT = '.plan/plan-1143-after-docs-merge';",

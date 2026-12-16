@@ -71,14 +71,14 @@ export const AFTER_PRODUCT_COMMIT =
  * contributing `file\0<path>\0<per-file sha256 bytes>`.
  */
 export const BEFORE_PRODUCT_TREE_SHA256 =
-  'ac072861de4cc51d9aa5e2036c51a4ec3b8e1e705ec7b7508d83806bd8d22ba3';
+  'be80b24c866ead5d654e076f7a651670f096c16db83570a8b3eb50755b931e44';
 
 /**
  * Aggregate sha256 over `AFTER_PRODUCT_TREE_FILES`: paths sorted, each file
  * contributing `file\0<path>\0<per-file sha256 bytes>`.
  */
 export const AFTER_PRODUCT_TREE_SHA256 =
-  'bd022767323cdae26ca12160a50dfbb56ded8554f806120849d3261326d5c40e';
+  '4575a95297cf19321b12cc297db5313efef56b245ebe3eafe4da0c2b16e2d1d1';
 
 /** Committed Before per-file manifest, usable inside the capture container without git. */
 export const BEFORE_PRODUCT_TREE_MANIFEST_PATH = join(

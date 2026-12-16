@@ -24,8 +24,8 @@ After 多了三档按钮与对应面板高度）。
 
 脚本在 `vite build` 之前用 `scripts/lib/product-tree-provenance.mjs` 的
 `computeProductTreeDigest` 校验两棵固定树（`src/`、`index.html`、`package.json`、
-`package-lock.json`、`tsconfig.json`、`vite.config.ts`、根 `.env*` 与 `public/`，
-测试文件除外），并检查阶段源码标记：
+`package-lock.json`、`tsconfig.json`、`vite.config.ts`、根 `.env*`、`public/`
+与受控 `scripts/` 构建输入，测试文件除外），并检查阶段源码标记：
 
 - Before 没有 `src/share/difficulty.ts`、四款游戏的 `difficulty.ts`，视图也不含
   `difficulty-selector` / `readDifficulty` / `writeDifficulty`；
@@ -34,8 +34,8 @@ After 多了三档按钮与对应面板高度）。
 
 | 产品树 | 提交 | 文件数 | `computeProductTreeDigest` sha256 |
 | --- | --- | --- | --- |
-| Before | `3b556a49ab49dde302585df575a463c64077b802` | 147 | `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07` |
-| After | `08b1fe70a8399ce59eafe019579361977ea0195a` | 152 | `8249f3689917cf37d0a4d2a2c661aed6fdf2dd3f49ea6eac47f2932f78a1f327` |
+| Before | `3b556a49ab49dde302585df575a463c64077b802` | 151 | `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f` |
+| After | `08b1fe70a8399ce59eafe019579361977ea0195a` | 156 | `31ec9a6831cae0088e6f71b84ee1242b0acfc0ce6ec83f1736b748621d46ab95` |
 
 Before / After 的提交与产品树摘要均不同。任何树漂移（错误提交、未重抽的旧
 `.plan` 树、改动产品输入）都会在写出 PNG 之前失败。

@@ -71,8 +71,8 @@ const BEFORE_SHORT = 'b206908e';
 /** Product commit the After screenshots serve (both surfaces merged). */
 const AFTER_COMMIT = '5e3d38d3b6af667f572501649d95783c9e74e230';
 const AFTER_SHORT = '5e3d38d3';
-const BEFORE_FILE_COUNT = 145;
-const AFTER_FILE_COUNT = 145;
+const BEFORE_FILE_COUNT = 149;
+const AFTER_FILE_COUNT = 149;
 const AFTER_COMMIT_FLAG = `--after-commit ${AFTER_COMMIT}`;
 const CAPTURE_COMMAND =
   `npm run screenshots:container -- evidence/plan-1103/capture.mjs ${AFTER_COMMIT_FLAG}`;
@@ -1338,6 +1338,10 @@ const FIXTURE_FILES = {
   'vite.config.ts': 'export default {};\n',
   'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
   'src/app/main.ts': 'export const answer = 42;\n',
+  'scripts/lib/pages-deploy.mjs': 'export const fixture = "pages-deploy";\n',
+  'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
+  'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
+  'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
 } as const;
 
 interface ExpectedTree {
@@ -1428,6 +1432,10 @@ describe('evidence/plan-1103/provenance', () => {
       'vite.config.ts',
       'public',
       'src',
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
     ]);
 
     for (const [files, expectedCount, label] of [

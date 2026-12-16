@@ -79,21 +79,21 @@ export const AFTER_PRODUCT_COMMIT =
  * file contributing `file\0<path>\0<per-file sha256 bytes>`.
  */
 export const ROUTE_BEFORE_PRODUCT_TREE_SHA256 =
-  'dbd6d7fcae94c0a49dff40b0cd07cf9e1fd2c7b9abfffbb6157553afa97367ab';
+  '0ae1954b216a1c09ce8010f3d8ddfd3b24fd9e77fde7ca31575fe603d5ea959c';
 
 /**
  * Aggregate sha256 over `FOCUS_BEFORE_PRODUCT_TREE_FILES`: paths sorted, each
  * file contributing `file\0<path>\0<per-file sha256 bytes>`.
  */
 export const FOCUS_BEFORE_PRODUCT_TREE_SHA256 =
-  '0726d3f792d23cef9841feebad802d240e1d1cc111b0c8c7f2782ef759c85f06';
+  '87c3cb646745aca572a40d3f00f3aecf726123c784864d0750a62f2d9c2707b9';
 
 /**
  * Aggregate sha256 over `AFTER_PRODUCT_TREE_FILES`: paths sorted, each file
  * contributing `file\0<path>\0<per-file sha256 bytes>`.
  */
 export const AFTER_PRODUCT_TREE_SHA256 =
-  'd1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d';
+  '0851977909be02e2ebaeab8bb2321e90ea40d6a9bbc2da294d55e52ef0752704';
 
 /** Committed route-baseline manifest, usable inside the container without git. */
 export const ROUTE_BEFORE_PRODUCT_TREE_MANIFEST_PATH = join(

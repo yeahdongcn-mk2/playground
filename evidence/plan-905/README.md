@@ -128,7 +128,7 @@ provenance 守卫会把该目录的产品输入与 `after-product-tree.json` 比
 `afterCommit` 是证据所对应的产品提交；本目录的 `capture-report.json` 由固定容器
 按「复现」重采生成，`afterBuildTree.root` 记录真正构建的树
 （`.plan/plan-905-after`），`provenance.after.productTreeSha256` 固定为
-`d1579a4fb64cd9a5a0ca5e5dd62c626118bebb514c2c1c533d564350e4fd1d7d`。本目录
+`0851977909be02e2ebaeab8bb2321e90ea40d6a9bbc2da294d55e52ef0752704`。本目录
 已提交的 4 张 PNG 来自 `1607a6b7` 的构建；合并后的 main 含 `2d69e43f`，它不改
 入口外观，也不会进入 After 构建。如果将来的产品提交改变了入口外观，必须重新采集
 并同步更新本目录与守卫常量，而不是只改报告里的 commit。
@@ -144,7 +144,9 @@ After 端口（Before 自动用 +1）。宿主直接运行且某个固定目录�
 本目录的 4 张 PNG 来自固定容器在 After 产品提交 `1607a6b7` 上的采集（证据经
 #963 以 `1f07ec41` 合入 main）。采集与复用前（当时 main 仍为 `670c5af7`）复核了
 产品构建输入：`src/`、`index.html`、`vite.config.ts`、`public/`、
-`package-lock.json` 与 `1607a6b7` 完全一致，因此最初落地时复用这份采集，没有重采。main
+`package-lock.json` 与受控 `scripts/` 构建输入（`scripts/generate-pwa.mjs`、
+`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；该归档早于
+`scripts/lib/pages-deploy.mjs`）与 `1607a6b7` 完全一致，因此最初落地时复用这份采集，没有重采。main
 随后合入的 `2d69e43f` 的构建输入只改 `src/app/records-page.ts` 的导入失败分支
 （`keyCount` 校验），不改导出 / 导入入口与列表外观；按「复现」重采时 After 只构建
 固定的 `.plan/plan-905-after` 目录，树一旦漂移会在 `vite build` 前被 provenance

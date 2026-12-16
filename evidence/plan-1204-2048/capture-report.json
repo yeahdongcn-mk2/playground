@@ -5,13 +5,13 @@
   "title": "2048 scene and view migrated to the Canvas 2D runtime",
   "beforeCommit": {
     "commit": "56fc6fbc4a431f4598515e7ac54448d291200dde",
-    "sha256": "30fe3e5df14162191865eb32965679842b3a7fba179d575fb696eb5cbfbe8027",
-    "fileCount": 148
+    "sha256": "b64757f33eb2b6b3265038c27299b22c12a76faa73292a13fa57c534da3bce9f",
+    "fileCount": 152
   },
   "afterCommit": {
     "commit": "0cded1201b4ddfee3427a4ff073f877bc77730fa",
-    "sha256": "315a6960e6b77dbb1a04b0e44756ad8eec906f16bb479906596a50d04366d98a",
-    "fileCount": 148
+    "sha256": "aae92271f0fe092da53f302434901b13078a1fc5915cc645f93e1b6f3c411ab6",
+    "fileCount": 152
   },
   "scenario": {
     "route": "#/games/2048",

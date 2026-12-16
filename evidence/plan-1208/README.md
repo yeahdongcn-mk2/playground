@@ -23,13 +23,13 @@ mockup**；没有裁切、拼接、复制或手绘。每个场景的 Before 与 
 
 脚本在 `vite build` 之前用 `scripts/lib/product-tree-provenance.mjs` 的
 `computeProductTreeDigest` 校验两棵固定树（`src/`、`index.html`、`package.json`、
-`package-lock.json`、`tsconfig.json`、`vite.config.ts`、根 `.env*` 与
-`public/`，测试文件除外），并检查阶段源码标记。
+`package-lock.json`、`tsconfig.json`、`vite.config.ts`、根 `.env*`、
+`public/` 与受控 `scripts/` 构建输入，测试文件除外），并检查阶段源码标记。
 
 | 产品树 | 提交 | 文件数 | `computeProductTreeDigest` sha256 |
 | --- | --- | --- | --- |
-| Before | `5161223d12b1bd6397935e350d7e0e2e2285ef32` | 147 | `25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54` |
-| After | `e40920fc0c9f4861fe4c9479eca0218ce712679c` | 147 | `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07` |
+| Before | `5161223d12b1bd6397935e350d7e0e2e2285ef32` | 151 | `c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e` |
+| After | `e40920fc0c9f4861fe4c9479eca0218ce712679c` | 151 | `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f` |
 
 Before / After 的提交与产品树摘要均不同。任何树漂移（错误提交、未重抽的旧
 `.plan` 树、改动产品输入）都会在写出 PNG 之前失败。

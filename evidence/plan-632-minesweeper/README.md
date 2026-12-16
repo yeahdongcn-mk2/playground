@@ -29,7 +29,7 @@
 
 - Before 产品提交 `d8a0e6c46b775bd5e00aa28a097760eaa9a6fc02`（`d8a0e6c4`），产品树 digest `e9228c667147b3dc7338662debc1afbd76938823813acc17d536895684df45de`，共 99 个产品文件。
 - After 产品提交 `048cf47ea991c26b98760a68625a40dc255ba451`（`048cf47e`），产品树 digest `3567dc6e3f14446216a0d2acf4707c8b8c458e51a68e5b054a1fe26709949941`，共 99 个产品文件。
-- 清单 `before-product-tree.json` / `after-product-tree.json` 分别由 `git archive d8a0e6c4` / `git archive 048cf47e` 过滤共享构建输入生成：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，再加根级 `.env*`（Vite 会读取）；测试源与 `.DS_Store` 不计入，因为 `vite build` 不打包它们。
+- 清单 `before-product-tree.json` / `after-product-tree.json` 分别由 `git archive d8a0e6c4` / `git archive 048cf47e` 过滤共享构建输入生成：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，再加根级 `.env*`（Vite 会读取）；共享 `PRODUCT_TREE_ROOTS` 还包含受控的 `scripts/` 构建输入（`scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`），缺失的历史构建脚本根跳过，这两棵归档早于这些脚本，因此清单仍只含上述 99 个文件。测试源与 `.DS_Store` 不计入，因为 `vite build` 不打包它们。
 - `capture-report.json` 用三个独立字段区分事实：`provenance.before` / `provenance.after` 记录证据对应的产品提交、固定 digest 与文件数，`afterBuildTree` 记录被构建的树（checkout 根 `.`）。本目录的报告块是冻结时按清单补写的，没有重新采集。
 - `capture.mjs` 在构建前调用 `assertProductTrees`（内部为 `assertBeforeProductTree` / `assertAfterProductTree`）；`--after-commit` 必须经 `assertRecordedAfterCommit` 校验为固定 After 提交，不再回退 `git rev-parse HEAD`。
 - 复核两份清单（不会覆盖任何 PNG）：

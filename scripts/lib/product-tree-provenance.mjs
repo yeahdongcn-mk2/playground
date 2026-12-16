@@ -15,6 +15,17 @@
  * both reuse this implementation and keep only their own fixed commit / digest
  * constants, so the two capture paths cannot drift apart again.
  *
+ * The controlled `BUILD_SCRIPT_ROOTS` entries cover only the `scripts/` files
+ * the production build actually reads or executes: `vite.config.ts` imports
+ * `scripts/lib/pages-deploy.mjs`, and the capture build runs
+ * `scripts/generate-pwa.mjs`, which reads `scripts/lib/pwa-build.mjs` and
+ * `scripts/pwa/` (`sw-template.js`). Capture, CI and developer tooling scripts
+ * elsewhere under `scripts/` are deliberately excluded so unrelated tooling
+ * edits do not invalidate evidence digests. A build-script root that is absent
+ * from a historical fixed archive (for example a commit that predates the PWA
+ * files) is skipped; any file that exists is hashed, so adding, editing or
+ * removing a build script changes the manifest and digest.
+ *
  * The manifest format is:
  *
  *   { "commit": "<40-char sha>", "productTreeSha256": "<64-char sha>",
@@ -39,6 +50,18 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/**
+ * Controlled `scripts/` build inputs: only files the production build reads
+ * or executes. Screenshot, CI and general tooling scripts are intentionally not
+ * product-tree roots.
+ */
+export const BUILD_SCRIPT_ROOTS = Object.freeze([
+  'scripts/lib/pages-deploy.mjs',
+  'scripts/generate-pwa.mjs',
+  'scripts/lib/pwa-build.mjs',
+  'scripts/pwa',
+]);
+
 /** Build inputs whose bytes decide the preview the screenshots capture. */
 export const PRODUCT_TREE_ROOTS = Object.freeze([
   'index.html',
@@ -48,7 +71,11 @@ export const PRODUCT_TREE_ROOTS = Object.freeze([
   'vite.config.ts',
   'public',
   'src',
+  ...BUILD_SCRIPT_ROOTS,
 ]);
+
+/** Roots that historical pinned archives may predate; hash them when present. */
+const OPTIONAL_PRODUCT_TREE_ROOTS = new Set(BUILD_SCRIPT_ROOTS);
 
 /** A per-file product sha256 as lower-case hex, exactly 64 characters. */
 export const PRODUCT_TREE_SHA256_PATTERN = /^[0-9a-f]{64}$/;
@@ -94,12 +121,15 @@ function resolvePrepareCommand(root, options) {
   return null;
 }
 
-function collect(root, relativePath, files, prepareCommand) {
+function collect(root, relativePath, files, prepareCommand, optional = false) {
   const absolute = join(root, relativePath);
   let stats;
   try {
     stats = lstatSync(absolute);
-  } catch {
+  } catch (error) {
+    if (optional && error && error.code === 'ENOENT') {
+      return;
+    }
     throw missingProductTreeError(root, relativePath, prepareCommand);
   }
   if (stats.isSymbolicLink()) {
@@ -181,13 +211,22 @@ export function digestProductTreeFiles(files) {
  *
  * Returns the aggregate `sha256` and the `files` map it was computed from so
  * callers can diff the actual tree against a pinned manifest. Never reads
- * `node_modules`, `dist`, `evidence` or `tests`.
+ * `node_modules`, `dist`, `evidence`, `tests` or non-build `scripts/` tooling.
+ * Controlled build-script roots are skipped only when absent from a historical
+ * archive; present files (and removals of previously recorded files) still
+ * change the manifest and digest.
  */
 export function computeProductTreeDigest(root, options = {}) {
   const prepareCommand = resolvePrepareCommand(root, options);
   const names = [];
   for (const top of PRODUCT_TREE_ROOTS) {
-    collect(root, top, names, prepareCommand);
+    collect(
+      root,
+      top,
+      names,
+      prepareCommand,
+      OPTIONAL_PRODUCT_TREE_ROOTS.has(top),
+    );
   }
   for (const envFile of rootEnvFiles(root, prepareCommand)) {
     names.push(envFile);

@@ -1,7 +1,7 @@
 {
   "commit": "5e3d38d3b6af667f572501649d95783c9e74e230",
-  "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
-  "fileCount": 145,
+  "productTreeSha256": "a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae",
+  "fileCount": 149,
   "files": {
     "index.html": "e1a40ccfeb28ae0658266a8b89de232293198fca5761e1af542fd79e3249df39",
     "package-lock.json": "7dcd978dfb30f7f3ce503122a3216fba4d4e20f4742123266849759ca8df1a0d",
@@ -13,6 +13,10 @@
     "public/icons/icon-512.png": "4e16c3a7b6896f1ead5b2e4017c3f2b8cbcfa293b1625ced1946c12ef95f19d7",
     "public/manifest.webmanifest": "1edd3cb70c7c0d092851ddfa78f6beef4d637f37ef873b7903f2a70d36ff60da",
     "public/social-preview.png": "d02dcaa104db29dc6e5e2b5cb8c1af04c08e2fd0f1d1845befee0249147d0072",
+    "scripts/generate-pwa.mjs": "311bb8e9de0c13c9e5d85b7371d39d4cdc1c7b85d14f528a5cf25ce83b2e554b",
+    "scripts/lib/pages-deploy.mjs": "b71c945c2380fb16abf1697107bda717ec45f2c54ef2926b7e6a930ba4568a2d",
+    "scripts/lib/pwa-build.mjs": "2ba0670ca795e1e7110dfd7c7bc585d3b8a8fb461cd7b0a633985cd9967f55ed",
+    "scripts/pwa/sw-template.js": "ec4a3ad1b5253b25f59ea2d86e8aa3841cf59ed45ec17f72189c9aaf687a7da8",
     "src/app/achievements-page.css": "b54d50f96391b48cb1e8d105c1b742d235cc56ab88775587f0c9d176daf9e6bd",
     "src/app/achievements-page.ts": "4f43ea6095ad38a401d68012bbe6ea8e3fa28a0f30908a03c96da381f6a2bf7a",
     "src/app/app.ts": "8d118bd9220829cd4773fdf67a1559d93e97ebff0b7bd0e915fdc586100c6769",

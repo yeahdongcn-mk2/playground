@@ -856,6 +856,10 @@ const FIXTURE_FILES = {
   'vite.config.ts': 'export default {};\n',
   'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
   'src/app/main.ts': 'export const answer = 42;\n',
+  'scripts/lib/pages-deploy.mjs': 'export const fixture = "pages-deploy";\n',
+  'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
+  'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
+  'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
 } as const;
 
 interface ExpectedTree {
@@ -909,6 +913,10 @@ describe('evidence/plan-716-records/provenance', () => {
       'vite.config.ts',
       'public',
       'src',
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
     ]);
 
     expect(

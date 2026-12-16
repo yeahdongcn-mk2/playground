@@ -11,8 +11,8 @@ show `2D · 街机 · Phaser 4`).
 
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
-| Before (main, Phaser) | `7f7b5f48261f056ba88a036d28245869d42e75e0` | `1bfe7ca2f43042f3a9c6b31cb5e04ed8b86522ac32126ed781f2ddf5577cd299` | 148 |
-| After (branch, Canvas 2D) | `646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0` | `094a8309cf65fd0df90caec3593e8e91a85105cc001328af16ea65adde5be430` | 148 |
+| Before (main, Phaser) | `7f7b5f48261f056ba88a036d28245869d42e75e0` | `ce40a340f61e8a78cd035aba83c4e9133c077a3e9b3eeefb05e1f27a8ca0e5a4` | 152 |
+| After (branch, Canvas 2D) | `646bacb3c90ca3e4ce8030b0c5385f2d9ceb71b0` | `2e76b36c0d53928f208109d932423f680a8aeb6baf15579c40235cdc98e24025` | 152 |
 
 The After commit contains the production changes; this evidence directory is
 excluded from the product-tree digest. Both commits are checked against the

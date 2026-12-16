@@ -46,9 +46,9 @@ const AFTER_SHORT = '977777c2';
 const SUPERSEDED_AFTER_COMMIT = '729331be10876f7f83facafca8a413ed3c273c53';
 /** Aggregate product-tree digests the capture script validates before building. */
 const BEFORE_TREE_SHA256 =
-  'fe4859ba9da29bfd3c4f034f1ebb781250772db48154b6951cbeb45b626a3bd4';
+  'acbc4576bce4ecbed0c4848fb6f4f93e8b00b39bc0c4b566c03cc4e112839eb8';
 const AFTER_TREE_SHA256 =
-  '0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77';
+  'bfa3db504057a3fac968321bd47918b5e6da86986de7a34acc0a953a4baf1f4d';
 /** Merged main the acceptance rerun ran against. */
 const TESTED_COMMIT = '977777c26c31bcb76b10c51e399ff5fab42a66f4';
 const TESTED_COMMIT_SHORT = '977777c2';
@@ -705,7 +705,7 @@ describe('evidence/plan-1140', () => {
           expect(
             Object.keys(tree.files),
             `${lane} 归档的产品文件数`,
-          ).toHaveLength(145);
+          ).toHaveLength(149);
         } finally {
           rmSync(root, { recursive: true, force: true });
         }

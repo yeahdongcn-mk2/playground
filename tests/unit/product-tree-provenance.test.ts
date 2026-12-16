@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  BUILD_SCRIPT_ROOTS,
   PRODUCT_TREE_COMMIT_PATTERN,
   PRODUCT_TREE_ROOTS,
   PRODUCT_TREE_SHA256_PATTERN,
@@ -52,6 +53,10 @@ const FIXTURE_FILES = {
   'vite.config.ts': 'export default {};\n',
   'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
   'src/app/main.ts': 'export const answer = 42;\n',
+  'scripts/lib/pages-deploy.mjs': 'export const fixture = "pages-deploy";\n',
+  'scripts/generate-pwa.mjs': 'export const fixture = "generate-pwa";\n',
+  'scripts/lib/pwa-build.mjs': 'export const fixture = "pwa-build";\n',
+  'scripts/pwa/sw-template.js': 'export const fixture = "sw-template";\n',
 } as const;
 
 interface ExpectedTree {
@@ -155,11 +160,121 @@ describe('scripts/lib/product-tree-provenance', () => {
       'vite.config.ts',
       'public',
       'src',
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
     ]);
+    expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(64))).toBe(true);
+    expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(63))).toBe(false);
+    expect(BUILD_SCRIPT_ROOTS).toEqual([
+      'scripts/lib/pages-deploy.mjs',
+      'scripts/generate-pwa.mjs',
+      'scripts/lib/pwa-build.mjs',
+      'scripts/pwa',
+    ]);
+    expect(PRODUCT_TREE_ROOTS).not.toContain('scripts');
+    expect(PRODUCT_TREE_ROOTS).not.toContain('scripts/lib');
+    expect(PRODUCT_TREE_ROOTS).not.toContain('scripts/capture-screenshots.mjs');
     expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(64))).toBe(true);
     expect(PRODUCT_TREE_SHA256_PATTERN.test('a'.repeat(63))).toBe(false);
     expect(PRODUCT_TREE_COMMIT_PATTERN.test(COMMIT)).toBe(true);
     expect(PRODUCT_TREE_COMMIT_PATTERN.test(COMMIT.toUpperCase())).toBe(false);
+  });
+
+  it('changes the digest when any controlled build script is modified', () => {
+    withFixture((root, expected) => {
+      const buildScripts = [
+        'scripts/lib/pages-deploy.mjs',
+        'scripts/generate-pwa.mjs',
+        'scripts/lib/pwa-build.mjs',
+        'scripts/pwa/sw-template.js',
+      ];
+      for (const file of buildScripts) {
+        expect(Object.keys(expected.files)).toContain(file);
+        const original = readFileSync(join(root, file), 'utf8');
+        writeFileSync(join(root, file), `${original}// changed\n`);
+
+        const modified = computeProductTreeDigest(root);
+        expect(modified.sha256, `${file} 修改后摘要应变化`).not.toBe(
+          expected.sha256,
+        );
+        expect(diffProductTree(expected.files, modified.files)).toEqual({
+          added: [],
+          removed: [],
+          modified: [file],
+        });
+
+        writeFileSync(join(root, file), original);
+        expect(computeProductTreeDigest(root).sha256).toBe(expected.sha256);
+      }
+    });
+  });
+
+  it('tracks added and removed files under controlled build-script roots', () => {
+    withFixture((root, expected) => {
+      const extra = 'scripts/pwa/extra.js';
+      writeFileSync(join(root, extra), 'export const extra = 1;\n');
+      const added = computeProductTreeDigest(root);
+      expect(added.sha256).not.toBe(expected.sha256);
+      expect(diffProductTree(expected.files, added.files)).toEqual({
+        added: [extra],
+        removed: [],
+        modified: [],
+      });
+      unlinkSync(join(root, extra));
+
+      // Historical archives predate some build scripts; a missing optional root
+      // is skipped, while deleting a file listed in an existing tree still
+      // shows up as a removal.
+      const missingRoot = 'scripts/lib/pages-deploy.mjs';
+      unlinkSync(join(root, missingRoot));
+      const removed = computeProductTreeDigest(root);
+      expect(removed.files).not.toHaveProperty(missingRoot);
+      expect(diffProductTree(expected.files, removed.files)).toEqual({
+        added: [],
+        removed: [missingRoot],
+        modified: [],
+      });
+    });
+  });
+
+  it('excludes non-build scripts from the product-tree digest', () => {
+    withFixture((root, expected) => {
+      for (const file of [
+        'scripts/not-build.mjs',
+        'scripts/ci/not-build.mjs',
+        'scripts/lib/not-build.mjs',
+      ]) {
+        const absolute = join(root, file);
+        mkdirSync(dirname(absolute), { recursive: true });
+        writeFileSync(absolute, 'export const notBuild = true;\n');
+      }
+      const actual = computeProductTreeDigest(root);
+      expect(actual.sha256).toBe(expected.sha256);
+      expect(actual.files).toEqual(expected.files);
+    });
+
+    const actual = computeProductTreeDigest(ROOT);
+    const scriptPaths = Object.keys(actual.files).filter((file) =>
+      file.startsWith('scripts/'),
+    );
+    expect(scriptPaths).toContain('scripts/lib/pages-deploy.mjs');
+    expect(scriptPaths).toContain('scripts/generate-pwa.mjs');
+    expect(scriptPaths).toContain('scripts/lib/pwa-build.mjs');
+    expect(scriptPaths.some((file) => file.startsWith('scripts/pwa/'))).toBe(
+      true,
+    );
+    expect(
+      scriptPaths.every((file) =>
+        BUILD_SCRIPT_ROOTS.some(
+          (root) => file === root || file.startsWith(`${root}/`),
+        ),
+      ),
+    ).toBe(true);
+    expect(actual.files).not.toHaveProperty('scripts/check-pages-build.mjs');
+    expect(actual.files).not.toHaveProperty('scripts/capture-screenshots.mjs');
+    expect(actual.files).not.toHaveProperty('scripts/worktree-deps.mjs');
   });
 
   it('computes a deterministic digest sensitive to modification, addition and deletion', () => {

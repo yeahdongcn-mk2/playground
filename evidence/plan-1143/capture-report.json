@@ -7,34 +7,34 @@
       "label": "新大厅改版（Issue #1143 验收）",
       "before": {
         "commit": "59376313063010e9e4821390f01bded171542ccb",
-        "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
-        "productFileCount": 145
+        "productTreeSha256": "a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae",
+        "productFileCount": 149
       },
       "after": {
         "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
-        "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-        "productFileCount": 147
+        "productTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+        "productFileCount": 151
       }
     },
     "B": {
       "label": "本次收口合并（文档、文档守卫测试与生成计数，均不属于产品树）",
       "before": {
         "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
-        "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-        "productFileCount": 147
+        "productTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+        "productFileCount": 151
       },
       "after": {
         "commit": "bbcd28b530122c02a23b81442f4a054bab55e487",
-        "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-        "productFileCount": 147
+        "productTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+        "productFileCount": 151
       }
     }
   },
   "afterCommit": "bbcd28b530122c02a23b81442f4a054bab55e487",
-  "oldLobbyTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
-  "newLobbyTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-  "oldLobbyFileCount": 145,
-  "newLobbyFileCount": 147,
+  "oldLobbyTreeSha256": "a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae",
+  "newLobbyTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+  "oldLobbyFileCount": 149,
+  "newLobbyFileCount": 151,
   "fixedClock": "2026-12-12T12:00:00Z",
   "dailyDateKey": "2026-12-12",
   "theme": "dark",
@@ -128,8 +128,8 @@
       ],
       "label": "A before · 旧大厅",
       "commit": "59376313063010e9e4821390f01bded171542ccb",
-      "productTreeSha256": "69c97ccaff3cb54801c23b875358c4da63bcc756dd3580df2951d0f58f9555e0",
-      "productFileCount": 145,
+      "productTreeSha256": "a97313287990a0b4a720367250cc871aaf0735f198910b620fb90bbf881b98ae",
+      "productFileCount": 149,
       "viewport": "1440x1000",
       "deviceScaleFactor": 1,
       "fixedClock": "2026-12-12T12:00:00Z",
@@ -374,8 +374,8 @@
       ],
       "label": "A after / B before · 新大厅（14b7a094）",
       "commit": "14b7a094b234a8dbe73a02384802642cd8ad92af",
-      "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-      "productFileCount": 147,
+      "productTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+      "productFileCount": 151,
       "viewport": "1440x1000",
       "deviceScaleFactor": 1,
       "fixedClock": "2026-12-12T12:00:00Z",
@@ -726,8 +726,8 @@
       ],
       "label": "B after · 收口合并（bbcd28b5）",
       "commit": "bbcd28b530122c02a23b81442f4a054bab55e487",
-      "productTreeSha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-      "productFileCount": 147,
+      "productTreeSha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+      "productFileCount": 151,
       "viewport": "1440x1000",
       "deviceScaleFactor": 1,
       "fixedClock": "2026-12-12T12:00:00Z",

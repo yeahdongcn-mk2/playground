@@ -16,11 +16,11 @@
 
 | 阶段 | 产品提交 | 简短 | 产品树 digest | 文件数 |
 | --- | --- | --- | --- | --- |
-| Before | `c304abcd9914dae5b18b99178b43da2b229076b7` | `c304abcd` | `e5b190a4db7da29929957d70e099b28f8eaa108c6f69e87254afa04a5bbee4df` | 152 |
-| After | `c3e2b679807a622219d60a397451fcfeffeb749d` | `c3e2b679` | `8d520b5b761a2724ecdcac004d3724d3d34de1a180e700437182bbb80ae4bdad` | 153 |
+| Before | `c304abcd9914dae5b18b99178b43da2b229076b7` | `c304abcd` | `4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df` | 156 |
+| After | `c3e2b679807a622219d60a397451fcfeffeb749d` | `c3e2b679` | `d2bd77b9928781b15b10576fd3932bb4777f579369786a2081737a59fa52aa6b` | 157 |
 
 - Before 是 Issue #1316 指定的起点 main `c304abcd`，尚无 `src/share/best-scores.ts`，战绩册也不渲染「本机最高分」。
-- After 是继续 PR #1323 并同步当前 main 后的产品提交 `c3e2b679`（包含 `#1323` 的本机最高分区与窄屏布局调整）；随后只新增证据、索引与守卫测试的提交不会改变产品树（共享 `PRODUCT_TREE_ROOTS`：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`；共享哈希实现还会纳入根目录 `.env*`，本次两棵树均无该文件），因此 After 构建仍对应最终 PR head 的产品源码。
+- After 是继续 PR #1323 并同步当前 main 后的产品提交 `c3e2b679`（包含 `#1323` 的本机最高分区与窄屏布局调整）；随后只新增证据、索引与守卫测试的提交不会改变产品树（共享 `PRODUCT_TREE_ROOTS`：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，以及受控的 `scripts/` 构建输入 `scripts/lib/pages-deploy.mjs`、`scripts/generate-pwa.mjs`、`scripts/lib/pwa-build.mjs`、`scripts/pwa/`；共享哈希实现还会纳入根目录 `.env*`，本次两棵树均无该文件），因此 After 构建仍对应最终 PR head 的产品源码。
 - 两棵树都在构建前通过 `evidence/plan-1316-records/provenance.mjs` 校验固定 manifest 与聚合 digest，并检查阶段源码标记：Before 不存在 `src/share/best-scores.ts`，`src/app/records-page.ts` 不含 `records-best` / `readBestScores` / `本机最高分`，`src/app/records-page.css` 不含 `.records-page__best`；After 必须存在 `src/share/best-scores.ts`，`src/app/records-page.ts` 包含 `records-best`、`readBestScores`、`本机最高分`，`src/app/records-page.css` 包含 `.records-page__best` 与窄屏 `@media (max-width: 560px)`。任一漂移都会在 `vite build` 之前失败，不会覆盖现有 PNG 或报告。
 - 复核一棵已展开的固定归档（只读，不启动浏览器）：
 

@@ -96,11 +96,11 @@ const AFTER_ROOT = '.plan/plan-1208-after';
 const BEFORE_COMMIT = BEFORE_BASELINE_COMMIT;
 const AFTER_COMMIT = 'e40920fc0c9f4861fe4c9479eca0218ce712679c';
 const BEFORE_TREE_SHA256 =
-  '25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54';
+  'c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e';
 const AFTER_TREE_SHA256 =
-  'f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07';
-const BEFORE_FILE_COUNT = 147;
-const AFTER_FILE_COUNT = 147;
+  '5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f';
+const BEFORE_FILE_COUNT = 151;
+const AFTER_FILE_COUNT = 151;
 const REPORT_TITLE =
   'Closure evidence for #1203-#1207 Canvas 2D migrations (four games and blank)';
 const SCHEME = SCENARIO_CONTRACT.theme;

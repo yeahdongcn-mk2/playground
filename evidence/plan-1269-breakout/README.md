@@ -9,8 +9,8 @@ engine reconfiguration on top of main.
 
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
-| Before (main) | `3b556a49ab49dde302585df575a463c64077b802` | `f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07` | 147 |
-| After (branch) | `d3c8ec6ef6f30d4dcc5e687d25754126f91bc832` | `08b01a727d0dbeada4bb37aba17da6addb900824ac07c5336f5d7a72a158622d` | 152 |
+| Before (main) | `3b556a49ab49dde302585df575a463c64077b802` | `5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f` | 151 |
+| After (branch) | `d3c8ec6ef6f30d4dcc5e687d25754126f91bc832` | `d7ebc62a3b4f0a4a34abb8f5a734313f31fc2d872b019f13d819051e182eca99` | 156 |
 
 Both commits are checked against the pinned product-tree digest and
 phase-specific source markers before building: Before has no

@@ -21,8 +21,8 @@
 Before 树由 `git archive 7e339863` 展开，After 树由 `git archive 9a95ce70`
 展开后独立构建；采集脚本**不构建当前 checkout 作为 After**。两棵树在构建前
 都会用 `computeProductTreeDigest` 校验 `src/`、`index.html`、`package*.json`、
-`vite.config.ts` 与 `public/` 的聚合摘要（Before
-`3883ec96…`、After `fe13214f…`，各 147 个产品文件），并检查产品标记：树漂移、
+`vite.config.ts`、`public/` 与受控 `scripts/` 构建输入的聚合摘要（Before
+`35ea26a3…`、After `5b906c23…`，各 151 个产品文件），并检查产品标记：树漂移、
 复用旧 `.plan` 树或用错提交都会在构建前失败，不会覆盖已提交证据。
 
 ## 场景与断言

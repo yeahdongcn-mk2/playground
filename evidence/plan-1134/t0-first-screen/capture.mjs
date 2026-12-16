@@ -94,12 +94,13 @@ const BEFORE_COMMIT = 'e1dc1625e6ac9bbfb493fe23c89fe74042aef9ea';
 // that adds this directory has the same product tree.
 const PINNED_AFTER_COMMIT = '01b5824f1afdf4258a46c2c590d41a0d40a66472';
 // Aggregate digests of each pinned product tree (src/, index.html, package
-// files, vite config, public/; test files excluded). They stop a stale
-// `.plan` extraction from being built under a new commit.
+// files, vite config, public/, plus the controlled scripts/ build inputs;
+// test files excluded). They stop a stale `.plan` extraction from being built
+// under a new commit.
 const BEFORE_TREE_SHA256 =
-  '16926264009d546a1f3dd454302316989a1a69a4ac8c21561d45e80e0c587ca7';
+  '085b7c0630cd1af64776b81a6d82894c1b9536ec9eafaa0ec684f77ee90f5c51';
 const AFTER_TREE_SHA256 =
-  '25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54';
+  'c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e';
 const FIXED_CLOCK = '2026-12-12T12:00:00Z';
 const SETTLE_MS = 300;
 const HERO_TIMEOUT_MS = 20_000;

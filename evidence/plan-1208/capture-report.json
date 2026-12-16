@@ -5,13 +5,13 @@
   "title": "Closure evidence for #1203-#1207 Canvas 2D migrations (four games and blank)",
   "beforeCommit": {
     "commit": "5161223d12b1bd6397935e350d7e0e2e2285ef32",
-    "sha256": "25ede3b484501004b534b6d50d2eeb653929fb93e5927f1df1f1a48eedc6ee54",
-    "fileCount": 147
+    "sha256": "c1d6adbd2dfeb02445b3aa0d41150f70fedae92ab2e0a62f5b72717c369db29e",
+    "fileCount": 151
   },
   "afterCommit": {
     "commit": "e40920fc0c9f4861fe4c9479eca0218ce712679c",
-    "sha256": "f1eff9e49fa6d6cb4723350cae9a6822754f80a8d5ffdbe237216470d1c55b07",
-    "fileCount": 147
+    "sha256": "5b157770e4facf3f519b5836ed3ac1f03530c0949800ca0c8c0cd53f50591b5f",
+    "fileCount": 151
   },
   "scenario": {
     "state": "READY",

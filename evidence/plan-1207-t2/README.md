@@ -10,8 +10,8 @@ DOM game was changed; the Three.js 3D reservation stays in place.
 
 | Phase | Commit | Product tree sha256 | Files |
 | --- | --- | --- | --- |
-| Before (main, Phaser copy) | `2bd16a4c368359e495341df91aac631a1ffec1f6` | `f3f888fabc72a359e00f49e16553f92db5da9a80fb03dffb07938f682b54df68` | 147 |
-| After (PR #1240 branch, Canvas 2D copy) | `8f45d28046bab03dc88670dd8683d0d7c29ae563` | `75303e153bbf855504db6dbf7530f0bde7a767f82f44273bf4f4aeb4d4a8007a` | 147 |
+| Before (main, Phaser copy) | `2bd16a4c368359e495341df91aac631a1ffec1f6` | `b80cc8c2bb2fa4ec3cdce89d694f6fd55eb8b86523955ef44a81c385f876926a` | 151 |
+| After (PR #1240 branch, Canvas 2D copy) | `8f45d28046bab03dc88670dd8683d0d7c29ae563` | `6bf35dc469ae0f8c376ff88be3e99a6eee1c9de90c38f708163f7de9f82e7ff2` | 151 |
 
 The After commit comes from PR #1240, which was squash-merged into main, so
 `8f45d280` is not an ancestor of main and is not transferred by a plain clone;

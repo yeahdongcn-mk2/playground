@@ -87,10 +87,12 @@ npm run build && npm run screenshots:container -- evidence/plan-1051/capture-soc
 
 - 本次捕获所用产品提交：`977777c26c31bcb76b10c51e399ff5fab42a66f4`
   （`977777c2`，即 #1151 合并后的 main）。
-- 产品树摘要（sha256）：`0a55172545de2dff3d55fc6cc2b7e312aa3243c85d1e428eaafad511f72c9d77`
-  （145 个产品文件，按 `scripts/lib/product-tree-provenance.mjs` 的
-  `index.html` / `package.json` / `package-lock.json` / `tsconfig.json` /
-  `vite.config.ts` / `public/` / `src/` 计算）。
+- 产品树摘要（sha256）：`bfa3db504057a3fac968321bd47918b5e6da86986de7a34acc0a953a4baf1f4d`
+  （149 个产品文件，按 `scripts/lib/product-tree-provenance.mjs` 的
+  `PRODUCT_TREE_ROOTS` 计算：`index.html` / `package.json` /
+  `package-lock.json` / `tsconfig.json` / `vite.config.ts` / `public/` /
+  `src/`，以及受控的 `scripts/` 构建输入 `scripts/lib/pages-deploy.mjs` /
+  `scripts/generate-pwa.mjs` / `scripts/lib/pwa-build.mjs` / `scripts/pwa/`）。
 
 复算基线摘要：
 

@@ -24,7 +24,7 @@
 
 - Before 产品提交 `24f89c1d2dbf822ccd481751f7bef0488155bcc7`（`24f89c1d`），产品树 digest `b80f65aa1ccc21ddf29c6b455f442b4e170ac5541d9c060447cf59a1b2318117`。
 - After 产品提交 `ac96898934494a9e62acb03e1db9bff2db954fd8`（`ac968989`），产品树 digest `a27265d1fb92e14408660833f8bb13dba7ddc9c9471ce6289c34baf9ca81bcf8`，共 115 个产品文件。
-- 清单 `after-product-tree.json` 由 `git archive ac968989` 过滤共享构建输入生成：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，再加根级 `.env*`（Vite 会读取）；测试源与 `.DS_Store` 不计入，因为 `vite build` 不打包它们。
+- 清单 `after-product-tree.json` 由 `git archive ac968989` 过滤共享构建输入生成：`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public`、`src`，再加根级 `.env*`（Vite 会读取）；共享 `PRODUCT_TREE_ROOTS` 还包含受控的 `scripts/` 构建输入（缺失的历史构建脚本根跳过；这两棵归档早于这些脚本，因此清单未增加文件）。测试源与 `.DS_Store` 不计入，因为 `vite build` 不打包它们。
 - `capture-report.json` 用两个独立字段区分事实：`provenance.after` 记录证据对应的产品提交与固定 digest，`afterBuildTree` 记录被构建的树（checkout 根 `.`）。脚本从此以后会在 `vite build` 前用 `assertProductTree` 保证实际构建树等于固定清单；本目录的报告块是冻结时按清单补写的，没有重新采集。
 - 复核 After 清单（不会覆盖任何 PNG）：
 
