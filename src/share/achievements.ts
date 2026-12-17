@@ -15,6 +15,11 @@
  * game id is ignored and an invalid known count reads as 0. The empty progress
  * (0 rounds / 0 days) is a legal value and keeps its key.
  *
+ * A backing storage read that throws is reported as failed rather than folded
+ * into empty progress, so writers skip the update instead of overwriting
+ * existing counts. A missing key still starts from empty progress and a corrupt
+ * payload is still discarded and removed.
+ *
  * Every helper here is deterministic and side-effect free apart from the
  * explicit `StorageService` argument: the module never reads a clock, the DOM,
  * randomness or the network, and storage failures are silent. Evaluation is a
@@ -76,6 +81,32 @@ export interface AchievementProgress {
   readonly dailyDays: number;
 }
 
+/**
+ * Outcome of reading the stored achievement progress.
+ *
+ * `ok` carries the validated stored progress, `missing` starts from empty
+ * progress without touching the key, `corrupt` discards and removes the stored
+ * payload before returning empty progress, and `failed` means the backing store
+ * threw, so the existing key is left untouched and writers must skip writing.
+ */
+export type AchievementProgressSnapshot =
+  | {
+      readonly status: 'ok';
+      readonly progress: AchievementProgress;
+    }
+  | {
+      readonly status: 'missing';
+      readonly progress: AchievementProgress;
+    }
+  | {
+      readonly status: 'corrupt';
+      readonly progress: AchievementProgress;
+    }
+  | {
+      readonly status: 'failed';
+      readonly progress: null;
+    };
+
 /** Chinese display title for each tracked game. */
 const GAME_TITLES: Readonly<Record<AchievementGameId, string>> = {
   snake: '贪食蛇',
@@ -85,9 +116,6 @@ const GAME_TITLES: Readonly<Record<AchievementGameId, string>> = {
   minesweeper: '扫雷',
   'zhen-sha': '镇煞',
 };
-
-/** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
-const ABSENT_VALUE = '\u0000absent';
 
 /** A count stored in progress: a finite, non-negative integer. */
 function isCount(value: unknown): value is number {
@@ -270,39 +298,54 @@ function writeProgress(
 }
 
 /**
- * Read and validate the local achievement progress.
+ * Read and validate the local achievement progress while preserving the reason
+ * an empty result was returned.
  *
- * A missing key returns the empty progress. A corrupt or unsupported payload
- * returns the empty progress and removes the key, so a bad value cannot keep
- * poisoning later reads. The empty progress itself is legal and is never
- * removed.
+ * A missing key returns `missing` with empty progress. A corrupt or
+ * unsupported payload returns `corrupt` with empty progress and removes the
+ * key, so a bad value cannot keep poisoning later reads. A non-empty key always
+ * parses to `ok` progress; the empty progress itself is legal and is never
+ * removed. When the backing store throws, `failed` leaves the key untouched so
+ * a writer can skip its update without losing existing counts.
  */
-export function readAchievementProgress(
+export function readAchievementProgressSnapshot(
   storage: StorageService,
-): AchievementProgress {
-  let raw: string;
-  try {
-    raw = storage.getString(
-      ACHIEVEMENT_PROGRESS_STORAGE_KEY,
-      ABSENT_VALUE,
-    );
-  } catch {
-    return emptyProgress();
+): AchievementProgressSnapshot {
+  const result = storage.readStringResult(ACHIEVEMENT_PROGRESS_STORAGE_KEY);
+  if (result.status === 'failed') {
+    return { status: 'failed', progress: null };
   }
-  if (raw === ABSENT_VALUE) {
-    return emptyProgress();
+  if (result.status === 'missing') {
+    return { status: 'missing', progress: emptyProgress() };
   }
 
-  const decoded = decodeProgress(raw);
+  const decoded = decodeProgress(result.value);
   if (decoded === null) {
     try {
       storage.remove(ACHIEVEMENT_PROGRESS_STORAGE_KEY);
     } catch {
       // Ignore unavailable storage.
     }
-    return emptyProgress();
+    return { status: 'corrupt', progress: emptyProgress() };
   }
-  return decoded;
+  return { status: 'ok', progress: decoded };
+}
+
+/**
+ * Read and validate the local achievement progress.
+ *
+ * A missing key returns the empty progress. A corrupt or unsupported payload
+ * returns the empty progress and removes the key, so a bad value cannot keep
+ * poisoning later reads. A failed read also returns the empty progress without
+ * touching the key; write paths use {@link readAchievementProgressSnapshot} to
+ * skip their update instead. The empty progress itself is legal and is never
+ * removed.
+ */
+export function readAchievementProgress(
+  storage: StorageService,
+): AchievementProgress {
+  const snapshot = readAchievementProgressSnapshot(storage);
+  return snapshot.status === 'failed' ? emptyProgress() : snapshot.progress;
 }
 
 /**
@@ -310,7 +353,10 @@ export function readAchievementProgress(
  *
  * Only the six tracked games count; any other id is a no-op. The stored
  * payload is re-read first so every other game and the daily count survive the
- * write. A missing, full or throwing storage is silently skipped.
+ * write. A failed read skips the write so a transient storage error can never
+ * overwrite existing progress; a missing key starts from empty progress and a
+ * corrupt payload is removed and replaced. A full or throwing storage is
+ * silently skipped.
  */
 export function recordAchievementPlay(
   gameId: string,
@@ -319,7 +365,11 @@ export function recordAchievementPlay(
   if (!isAchievementGameId(gameId)) {
     return;
   }
-  const progress = readAchievementProgress(storage);
+  const snapshot = readAchievementProgressSnapshot(storage);
+  if (snapshot.status === 'failed') {
+    return;
+  }
+  const progress = snapshot.progress;
   writeProgress(
     {
       ...progress,
@@ -336,11 +386,17 @@ export function recordAchievementPlay(
  * Add one daily check-in day.
  *
  * The daily count is independent of which game was played; the stored payload
- * is re-read first so all six round counts survive the write. A missing, full
- * or throwing storage is silently skipped.
+ * is re-read first so all six round counts survive the write. A failed read
+ * skips the write so a transient storage error can never overwrite existing
+ * progress; a missing key starts from empty progress and a corrupt payload is
+ * removed and replaced. A full or throwing storage is silently skipped.
  */
 export function recordAchievementDailyDay(storage: StorageService): void {
-  const progress = readAchievementProgress(storage);
+  const snapshot = readAchievementProgressSnapshot(storage);
+  if (snapshot.status === 'failed') {
+    return;
+  }
+  const progress = snapshot.progress;
   writeProgress(
     { ...progress, dailyDays: progress.dailyDays + 1 },
     storage,
@@ -350,6 +406,25 @@ export function recordAchievementDailyDay(storage: StorageService): void {
 /** Read one count defensively from an untrusted progress object. */
 function readCount(value: unknown): number {
   return isCount(value) ? value : 0;
+}
+
+/**
+ * True when `progress` holds at least one recorded round or daily check-in.
+ *
+ * Settlement views use this shared predicate to recognize a read/write that
+ * round-tripped instead of guessing from empty progress.
+ */
+export function hasRecordedAchievementProgress(
+  progress: AchievementProgress,
+): boolean {
+  if (readCount(progress?.dailyDays) > 0) {
+    return true;
+  }
+  const rawPlays: unknown = progress?.plays;
+  if (!isPlainObject(rawPlays)) {
+    return false;
+  }
+  return ACHIEVEMENT_GAME_IDS.some((gameId) => readCount(rawPlays[gameId]) > 0);
 }
 
 /**

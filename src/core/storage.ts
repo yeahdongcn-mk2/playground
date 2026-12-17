@@ -6,6 +6,20 @@ export interface KeyValueStore {
   removeItem(key: string): void;
 }
 
+/**
+ * Outcome of one storage read.
+ *
+ * A successful read distinguishes an existing value (`ok`) from an absent key
+ * (`missing`), while a backing store that throws produces `failed` without an
+ * exception escaping. A missing store reads as `missing`, because there is no
+ * backing value to read; callers that must not lose data still skip writes when
+ * a read fails.
+ */
+export type StorageReadResult =
+  | { readonly status: 'ok'; readonly value: string }
+  | { readonly status: 'missing' }
+  | { readonly status: 'failed' };
+
 export class StorageService {
   private readonly store: KeyValueStore | null;
   private readonly namespace: string;
@@ -15,25 +29,42 @@ export class StorageService {
     this.namespace = namespace;
   }
 
+  /**
+   * Read one namespaced key and report whether it was stored, missing or
+   * unreadable instead of folding every outcome into a fallback value.
+   */
+  readStringResult(key: string): StorageReadResult {
+    if (this.store === null) {
+      return { status: 'missing' };
+    }
+    try {
+      const value = this.store.getItem(this.key(key));
+      return value === null ? { status: 'missing' } : { status: 'ok', value };
+    } catch {
+      return { status: 'failed' };
+    }
+  }
+
   getString(key: string, fallback: string): string {
-    return this.read(key) ?? fallback;
+    const result = this.readStringResult(key);
+    return result.status === 'ok' ? result.value : fallback;
   }
 
   getNumber(key: string, fallback: number): number {
-    const value = this.read(key);
-    if (value === null) {
+    const result = this.readStringResult(key);
+    if (result.status !== 'ok') {
       return fallback;
     }
-    const parsed = Number(value);
+    const parsed = Number(result.value);
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
   getBoolean(key: string, fallback: boolean): boolean {
-    const value = this.read(key);
-    if (value === null) {
+    const result = this.readStringResult(key);
+    if (result.status !== 'ok') {
       return fallback;
     }
-    return value === 'true' || value === 'on' || value === '1';
+    return result.value === 'true' || result.value === 'on' || result.value === '1';
   }
 
   set(key: string, value: string | number | boolean): void {
@@ -49,14 +80,6 @@ export class StorageService {
       this.store?.removeItem(this.key(key));
     } catch {
       // Ignore unavailable storage.
-    }
-  }
-
-  private read(key: string): string | null {
-    try {
-      return this.store?.getItem(this.key(key)) ?? null;
-    } catch {
-      return null;
     }
   }
 
