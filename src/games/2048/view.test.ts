@@ -17,7 +17,11 @@ import {
   createReportHistory,
   type ReportHistoryEntry,
 } from '../../share/report-history';
-import { createSeededRng, Game2048Engine } from './engine';
+import {
+  createSeededRng,
+  Game2048Engine,
+  type Game2048Snapshot,
+} from './engine';
 import { mount2048 } from './view';
 
 /**
@@ -278,7 +282,6 @@ function playSeededRunToGameOver(root: HTMLElement): void {
     press(cycle[move % cycle.length] ?? 'ArrowLeft');
   }
   expect(textOf(root, 'status')).toBe('已结束');
-  expect(textOf(root, 'overlay-title')).toBe('无路可走');
 }
 
 function restartButton(root: HTMLElement): HTMLButtonElement {
@@ -382,12 +385,50 @@ function rawDailyHistory(): string | null {
   return mounted.store.getItem(DAILY_STORAGE_KEY);
 }
 
-/** Press the first direction key and assert the deterministic game over. */
-function finishStuckRun(root: HTMLElement): void {
+/**
+ * Press the first direction key and assert the deterministic game over.
+ * The stuck board scores 4, so by default it is a new record for an empty
+ * tier; pass the expected best and new-record state for pre-seeded tiers.
+ */
+function finishStuckRun(
+  root: HTMLElement,
+  expected: { best?: number; newRecord?: boolean } = {},
+): void {
+  const best = expected.best ?? 4;
+  const newRecord = expected.newRecord ?? true;
   press('ArrowLeft');
   expect(textOf(root, 'status')).toBe('已结束');
-  expect(textOf(root, 'overlay-title')).toBe('无路可走');
-  expect(textOf(root, 'overlay-score')).toBe('本局 4 分 · 最大方块 16');
+  expect(textOf(root, 'overlay-title')).toBe(newRecord ? '新纪录！' : '无路可走');
+  expect(textOf(root, 'overlay-body')).toBe(
+    newRecord
+      ? '这局刷新了你的最高分。'
+      : '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+  );
+  expect(textOf(root, 'overlay-score')).toBe(
+    `本局 4 分 · 最高 ${best} 分 · 最大方块 16`,
+  );
+}
+
+/** Force the next sync to observe a settled run at the given score. */
+function settleAtScore(score: number): void {
+  const stateGetter = Object.getOwnPropertyDescriptor(
+    Game2048Engine.prototype,
+    'state',
+  )?.get;
+  if (!stateGetter) {
+    throw new Error('Expected the 2048 engine state getter');
+  }
+  const spy = vi
+    .spyOn(Game2048Engine.prototype, 'state', 'get')
+    .mockImplementation(function (this: Game2048Engine) {
+      const base = stateGetter.call(this) as Game2048Snapshot;
+      return { ...base, score, status: 'gameover' as const };
+    });
+  try {
+    press('ArrowLeft');
+  } finally {
+    spy.mockRestore();
+  }
 }
 
 beforeEach(() => {
@@ -571,8 +612,9 @@ describe('2048 restart after a finished run', () => {
     expect(textOf(root, 'status')).toBe('进行中');
 
     // The next finished run creates exactly one new button and exports the new
-    // settlement time instead of reusing the first run's summary.
-    finishStuckRun(root);
+    // settlement time instead of reusing the first run's summary. The earlier
+    // run already stored 4, so this score only ties the tier record.
+    finishStuckRun(root, { best: 4, newRecord: false });
     expect(saveButtons(root)).toHaveLength(1);
     saveButtons(root)[0]?.click();
     await vi.waitFor(() =>
@@ -622,7 +664,7 @@ describe('2048 restart after a finished run', () => {
     const root = await mount(STUCK_BOARD, store);
 
     expect(textOf(root, 'best')).toBe('100');
-    finishStuckRun(root);
+    finishStuckRun(root, { best: 100, newRecord: false });
     expect(textOf(root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEY)).toBe('100');
     expect(textOf(root, 'score')).toBe('4');
@@ -642,7 +684,7 @@ describe('2048 restart after a finished run', () => {
     expect(store.getItem(BEST_KEY)).toBe('100');
 
     // A score below the stored best must not overwrite it.
-    finishStuckRun(root);
+    finishStuckRun(root, { best: 100, newRecord: false });
     expect(textOf(root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEY)).toBe('100');
     expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
@@ -744,8 +786,9 @@ describe('2048 automatic report history', () => {
     restart.click();
     expect(history()).toHaveLength(1);
 
-    // A genuinely new finished run appends its own record.
-    finishStuckRun(root);
+    // A genuinely new finished run appends its own record; its score ties the
+    // 4 stored by the previous run.
+    finishStuckRun(root, { best: 4, newRecord: false });
     expect(history()).toHaveLength(2);
   });
 });
@@ -819,7 +862,7 @@ describe('2048 daily check-in', () => {
 
     vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
     restartButton(root).click();
-    finishStuckRun(root);
+    finishStuckRun(root, { best: 4, newRecord: false });
 
     expect(dailyHistory()).toHaveLength(1);
     expect(dailyHistory()[0]?.card.timeLabel).toBe('2026-12-04 08:05');
@@ -987,7 +1030,7 @@ describe('2048 challenge settlement', () => {
     expect(saveButtons(root)).toHaveLength(0);
     expect(firstAction?.isConnected).toBe(false);
 
-    finishStuckRun(root);
+    finishStuckRun(root, { best: 4, newRecord: false });
 
     expect(challengeActions(root)).toHaveLength(1);
     const decoded = decodeSettlementAction(root);
@@ -1496,7 +1539,7 @@ describe('2048 per-difficulty best scores', () => {
     let root = await mount(STUCK_BOARD, store);
     expect(textOf(root, 'best')).toBe('120');
     expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
-    finishStuckRun(root);
+    finishStuckRun(root, { best: 120, newRecord: false });
     expect(textOf(root, 'best')).toBe('120');
     expect(store.getItem(BEST_KEY)).toBe('120');
     expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
@@ -1634,6 +1677,151 @@ describe('2048 per-difficulty best scores', () => {
     expect(store.sets.filter((key) => key.includes('.best.'))).toEqual([
       BEST_TIER_KEYS.normal,
     ]);
+  });
+
+  it('keeps the new-record flag when the same score syncs again after this run wrote its own best', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+
+    // A second left press leaves the score at 60 and triggers another sync;
+    // the stored record this run just wrote must stay this run's own record.
+    store.sets.length = 0;
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.sets).not.toContain(BEST_TIER_KEYS.normal);
+
+    settleAtScore(60);
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 60 分');
+  });
+
+  it('follows a higher stored record when another tab raises it after this run wrote its own best', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    store.setItem(BEST_TIER_KEYS.easy, '99');
+    store.setItem(BEST_TIER_KEYS.hard, '88');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+
+    // Another tab raises this tier's record after this run already wrote 60;
+    // a later sync without a higher score must still follow the stored record.
+    store.setItem(BEST_TIER_KEYS.normal, '100');
+    store.sets.length = 0;
+    press('ArrowLeft');
+
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('100');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('100');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('99');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('88');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.sets).not.toContain(BEST_TIER_KEYS.normal);
+
+    settleAtScore(60);
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    expect(textOf(root, 'overlay-body')).toBe(
+      '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+    );
+    expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 100 分');
+  });
+
+  it('follows a higher stored record when another tab raises it after the write is verified', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const originalGetItem = store.getItem.bind(store);
+    const originalSetItem = store.setItem.bind(store);
+    let wroteBest = false;
+    let readsAfterWrite = 0;
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      originalSetItem(key, value);
+      if (key === BEST_TIER_KEYS.normal) {
+        wroteBest = true;
+      }
+    });
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (wroteBest && key === BEST_TIER_KEYS.normal) {
+        readsAfterWrite += 1;
+        // recordBestScore's verification read is the first read after the
+        // write; raise the stored record before sync's post-write re-read.
+        if (readsAfterWrite === 2) {
+          store.values.set(key, '100');
+        }
+      }
+      return originalGetItem(key);
+    });
+    const root = await mount(MERGE_BOARD, store);
+    store.sets.length = 0;
+
+    press('ArrowLeft');
+
+    expect(wroteBest).toBe(true);
+    expect(readsAfterWrite).toBeGreaterThanOrEqual(2);
+    expect(store.sets).toContain(BEST_TIER_KEYS.normal);
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('100');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('100');
+
+    settleAtScore(60);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 100 分');
+  });
+
+  it('keeps the in-memory best when a failed write is later tied by another tab', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '5');
+    const originalSetItem = store.setItem.bind(store);
+    const setItem = vi
+      .spyOn(store, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === BEST_TIER_KEYS.normal) {
+          throw new Error('quota');
+        }
+        originalSetItem(key, value);
+      });
+
+    const root = await mount(MERGE_BOARD, store);
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('5');
+
+    setItem.mockRestore();
+    // Storage is readable again and another tab now holds exactly this run's
+    // score. The tie must not trigger a rewrite or drop the HUD below 60.
+    originalSetItem(BEST_TIER_KEYS.normal, '60');
+    store.sets.length = 0;
+    press('ArrowLeft');
+
+    expect(textOf(root, 'score')).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(store.sets).not.toContain(BEST_TIER_KEYS.normal);
+
+    settleAtScore(60);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    expect(textOf(root, 'overlay-body')).toBe(
+      '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+    );
+    expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 60 分');
+    expect(store.sets).not.toContain(BEST_TIER_KEYS.normal);
   });
 
   it('does not rewrite the current tier key when the score only equals its record', async () => {

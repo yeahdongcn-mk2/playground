@@ -153,7 +153,7 @@ const scenarios: readonly ReportCardScenario[] = [
   {
     gameId: '2048',
     debugUrl: `/#/games/2048?debug=1&board=${GAME_2048_SETTLED_BOARD}&seed=135`,
-    settlementTitle: '无路可走',
+    settlementTitle: '新纪录！',
     saveButtonSelector: REPORT_SAVE_BUTTON_SELECTOR,
     saveButtonLabel: '保存战报',
     expectedPrimaryNumber: 4,
