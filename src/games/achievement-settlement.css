@@ -1,0 +1,55 @@
+/*
+ * Shared settlement achievement feedback block.
+ *
+ * The block is an ordinary in-flow item of the game's result action group: it
+ * never positions itself over the action buttons. It takes the full available
+ * width while staying shrinkable, and both the unlocked badge list and the
+ * next-badge line wrap long Chinese text at narrow phone widths (320px) instead
+ * of forcing horizontal scrolling. Colours come from the shell palette in
+ * `src/styles/app.css`; all state is also written out in the text.
+ */
+
+.achievement-settlement {
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.achievement-settlement__unlocked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.achievement-settlement__unlocked-item {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.achievement-settlement__next {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
