@@ -1,0 +1,1459 @@
+{
+  "script": "evidence/plan-1314/capture.mjs",
+  "issue": 1314,
+  "subtask": "t1",
+  "title": "Snake and Tetris per-difficulty best scores Before / After",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1314/capture.mjs",
+  "baselineCommit": "c304abcd9914dae5b18b99178b43da2b229076b7",
+  "baselineShort": "c304abcd",
+  "afterCommit": "34bc274505cd8a2423053661e43cc04b4f97c7aa",
+  "afterShort": "34bc2745",
+  "provenance": {
+    "before": {
+      "commit": "c304abcd9914dae5b18b99178b43da2b229076b7",
+      "sha256": "4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df",
+      "fileCount": 156
+    },
+    "after": {
+      "commit": "34bc274505cd8a2423053661e43cc04b4f97c7aa",
+      "sha256": "5cbcb87985274662b7a49697a881c1d7179d550b10176a353b12f5cc29032881",
+      "fileCount": 157
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src",
+      "scripts/lib/pages-deploy.mjs",
+      "scripts/generate-pwa.mjs",
+      "scripts/lib/pwa-build.mjs",
+      "scripts/pwa"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1314-after",
+    "productTreeSha256": "5cbcb87985274662b7a49697a881c1d7179d550b10176a353b12f5cc29032881",
+    "fileCount": 157
+  },
+  "scenario": {
+    "routes": [
+      {
+        "game": "snake",
+        "hash": "#/games/snake?debug=1&seed=135"
+      },
+      {
+        "game": "tetris",
+        "hash": "#/games/tetris?debug=1&seed=135"
+      }
+    ],
+    "state": "READY",
+    "difficulty": "hard",
+    "tierProbeOrder": [
+      "easy",
+      "normal",
+      "hard"
+    ],
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "fullPage": false
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640,
+        "fullPage": true
+      }
+    ],
+    "deviceScaleFactor": 1,
+    "screenshot": "desktop 1440x1000 viewport screenshot for Snake and full-page capture at a 1440x1000 viewport for Tetris; mobile full page at a 320x640 viewport",
+    "seededDifficulty": {
+      "playground:v1:snake.difficulty": "hard",
+      "playground:v1:tetris.difficulty": "hard"
+    },
+    "seededBestScores": {
+      "playground:v1:snake.highscore": "777"
+    },
+    "expectedBestScores": {
+      "before": {
+        "snake": "777",
+        "tetris": null
+      },
+      "after": {
+        "snake": "0",
+        "tetris": "0"
+      }
+    },
+    "expectedTierBest": {
+      "before": {
+        "snake": {
+          "easy": "777",
+          "normal": "777",
+          "hard": "777"
+        },
+        "tetris": {
+          "easy": null,
+          "normal": null,
+          "hard": null
+        }
+      },
+      "after": {
+        "snake": {
+          "easy": "0",
+          "normal": "777",
+          "hard": "0"
+        },
+        "tetris": {
+          "easy": "0",
+          "normal": "0",
+          "hard": "0"
+        }
+      }
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-snake-best-1440x1000.png",
+      "phase": "before",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 373361,
+      "sha256": "18328089018fbfb54bb93c9dbd8d2a094d4a96c9e3ac3bc9c03669117bd25433",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "legacy-single-best",
+        "both-selector-and-best-visible",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "gameId": "snake",
+        "hash": "#/games/snake?debug=1&seed=135",
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1246,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 940,
+            "y": 684.453125,
+            "width": 258,
+            "height": 44,
+            "right": 1198,
+            "bottom": 728.453125
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 940,
+                "y": 684.453125,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1020.65625,
+                "bottom": 728.453125
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 1028.65625,
+                "y": 684.453125,
+                "width": 80.671875,
+                "height": 44,
+                "right": 1109.328125,
+                "bottom": 728.453125
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 1117.328125,
+                "y": 683.453125,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1197.984375,
+                "bottom": 727.453125
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "777",
+          "expected": "777",
+          "visible": true,
+          "box": {
+            "x": 1266,
+            "y": 129.390625,
+            "width": 50,
+            "height": 31.75,
+            "right": 1316,
+            "bottom": 161.140625
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true,
+          "hudBestLabelCount": 1
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 街机 · CANVAS 2D 贪食蛇 Snake 得分 0 最高分 777 长度 3 READY 吃掉果实，别撞墙 方向键 / WASD 控制方向；空格开始。 开始游戏 CONTROLS 操作 ↑ ← ↓ → / W A S D 转向 空格 / Enter 开始 / 暂停 P / Esc 暂停 / 继续 R 重新开始 触屏 滑动或方向键 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 速度 1.00× 模式 经典 · 无尽 暂停 重开 每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true,
+        "tierBest": {
+          "easy": "777",
+          "normal": "777",
+          "hard": "777"
+        }
+      }
+    },
+    {
+      "file": "before-snake-best-320x640.png",
+      "phase": "before",
+      "game": "snake",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 1864
+      },
+      "bytes": 188901,
+      "sha256": "106f6fbf67d55612376a24dc2dd6a3d2a50d64f51d1459eb5fd8c94f726a8bcc",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "legacy-single-best",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "snake",
+        "hash": "#/games/snake?debug=1&seed=135",
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 1864,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 31,
+            "y": 1244.140625,
+            "width": 258,
+            "height": 44,
+            "right": 289,
+            "bottom": 1288.140625
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1244.140625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 111.65625,
+                "bottom": 1288.140625
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119.65625,
+                "y": 1244.140625,
+                "width": 80.671875,
+                "height": 44,
+                "right": 200.328125,
+                "bottom": 1288.140625
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 208.328125,
+                "y": 1244.140625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 288.984375,
+                "bottom": 1288.140625
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "777",
+          "expected": "777",
+          "visible": true,
+          "box": {
+            "x": 123.65625,
+            "y": 196.703125,
+            "width": 72.671875,
+            "height": 27.125,
+            "right": 196.328125,
+            "bottom": 223.828125
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true,
+          "hudBestLabelCount": 1
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 街机 · CANVAS 2D 贪食蛇 Snake 得分 0 最高分 777 长度 3 READY 吃掉果实，别撞墙 方向键 / WASD 控制方向；空格开始。 开始游戏 ↑ ← ● → ↓ CONTROLS 操作 ↑ ← ↓ → / W A S D 转向 空格 / Enter 开始 / 暂停 P / Esc 暂停 / 继续 R 重新开始 触屏 滑动或方向键 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 速度 1.00× 模式 经典 · 无尽 暂停 重开 每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true,
+        "tierBest": {
+          "easy": "777",
+          "normal": "777",
+          "hard": "777"
+        }
+      }
+    },
+    {
+      "file": "before-tetris-best-1440x1000.png",
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1445
+      },
+      "bytes": 406047,
+      "sha256": "203c04b9d343863ff4fca66ace5e642f9bacba825a55f922e4e68183a2a8d7d9",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-absent",
+        "best-hud-label-absent",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "tetris",
+        "hash": "#/games/tetris?debug=1&seed=135",
+        "title": "俄罗斯方块 · Playground Arcade",
+        "h1": "俄罗斯方块 Tetris",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "堆出你的最高分",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1445,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 810,
+            "y": 1135,
+            "width": 258,
+            "height": 44,
+            "right": 1068,
+            "bottom": 1179
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 810,
+                "y": 1135,
+                "width": 80.65625,
+                "height": 44,
+                "right": 890.65625,
+                "bottom": 1179
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 898.65625,
+                "y": 1135,
+                "width": 80.671875,
+                "height": 44,
+                "right": 979.328125,
+                "bottom": 1179
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 987.328125,
+                "y": 1135,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1067.984375,
+                "bottom": 1179
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": false,
+          "value": "",
+          "expected": null,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "label": "",
+          "labelMatches": false,
+          "inHud": false,
+          "hudBestLabelCount": 0
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 街机 · CANVAS 2D 俄罗斯方块 Tetris 得分 0 等级 1 消行 0 READY 堆出你的最高分 方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。 开始游戏 NEXT 下一块 CONTROLS 操作 ← → / A D 左右移动 ↑ / W 旋转 ↓ / S 加速下落 空格 硬降到底 P / Esc 暂停 / 继续 R 重新开始 STATUS 本局 速度 1.00× 状态 待开始 暂停 重开 DIFFICULTY 难度 简单 普通 困难 消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": false,
+        "tierBest": {
+          "easy": null,
+          "normal": null,
+          "hard": null
+        }
+      }
+    },
+    {
+      "file": "before-tetris-best-320x640.png",
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 2136
+      },
+      "bytes": 209322,
+      "sha256": "e9114aa9eef8018225bff8b8bfae52187d787157894017a4eee0c0ed3c43a5b5",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-absent",
+        "best-hud-label-absent",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "tetris",
+        "hash": "#/games/tetris?debug=1&seed=135",
+        "title": "俄罗斯方块 · Playground Arcade",
+        "h1": "俄罗斯方块 Tetris",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "堆出你的最高分",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 2136,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 31,
+            "y": 1763.875,
+            "width": 258,
+            "height": 44,
+            "right": 289,
+            "bottom": 1807.875
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1763.875,
+                "width": 80.65625,
+                "height": 44,
+                "right": 111.65625,
+                "bottom": 1807.875
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119.65625,
+                "y": 1763.875,
+                "width": 80.671875,
+                "height": 44,
+                "right": 200.328125,
+                "bottom": 1807.875
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 208.328125,
+                "y": 1763.875,
+                "width": 80.65625,
+                "height": 44,
+                "right": 288.984375,
+                "bottom": 1807.875
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": false,
+          "value": "",
+          "expected": null,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "label": "",
+          "labelMatches": false,
+          "inHud": false,
+          "hudBestLabelCount": 0
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 街机 · CANVAS 2D 俄罗斯方块 Tetris 得分 0 等级 1 消行 0 READY 堆出你的最高分 方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。 开始游戏 ← ↻ → ↓ ⤓ ⏸ NEXT 下一块 CONTROLS 操作 ← → / A D 左右移动 ↑ / W 旋转 ↓ / S 加速下落 空格 硬降到底 P / Esc 暂停 / 继续 R 重新开始 STATUS 本局 速度 1.00× 状态 待开始 暂停 重开 DIFFICULTY 难度 简单 普通 困难 消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": false,
+        "tierBest": {
+          "easy": null,
+          "normal": null,
+          "hard": null
+        }
+      }
+    },
+    {
+      "file": "after-snake-best-1440x1000.png",
+      "phase": "after",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 373410,
+      "sha256": "7cdf31e3f3ed9d761e1c3bef098d5f3bebabe4ace7fd3f81995d140c8e44e6a3",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "legacy-normal-fallback",
+        "both-selector-and-best-visible",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "gameId": "snake",
+        "hash": "#/games/snake?debug=1&seed=135",
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1246,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 940,
+            "y": 684.453125,
+            "width": 258,
+            "height": 44,
+            "right": 1198,
+            "bottom": 728.453125
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 940,
+                "y": 684.453125,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1020.65625,
+                "bottom": 728.453125
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 1028.65625,
+                "y": 684.453125,
+                "width": 80.671875,
+                "height": 44,
+                "right": 1109.328125,
+                "bottom": 728.453125
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 1117.328125,
+                "y": 683.453125,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1197.984375,
+                "bottom": 727.453125
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "0",
+          "expected": "0",
+          "visible": true,
+          "box": {
+            "x": 1266,
+            "y": 129.390625,
+            "width": 50,
+            "height": 31.75,
+            "right": 1316,
+            "bottom": 161.140625
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true,
+          "hudBestLabelCount": 1
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 街机 · CANVAS 2D 贪食蛇 Snake 得分 0 最高分 0 长度 3 READY 吃掉果实，别撞墙 方向键 / WASD 控制方向；空格开始。 开始游戏 CONTROLS 操作 ↑ ← ↓ → / W A S D 转向 空格 / Enter 开始 / 暂停 P / Esc 暂停 / 继续 R 重新开始 触屏 滑动或方向键 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 速度 1.00× 模式 经典 · 无尽 暂停 重开 每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true,
+        "tierBest": {
+          "easy": "0",
+          "normal": "777",
+          "hard": "0"
+        }
+      }
+    },
+    {
+      "file": "after-snake-best-320x640.png",
+      "phase": "after",
+      "game": "snake",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 1864
+      },
+      "bytes": 188647,
+      "sha256": "0eabc7c8a1d60ae363f049ad230783e463414d877f9893865833b306ab89488a",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "legacy-normal-fallback",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "snake",
+        "hash": "#/games/snake?debug=1&seed=135",
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 1864,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 31,
+            "y": 1244.140625,
+            "width": 258,
+            "height": 44,
+            "right": 289,
+            "bottom": 1288.140625
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1244.140625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 111.65625,
+                "bottom": 1288.140625
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119.65625,
+                "y": 1244.140625,
+                "width": 80.671875,
+                "height": 44,
+                "right": 200.328125,
+                "bottom": 1288.140625
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 208.328125,
+                "y": 1244.140625,
+                "width": 80.65625,
+                "height": 44,
+                "right": 288.984375,
+                "bottom": 1288.140625
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "0",
+          "expected": "0",
+          "visible": true,
+          "box": {
+            "x": 123.65625,
+            "y": 196.703125,
+            "width": 72.671875,
+            "height": 27.125,
+            "right": 196.328125,
+            "bottom": 223.828125
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true,
+          "hudBestLabelCount": 1
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 街机 · CANVAS 2D 贪食蛇 Snake 得分 0 最高分 0 长度 3 READY 吃掉果实，别撞墙 方向键 / WASD 控制方向；空格开始。 开始游戏 ↑ ← ● → ↓ CONTROLS 操作 ↑ ← ↓ → / W A S D 转向 空格 / Enter 开始 / 暂停 P / Esc 暂停 / 继续 R 重新开始 触屏 滑动或方向键 DIFFICULTY 难度 简单 普通 困难 STATUS 本局 速度 1.00× 模式 经典 · 无尽 暂停 重开 每吃到一个果实都会稍微加速。撞墙或撞到自己，本局结束。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true,
+        "tierBest": {
+          "easy": "0",
+          "normal": "777",
+          "hard": "0"
+        }
+      }
+    },
+    {
+      "file": "after-tetris-best-1440x1000.png",
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1445
+      },
+      "bytes": 406406,
+      "sha256": "b107edfc3048a95fb3cd20fd1c4f3c811c0de8df4c89153ddab46a00888a2c49",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "tetris-three-tiers-zero",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "tetris",
+        "hash": "#/games/tetris?debug=1&seed=135",
+        "title": "俄罗斯方块 · Playground Arcade",
+        "h1": "俄罗斯方块 Tetris",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "堆出你的最高分",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1445,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 810,
+            "y": 1135,
+            "width": 258,
+            "height": 44,
+            "right": 1068,
+            "bottom": 1179
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 810,
+                "y": 1135,
+                "width": 80.65625,
+                "height": 44,
+                "right": 890.65625,
+                "bottom": 1179
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 898.65625,
+                "y": 1135,
+                "width": 80.671875,
+                "height": 44,
+                "right": 979.328125,
+                "bottom": 1179
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 987.328125,
+                "y": 1135,
+                "width": 80.65625,
+                "height": 44,
+                "right": 1067.984375,
+                "bottom": 1179
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "0",
+          "expected": "0",
+          "visible": true,
+          "box": {
+            "x": 1180,
+            "y": 129.390625,
+            "width": 50,
+            "height": 31.75,
+            "right": 1230,
+            "bottom": 161.140625
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true,
+          "hudBestLabelCount": 1
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE 大厅 框架说明 ← 返回大厅 2D · 街机 · CANVAS 2D 俄罗斯方块 Tetris 得分 0 最高分 0 等级 1 消行 0 READY 堆出你的最高分 方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。 开始游戏 NEXT 下一块 CONTROLS 操作 ← → / A D 左右移动 ↑ / W 旋转 ↓ / S 加速下落 空格 硬降到底 P / Esc 暂停 / 继续 R 重新开始 STATUS 本局 速度 1.00× 状态 待开始 暂停 重开 DIFFICULTY 难度 简单 普通 困难 消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true,
+        "tierBest": {
+          "easy": "0",
+          "normal": "0",
+          "hard": "0"
+        }
+      }
+    },
+    {
+      "file": "after-tetris-best-320x640.png",
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "320x640",
+      "fullPage": true,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 2134
+      },
+      "bytes": 212445,
+      "sha256": "6651ee2a5648f4d02d7d6ea7ecf1bf6b30794fbce32f736f974fcbed0b72290e",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-route",
+        "game-title",
+        "game-title-h1",
+        "game-root-mounted",
+        "ready-state",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "tracked-storage-preserved",
+        "difficulty-selector-present",
+        "difficulty-selector-three-tiers",
+        "difficulty-hard-selected",
+        "difficulty-touch-targets-44",
+        "difficulty-selector-in-frame",
+        "tier-best-values",
+        "best-hud-present",
+        "best-hud-label",
+        "best-hud-value",
+        "best-hud-in-frame",
+        "selector-and-best-in-frame",
+        "selector-best-non-overlapping",
+        "best-hud-tier-key",
+        "tetris-three-tiers-zero",
+        "both-selector-and-best-visible",
+        "png-full-page"
+      ],
+      "state": {
+        "gameId": "tetris",
+        "hash": "#/games/tetris?debug=1&seed=135",
+        "title": "俄罗斯方块 · Playground Arcade",
+        "h1": "俄罗斯方块 Tetris",
+        "rootCount": 1,
+        "canvasCount": 1,
+        "status": "ready",
+        "statusText": "待开始",
+        "overlayTitle": "堆出你的最高分",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 2134,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "difficulty": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 31,
+            "y": 1762.34375,
+            "width": 258,
+            "height": 44,
+            "right": 289,
+            "bottom": 1806.34375
+          },
+          "inFrame": true,
+          "pressedDifficulty": "hard",
+          "pressedCount": 1,
+          "expectedLabels": {
+            "easy": "简单",
+            "normal": "普通",
+            "hard": "困难"
+          },
+          "buttons": [
+            {
+              "difficulty": "easy",
+              "text": "简单",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 31,
+                "y": 1762.34375,
+                "width": 80.65625,
+                "height": 44,
+                "right": 111.65625,
+                "bottom": 1806.34375
+              }
+            },
+            {
+              "difficulty": "normal",
+              "text": "普通",
+              "pressed": false,
+              "height": 44,
+              "box": {
+                "x": 119.65625,
+                "y": 1762.34375,
+                "width": 80.671875,
+                "height": 44,
+                "right": 200.328125,
+                "bottom": 1806.34375
+              }
+            },
+            {
+              "difficulty": "hard",
+              "text": "困难",
+              "pressed": true,
+              "height": 44,
+              "box": {
+                "x": 208.328125,
+                "y": 1762.34375,
+                "width": 80.65625,
+                "height": 44,
+                "right": 288.984375,
+                "bottom": 1806.34375
+              }
+            }
+          ]
+        },
+        "best": {
+          "found": true,
+          "value": "0",
+          "expected": "0",
+          "visible": true,
+          "box": {
+            "x": 96.5,
+            "y": 196.703125,
+            "width": 51.5,
+            "height": 25.59375,
+            "right": 148,
+            "bottom": 222.296875
+          },
+          "inFrame": true,
+          "label": "最高分",
+          "labelMatches": true,
+          "inHud": true,
+          "hudBestLabelCount": 1
+        },
+        "bestStorage": {
+          "playground:v1:snake.highscore": "777"
+        },
+        "allStorage": {
+          "playground:v1:snake.difficulty": "hard",
+          "playground:v1:snake.highscore": "777",
+          "playground:v1:tetris.difficulty": "hard"
+        },
+        "untrackedStorageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "bodyText": "跳到主要内容 PLAYGROUND ARCADE ← 返回大厅 2D · 街机 · CANVAS 2D 俄罗斯方块 Tetris 得分 0 最高分 0 等级 1 消行 0 READY 堆出你的最高分 方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。 开始游戏 ← ↻ → ↓ ⤓ ⏸ NEXT 下一块 CONTROLS 操作 ← → / A D 左右移动 ↑ / W 旋转 ↓ / S 加速下落 空格 硬降到底 P / Esc 暂停 / 继续 R 重新开始 STATUS 本局 速度 1.00× 状态 待开始 暂停 重开 DIFFICULTY 难度 简单 普通 困难 消行得分并提升等级，堆到顶端就结束。移动端可以用棋盘下方的按钮操作。 Playground Arcade 共享游戏框架 · 六款游戏已上线 GitHub 框架说明 Vite 8 · TypeScript 7 · Canvas 2D",
+        "bothSelectorAndBestVisible": true,
+        "tierBest": {
+          "easy": "0",
+          "normal": "0",
+          "hard": "0"
+        }
+      }
+    }
+  ]
+}

@@ -492,6 +492,30 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 结构守卫是 `tests/unit/evidence-plan-1315.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接、两份 provenance 清单、报告字段、阶段源码标记与本节目录索引，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
 
+## 贪食蛇与俄罗斯方块分档最高分 Before/After 来源（Issue #1314 / 收尾子任务）
+
+本节只索引 [`evidence/plan-1314/`](../../evidence/plan-1314/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为 Issue #1314 指定的起点 main `c304abcd9914dae5b18b99178b43da2b229076b7`（`c304abcd`，尚无 `src/share/best-scores.ts` 与分档最高分：贪食蛇只有旧单键 `snake.highscore`，俄罗斯方块还没有最高分 HUD）；After 为包含贪食蛇与俄罗斯方块分档最高分实现、单测与三套浏览器断言的固定产品提交 `34bc274505cd8a2423053661e43cc04b4f97c7aa`（`34bc2745`；本收尾只改证据 / 文档 / 测试，保持同一产品树）。两版分别从 `git archive c304abcd` / `git archive 34bc2745` 展开的固定产品树构建，不构建当前 checkout；8 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless，视口 1440×1000 与 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。
+- 场景：贪食蛇与俄罗斯方块各在 READY 初始状态打开 `#/games/snake?debug=1&seed=135` 与 `#/games/tetris?debug=1&seed=135`，预置难度偏好 `hard` 与旧单键 `playground:v1:snake.highscore = 777`，不预置任何分档最高分新键。脚本在两阶段都实际点击难度选择器经过简单 / 普通 / 困难并回到困难：Before 贪食蛇三档都显示旧单键 `777`，Before 俄罗斯方块三档都没有 `[data-testid="best"]`（基线本来就没有最高分 HUD）；After 贪食蛇简单 / 困难为 0、普通档回退旧值 `777`，After 俄罗斯方块三档都为 0。截图都停在同一个困难档 READY 初始状态，难度选择器都选中「困难」，两款 After 的「最高分」HUD 与难度选择器都完整可见。
+- 320px 几何：无横向滚动（`scrollWidth === clientWidth === 320`），两阶段 44px 难度按钮与「困难」选中状态一致；After 贪食蛇整页 PNG 为 320×1864（最高分 y≈196.70、难度选择器 y≈1244.14），After 俄罗斯方块整页 PNG 为 320×2134（最高分 y≈196.70、难度选择器 y≈1762.34）；Before 贪食蛇为 320×1864，Before 俄罗斯方块为 320×2136。桌面 1440×1000 下贪食蛇为视口截图（难度选择器 y≈684.45 在首屏内），俄罗斯方块难度选择器位于 y≈1135、低于 1000px，因此该图用同一 1440×1000 视口整页截图 1440×1445，让最高分 HUD 与难度选择器出现在同一张真实图里。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1314/before-product-tree.json) 的 digest 为 `4857972acc947b4f20af15b48150fca7ee0a33ea460b812cef31b167ee71b9df`（156 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1314/after-product-tree.json) 的 digest 为 `5cbcb87985274662b7a49697a881c1d7179d550b10176a353b12f5cc29032881`（157 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分证据对应的产品提交与实际构建树；构建前还会校验阶段源码标记（Before 贪食蛇只有旧 `snake.highscore` 单键、俄罗斯方块没有最高分 HUD；After 两款都按难度档渲染 `[data-testid="best"]` 并保留难度选择器），漂移则在 `vite build` 前失败。
+- 冻结口径：该 lane **仍可从两棵固定归档重采，不是冻结**；复采只写 `evidence/plan-1314/`，不修改既有截图清单或历史 PNG。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1314-before .plan/plan-1314-after`、`git archive c304abcd | tar -x -C .plan/plan-1314-before`、`git archive 34bc2745 | tar -x -C .plan/plan-1314-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1314/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1314/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1314/`）：
+  - `before-snake-best-1440x1000.png` — `18328089018fbfb54bb93c9dbd8d2a094d4a96c9e3ac3bc9c03669117bd25433`
+  - `before-snake-best-320x640.png` — `106f6fbf67d55612376a24dc2dd6a3d2a50d64f51d1459eb5fd8c94f726a8bcc`
+  - `before-tetris-best-1440x1000.png` — `203c04b9d343863ff4fca66ace5e642f9bacba825a55f922e4e68183a2a8d7d9`
+  - `before-tetris-best-320x640.png` — `e9114aa9eef8018225bff8b8bfae52187d787157894017a4eee0c0ed3c43a5b5`
+  - `after-snake-best-1440x1000.png` — `7cdf31e3f3ed9d761e1c3bef098d5f3bebabe4ace7fd3f81995d140c8e44e6a3`
+  - `after-snake-best-320x640.png` — `0eabc7c8a1d60ae363f049ad230783e463414d877f9893865833b306ab89488a`
+  - `after-tetris-best-1440x1000.png` — `b107edfc3048a95fb3cd20fd1c4f3c811c0de8df4c89153ddab46a00888a2c49`
+  - `after-tetris-best-320x640.png` — `6651ee2a5648f4d02d7d6ea7ecf1bf6b30794fbce32f736f974fcbed0b72290e`
+
+结构守卫是 `tests/unit/evidence-plan-1314.test.ts`：它校验 8 张 PNG 的清单、尺寸、sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
+
 ## 新大厅与收口合并 Before/After 来源（Issue #1143）
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
