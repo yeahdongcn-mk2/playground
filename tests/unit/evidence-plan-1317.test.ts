@@ -2067,6 +2067,7 @@ describe('evidence/plan-1317 README and docs source index', () => {
       '1440×1000',
       '320×640',
       '320×1544',
+      '320×1864',
       '320×1826',
       '1440×1445',
       '44px',
@@ -2080,6 +2081,22 @@ describe('evidence/plan-1317 README and docs source index', () => {
     ]) {
       expect(indexSection, `docs 索引缺少「${marker}」`).toContain(marker);
     }
+    expect(
+      indexSection,
+      'docs 索引应分别写明贪食蛇手机图为 320×1864',
+    ).toContain('贪食蛇为 320×1864');
+    expect(
+      indexSection,
+      'docs 索引应分别写明打砖块手机图为 320×1826',
+    ).toContain('打砖块为 320×1826');
+    expect(
+      indexSection,
+      'docs 索引不得再把贪食蛇手机图误写为 320×1826（旧表述）',
+    ).not.toContain('贪食蛇 / 打砖块为 320×1826');
+    expect(
+      indexSection,
+      'docs 索引不得把贪食蛇手机图高度写成 320×1826',
+    ).not.toContain('贪食蛇为 320×1826');
     for (const shot of SHOTS) {
       expect(indexSection, `docs 索引缺少 ${shot.file}`).toContain(shot.file);
       expect(indexSection, `docs 索引缺少 ${shot.file} sha256`).toContain(
