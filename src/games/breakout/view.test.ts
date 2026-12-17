@@ -2615,6 +2615,42 @@ describe('breakout per-difficulty best score', () => {
     expect(tierButton(root, 'hard').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('keeps the new-record claim when a round-trip tier switch reaches the same score as a pending write', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new TrackingStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(bestKey('normal'), '5');
+    store.writes.length = 0;
+    const root = await mount(LIVE_LIVES_ONE_HASH, store);
+
+    advanceUntilScoreAtLeast(10);
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(store.getItem(bestKey('normal'))).toBe('5');
+
+    // Round-trip normal -> hard -> normal while the first round's 10 write is
+    // still queued. The new normal round starts from the stored record 5 and
+    // reaches the same 10 before the old write lands.
+    tierButton(root, 'hard').click();
+    tierButton(root, 'normal').click();
+    expect(bestText(root)).toBe('5');
+    advanceUntilScoreAtLeast(10);
+    expect(requireEngine().state.score).toBe(10);
+
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(bestKey('normal'))).toBe('10');
+    expect(bestText(root)).toBe('10');
+
+    advanceUntil('gameover');
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay-body"]')
+        ?.textContent,
+    ).toBe('这局刷新了你的最高分。');
+  });
+
   it('follows a restarted run when the previous round write settles after restart', async () => {
     const locks = new ManualLockManager();
     vi.stubGlobal('navigator', { locks });
