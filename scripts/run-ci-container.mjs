@@ -27,6 +27,7 @@
  *   -> npm run verify:doc-counts -- --report test-results/vitest-report.json
  *   -> npm run verify:screenshots:doc-dims
  *   -> npm run verify:screenshots:sha256
+ *   -> npm run verify:screenshots:webkit
  *   -> npm run build
  *   -> npm run check:pages-build
  *   -> npm run check:pwa
@@ -59,9 +60,10 @@
  * `test-results/`, and the `verify:doc-counts` step reuses that report with
  * `--report` instead of running the unit tests again there (the later `score`
  * step keeps its own measurement, matching the remote job). The screenshot
- * dimensions / sha256 gates and `score` read committed evidence and the fresh
- * `dist/` the build writes. Unlike the remote job, the local entry verifies the
- * committed doc counts instead of first running `docs:counts:write`: after
+ * dimensions / sha256 / WebKit artifact gates and `score` read committed
+ * evidence and the fresh `dist/` the build writes. Unlike the remote job, the
+ * local entry verifies the committed doc counts instead of first running
+ * `docs:counts:write`: after
  * changing the unit-test count, sync the working tree with
  * `npm run docs:counts:write` and do not commit the generated counts (the
  * remote CI regenerates them).
@@ -121,6 +123,7 @@ export const CI_STEPS = Object.freeze({
   'verify:doc-counts': 'verify:doc-counts',
   'verify:screenshots:doc-dims': 'verify:screenshots:doc-dims',
   'verify:screenshots:sha256': 'verify:screenshots:sha256',
+  'verify:screenshots:webkit': 'verify:screenshots:webkit',
   build: 'build',
   'check:pages-build': 'check:pages-build',
   'check:pwa': 'check:pwa',
@@ -146,6 +149,7 @@ export const CI_DEFAULT_STEP_NAMES = Object.freeze([
   'verify:doc-counts',
   'verify:screenshots:doc-dims',
   'verify:screenshots:sha256',
+  'verify:screenshots:webkit',
   'build',
   'check:pages-build',
   'check:pwa',

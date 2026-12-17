@@ -62,6 +62,7 @@ const UNIT_TEST_COMMAND = `npm run test:unit -- --reporter=default --reporter=js
 const DOC_COUNTS_COMMAND = `npm run verify:doc-counts -- --report ${VITEST_REPORT}`;
 const DOC_DIMS_COMMAND = 'npm run verify:screenshots:doc-dims';
 const SHA256_COMMAND = 'npm run verify:screenshots:sha256';
+const WEBKIT_COMMAND = 'npm run verify:screenshots:webkit';
 const SCORE_COMMAND = 'npm run score';
 const E2E_STEP_COMMAND = 'npm run test:e2e';
 const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
@@ -103,6 +104,7 @@ const DEFAULT_NPM_COMMANDS = [
   DOC_COUNTS_COMMAND,
   DOC_DIMS_COMMAND,
   SHA256_COMMAND,
+  WEBKIT_COMMAND,
   'npm run build',
   'npm run check:pages-build',
   'npm run check:pwa',
@@ -479,6 +481,7 @@ describe('resolveCiSteps', () => {
       'verify:doc-counts',
       'verify:screenshots:doc-dims',
       'verify:screenshots:sha256',
+      'verify:screenshots:webkit',
       'build',
       'check:pages-build',
       'check:pwa',
@@ -487,6 +490,31 @@ describe('resolveCiSteps', () => {
       'check:score-baseline',
       'score',
     ]);
+  });
+
+  it('accepts verify:screenshots:webkit between sha256 and build', () => {
+    expect(CI_STEP_NAMES).toContain('verify:screenshots:webkit');
+    expect(CI_STEPS['verify:screenshots:webkit']).toBe('verify:screenshots:webkit');
+
+    const steps = resolveCiSteps({ steps: ['verify:screenshots:webkit'] });
+    expect(steps).toEqual(['verify:screenshots:webkit']);
+
+    const script = commandScript(
+      buildCiDockerArgs({
+        repoRoot: REPO_ROOT,
+        steps,
+        uid: UID,
+        gid: GID,
+      }),
+    );
+    expect(script).toContain(WEBKIT_COMMAND);
+
+    const defaults = resolveCiSteps();
+    const sha256At = defaults.indexOf('verify:screenshots:sha256');
+    const webkitAt = defaults.indexOf('verify:screenshots:webkit');
+    const buildAt = defaults.indexOf('build');
+    expect(webkitAt).toBeGreaterThan(sha256At);
+    expect(webkitAt).toBeLessThan(buildAt);
   });
 
   it('appends the e2e run and its flake gate only when asked', () => {
@@ -562,7 +590,7 @@ describe('resolveCiSteps', () => {
 
   it('rejects an unknown step name with the valid list', () => {
     expect(() => resolveCiSteps({ steps: ['deploy'] })).toThrow(
-      /Unknown CI step "deploy".*install, install:pre-commit, pre-commit, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
+      /Unknown CI step "deploy".*install, install:pre-commit, pre-commit, typecheck, lint, test:unit, verify:doc-counts, verify:screenshots:doc-dims, verify:screenshots:sha256, verify:screenshots:webkit, build, check:pages-build, check:pwa, check:budget, check:budget-docs, check:score-baseline, score, test:e2e, check:e2e-flakes/,
     );
   });
 });
@@ -958,6 +986,7 @@ describe('buildCiDockerArgs', () => {
     const header = source.slice(0, source.indexOf('*/'));
 
     expect(header).toContain('pre-commit run --all-files --show-diff-on-failure');
+    expect(header).toContain('npm run verify:screenshots:webkit');
     expect(header).not.toContain('leaves pre-commit out');
     expect(header).toContain(
       'The only remote-only gate left is the WebKit narrow smoke test',
@@ -1082,13 +1111,15 @@ describe('buildCiDockerArgs', () => {
     expect(script).toContain(DOC_COUNTS_COMMAND);
     expect(script.split(UNIT_TEST_COMMAND)).toHaveLength(2);
 
-    // The screenshot gates and score sit exactly where the remote job puts
-    // them: the screenshot gates before build, score after the byte baseline.
+    // The screenshot gates and score sit exactly where the documented local
+    // sequence puts them: the screenshot gates before build, score after the
+    // byte baseline.
     const order = [
       UNIT_TEST_COMMAND,
       DOC_COUNTS_COMMAND,
       DOC_DIMS_COMMAND,
       SHA256_COMMAND,
+      WEBKIT_COMMAND,
       'npm run build',
       'npm run check:score-baseline',
       SCORE_COMMAND,
@@ -1344,6 +1375,7 @@ describe('runCiContainer', () => {
       ['verify:doc-counts', 4, DOC_COUNTS_COMMAND],
       ['verify:screenshots:doc-dims', 5, DOC_DIMS_COMMAND],
       ['verify:screenshots:sha256', 6, SHA256_COMMAND],
+      ['verify:screenshots:webkit', 12, WEBKIT_COMMAND],
       ['check:score-baseline', 7, 'npm run check:score-baseline'],
       ['score', 8, SCORE_COMMAND],
       ['check:e2e-flakes', 9, E2E_FLAKES_COMMAND],
@@ -1417,8 +1449,8 @@ describe('runCiContainer', () => {
     expect(command).toContain(PINNED_IMAGE);
     expect(command).toContain('npm run check:pages-build');
     // The dry run lists every local gate: pre-commit and its installer, the
-    // report reuse, the two screenshot verifications and score, with e2e left
-    // for --e2e.
+    // report reuse, the three screenshot verifications and score, with e2e
+    // left for --e2e.
     expect(command).toContain(PRE_COMMIT_INSTALL_COMMAND);
     expect(command).toContain(PRE_COMMIT_RUN_COMMAND);
     expect(command.indexOf(PRE_COMMIT_INSTALL_COMMAND)).toBeLessThan(
@@ -1431,6 +1463,7 @@ describe('runCiContainer', () => {
     expect(command).toContain(DOC_COUNTS_COMMAND);
     expect(command).toContain(DOC_DIMS_COMMAND);
     expect(command).toContain(SHA256_COMMAND);
+    expect(command).toContain(WEBKIT_COMMAND);
     expect(command).toContain(SCORE_COMMAND);
     expect(command).not.toContain(E2E_FLAKES_COMMAND);
   });
