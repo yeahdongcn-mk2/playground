@@ -548,6 +548,11 @@ export async function mount2048(
     }
     const storedBest = readBestScore(services.storage, '2048', difficulty);
     const stateScore = engine.state.score;
+    // Defensive isolation for a stale round's settle. The score-mismatch path
+    // below would reach the same final HUD and new-record state, but this
+    // guard also keeps the stale settle from touching this round's recorded
+    // score or clearing its optimistic new-record flag while this round's own
+    // write is still pending.
     if (token !== runToken) {
       if (storedBest > best) {
         best = storedBest;
