@@ -224,7 +224,7 @@ describe('check-plan-scope success', () => {
     expect(result.status).toBe(0);
   });
 
-  it('lets a finishing task that depends on the owner cover the paths', () => {
+  it('lets a finishing task cover a scopeCoverage=self-or-downstream artifact', () => {
     const dir = makeTempDir();
     writePlan(
       dir,
@@ -416,11 +416,52 @@ describe('check-plan-scope artifact coverage failures', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('e2e-test-counts');
+    expect(result.stderr).toContain('scopeCoverage=self，');
+    expect(result.stderr).toContain('不能代缴');
     expect(result.stderr).toContain('docs/snake-design.md');
     expect(result.stderr).toContain('tests/unit/e2e-doc-counts.test.ts');
     expect(result.stderr).toContain('tests/unit/browser-coverage-docs.test.ts');
     expect(result.stderr).toContain('npx playwright test --list');
     expect(result.stderr).toContain('npm run test:unit');
+  });
+
+  it('rejects a self-covered e2e task even when a downstream task covers every path', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', scope: ['tests/e2e/foo.spec.ts'] }),
+        task({
+          id: 't2',
+          depends_on: ['t1'],
+          scope: [
+            'README.md',
+            'docs/framework.md',
+            'docs/snake-design.md',
+            'tests/unit/e2e-doc-counts.test.ts',
+            'tests/unit/browser-coverage-docs.test.ts',
+          ],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('FAIL:');
+    expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('e2e-test-counts');
+    expect(result.stderr).toContain('scopeCoverage=self，');
+    expect(result.stderr).toContain('不能代缴');
+    for (const path of [
+      'README.md',
+      'docs/framework.md',
+      'docs/snake-design.md',
+      'tests/unit/e2e-doc-counts.test.ts',
+      'tests/unit/browser-coverage-docs.test.ts',
+    ]) {
+      expect(result.stderr, `缺少路径 ${path}`).toContain(`  - ${path}`);
+    }
   });
 
   it('rejects a partially covered src change and reports only the remaining paths', () => {
@@ -473,6 +514,8 @@ describe('check-plan-scope artifact coverage failures', () => {
     const result = runCli(dir);
 
     expect(result.status).toBe(1);
+    expect(result.stderr).toContain('scopeCoverage=self-or-downstream');
+    expect(result.stderr).toContain('传递闭包');
     expect(result.stderr).toContain('docs/framework.md');
     expect(result.stderr).toContain('docs/score-baseline.json');
     expect(result.stderr).not.toContain('  - README.md');
@@ -537,6 +580,9 @@ describe('check-plan-scope I/O and usage errors', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('Usage:');
     expect(result.stdout).toContain(DEFAULT_PLAN_PATH);
+    expect(result.stdout).toContain('scopeCoverage=self 要求');
+    expect(result.stdout).toContain('scopeCoverage=self-or-downstream');
+    expect(result.stdout).toContain('不能代缴');
     expect(result.stdout).toContain('Exit codes');
   });
 

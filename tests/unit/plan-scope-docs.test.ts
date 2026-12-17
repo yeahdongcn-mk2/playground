@@ -8,6 +8,7 @@ import {
   MIN_TASKS,
   USAGE,
 } from '../../scripts/check-plan-scope.mjs';
+import { GENERATED_ARTIFACTS } from '../../scripts/lib/generated-artifacts.mjs';
 
 /**
  * Documentation contract for `npm run plan:check-scope` (#856 t2).
@@ -24,6 +25,7 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
+const AGENTS = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8');
 
 const COMMAND = 'npm run plan:check-scope';
 const CLI_PATH = 'scripts/check-plan-scope.mjs';
@@ -32,6 +34,46 @@ const TASK_COUNT_RANGE = `${MIN_TASKS}..${MAX_TASKS}`;
 const NEVER_EXEMPTION = 'CI 生成、PR 不提交';
 const EXIT_CODE_DOC = '退出码 0 通过、1 规则不满足、2 文件缺失';
 const FRAMEWORK_ENV_HEADING = '## 13. 环境与命令';
+const AGENTS_SCOPE_HEADING = '## 4. 生成产物与拆解范围（强制）';
+const SELF_SCOPE_MODE = "scopeCoverage='self'";
+const DOWNSTREAM_SCOPE_MODE = "scopeCoverage='self-or-downstream'";
+
+function artifactById(id: string) {
+  const artifact = GENERATED_ARTIFACTS.find((candidate) => candidate.id === id);
+  if (artifact === undefined) {
+    throw new Error(`生成产物清单缺少 ${id}`);
+  }
+  return artifact;
+}
+
+const E2E_COUNTS = artifactById('e2e-test-counts');
+
+/**
+ * Every fragment the three documents must state about `scopeCoverage`:
+ * - `self` is covered by the hitting task's own scope for all paths and cannot
+ *   be delegated to a downstream sync task;
+ * - `self-or-downstream` accepts the hitting task or its `depends_on` closure;
+ * - tasks touching the e2e triggers list every e2e count path in their own
+ *   scope.
+ */
+const SCOPE_COVERAGE_CONTRACT = [
+  SELF_SCOPE_MODE,
+  DOWNSTREAM_SCOPE_MODE,
+  E2E_COUNTS.id,
+  '命中任务自身 scope 覆盖全部 paths',
+  '不能交给下游收尾任务',
+  'depends_on 传递闭包',
+  '在自身 scope 显式列出全部 e2e 计数路径',
+  ...E2E_COUNTS.paths,
+  ...E2E_COUNTS.triggers,
+];
+
+function expectScopeCoverageContract(label: string, text: string): void {
+  const plain = text.replaceAll('`', '');
+  for (const fragment of SCOPE_COVERAGE_CONTRACT) {
+    expect(plain, `${label} 缺少覆盖规则 ${fragment}`).toContain(fragment);
+  }
+}
 
 /** One `##` section, up to the next `##` heading. */
 function section(text: string, heading: string): string {
@@ -114,6 +156,15 @@ describe('README 命令表的 plan:check-scope 行', () => {
     expect(row).toContain('校验');
     expect(row).toContain('--help');
   });
+
+  it('写明 self 与 self-or-downstream 的区别及 e2e 任务的自身 scope 要求', () => {
+    const [row] = readmeCommandRows(COMMAND);
+    if (row === undefined) {
+      throw new Error(`README.md 的命令表缺少 ${COMMAND}`);
+    }
+
+    expectScopeCoverageContract('README.md 命令表的 plan:check-scope 行', row);
+  });
 });
 
 describe('docs/framework.md 第 13 节的 plan:check-scope 登记', () => {
@@ -143,6 +194,45 @@ describe('docs/framework.md 第 13 节的 plan:check-scope 登记', () => {
     expect(note).toContain('同步');
     expect(note).toContain('校验');
     expect(note).toContain('--help');
+  });
+
+  it('写明 self 与 self-or-downstream 的区别及 e2e 任务的自身 scope 要求', () => {
+    expectScopeCoverageContract('docs/framework.md 第 13 节说明', frameworkCommandNote());
+  });
+});
+
+describe('三份文档对 scopeCoverage 覆盖方式的一致契约', () => {
+  it('清单把 e2e-test-counts 标为 self，其余 with-change 产物为 self-or-downstream', () => {
+    expect(E2E_COUNTS.scopeCoverage).toBe('self');
+    expect(E2E_COUNTS.triggers).toEqual(['tests/e2e/', 'playwright.config.ts']);
+    const selfWithChange = GENERATED_ARTIFACTS.filter(
+      (artifact) => artifact.commit === 'with-change' && artifact.scopeCoverage === 'self',
+    ).map((artifact) => artifact.id);
+    expect(selfWithChange).toEqual(['e2e-test-counts']);
+    for (const artifact of GENERATED_ARTIFACTS) {
+      if (artifact.commit !== 'with-change' || artifact.id === 'e2e-test-counts') continue;
+      expect(
+        artifact.scopeCoverage,
+        `${artifact.id} 应为 self-or-downstream`,
+      ).toBe('self-or-downstream');
+    }
+  });
+
+  it('AGENTS.md 生成产物规则写明两种覆盖方式与 e2e 全部计数路径', () => {
+    expectScopeCoverageContract(
+      'AGENTS.md 生成产物规则',
+      section(AGENTS, AGENTS_SCOPE_HEADING),
+    );
+  });
+
+  it('README.md、docs/framework.md 与 AGENTS.md 都写明 self 与 self-or-downstream 的区别', () => {
+    for (const [label, text] of [
+      ['README.md', readmeCommandRows(COMMAND).join('\n')],
+      ['docs/framework.md 第 13 节', frameworkCommandNote()],
+      ['AGENTS.md 生成产物规则', section(AGENTS, AGENTS_SCOPE_HEADING)],
+    ] as const) {
+      expectScopeCoverageContract(label, text);
+    }
   });
 });
 

@@ -5,8 +5,10 @@
  * A `.plan/tasks.json` plan names one issue and 1..6 subtasks. Each subtask
  * declares the repository paths it touches (`scope`), so this CLI can prove,
  * before any worker starts, that every `commit: 'with-change'` generated
- * artifact is either covered by the subtask that invalidates it or by a
- * finishing sync task that depends on it (transitive `depends_on` closure).
+ * artifact is covered according to its `scopeCoverage` mode: `'self'` requires
+ * the task that invalidates the artifact to name every path in its own scope,
+ * while `'self-or-downstream'` also accepts a finishing sync task in its
+ * transitive `depends_on` closure.
  *
  * The registry (`scripts/lib/generated-artifacts.mjs`) stays the single source
  * of truth: scope entries are normalized with `artifactsAffectedByScope()` and
@@ -55,8 +57,10 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
 - tasks 为 ${MIN_TASKS}..${MAX_TASKS} 条，id 唯一非空，title/detail/acceptance 非空，
   depends_on 只引用存在的 id 且无自环、无环；
 - scope 非空，每项是仓库相对文件或目录前缀；
-- 命中 commit=with-change 生成产物的任务，scope 必须覆盖该产物的全部 paths，
-  或由依赖它的收尾同步任务（depends_on 传递闭包）覆盖；
+- 命中 commit=with-change 生成产物的任务按产物的 scopeCoverage 校验覆盖：
+  scopeCoverage=self 要求命中任务自身 scope 覆盖全部 paths，依赖它的收尾
+  同步任务（depends_on 传递闭包）不能代缴（e2e-test-counts 即 self）；
+  scopeCoverage=self-or-downstream 可由命中任务自身或依赖它的收尾同步任务覆盖；
 - commit=never 的单测计数行只提示「CI 生成、PR 不提交」，无需 scope 覆盖；
   docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。
 
@@ -267,7 +271,8 @@ function cycleKey(walk) {
 
 /**
  * Format one missing-coverage failure: the task, the artifact, the paths that
- * are still uncovered, and the commands that would sync/verify the artifact.
+ * are still uncovered, the commands that would sync/verify the artifact, and
+ * how the artifact's `scopeCoverage` mode allows those paths to be covered.
  *
  * @param {string} taskId
  * @param {import('./lib/generated-artifacts.mjs').GeneratedArtifact} artifact
@@ -275,12 +280,16 @@ function cycleKey(walk) {
  * @returns {string}
  */
 function formatCoverageProblem(taskId, artifact, missing) {
+  const handling =
+    artifact.scopeCoverage === 'self'
+      ? `  处理：该产物 scopeCoverage=self，必须由任务 ${taskId} 自身 scope 覆盖全部路径；依赖它的收尾同步任务不能代缴。`
+      : `  处理：该产物 scopeCoverage=self-or-downstream，把这些路径加入任务 ${taskId} 的 scope，或由依赖该任务的收尾同步任务（depends_on 传递闭包）覆盖。`;
   return [
     `任务 ${taskId} 命中生成产物 ${artifact.id}（${artifact.kind}），scope 未覆盖以下路径：`,
     ...missing.map((path) => `  - ${path}`),
     `  同步命令：${artifact.updateCommands.join(' && ')}`,
     `  校验脚本：${artifact.verifyScripts.map((script) => `npm run ${script}`).join(' / ')}`,
-    '  处理：把这些路径加入该任务的 scope，或由依赖该任务的收尾同步任务（depends_on 传递闭包）覆盖。',
+    handling,
   ].join('\n');
 }
 
@@ -483,12 +492,18 @@ export function validatePlan(plan) {
       );
       if (missing.length === 0) continue;
 
-      const finishingScopes = downstreamTasks(task.id).map((dependent) =>
-        dependent.scope === null ? [] : dependent.scope,
-      );
-      const uncovered = missing.filter(
-        (path) => !finishingScopes.some((scope) => scopeCoversPath(scope, path)),
-      );
+      // `scopeCoverage: 'self'` artifacts must be covered by the triggering
+      // task itself; only `'self-or-downstream'` may delegate missing paths
+      // to finishing tasks in the reverse `depends_on` closure.
+      let uncovered = missing;
+      if (artifact.scopeCoverage === 'self-or-downstream') {
+        const finishingScopes = downstreamTasks(task.id).map((dependent) =>
+          dependent.scope === null ? [] : dependent.scope,
+        );
+        uncovered = missing.filter(
+          (path) => !finishingScopes.some((scope) => scopeCoversPath(scope, path)),
+        );
+      }
       if (uncovered.length === 0) continue;
 
       problems.push(formatCoverageProblem(task.id, artifact, uncovered));
