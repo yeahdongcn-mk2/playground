@@ -142,6 +142,8 @@ const BEST_CONTRACT_FACTS = [
   '四款难度游戏（贪食蛇 `snake`、俄罗斯方块 `tetris`、2048 `2048`、打砖块 `breakout`）',
   '简单（`easy`）/ 普通（`normal`）/ 困难（`hard`）三档',
   '纯模块 `src/share/best-scores.ts`',
+  '`src/share/best-scores.ts` 只提供键名与只读读取 / 解析',
+  '所有写入统一走异步、Web Locks 串行化的 `src/share/best-score-lock.ts`',
   '12 个分档键（4 游戏 × 3 档）',
   '`playground:v1:<gameId>.best.<difficulty>`',
   '`bestScoreStorageKey(gameId, difficulty)` 返回 `<gameId>.best.<difficulty>`',
@@ -158,13 +160,17 @@ const BEST_CONTRACT_FACTS = [
   '回退 `0`',
   '从不抛异常',
   '`#/records` 的「本机最高分」区只调用只读接口',
-  '`recordBestScore(storage, gameId, difficulty, score)`',
+  '`recordBestScore(storage, gameId, difficulty, score, options?)`',
+  '返回 `Promise<boolean>`',
+  '可选第五参数 `options`',
   '严格大于当前档已有最高分',
   '相等或更低不写',
-  '返回 `false`',
+  '非法输入（游戏 / 档位 / 分数）或存储不可用 / 写入失败解析为 `false` 且不抛异常',
   '写入后回读校验',
   '不写入或删除旧键',
   '不改其它档位、难度偏好或其它键',
+  '无 Web Locks（`navigator.locks` 不可用）或锁请求失败时降级为 lock-free 写入',
+  '通过 `getBestScoreLockStatus` / `subscribeBestScoreLockStatus` / `onFallback` 可观测',
   '进入、切档、重开与刷新都按当前档读取最高分',
   '只有本局得分严格超过当前档已有最高分',
   '「新纪录！」',
@@ -180,6 +186,7 @@ const BEST_CONTRACT_FACTS = [
   '只导入 `StorageService` 类型与 `DIFFICULTY_TIERS`',
   '不读时钟、随机数、DOM、引擎或网络',
   '`src/share/best-scores.test.ts`',
+  '写入语义由 `src/share/best-score-lock.test.ts` 覆盖',
   '`src/games/snake/snake-view.test.ts`',
   '`src/games/tetris/tetris-view.test.ts`',
   '`src/games/2048/view.test.ts`',
@@ -197,6 +204,12 @@ const BEST_CONTRACT_FACTS = [
   '12 个分档键的只读战绩册展示与存档往返',
 ] as const;
 
+/** Old synchronous-write claims that must not return to the subsection. */
+const FORBIDDEN_BEST_CONTRACT_FACTS = [
+  '`recordBestScore(storage, gameId, difficulty, score)`',
+  '`src/share/best-scores.test.ts` 覆盖键名、旧键映射、读取 / 写入语义',
+] as const;
+
 /** Existing records-history claims that the edit must not delete. */
 const RECORDS_EXISTING_FACTS = [
   '`playground:v1:report.history`',
@@ -210,7 +223,9 @@ const RECORDS_EXISTING_FACTS = [
 /** Files the documented coverage map names; each must exist. */
 const COVERAGE_FILES = [
   'src/share/best-scores.ts',
+  'src/share/best-score-lock.ts',
   'src/share/best-scores.test.ts',
+  'src/share/best-score-lock.test.ts',
   'src/app/records-page.ts',
   'src/games/snake/snake-view.test.ts',
   'src/games/tetris/tetris-view.test.ts',
@@ -321,6 +336,43 @@ function replaceAnchorLine(
   return lines.join('\n');
 }
 
+/**
+ * Remove `fact` only from the first line of one subsection that contains it.
+ * This keeps the mutation scoped to the line that owns the claim so a moved
+ * copy cannot hide a deleted fact.
+ */
+function removeFactFromOwnedLine(
+  text: string,
+  heading: string,
+  fact: string,
+): string {
+  const lines = text.split(/\r?\n/u);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start === -1) {
+    throw new Error(`docs/framework.md is missing ${heading}`);
+  }
+  const level = headingLevel(heading);
+  if (level === null) {
+    throw new Error(`invalid heading ${heading}`);
+  }
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const candidate = headingLevel(lines[index] ?? '');
+    if (candidate !== null && candidate <= level) {
+      end = index;
+      break;
+    }
+  }
+  for (let index = start + 1; index < end; index += 1) {
+    const line = lines[index] ?? '';
+    if (line.includes(fact)) {
+      lines[index] = line.split(fact).join('');
+      return lines.join('\n');
+    }
+  }
+  throw new Error(`docs/framework.md is missing "${fact}" in ${heading}`);
+}
+
 /** Collect every problem in the guarded records / save-transfer documentation. */
 function collectProblems(framework: string): string[] {
   const problems: string[] = [];
@@ -359,6 +411,13 @@ function collectProblems(framework: string): string[] {
     for (const fact of BEST_CONTRACT_FACTS) {
       if (!bestContract.includes(fact)) {
         problems.push(`docs/framework.md「分档最高分」小节缺少必需内容：${fact}`);
+      }
+    }
+    for (const forbidden of FORBIDDEN_BEST_CONTRACT_FACTS) {
+      if (bestContract.includes(forbidden)) {
+        problems.push(
+          `docs/framework.md「分档最高分」小节仍包含旧同步写表述：${forbidden}`,
+        );
       }
     }
   }
@@ -493,6 +552,11 @@ describe('framework records best-score documentation guard', () => {
 
     const bestSource = read('src/share/best-scores.ts');
     expect(bestSource).toContain('export function readBestScores(');
+    expect(bestSource).not.toMatch(/\brecordBestScore\b/);
+    const lockSource = read('src/share/best-score-lock.ts');
+    expect(lockSource).toContain('export async function recordBestScore(');
+    expect(lockSource).toContain('): Promise<boolean>');
+    expect(lockSource).toContain('options: BestScoreLockOptions = {}');
     const pageSource = read('src/app/records-page.ts');
     expect(pageSource).toContain('readBestScores(storage, gameId)');
     expect(pageSource).toContain(
@@ -573,14 +637,18 @@ describe('framework records best-score documentation guard', () => {
       throw new Error('missing the per-difficulty best-score contract subsection');
     }
     for (const fact of BEST_CONTRACT_FACTS) {
-      const mutated = FRAMEWORK.replace(contract, contract.split(fact).join(''));
+      const mutated = removeFactFromOwnedLine(
+        FRAMEWORK,
+        BEST_CONTRACT_HEADING,
+        fact,
+      );
       expect(
         collectProblems(mutated).some(
           (problem) =>
             problem.includes('「分档最高分」小节缺少必需内容') &&
             problem.includes(fact),
         ),
-        `best-score contract deleting "${fact}" must fail the guard`,
+        `best-score contract deleting "${fact}" from its owning line must fail the guard`,
       ).toBe(true);
     }
   });
