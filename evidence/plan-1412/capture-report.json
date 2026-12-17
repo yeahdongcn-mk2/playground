@@ -1,0 +1,671 @@
+{
+  "script": "evidence/plan-1412/capture.mjs",
+  "issue": 1412,
+  "subtask": "t1",
+  "title": "Snake settlement achievement feedback Before / After evidence (Issue #1412 t1)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1412/capture.mjs --after-commit f7c5ce330dc9c82919daa80dd0ad1d2a818a6593",
+  "baselineCommit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+  "baselineShort": "9a4d61d5",
+  "afterCommit": "f7c5ce330dc9c82919daa80dd0ad1d2a818a6593",
+  "afterShort": "f7c5ce33",
+  "provenance": {
+    "before": {
+      "commit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+      "root": ".plan/plan-1412-before",
+      "productTreeSha256": "b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57",
+      "fileCount": 158
+    },
+    "after": {
+      "commit": "f7c5ce330dc9c82919daa80dd0ad1d2a818a6593",
+      "root": ".plan/plan-1412-after",
+      "productTreeSha256": "1ed1a8decef3faf4eb734094623d991104bdd69905e8820f9d23f21234097511",
+      "fileCount": 161
+    },
+    "workingTree": {
+      "productTreeSha256": "1ed1a8decef3faf4eb734094623d991104bdd69905e8820f9d23f21234097511",
+      "fileCount": 161
+    }
+  },
+  "scenario": {
+    "route": "#/games/snake",
+    "hash": "/#/games/snake?debug=1&food=0,0",
+    "state": "gameover settlement after a real Snake round",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "engine": "chromium",
+    "screenshot": "viewport screenshot (1440x1000 and 320x640)",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "seededProgress": {
+      "version": 1,
+      "plays": {
+        "2048": 0,
+        "snake": 9,
+        "tetris": 0,
+        "breakout": 0,
+        "minesweeper": 0,
+        "zhen-sha": 0
+      },
+      "dailyDays": 2
+    },
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "expectedUnlocks": [
+      "snake.ten",
+      "plays-10"
+    ],
+    "expectedUnlockTexts": [
+      "新解锁：贪食蛇·十局",
+      "新解锁：十局成就"
+    ],
+    "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局"
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-snake-settlement-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 376619,
+      "sha256": "24fb2593ef6110b3409ff12291ceb0a47d92c1fb9a9aae15b15c51cf276b00d9",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "撞上了"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "documentTitle": "贪食蛇 · Playground Arcade",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1246,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "expectedUnlocks": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "nextText": "",
+        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "nextState": null,
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 406,
+              "y": 559.55,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 566,
+              "y": 559.55,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 406,
+              "y": 615.09,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540425245}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:snake.lastPlayed": "1797540423073"
+        }
+      }
+    },
+    {
+      "file": "before-snake-settlement-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 113364,
+      "sha256": "1ba7eef9268ed0d97bafb54c322e64a18b939b3b9b95bd615877d4c63ed16adb",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "撞上了"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "documentTitle": "贪食蛇 · Playground Arcade",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1864,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "expectedUnlocks": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "nextText": "",
+        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "nextState": null,
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 346.75,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 346.75,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 398.77,
+              "width": 262,
+              "height": 44.02
+            }
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540428845}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:snake.lastPlayed": "1797540426667"
+        }
+      }
+    },
+    {
+      "file": "after-snake-settlement-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 385580,
+      "sha256": "7b5083e258a5e48c2ec36fd9e26c9a999de9fdde5e2d564842c0559c4bd03620",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "撞上了"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"snake.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：贪食蛇·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：俄罗斯方块·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":406,\"y\":638.06,\"width\":310,\"height\":55.16}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "documentTitle": "贪食蛇 · Playground Arcade",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1246,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 406,
+          "y": 638.06,
+          "width": 310,
+          "height": 55.16
+        },
+        "feedbackInFrame": true,
+        "unlockedIds": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：贪食蛇·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedUnlocks": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "nextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "nextState": null,
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 406,
+              "y": 526.97,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 566,
+              "y": 526.97,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 406,
+              "y": 582.52,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540432511}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:snake.lastPlayed": "1797540430334"
+        }
+      }
+    },
+    {
+      "file": "after-snake-settlement-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 116290,
+      "sha256": "6bff936afdb6c4486896cbc703e5a113270a6ad1b602243fbe2d84a65488d881",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "撞上了"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"snake.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：贪食蛇·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：俄罗斯方块·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":419.2,\"width\":262,\"height\":55.16}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "documentTitle": "贪食蛇 · Playground Arcade",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1864,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 29,
+          "y": 419.2,
+          "width": 262,
+          "height": 55.16
+        },
+        "feedbackInFrame": true,
+        "unlockedIds": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：贪食蛇·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedUnlocks": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "nextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "nextState": null,
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 315.17,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 315.17,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 367.19,
+              "width": 262,
+              "height": 44.02
+            }
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540436161}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:snake.lastPlayed": "1797540433965"
+        }
+      }
+    }
+  ]
+}
