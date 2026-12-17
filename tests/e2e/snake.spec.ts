@@ -33,9 +33,7 @@ test.describe('snake gameplay', () => {
     const state = await readState(page);
     expect(state.score).toBe(10);
     expect(state.stepMs).toBe(144);
-    expect(
-      await page.evaluate((key) => localStorage.getItem(key), BEST_SCORE_KEYS.normal),
-    ).toBe('10');
+    await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('10');
     expect(
       await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY),
     ).toBeNull();
@@ -174,7 +172,7 @@ test.describe('snake gameplay', () => {
     await expect.poll(() => readStatus(page)).toBe('paused');
 
     await expect(page.getByTestId('best')).toHaveText('10');
-    expect(await page.evaluate((key) => localStorage.getItem(key), BEST_SCORE_KEYS.normal)).toBe('10');
+    await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('10');
     expect(await page.evaluate((key) => localStorage.getItem(key), HIGH_SCORE_KEY)).toBe('5');
   });
 
@@ -388,7 +386,7 @@ test.describe('additional input paths', () => {
     await expect.poll(() => readStatus(page)).toBe('running');
     await expect(page.getByTestId('score')).toHaveText('10', { timeout: 4000 });
     await expect(page.getByTestId('best')).toHaveText('10');
-    expect(await readStoredBestScore(page, 'easy')).toBe('10');
+    await expect.poll(() => readStoredBestScore(page, 'easy')).toBe('10');
     expect(await readStoredBestScore(page, 'normal')).toBeNull();
     expect(await readStoredBestScore(page, 'hard')).toBeNull();
     expect(await readStoredLegacyBestScore(page)).toBe('7');

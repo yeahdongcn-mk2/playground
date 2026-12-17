@@ -156,7 +156,7 @@ export function defineTetrisMobileCases(): void {
       await controls.locator('[data-action="hardDrop"]').click();
       await expect(page.getByTestId('score')).toHaveText('100');
       await expect(page.getByTestId('best')).toHaveText('100');
-      expect(await readStoredBestScore(page, 'easy')).toBe('100');
+      await expect.poll(() => readStoredBestScore(page, 'easy')).toBe('100');
       expect(await readStoredBestScore(page, 'normal')).toBeNull();
       expect(await readStoredBestScore(page, 'hard')).toBe('90');
       await expectNoHorizontalOverflow(page);

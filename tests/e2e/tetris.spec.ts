@@ -151,7 +151,7 @@ test.describe('tetris gameplay', () => {
     // The score strictly beats normal's empty record: the HUD updates at once
     // and only normal's key is written.
     await expect(page.getByTestId('best')).toHaveText('100');
-    expect(await readStoredBestScore(page, 'normal')).toBe('100');
+    await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('100');
     expect(await readStoredBestScore(page, 'easy')).toBe('5');
     expect(await readStoredBestScore(page, 'hard')).toBe('90');
 
@@ -224,7 +224,7 @@ test.describe('tetris gameplay', () => {
     await page.keyboard.press('Space');
     await expect(page.getByTestId('score')).toHaveText('100');
     await expect(page.getByTestId('best')).toHaveText('100');
-    expect(await readStoredBestScore(page, 'easy')).toBe('100');
+    await expect.poll(() => readStoredBestScore(page, 'easy')).toBe('100');
     expect(await readStoredBestScore(page, 'normal')).toBe('100');
     expect(await readStoredBestScore(page, 'hard')).toBe('90');
 

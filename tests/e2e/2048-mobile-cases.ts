@@ -364,7 +364,7 @@ export function define2048MobileCases(): void {
       await page.keyboard.press('ArrowLeft');
       await expect(page.getByTestId('score')).toHaveText('8');
       await expect(page.getByTestId('best')).toHaveText('8');
-      expect(await readStoredBestScore(page, 'easy')).toBe('8');
+      await expect.poll(() => readStoredBestScore(page, 'easy')).toBe('8');
       expect(await readStoredBestScore(page, 'normal')).toBeNull();
       expect(await readStoredBestScore(page, 'hard')).toBe('90');
       expect(await readStoredLegacyBestScore(page)).toBeNull();

@@ -201,7 +201,7 @@ export function defineSnakeMobileCases(): void {
       await expect.poll(() => readStatus(page)).toBe('running');
       await expect(page.getByTestId('score')).toHaveText('10', { timeout: 4000 });
       await expect(page.getByTestId('best')).toHaveText('10');
-      expect(await readStoredBestScore(page, 'easy')).toBe('10');
+      await expect.poll(() => readStoredBestScore(page, 'easy')).toBe('10');
       expect(await readStoredBestScore(page, 'normal')).toBeNull();
       expect(await readStoredBestScore(page, 'hard')).toBeNull();
       expect(await readStoredLegacyBestScore(page)).toBe('7');
