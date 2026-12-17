@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
+import { parseRoute } from '../../src/app/router';
 import type { Game2048Snapshot } from '../../src/games/2048/engine';
 
 export const DIFFICULTY_KEY = 'playground:v1:2048.difficulty';
@@ -119,6 +120,38 @@ function encodeBoard(board: readonly (readonly (number | null)[])[]): string {
     .join('/');
 }
 
+interface Open2048DebugApi {
+  gameId: string;
+  getState: () => Game2048Snapshot;
+  destroy?: () => void;
+  /** Marks the API mounted before this helper's navigation, so it cannot be reused. */
+  __open2048Stale?: boolean;
+}
+
+interface Open2048DebugWindow {
+  __playground?: Open2048DebugApi;
+  /** Present only on the document that started a forced full reload. */
+  __open2048ReloadedDocument?: boolean;
+}
+
+function is2048Route(page: Page): boolean {
+  const url = page.url();
+  if (url === '' || url === 'about:blank') {
+    return false;
+  }
+  const route = parseRoute(new URL(url).hash);
+  return route.kind === 'game' && route.id === '2048';
+}
+
+async function markCurrentDebugApiStale(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const debug = window as unknown as Open2048DebugWindow;
+    if (debug.__playground) {
+      debug.__playground.__open2048Stale = true;
+    }
+  });
+}
+
 export async function open2048(page: Page, options: Open2048Options = {}): Promise<void> {
   const params = new URLSearchParams({ debug: '1' });
   if (options.board) {
@@ -130,12 +163,61 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
   if (options.seed !== undefined) {
     params.set('seed', String(options.seed));
   }
+  const url = `/#/games/2048?${params.toString()}`;
+  const wasOn2048Route = is2048Route(page);
 
-  await page.goto(`/#/games/2048?${params.toString()}`);
+  if (wasOn2048Route) {
+    // `page.goto` to another hash on the same route is a same-document
+    // navigation: the old 2048 instance stays mounted, so old visibility,
+    // title and status assertions still hold while the hashchange teardown
+    // races the next input. Replace the URL without firing hashchange, then
+    // reload so this call always mounts a fresh document and instance.
+    await page.evaluate((targetUrl) => {
+      const debug = window as unknown as Open2048DebugWindow;
+      if (debug.__playground) {
+        debug.__playground.__open2048Stale = true;
+      }
+      history.replaceState(null, '', targetUrl);
+      debug.__open2048ReloadedDocument = true;
+    }, url);
+    await page.reload();
+  } else {
+    await markCurrentDebugApiStale(page);
+    await page.goto(url);
+  }
+
   await expect(page.getByTestId('2048-game')).toBeVisible();
   await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
   await expect(page.getByTestId('overlay-title')).toHaveText('合并出 2048');
   await expect.poll(() => readStatus(page)).toBe('playing');
+
+  // Confirm the API belongs to the instance this call mounted: either the old
+  // document is gone (same-route reload) or the previously mounted API was
+  // marked stale before navigating, so a leftover instance cannot satisfy it.
+  // This runs after the DOM readiness checks because those already wait for
+  // the fresh mount under slow WebKit load; polling first would tighten the
+  // existing budget and turn a slow but healthy mount into a false failure.
+  await expect
+    .poll(
+      () =>
+        page.evaluate((mustBeReloadedDocument) => {
+          const debug = window as unknown as Open2048DebugWindow;
+          if (
+            mustBeReloadedDocument &&
+            debug.__open2048ReloadedDocument === true
+          ) {
+            return false;
+          }
+          const api = debug.__playground;
+          return (
+            api !== undefined &&
+            api.gameId === '2048' &&
+            api.__open2048Stale !== true
+          );
+        }, wasOn2048Route),
+      { message: '2048 debug API must belong to the freshly mounted instance' },
+    )
+    .toBe(true);
 }
 
 export function readState(page: Page): Promise<Game2048Snapshot> {
