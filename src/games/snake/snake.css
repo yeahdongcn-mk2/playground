@@ -180,6 +180,14 @@
   max-width: 100%;
 }
 
+/* The achievement feedback block follows the challenge action in its own
+   full-width in-flow row, so it wraps at 320px without covering any action. */
+.snake-overlay-actions .achievement-settlement {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .snake-panel {
   display: grid;
   gap: 12px;

@@ -15,6 +15,7 @@ import {
   type BestScoreLockStatus,
 } from '../../share/best-score-lock';
 import { decodeChallengeLink } from '../../share/challenge-link';
+import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import { dailyGameId } from '../../share/daily';
 import {
   DAILY_RECORD_STORAGE_KEY,
@@ -535,6 +536,59 @@ function rawDaily(): string | null {
   return store.values.get(DAILY_KEY) ?? null;
 }
 
+const ACHIEVEMENT_KEY = `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
+
+interface StoredAchievementProgress {
+  version: number;
+  plays: Record<string, number>;
+  dailyDays: number;
+}
+
+/** Seed one validated achievement payload before mounting the view. */
+function seedAchievementProgress(
+  plays: Partial<Record<string, number>> = {},
+  dailyDays = 0,
+): void {
+  store.setItem(
+    ACHIEVEMENT_KEY,
+    JSON.stringify({ version: 1, plays, dailyDays }),
+  );
+}
+
+function storedAchievementProgress(): StoredAchievementProgress {
+  const raw = store.values.get(ACHIEVEMENT_KEY);
+  if (raw === undefined) {
+    throw new Error('expected stored achievement progress');
+  }
+  return JSON.parse(raw) as StoredAchievementProgress;
+}
+
+function achievementFeedbacks(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      '[data-testid="achievement-feedback"]',
+    ),
+  ];
+}
+
+function unlockedAchievementIds(root: HTMLElement): string[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      '[data-testid^="achievement-unlocked-"]',
+    ),
+  ].map(
+    (item) =>
+      item.dataset.testid?.slice('achievement-unlocked-'.length) ?? '',
+  );
+}
+
+function achievementNextText(root: HTMLElement): string {
+  return (
+    root.querySelector<HTMLElement>('[data-testid="achievement-next"]')
+      ?.textContent ?? ''
+  );
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
@@ -618,9 +672,10 @@ describe('snake terminal report save action', () => {
     expect(overlayTitle(root)).toBe('撞上了');
     expect(overlayActions(root)?.classList.contains('snake-overlay-actions--split'))
       .toBe(true);
-    // "再来一局", exactly one save action and exactly one challenge action.
+    // "再来一局", exactly one save action, one challenge action and one
+    // achievement feedback block, in that order.
     const actions = overlayActions(root)?.children;
-    expect(actions).toHaveLength(3);
+    expect(actions).toHaveLength(4);
     expect(actions?.[0]).toBe(
       button(root, '[data-testid="overlay"] [data-action="primary"]'),
     );
@@ -630,6 +685,9 @@ describe('snake terminal report save action', () => {
     expect(
       actions?.[2]?.querySelector('[data-testid="challenge-button"]'),
     ).not.toBeNull();
+    expect(
+      actions?.[3]?.matches('[data-testid="achievement-feedback"]'),
+    ).toBe(true);
     // The terminal overlay still moves focus to the primary replay action.
     expect(document.activeElement).toBe(
       button(root, '[data-testid="overlay"] [data-action="primary"]'),
@@ -2787,6 +2845,212 @@ describe('snake per-difficulty best scores', () => {
   });
 });
 
+describe('snake settlement achievement feedback', () => {
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'snake',
+    gameTitle: '贪食蛇',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [3, 150],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#a3e635',
+  };
+
+  /** Record the achievement storage reads and writes in invocation order. */
+  function trackAchievementStorage(): string[] {
+    const events: string[] = [];
+    const originalGet = store.getItem.bind(store);
+    const originalSet = store.setItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      const value = originalGet(key);
+      if (key === ACHIEVEMENT_KEY) {
+        const parsed =
+          value === null
+            ? null
+            : (JSON.parse(value) as StoredAchievementProgress);
+        events.push(
+          `get:${parsed?.plays.snake ?? 'absent'}:${parsed?.dailyDays ?? 'absent'}`,
+        );
+      }
+      return value;
+    });
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      if (key === ACHIEVEMENT_KEY) {
+        const parsed = JSON.parse(String(value)) as StoredAchievementProgress;
+        events.push(`set:${parsed.plays.snake}:${parsed.dailyDays}`);
+      }
+      originalSet(key, value);
+    });
+    return events;
+  }
+
+  it('shows the badge unlocked by an ordinary settlement and the next badge', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const feedbacks = achievementFeedbacks(root);
+    expect(feedbacks).toHaveLength(1);
+    expect(feedbacks[0]?.parentElement).toBe(overlayActions(root));
+    expect(unlockedAchievementIds(root)).toEqual(['snake.first']);
+    expect(feedbacks[0]?.textContent).toContain('新解锁：贪食蛇·首局');
+    expect(achievementNextText(root)).toMatch(
+      /^下一枚：.+，还差 \d+ (局|天|款)$/,
+    );
+    expect(storedAchievementProgress().plays.snake).toBe(1);
+  });
+
+  it('still shows the next badge line when the settlement unlocks nothing', async () => {
+    seedAchievementProgress({ snake: 5 });
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    const next = root.querySelector<HTMLElement>(
+      '[data-testid="achievement-next"]',
+    );
+    expect(next).not.toBeNull();
+    expect(next?.dataset.state).toBeUndefined();
+    expect(next?.textContent).toBe('下一枚：俄罗斯方块·首局，还差 1 局');
+    expect(storedAchievementProgress().plays.snake).toBe(6);
+  });
+
+  it('shows feedback with a challenge-linked settlement and keeps the challenge action', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0&seed=7', {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: CHALLENGE_CARD },
+    });
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(unlockedAchievementIds(root)).toEqual(['snake.first']);
+  });
+
+  it('reads progress before the settlement writes and after the daily writes', async () => {
+    seedAchievementProgress({ snake: 0 }, 2);
+    const events = trackAchievementStorage();
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=0,0&seed=7',
+      dailyStart(),
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    // The view's snapshot surrounds the existing report and daily writes:
+    // first read is before any achievement write, last read is after both the
+    // play increment and the accepted daily check-in increment.
+    expect(events[0]).toBe('get:0:2');
+    expect(events.at(-1)).toBe('get:1:3');
+    expect(events.indexOf('set:1:2')).toBeGreaterThan(0);
+    expect(events.indexOf('set:1:3')).toBeGreaterThan(
+      events.indexOf('set:1:2'),
+    );
+    expect(events.indexOf('set:1:3')).toBeLessThan(events.length - 1);
+    expect(unlockedAchievementIds(root)).toEqual(['snake.first', 'daily-3']);
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+  });
+
+  it('keeps one feedback node and does not advance progress on repeated terminal syncs', async () => {
+    seedAchievementProgress({ snake: 9 });
+    const events = trackAchievementStorage();
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    const firstFeedback = achievementFeedbacks(root)[0];
+    expect(firstFeedback).toBeDefined();
+    expect(unlockedAchievementIds(root)).toEqual(['snake.ten', 'plays-10']);
+    const storedOnce = store.values.get(ACHIEVEMENT_KEY);
+    const eventCount = events.length;
+
+    vi.setSystemTime(NOW + 60_000);
+    for (let repeat = 0; repeat < 3; repeat += 1) {
+      scene.callbacks.onStep('idle');
+    }
+
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(achievementFeedbacks(root)[0]).toBe(firstFeedback);
+    expect(unlockedAchievementIds(root)).toEqual(['snake.ten', 'plays-10']);
+    expect(store.values.get(ACHIEVEMENT_KEY)).toBe(storedOnce);
+    expect(events).toHaveLength(eventCount);
+  });
+
+  it('clears the feedback on restart and builds a fresh one for the next round', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0&seed=7');
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const firstFeedback = achievementFeedbacks(root)[0];
+    expect(firstFeedback).toBeDefined();
+    expect(unlockedAchievementIds(root)).toEqual(['snake.first']);
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(firstFeedback?.isConnected).toBe(false);
+
+    dieAgainstTopWall(scene);
+    const feedbacks = achievementFeedbacks(root);
+    expect(feedbacks).toHaveLength(1);
+    expect(feedbacks[0]).not.toBe(firstFeedback);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(achievementNextText(root)).toMatch(/^下一枚：/);
+    expect(storedAchievementProgress().plays.snake).toBe(2);
+  });
+
+  it('clears the feedback when the view is destroyed on leaving for the lobby', async () => {
+    const { root, scene, handle } = await mount(
+      '#/games/snake?debug=1&food=0,0&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const feedback = achievementFeedbacks(root)[0];
+    expect(feedback).toBeDefined();
+
+    handle.destroy();
+
+    expect(feedback?.isConnected).toBe(false);
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(challengeActions(root)).toHaveLength(0);
+  });
+
+  it('silently hides feedback when progress reads fail without blocking settlement writes', async () => {
+    const originalGet = store.getItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        throw new Error('achievement storage read failed');
+      }
+      return originalGet(key);
+    });
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    // Existing save, challenge, history and best-score writes still happen.
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(overlayActions(root)?.children).toHaveLength(3);
+    expect(history()).toHaveLength(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+});
+
 /** Body of the `@media (max-width: 560px)` block that contains `needle`. */
 function narrowMediaBlock(needle: string): string {
   let cursor = 0;
@@ -2835,6 +3099,15 @@ describe('snake terminal overlay CSS contract', () => {
   it('gives the challenge action its own full-width row', () => {
     expect(SNAKE_CSS).toMatch(
       /\.snake-overlay-actions \.challenge-settlement\s*\{[^}]*grid-column:\s*1 \/ -1/,
+    );
+  });
+
+  it('gives the achievement feedback its own shrinkable full-width row', () => {
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-overlay-actions \.achievement-settlement\s*\{[^}]*grid-column:\s*1 \/ -1[^}]*min-width:\s*0[^}]*max-width:\s*100%/,
+    );
+    expect(SNAKE_CSS).not.toMatch(
+      /\.snake-overlay-actions \.achievement-settlement\s*\{[^}]*position:\s*(?:absolute|fixed)/,
     );
   });
 
