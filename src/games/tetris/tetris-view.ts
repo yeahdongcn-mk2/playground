@@ -455,9 +455,11 @@ export async function mountTetris(
   }
 
   /**
-   * Read achievement progress for the settlement feedback. Any failure is
-   * swallowed so the feedback block is simply hidden and the existing
-   * settlement writes still run.
+   * Read one achievement snapshot, or `null` when the read fails.
+   *
+   * The shared reader normally folds a storage failure into the empty progress
+   * object, so an unexpected throw is treated the same way: feedback is hidden
+   * while save, challenge and best-score writes still proceed.
    */
   function readAchievementSnapshot(): AchievementProgress | null {
     try {
@@ -465,6 +467,20 @@ export async function mountTetris(
     } catch {
       return null;
     }
+  }
+
+  /**
+   * A tetris settlement always records at least one play. If the `after`
+   * snapshot is still completely empty, the shared helpers swallowed a storage
+   * failure and returned empty progress instead of the stored counts, so the
+   * feedback must stay hidden rather than guess a next badge from a failed
+   * round trip.
+   */
+  function hasRecordedProgress(progress: AchievementProgress): boolean {
+    return (
+      progress.dailyDays > 0 ||
+      Object.values(progress.plays).some((count) => count > 0)
+    );
   }
 
   /**
@@ -515,7 +531,11 @@ export async function mountTetris(
       friendCard,
     });
     overlayActions.append(challengeSettlement.element);
-    if (beforeAchievements !== null && afterAchievements !== null) {
+    if (
+      beforeAchievements !== null &&
+      afterAchievements !== null &&
+      hasRecordedProgress(afterAchievements)
+    ) {
       try {
         achievementSettlement = createAchievementSettlement(
           beforeAchievements,

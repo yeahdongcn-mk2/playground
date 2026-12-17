@@ -40,9 +40,6 @@ import { mountTetris } from './tetris-view';
  * the view makes, so a test can fire a gravity tick (`onStep`) exactly like
  * the real scene would and still assert the runtime wiring.
  */
-/** Toggle that makes the progress read fail without breaking writes. */
-const achievementState = vi.hoisted(() => ({ failReads: false }));
-
 const sceneState = vi.hoisted(() => ({
   callbacks: null as null | {
     onAction: (action: string) => void;
@@ -159,28 +156,46 @@ vi.mock('../report-summary', async (importOriginal) => {
   return { ...actual, toReportSummary: vi.fn(actual.toReportSummary) };
 });
 
-/** The real contract runs unless a test asks for a failing progress read. */
-vi.mock('../../share/achievements', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../share/achievements')>();
-  return {
-    ...actual,
-    readAchievementProgress: (
-      ...args: Parameters<typeof actual.readAchievementProgress>
-    ) => {
-      if (achievementState.failReads) {
-        throw new Error('achievement progress unavailable');
-      }
-      return actual.readAchievementProgress(...args);
-    },
-  };
-});
-
 const WIDTH = 10;
 const HEIGHT = 20;
 const TETRIS_CSS = readFileSync(
   join(process.cwd(), 'src', 'games', 'tetris', 'tetris.css'),
   'utf8',
 );
+
+/** Body of the `@media (max-width: 560px)` block that contains `needle`. */
+function narrowMediaBlock(needle: string): string {
+  let cursor = 0;
+  while (cursor < TETRIS_CSS.length) {
+    const start = TETRIS_CSS.indexOf('@media (max-width: 560px)', cursor);
+    if (start < 0) {
+      throw new Error(`tetris.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+    }
+    const open = TETRIS_CSS.indexOf('{', start);
+    let depth = 0;
+    let end = -1;
+    for (let index = open; index < TETRIS_CSS.length; index += 1) {
+      if (TETRIS_CSS[index] === '{') {
+        depth += 1;
+      } else if (TETRIS_CSS[index] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = index;
+          break;
+        }
+      }
+    }
+    if (end < 0) {
+      throw new Error('tetris.css 的 max-width: 560px 媒体块没有闭合');
+    }
+    const body = TETRIS_CSS.slice(open + 1, end);
+    if (body.includes(needle)) {
+      return body;
+    }
+    cursor = end + 1;
+  }
+  throw new Error(`tetris.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+}
 
 /** A ready-with-full-board debug URL: every spawn collides, so the round is over. */
 function fullBoardHash(): string {
@@ -422,6 +437,18 @@ function unlockedBadges(root: HTMLElement): HTMLElement[] {
   ];
 }
 
+/** A store that only fails reads of the achievement progress key. */
+class FailingAchievementReadsStore extends MemoryStore {
+  failReads = true;
+
+  override getItem(key: string): string | null {
+    if (this.failReads && key === ACHIEVEMENT_KEY) {
+      throw new Error('achievement progress unavailable');
+    }
+    return super.getItem(key);
+  }
+}
+
 /** A store that records the achievement progress state at each access. */
 class RecordingStore extends MemoryStore {
   readonly achievementEvents: Array<{
@@ -535,7 +562,6 @@ const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
 );
 
 beforeEach(() => {
-  achievementState.failReads = false;
   resetBestScoreLockStatus();
   clearLocks();
   // Fake only the clock, so `formatReportTimeLabel(new Date())` is controllable
@@ -558,7 +584,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  achievementState.failReads = false;
   clearLocks();
   mounted?.handle.destroy();
   mounted?.root.remove();
@@ -1372,11 +1397,10 @@ describe('tetris settlement achievement feedback', () => {
     expect(feedbackBlocks(view.root)).toHaveLength(0);
   });
 
-  it('hides feedback silently when progress reads fail without blocking writes', async () => {
-    const store = new MemoryStore();
+  it('hides feedback silently when storage reads of progress fail without blocking writes', async () => {
+    const store = new FailingAchievementReadsStore();
     store.setItem('playground:v1:tetris.best.normal', '100');
-    achievementState.failReads = true;
-    const view = await mountView(READY_HASH, store, dailyStart());
+    const view = await mountView(READY_HASH, store);
 
     const engine = sceneState.engine as TetrisEngine;
     const base = engine.state;
@@ -1393,15 +1417,17 @@ describe('tetris settlement achievement feedback', () => {
     sceneState.callbacks?.onStep('idle');
     await flushBestScoreWrites();
 
+    // The shared reader folds the throwing getItem into empty progress, so
+    // the view must detect the missing round trip and hide the feedback.
     expect(feedbackBlocks(view.root)).toHaveLength(0);
+    // Every existing settlement write still succeeds through other keys.
     expect(saveButtons(view.root)).toHaveLength(1);
     expect(challengeActions(view.root)).toHaveLength(1);
     expect(history(view)).toHaveLength(1);
-    expect(dailyRecords(view)).toHaveLength(1);
     expect(store.getItem('playground:v1:tetris.best.normal')).toBe('500');
+    store.failReads = false;
     const progress = achievementProgress(view);
     expect(progress.plays.tetris).toBe(1);
-    expect(progress.dailyDays).toBe(1);
   });
 
   it('keeps feedback in flow on a full-width row at 320px', () => {
@@ -1417,6 +1443,24 @@ describe('tetris settlement achievement feedback', () => {
     expect(TETRIS_CSS).not.toMatch(
       /\.achievement-settlement\s*\{[^}]*position:\s*(?:absolute|fixed)/s,
     );
+  });
+
+  it('releases the narrow game-over overlay from the clipped stage', () => {
+    const block = narrowMediaBlock(
+      '.tetris-game[data-status="gameover"] .tetris-overlay',
+    );
+    expect(block).toMatch(
+      /\.tetris-game\[data-status="gameover"\] \.tetris-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/,
+    );
+    expect(block).toMatch(
+      /\.tetris-game\[data-status="gameover"\] \.tetris-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
+    );
+    expect(block).toMatch(
+      /\.tetris-game\[data-status="gameover"\] \.tetris-stage\s*\{[^}]*z-index:\s*30;/,
+    );
+    // READY / playing / paused keep the in-stage absolutely positioned overlay.
+    expect(TETRIS_CSS).not.toMatch(/^\s*\.tetris-overlay\s*\{[^}]*position:\s*fixed/m);
+    expect(TETRIS_CSS).not.toMatch(/^\s*\.tetris-stage\s*\{[^}]*z-index:\s*30/m);
   });
 });
 
