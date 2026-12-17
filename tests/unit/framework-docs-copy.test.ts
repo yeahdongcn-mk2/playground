@@ -11,8 +11,11 @@ const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const SERVICES_HEADING = '## 9. 共享服务';
 const DIFFICULTY_HEADING =
   '### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）';
+const BEST_SCORE_HEADING = '### 分档最高分（`src/share/best-scores.ts`）';
 const README_SHARED_DIFFICULTY_LINK =
   '[docs/framework.md](docs/framework.md) 的「共享难度契约」小节';
+const README_BEST_SCORE_LINK =
+  '[docs/framework.md](docs/framework.md) 的「分档最高分」小节';
 const FRAMEWORK_README_LINK = '[README.md](../README.md)';
 
 /** README user-facing sections that cross-link to the shared difficulty contract. */
@@ -23,6 +26,14 @@ const README_DIFFICULTY_LINK_SECTIONS = [
   '## 打砖块玩法',
   '## 挑战链接',
   '## 每日一局',
+] as const;
+
+/** README gameplay sections that cross-link to the per-difficulty best-score contract. */
+const README_BEST_SCORE_LINK_SECTIONS = [
+  '## 贪食蛇玩法',
+  '## 俄罗斯方块玩法',
+  '## 2048 玩法',
+  '## 打砖块玩法',
 ] as const;
 
 /** README sections the framework difficulty contract points back to. */
@@ -240,6 +251,25 @@ function collectDifficultyContractProblems(readme: string, framework: string): s
     }
   }
 
+  if (services !== null && !services.includes(BEST_SCORE_HEADING)) {
+    problems.push('docs/framework.md 第 9 节缺少「分档最高分」小节');
+  }
+  const bestScoreContract = sectionBody(framework, BEST_SCORE_HEADING);
+  if (bestScoreContract === null) {
+    problems.push('docs/framework.md 缺少「分档最高分」小节');
+  } else if (bestScoreContract.length === 0) {
+    problems.push('docs/framework.md「分档最高分」小节正文为空');
+  }
+
+  for (const heading of README_BEST_SCORE_LINK_SECTIONS) {
+    const body = sectionBody(readme, heading);
+    if (body === null) {
+      problems.push(`README.md 缺少「${heading}」小节`);
+    } else if (!body.includes(README_BEST_SCORE_LINK)) {
+      problems.push(`README.md「${heading}」小节缺少分档最高分契约交叉链接`);
+    }
+  }
+
   return problems;
 }
 
@@ -359,6 +389,12 @@ describe('framework section 9 shared difficulty contract docs', () => {
     expect(collectDifficultyContractProblems(README, moved)).toEqual(
       expect.arrayContaining([expect.stringContaining('第 9 节缺少「共享难度契约」小节')]),
     );
+
+    const bestScoreRemoved = FRAMEWORK.split(BEST_SCORE_HEADING).join('');
+    expect(bestScoreRemoved).not.toBe(FRAMEWORK);
+    expect(collectDifficultyContractProblems(README, bestScoreRemoved)).toEqual(
+      expect.arrayContaining([expect.stringContaining('缺少「分档最高分」小节')]),
+    );
   });
 
   it('fails when any shared difficulty contract fact is deleted or weakened', () => {
@@ -423,6 +459,20 @@ describe('framework section 9 shared difficulty contract docs', () => {
       ).toEqual(
         expect.arrayContaining([
           expect.stringContaining(`README.md「${heading}」小节缺少共享难度契约交叉链接`),
+        ]),
+      );
+    }
+
+    for (const heading of README_BEST_SCORE_LINK_SECTIONS) {
+      const removed = replaceSectionBody(README, heading, (body) =>
+        body.split(README_BEST_SCORE_LINK).join('docs/framework.md'),
+      );
+      expect(
+        collectDifficultyContractProblems(removed, FRAMEWORK),
+        `删除 README「${heading}」的分档最高分契约链接后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`README.md「${heading}」小节缺少分档最高分契约交叉链接`),
         ]),
       );
     }

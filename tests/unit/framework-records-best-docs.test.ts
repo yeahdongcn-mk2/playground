@@ -33,6 +33,7 @@ const SAVE_HEADING =
   '### 存档导出与导入（`src/share/save-file.ts` 与 `src/app/save-export.ts` / `src/app/save-import.ts`）';
 const RECORDS_HEADING =
   '### 战绩册（`src/share/report-history.ts` 与 `src/app/records-page.ts`）';
+const BEST_CONTRACT_HEADING = '### 分档最高分（`src/share/best-scores.ts`）';
 const MOBILE_HEADING = '### 12.1 浏览器覆盖与真实 iOS 限制';
 
 const RECORDS_BEST_ANCHOR = '- **本机最高分**';
@@ -136,6 +137,66 @@ const SAVE_E2E_FACTS = [
   '全程零 fetch / XHR / WebSocket',
 ] as const;
 
+/** Facts that must stay inside the 「分档最高分」 contract subsection. */
+const BEST_CONTRACT_FACTS = [
+  '四款难度游戏（贪食蛇 `snake`、俄罗斯方块 `tetris`、2048 `2048`、打砖块 `breakout`）',
+  '简单（`easy`）/ 普通（`normal`）/ 困难（`hard`）三档',
+  '纯模块 `src/share/best-scores.ts`',
+  '12 个分档键（4 游戏 × 3 档）',
+  '`playground:v1:<gameId>.best.<difficulty>`',
+  '`bestScoreStorageKey(gameId, difficulty)` 返回 `<gameId>.best.<difficulty>`',
+  '旧单值键 `snake.highscore` / `2048.best`',
+  '`LEGACY_BEST_SCORE_KEYS`',
+  '只归普通档',
+  '取新键与旧键的较大值',
+  '简单 / 困难档从不读取旧键',
+  '俄罗斯方块与打砖块没有旧键',
+  '旧键只读',
+  '从不写入或删除它',
+  '`readBestScore` / `readBestScores`',
+  '非负安全整数的规范十进制字符串',
+  '回退 `0`',
+  '从不抛异常',
+  '`#/records` 的「本机最高分」区只调用只读接口',
+  '`recordBestScore(storage, gameId, difficulty, score)`',
+  '严格大于当前档已有最高分',
+  '相等或更低不写',
+  '返回 `false`',
+  '写入后回读校验',
+  '不写入或删除旧键',
+  '不改其它档位、难度偏好或其它键',
+  '进入、切档、重开与刷新都按当前档读取最高分',
+  '只有本局得分严格超过当前档已有最高分',
+  '「新纪录！」',
+  '「这局刷新了你的最高分。」',
+  '平过或未超过当前档纪录不算新纪录',
+  '跨标签页同步时较高的已存纪录优先',
+  '存储不可用时仍按内存纪录更新 HUD 与新纪录文案',
+  '`start.config.difficulty`',
+  '挑战为链接档位，每日固定 `normal`',
+  '最高分的读取与写入归属该档',
+  '不覆盖本地难度偏好',
+  '玩家在对局中显式切档仍按共享难度契约写入偏好并切换到该档最高分',
+  '只导入 `StorageService` 类型与 `DIFFICULTY_TIERS`',
+  '不读时钟、随机数、DOM、引擎或网络',
+  '`src/share/best-scores.test.ts`',
+  '`src/games/snake/snake-view.test.ts`',
+  '`src/games/tetris/tetris-view.test.ts`',
+  '`src/games/2048/view.test.ts`',
+  '`src/games/breakout/view.test.ts`',
+  '`src/games/breakout/challenge-start.test.ts`',
+  '`tests/e2e/snake.spec.ts`',
+  '`tests/e2e/tetris.spec.ts`',
+  '`tests/e2e/2048.spec.ts`',
+  '`tests/e2e/breakout.spec.ts`',
+  '`tests/e2e/snake-mobile-cases.ts`',
+  '`tests/e2e/tetris-mobile-cases.ts`',
+  '`tests/e2e/2048-mobile-cases.ts`',
+  '`tests/e2e/breakout-mobile-cases.ts`',
+  '`tests/e2e/records-cases.ts` 与 `tests/e2e/save-transfer-cases.ts`',
+  '12 个分档键的只读战绩册展示与存档往返',
+] as const;
+
 /** Existing records-history claims that the edit must not delete. */
 const RECORDS_EXISTING_FACTS = [
   '`playground:v1:report.history`',
@@ -149,8 +210,22 @@ const RECORDS_EXISTING_FACTS = [
 /** Files the documented coverage map names; each must exist. */
 const COVERAGE_FILES = [
   'src/share/best-scores.ts',
+  'src/share/best-scores.test.ts',
   'src/app/records-page.ts',
+  'src/games/snake/snake-view.test.ts',
+  'src/games/tetris/tetris-view.test.ts',
+  'src/games/2048/view.test.ts',
+  'src/games/breakout/view.test.ts',
+  'src/games/breakout/challenge-start.test.ts',
   'tests/unit/framework-records-best-docs.test.ts',
+  'tests/e2e/snake.spec.ts',
+  'tests/e2e/tetris.spec.ts',
+  'tests/e2e/2048.spec.ts',
+  'tests/e2e/breakout.spec.ts',
+  'tests/e2e/snake-mobile-cases.ts',
+  'tests/e2e/tetris-mobile-cases.ts',
+  'tests/e2e/2048-mobile-cases.ts',
+  'tests/e2e/breakout-mobile-cases.ts',
   'tests/e2e/records.spec.ts',
   'tests/e2e/records-record.spec.ts',
   'tests/e2e/records.mobile.spec.ts',
@@ -266,6 +341,28 @@ function collectProblems(framework: string): string[] {
     problems.push('docs/framework.md「战绩册」小节必须位于第 9 节「共享服务」内');
   }
 
+  const bestContractHeadingCount = framework
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() === BEST_CONTRACT_HEADING).length;
+  if (bestContractHeadingCount !== 1) {
+    problems.push(
+      `docs/framework.md 应恰好有一个「${BEST_CONTRACT_HEADING}」标题，实际 ${bestContractHeadingCount} 个`,
+    );
+  }
+  if (services !== null && !services.includes(BEST_CONTRACT_HEADING)) {
+    problems.push('docs/framework.md「分档最高分」小节必须位于第 9 节「共享服务」内');
+  }
+  const bestContract = sectionBody(framework, BEST_CONTRACT_HEADING);
+  if (bestContract === null) {
+    problems.push('docs/framework.md 缺少「分档最高分」小节');
+  } else {
+    for (const fact of BEST_CONTRACT_FACTS) {
+      if (!bestContract.includes(fact)) {
+        problems.push(`docs/framework.md「分档最高分」小节缺少必需内容：${fact}`);
+      }
+    }
+  }
+
   const records = sectionBody(framework, RECORDS_HEADING);
   if (records === null) {
     problems.push('docs/framework.md 缺少「战绩册」小节');
@@ -376,6 +473,24 @@ describe('framework records best-score documentation guard', () => {
       }
     }
 
+    const contract = sectionBody(FRAMEWORK, BEST_CONTRACT_HEADING);
+    if (contract === null) {
+      throw new Error('missing the per-difficulty best-score contract subsection');
+    }
+    for (const gameTitle of ['贪食蛇', '俄罗斯方块', '2048', '打砖块']) {
+      expect(contract).toContain(gameTitle);
+    }
+    for (const tierLabel of Object.values(DIFFICULTY_LABELS)) {
+      expect(contract).toContain(tierLabel);
+    }
+    for (const legacyKey of Object.values(LEGACY_BEST_SCORE_KEYS)) {
+      expect(contract).toContain(legacyKey);
+    }
+    for (const gameId of BEST_SCORE_GAME_IDS) {
+      expect(contract).toContain(`\`${gameId}\``);
+    }
+    expect(contract).toContain('`playground:v1:<gameId>.best.<difficulty>`');
+
     const bestSource = read('src/share/best-scores.ts');
     expect(bestSource).toContain('export function readBestScores(');
     const pageSource = read('src/app/records-page.ts');
@@ -406,6 +521,26 @@ describe('framework records best-score documentation guard', () => {
         problem.includes('必须位于第 9 节'),
       ),
     ).toBe(true);
+
+    const removedContract = FRAMEWORK.split(BEST_CONTRACT_HEADING).join('');
+    expect(
+      collectProblems(removedContract).some((problem) =>
+        problem.includes('「分档最高分」小节'),
+      ),
+    ).toBe(true);
+
+    const relocatedContract = FRAMEWORK.replace(
+      BEST_CONTRACT_HEADING,
+      '### 分档最高分（移出共享服务）',
+    ).replace(
+      '## 10. 新增一个 2D 游戏',
+      `## 10. 新增一个 2D 游戏\n\n${BEST_CONTRACT_HEADING}`,
+    );
+    expect(
+      collectProblems(relocatedContract).some((problem) =>
+        problem.includes('「分档最高分」小节必须位于第 9 节'),
+      ),
+    ).toBe(true);
   });
 
   it('fails when any required contract fact is deleted from its owning line', () => {
@@ -431,6 +566,22 @@ describe('framework records best-score documentation guard', () => {
           `${label} deleting "${fact}" must fail the guard`,
         ).not.toEqual([]);
       }
+    }
+
+    const contract = sectionBody(FRAMEWORK, BEST_CONTRACT_HEADING);
+    if (contract === null) {
+      throw new Error('missing the per-difficulty best-score contract subsection');
+    }
+    for (const fact of BEST_CONTRACT_FACTS) {
+      const mutated = FRAMEWORK.replace(contract, contract.split(fact).join(''));
+      expect(
+        collectProblems(mutated).some(
+          (problem) =>
+            problem.includes('「分档最高分」小节缺少必需内容') &&
+            problem.includes(fact),
+        ),
+        `best-score contract deleting "${fact}" must fail the guard`,
+      ).toBe(true);
     }
   });
 
