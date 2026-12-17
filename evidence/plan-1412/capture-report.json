@@ -3,11 +3,11 @@
   "issue": 1412,
   "subtask": "t1",
   "title": "Snake settlement achievement feedback Before / After evidence (Issue #1412 t1)",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1412/capture.mjs --after-commit f7c5ce330dc9c82919daa80dd0ad1d2a818a6593",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1412/capture.mjs --after-commit d1bc6e0dac49cecee686e13722e74e0412dfa262",
   "baselineCommit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
   "baselineShort": "9a4d61d5",
-  "afterCommit": "f7c5ce330dc9c82919daa80dd0ad1d2a818a6593",
-  "afterShort": "f7c5ce33",
+  "afterCommit": "d1bc6e0dac49cecee686e13722e74e0412dfa262",
+  "afterShort": "d1bc6e0d",
   "provenance": {
     "before": {
       "commit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
@@ -16,7 +16,7 @@
       "fileCount": 158
     },
     "after": {
-      "commit": "f7c5ce330dc9c82919daa80dd0ad1d2a818a6593",
+      "commit": "d1bc6e0dac49cecee686e13722e74e0412dfa262",
       "root": ".plan/plan-1412-after",
       "productTreeSha256": "1ed1a8decef3faf4eb734094623d991104bdd69905e8820f9d23f21234097511",
       "fileCount": 161
@@ -123,6 +123,11 @@
           "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
         },
         {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
           "name": "no-achievement-feedback",
           "pass": true,
           "detail": "0"
@@ -154,6 +159,9 @@
         "feedbackCount": 0,
         "feedbackBox": null,
         "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
         "unlockedIds": [],
         "unlockedTexts": [],
         "expectedUnlocks": [
@@ -202,9 +210,9 @@
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540425245}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540935225}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540423073"
+          "playground:v1:snake.lastPlayed": "1797540933032"
         }
       }
     },
@@ -248,6 +256,11 @@
           "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
         },
         {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
           "name": "no-achievement-feedback",
           "pass": true,
           "detail": "0"
@@ -279,6 +292,9 @@
         "feedbackCount": 0,
         "feedbackBox": null,
         "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
         "unlockedIds": [],
         "unlockedTexts": [],
         "expectedUnlocks": [
@@ -327,9 +343,9 @@
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540428845}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540938858}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540426667"
+          "playground:v1:snake.lastPlayed": "1797540936680"
         }
       }
     },
@@ -373,9 +389,24 @@
           "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
         },
         {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
           "name": "single-achievement-feedback",
           "pass": true,
           "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":406,\"y\":638.06,\"width\":310,\"height\":55.16}"
         },
         {
           "name": "unlocked-badges",
@@ -439,6 +470,9 @@
           "height": 55.16
         },
         "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
         "unlockedIds": [
           "snake.ten",
           "plays-10"
@@ -494,9 +528,9 @@
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540432511}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540942524}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540430334"
+          "playground:v1:snake.lastPlayed": "1797540940345"
         }
       }
     },
@@ -540,9 +574,24 @@
           "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
         },
         {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
           "name": "single-achievement-feedback",
           "pass": true,
           "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":419.2,\"width\":262,\"height\":55.16}"
         },
         {
           "name": "unlocked-badges",
@@ -606,6 +655,9 @@
           "height": 55.16
         },
         "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
         "unlockedIds": [
           "snake.ten",
           "plays-10"
@@ -661,9 +713,9 @@
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:47\",\"accent\":\"#a3e635\"},\"at\":1797540436161}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540946141}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540433965"
+          "playground:v1:snake.lastPlayed": "1797540943977"
         }
       }
     }

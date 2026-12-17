@@ -15,6 +15,7 @@
  * Prepare both trees on the host from git archives (the linked worktree's git
  * dir is not mounted in the capture container):
  *
+ *   npm run deps:worktree
  *   mkdir -p .plan/plan-1412-before .plan/plan-1412-after
  *   git archive 9a4d61d5 | tar -x -C .plan/plan-1412-before
  *   git archive <after-commit> | tar -x -C .plan/plan-1412-after
@@ -77,6 +78,8 @@ const TEMP_DIR = '.plan/plan-1412-captures';
 const BEFORE_ROOT = '.plan/plan-1412-before';
 const AFTER_ROOT = '.plan/plan-1412-after';
 const BASELINE_COMMIT = '9a4d61d5416d86e600fb17d0a9665491eb2cb27c';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  'b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57';
 const DEFAULT_PREVIEW_PORT = 4612;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -205,6 +208,14 @@ function prepareRoot(root, phase) {
     );
   }
   const digest = computeProductTreeDigest(root);
+  if (phase === 'before') {
+    check(
+      digest.sha256 === BEFORE_PRODUCT_TREE_SHA256,
+      `before: product tree at ${displayRoot(root)} has sha256 ${digest.sha256}, ` +
+        `expected the pinned baseline ${BASELINE_COMMIT} tree ` +
+        `${BEFORE_PRODUCT_TREE_SHA256}. Re-extract git archive ${BASELINE_COMMIT.slice(0, 8)}.`,
+    );
+  }
   return {
     commit,
     root: displayRoot(root),
@@ -389,6 +400,24 @@ async function captureShot(browser, viewport, origin, phase) {
           box: rect(button),
         }));
         const feedbackBox = rect(feedback);
+        const overlayActionsElement = document.querySelector(
+          '[data-testid="overlay-actions"]',
+        );
+        const feedbackParent = feedback?.parentElement ?? null;
+        const feedbackStyle =
+          feedback === null ? null : window.getComputedStyle(feedback);
+        const feedbackVisible =
+          feedbackBox !== null &&
+          feedbackBox.width > 0 &&
+          feedbackBox.height > 0 &&
+          feedbackStyle !== null &&
+          feedbackStyle.display !== 'none' &&
+          feedbackStyle.visibility !== 'hidden' &&
+          Number(feedbackStyle.opacity) > 0;
+        const feedbackPlacement =
+          feedback !== null &&
+          feedbackParent === overlayActionsElement &&
+          overlayActionsElement?.lastElementChild === feedback;
         const overlaps = feedbackBox
           ? actionButtons
               .filter((button) => button.box !== null)
@@ -419,6 +448,8 @@ async function captureShot(browser, viewport, origin, phase) {
         }
         const inFrame =
           feedbackBox !== null &&
+          feedbackBox.width > 0 &&
+          feedbackBox.height > 0 &&
           feedbackBox.x >= -0.5 &&
           feedbackBox.y >= -0.5 &&
           feedbackBox.x + feedbackBox.width <= window.innerWidth + 0.5 &&
@@ -449,6 +480,10 @@ async function captureShot(browser, viewport, origin, phase) {
           feedbackCount: feedbacks.length,
           feedbackBox,
           feedbackInFrame: inFrame,
+          feedbackVisible,
+          feedbackPlacement,
+          feedbackParentTestId:
+            feedbackParent?.getAttribute('data-testid') ?? null,
           unlockedIds,
           unlockedTexts,
           expectedUnlocks,
@@ -482,10 +517,22 @@ async function captureShot(browser, viewport, origin, phase) {
     assert('no-horizontal-overflow', probe.scroll.overflowX <= 1, String(probe.scroll.overflowX));
     assert('save-and-challenge-actions', probe.actionButtons.length >= 3, JSON.stringify(probe.actionButtons.map((button) => button.testid)));
 
+    const expectedActions =
+      phase === 'before'
+        ? ['BUTTON', 'report-save-action', 'challenge-action']
+        : ['BUTTON', 'report-save-action', 'challenge-action', 'achievement-feedback'];
+    assert(
+      'overlay-action-structure',
+      JSON.stringify(probe.overlayActionsChildren) === JSON.stringify(expectedActions),
+      JSON.stringify(probe.overlayActionsChildren),
+    );
+
     if (phase === 'before') {
       assert('no-achievement-feedback', probe.feedbackCount === 0, String(probe.feedbackCount));
     } else {
       assert('single-achievement-feedback', probe.feedbackCount === 1, String(probe.feedbackCount));
+      assert('feedback-placement', probe.feedbackPlacement, JSON.stringify({ parent: probe.feedbackParentTestId }));
+      assert('feedback-visible', probe.feedbackVisible, JSON.stringify(probe.feedbackBox));
       assert(
         'unlocked-badges',
         JSON.stringify(probe.unlockedIds) === JSON.stringify(EXPECTED_UNLOCKS),
