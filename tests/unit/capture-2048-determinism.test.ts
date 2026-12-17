@@ -117,17 +117,86 @@ describe('2048 screenshot determinism guard', () => {
     expect(count(/getByTestId\('score'\)\.filter\(\{ hasText: '60' \}\)/g)).toBe(3);
   });
 
-  it('keeps all three gameover scenes on the stuck board and its final score', () => {
+  it('keeps all three gameover scenes on the stuck board and covers both settlements', () => {
     expect(SOURCE).toContain(
       "const STUCK_BOARD = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8'",
     );
-    expect(count(/open2048\(over, STUCK_BOARD\)/g)).toBe(3);
-    expect(count(/hasText: '本局 4 分 · 最大方块 16'/g)).toBe(3);
+    // Every desktop / mobile / WebKit gameover scene opens the stuck board
+    // twice: once with empty storage for the captured 4-point new record, and
+    // once with a higher stored record for the 「无路可走」 settlement.
+    expect(count(/openStuckGameOver\(over, null\)/g)).toBe(3);
+    expect(count(/openStuckGameOver\(noMoves, HIGHER_BEST_SCORE\)/g)).toBe(3);
+    expect(count(/open2048\(page, STUCK_BOARD\)/g)).toBe(1);
+    expect(SOURCE).toContain("const HIGHER_BEST_SCORE = '100';");
+
+    // The old single-state selectors must be gone; each settlement has its own
+    // pinned waiting conditions.
+    expect(count(/hasText: '本局 4 分 · 最大方块 16'/g)).toBe(0);
+    expect(count(/await waitForNewRecordSettlement\(/g)).toBe(3);
+    expect(count(/await waitForNoMovesSettlement\(/g)).toBe(3);
+  });
+
+  it('pins the new-record and no-move settlement waits on both storage states', () => {
+    const seed = functionCode('seed2048BestScore');
+    expect(seed).toContain("localStorage.removeItem(bestKey)");
+    expect(seed).toContain("localStorage.removeItem(legacyKey)");
+    expect(seed).toContain('localStorage.setItem(bestKey, value)');
+    expect(seed).toContain('BEST_SCORE_STORAGE_KEY');
+    expect(seed).toContain('LEGACY_BEST_SCORE_STORAGE_KEY');
+    expect(SOURCE).toContain(
+      "const BEST_SCORE_STORAGE_KEY = 'playground:v1:2048.best.normal';",
+    );
+    expect(SOURCE).toContain(
+      "const LEGACY_BEST_SCORE_STORAGE_KEY = 'playground:v1:2048.best';",
+    );
+
+    const helper = functionCode('openStuckGameOver');
+    expectInOrder(helper, [
+      'await seed2048BestScore(page, storedBest);',
+      'await open2048(page, STUCK_BOARD);',
+      "await page.keyboard.press('ArrowLeft');",
+    ]);
+
+    const newRecord = functionCode('waitForNewRecordSettlement');
+    expect(newRecord).toContain("hasText: '新纪录！'");
+    expect(newRecord).toContain("hasText: '这局刷新了你的最高分。'");
+    expect(newRecord).toContain("hasText: '本局 4 分 · 最高 4 分 · 最大方块 16'");
+    expect(newRecord).not.toContain('无路可走');
+
+    const noMoves = functionCode('waitForNoMovesSettlement');
+    expect(noMoves).toContain("hasText: '无路可走'");
+    expect(noMoves).toContain("hasText: '本局 4 分 · 最高 100 分 · 最大方块 16'");
+    expect(noMoves).not.toContain('新纪录！');
+
+    // Each scene calls the new-record wait on its captured page and the
+    // no-move wait exactly once on the seeded page.
+    for (const fn of ['captureDesktop', 'captureMobile']) {
+      const body = functionCode(fn);
+      expectInOrder(body, [
+        'openStuckGameOver(over, null)',
+        'waitForNewRecordSettlement(over)',
+        'after-2048-gameover-',
+        'openStuckGameOver(noMoves, HIGHER_BEST_SCORE)',
+        'waitForNoMovesSettlement(noMoves)',
+      ]);
+    }
+    const webkit = functionCode('captureWebkitMobile');
+    expectInOrder(webkit, [
+      'await openStuckGameOver(over, null);',
+      'await waitForNewRecordSettlement(over);',
+      'await settleBackdropLayersCompositing(over);',
+      'await openStuckGameOver(noMoves, HIGHER_BEST_SCORE);',
+      'await waitForNoMovesSettlement(noMoves);',
+    ]);
   });
 
   it('uses the same left move for every playing and gameover scene', () => {
-    // Three Chromium/WebKit playing captures plus three gameover captures.
-    expect(count(/keyboard\.press\('ArrowLeft'\)/g)).toBe(6);
+    // Three playing captures press ArrowLeft directly; the shared gameover
+    // helper presses the same move for all six settlement pages.
+    expect(count(/keyboard\.press\('ArrowLeft'\)/g)).toBe(4);
+    expect(functionCode('openStuckGameOver')).toContain(
+      "await page.keyboard.press('ArrowLeft');",
+    );
   });
 
   it('keeps ready on the warm-up + single-page stable path outside the sha256 manifest', () => {
@@ -267,7 +336,8 @@ describe('2048 screenshot determinism guard', () => {
       'await settle(playing)',
       'await settleSharedHeaderCompositing(playing)',
       "name: 'after-2048-gameover-webkit.png'",
-      'await open2048(over, STUCK_BOARD)',
+      'await openStuckGameOver(over, null)',
+      'await waitForNewRecordSettlement(over)',
       'await settle(over)',
       'await settleBackdropLayersCompositing(over)',
     ]);

@@ -148,6 +148,15 @@ const MERGE_BOARD = '2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.';
 const STUCK_BOARD = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8';
 /** Fixed debug RNG seed; the engine test pins the same value and boards. */
 const DEBUG_SEED = '135';
+/**
+ * Normal-tier 2048 best-score keys (matching `src/share/best-scores.ts`). The
+ * stuck board settles at 4 points, so clearing both keys makes the run a new
+ * record while a higher seeded value makes the same run end without moves.
+ */
+const BEST_SCORE_STORAGE_KEY = 'playground:v1:2048.best.normal';
+const LEGACY_BEST_SCORE_STORAGE_KEY = 'playground:v1:2048.best';
+/** Higher-than-4 standing record used to exercise the non-record settlement. */
+const HIGHER_BEST_SCORE = '100';
 
 let server = null;
 
@@ -179,6 +188,67 @@ async function open2048(page, board) {
   await page.getByTestId('overlay-title').filter({ hasText: '合并出 2048' }).waitFor();
   await page.getByTestId('status').filter({ hasText: '准备开始' }).waitFor();
   await settle(page);
+}
+
+/**
+ * Pin the current difficulty tier's best score before a gameover page loads.
+ * `null` clears the stored record (and the normal-tier legacy key) so the
+ * deterministic 4-point run is a new record; `HIGHER_BEST_SCORE` seeds a
+ * standing record above 4 so the same run settles as 「无路可走」 instead.
+ */
+async function seed2048BestScore(page, storedBest) {
+  await page.addInitScript(
+    ({ bestKey, legacyKey, value }) => {
+      localStorage.removeItem(legacyKey);
+      if (value === null) {
+        localStorage.removeItem(bestKey);
+        return;
+      }
+      localStorage.setItem(bestKey, value);
+    },
+    {
+      bestKey: BEST_SCORE_STORAGE_KEY,
+      legacyKey: LEGACY_BEST_SCORE_STORAGE_KEY,
+      value: storedBest,
+    },
+  );
+}
+
+/** Start the deterministic stuck board and make its single left move. */
+async function openStuckGameOver(page, storedBest) {
+  await seed2048BestScore(page, storedBest);
+  await open2048(page, STUCK_BOARD);
+  await page.keyboard.press('ArrowLeft');
+}
+
+/** Wait for an empty-storage 4-point run to settle as a new record. */
+async function waitForNewRecordSettlement(page) {
+  await page
+    .getByTestId('overlay-title')
+    .filter({ hasText: '新纪录！' })
+    .waitFor();
+  await page
+    .getByTestId('overlay-body')
+    .filter({ hasText: '这局刷新了你的最高分。' })
+    .waitFor();
+  // Wait for the complete score line, not just the new-record copy: it proves
+  // the final score, stored best and deterministic seeded spawn all rendered.
+  await page
+    .getByTestId('overlay-score')
+    .filter({ hasText: '本局 4 分 · 最高 4 分 · 最大方块 16' })
+    .waitFor();
+}
+
+/** Wait for the same run against a higher stored record to end without moves. */
+async function waitForNoMovesSettlement(page) {
+  await page
+    .getByTestId('overlay-title')
+    .filter({ hasText: '无路可走' })
+    .waitFor();
+  await page
+    .getByTestId('overlay-score')
+    .filter({ hasText: '本局 4 分 · 最高 100 分 · 最大方块 16' })
+    .waitFor();
 }
 
 async function captureDesktop(browser) {
@@ -219,18 +289,18 @@ async function captureDesktop(browser) {
     await playing.close();
 
     const over = await context.newPage();
-    await open2048(over, STUCK_BOARD);
-    await over.keyboard.press('ArrowLeft');
-    await over.getByTestId('overlay-title').filter({ hasText: '无路可走' }).waitFor();
-    // Wait for the final score line, not just the overlay: it proves the
-    // game-over text and the deterministic seeded spawn have both rendered.
-    await over
-      .getByTestId('overlay-score')
-      .filter({ hasText: '本局 4 分 · 最大方块 16' })
-      .waitFor();
+    await openStuckGameOver(over, null);
+    await waitForNewRecordSettlement(over);
     await settle(over);
     await capture(over, 'after-2048-gameover-desktop.png', true);
     await over.close();
+
+    // Exercise the other settlement state (a higher current-tier record) on a
+    // fresh page so the capture above stays the deterministic new-record run.
+    const noMoves = await context.newPage();
+    await openStuckGameOver(noMoves, HIGHER_BEST_SCORE);
+    await waitForNoMovesSettlement(noMoves);
+    await noMoves.close();
   }
 
   await context.close();
@@ -277,18 +347,18 @@ async function captureMobile(browser) {
     await playing.close();
 
     const over = await context.newPage();
-    await open2048(over, STUCK_BOARD);
-    await over.keyboard.press('ArrowLeft');
-    await over.getByTestId('overlay-title').filter({ hasText: '无路可走' }).waitFor();
-    // Wait for the final score line, not just the overlay: it proves the
-    // game-over text and the deterministic seeded spawn have both rendered.
-    await over
-      .getByTestId('overlay-score')
-      .filter({ hasText: '本局 4 分 · 最大方块 16' })
-      .waitFor();
+    await openStuckGameOver(over, null);
+    await waitForNewRecordSettlement(over);
     await settle(over);
     await capture(over, 'after-2048-gameover-mobile.png', false);
     await over.close();
+
+    // Same two-state coverage as desktop: a higher stored record still shows
+    // the non-record 「无路可走」 settlement.
+    const noMoves = await context.newPage();
+    await openStuckGameOver(noMoves, HIGHER_BEST_SCORE);
+    await waitForNoMovesSettlement(noMoves);
+    await noMoves.close();
   }
 
   await context.close();
@@ -385,25 +455,27 @@ async function captureWebkitMobile(browser) {
     await sampleWebkitState(context, {
       name: 'after-2048-gameover-webkit.png',
       prepare: async (over) => {
-        await open2048(over, STUCK_BOARD);
-        await over.keyboard.press('ArrowLeft');
-        await over
-          .getByTestId('overlay-title')
-          .filter({ hasText: '无路可走' })
-          .waitFor();
-        await over
-          .getByTestId('overlay-score')
-          .filter({ hasText: '本局 4 分 · 最大方块 16' })
-          .waitFor();
+        await openStuckGameOver(over, null);
+        await waitForNewRecordSettlement(over);
         await settle(over);
         // Same shared-header snapshot risk as playing, on the committed
-        // bf7548b7… bytes. The game-over card's translucent backdrop has its
+        // gameover bytes. The game-over card's translucent backdrop has its
         // own 1-LSB variants, so rebuild the header and that backdrop in one
         // committed frame; a separate header-only seam would resample the
         // overlay to another variant.
         await settleBackdropLayersCompositing(over);
       },
     });
+
+    // The committed WebKit gameover image is the empty-storage new-record
+    // settlement; a seeded higher record must still reach 「无路可走」.
+    const noMoves = await context.newPage();
+    try {
+      await openStuckGameOver(noMoves, HIGHER_BEST_SCORE);
+      await waitForNoMovesSettlement(noMoves);
+    } finally {
+      await noMoves.close();
+    }
   } finally {
     await context.close();
   }

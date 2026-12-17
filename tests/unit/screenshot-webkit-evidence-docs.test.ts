@@ -252,8 +252,57 @@ describe('WebKit historical evidence docs (Issue #137)', () => {
       expect(WEBKIT_HISTORICAL).toContain(file);
       expect(reported).not.toContain(file);
     }
+    expect(WEBKIT_HISTORICAL).toContain('ac0ae4cb');
+    expect(WEBKIT_HISTORICAL).toContain('4d235d6d');
+    // The #1208 t3 values remain labelled as the earlier record.
     expect(WEBKIT_HISTORICAL).toContain('94b72d51');
     expect(WEBKIT_HISTORICAL).toContain('286bf7da');
+  });
+
+  it('records the #1358 t2 2048 settlement recapture in the manifest and committed PNGs', () => {
+    expect(WEBKIT_HISTORICAL).toContain('#1358');
+    expect(WEBKIT_HISTORICAL).toContain(
+      '53d9038d35cebea278cbe07ace101cc99d2ffc49',
+    );
+    const manifest = JSON.parse(
+      readFileSync(
+        join(ROOT, 'docs', 'screenshots', 'capture-sha256-manifest.json'),
+        'utf8',
+      ),
+    ) as {
+      captures: Array<{
+        file: string;
+        sha256: string;
+        command: string;
+        provenance: { captureCommit: string };
+      }>;
+    };
+    const expected = [
+      [
+        'after-2048-playing-webkit.png',
+        'ac0ae4cbee6da268245ac7d5db327deb0f2fa6177a23210db49c77d1fdaf9208',
+      ],
+      [
+        'after-2048-gameover-webkit.png',
+        '4d235d6dfaf10bd8c63ea544759e8c71d381a9ee807017aec2ac1fd988c4a0a1',
+      ],
+    ] as const;
+    for (const [file, sha256] of expected) {
+      const committed = createHash('sha256')
+        .update(readFileSync(join(ROOT, 'docs', 'screenshots', file)))
+        .digest('hex');
+      expect(committed, `${file} committed bytes`).toBe(sha256);
+      const capture = manifest.captures.find((entry) => entry.file === file);
+      expect(capture, `missing manifest entry for ${file}`).toBeDefined();
+      expect(capture?.sha256, `${file} manifest bytes`).toBe(sha256);
+      expect(capture?.command).toBe(
+        'npm run screenshots:container -- screenshots:2048:webkit',
+      );
+      expect(capture?.provenance.captureCommit).toBe(
+        '53d9038d35cebea278cbe07ace101cc99d2ffc49',
+      );
+      expect(WEBKIT_HISTORICAL).toContain(sha256);
+    }
   });
 
   it('records the fixed-then-load-dependent 2048 ready drift and its exclusion', () => {
@@ -266,6 +315,10 @@ describe('WebKit historical evidence docs (Issue #137)', () => {
     expect(WEBKIT_HISTORICAL).toContain('每通道最大 1');
     expect(WEBKIT_HISTORICAL).toContain('sticky 站点页眉文字带');
     expect(WEBKIT_HISTORICAL).toContain('滚动往返');
+    expect(WEBKIT_HISTORICAL).toContain(
+      'b22ab6a22c451d695eb0a82194b1e91bb5e285eaea14b0e0ef52ebb7a8dc342e',
+    );
+    // #1208 t3's ready hash stays in the labelled historical record.
     expect(WEBKIT_HISTORICAL).toContain(
       '4f3647d84c71ce7405d54a2c52d48b85294f9cf646d54185af78d8725ff33a04',
     );
