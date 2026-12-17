@@ -1,5 +1,7 @@
 export type GeneratedArtifactCommit = 'never' | 'with-change';
 
+export type GeneratedArtifactScopeCoverage = 'self' | 'self-or-downstream';
+
 export type GeneratedArtifactKind =
   | 'doc-counts'
   | 'e2e-counts'
@@ -11,6 +13,7 @@ export interface GeneratedArtifact {
   readonly id: string;
   readonly kind: GeneratedArtifactKind;
   readonly commit: GeneratedArtifactCommit;
+  readonly scopeCoverage: GeneratedArtifactScopeCoverage;
   readonly paths: readonly string[];
   readonly triggers: readonly string[];
   readonly updateCommands: readonly string[];
@@ -19,6 +22,7 @@ export interface GeneratedArtifact {
 }
 
 export const ARTIFACT_COMMIT_MODES: readonly GeneratedArtifactCommit[];
+export const ARTIFACT_SCOPE_COVERAGES: readonly GeneratedArtifactScopeCoverage[];
 export const ARTIFACT_KINDS: readonly GeneratedArtifactKind[];
 export const GENERATED_ARTIFACTS: readonly GeneratedArtifact[];
 

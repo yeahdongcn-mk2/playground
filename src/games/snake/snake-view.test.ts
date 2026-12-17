@@ -6,6 +6,14 @@ import type { AudioService } from '../../core/audio';
 import type { Canvas2DConfig } from '../../engine/canvas2d';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import {
+  BEST_SCORE_LOCK_NAME,
+  getBestScoreLockStatus,
+  resetBestScoreLockStatus,
+  subscribeBestScoreLockStatus,
+  type BestScoreLockManager,
+  type BestScoreLockStatus,
+} from '../../share/best-score-lock';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
@@ -181,6 +189,83 @@ class MemoryStore implements KeyValueStore {
 
   removeItem(key: string): void {
     this.values.delete(key);
+  }
+}
+
+/**
+ * Web Locks stand-in that holds every request until the test releases it, so
+ * the view's pending-write races (duplicate syncs, tier switch, restart, game
+ * over, destroy) are deterministic.
+ */
+class ControllableLockManager implements BestScoreLockManager {
+  /** Every lock name requested, in call order (pending requests included). */
+  readonly requestedNames: string[] = [];
+  /** Requests not released yet. */
+  readonly requests: Array<{
+    readonly name: string;
+    readonly callback: () => unknown | Promise<unknown>;
+    readonly resolve: (value: unknown) => void;
+    readonly reject: (reason?: unknown) => void;
+  }> = [];
+
+  /** Resolutions of callbacks that ran while their request stayed unresolved. */
+  private readonly heldResolutions: Array<() => void> = [];
+
+  request<T>(name: string, callback: () => T | Promise<T>): Promise<T> {
+    this.requestedNames.push(name);
+    return new Promise<T>((resolve, reject) => {
+      this.requests.push({
+        name,
+        callback: callback as () => unknown | Promise<unknown>,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+    });
+  }
+
+  /** Run the next queued callback but keep its request promise unresolved. */
+  async runNextCallback(): Promise<void> {
+    const pending = this.requests.shift();
+    if (!pending) {
+      throw new Error('Expected a pending Web Locks request');
+    }
+    try {
+      const outcome = await pending.callback();
+      this.heldResolutions.push(() => pending.resolve(outcome));
+    } catch (error) {
+      this.heldResolutions.push(() => pending.reject(error));
+    }
+  }
+
+  /** Resolve the request whose callback was run by `runNextCallback`. */
+  resolveNext(): void {
+    const settle = this.heldResolutions.shift();
+    if (!settle) {
+      throw new Error('Expected a held Web Locks resolution');
+    }
+    settle();
+  }
+
+  async releaseNext(): Promise<void> {
+    await this.runNextCallback();
+    this.resolveNext();
+  }
+}
+
+/** Web Locks stand-in whose request promise rejects before the callback runs. */
+class RejectingLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+
+  request<T>(name: string): Promise<T> {
+    this.requests.push(name);
+    return Promise.reject(new Error('lock request denied'));
+  }
+}
+
+/** Drain the promise chain of an async best-score write and its view callback. */
+async function flushBestScoreWrites(): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) {
+    await Promise.resolve();
   }
 }
 
@@ -465,6 +550,7 @@ beforeEach(() => {
   clickedAnchors = [];
   store = new MemoryStore();
   services = createServices();
+  resetBestScoreLockStatus();
 
   // jsdom has no object URL support, and a real anchor click would attempt a
   // navigation. Record the synthetic download instead.
@@ -491,6 +577,7 @@ afterEach(() => {
   mounted?.handle.destroy();
   mounted?.root.remove();
   mounted = null;
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
   window.location.hash = '';
@@ -1946,6 +2033,7 @@ describe('snake per-difficulty best scores', () => {
     store.sets.length = 0;
 
     expect(stepOnce(scene)).toBe('ate');
+    await flushBestScoreWrites();
     expect(wroteBest).toBe(true);
     expect(readsAfterWrite).toBeGreaterThanOrEqual(2);
     expect(store.sets).toContain(BEST_SCORE_KEYS.normal);
@@ -1993,6 +2081,7 @@ describe('snake per-difficulty best scores', () => {
     store.sets.length = 0;
 
     expect(stepOnce(scene)).toBe('ate');
+    await flushBestScoreWrites();
     expect(raised).toBe(true);
     expect(scoreWhenRaised).toBe(10);
     expect(textOf(root, 'best')).toBe('10');
@@ -2023,6 +2112,7 @@ describe('snake per-difficulty best scores', () => {
     );
     press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
     expect(stepOnce(scene)).toBe('ate');
+    await flushBestScoreWrites();
     expect(textOf(root, 'best')).toBe('10');
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('5');
 
@@ -2193,6 +2283,507 @@ describe('snake per-difficulty best scores', () => {
     expect(textOf(root, 'best')).toBe('30');
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('5');
     expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('40');
+  });
+
+  it('serialises concurrent snake writes so a lower score cannot overwrite a higher one', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+
+    let first: MountedView | undefined;
+    let second: MountedView | undefined;
+    try {
+      first = await mount('#/games/snake?debug=1&food=11,10&seed=7');
+      press(
+        button(
+          first.root,
+          '[data-testid="overlay"] [data-action="primary"]',
+        ),
+      );
+      expect(stepOnce(first.scene)).toBe('ate');
+
+      // A second tab on the same shared storage reaches a higher score while
+      // the first tab's lock request is still queued.
+      second = await mount('#/games/snake?debug=1&food=11,10&seed=7');
+      const secondState: SnakeSnapshot = {
+        ...second.scene.engine.state,
+        status: 'running',
+        score: 20,
+      };
+      Object.defineProperty(second.scene.engine, 'state', {
+        configurable: true,
+        get: () => secondState,
+      });
+      second.scene.callbacks.onStep('ate');
+
+      expect(locks.requestedNames).toEqual([
+        BEST_SCORE_LOCK_NAME,
+        BEST_SCORE_LOCK_NAME,
+      ]);
+      expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('5');
+
+      // The queued requests run one at a time in lock order: 10 is persisted,
+      // then the locked writer re-reads it and writes the higher 20 over it.
+      await locks.releaseNext();
+      await flushBestScoreWrites();
+      expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+      expect(textOf(first.root, 'best')).toBe('10');
+
+      await locks.releaseNext();
+      await flushBestScoreWrites();
+      expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
+      expect(textOf(second.root, 'best')).toBe('20');
+
+      // The first tab's next sync follows the cross-tab record and drops its
+      // own stale new-record claim.
+      first.scene.callbacks.onStep('ate');
+      expect(textOf(first.root, 'best')).toBe('20');
+      expect(getBestScoreLockStatus()).toEqual({
+        degraded: false,
+        fallbackReason: null,
+        degradedAttempts: 0,
+      });
+    } finally {
+      first?.handle.destroy();
+      first?.root.remove();
+      second?.handle.destroy();
+      second?.root.remove();
+      if (mounted === first || mounted === second) {
+        mounted = null;
+      }
+    }
+  });
+
+  it('follows a higher score written by another tab between the view pre-read and the locked write', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    expect(textOf(root, 'best')).toBe('5');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    // The view's pre-read saw 5 and queued a write of 10. Before the lock
+    // callback runs, another tab stores a higher record.
+    expect(locks.requests).toHaveLength(1);
+    expect(textOf(root, 'best')).toBe('10');
+    store.values.set(BEST_SCORE_KEYS.normal, '100');
+    store.sets.length = 0;
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('100');
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(textOf(root, 'best')).toBe('100');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(textOf(root, 'overlay-body')).toBe('再来一局，冲一次最高分。');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 100 分');
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('100');
+  });
+
+  it('queues one write when sync repeats before the lock request settles', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('5');
+    store.sets.length = 0;
+
+    // Repeated step / terminal syncs before the promise settles must not
+    // request or perform the same write again.
+    scene.callbacks.onStep('ate');
+    scene.callbacks.onStep('ate');
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+
+    scene.callbacks.onStep('ate');
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(textOf(root, 'best')).toBe('10');
+  });
+
+  it('coalesces an in-flight write for the same tier and score after a tier round trip', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    store.setItem(BEST_SCORE_KEYS.hard, '50');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(textOf(root, 'best')).toBe('10');
+
+    // Leave normal while its score-10 write is still in flight, then come back.
+    press(difficultyButton(root, 'hard'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    press(difficultyButton(root, 'normal'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(textOf(root, 'best')).toBe('5');
+
+    // A new round reaching the same score must reuse the pending write rather
+    // than queue a second lock request for the same tier and score.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(locks.requestedNames).toHaveLength(1);
+    store.sets.length = 0;
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+
+    // The new round started at 5 and raised the record to 10 through the
+    // coalesced write, so its settlement must still claim the new record.
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+  });
+
+  it('ignores a previous tier write that settles after switching difficulty', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    store.setItem(BEST_SCORE_KEYS.hard, '50');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requests).toHaveLength(1);
+
+    press(difficultyButton(root, 'hard'));
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(textOf(root, 'best')).toBe('50');
+    store.sets.length = 0;
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    // The old tier's achieved score still persists there, but the settled
+    // callback must not overwrite the newly selected tier's HUD or flags.
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('50');
+    expect(textOf(root, 'best')).toBe('50');
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(scene.engine.currentStatus).toBe('ready');
+  });
+
+  it('keeps a restarted round from claiming the previous round write as its own record', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requests).toHaveLength(1);
+
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(RESTART_SEED));
+    press(button(root, '[data-action="restart"]'));
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(scene.engine.state.score).toBe(0);
+    expect(textOf(root, 'best')).toBe('10');
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+    expect(textOf(root, 'best')).toBe('10');
+
+    store.sets.length = 0;
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 10 分');
+  });
+
+  it('reconciles the finished overlay when a pending write settles after game over', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+    expect(scene.engine.currentStatus).toBe('gameover');
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+
+    // Another tab wins the lock first and stores a higher record.
+    store.values.set(BEST_SCORE_KEYS.normal, '100');
+    store.sets.length = 0;
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('100');
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(textOf(root, 'best')).toBe('100');
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(textOf(root, 'overlay-body')).toBe('再来一局，冲一次最高分。');
+    expect(textOf(root, 'overlay-score')).toBe('本局 10 分 · 最高 100 分');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('ignores a pending write callback after the view is destroyed', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const view = await mount('#/games/snake?debug=1&food=11,10&seed=7');
+    press(button(view.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(view.scene)).toBe('ate');
+    expect(locks.requests).toHaveLength(1);
+    expect(textOf(view.root, 'best')).toBe('10');
+
+    view.handle.destroy();
+    // Keep the root in the DOM so a late callback's DOM write would show.
+    store.values.set(BEST_SCORE_KEYS.normal, '100');
+    store.sets.length = 0;
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('100');
+    expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
+    expect(textOf(view.root, 'best')).toBe('10');
+
+    // A scene callback firing after destroy must be ignored before it can
+    // reconcile with storage or repaint the last shown score.
+    const snapshot = view.root.outerHTML;
+    view.scene.callbacks.onStep('ate');
+    expect(view.root.outerHTML).toBe(snapshot);
+  });
+
+  it('uses the documented lock-free fallback and exposes the degradation when Web Locks is unavailable', async () => {
+    vi.stubGlobal('navigator', {});
+    const statuses: BestScoreLockStatus[] = [];
+    const unsubscribe = subscribeBestScoreLockStatus((status) => {
+      statuses.push(status);
+    });
+    try {
+      store.setItem(DIFFICULTY_KEY, 'easy');
+      store.setItem(BEST_SCORE_KEYS.easy, '5');
+      const { root, scene } = await mount(
+        '#/games/snake?debug=1&food=11,10&seed=7',
+      );
+      press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+      expect(stepOnce(scene)).toBe('ate');
+      await flushBestScoreWrites();
+
+      expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('10');
+      expect(store.values.has(BEST_SCORE_KEYS.normal)).toBe(false);
+      expect(store.values.has(BEST_SCORE_KEYS.hard)).toBe(false);
+      expect(store.values.has(HIGH_SCORE_KEY)).toBe(false);
+      expect(textOf(root, 'best')).toBe('10');
+      expect(getBestScoreLockStatus()).toEqual({
+        degraded: true,
+        fallbackReason: 'unsupported',
+        degradedAttempts: 1,
+      });
+      expect(statuses.at(-1)).toEqual(getBestScoreLockStatus());
+
+      dieAgainstTopWall(scene);
+      expect(overlayTitle(root)).toBe('新纪录！');
+      expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+      expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('10');
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('falls back to a lock-free write and exposes the failure when the lock request rejects', async () => {
+    const locks = new RejectingLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    store.setItem(BEST_SCORE_KEYS.hard, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    await flushBestScoreWrites();
+
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(store.sets).toContain(BEST_SCORE_KEYS.hard);
+    expect(store.sets).not.toContain(HIGH_SCORE_KEY);
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('10');
+    expect(store.values.has(BEST_SCORE_KEYS.normal)).toBe(false);
+    expect(textOf(root, 'best')).toBe('10');
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: true,
+      fallbackReason: 'lock-request-failed',
+      degradedAttempts: 1,
+    });
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+  });
+
+  it('keeps challenge tier ownership and new-record copy on the Web Locks path', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_SCORE_KEYS.easy, '30');
+    store.setItem(BEST_SCORE_KEYS.normal, '20');
+    store.setItem(BEST_SCORE_KEYS.hard, '5');
+    store.setItem(HIGH_SCORE_KEY, '99');
+    const start: GameStart = {
+      seed: 9_001,
+      config: { difficulty: 'hard' },
+    };
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+      start,
+    );
+    expect(pressedDifficulty(root)).toEqual(['hard']);
+    expect(textOf(root, 'best')).toBe('5');
+    store.sets.length = 0;
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requests).toHaveLength(1);
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.hard]);
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('10');
+    expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('30');
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
+    expect(store.values.get(HIGH_SCORE_KEY)).toBe('99');
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+    expect(textOf(root, 'best')).toBe('10');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+  });
+
+  it('keeps daily normal tier ownership and new-record copy on the Web Locks path', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    store.setItem(BEST_SCORE_KEYS.easy, '30');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    store.setItem(BEST_SCORE_KEYS.hard, '40');
+    store.setItem(HIGH_SCORE_KEY, '3');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+      dailyStart(),
+    );
+    expect(pressedDifficulty(root)).toEqual(['normal']);
+    expect(textOf(root, 'best')).toBe('5');
+    store.sets.length = 0;
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requests).toHaveLength(1);
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+    expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('30');
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('40');
+    expect(store.values.get(HIGH_SCORE_KEY)).toBe('3');
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('hard');
+    expect(textOf(root, 'best')).toBe('10');
+
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'normal' });
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('hard');
+    const entries = dailyRecords();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.date).toBe(DAILY_DATE);
+    expect(entries[0]?.game).toBe('snake');
+  });
+
+  it('does not revive a new-record claim when a lower recorded write settles after another tab ties the current score', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requestedNames).toHaveLength(1);
+
+    // The locked callback writes this run's 10 successfully, but its request
+    // promise is still unresolved, so the view's completion callback is late.
+    await locks.runNextCallback();
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+
+    // Before that callback runs, the run reaches 20, another tab ties 20 and
+    // the game finishes on that tied score.
+    const tiedState: SnakeSnapshot = {
+      ...scene.engine.state,
+      status: 'gameover',
+      score: 20,
+    };
+    Object.defineProperty(scene.engine, 'state', {
+      configurable: true,
+      get: () => tiedState,
+    });
+    store.values.set(BEST_SCORE_KEYS.normal, '20');
+    scene.callbacks.onStep('died');
+    expect(textOf(root, 'best')).toBe('20');
+    expect(overlayTitle(root)).toBe('撞上了');
+
+    // Settling the earlier lower 10 write must not turn the tied 20 into this
+    // run's new record.
+    locks.resolveNext();
+    await flushBestScoreWrites();
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
+    expect(textOf(root, 'best')).toBe('20');
+    expect(overlayTitle(root)).toBe('撞上了');
+    expect(textOf(root, 'overlay-score')).toBe('本局 20 分 · 最高 20 分');
   });
 });
 

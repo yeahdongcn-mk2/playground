@@ -579,13 +579,13 @@ games/<game>/scene → 对应引擎（动态 import）
 ```bash
 npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 6636 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run test:unit    # 6655 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.75 KB (21.40 KB gzip)
-# All JS chunks: 135.18 KB gzip (2D game budget 180 KB)
+# Entry JS: 74.79 KB (21.42 KB gzip)
+# All JS chunks: 135.59 KB gzip (2D game budget 180 KB)
 # CSS: 26.00 KB gzip
-# Zhen Sha view JS: zhen-sha-view-CZgznnOD.js 13.77 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-LsK8ZjFq.js 13.77 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -630,6 +630,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 ### 浏览器覆盖范围
 
 扫雷窄屏首屏契约与 framework、扫雷触屏手势 / 触屏难度表单、贪食蛇、俄罗斯方块、2048、打砖块、每日一局、战报与挑战闭环的手机端用例、`#/about` 闭环，以及 PWA 离线入口现在由 Chromium 与 WebKit 两套 Playwright 模拟共同验证；这些用例复用同一份共享用例模块，触摸滑动 / 拖动也不再依赖 Chromium 专用的 CDP 注入：
+
+2048 的 reload / 同路由重开覆盖：`tests/e2e/2048-helpers.ts` 的 `open2048` 在页面已位于 2048 路由时先给旧调试 API 打 `__open2048Stale` 标记，再用 `history.replaceState` 只替换 hash 后调用 `page.reload()` 强制加载新文档，并轮询确认 `window.__playground` 属于新挂载实例；手机共享用例 `tests/e2e/2048-mobile-cases.ts` 在 reload 后同路由重开前标记旧文档 / 旧实例，随后断言旧文档 / 旧实例不残留且新实例的 board / seed / score / status 就绪；桌面 `tests/e2e/2048.spec.ts` 的两条 reload 后同路由重开用例保留新实例的 board / seed / score / status / best / 难度档断言；回归用例 `tests/e2e/2048-open-instance.spec.ts` 覆盖旧文档 / 旧实例不残留、`MERGE_BOARD` 与首次 `ArrowLeft` 得 8 分。`tests/unit/browser-coverage-docs.test.ts` 中的 2048 同路由重开守卫锁定上述旧文档 / 旧实例标记、`history.replaceState` 后的 `page.reload()` 新文档加载与就绪断言，删减或弱化任一标记或断言都会失败。
 
 **PWA 离线语义**（#873）：
 
