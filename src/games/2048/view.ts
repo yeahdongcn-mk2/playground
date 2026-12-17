@@ -7,6 +7,7 @@ import type {
   ChallengeStartConfig,
 } from '../../share/challenge-link';
 import {
+  ACHIEVEMENT_GAME_IDS,
   readAchievementProgress,
   type AchievementProgress,
 } from '../../share/achievements';
@@ -749,7 +750,9 @@ export async function mount2048(
     if (
       achievementBefore !== null &&
       achievementAfter !== null &&
-      hasRecordedProgress(achievementAfter)
+      hasRecordedProgress(achievementAfter) &&
+      (hasRecordedProgress(achievementBefore) ||
+        matchesEmptySettlementWrite(achievementAfter, dailyDate !== null))
     ) {
       try {
         const feedback = createAchievementSettlement(
@@ -800,6 +803,29 @@ export async function mount2048(
       progress.dailyDays > 0 ||
       Object.values(progress.plays).some((count) => count > 0)
     );
+  }
+
+  /**
+   * When the `before` snapshot is empty, this settlement writes exactly one
+   * 2048 play and, on a daily round, at most one daily day. Any other `after`
+   * value means the empty `before` was a failed read folded by the shared
+   * reader into empty progress (for example only the before read throws), so
+   * hide the feedback instead of reporting already-unlocked badges as new.
+   */
+  function matchesEmptySettlementWrite(
+    progress: AchievementProgress,
+    daily: boolean,
+  ): boolean {
+    for (const gameId of ACHIEVEMENT_GAME_IDS) {
+      const expected = gameId === '2048' ? 1 : 0;
+      if (progress.plays[gameId] !== expected) {
+        return false;
+      }
+    }
+    if (daily) {
+      return progress.dailyDays === 0 || progress.dailyDays === 1;
+    }
+    return progress.dailyDays === 0;
   }
 
   /** Remove the finished run's actions when leaving the game-over state. */

@@ -1086,6 +1086,35 @@ describe('2048 settlement achievement feedback', () => {
     expect(history()).toHaveLength(1);
     expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
   });
+
+  it('silently hides feedback when only the before achievement read fails', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { '2048': 1 });
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('only the before achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+    await flushBestScoreWrites();
+
+    // The after snapshot still records the second play, but without a valid
+    // before snapshot the already-unlocked 2048·首局 must not reappear as new.
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(2);
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+  });
 });
 
 describe('2048 automatic report history', () => {

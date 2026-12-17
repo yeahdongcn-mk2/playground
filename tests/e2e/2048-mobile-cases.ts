@@ -20,6 +20,177 @@ import { endTouch, moveTouch, startTouch } from './touch-input';
 
 type Board = Game2048Snapshot['board'];
 
+/** Local achievement progress key seeded before a settlement under test. */
+const ACHIEVEMENT_PROGRESS_KEY = 'playground:v1:achievement.progress';
+
+/**
+ * Seed one game's settled-round count before the page boots so a settlement
+ * either unlocks a badge (count 0) or only renders the next-badge row (count 1).
+ */
+async function seed2048AchievementPlays(
+  page: Page,
+  plays: number,
+): Promise<void> {
+  await page.addInitScript(
+    ({ key, count }) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ version: 1, plays: { '2048': count }, dailyDays: 0 }),
+      );
+    },
+    { key: ACHIEVEMENT_PROGRESS_KEY, count: plays },
+  );
+}
+
+interface SettlementLayoutMeasurement {
+  readonly label: string;
+  readonly height: number;
+  readonly visibleHeight: number;
+  readonly isButton: boolean;
+  readonly hitTarget: boolean;
+}
+
+/**
+ * Measure the real browser layout at 320x640: every unlocked / next badge row
+ * and action button must be fully visible inside its clipping chain without
+ * scrolling, each action keeps a 44px visible touch target, the feedback block
+ * must not overlap any action button, and nothing scrolls sideways.
+ *
+ * A rect-only or CSS-text assertion cannot catch the in-stage `overflow:
+ * hidden` clip this replaces; the measurement walks the real clipping ancestors
+ * (stopping at a fixed-position layer, which ancestors cannot clip) and hit-tests
+ * each element's visible centre.
+ */
+async function expectSettlementLayoutAt320(page: Page): Promise<void> {
+  const measurement = await page.evaluate(() => {
+    const overlay = document.querySelector<HTMLElement>(
+      '[data-testid="overlay"]',
+    );
+    if (overlay === null) {
+      throw new Error('2048 overlay is missing');
+    }
+    const feedback = overlay.querySelector<HTMLElement>(
+      '[data-testid="achievement-feedback"]',
+    );
+    if (feedback === null) {
+      throw new Error('2048 achievement feedback is missing');
+    }
+    const targets: Array<{
+      label: string;
+      element: HTMLElement;
+      isButton: boolean;
+    }> = [];
+    for (const element of feedback.querySelectorAll<HTMLElement>(
+      '[data-testid^="achievement-unlocked-"]',
+    )) {
+      targets.push({
+        label: element.dataset.testid ?? 'unlocked badge',
+        element,
+        isButton: false,
+      });
+    }
+    const next = feedback.querySelector<HTMLElement>(
+      '[data-testid="achievement-next"]',
+    );
+    if (next === null) {
+      throw new Error('2048 achievement next-badge row is missing');
+    }
+    targets.push({ label: 'achievement-next', element: next, isButton: false });
+    const buttons = overlay.querySelectorAll<HTMLElement>(
+      '[data-testid="overlay-actions"] button',
+    );
+    if (buttons.length === 0) {
+      throw new Error('2048 settlement buttons are missing');
+    }
+    for (const element of buttons) {
+      targets.push({
+        label: `action button ${element.textContent?.trim() ?? ''}`,
+        element,
+        isButton: true,
+      });
+    }
+
+    const feedbackRect = feedback.getBoundingClientRect();
+    const overlapsButton = Array.from(buttons).some((button) => {
+      const rect = button.getBoundingClientRect();
+      return !(
+        rect.right <= feedbackRect.left ||
+        rect.left >= feedbackRect.right ||
+        rect.bottom <= feedbackRect.top ||
+        rect.top >= feedbackRect.bottom
+      );
+    });
+
+    const measurements: SettlementLayoutMeasurement[] = [];
+    for (const { label, element, isButton } of targets) {
+      const rect = element.getBoundingClientRect();
+      let top = 0;
+      let bottom = window.innerHeight;
+      for (
+        let node = element.parentElement;
+        node !== null;
+        node = node.parentElement
+      ) {
+        const style = getComputedStyle(node);
+        const nodeRect = node.getBoundingClientRect();
+        if (style.overflowY !== 'visible') {
+          top = Math.max(top, nodeRect.top);
+          bottom = Math.min(bottom, nodeRect.bottom);
+        }
+        if (style.position === 'fixed') {
+          break;
+        }
+      }
+      const visibleTop = Math.max(rect.top, top);
+      const visibleBottom = Math.min(rect.bottom, bottom);
+      const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+      const centerY = (visibleTop + visibleBottom) / 2;
+      const centerX = rect.left + rect.width / 2;
+      const hit =
+        visibleHeight > 0 ? document.elementFromPoint(centerX, centerY) : null;
+      measurements.push({
+        label,
+        height: rect.height,
+        visibleHeight,
+        isButton,
+        hitTarget: hit === element || element.contains(hit),
+      });
+    }
+
+    return {
+      measurements,
+      overlapsButton,
+      overlayHorizontalOverflow: overlay.scrollWidth - overlay.clientWidth,
+    };
+  });
+
+  expect(
+    measurement.overlayHorizontalOverflow,
+    'the settlement overlay must not scroll horizontally',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    measurement.overlapsButton,
+    'the achievement feedback must not cover any settlement button',
+  ).toBe(false);
+  for (const item of measurement.measurements) {
+    expect(item.height, `${item.label} height`).toBeGreaterThan(0);
+    expect(
+      item.visibleHeight,
+      `${item.label} must be fully visible at 320x640`,
+    ).toBeGreaterThanOrEqual(item.height - 1);
+    if (item.isButton) {
+      expect(
+        item.visibleHeight,
+        `${item.label} must keep a 44px visible touch target`,
+      ).toBeGreaterThanOrEqual(44);
+    }
+    expect(
+      item.hitTarget,
+      `${item.label} must be the visible hit target`,
+    ).toBe(true);
+  }
+}
+
 interface Debug2048State extends Game2048Snapshot {
   readonly seed: number;
 }
@@ -202,8 +373,9 @@ export function define2048MobileCases(): void {
     test('shows the new-record settlement after a run ends with no moves', async ({
       page,
     }) => {
-      await open2048(page, { board: NEAR_STUCK_BOARD });
-      await expectReadyBoard(page, { board: NEAR_STUCK_BOARD, seed: 1 });
+      await page.setViewportSize({ width: 320, height: 640 });
+      await open2048(page, { board: NEAR_STUCK_BOARD, seed: 135 });
+      await expectReadyBoard(page, { board: NEAR_STUCK_BOARD, seed: 135 });
       await startGame(page);
       await page.keyboard.press('ArrowLeft');
       await expect.poll(() => readStatus(page)).toBe('gameover');
@@ -213,15 +385,24 @@ export function define2048MobileCases(): void {
         '本局 4 分 · 最高 4 分 · 最大方块 16',
       );
       await expect(page.getByTestId('status')).toHaveText('已结束');
+      // A fresh profile unlocks 2048·首局 and still renders the next badge row.
+      await expect(page.getByTestId('achievement-feedback')).toBeVisible();
+      await expect(
+        page.locator('[data-testid="achievement-unlocked-2048.first"]'),
+      ).toHaveCount(1);
+      await expect(page.getByTestId('achievement-next')).toContainText('下一枚：');
+      await expectSettlementLayoutAt320(page);
       await expectNoHorizontalOverflow(page);
     });
 
     test('shows the no-moves settlement when the current tier record is higher', async ({
       page,
     }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
       await seed2048BestScores(page, { normal: 64 });
-      await open2048(page, { board: NEAR_STUCK_BOARD });
-      await expectReadyBoard(page, { board: NEAR_STUCK_BOARD, seed: 1 });
+      await seed2048AchievementPlays(page, 1);
+      await open2048(page, { board: NEAR_STUCK_BOARD, seed: 135 });
+      await expectReadyBoard(page, { board: NEAR_STUCK_BOARD, seed: 135 });
       await startGame(page);
       await page.keyboard.press('ArrowLeft');
       await expect.poll(() => readStatus(page)).toBe('gameover');
@@ -234,6 +415,13 @@ export function define2048MobileCases(): void {
       );
       await expect(page.getByTestId('best')).toHaveText('64');
       await expect(page.getByTestId('status')).toHaveText('已结束');
+      // A profile that already played one round shows only the next badge row.
+      await expect(page.getByTestId('achievement-feedback')).toBeVisible();
+      await expect(
+        page.locator('[data-testid^="achievement-unlocked-"]'),
+      ).toHaveCount(0);
+      await expect(page.getByTestId('achievement-next')).toContainText('下一枚：');
+      await expectSettlementLayoutAt320(page);
       await expectNoHorizontalOverflow(page);
     });
 
