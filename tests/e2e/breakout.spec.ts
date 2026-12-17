@@ -217,7 +217,7 @@ test.describe('breakout gameplay', () => {
 
     await expect(page.getByTestId('score')).toHaveText('10');
     await expect(page.getByTestId('best')).toHaveText('10');
-    expect(await readStoredBestScore(page, 'normal')).toBe('10');
+    await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('10');
     expect(await readStoredBestScore(page, 'easy')).toBe('120');
     expect(await readStoredBestScore(page, 'hard')).toBe('90');
     // Pause the loop before the remaining assertions. A hit ball falls off the
@@ -244,7 +244,7 @@ test.describe('breakout gameplay', () => {
     await expect(page.locator('[data-testid="breakout-board"] canvas')).toBeVisible();
     await expect(page.getByTestId('score')).toHaveText('10');
     await expect(page.getByTestId('best')).toHaveText('10');
-    expect(await readStoredBestScore(page, 'normal')).toBe('10');
+    await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('10');
   });
 
   test('Space starts and continues, R and the side button restart', async ({ page }) => {
