@@ -745,19 +745,21 @@ export async function mount2048(
     if (dailyDate !== null) {
       recordDaily(dailyDate, '2048', summary, services.storage);
     }
-    if (achievementBefore !== null) {
-      const achievementAfter = readAchievementSnapshot();
-      if (achievementAfter !== null) {
-        try {
-          const feedback = createAchievementSettlement(
-            achievementBefore,
-            achievementAfter,
-          );
-          achievementSettlement = feedback;
-          overlayActions.append(feedback);
-        } catch {
-          achievementSettlement = null;
-        }
+    const achievementAfter = readAchievementSnapshot();
+    if (
+      achievementBefore !== null &&
+      achievementAfter !== null &&
+      hasRecordedProgress(achievementAfter)
+    ) {
+      try {
+        const feedback = createAchievementSettlement(
+          achievementBefore,
+          achievementAfter,
+        );
+        achievementSettlement = feedback;
+        overlayActions.append(feedback);
+      } catch {
+        achievementSettlement = null;
       }
     }
     const challenge = createChallengeSettlement({
@@ -774,9 +776,9 @@ export async function mount2048(
   /**
    * Read one achievement snapshot, or `null` when the read fails.
    *
-   * The shared reader already returns the empty progress on a missing or
-   * corrupt store, so this guard only covers a failing read itself: feedback
-   * is hidden while save, challenge and best-score writes still proceed.
+   * The shared reader normally folds a storage failure into the empty progress
+   * object, so an unexpected throw is treated the same way: feedback is hidden
+   * while save, challenge and best-score writes still proceed.
    */
   function readAchievementSnapshot(): AchievementProgress | null {
     try {
@@ -784,6 +786,20 @@ export async function mount2048(
     } catch {
       return null;
     }
+  }
+
+  /**
+   * A 2048 settlement always records at least one play, so an `after` snapshot
+   * with no recorded progress at all means the read or write did not
+   * round-trip (for example a throwing store folded into empty progress by the
+   * shared reader). Showing `下一枚` from that snapshot would misreport the
+   * settled round, so the feedback stays hidden.
+   */
+  function hasRecordedProgress(progress: AchievementProgress): boolean {
+    return (
+      progress.dailyDays > 0 ||
+      Object.values(progress.plays).some((count) => count > 0)
+    );
   }
 
   /** Remove the finished run's actions when leaving the game-over state. */

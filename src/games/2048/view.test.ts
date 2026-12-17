@@ -1066,12 +1066,15 @@ describe('2048 settlement achievement feedback', () => {
     expect(achievementFeedback(root)).toHaveLength(0);
   });
 
-  it('hides the feedback when the progress read fails without blocking the other writes', async () => {
-    const achievements = await import('../../share/achievements');
-    vi.spyOn(achievements, 'readAchievementProgress').mockImplementation(() => {
-      throw new Error('progress unavailable');
-    });
+  it('silently hides feedback when the achievement store read fails without blocking the other writes', async () => {
     const store = new MemoryStore();
+    const originalGet = store.getItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        throw new Error('achievement storage read failed');
+      }
+      return originalGet(key);
+    });
     const root = await mount(STUCK_BOARD, store);
 
     finishStuckRun(root);
