@@ -3,6 +3,7 @@ import type { BrowserContextOptions, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { HISTORY_KEY, openRecords, readHistory, seedHistory } from './records-page';
 import { openDebugGame, playFixedWin } from './zhen-sha-helpers';
+import { nextAchievement } from '../../src/share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
   ACHIEVEMENT_GAME_IDS,
@@ -37,6 +38,10 @@ import { SAVE_FILE_KEY_PREFIX } from '../../src/share/save-file';
  *    `playground:v1:achievement.progress` byte-for-byte identical.
  * 5. Clearing `report.history` never lowers achievement progress, and the whole
  *    flow makes no fetch / XMLHttpRequest / WebSocket call.
+ * 6. The shared `achievement-next` callout renders the title, condition and
+ *    `还差 N 局 / 天` wording derived from `nextAchievement`, switches to the
+ *    complete state once all 18 badges are unlocked, and stays fully readable
+ *    without horizontal scroll at 320x640 in every project.
  *
  * `achievements.spec.ts` (desktop Chromium) and the later phone and WebKit
  * entries only wire this function in, so the projects cannot drift into
@@ -91,6 +96,45 @@ const SETTLED_PROGRESS: AchievementProgress = {
     'zhen-sha': SEEDED_PLAYS['zhen-sha'] + 1,
   },
 };
+
+/**
+ * Progress whose closest locked badge is the three-day check-in.
+ *
+ * Every first-round badge is already unlocked, so the shared rule reports
+ * `daily-3` with `还差 1 天` instead of a rounds badge.
+ */
+const DAILY_NEXT_PROGRESS: AchievementProgress = {
+  version: ACHIEVEMENT_PROGRESS_VERSION,
+  plays: {
+    snake: 1,
+    tetris: 1,
+    '2048': 1,
+    breakout: 1,
+    minesweeper: 1,
+    'zhen-sha': 1,
+  },
+  dailyDays: 2,
+};
+
+/** Progress that unlocks all 18 badges: ten rounds per game and 30 days. */
+const FULLY_UNLOCKED_PROGRESS: AchievementProgress = {
+  version: ACHIEVEMENT_PROGRESS_VERSION,
+  plays: {
+    snake: 10,
+    tetris: 10,
+    '2048': 10,
+    breakout: 10,
+    minesweeper: 10,
+    'zhen-sha': 10,
+  },
+  dailyDays: 30,
+};
+
+/** Narrow phone viewport the wall must fit without horizontal scroll. */
+const NARROW_VIEWPORT = { width: 320, height: 640 } as const;
+
+/** Allowed sub-pixel slack for scroll-width and layout comparisons. */
+const SCROLL_SLACK_PX = 1;
 
 interface NetworkProbeState {
   fetch: number;
@@ -314,6 +358,20 @@ async function seedAchievementProgress(
   );
 }
 
+/** Replace the stored progress for a later state in the same test. */
+async function replaceAchievementProgress(
+  page: Page,
+  progress: AchievementProgress,
+): Promise<void> {
+  await page.evaluate(
+    ({ key, value }) => {
+      localStorage.setItem(key, value);
+    },
+    { key: ACHIEVEMENT_KEY, value: JSON.stringify(progress) },
+  );
+  await page.reload();
+}
+
 function readAchievementBytes(page: Page): Promise<string | null> {
   return page.evaluate((key) => localStorage.getItem(key), ACHIEVEMENT_KEY);
 }
@@ -382,6 +440,171 @@ async function expectAchievementsWall(
       progress: String(evaluation.progress),
       target: String(evaluation.target),
     });
+  }
+}
+
+interface ExpectedNextBadge {
+  readonly state: 'in-progress' | 'complete';
+  readonly label: string;
+  readonly paragraphs: readonly string[];
+}
+
+/**
+ * Expected next-badge callout content derived from the shared
+ * `nextAchievement` rule, never from a copied ordering or unit table.
+ */
+function expectedNextBadge(progress: AchievementProgress): ExpectedNextBadge {
+  const next = nextAchievement(progress);
+  if (next === null) {
+    const completeText = '18 枚徽章已全部解锁';
+    return {
+      state: 'complete',
+      label: completeText,
+      paragraphs: ['下一枚徽章', completeText],
+    };
+  }
+
+  const remainingText = `还差 ${next.remaining} ${next.unit}`;
+  return {
+    state: 'in-progress',
+    label: `下一枚徽章：${next.definition.title}，${next.definition.condition}，${remainingText}`,
+    paragraphs: [
+      '下一枚徽章',
+      next.definition.title,
+      next.definition.condition,
+      remainingText,
+    ],
+  };
+}
+
+/** Assert the callout shows exactly the shared next-badge wording and state. */
+async function expectNextAchievement(
+  page: Page,
+  progress: AchievementProgress,
+): Promise<void> {
+  const expected = expectedNextBadge(progress);
+  const block = page.getByTestId('achievement-next');
+  await expect(block).toBeVisible();
+  await expect(block).toHaveAttribute('data-state', expected.state);
+  await expect(block).toHaveAttribute('aria-label', expected.label);
+
+  const paragraphs = block.locator('p');
+  await expect(paragraphs).toHaveCount(expected.paragraphs.length);
+  for (const [index, text] of expected.paragraphs.entries()) {
+    await expect(paragraphs.nth(index)).toHaveText(text);
+  }
+}
+
+/** `scrollWidth - innerWidth` / `scrollWidth - clientWidth` at the viewport. */
+function readHorizontalOverflow(page: Page): Promise<{
+  byInnerWidth: number;
+  byClientWidth: number;
+}> {
+  return page.evaluate(() => {
+    const root = document.documentElement;
+    return {
+      byInnerWidth: root.scrollWidth - window.innerWidth,
+      byClientWidth: root.scrollWidth - root.clientWidth,
+    };
+  });
+}
+
+/** Assert neither the window nor the document viewport picks up h-scroll. */
+async function expectNoHorizontalScroll(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const overflow = await readHorizontalOverflow(page);
+  expect(
+    overflow.byInnerWidth,
+    `${label} must not scroll horizontally (scrollWidth - innerWidth)`,
+  ).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+  expect(
+    overflow.byClientWidth,
+    `${label} must not scroll horizontally (scrollWidth - clientWidth)`,
+  ).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+}
+
+async function waitForViewportWidth(page: Page, width: number): Promise<void> {
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+}
+
+/**
+ * Assert the next-badge block and each of its lines fit the 320x640 viewport
+ * without being clipped or overflowing the block.
+ */
+async function expectNextBadgeReadable(
+  page: Page,
+  progress: AchievementProgress,
+): Promise<void> {
+  const expected = expectedNextBadge(progress);
+  const block = page.getByTestId('achievement-next');
+  await expect(block).toBeVisible();
+
+  const layout = await page.evaluate(() => {
+    const element = document.querySelector<HTMLElement>(
+      '[data-testid="achievement-next"]',
+    );
+    if (element === null) {
+      throw new Error('the achievement-next block is missing');
+    }
+    const blockRect = element.getBoundingClientRect();
+    const paragraphs = Array.from(
+      element.querySelectorAll<HTMLElement>('p'),
+    ).map((paragraph) => {
+      const rect = paragraph.getBoundingClientRect();
+      const style = getComputedStyle(paragraph);
+      return {
+        text: (paragraph.textContent ?? '').trim(),
+        visible:
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          rect.width > 0 &&
+          rect.height > 0,
+        overflow: paragraph.scrollWidth - paragraph.clientWidth,
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+      };
+    });
+    return {
+      viewportWidth: window.innerWidth,
+      left: blockRect.left,
+      right: blockRect.right,
+      top: blockRect.top,
+      bottom: blockRect.bottom,
+      width: blockRect.width,
+      height: blockRect.height,
+      overflow: element.scrollWidth - element.clientWidth,
+      paragraphs,
+    };
+  });
+
+  expect(layout.viewportWidth).toBe(NARROW_VIEWPORT.width);
+  expect(layout.width).toBeGreaterThan(0);
+  expect(layout.height).toBeGreaterThan(0);
+  expect(layout.left).toBeGreaterThanOrEqual(-SCROLL_SLACK_PX);
+  expect(layout.right).toBeLessThanOrEqual(
+    layout.viewportWidth + SCROLL_SLACK_PX,
+  );
+  expect(layout.overflow).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+  expect(layout.paragraphs.map((paragraph) => paragraph.text)).toEqual(
+    expected.paragraphs,
+  );
+  for (const paragraph of layout.paragraphs) {
+    expect(paragraph.visible, `"${paragraph.text}" must stay readable`).toBe(
+      true,
+    );
+    expect(paragraph.overflow).toBeLessThanOrEqual(SCROLL_SLACK_PX);
+    expect(paragraph.left).toBeGreaterThanOrEqual(layout.left - SCROLL_SLACK_PX);
+    expect(paragraph.right).toBeLessThanOrEqual(
+      layout.right + SCROLL_SLACK_PX,
+    );
+    expect(paragraph.top).toBeGreaterThanOrEqual(layout.top - SCROLL_SLACK_PX);
+    expect(paragraph.bottom).toBeLessThanOrEqual(
+      layout.bottom + SCROLL_SLACK_PX,
+    );
   }
 }
 
@@ -655,6 +878,69 @@ export function defineAchievementCases(
       } finally {
         await contextB.close();
       }
+    });
+
+    test('renders the next badge with shared wording, complete state and no narrow overflow', async ({
+      page,
+    }) => {
+      await installNetworkProbe(page);
+      await seedAchievementProgress(page);
+
+      await page.goto(`/${ACHIEVEMENTS_HASH}`);
+      await expectAchievementsWall(page, SEEDED_PROGRESS);
+      await expectNextAchievement(page, SEEDED_PROGRESS);
+
+      // Pin the shared rule's seeded answer: snake's ten-round badge is one
+      // round away and precedes the other one-away badges in catalogue order.
+      const seededNext = nextAchievement(SEEDED_PROGRESS);
+      expect(seededNext?.definition.id).toBe('snake.ten');
+      expect(seededNext?.definition.title).toBe('贪食蛇·十局');
+      expect(seededNext?.definition.condition).toBe('在「贪食蛇」完成 10 局');
+      expect(seededNext?.remaining).toBe(1);
+      expect(seededNext?.unit).toBe('局');
+
+      // 320x640: no horizontal scroll, and every line of the block stays
+      // visible inside both the block and the viewport.
+      await page.setViewportSize(NARROW_VIEWPORT);
+      await waitForViewportWidth(page, NARROW_VIEWPORT.width);
+      await expectNoHorizontalScroll(
+        page,
+        'the 320x640 achievements wall next badge',
+      );
+      await expectNextBadgeReadable(page, SEEDED_PROGRESS);
+
+      // The shared rule switches to the days unit for a daily badge.
+      await replaceAchievementProgress(page, DAILY_NEXT_PROGRESS);
+      await expectAchievementsWall(page, DAILY_NEXT_PROGRESS);
+      await expectNextAchievement(page, DAILY_NEXT_PROGRESS);
+      const dailyNext = nextAchievement(DAILY_NEXT_PROGRESS);
+      expect(dailyNext?.definition.id).toBe('daily-3');
+      expect(dailyNext?.definition.title).toBe('三日打卡');
+      expect(dailyNext?.remaining).toBe(1);
+      expect(dailyNext?.unit).toBe('天');
+      await expectNoHorizontalScroll(
+        page,
+        'the 320x640 achievements wall daily next badge',
+      );
+      await expectNextBadgeReadable(page, DAILY_NEXT_PROGRESS);
+
+      // All 18 badges unlocked: complete state, no remaining wording, and the
+      // complete block still fits the 320x640 viewport.
+      await replaceAchievementProgress(page, FULLY_UNLOCKED_PROGRESS);
+      await expectAchievementsWall(page, FULLY_UNLOCKED_PROGRESS);
+      await expectNextAchievement(page, FULLY_UNLOCKED_PROGRESS);
+      const complete = page.getByTestId('achievement-next');
+      await expect(complete).toHaveAttribute('data-state', 'complete');
+      await expect(complete).toContainText('18 枚徽章已全部解锁');
+      await expect(complete).not.toContainText('还差');
+      await expectNoHorizontalScroll(
+        page,
+        'the 320x640 complete achievements wall',
+      );
+      await expectNextBadgeReadable(page, FULLY_UNLOCKED_PROGRESS);
+
+      await expectNoNetworkCalls(page, 'the next-badge wall flow');
+      await verifyNetworkProbe(page);
     });
 
     test('clearing the report history leaves achievement progress and the wall untouched', async ({
