@@ -290,11 +290,14 @@ export async function mountSnake(
    */
   let roundId = 0;
   /**
-   * Difficulty/score pairs with an asynchronous best-score write in flight.
-   * Repeated syncs (duplicate step callbacks, terminal syncs, re-renders) must
-   * not queue the same write twice before the first request resolves.
+   * Difficulty/score pairs with an asynchronous best-score write in flight,
+   * mapped to the rounds that requested or coalesced into that write. Repeated
+   * syncs (duplicate step callbacks, terminal syncs, re-renders) must not queue
+   * the same write twice before the first request resolves, but a later round
+   * that reaches the same score still owns the write's outcome for its own
+   * new-record claim.
    */
-  const pendingBestWrites = new Set<string>();
+  const pendingBestWrites = new Map<string, Set<number>>();
   let lastStatus = engine.currentStatus;
   let destroyed = false;
 
@@ -429,18 +432,35 @@ export async function mountSnake(
     score: number,
   ): void {
     const pendingKey = `${difficulty}:${score}`;
-    if (pendingBestWrites.has(pendingKey)) {
+    const pendingRounds = pendingBestWrites.get(pendingKey);
+    if (pendingRounds) {
+      // A new round reaching the same score reuses the in-flight write and
+      // shares ownership of its result.
+      pendingRounds.add(round);
       return;
     }
-    pendingBestWrites.add(pendingKey);
+    const rounds = new Set<number>([round]);
+    pendingBestWrites.set(pendingKey, rounds);
     void recordBestScore(services.storage, 'snake', difficulty, score).then(
       (recorded) => {
         pendingBestWrites.delete(pendingKey);
-        applyBestWriteResult(difficulty, round, score, recorded);
+        applyBestWriteResult(
+          difficulty,
+          round,
+          score,
+          recorded,
+          rounds.has(roundId),
+        );
       },
       () => {
         pendingBestWrites.delete(pendingKey);
-        applyBestWriteResult(difficulty, round, score, false);
+        applyBestWriteResult(
+          difficulty,
+          round,
+          score,
+          false,
+          rounds.has(roundId),
+        );
       },
     );
   }
@@ -458,13 +478,16 @@ export async function mountSnake(
    * Callbacks are discarded once the view is destroyed or after the player
    * switched to another difficulty. A write from an earlier round (restart or
    * tier switch) still persists its tier, but it may only raise the currently
-   * displayed record, never mark the new round as a new record.
+   * displayed record, never mark the new round as a new record — unless the
+   * current round reached the same score and coalesced into that in-flight
+   * write, in which case the write's success or failure belongs to it as well.
    */
   function applyBestWriteResult(
     difficulty: ChallengeDifficulty,
     round: number,
     score: number,
     recorded: boolean,
+    claimedByCurrentRound: boolean,
   ): void {
     if (destroyed || difficulty !== currentDifficulty) {
       return;
@@ -472,7 +495,8 @@ export async function mountSnake(
     const state = engine.state;
     const stateScore = state.score;
     const persistedBest = readBestScore(services.storage, 'snake', difficulty);
-    if (recorded && round === roundId) {
+    const roundOwnsWrite = round === roundId || claimedByCurrentRound;
+    if (recorded && roundOwnsWrite) {
       runRecordedBest = Math.max(runRecordedBest, score);
     }
     best = Math.max(best, persistedBest, stateScore);
@@ -492,7 +516,7 @@ export async function mountSnake(
         runRaisedBest = false;
       }
     } else if (
-      (round === roundId && (recorded || score === stateScore)) ||
+      (roundOwnsWrite && (recorded || score === stateScore)) ||
       writePending
     ) {
       // Storage stayed below the current score: the in-memory record keeps

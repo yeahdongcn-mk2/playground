@@ -2455,6 +2455,12 @@ describe('snake per-difficulty best scores', () => {
     expect(locks.requestedNames).toHaveLength(1);
     expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+
+    // The new round started at 5 and raised the record to 10 through the
+    // coalesced write, so its settlement must still claim the new record.
+    dieAgainstTopWall(scene);
+    expect(overlayTitle(root)).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
   });
 
   it('ignores a previous tier write that settles after switching difficulty', async () => {
