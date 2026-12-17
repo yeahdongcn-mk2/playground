@@ -1397,9 +1397,10 @@ describe('tetris settlement achievement feedback', () => {
     expect(feedbackBlocks(view.root)).toHaveLength(0);
   });
 
-  it('hides feedback silently when storage reads of progress fail without blocking writes', async () => {
+  it('hides feedback and preserves stored progress when storage reads fail without blocking other writes', async () => {
     const store = new FailingAchievementReadsStore();
     store.setItem('playground:v1:tetris.best.normal', '100');
+    seedAchievementProgress(store, { tetris: 4, snake: 2 }, 1);
     const view = await mountView(READY_HASH, store);
 
     const engine = sceneState.engine as TetrisEngine;
@@ -1417,17 +1418,20 @@ describe('tetris settlement achievement feedback', () => {
     sceneState.callbacks?.onStep('idle');
     await flushBestScoreWrites();
 
-    // The shared reader folds the throwing getItem into empty progress, so
-    // the view must detect the missing round trip and hide the feedback.
+    // A failed progress read skips the achievement write, so the stored
+    // counts survive instead of being overwritten with empty progress, and
+    // the view hides the feedback instead of guessing a next badge.
     expect(feedbackBlocks(view.root)).toHaveLength(0);
-    // Every existing settlement write still succeeds through other keys.
+    // Every other settlement write still succeeds through other keys.
     expect(saveButtons(view.root)).toHaveLength(1);
     expect(challengeActions(view.root)).toHaveLength(1);
     expect(history(view)).toHaveLength(1);
     expect(store.getItem('playground:v1:tetris.best.normal')).toBe('500');
     store.failReads = false;
     const progress = achievementProgress(view);
-    expect(progress.plays.tetris).toBe(1);
+    expect(progress.plays.tetris).toBe(4);
+    expect(progress.plays.snake).toBe(2);
+    expect(progress.dailyDays).toBe(1);
   });
 
   it('keeps feedback in flow on a full-width row at 320px', () => {
