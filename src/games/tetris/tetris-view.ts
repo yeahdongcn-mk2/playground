@@ -5,7 +5,8 @@ import type {
   ChallengeDifficulty,
   ChallengeStartConfig,
 } from '../../share/challenge-link';
-import { readBestScore, recordBestScore } from '../../share/best-scores';
+import { readBestScore } from '../../share/best-scores';
+import { recordBestScore } from '../../share/best-score-lock';
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
@@ -322,6 +323,26 @@ export async function mountTetris(
    * equal value after a failed write is another tab's tie.
    */
   let runRecordedBest = 0;
+  /**
+   * Generation of the current round. Incremented whenever the run's best-score
+   * flags reset (a start, restart or tier switch), so a late asynchronous write
+   * completion from an earlier round cannot raise the current round's record
+   * flag or disturb its settlement copy.
+   */
+  let runEpoch = 0;
+  /**
+   * Asynchronous best-score writes started by this view that have not settled
+   * yet. A repeat sync while one is in flight must not start a second write for
+   * the same score, and an equal stored value may be this run's own pending
+   * write instead of another tab's tie until the write settles.
+   */
+  const pendingBestWrites = new Set<{
+    readonly score: number;
+    readonly difficulty: ChallengeDifficulty;
+    readonly epoch: number;
+  }>();
+  /** Set once the component is destroyed; late write completions do nothing. */
+  let destroyed = false;
   // Seed of the round currently on screen: the mount seed until the player
   // restarts, then the fresh seed drawn for each restarted round. The engine
   // is built (and restarted) from this value and the settlement link reads it
@@ -471,6 +492,57 @@ export async function mountTetris(
     }
   }
 
+  /** Whether this run already has an unsettled write for `score`. */
+  function hasPendingBestWrite(score: number): boolean {
+    for (const pending of pendingBestWrites) {
+      if (
+        pending.score === score &&
+        pending.difficulty === currentDifficulty &&
+        pending.epoch === runEpoch
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Start one asynchronous, Web-Lock-serialised best-score write and reconcile
+   * the view when it settles.
+   *
+   * The epoch and tier captured here are compared on completion: a late write
+   * after a tier switch is ignored, a write from an earlier round may only
+   * refresh the stored record, and a write that settles after the component is
+   * destroyed touches nothing. The lock module's degradation status remains
+   * the observable record of lock-free fallbacks.
+   */
+  function beginBestScoreWrite(
+    score: number,
+    difficulty: ChallengeDifficulty,
+    epoch: number,
+  ): void {
+    const pending = { score, difficulty, epoch };
+    pendingBestWrites.add(pending);
+    const settle = (recorded: boolean): void => {
+      pendingBestWrites.delete(pending);
+      if (destroyed || difficulty !== currentDifficulty) {
+        return;
+      }
+      if (recorded && epoch === runEpoch) {
+        runRecordedBest = Math.max(runRecordedBest, score);
+      }
+      // Re-read storage and re-render: another tab may have raised the stored
+      // record while this write waited for the lock, the score may only tie an
+      // externally raised record, the write may have been rejected, or a
+      // settlement may have been created while the write was in flight.
+      sync();
+    };
+    void recordBestScore(services.storage, 'tetris', difficulty, score).then(
+      settle,
+      () => settle(false),
+    );
+  }
+
   function sync(result?: StepResult): void {
     const state = engine.state;
 
@@ -486,51 +558,34 @@ export async function mountTetris(
     );
     const standingBest = Math.max(bestScore, storedBest);
     if (state.score > standingBest) {
-      // The HUD, settlement copy and new-record check always follow the
-      // in-memory best, even when storage is unavailable (private mode, quota).
-      // Persistence is attempted once per new in-memory maximum, not on every
-      // sync; the stored value stays authoritative across restarts. The sync
-      // pre-read above, together with recordBestScore's own pre-write read,
-      // keeps a score that only ties an externally raised record unwritten and
-      // out of the new-record copy.
-      const recorded = recordBestScore(
-        services.storage,
-        'tetris',
-        currentDifficulty,
-        state.score,
-      );
-      // Another tab may still raise the record between the pre-read and
-      // recordBestScore's own write/verification, so re-read and let the
-      // highest stored value win. A rejected write still counts when storage
-      // itself is unavailable: the HUD and new-record copy follow the
-      // in-memory best even then.
-      const persistedBest = readBestScore(
-        services.storage,
-        'tetris',
-        currentDifficulty,
-      );
-      if (recorded) {
-        runRecordedBest = state.score;
-      }
-      if (persistedBest > state.score) {
-        bestScore = persistedBest;
-        runRaisedBest = false;
-      } else if (recorded || persistedBest < state.score) {
-        bestScore = state.score;
-        runRaisedBest = true;
-      } else {
-        // Another tab holds exactly this score, so this run only tied it.
-        bestScore = persistedBest;
-        runRaisedBest = false;
+      // The HUD, settlement copy and new-record check follow the in-memory
+      // best immediately, even before the asynchronous write settles and even
+      // when storage is unavailable (private mode, quota). Persistence is
+      // attempted once per new in-memory maximum, not on every sync; repeated
+      // triggers while the locked write is in flight are deduplicated by the
+      // pending set. The sync pre-read above, together with recordBestScore's
+      // own read inside the Web Lock critical section, keeps a score that only
+      // ties an externally raised record unwritten and out of the new-record
+      // copy; the settlement callback then reconciles with the stored record.
+      bestScore = state.score;
+      runRaisedBest = true;
+      if (!hasPendingBestWrite(state.score)) {
+        beginBestScoreWrite(state.score, currentDifficulty, runEpoch);
       }
     } else {
       bestScore = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
       // itself; a higher stored record, or an equal one after this run's write
-      // failed, belongs to another tab and is only a tie.
+      // failed, belongs to another tab and is only a tie. While this run's own
+      // write is still in flight, an equal stored value may already be that
+      // write (the lock-free fallback writes synchronously), so defer the tie
+      // decision until the write settles.
+      const ownWritePending = hasPendingBestWrite(state.score);
       if (
         storedBest > state.score ||
-        (storedBest === state.score && runRecordedBest !== state.score)
+        (storedBest === state.score &&
+          runRecordedBest !== state.score &&
+          !ownWritePending)
       ) {
         runRaisedBest = false;
       }
@@ -639,6 +694,7 @@ export async function mountTetris(
     blurActiveElement();
     scene?.resetRunState();
     engine.start();
+    runEpoch += 1;
     runStartBest = bestScore;
     runRaisedBest = false;
     runRecordedBest = 0;
@@ -674,6 +730,7 @@ export async function mountTetris(
     writeDifficulty(services.storage, 'tetris', next);
     currentDifficulty = next;
     bestScore = readBestScore(services.storage, 'tetris', currentDifficulty);
+    runEpoch += 1;
     runStartBest = bestScore;
     runRaisedBest = false;
     runRecordedBest = 0;
@@ -969,7 +1026,6 @@ export async function mountTetris(
 
   sync();
 
-  let destroyed = false;
   return {
     destroy(): void {
       if (destroyed) {
