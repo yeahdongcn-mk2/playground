@@ -332,9 +332,8 @@ export async function mountTetris(
   let runEpoch = 0;
   /**
    * Asynchronous best-score writes started by this view that have not settled
-   * yet. A repeat sync while one is in flight must not start a second write for
-   * the same score, and an equal stored value may be this run's own pending
-   * write instead of another tab's tie until the write settles.
+   * yet. While a write is in flight, an equal stored value may be this run's
+   * own pending write instead of another tab's tie until the write settles.
    */
   const pendingBestWrites = new Set<{
     readonly score: number;
@@ -510,11 +509,12 @@ export async function mountTetris(
    * Start one asynchronous, Web-Lock-serialised best-score write and reconcile
    * the view when it settles.
    *
-   * The epoch and tier captured here are compared on completion: a late write
-   * after a tier switch is ignored, a write from an earlier round may only
-   * refresh the stored record, and a write that settles after the component is
-   * destroyed touches nothing. The lock module's degradation status remains
-   * the observable record of lock-free fallbacks.
+   * The epoch captured here is compared on completion: a write from an earlier
+   * round or tier cannot raise the current round's record flag, but its
+   * completion still re-reads the current tier's stored record so another
+   * tab's raise while it was pending is not missed. A write that settles after
+   * the component is destroyed touches nothing. The lock module's degradation
+   * status remains the observable record of lock-free fallbacks.
    */
   function beginBestScoreWrite(
     score: number,
@@ -525,7 +525,7 @@ export async function mountTetris(
     pendingBestWrites.add(pending);
     const settle = (recorded: boolean): void => {
       pendingBestWrites.delete(pending);
-      if (destroyed || difficulty !== currentDifficulty) {
+      if (destroyed) {
         return;
       }
       if (recorded && epoch === runEpoch) {
@@ -534,7 +534,9 @@ export async function mountTetris(
       // Re-read storage and re-render: another tab may have raised the stored
       // record while this write waited for the lock, the score may only tie an
       // externally raised record, the write may have been rejected, or a
-      // settlement may have been created while the write was in flight.
+      // settlement may have been created while the write was in flight. This
+      // also runs for a completion from an earlier round or tier, which only
+      // refreshes the current tier's stored record.
       sync();
     };
     void recordBestScore(services.storage, 'tetris', difficulty, score).then(
@@ -561,17 +563,15 @@ export async function mountTetris(
       // The HUD, settlement copy and new-record check follow the in-memory
       // best immediately, even before the asynchronous write settles and even
       // when storage is unavailable (private mode, quota). Persistence is
-      // attempted once per new in-memory maximum, not on every sync; repeated
-      // triggers while the locked write is in flight are deduplicated by the
-      // pending set. The sync pre-read above, together with recordBestScore's
+      // attempted once per new in-memory maximum, not on every sync: raising
+      // bestScore here means a repeated sync at the same score no longer enters
+      // this branch. The sync pre-read above, together with recordBestScore's
       // own read inside the Web Lock critical section, keeps a score that only
       // ties an externally raised record unwritten and out of the new-record
       // copy; the settlement callback then reconciles with the stored record.
       bestScore = state.score;
       runRaisedBest = true;
-      if (!hasPendingBestWrite(state.score)) {
-        beginBestScoreWrite(state.score, currentDifficulty, runEpoch);
-      }
+      beginBestScoreWrite(state.score, currentDifficulty, runEpoch);
     } else {
       bestScore = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
