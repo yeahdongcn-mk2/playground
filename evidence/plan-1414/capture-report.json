@@ -1,0 +1,1771 @@
+{
+  "script": "evidence/plan-1414/capture.mjs",
+  "issue": 1414,
+  "subtask": "t3",
+  "title": "Achievements wall next-badge Before / After evidence (#1414 t3)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1414/capture.mjs",
+  "baselineCommit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+  "baselineShort": "9a4d61d5",
+  "afterCommit": "5e8c8b6bab393ef7e6849293c31301cbe1c3d8d5",
+  "afterShort": "5e8c8b6b",
+  "provenance": {
+    "before": {
+      "commit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+      "sha256": "b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57",
+      "fileCount": 158
+    },
+    "after": {
+      "commit": "5e8c8b6bab393ef7e6849293c31301cbe1c3d8d5",
+      "sha256": "fbd0ee71b4549dcf67dafb0d449e4f7831263a917301ff8754b3c87dfea0a33c",
+      "fileCount": 161
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src",
+      "scripts/lib/pages-deploy.mjs",
+      "scripts/generate-pwa.mjs",
+      "scripts/lib/pwa-build.mjs",
+      "scripts/pwa"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1414-after",
+    "productTreeSha256": "fbd0ee71b4549dcf67dafb0d449e4f7831263a917301ff8754b3c87dfea0a33c",
+    "fileCount": 161
+  },
+  "scenario": {
+    "route": "#/achievements",
+    "hash": "#/achievements",
+    "documentTitle": "成就墙 · Playground Arcade",
+    "pageTitle": "成就墙",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "engine": "chromium",
+    "screenshot": "top-of-page viewport screenshot for every state and viewport",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000,
+        "fullPage": false
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640,
+        "fullPage": false
+      }
+    ],
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "nextBadge": {
+      "testId": "achievement-next",
+      "kicker": "下一枚徽章",
+      "completeText": "18 枚徽章已全部解锁",
+      "position": "between achievements-summary and achievements-page__groups"
+    },
+    "states": [
+      {
+        "id": "partial",
+        "progress": {
+          "version": 1,
+          "plays": {
+            "2048": 0,
+            "snake": 9,
+            "tetris": 1,
+            "breakout": 0,
+            "minesweeper": 0,
+            "zhen-sha": 0
+          },
+          "dailyDays": 2
+        },
+        "expectedSummary": "已解锁 3 / 18",
+        "expectedUnlockedIds": [
+          "snake.first",
+          "tetris.first",
+          "plays-10"
+        ],
+        "expectedNextState": "in-progress",
+        "expectedNext": {
+          "kicker": "下一枚徽章",
+          "title": "贪食蛇·十局",
+          "condition": "在「贪食蛇」完成 10 局",
+          "remaining": "还差 1 局",
+          "completeText": "",
+          "ariaLabel": "下一枚徽章：贪食蛇·十局，在「贪食蛇」完成 10 局，还差 1 局"
+        }
+      },
+      {
+        "id": "complete",
+        "progress": {
+          "version": 1,
+          "plays": {
+            "2048": 10,
+            "snake": 10,
+            "tetris": 10,
+            "breakout": 10,
+            "minesweeper": 10,
+            "zhen-sha": 10
+          },
+          "dailyDays": 30
+        },
+        "expectedSummary": "已解锁 18 / 18",
+        "expectedUnlockedIds": null,
+        "expectedNextState": "complete",
+        "expectedNext": {
+          "kicker": "下一枚徽章",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "18 枚徽章已全部解锁",
+          "ariaLabel": "18 枚徽章已全部解锁"
+        }
+      }
+    ]
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-achievements-partial-1440x1000.png",
+      "phase": "before",
+      "progressState": "partial",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 258433,
+      "sha256": "12925f5d4bbb4762243f3407787d225b9efd410e14834330df1b44e9ed3b740f",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-expected-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-absent",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 3 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "locked",
+            "progress": "9",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "locked",
+            "progress": "1",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "locked",
+            "progress": "2",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "locked",
+            "progress": "10",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "locked",
+            "progress": "2",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "locked",
+            "progress": "2",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "locked",
+            "progress": "2",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": false,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "state": null,
+          "ariaLabel": "",
+          "kicker": "",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "",
+          "text": "",
+          "afterSummary": false,
+          "beforeGroups": false
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1577,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "before-achievements-partial-320x640.png",
+      "phase": "before",
+      "progressState": "partial",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 129082,
+      "sha256": "9a6f3d2417437309178a92193730f31066e1603e33bb4d7d98dd6c48e1f1c9da",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-expected-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-absent",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 3 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "locked",
+            "progress": "9",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "locked",
+            "progress": "1",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "locked",
+            "progress": "2",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "locked",
+            "progress": "10",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "locked",
+            "progress": "2",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "locked",
+            "progress": "2",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "locked",
+            "progress": "2",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": false,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "state": null,
+          "ariaLabel": "",
+          "kicker": "",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "",
+          "text": "",
+          "afterSummary": false,
+          "beforeGroups": false
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 2489,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "before-achievements-complete-1440x1000.png",
+      "phase": "before",
+      "progressState": "complete",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 250792,
+      "sha256": "5832f77838f605271e394d8179ccb54171a8e36ddeec686a4eaba3a3f0870540",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-all-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-absent",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 18 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "unlocked",
+            "progress": "6",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "unlocked",
+            "progress": "50",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "unlocked",
+            "progress": "3",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "unlocked",
+            "progress": "30",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": false,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "state": null,
+          "ariaLabel": "",
+          "kicker": "",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "",
+          "text": "",
+          "afterSummary": false,
+          "beforeGroups": false
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1577,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "before-achievements-complete-320x640.png",
+      "phase": "before",
+      "progressState": "complete",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 133125,
+      "sha256": "608472ed92e7b28485758c81df107f1c7782ca65176f037998bd0d45e051dc83",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-all-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-absent",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 18 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "unlocked",
+            "progress": "6",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "unlocked",
+            "progress": "50",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "unlocked",
+            "progress": "3",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "unlocked",
+            "progress": "30",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": false,
+          "visible": false,
+          "box": null,
+          "inFrame": false,
+          "state": null,
+          "ariaLabel": "",
+          "kicker": "",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "",
+          "text": "",
+          "afterSummary": false,
+          "beforeGroups": false
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 2489,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "after-achievements-partial-1440x1000.png",
+      "phase": "after",
+      "progressState": "partial",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 239789,
+      "sha256": "0fcefd03f37a57e80a0033f185c855d27e3a3d08362512356b2bbbdb1ddc79e2",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-expected-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-present",
+        "next-badge-position",
+        "next-badge-in-frame",
+        "next-badge-state",
+        "next-badge-text",
+        "next-badge-accessible-name",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 3 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "locked",
+            "progress": "9",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "locked",
+            "progress": "1",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "locked",
+            "progress": "2",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "locked",
+            "progress": "10",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "locked",
+            "progress": "2",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "locked",
+            "progress": "2",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "locked",
+            "progress": "2",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 340,
+            "y": 280.296875,
+            "width": 760,
+            "height": 127.578125,
+            "right": 1100,
+            "bottom": 407.875
+          },
+          "inFrame": true,
+          "state": "in-progress",
+          "ariaLabel": "下一枚徽章：贪食蛇·十局，在「贪食蛇」完成 10 局，还差 1 局",
+          "kicker": "下一枚徽章",
+          "title": "贪食蛇·十局",
+          "condition": "在「贪食蛇」完成 10 局",
+          "remaining": "还差 1 局",
+          "completeText": "",
+          "text": "下一枚徽章 贪食蛇·十局 在「贪食蛇」完成 10 局 还差 1 局",
+          "afterSummary": true,
+          "beforeGroups": true
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1725,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "after-achievements-partial-320x640.png",
+      "phase": "after",
+      "progressState": "partial",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 113972,
+      "sha256": "c44d38d40d3e85326c1470deabee70b66394ebaf53becbaade5fa719837dd3a8",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-expected-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-present",
+        "next-badge-position",
+        "next-badge-in-frame",
+        "next-badge-state",
+        "next-badge-text",
+        "next-badge-accessible-name",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 3 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "locked",
+            "progress": "9",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "locked",
+            "progress": "1",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "locked",
+            "progress": "0",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "locked",
+            "progress": "0",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "locked",
+            "progress": "2",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "locked",
+            "progress": "10",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "locked",
+            "progress": "2",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "locked",
+            "progress": "2",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "locked",
+            "progress": "2",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 12,
+            "y": 229.46875,
+            "width": 296,
+            "height": 111.421875,
+            "right": 308,
+            "bottom": 340.890625
+          },
+          "inFrame": true,
+          "state": "in-progress",
+          "ariaLabel": "下一枚徽章：贪食蛇·十局，在「贪食蛇」完成 10 局，还差 1 局",
+          "kicker": "下一枚徽章",
+          "title": "贪食蛇·十局",
+          "condition": "在「贪食蛇」完成 10 局",
+          "remaining": "还差 1 局",
+          "completeText": "",
+          "text": "下一枚徽章 贪食蛇·十局 在「贪食蛇」完成 10 局 还差 1 局",
+          "afterSummary": true,
+          "beforeGroups": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 2613,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":9,\"tetris\":1,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "after-achievements-complete-1440x1000.png",
+      "phase": "after",
+      "progressState": "complete",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 234776,
+      "sha256": "e12821efc3857a29d19fc35b4cc38d65ecc9fe47272713917b0c9aac7dd47164",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-all-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-present",
+        "next-badge-position",
+        "next-badge-in-frame",
+        "next-badge-state",
+        "next-badge-text",
+        "next-badge-accessible-name",
+        "next-badge-complete-text",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 18 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "unlocked",
+            "progress": "6",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "unlocked",
+            "progress": "50",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "unlocked",
+            "progress": "3",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "unlocked",
+            "progress": "30",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 340,
+            "y": 280.296875,
+            "width": 760,
+            "height": 78.34375,
+            "right": 1100,
+            "bottom": 358.640625
+          },
+          "inFrame": true,
+          "state": "complete",
+          "ariaLabel": "18 枚徽章已全部解锁",
+          "kicker": "下一枚徽章",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "18 枚徽章已全部解锁",
+          "text": "下一枚徽章 18 枚徽章已全部解锁",
+          "afterSummary": true,
+          "beforeGroups": true
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "documentWidth": 1440,
+        "clientWidth": 1440,
+        "documentHeight": 1676,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    },
+    {
+      "file": "after-achievements-complete-320x640.png",
+      "phase": "after",
+      "progressState": "complete",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 130490,
+      "sha256": "3b4cade2157a4ca5fe7d1152c800f5987f6777e7651361be3b6e539f376197dd",
+      "assertions": [
+        "no-console-or-page-errors",
+        "achievements-route",
+        "page-document-title",
+        "page-heading-h1",
+        "page-root-mounted",
+        "achievements-summary",
+        "badges-eighteen",
+        "badges-well-formed",
+        "badges-all-unlocked",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "scroll-at-top",
+        "no-horizontal-scroll",
+        "read-only-storage",
+        "no-network-calls",
+        "next-badge-present",
+        "next-badge-position",
+        "next-badge-in-frame",
+        "next-badge-state",
+        "next-badge-text",
+        "next-badge-accessible-name",
+        "next-badge-complete-text",
+        "png-matches-viewport"
+      ],
+      "state": {
+        "hash": "#/achievements",
+        "title": "成就墙 · Playground Arcade",
+        "h1": "成就墙",
+        "pageRootCount": 1,
+        "summaryText": "已解锁 18 / 18",
+        "badgeCount": 18,
+        "badges": [
+          {
+            "id": "snake.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "snake.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "tetris.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "tetris.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "2048.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "2048.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "breakout.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "breakout.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "minesweeper.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "minesweeper.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "zhen-sha.first",
+            "state": "unlocked",
+            "progress": "1",
+            "target": "1"
+          },
+          {
+            "id": "zhen-sha.ten",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "all-games",
+            "state": "unlocked",
+            "progress": "6",
+            "target": "6"
+          },
+          {
+            "id": "plays-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "plays-50",
+            "state": "unlocked",
+            "progress": "50",
+            "target": "50"
+          },
+          {
+            "id": "daily-3",
+            "state": "unlocked",
+            "progress": "3",
+            "target": "3"
+          },
+          {
+            "id": "daily-10",
+            "state": "unlocked",
+            "progress": "10",
+            "target": "10"
+          },
+          {
+            "id": "daily-30",
+            "state": "unlocked",
+            "progress": "30",
+            "target": "30"
+          }
+        ],
+        "nextBadge": {
+          "found": true,
+          "visible": true,
+          "box": {
+            "x": 12,
+            "y": 229.46875,
+            "width": 296,
+            "height": 62.1875,
+            "right": 308,
+            "bottom": 291.65625
+          },
+          "inFrame": true,
+          "state": "complete",
+          "ariaLabel": "18 枚徽章已全部解锁",
+          "kicker": "下一枚徽章",
+          "title": "",
+          "condition": "",
+          "remaining": "",
+          "completeText": "18 枚徽章已全部解锁",
+          "text": "下一枚徽章 18 枚徽章已全部解锁",
+          "afterSummary": true,
+          "beforeGroups": true
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "documentWidth": 320,
+        "clientWidth": 320,
+        "documentHeight": 2563,
+        "scrollY": 0,
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "allStorage": {
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}"
+        },
+        "untrackedStorageKeys": [],
+        "seededProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storedProgressText": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":10,\"tetris\":10,\"breakout\":10,\"minesweeper\":10,\"zhen-sha\":10},\"dailyDays\":30}",
+        "storageWrites": {
+          "set": [],
+          "remove": [],
+          "clear": 0
+        },
+        "networkCalls": {
+          "fetch": 0,
+          "xhr": 0,
+          "websocket": 0
+        }
+      }
+    }
+  ]
+}

@@ -554,6 +554,28 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1317.test.ts`：它校验 24 张 PNG 的清单、尺寸、sha256、字节数与证据 README 相对链接、两份 provenance 清单、报告字段、场景断言与几何数据、阶段源码标记与本节目录索引，并确认本目录没有新增 PNG、清单没有登记这些文件、既有打砖块「生命用完了」证据与 `evidence/plan-1315` 守卫不受影响。
 
+## 成就墙「下一枚徽章」Before/After 来源（Issue #1414 / 子任务 3）
+
+本节只索引 [`evidence/plan-1414/`](../../evidence/plan-1414/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为 Issue #1414 指定的起点 main `9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`，成就墙已有摘要 / 分组 / 18 枚徽章，但没有 `src/share/achievement-feedback.ts` 与「下一枚徽章」区块）；After 为包含 #1414 实现的固定产品提交 `5e8c8b6bab393ef7e6849293c31301cbe1c3d8d5`（`5e8c8b6b`，含 PR #1429 的共享 `nextAchievement` 与成就墙「下一枚徽章」区块；本证据子任务只改证据 / 文档 / 测试，保持同一产品树）。两版分别从 `git archive 9a4d61d5` / `git archive 5e8c8b6b` 展开的固定产品树构建，不构建当前 checkout；8 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless，视口 1440×1000 与 320×640、DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。
+- 场景：直接打开 `#/achievements` 并只预置 `playground:v1:achievement.progress`。部分进度（贪食蛇 9 局、俄罗斯方块 1 局、其余 0、每日 2 天）摘要「已解锁 3 / 18」，Before 没有「下一枚徽章」区块，After 在摘要与分组之间显示「下一枚徽章 · 贪食蛇·十局 · 在「贪食蛇」完成 10 局 · 还差 1 局」（`data-state="in-progress"`）；全解锁（六款各 10 局、每日 30 天）摘要「已解锁 18 / 18」，Before 没有该区块，After 显示「18 枚徽章已全部解锁」（`data-state="complete"`）。两阶段、两进度、两视口均断言无横向滚动、18 枚徽章状态与种子进度一致、渲染零存储写入与零网络调用。
+- 几何与区块：After 的 `[data-testid="achievement-next"]` 位于摘要之后、`.achievements-page__groups` 之前，在 1440×1000 与 320×640 都完整位于首屏视口内；Before 两种进度在两个视口均不存在该元素。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1414/before-product-tree.json) 的 digest 为 `b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57`（158 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1414/after-product-tree.json) 的 digest 为 `fbd0ee71b4549dcf67dafb0d449e4f7831263a917301ff8754b3c87dfea0a33c`（161 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分产品提交与实际构建树；构建前校验两份清单与阶段源码标记，漂移在 `vite build` 前失败；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1414-before .plan/plan-1414-after`、`git archive 9a4d61d5 | tar -x -C .plan/plan-1414-before`、`git archive 5e8c8b6b | tar -x -C .plan/plan-1414-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1414/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1414/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1414/`）：
+  - `before-achievements-partial-1440x1000.png` — `12925f5d4bbb4762243f3407787d225b9efd410e14834330df1b44e9ed3b740f`
+  - `before-achievements-partial-320x640.png` — `9a6f3d2417437309178a92193730f31066e1603e33bb4d7d98dd6c48e1f1c9da`
+  - `before-achievements-complete-1440x1000.png` — `5832f77838f605271e394d8179ccb54171a8e36ddeec686a4eaba3a3f0870540`
+  - `before-achievements-complete-320x640.png` — `608472ed92e7b28485758c81df107f1c7782ca65176f037998bd0d45e051dc83`
+  - `after-achievements-partial-1440x1000.png` — `0fcefd03f37a57e80a0033f185c855d27e3a3d08362512356b2bbbdb1ddc79e2`
+  - `after-achievements-partial-320x640.png` — `c44d38d40d3e85326c1470deabee70b66394ebaf53becbaade5fa719837dd3a8`
+  - `after-achievements-complete-1440x1000.png` — `e12821efc3857a29d19fc35b4cc38d65ecc9fe47272713917b0c9aac7dd47164`
+  - `after-achievements-complete-320x640.png` — `3b4cade2157a4ca5fe7d1152c800f5987f6777e7651361be3b6e539f376197dd`
+
+结构守卫是 `tests/unit/evidence-plan-1414.test.ts`：它校验 8 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、Before 无区块 / After 区块文案与几何、18 枚徽章状态、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 新大厅与收口合并 Before/After 来源（Issue #1143）
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
