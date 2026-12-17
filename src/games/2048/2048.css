@@ -171,6 +171,7 @@
   width: 100%;
 }
 
+.game-2048-overlay-actions .achievement-settlement,
 .game-2048-overlay-actions .challenge-settlement {
   grid-column: 1 / -1;
 }
@@ -283,7 +284,40 @@
   }
 }
 
+/*
+ * Narrow-screen settlement (same pattern as Snake / Minesweeper #814): the
+ * phone stage is a ~296px square with `overflow: hidden`, while the finished
+ * card is taller once the shared achievement feedback and the challenge action
+ * are present. On gameover the overlay leaves the stage, becomes a fixed
+ * viewport layer and scrolls vertically if it ever outgrows the screen. The
+ * stage needs an explicit z-index because `isolation: isolate` makes it a
+ * stacking context: without it the sticky site header (z-index 20) paints over
+ * the fixed layer. Ready / playing keep the in-stage overlay unchanged.
+ */
 @media (max-width: 560px) {
+  .game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Short cards centre; a taller card starts at the top and scrolls. */
+  .game-2048[data-status="gameover"] .game-2048-overlay-card {
+    margin-block: auto;
+  }
+
+  .game-2048[data-status="gameover"] .game-2048-stage {
+    z-index: 30;
+  }
+
   .game-2048-panel {
     min-width: 0;
   }
