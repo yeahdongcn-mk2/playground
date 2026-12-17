@@ -1,17 +1,15 @@
 /**
  * Cross-tab serialised best-score writer for the four local games.
  *
- * This module owns the asynchronous write half of the shared best-score
- * contract while `src/share/best-scores.ts` stays the synchronous read/write
- * contract. It exports `recordBestScore` with the same validation, tier and
- * legacy comparison, strictly-greater write, new-key-only write and read-back
- * verification semantics as the synchronous function, but wraps the
- * read-modify-write critical section in the Web Locks API so two tabs using
- * this module cannot interleave their reads and writes.
- *
- * The validation and critical-section sequence mirror `best-scores.ts` without
- * importing its writer, so this module remains the self-contained write path
- * once the legacy synchronous API is retired.
+ * This module is the only write path for the shared best-score contract;
+ * `src/share/best-scores.ts` is a read-only contract that supplies the key
+ * naming and read helpers used here. `recordBestScore` validates the game id,
+ * difficulty and score, compares the score against the tier's current best
+ * score (including the normal tier's legacy fallback), writes the new key only
+ * when the score is strictly greater, and verifies the write by reading the
+ * new key back. The read-modify-write critical section lives inside this
+ * module and is wrapped in the Web Locks API so two tabs using this module
+ * cannot interleave their reads and writes.
  *
  * All four games share the single fixed lock name {@link BEST_SCORE_LOCK_NAME}.
  * The lock manager can be injected through {@link BestScoreLockOptions.locks}
@@ -27,11 +25,11 @@
  * A degraded (lock-free) read-modify-write can still lose a higher score
  * written by another tab between its read and its write, because `localStorage`
  * gives no atomic compare-and-set. Even with the lock, a writer that does not
- * participate in this module's lock (for example the legacy synchronous
- * `recordBestScore`, or an older page) can overwrite the value after the
- * read-back succeeds. The module silences invalid inputs and storage errors and
- * reports them as `false`, and it writes only the selected game and tier's new
- * key, never the legacy key or any other key.
+ * participate in this module's lock (for example an older page or other
+ * external code) can overwrite the value after the read-back succeeds. The
+ * module silences invalid inputs and storage errors and reports them as
+ * `false`, and it writes only the selected game and tier's new key, never the
+ * legacy key or any other key.
  */
 
 import type { StorageService } from '../core/storage';
@@ -136,7 +134,7 @@ function isValidScore(value: unknown): value is number {
   );
 }
 
-/** Parse one stored raw score with the same rules as the sync contract. */
+/** Parse one stored raw score with the read contract's canonical rules. */
 function parseStoredScore(raw: unknown): number | null {
   if (typeof raw !== 'string' || !NON_NEGATIVE_INTEGER.test(raw)) {
     return null;
@@ -293,11 +291,11 @@ function writeBestScoreInCriticalSection(
  * Record a new best score for one game and difficulty tier, serialised across
  * tabs with the Web Locks API.
  *
- * The validation, current-score comparison (including the normal tier's legacy
+ * This is the sole write path for the shared best-score contract. The
+ * validation, current-score comparison (including the normal tier's legacy
  * fallback for snake and 2048), strictly-greater write, new-key-only write and
- * read-back verification match the synchronous `recordBestScore` contract.
- * Invalid input and unavailable or throwing storage resolve to `false` without
- * throwing.
+ * read-back verification are the contract's write semantics. Invalid input and
+ * unavailable or throwing storage resolve to `false` without throwing.
  *
  * Valid writes run inside {@link BEST_SCORE_LOCK_NAME}. When no lock manager is
  * available the write degrades to lock-free read/write, marks the observable

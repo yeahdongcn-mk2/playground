@@ -8,6 +8,11 @@
  * the normal tier; reading the normal tier takes the larger of the new key and
  * the legacy key, while easy and hard never consult a legacy key.
  *
+ * This module is a read-only contract: it only exposes key names, reading and
+ * value parsing. All writes go through the asynchronous, Web Locks-serialised
+ * writer in `src/share/best-score-lock.ts`, which owns validation, the
+ * strictly-greater comparison, new-key-only writes and read-back verification.
+ *
  * The module is pure: it imports only the storage type and the shared tier
  * constants, reads no clock, randomness, engine or DOM, and never throws for
  * invalid inputs or unavailable storage. Stored values are valid only when
@@ -150,40 +155,4 @@ export function readBestScores(
     normal: readBestScore(storage, gameId, 'normal'),
     hard: readBestScore(storage, gameId, 'hard'),
   };
-}
-
-/**
- * Record a new best score for one game and difficulty tier.
- *
- * Writes only when `score` is a finite non-negative safe integer and strictly
- * greater than the tier's current best score (including the legacy fallback for
- * the normal tier). On success only the current game and tier's new key is
- * written; the legacy key and every other key stay untouched. Storage errors
- * and unavailable storage are silent and return `false`. A successful write is
- * verified by reading the new key back, because `StorageService.set` swallows
- * write failures.
- */
-export function recordBestScore(
-  storage: StorageService,
-  gameId: BestScoreGameId,
-  difficulty: BestScoreDifficulty,
-  score: number,
-): boolean {
-  if (!isBestScoreGameId(gameId) || !isBestScoreDifficulty(difficulty)) {
-    return false;
-  }
-  if (typeof score !== 'number' || !Number.isSafeInteger(score) || score < 0) {
-    return false;
-  }
-  const current = readBestScore(storage, gameId, difficulty);
-  if (score <= current) {
-    return false;
-  }
-  const newKey = bestScoreStorageKey(gameId, difficulty);
-  try {
-    storage.set(newKey, score);
-  } catch {
-    return false;
-  }
-  return readStoredScore(storage, newKey) === score;
 }
