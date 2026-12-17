@@ -5,6 +5,10 @@ import type {
   ChallengeDifficulty,
   ChallengeStartConfig,
 } from '../../share/challenge-link';
+import {
+  readAchievementProgress,
+  type AchievementProgress,
+} from '../../share/achievements';
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
@@ -28,6 +32,7 @@ import {
   type TetrisSnapshot,
   type TetrisStatus,
 } from './engine';
+import { createAchievementSettlement } from '../achievement-settlement';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
@@ -380,11 +385,12 @@ export async function mountTetris(
   /**
    * The settlement actions created for the current finished round. They are
    * kept across repeated `sync()` calls so the settlement time label, the save
-   * button and the challenge link are created exactly once per round; they are
-   * removed when the round leaves `gameover`.
+   * button, the challenge link and the achievement feedback are created
+   * exactly once per round; they are removed when the round leaves `gameover`.
    */
   let saveAction: ReportSaveAction | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
+  let achievementSettlement: HTMLElement | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -433,20 +439,40 @@ export async function mountTetris(
    * settlement starts from a fresh summary.
    */
   function clearSettlementActions(): void {
-    if (saveAction === null && challengeSettlement === null) {
+    if (
+      saveAction === null &&
+      challengeSettlement === null &&
+      achievementSettlement === null
+    ) {
       return;
     }
     saveAction?.element.remove();
     saveAction = null;
     challengeSettlement?.element.remove();
     challengeSettlement = null;
+    achievementSettlement?.remove();
+    achievementSettlement = null;
   }
 
   /**
-   * Build this round's summary, save action, "发起挑战" action and one
-   * report-history record exactly once. The settlement time is read here, on
-   * the first `gameover` sync, so later syncs of the same round cannot change
-   * the label or append a second button, link or record.
+   * Read achievement progress for the settlement feedback. Any failure is
+   * swallowed so the feedback block is simply hidden and the existing
+   * settlement writes still run.
+   */
+  function readAchievementSnapshot(): AchievementProgress | null {
+    try {
+      return readAchievementProgress(services.storage);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Build this round's summary, save action, "发起挑战" action, achievement
+   * feedback and one report-history record exactly once. The settlement time
+   * is read here, on the first `gameover` sync, so later syncs of the same
+   * round cannot change the label or append a second button, link, feedback
+   * block or record.
    *
    * The challenge link is encoded from this round's own card plus the current
    * round's seed and start configuration, so a later round never keeps the
@@ -465,6 +491,9 @@ export async function mountTetris(
     );
     saveAction = createReportSaveAction(summary, { announcer });
     overlayActions.append(saveAction.element);
+    // Snapshot the achievement progress before this settlement advances it,
+    // so the feedback below lists exactly the badges this round unlocked.
+    const beforeAchievements = readAchievementSnapshot();
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
@@ -474,6 +503,10 @@ export async function mountTetris(
     if (dailyDate !== undefined) {
       recordDaily(dailyDate, 'tetris', summary, services.storage);
     }
+    // Read the progress after every settlement write; a failed read hides the
+    // feedback without disturbing the save action, challenge link or writes.
+    const afterAchievements =
+      beforeAchievements === null ? null : readAchievementSnapshot();
     challengeSettlement = createChallengeSettlement({
       gameId: 'tetris',
       seed: roundSeed,
@@ -482,6 +515,17 @@ export async function mountTetris(
       friendCard,
     });
     overlayActions.append(challengeSettlement.element);
+    if (beforeAchievements !== null && afterAchievements !== null) {
+      try {
+        achievementSettlement = createAchievementSettlement(
+          beforeAchievements,
+          afterAchievements,
+        );
+        overlayActions.append(achievementSettlement);
+      } catch {
+        achievementSettlement = null;
+      }
+    }
   }
 
   function syncDifficultySelector(): void {

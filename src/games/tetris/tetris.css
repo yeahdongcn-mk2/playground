@@ -164,6 +164,15 @@
   max-width: 100%;
 }
 
+/* The shared achievement feedback is an in-flow full-width row below the
+   actions: it never overlaps the existing buttons and wraps its text at 320px
+   instead of forcing horizontal scrolling. */
+.tetris-overlay-actions .achievement-settlement {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .tetris-panel {
   display: grid;
   min-width: 0;
