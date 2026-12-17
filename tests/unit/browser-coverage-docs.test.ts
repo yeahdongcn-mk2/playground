@@ -355,6 +355,94 @@ function matrixLoopBody(source: string, matrix: string, name: string): string {
   return source.slice(start, end);
 }
 
+/** Drop comments so a commented-out assertion cannot satisfy a static guard. */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+}
+
+/** The body of one named function declaration, found by matching braces. */
+function functionBody(source: string, name: string): string {
+  const asyncStart = source.indexOf(`async function ${name}(`);
+  const syncStart = source.indexOf(`function ${name}(`);
+  const start = asyncStart >= 0 ? asyncStart : syncStart;
+  if (start < 0) {
+    throw new Error(`missing function: ${name}`);
+  }
+  // Skip the parameter list first: a default value such as `options = {}` holds
+  // a brace that must not be mistaken for the function body.
+  const paramsOpen = source.indexOf('(', start);
+  let depth = 0;
+  let paramsClose = -1;
+  for (let index = paramsOpen; index < source.length; index += 1) {
+    if (source[index] === '(') depth += 1;
+    if (source[index] === ')') {
+      depth -= 1;
+      if (depth === 0) {
+        paramsClose = index;
+        break;
+      }
+    }
+  }
+  if (paramsClose < 0) {
+    throw new Error(`unterminated parameters: ${name}`);
+  }
+  // Skip a return type such as `Promise<{ board: Board }>` before the body.
+  let angleDepth = 0;
+  let open = -1;
+  for (let index = paramsClose + 1; index < source.length; index += 1) {
+    const char = source[index];
+    if (char === '<') angleDepth += 1;
+    if (char === '>' && angleDepth > 0) angleDepth -= 1;
+    if (char === '{' && angleDepth === 0) {
+      open = index;
+      break;
+    }
+  }
+  if (open < 0) {
+    throw new Error(`missing body: ${name}`);
+  }
+  depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1;
+    if (source[index] === '}') {
+      depth -= 1;
+      if (depth === 0) return source.slice(open, index + 1);
+    }
+  }
+  throw new Error(`unterminated function: ${name}`);
+}
+
+/** The source of one `test('<title>', ...)` case in a spec file. */
+function testCase(source: string, title: string): string {
+  const marker = `test('${title}'`;
+  const start = source.indexOf(marker);
+  if (start < 0) {
+    throw new Error(`missing test case: ${title}`);
+  }
+  const rest = source.slice(start + marker.length);
+  const next = rest.search(/\n\s*test\('/);
+  return next < 0 ? source.slice(start) : source.slice(start, start + marker.length + next);
+}
+
+/** Assert that every token appears, in order, in the given source slice. */
+function expectInOrder(
+  source: string,
+  tokens: readonly string[],
+  context: string,
+): void {
+  let cursor = -1;
+  for (const token of tokens) {
+    const index = source.indexOf(token, cursor + 1);
+    expect(
+      index,
+      `${context} should keep ${token} after the previous step`,
+    ).toBeGreaterThan(cursor);
+    cursor = index;
+  }
+}
+
 describe('browser coverage documentation', () => {
   it('runs the WebKit specs on the mobile-webkit project with the iPhone SE device', () => {
     const webkit = project('mobile-webkit');
@@ -1011,6 +1099,367 @@ describe('browser coverage documentation', () => {
       expect(line, `README test:unit line should not restore ${staleCount}`).not.toContain(
         staleCount,
       );
+    }
+  });
+
+  it('guards 2048 same-route reopen against reusing the old document or instance', () => {
+    const helpers = stripComments(read('tests/e2e/2048-helpers.ts'));
+    const open = functionBody(helpers, 'open2048');
+    expect(
+      open,
+      'open2048 should detect that the page is already on the 2048 route',
+    ).toContain('const wasOn2048Route = is2048Route(page);');
+
+    const sameRouteStart = open.indexOf('if (wasOn2048Route) {');
+    const elseStart = open.indexOf('} else {', sameRouteStart);
+    expect(
+      sameRouteStart,
+      'open2048 should branch on wasOn2048Route',
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      elseStart,
+      'open2048 should keep a fresh-navigation else branch',
+    ).toBeGreaterThan(sameRouteStart);
+    const sameRoute = open.slice(sameRouteStart, elseStart);
+    const freshNavigation = open.slice(elseStart);
+
+    // Same-route branch: mark the mounted API stale, replace the hash without
+    // firing hashchange, remember the old document, then force a full reload.
+    expect(
+      sameRoute,
+      'same-route branch should mark the old debug API stale only when present',
+    ).toMatch(
+      /if \(debug\.__playground\) \{\s*debug\.__playground\.__open2048Stale = true;\s*\}/,
+    );
+    expect(
+      sameRoute,
+      'same-route branch should replace the hash without a hashchange event',
+    ).toContain("history.replaceState(null, '', targetUrl);");
+    expect(
+      sameRoute,
+      'same-route branch should mark the document that started the reload',
+    ).toContain('debug.__open2048ReloadedDocument = true;');
+    expect(
+      sameRoute,
+      'same-route branch should force a fresh document load with reload',
+    ).toContain('await page.reload();');
+    expectInOrder(
+      sameRoute,
+      [
+        'debug.__playground.__open2048Stale = true;',
+        "history.replaceState(null, '', targetUrl);",
+        'debug.__open2048ReloadedDocument = true;',
+        'await page.reload();',
+      ],
+      'open2048 same-route reopen',
+    );
+    expect(
+      sameRoute,
+      'same-route reopen must not fall back to a same-document page.goto',
+    ).not.toContain('page.goto(');
+
+    // Fresh navigation keeps the stale marker on the previously mounted API and
+    // goes through page.goto after marking it.
+    expectInOrder(
+      freshNavigation,
+      ['await markCurrentDebugApiStale(page);', 'await page.goto(url);'],
+      'open2048 fresh navigation',
+    );
+    const markStale = functionBody(helpers, 'markCurrentDebugApiStale');
+    expect(
+      markStale,
+      'markCurrentDebugApiStale should mark the mounted debug API stale',
+    ).toMatch(
+      /if \(debug\.__playground\) \{\s*debug\.__playground\.__open2048Stale = true;\s*\}/,
+    );
+
+    // Readiness polling must wait for a fresh document and reject both the old
+    // document's reload marker and a stale debug API.
+    const pollMatch = /expect\s*\.poll\s*\([\s\S]*?\)\s*\.toBe\(true\)/.exec(open);
+    expect(
+      pollMatch,
+      'open2048 should poll until the freshly mounted debug API is ready',
+    ).not.toBeNull();
+    const poll = pollMatch?.[0] ?? '';
+    expect(
+      poll,
+      'the readiness poll should require the reloaded document marker to be gone',
+    ).toContain('debug.__open2048ReloadedDocument === true');
+    expect(poll, 'the readiness poll should fail while the old document remains').toMatch(
+      /return false;/,
+    );
+    expect(
+      poll,
+      'the readiness poll should reject the debug API marked stale before reopen',
+    ).toContain('api.__open2048Stale !== true');
+    expect(
+      poll,
+      'the readiness poll should require a 2048 debug API',
+    ).toContain("api.gameId === '2048'");
+    expect(
+      poll,
+      'the readiness poll should receive the same-route flag',
+    ).toContain('wasOn2048Route');
+    const reloadAt = open.indexOf('await page.reload();');
+    expect(
+      pollMatch?.index ?? -1,
+      'the readiness poll should run after the forced reload',
+    ).toBeGreaterThan(reloadAt);
+
+    // Regression spec: old document / old instance markers are asserted gone,
+    // the requested MERGE_BOARD is mounted, and the first ArrowLeft scores 8.
+    const regression = stripComments(read('tests/e2e/2048-open-instance.spec.ts'));
+    expect(
+      regression,
+      'the same-route regression should mark the old document and old instance',
+    ).toMatch(
+      /debug\.__open2048OldDocument = true;[\s\S]*?if \(debug\.__playground\) \{\s*debug\.__playground\.__open2048OldInstance = true;\s*\}/,
+    );
+    expectInOrder(
+      regression,
+      [
+        'await open2048(page, { board: MERGE_BOARD });',
+        'keptOldDocument: false,',
+        'keptOldInstance: false,',
+        "gameId: '2048',",
+        'expect((await readState(page)).board).toEqual(',
+        'MERGE_BOARD.map((row) => [...row])',
+        "await page.keyboard.press('ArrowLeft');",
+        "await expect(page.getByTestId('score')).toHaveText('8');",
+        'expect((await readState(page)).score).toBe(8);',
+      ],
+      '2048 same-route open-instance regression',
+    );
+  });
+
+  it('guards 2048 reload and same-route reopen cases for fresh-instance readiness', () => {
+    const mobile = stripComments(read('tests/e2e/2048-mobile-cases.ts'));
+    const readMounted = functionBody(mobile, 'readMountedState');
+    expect(
+      readMounted,
+      'mobile reload polling should ignore a missing or non-2048 debug API',
+    ).toContain("api?.gameId !== '2048' || !api.getState");
+    expect(readMounted, 'mobile reload polling should return null while mounting').toContain(
+      'return null;',
+    );
+    for (const field of [
+      'board: state.board',
+      'score: state.score',
+      'status: state.status',
+      'seed: state.seed',
+    ]) {
+      expect(
+        readMounted,
+        `mobile reload polling should expose ${field}`,
+      ).toContain(field);
+    }
+
+    const readyBoard = functionBody(mobile, 'expectReadyBoard');
+    expect(readyBoard, 'mobile board readiness should poll the mounted state').toMatch(
+      /expect\s*\.poll\s*\(/,
+    );
+    for (const assertion of [
+      'state.board',
+      'state.score',
+      'state.status',
+      'state.seed',
+      'score: 0',
+      "status: 'playing'",
+      'seed: expected.seed',
+    ]) {
+      expect(
+        readyBoard,
+        `mobile board readiness should keep the ${assertion} assertion`,
+      ).toContain(assertion);
+    }
+    expect(
+      readyBoard,
+      'mobile board readiness should compare the full requested board',
+    ).toMatch(/board:\s*expected\.board\.map\(\(row\) => \[\.\.\.row\]\)/);
+
+    const mark = functionBody(mobile, 'markCurrentDocumentAndInstance');
+    expect(
+      mark,
+      'mobile same-route reopen should mark the old document',
+    ).toContain('debug.__mobile2048StaleDocument = true;');
+    expect(
+      mark,
+      'mobile same-route reopen should mark the old instance only when mounted',
+    ).toMatch(
+      /if \(debug\.__playground\) \{\s*debug\.__playground\.__mobile2048StaleInstance = true;\s*\}/,
+    );
+    expectInOrder(
+      mark,
+      [
+        'debug.__mobile2048StaleDocument = true;',
+        'debug.__playground.__mobile2048StaleInstance = true;',
+      ],
+      'markCurrentDocumentAndInstance',
+    );
+
+    const fresh = functionBody(mobile, 'expectFreshDocumentAndInstance');
+    expect(fresh, 'mobile freshness checks should poll for the new instance').toMatch(
+      /expect\s*\.poll\s*\(/,
+    );
+    expect(fresh, 'mobile freshness checks should read the old document marker').toContain(
+      'keptOldDocument: debug.__mobile2048StaleDocument === true',
+    );
+    expect(fresh, 'mobile freshness checks should read the old instance marker').toContain(
+      'keptOldInstance: debug.__playground?.__mobile2048StaleInstance === true',
+    );
+    expect(fresh, 'mobile freshness checks should verify the debug game id').toContain(
+      'gameId: debug.__playground?.gameId ?? null',
+    );
+    expect(fresh, 'mobile freshness checks should require both markers to be gone').toMatch(
+      /\.toEqual\(\{\s*keptOldDocument: false,\s*keptOldInstance: false,\s*gameId: '2048',\s*\}\)/,
+    );
+
+    const mobileReopen = testCase(
+      mobile,
+      'shows each tier best on a phone screen, keeps it after reload and records a higher current-tier score',
+    );
+    expectInOrder(
+      mobileReopen,
+      [
+        'await page.reload();',
+        'await markCurrentDocumentAndInstance(page);',
+        'await open2048(page, { board: MERGE_BOARD });',
+        'await expectFreshDocumentAndInstance(page);',
+        'await expectReadyBoard(page, { board: MERGE_BOARD, seed: 1 });',
+        "await expect(page.getByTestId('score')).toHaveText('0');",
+      ],
+      '2048 mobile reload / same-route reopen case',
+    );
+
+    const desktop = stripComments(read('tests/e2e/2048.spec.ts'));
+    const markDesktop = functionBody(desktop, 'markCurrent2048Instance');
+    expect(
+      markDesktop,
+      'desktop same-route reopen should mark the old document',
+    ).toContain('debug.__desktop2048OldDocument = true;');
+    expect(
+      markDesktop,
+      'desktop same-route reopen should mark the old instance only when mounted',
+    ).toMatch(
+      /if \(debug\.__playground\) \{\s*debug\.__playground\.__desktop2048OldInstance = true;\s*\}/,
+    );
+    expectInOrder(
+      markDesktop,
+      [
+        'debug.__desktop2048OldDocument = true;',
+        'debug.__playground.__desktop2048OldInstance = true;',
+      ],
+      'markCurrent2048Instance',
+    );
+
+    const freshDesktop = functionBody(desktop, 'expectFresh2048Instance');
+    expect(freshDesktop, 'desktop freshness checks should read the old document marker').toContain(
+      'keptOldDocument: debug.__desktop2048OldDocument === true',
+    );
+    expect(freshDesktop, 'desktop freshness checks should read the old instance marker').toContain(
+      'keptOldInstance: debug.__playground?.__desktop2048OldInstance === true',
+    );
+    expect(freshDesktop, 'desktop freshness checks should verify the debug game id').toContain(
+      'gameId: debug.__playground?.gameId ?? null',
+    );
+    expect(freshDesktop, 'desktop freshness checks should require both markers to be gone').toMatch(
+      /\.toEqual\(\{\s*keptOldDocument: false,\s*keptOldInstance: false,\s*gameId: '2048',\s*\}\)/,
+    );
+    expect(
+      freshDesktop,
+      'desktop freshness checks should return the fresh debug snapshot',
+    ).toContain('return (await readState(page)) as Debug2048State;');
+
+    const desktopDifficulty = testCase(
+      desktop,
+      'selects a difficulty, restarts with its tile count and keeps it after reload',
+    );
+    expectInOrder(
+      desktopDifficulty,
+      [
+        'await page.reload();',
+        'await markCurrent2048Instance(page);',
+        'await open2048(page, { seed: 135 });',
+        'const reopened = await expectFresh2048Instance(page);',
+        'expect(reopened.board).toEqual(EASY_SEED_135_BOARD.map((row) => [...row]));',
+        'expect(reopened.seed).toBe(135);',
+        'expect(reopened.score).toBe(0);',
+        "expect(reopened.status).toBe('playing');",
+        "await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');",
+        "await expect(page.getByTestId('best')).toHaveText('0');",
+      ],
+      '2048 desktop difficulty reload / same-route reopen case',
+    );
+
+    const desktopBest = testCase(
+      desktop,
+      'shows each tier best score, keeps it after reload and records a higher current-tier score',
+    );
+    expectInOrder(
+      desktopBest,
+      [
+        'await page.reload();',
+        'await markCurrent2048Instance(page);',
+        'await open2048(page, { board: MERGE_BOARD });',
+        'const reopened = await expectFresh2048Instance(page);',
+        'expect(reopened.board).toEqual(MERGE_BOARD.map((row) => [...row]));',
+        'expect(reopened.seed).toBe(1);',
+        'expect(reopened.score).toBe(0);',
+        "expect(reopened.status).toBe('playing');",
+        "await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');",
+        "await expect(page.getByTestId('score')).toHaveText('0');",
+        "await expect(page.getByTestId('best')).toHaveText('5');",
+      ],
+      '2048 desktop best-score reload / same-route reopen case',
+    );
+  });
+
+  it('documents the 2048 reload / same-route reopen fresh-instance guard', () => {
+    const requiredTokens = [
+      'tests/e2e/2048-helpers.ts',
+      'tests/e2e/2048-mobile-cases.ts',
+      'tests/e2e/2048.spec.ts',
+      'tests/e2e/2048-open-instance.spec.ts',
+      'tests/unit/browser-coverage-docs.test.ts',
+      'open2048',
+      'history.replaceState',
+      'page.reload()',
+      '__open2048Stale',
+      '旧文档',
+      '旧实例',
+      '新实例',
+      'board',
+      'seed',
+      'score',
+      'status',
+      'best',
+      '难度档',
+      'MERGE_BOARD',
+      'ArrowLeft',
+      '8 分',
+    ];
+    for (const [name, doc] of [
+      ['README.md', README],
+      ['docs/framework.md', FRAMEWORK],
+    ] as const) {
+      const lines = doc
+        .split('\n')
+        .filter((line) => line.includes('tests/e2e/2048-open-instance.spec.ts'));
+      expect(
+        lines.length,
+        `${name} should document the 2048 reload / same-route reopen coverage`,
+      ).toBeGreaterThan(0);
+      const coverage = lines.join('\n');
+      expect(
+        coverage,
+        `${name} 2048 coverage should tie reload to same-route reopen`,
+      ).toMatch(/reload[^。\n]{0,80}同路由重开/);
+      for (const token of requiredTokens) {
+        expect(
+          coverage,
+          `${name} 2048 reload coverage should mention ${token}`,
+        ).toContain(token);
+      }
     }
   });
 });
