@@ -3,6 +3,11 @@ import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
+  ACHIEVEMENT_GAME_IDS,
+  readAchievementProgress,
+  type AchievementProgress,
+} from '../../share/achievements';
+import {
   DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
   parseDifficulty,
@@ -27,6 +32,7 @@ import {
   type BrickSpec,
   type InitialBall,
 } from './engine';
+import { createAchievementSettlement } from '../achievement-settlement';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
@@ -537,6 +543,7 @@ export async function mountBreakout(
   let reportSaveAction: ReportSaveAction | null = null;
   let reportSaveStatus: BreakoutStatus | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
+  let achievementSettlement: HTMLElement | null = null;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -807,6 +814,12 @@ export async function mountBreakout(
     reportSaveAction = action;
     reportSaveStatus = status;
     overlayActions.append(action.element);
+    // Snapshot the achievement progress before the finished run's writes so
+    // the feedback block lists exactly what this round unlocked. A cleared
+    // level writes no progress and shows no achievement feedback; a failed
+    // read silently hides the feedback and never blocks the existing writes.
+    const achievementBefore =
+      status === 'gameover' ? readAchievementSnapshot() : null;
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
     if (status === 'gameover') {
@@ -819,6 +832,8 @@ export async function mountBreakout(
         recordDaily(dailyDate, 'breakout', summary, services.storage);
       }
     }
+    const achievementAfter =
+      achievementBefore === null ? null : readAchievementSnapshot();
     const challenge = createChallengeSettlement({
       gameId: 'breakout',
       seed: roundSeed,
@@ -828,6 +843,77 @@ export async function mountBreakout(
     });
     challengeSettlement = challenge;
     overlayActions.append(challenge.element);
+    if (
+      achievementBefore !== null &&
+      achievementAfter !== null &&
+      hasRecordedProgress(achievementAfter) &&
+      (hasRecordedProgress(achievementBefore) ||
+        matchesEmptySettlementWrite(achievementAfter, dailyDate !== null))
+    ) {
+      try {
+        const feedback = createAchievementSettlement(
+          achievementBefore,
+          achievementAfter,
+        );
+        achievementSettlement = feedback;
+        overlayActions.append(feedback);
+      } catch {
+        achievementSettlement = null;
+      }
+    }
+  }
+
+  /**
+   * Read one achievement snapshot, or `null` when the read fails.
+   *
+   * The shared reader normally folds a storage failure into the empty progress
+   * object, so an unexpected throw is treated the same way: feedback is hidden
+   * while save, challenge and best-score writes still proceed.
+   */
+  function readAchievementSnapshot(): AchievementProgress | null {
+    try {
+      return readAchievementProgress(services.storage);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * A finished breakout run always records at least one play, so an `after`
+   * snapshot with no recorded progress at all means the read or write did not
+   * round-trip (for example a throwing store folded into empty progress by the
+   * shared reader). Showing `下一枚` from that snapshot would misreport the
+   * settled round, so the feedback stays hidden.
+   */
+  function hasRecordedProgress(progress: AchievementProgress): boolean {
+    return (
+      progress.dailyDays > 0 ||
+      Object.values(progress.plays).some((count) => count > 0)
+    );
+  }
+
+  /**
+   * When the `before` snapshot is empty, this settlement writes exactly one
+   * breakout play and, on a daily round, at most one daily day. Any other
+   * `after` value means the empty `before` was a failed read folded by the
+   * shared reader into empty progress (for example only the before read
+   * throws), so hide the feedback instead of reporting already-unlocked
+   * badges as new.
+   */
+  function matchesEmptySettlementWrite(
+    progress: AchievementProgress,
+    daily: boolean,
+  ): boolean {
+    for (const gameId of ACHIEVEMENT_GAME_IDS) {
+      const expected = gameId === 'breakout' ? 1 : 0;
+      if (progress.plays[gameId] !== expected) {
+        return false;
+      }
+    }
+    if (daily) {
+      return progress.dailyDays === 0 || progress.dailyDays === 1;
+    }
+    return progress.dailyDays === 0;
   }
 
   /** Remove the settlement actions so the next settlement starts fresh. */
@@ -837,6 +923,8 @@ export async function mountBreakout(
     reportSaveStatus = null;
     challengeSettlement?.element.remove();
     challengeSettlement = null;
+    achievementSettlement?.remove();
+    achievementSettlement = null;
   }
 
   /** Keep exactly the current tier's button pressed. */

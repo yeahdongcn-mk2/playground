@@ -7,6 +7,14 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
+import {
+  ACHIEVEMENT_GAME_IDS,
+  ACHIEVEMENT_PROGRESS_STORAGE_KEY,
+  ACHIEVEMENT_PROGRESS_VERSION,
+  readAchievementProgress,
+  type AchievementGameId,
+  type AchievementProgress,
+} from '../../share/achievements';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
@@ -216,6 +224,73 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
+/** Store that records every operation, so snapshot reads can be ordered. */
+class RecordingStore extends MemoryStore {
+  readonly ops: string[] = [];
+
+  override getItem(key: string): string | null {
+    this.ops.push(`get:${key}`);
+    return super.getItem(key);
+  }
+
+  override setItem(key: string, value: string): void {
+    this.ops.push(`set:${key}`);
+    super.setItem(key, value);
+  }
+
+  override removeItem(key: string): void {
+    this.ops.push(`remove:${key}`);
+    super.removeItem(key);
+  }
+}
+
+/** Namespaced key that holds the shared achievement progress payload. */
+const ACHIEVEMENT_KEY = `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
+
+function seedAchievementProgress(
+  store: MemoryStore,
+  plays: Partial<Record<AchievementGameId, number>> = {},
+  dailyDays = 0,
+): void {
+  const counts = {} as Record<AchievementGameId, number>;
+  for (const gameId of ACHIEVEMENT_GAME_IDS) {
+    counts[gameId] = plays[gameId] ?? 0;
+  }
+  const progress: AchievementProgress = {
+    version: ACHIEVEMENT_PROGRESS_VERSION,
+    plays: counts,
+    dailyDays,
+  };
+  store.setItem(ACHIEVEMENT_KEY, JSON.stringify(progress));
+}
+
+function storedAchievementProgress(store: MemoryStore): AchievementProgress {
+  return readAchievementProgress(new StorageService(store));
+}
+
+function achievementFeedback(root: ParentNode): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      '[data-testid="achievement-feedback"]',
+    ),
+  ];
+}
+
+function unlockedAchievementItems(root: ParentNode): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      '[data-testid^="achievement-unlocked-"]',
+    ),
+  ];
+}
+
+/** Achievement-key operations in the order the store saw them. */
+function achievementOps(store: RecordingStore): string[] {
+  return store.ops
+    .filter((op) => op.slice(op.indexOf(':') + 1) === ACHIEVEMENT_KEY)
+    .map((op) => op.slice(0, op.indexOf(':')));
+}
+
 interface Mounted {
   readonly root: HTMLElement;
   readonly handle: GameHandle;
@@ -404,6 +479,13 @@ function gameRoot(root: HTMLElement): HTMLElement {
 function overlayTitle(root: HTMLElement): string {
   return (
     root.querySelector<HTMLElement>('[data-testid="overlay-title"]')?.textContent ??
+    ''
+  );
+}
+
+function textOf(root: HTMLElement, testId: string): string {
+  return (
+    root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.textContent?.trim() ??
     ''
   );
 }
@@ -702,6 +784,277 @@ describe('breakout report save action visibility and focus', () => {
     );
     expect(BREAKOUT_CSS).toMatch(
       /\.breakout-overlay-actions\s*\{[^}]*display:\s*grid/,
+    );
+  });
+});
+
+describe('breakout settlement achievement feedback', () => {
+  const DAILY_DATE = '1970-01-04';
+  const DAILY_START: GameStart = {
+    seed: 12345,
+    config: { difficulty: 'normal' },
+    daily: DAILY_DATE,
+  };
+  const SCORE_GAMEOVER_HASH =
+    '#/games/breakout?debug=1&seed=99&lives=1&bricks=0,0;0,1&ball=44,130,0,-600';
+  const FRIEND_CARD = {
+    gameId: 'breakout',
+    gameTitle: '打砖块',
+    result: 'won',
+    primaryNumber: 100,
+    secondaryNumbers: [3, 2],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#22d3ee',
+  } as const;
+
+  it('shows the unlocked badge row and the next badge row after an ordinary settlement', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+
+    const actions = root.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    const feedback = achievementFeedback(root);
+    expect(feedback).toHaveLength(1);
+    expect(feedback[0]?.parentElement).toBe(actions);
+    // The block follows the existing save and challenge actions, so it never
+    // replaces an existing action or becomes the only child.
+    expect(feedback[0]?.previousElementSibling).toBe(challengeActions(root)[0]);
+
+    const unlocked = unlockedAchievementItems(root);
+    expect(unlocked).toHaveLength(1);
+    expect(unlocked[0]?.dataset.testid).toBe(
+      'achievement-unlocked-breakout.first',
+    );
+    expect(unlocked[0]?.textContent).toContain('打砖块·首局');
+    expect(textOf(root, 'achievement-next')).toContain('下一枚：');
+    expect(textOf(root, 'achievement-next')).toContain('还差');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('keeps the next badge row when this settlement unlocks nothing', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { breakout: 1 });
+    const root = await mount(GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+
+    expect(achievementFeedback(root)).toHaveLength(1);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(textOf(root, 'achievement-next')).toContain('下一枚：');
+    expect(storedAchievementProgress(store).plays.breakout).toBe(2);
+  });
+
+  it('shows the complete state once all 18 badges are unlocked', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(
+      store,
+      {
+        snake: 10,
+        tetris: 10,
+        '2048': 10,
+        breakout: 10,
+        minesweeper: 10,
+        'zhen-sha': 10,
+      },
+      30,
+    );
+    const root = await mount(GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+
+    const next = root.querySelector<HTMLElement>(
+      '[data-testid="achievement-next"]',
+    );
+    expect(next?.dataset.state).toBe('complete');
+    expect(next?.textContent).toContain('18 枚徽章已全部解锁');
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+  });
+
+  it('reads the progress before the writes and again after them', async () => {
+    const store = new RecordingStore();
+    seedAchievementProgress(store);
+    store.ops.length = 0;
+    const root = await mount(GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+
+    // before read -> recordReportCard's read/write -> after read.
+    expect(achievementOps(store)).toEqual(['get', 'get', 'set', 'get']);
+    expect(unlockedAchievementItems(root)).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(1);
+  });
+
+  it('shows the feedback for a challenge-link settlement and keeps the comparison', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(GAMEOVER_HASH, store, {
+      seed: 99,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    });
+
+    advanceUntil('gameover');
+
+    const unlocked = unlockedAchievementItems(root);
+    expect(unlocked).toHaveLength(1);
+    expect(unlocked[0]?.dataset.testid).toBe(
+      'achievement-unlocked-breakout.first',
+    );
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).not.toBeNull();
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('shows the feedback for a daily settlement and reads the after snapshot after both writes', async () => {
+    const store = new RecordingStore();
+    seedAchievementProgress(store, {}, 2);
+    store.ops.length = 0;
+    const root = await mount(GAMEOVER_HASH, store, DAILY_START);
+
+    advanceUntil('gameover');
+
+    // before read -> recordReportCard (play) -> recordDaily (daily day) -> after read.
+    expect(achievementOps(store)).toEqual([
+      'get',
+      'get',
+      'set',
+      'get',
+      'set',
+      'get',
+    ]);
+    const unlocked = unlockedAchievementItems(root);
+    expect(unlocked.map((item) => item.dataset.testid)).toEqual([
+      'achievement-unlocked-breakout.first',
+      'achievement-unlocked-daily-3',
+    ]);
+    expect(dailyHistory()).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(1);
+    expect(storedAchievementProgress(store).dailyDays).toBe(3);
+  });
+
+  it('keeps one feedback node and advances the progress once across repeated syncs', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(GAMEOVER_HASH, store);
+    advanceUntil('gameover');
+    const feedback = achievementFeedback(root)[0];
+    expect(feedback).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    advanceUntil('gameover');
+
+    expect(achievementFeedback(root)).toHaveLength(1);
+    expect(achievementFeedback(root)[0]).toBe(feedback);
+    expect(unlockedAchievementItems(root)).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(1);
+    expect(history()).toHaveLength(1);
+  });
+
+  it('shows no feedback on a cleared level and never advances progress there', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(LEVELCLEAR_HASH, store);
+
+    advanceUntil('levelclear');
+
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(achievementFeedback(root)).toHaveLength(0);
+  });
+
+  it('clears the feedback on restart and destroy', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(GAMEOVER_HASH, store);
+    advanceUntil('gameover');
+    expect(achievementFeedback(root)).toHaveLength(1);
+
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(achievementFeedback(root)).toHaveLength(0);
+
+    advanceUntil('gameover');
+    expect(achievementFeedback(root)).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(2);
+
+    mounted?.handle.destroy();
+    expect(achievementFeedback(root)).toHaveLength(0);
+  });
+
+  it('silently hides feedback when the achievement store read fails without blocking the other writes', async () => {
+    const store = new MemoryStore();
+    const originalGet = store.getItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        throw new Error('achievement storage read failed');
+      }
+      return originalGet(key);
+    });
+    const root = await mount(SCORE_GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+    await flushBestScoreWrites();
+
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
+  });
+
+  it('silently hides feedback when only the before achievement read fails', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { breakout: 1 });
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('only the before achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(SCORE_GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+    await flushBestScoreWrites();
+
+    // The after snapshot still records the second play, but without a valid
+    // before snapshot the already-unlocked 打砖块·首局 must not reappear as new.
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(2);
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
+  });
+
+  it('lays the feedback out in-flow and gives settlement overlays a narrow-screen scroll layer', () => {
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions \.achievement-settlement[^{]*\{[^}]*grid-column:\s*1 \/ -1/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions \.achievement-settlement[^{]*\{[^}]*min-width:\s*0/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-game\[data-status="gameover"\] \.breakout-overlay:not\(\[hidden\]\)[^{]*\{[^}]*position:\s*fixed[^}]*overflow-y:\s*auto/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-game\[data-status="levelclear"\] \.breakout-overlay:not\(\[hidden\]\)/,
     );
   });
 });
