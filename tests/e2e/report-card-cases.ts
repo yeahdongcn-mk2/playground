@@ -15,7 +15,9 @@
  *   press into the wall;
  * - tetris: a starting stack that already fills the spawn rows, so the round
  *   is over on the first mount (no wall-clock gravity involved);
- * - 2048: a near-stuck board whose only merge ends the run;
+ * - 2048: a near-stuck board whose only merge ends the run, covering both an
+ *   empty-storage 4-point new record and the original no-moves settlement when
+ *   a higher normal-tier record is already stored;
  * - breakout: one life and a ball already below the paddle, so the first miss
  *   is the settlement with no input at all;
  * - minesweeper: a fixed ten-mine layout whose one safe corner wins on the
@@ -59,27 +61,56 @@ export interface ReportCardPrimaryEvidence {
   readonly text: string;
 }
 
+/** Pre-existing tier best scores a scenario seeds before the game mounts. */
+export type ReportCardSeededBestScores = Readonly<
+  Partial<Record<'easy' | 'normal' | 'hard', number>>
+>;
+
 /**
- * One deterministic settlement that mounts a report-card save action.
+ * One deterministic settlement overlay state for a report-card game.
+ *
+ * The 2048 scenario carries two of these so every project explicitly covers
+ * both the empty-storage new record and the original no-moves copy when a
+ * higher current-tier record is already stored.
+ */
+export interface ReportCardSettlement {
+  /** Stable slug that distinguishes variants in the Playwright test title. */
+  readonly id: string;
+  /** Title the finished overlay must show. */
+  readonly title: string;
+  /** Exact overlay body copy, when the scenario pins it. */
+  readonly body?: string;
+  /** Visible evidence of the scenario's `expectedPrimaryNumber`. */
+  readonly primaryEvidence: ReportCardPrimaryEvidence;
+  /** Complete overlay-score readout, when the scenario pins it. */
+  readonly overlayScore?: string;
+  /** 2048 tier best scores written before the game mounts. */
+  readonly seed2048BestScores?: ReportCardSeededBestScores;
+}
+
+/**
+ * One deterministic game scenario that mounts a report-card save action.
  *
  * `expectedPrimaryNumber` is the number the shared adapter feeds to the card's
- * headline. The browser test can only observe the settlement UI, so
- * `primaryEvidence` points at the visible readout that shows the same number.
+ * headline. The browser test can only observe the settlement UI, so each
+ * settlement's `primaryEvidence` points at the visible readout that shows the
+ * same number.
  */
 export interface ReportCardScenario {
   readonly gameId: ReportCardScenarioGameId;
   /** Hash URL that pins the deterministic settlement state. */
   readonly debugUrl: string;
-  /** Title the finished overlay must show. */
-  readonly settlementTitle: string;
+  /** One or more settlement variants the three projects must all cover. */
+  readonly settlements: readonly [
+    ReportCardSettlement,
+    ...ReportCardSettlement[],
+  ];
   /** Selector for the settlement's save button. */
   readonly saveButtonSelector: string;
   /** Visible label on that save button. */
   readonly saveButtonLabel: string;
   /** Card headline number produced by this settlement. */
   readonly expectedPrimaryNumber: number;
-  /** Visible evidence of `expectedPrimaryNumber` in the settlement UI. */
-  readonly primaryEvidence: ReportCardPrimaryEvidence;
   /**
    * True for the five games using the shared `.report-save-action`; false for
    * Zhen Sha, whose original battle seal must remain the only save control.
@@ -117,6 +148,9 @@ const TETRIS_SETTLED_BOARD = [
  */
 const GAME_2048_SETTLED_BOARD = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8';
 
+/** Higher normal-tier record that forces 2048's original no-moves copy. */
+export const GAME_2048_SEEDED_RECORD = 64;
+
 /** The one cell that wins the fixed Minesweeper layout on the first reveal. */
 const MINESWEEPER_WIN_CELL = '8-8';
 
@@ -127,40 +161,68 @@ const scenarios: readonly ReportCardScenario[] = [
     // Fixed RNG seed plus a fruit outside the short death path: pressing Up
     // crashes into the wall before the snake can score anything.
     debugUrl: '/#/games/snake?debug=1&seed=1&food=0,0',
-    settlementTitle: '撞上了',
+    settlements: [
+      {
+        id: 'crash',
+        title: '撞上了',
+        primaryEvidence: {
+          selector: '[data-testid="overlay-score"]',
+          text: '本局 0 分',
+        },
+      },
+    ],
     saveButtonSelector: REPORT_SAVE_BUTTON_SELECTOR,
     saveButtonLabel: '保存战报',
     expectedPrimaryNumber: 0,
-    primaryEvidence: {
-      selector: '[data-testid="overlay-score"]',
-      text: '本局 0 分',
-    },
     sharedSaveAction: true,
   },
   {
     gameId: 'tetris',
     debugUrl: `/#/games/tetris?debug=1&board=${TETRIS_SETTLED_BOARD}`,
-    settlementTitle: '堆到顶了',
+    settlements: [
+      {
+        id: 'stacked',
+        title: '堆到顶了',
+        primaryEvidence: {
+          selector: '[data-testid="overlay-score"]',
+          text: '本局 0 分',
+        },
+      },
+    ],
     saveButtonSelector: REPORT_SAVE_BUTTON_SELECTOR,
     saveButtonLabel: '保存战报',
     expectedPrimaryNumber: 0,
-    primaryEvidence: {
-      selector: '[data-testid="overlay-score"]',
-      text: '本局 0 分',
-    },
     sharedSaveAction: true,
   },
   {
     gameId: '2048',
     debugUrl: `/#/games/2048?debug=1&board=${GAME_2048_SETTLED_BOARD}&seed=135`,
-    settlementTitle: '新纪录！',
+    settlements: [
+      {
+        id: 'new-record',
+        title: '新纪录！',
+        body: '这局刷新了你的最高分。',
+        primaryEvidence: {
+          selector: '[data-testid="overlay-score"]',
+          text: '本局 4 分',
+        },
+        overlayScore: '本局 4 分 · 最高 4 分 · 最大方块 16',
+      },
+      {
+        id: 'no-moves',
+        title: '无路可走',
+        body: '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+        primaryEvidence: {
+          selector: '[data-testid="overlay-score"]',
+          text: '本局 4 分',
+        },
+        overlayScore: `本局 4 分 · 最高 ${GAME_2048_SEEDED_RECORD} 分 · 最大方块 16`,
+        seed2048BestScores: { normal: GAME_2048_SEEDED_RECORD },
+      },
+    ],
     saveButtonSelector: REPORT_SAVE_BUTTON_SELECTOR,
     saveButtonLabel: '保存战报',
     expectedPrimaryNumber: 4,
-    primaryEvidence: {
-      selector: '[data-testid="overlay-score"]',
-      text: '本局 4 分',
-    },
     sharedSaveAction: true,
   },
   {
@@ -168,14 +230,19 @@ const scenarios: readonly ReportCardScenario[] = [
     // One life and a ball 16px below the paddle: the first fixed step misses
     // and the game ends without any scripted play.
     debugUrl: '/#/games/breakout?debug=1&lives=1&ball=240,700,0,680',
-    settlementTitle: '生命用完了',
+    settlements: [
+      {
+        id: 'lives-out',
+        title: '生命用完了',
+        primaryEvidence: {
+          selector: '[data-testid="overlay-score"]',
+          text: '本局 0 分',
+        },
+      },
+    ],
     saveButtonSelector: REPORT_SAVE_BUTTON_SELECTOR,
     saveButtonLabel: '保存战报',
     expectedPrimaryNumber: 0,
-    primaryEvidence: {
-      selector: '[data-testid="overlay-score"]',
-      text: '本局 0 分',
-    },
     sharedSaveAction: true,
   },
   {
@@ -183,16 +250,21 @@ const scenarios: readonly ReportCardScenario[] = [
     debugUrl:
       '/#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=' +
       MINESWEEPER_WIN_MINES.map((mine) => `${mine.row},${mine.col}`).join(';'),
-    settlementTitle: '扫雷成功',
+    settlements: [
+      {
+        id: 'win',
+        title: '扫雷成功',
+        primaryEvidence: {
+          selector: '[data-testid="overlay-body"]',
+          // The card headline is elapsed seconds (0.0); the settlement readout
+          // formats the same clock as m:ss.
+          text: '用时 0:00',
+        },
+      },
+    ],
     saveButtonSelector: REPORT_SAVE_BUTTON_SELECTOR,
     saveButtonLabel: '保存战报',
     expectedPrimaryNumber: 0,
-    primaryEvidence: {
-      selector: '[data-testid="overlay-body"]',
-      // The card headline is elapsed seconds (0.0); the settlement readout
-      // formats the same clock as m:ss.
-      text: '用时 0:00',
-    },
     sharedSaveAction: true,
   },
   {
@@ -200,14 +272,19 @@ const scenarios: readonly ReportCardScenario[] = [
     // The fixed win sequence is driven through the debug seam by the spec; the
     // URL only pins the deterministic seed and skips the tutorial.
     debugUrl: '/#/games/zhen-sha?debug=1',
-    settlementTitle: '一棍定魂',
+    settlements: [
+      {
+        id: 'fixed-win',
+        title: '一棍定魂',
+        primaryEvidence: {
+          selector: '[data-testid="settlement-perfects"]',
+          text: '3',
+        },
+      },
+    ],
     saveButtonSelector: ZHEN_SHA_SAVE_SEAL_SELECTOR,
     saveButtonLabel: '保存战绩符',
     expectedPrimaryNumber: 3,
-    primaryEvidence: {
-      selector: '[data-testid="settlement-perfects"]',
-      text: '3',
-    },
     sharedSaveAction: false,
   },
 ];

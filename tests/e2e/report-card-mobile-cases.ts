@@ -21,46 +21,53 @@ import {
  * Shared report-card phone cases for the Chromium `mobile` project and the
  * WebKit `mobile-webkit` project.
  *
- * Both engines run the same five settlements (real 1080x1440 PNG downloads and
- * the 320x640 save-button screen), Zhen Sha's single legacy save control, the
- * five legal and eleven unusable deep links, and the narrow deep-link layout.
- * The two project entries only wire this module in, so Chromium and WebKit
- * cannot drift into separately maintained copies.
+ * Both engines run the same shared settlements (including both 2048 new-record
+ * and no-moves variants, with real 1080x1440 PNG downloads and the 320x640
+ * save-button screen), Zhen Sha's single legacy save control, the five legal
+ * and eleven unusable deep links, and the narrow deep-link layout. The two
+ * project entries only wire this module in, so Chromium and WebKit cannot drift
+ * into separately maintained copies.
  */
 export function defineReportCardMobileCases(): void {
   test.describe('report card on a phone viewport', () => {
     for (const scenario of SHARED_SAVE_SCENARIOS) {
-      test(`${scenario.gameId}: one save action downloads a real 1080x1440 PNG and stays tappable at 320x640`, async ({
-        page,
-      }) => {
-        const viewport = page.viewportSize();
-        if (viewport === null) {
-          throw new Error('the phone project should expose a viewport');
-        }
+      for (const settlement of scenario.settlements) {
+        test(`${scenario.gameId} (${settlement.id}): one save action downloads a real 1080x1440 PNG and stays tappable at 320x640`, async ({
+          page,
+        }) => {
+          const viewport = page.viewportSize();
+          if (viewport === null) {
+            throw new Error('the phone project should expose a viewport');
+          }
 
-        await settleScenario(page, scenario);
+          await settleScenario(page, scenario, settlement);
 
-        // The shared action is the only save control on the five shared games.
-        await expect(page.locator('[data-testid="report-save-action"]')).toHaveCount(1);
-        await expect(page.locator('[data-testid="overlay-save-seal"]')).toHaveCount(0);
-        await expectSaveButtonLayout(page, scenario, viewport);
+          // The shared action is the only save control on the five shared games.
+          await expect(page.locator('[data-testid="report-save-action"]')).toHaveCount(1);
+          await expect(page.locator('[data-testid="overlay-save-seal"]')).toHaveCount(0);
+          await expectSaveButtonLayout(page, scenario, viewport);
 
-        const png = await downloadReportCard(page, scenario);
-        expectReportCardPng(png);
+          const png = await downloadReportCard(page, scenario);
+          expectReportCardPng(png);
 
-        // The settlement must stay usable at the narrowest supported width.
-        await page.setViewportSize(REPORT_CARD_VIEWPORTS.phone);
-        await expect(page.getByTestId('overlay-title')).toHaveText(
-          scenario.settlementTitle,
-        );
-        await expectSaveButtonLayout(page, scenario, REPORT_CARD_VIEWPORTS.phone);
-      });
+          // The settlement must stay usable at the narrowest supported width.
+          await page.setViewportSize(REPORT_CARD_VIEWPORTS.phone);
+          await expect(page.getByTestId('overlay-title')).toHaveText(
+            settlement.title,
+          );
+          await expectSaveButtonLayout(page, scenario, REPORT_CARD_VIEWPORTS.phone);
+        });
+      }
     }
 
     test('zhen-sha keeps its original 保存战绩符 and has no second save button', async ({
       page,
     }) => {
-      await settleScenario(page, ZHEN_SHA_SAVE_SCENARIO);
+      await settleScenario(
+        page,
+        ZHEN_SHA_SAVE_SCENARIO,
+        ZHEN_SHA_SAVE_SCENARIO.settlements[0],
+      );
 
       // The original seal is the only save control; the shared action must not
       // leak into the Zhen Sha settlement.

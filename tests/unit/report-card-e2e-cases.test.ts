@@ -3,6 +3,7 @@ import { resolveReportPageState } from '../../src/app/report-page';
 import { decodeReportLink, reportHref } from '../../src/share/report-link';
 import { REPORT_SUMMARY_GAME_IDS } from '../../src/share/report-summary';
 import {
+  GAME_2048_SEEDED_RECORD,
   REPORT_CARD_SCENARIOS,
   REPORT_DEEP_LINK_ERROR_CASES,
   REPORT_DEEP_LINK_SCENARIOS,
@@ -53,9 +54,58 @@ describe('report-card e2e scenario table', () => {
       expect(params.get('debug'), `${scenario.gameId}: debug must be 1`).toBe('1');
 
       expect(
-        scenario.settlementTitle.trim().length,
-        `${scenario.gameId}: settlement title`,
+        scenario.settlements.length,
+        `${scenario.gameId}: needs at least one settlement`,
       ).toBeGreaterThan(0);
+      const settlementIds = scenario.settlements.map(
+        (settlement) => settlement.id,
+      );
+      expect(
+        new Set(settlementIds).size,
+        `${scenario.gameId}: settlement ids must be unique`,
+      ).toBe(settlementIds.length);
+
+      for (const settlement of scenario.settlements) {
+        const label = `${scenario.gameId} (${settlement.id})`;
+        expect(
+          settlement.id.trim().length,
+          `${label}: settlement id`,
+        ).toBeGreaterThan(0);
+        expect(
+          settlement.title.trim().length,
+          `${label}: settlement title`,
+        ).toBeGreaterThan(0);
+        if (settlement.body !== undefined) {
+          expect(settlement.body.trim().length, `${label}: body`).toBeGreaterThan(0);
+        }
+        expect(
+          settlement.primaryEvidence.selector.length,
+          `${label}: primary evidence selector`,
+        ).toBeGreaterThan(0);
+        expect(
+          settlement.primaryEvidence.text.length,
+          `${label}: primary evidence text`,
+        ).toBeGreaterThan(0);
+        expect(
+          settlement.primaryEvidence.text,
+          `${label}: primary evidence must show the primary number`,
+        ).toContain(String(scenario.expectedPrimaryNumber));
+        if (settlement.overlayScore !== undefined) {
+          expect(
+            settlement.overlayScore,
+            `${label}: overlay score must show the primary number`,
+          ).toContain(`本局 ${scenario.expectedPrimaryNumber} 分`);
+        }
+        if (settlement.seed2048BestScores !== undefined) {
+          for (const [tier, value] of Object.entries(settlement.seed2048BestScores)) {
+            expect(
+              value,
+              `${label}: seeded ${tier} record must be a positive number`,
+            ).toBeGreaterThan(0);
+          }
+        }
+      }
+
       expect(
         scenario.saveButtonLabel.trim().length,
         `${scenario.gameId}: save button label`,
@@ -68,19 +118,49 @@ describe('report-card e2e scenario table', () => {
         scenario.expectedPrimaryNumber,
         `${scenario.gameId}: primary number must not be negative`,
       ).toBeGreaterThanOrEqual(0);
-      expect(
-        scenario.primaryEvidence.selector.length,
-        `${scenario.gameId}: primary evidence selector`,
-      ).toBeGreaterThan(0);
-      expect(
-        scenario.primaryEvidence.text.length,
-        `${scenario.gameId}: primary evidence text`,
-      ).toBeGreaterThan(0);
-      expect(
-        scenario.primaryEvidence.text,
-        `${scenario.gameId}: primary evidence must show the primary number`,
-      ).toContain(String(scenario.expectedPrimaryNumber));
     }
+  });
+
+  it('covers both 2048 settlements with the new-record and no-moves copy', () => {
+    const game2048 = REPORT_CARD_SCENARIOS.find(
+      (scenario) => scenario.gameId === '2048',
+    );
+    expect(game2048).toBeDefined();
+    const settlements = game2048?.settlements ?? [];
+    expect(settlements.map((settlement) => settlement.id)).toEqual([
+      'new-record',
+      'no-moves',
+    ]);
+
+    const [newRecord, noMoves] = settlements;
+    expect(newRecord, '2048 new-record settlement').toMatchObject({
+      title: '新纪录！',
+      body: '这局刷新了你的最高分。',
+      primaryEvidence: {
+        selector: '[data-testid="overlay-score"]',
+        text: '本局 4 分',
+      },
+      overlayScore: '本局 4 分 · 最高 4 分 · 最大方块 16',
+    });
+    expect(
+      newRecord?.seed2048BestScores,
+      'new-record settlement starts from empty storage',
+    ).toBeUndefined();
+
+    expect(noMoves, '2048 higher-record no-moves settlement').toMatchObject({
+      title: '无路可走',
+      body: '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+      primaryEvidence: {
+        selector: '[data-testid="overlay-score"]',
+        text: '本局 4 分',
+      },
+      overlayScore: `本局 4 分 · 最高 ${GAME_2048_SEEDED_RECORD} 分 · 最大方块 16`,
+      seed2048BestScores: { normal: GAME_2048_SEEDED_RECORD },
+    });
+    expect(
+      noMoves?.seed2048BestScores?.normal,
+      'the seeded normal-tier record must be higher than the run score',
+    ).toBeGreaterThan(4);
   });
 
   it('keeps the five shared games on the shared 保存战报 action', () => {
@@ -118,8 +198,8 @@ describe('report-card e2e scenario table', () => {
   });
 
   it('keeps the evidence selectors distinct and pins the two non-zero headline numbers', () => {
-    const evidenceSelectors = REPORT_CARD_SCENARIOS.map(
-      (scenario) => scenario.primaryEvidence.selector,
+    const evidenceSelectors = REPORT_CARD_SCENARIOS.flatMap((scenario) =>
+      scenario.settlements.map((settlement) => settlement.primaryEvidence.selector),
     );
     expect(new Set(evidenceSelectors).size).toBeGreaterThan(1);
     expect(
