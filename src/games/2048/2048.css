@@ -171,6 +171,7 @@
   width: 100%;
 }
 
+.game-2048-overlay-actions .achievement-settlement,
 .game-2048-overlay-actions .challenge-settlement {
   grid-column: 1 / -1;
 }

@@ -6,6 +6,10 @@ import type {
   ChallengeDifficulty,
   ChallengeStartConfig,
 } from '../../share/challenge-link';
+import {
+  readAchievementProgress,
+  type AchievementProgress,
+} from '../../share/achievements';
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
@@ -16,6 +20,7 @@ import {
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
+import { createAchievementSettlement } from '../achievement-settlement';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
@@ -486,6 +491,7 @@ export async function mount2048(
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
   let reportSaveAction: ReportSaveAction | null = null;
+  let achievementSettlement: HTMLElement | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
 
   const controller = new AbortController();
@@ -726,6 +732,10 @@ export async function mount2048(
     const action = createReportSaveAction(summary, { announcer });
     reportSaveAction = action;
     overlayActions.append(action.element);
+    // Snapshot the achievement progress before the settlement writes so the
+    // feedback block can list exactly what this round unlocked. A failed read
+    // silently hides the feedback and never blocks the existing writes.
+    const achievementBefore = readAchievementSnapshot();
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
     recordReportCard(summary, services.storage, settledAt.getTime());
@@ -734,6 +744,21 @@ export async function mount2048(
     // repeated settlement can never change that day's record.
     if (dailyDate !== null) {
       recordDaily(dailyDate, '2048', summary, services.storage);
+    }
+    if (achievementBefore !== null) {
+      const achievementAfter = readAchievementSnapshot();
+      if (achievementAfter !== null) {
+        try {
+          const feedback = createAchievementSettlement(
+            achievementBefore,
+            achievementAfter,
+          );
+          achievementSettlement = feedback;
+          overlayActions.append(feedback);
+        } catch {
+          achievementSettlement = null;
+        }
+      }
     }
     const challenge = createChallengeSettlement({
       gameId: '2048',
@@ -746,10 +771,27 @@ export async function mount2048(
     overlayActions.append(challenge.element);
   }
 
+  /**
+   * Read one achievement snapshot, or `null` when the read fails.
+   *
+   * The shared reader already returns the empty progress on a missing or
+   * corrupt store, so this guard only covers a failing read itself: feedback
+   * is hidden while save, challenge and best-score writes still proceed.
+   */
+  function readAchievementSnapshot(): AchievementProgress | null {
+    try {
+      return readAchievementProgress(services.storage);
+    } catch {
+      return null;
+    }
+  }
+
   /** Remove the finished run's actions when leaving the game-over state. */
   function clearSettlementActions(): void {
     reportSaveAction?.element.remove();
     reportSaveAction = null;
+    achievementSettlement?.remove();
+    achievementSettlement = null;
     challengeSettlement?.element.remove();
     challengeSettlement = null;
   }

@@ -6,6 +6,14 @@ import type { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
 import type { Canvas2DConfig, Canvas2DPoint } from '../../engine/canvas2d';
+import {
+  ACHIEVEMENT_GAME_IDS,
+  ACHIEVEMENT_PROGRESS_STORAGE_KEY,
+  ACHIEVEMENT_PROGRESS_VERSION,
+  readAchievementProgress,
+  type AchievementGameId,
+  type AchievementProgress,
+} from '../../share/achievements';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
@@ -178,6 +186,73 @@ class MemoryStore implements KeyValueStore {
   removeItem(key: string): void {
     this.values.delete(key);
   }
+}
+
+/** Store that records every operation, so snapshot reads can be ordered. */
+class RecordingStore extends MemoryStore {
+  readonly ops: string[] = [];
+
+  override getItem(key: string): string | null {
+    this.ops.push(`get:${key}`);
+    return super.getItem(key);
+  }
+
+  override setItem(key: string, value: string): void {
+    this.ops.push(`set:${key}`);
+    super.setItem(key, value);
+  }
+
+  override removeItem(key: string): void {
+    this.ops.push(`remove:${key}`);
+    super.removeItem(key);
+  }
+}
+
+/** Namespaced key that holds the shared achievement progress payload. */
+const ACHIEVEMENT_KEY = `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
+
+function seedAchievementProgress(
+  store: MemoryStore,
+  plays: Partial<Record<AchievementGameId, number>> = {},
+  dailyDays = 0,
+): void {
+  const counts = {} as Record<AchievementGameId, number>;
+  for (const gameId of ACHIEVEMENT_GAME_IDS) {
+    counts[gameId] = plays[gameId] ?? 0;
+  }
+  const progress: AchievementProgress = {
+    version: ACHIEVEMENT_PROGRESS_VERSION,
+    plays: counts,
+    dailyDays,
+  };
+  store.setItem(ACHIEVEMENT_KEY, JSON.stringify(progress));
+}
+
+function storedAchievementProgress(store: MemoryStore): AchievementProgress {
+  return readAchievementProgress(new StorageService(store));
+}
+
+function achievementFeedback(root: ParentNode): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      '[data-testid="achievement-feedback"]',
+    ),
+  ];
+}
+
+function unlockedAchievementItems(root: ParentNode): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      '[data-testid^="achievement-unlocked-"]',
+    ),
+  ];
+}
+
+/** Achievement-key operations in the order the store saw them. */
+function achievementOps(store: RecordingStore): string[] {
+  return store.ops
+    .filter((op) => op.slice(op.indexOf(':') + 1) === ACHIEVEMENT_KEY)
+    .map((op) => op.slice(0, op.indexOf(':')));
 }
 
 interface Mounted {
@@ -826,6 +901,187 @@ describe('2048 overlay action CSS contract', () => {
     expect(OVERLAY_CSS).toMatch(
       /\.game-2048-overlay-actions \.challenge-settlement\s*\{[^}]*grid-column:\s*1 \/ -1/,
     );
+  });
+
+  it('lets the achievement feedback span the finished-run row without covering actions', () => {
+    expect(OVERLAY_CSS).toMatch(
+      /\.game-2048-overlay-actions \.achievement-settlement[^{]*\{[^}]*grid-column:\s*1 \/ -1/,
+    );
+  });
+});
+
+describe('2048 settlement achievement feedback', () => {
+  const DAILY_DATE = '1970-01-03';
+  const DAILY_START: GameStart = {
+    seed: 12345,
+    config: { difficulty: 'normal' },
+    daily: DAILY_DATE,
+  };
+  const FRIEND_CARD: ReportCard = {
+    gameId: '2048',
+    gameTitle: '2048',
+    result: 'won',
+    primaryNumber: 2,
+    secondaryNumbers: [8, 4],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#fbbf24',
+  };
+
+  it('shows the unlocked badge row and the next badge row after an ordinary settlement', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+
+    const { actions } = overlays(root);
+    const feedback = achievementFeedback(root);
+    expect(feedback).toHaveLength(1);
+    expect(feedback[0]?.parentElement).toBe(actions);
+    // The block sits between the save action and the challenge action, so it
+    // never replaces an existing action or becomes the only child.
+    expect(feedback[0]?.previousElementSibling).toBe(
+      actions.querySelector('.report-save-action'),
+    );
+    expect(feedback[0]?.nextElementSibling).toBe(challengeActions(root)[0]);
+
+    const unlocked = unlockedAchievementItems(root);
+    expect(unlocked).toHaveLength(1);
+    expect(unlocked[0]?.dataset.testid).toBe('achievement-unlocked-2048.first');
+    expect(unlocked[0]?.textContent).toContain('2048·首局');
+    expect(textOf(root, 'achievement-next')).toContain('下一枚：');
+    expect(textOf(root, 'achievement-next')).toContain('还差');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('keeps the next badge row when this settlement unlocks nothing', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { '2048': 1 });
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+
+    expect(achievementFeedback(root)).toHaveLength(1);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(textOf(root, 'achievement-next')).toContain('下一枚：');
+    expect(storedAchievementProgress(store).plays['2048']).toBe(2);
+  });
+
+  it('reads the progress before the writes and again after them', async () => {
+    const store = new RecordingStore();
+    seedAchievementProgress(store);
+    store.ops.length = 0;
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+
+    // before read -> recordReportCard's read/write -> after read.
+    expect(achievementOps(store)).toEqual(['get', 'get', 'set', 'get']);
+    expect(unlockedAchievementItems(root)).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(1);
+  });
+
+  it('shows the feedback for a challenge-link settlement and keeps the comparison', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(STUCK_BOARD, store, {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    });
+
+    finishStuckRun(root);
+
+    const unlocked = unlockedAchievementItems(root);
+    expect(unlocked).toHaveLength(1);
+    expect(unlocked[0]?.dataset.testid).toBe('achievement-unlocked-2048.first');
+    expect(
+      root.querySelector('[data-testid="challenge-compare-view"]'),
+    ).not.toBeNull();
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('shows the feedback for a daily settlement and reads the after snapshot after both writes', async () => {
+    const store = new RecordingStore();
+    seedAchievementProgress(store, {}, 2);
+    store.ops.length = 0;
+    const root = await mount(STUCK_BOARD, store, DAILY_START);
+
+    finishStuckRun(root);
+
+    // before read -> recordReportCard (play) -> recordDaily (daily day) -> after read.
+    expect(achievementOps(store)).toEqual([
+      'get',
+      'get',
+      'set',
+      'get',
+      'set',
+      'get',
+    ]);
+    const unlocked = unlockedAchievementItems(root);
+    expect(unlocked.map((item) => item.dataset.testid)).toEqual([
+      'achievement-unlocked-2048.first',
+      'achievement-unlocked-daily-3',
+    ]);
+    expect(dailyHistory()).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(1);
+    expect(storedAchievementProgress(store).dailyDays).toBe(3);
+  });
+
+  it('keeps one feedback node and advances the progress once across repeated syncs', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(DEAD_BOARD, store);
+    const feedback = achievementFeedback(root)[0];
+    expect(feedback).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 30, 0));
+    press('ArrowLeft');
+    press('ArrowLeft');
+
+    expect(achievementFeedback(root)).toHaveLength(1);
+    expect(achievementFeedback(root)[0]).toBe(feedback);
+    expect(unlockedAchievementItems(root)).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(1);
+    expect(history()).toHaveLength(1);
+  });
+
+  it('clears the feedback on restart and destroy', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(STUCK_BOARD, store);
+    finishStuckRun(root);
+    expect(achievementFeedback(root)).toHaveLength(1);
+
+    restartButton(root).click();
+    expect(achievementFeedback(root)).toHaveLength(0);
+
+    finishStuckRun(root, { best: 4, newRecord: false });
+    expect(achievementFeedback(root)).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(2);
+
+    closeMounted();
+    expect(achievementFeedback(root)).toHaveLength(0);
+  });
+
+  it('hides the feedback when the progress read fails without blocking the other writes', async () => {
+    const achievements = await import('../../share/achievements');
+    vi.spyOn(achievements, 'readAchievementProgress').mockImplementation(() => {
+      throw new Error('progress unavailable');
+    });
+    const store = new MemoryStore();
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+    await flushBestScoreWrites();
+
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
   });
 });
 
