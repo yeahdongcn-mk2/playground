@@ -103,17 +103,44 @@ describe('AGENTS.md worktree rules', () => {
     expect(rules).toContain('npm run plan:check-scope .plan/tasks.json');
   });
 
-  it('requires with-change artifacts to enter the subtask or downstream scope', () => {
+  it('distinguishes self from self-or-downstream coverage for with-change artifacts', () => {
     const rules = section(GENERATED_ARTIFACTS_HEADING);
+    expect(rules).toContain(`scopeCoverage='self'`);
+    expect(rules).toContain(`scopeCoverage='self-or-downstream'`);
     const withChangeLine =
       rules.split('\n').find((line) => line.includes('`commit=with-change`')) ?? '';
+    expect(withChangeLine).toContain('命中任务自身 `scope`');
+    expect(withChangeLine).toContain('覆盖全部 paths');
+    expect(withChangeLine).toContain('不能交给下游收尾任务');
+    expect(withChangeLine).toContain('`scopeCoverage=\'self-or-downstream\'`');
     expect(withChangeLine).toContain('`depends_on` 传递闭包');
-    expect(withChangeLine).toContain('覆盖该产物的全部 `paths`');
     for (const generatedPath of artifactPaths('with-change')) {
-      expect(withChangeLine).toContain(`\`${generatedPath}\``);
+      expect(rules).toContain(`\`${generatedPath}\``);
     }
-    expect(withChangeLine).toContain('`docs/snake-design.md`');
-    expect(withChangeLine).toContain('e2e 计数');
+    expect(rules).toContain('`docs/snake-design.md`');
+    expect(rules).toContain('e2e 计数');
+  });
+
+  it('requires tasks touching e2e inputs to list every e2e count path in their own scope', () => {
+    const rules = section(GENERATED_ARTIFACTS_HEADING);
+    const e2eArtifact = GENERATED_ARTIFACTS.find(
+      (artifact) => artifact.id === 'e2e-test-counts',
+    );
+    expect(e2eArtifact?.scopeCoverage).toBe('self');
+    const e2eLine =
+      rules
+        .split('\n')
+        .find((line) => line.includes('触及 `tests/e2e/` 或 `playwright.config.ts`')) ?? '';
+    expect(e2eLine).toContain('`e2e-test-counts`');
+    expect(e2eLine).toContain("`scopeCoverage='self'`");
+    expect(e2eLine).toContain('自身 `scope`');
+    expect(e2eLine).toContain('不能只由下游收尾任务代缴');
+    for (const generatedPath of e2eArtifact?.paths ?? []) {
+      expect(e2eLine).toContain(`\`${generatedPath}\``);
+    }
+    for (const trigger of e2eArtifact?.triggers ?? []) {
+      expect(e2eLine).toContain(`\`${trigger}\``);
+    }
   });
 
   it('leaves the CI-generated unit-test counts to doc-counts-sync', () => {
