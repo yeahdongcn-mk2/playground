@@ -26,6 +26,22 @@ const README_TEXT = readFileSync(README_PATH, 'utf8');
 
 const RECORDS_HEADING = '## 战绩册与本地记录';
 const BROWSER_COVERAGE_HEADING = '### 浏览器覆盖范围';
+const SNAKE_HEADING = '## 贪食蛇玩法';
+const TETRIS_HEADING = '## 俄罗斯方块玩法';
+const GAME_2048_HEADING = '## 2048 玩法';
+const BREAKOUT_HEADING = '## 打砖块玩法';
+const SAVE_HEADING = '## 存档导出与导入';
+const VALIDATION_HEADING = '## 验证';
+const TARGET_HEADINGS = [
+  SNAKE_HEADING,
+  TETRIS_HEADING,
+  GAME_2048_HEADING,
+  BREAKOUT_HEADING,
+  RECORDS_HEADING,
+  SAVE_HEADING,
+  VALIDATION_HEADING,
+  BROWSER_COVERAGE_HEADING,
+] as const;
 
 interface DocFact {
   readonly section: string;
@@ -51,12 +67,148 @@ const FACTS: readonly DocFact[] = [
     fragments: [
       '`src/share/best-scores.ts`',
       '只读读取',
+      '12 个值来自 `playground:v1:<gameId>.best.<difficulty>`',
       '普通档遵守旧键 `snake.highscore` / `2048.best` 回退',
       '新旧较大值',
+      '简单 / 困难档不读旧键',
+      '俄罗斯方块 / 打砖块没有旧键',
       '缺失、非法或负值显示 `0`',
       '页面不写入任何最高分键',
       '不读时钟',
       '不联网',
+    ],
+  },
+  {
+    section: SNAKE_HEADING,
+    label: '贪食蛇规则表写明按当前难度档记录与普通档旧键回退',
+    fragments: [
+      '| 最高分 |',
+      '按当前难度档记录',
+      '`playground:v1:snake.best.<difficulty>`',
+      '普通档兼容旧键 `playground:v1:snake.highscore`',
+      '取新旧较大值',
+      '旧键只读不写不删',
+    ],
+  },
+  {
+    section: SNAKE_HEADING,
+    label: '贪食蛇新纪录只写当前档、挑战与每日归属当前档',
+    fragments: [
+      '只有本局得分严格超过当前档已有最高分才写入',
+      '平过或更低不写',
+      '非法、负值或存储不可用回退 `0`',
+      '撞墙或自撞结束结算时',
+      '「新纪录！」',
+      '「这局刷新了你的最高分。」',
+      '挑战与每日对局按开局档位读写当前档最高分',
+      '不覆盖本地难度偏好',
+      '「分档最高分」小节',
+    ],
+  },
+  {
+    section: TETRIS_HEADING,
+    label: '俄罗斯方块规则表补充分档最高分与无旧键回退',
+    fragments: [
+      '| 最高分 |',
+      '按当前难度档记录',
+      '`playground:v1:tetris.best.<difficulty>`',
+      '三档各记各的',
+      '没有旧键回退',
+    ],
+  },
+  {
+    section: TETRIS_HEADING,
+    label: '俄罗斯方块新纪录只写当前档且结算按实际实现描述',
+    fragments: [
+      '只有本局得分严格超过当前档已有最高分才写入',
+      '非法、负值或存储不可用回退 `0`',
+      '俄罗斯方块没有旧单值最高分键',
+      '堆到顶结束结算时',
+      '「新纪录！」',
+      '「这局刷新了你的最高分。」',
+      '「堆到顶了」',
+      '挑战与每日对局按开局档位读写当前档最高分',
+      '不覆盖本地难度偏好',
+      '「分档最高分」小节',
+    ],
+  },
+  {
+    section: GAME_2048_HEADING,
+    label: '2048 规则表写明按当前难度档记录与普通档旧键回退',
+    fragments: [
+      '| 最高分 |',
+      '按当前难度档记录',
+      '`playground:v1:2048.best.<difficulty>`',
+      '普通档兼容旧键 `playground:v1:2048.best`',
+      '取新旧较大值',
+      '旧键只读不写不删',
+    ],
+  },
+  {
+    section: GAME_2048_HEADING,
+    label: '2048 新纪录只写当前档、挑战与每日归属当前档',
+    fragments: [
+      '只有本局得分严格超过当前档已有最高分才写入',
+      '平过或更低不写',
+      '非法、负值或存储不可用回退 `0`',
+      '无路可走结束结算时',
+      '「新纪录！」',
+      '「这局刷新了你的最高分。」',
+      '「无路可走」',
+      '挑战与每日对局按开局档位读写当前档最高分',
+      '不覆盖本地难度偏好',
+      '「分档最高分」小节',
+    ],
+  },
+  {
+    section: BREAKOUT_HEADING,
+    label: '打砖块规则表补充分档最高分与无旧键回退',
+    fragments: [
+      '| 最高分 |',
+      '按当前难度档记录',
+      '`playground:v1:breakout.best.<difficulty>`',
+      '三档各记各的',
+      '没有旧键回退',
+    ],
+  },
+  {
+    section: BREAKOUT_HEADING,
+    label: '打砖块新纪录只写当前档且结算按实际实现描述',
+    fragments: [
+      '只有本局得分严格超过当前档已有最高分才写入',
+      '平过或更低不写',
+      '非法、负值或存储不可用回退 `0`',
+      '打砖块没有旧单值最高分键',
+      '三条命用完结算时',
+      '「新纪录！」',
+      '「这局刷新了你的最高分。」',
+      '「生命用完了」',
+      '挑战与每日对局按开局档位读写当前档最高分',
+      '不覆盖本地难度偏好',
+      '「分档最高分」小节',
+    ],
+  },
+  {
+    section: SAVE_HEADING,
+    label: '存档段写明 12 个分档最高分键与旧键普通档回退',
+    fragments: [
+      '12 个分档键 `playground:v1:<gameId>.best.<difficulty>`',
+      '旧键 `playground:v1:snake.highscore` / `playground:v1:2048.best`',
+      '按原样导出 / 导入',
+      '只作为普通档回退并与新键取较大值',
+      '其余档位不读旧键',
+    ],
+  },
+  {
+    section: VALIDATION_HEADING,
+    label: '验证段端到端覆盖分档最高分展示、切档、刷新与当前档写入',
+    fragments: [
+      '各档最高分展示与切档即时切换',
+      '新纪录只写当前档键且不碰其它档与旧键',
+      '普通档旧键回退取大',
+      '各档最高分展示与切档',
+      '当前档新纪录只写当前档键且不碰其它档',
+      '刷新后最高分仍在',
     ],
   },
   {
@@ -127,28 +279,59 @@ interface SectionInfo {
   readonly lines: readonly string[];
 }
 
+interface HeadingScan {
+  readonly index: number;
+  readonly level: number;
+}
+
+/**
+ * Heading lines outside fenced code blocks.
+ *
+ * The README 「验证」 section contains a fenced shell block whose comment
+ * lines start with `#`; those are not Markdown headings and must not end the
+ * section before its end-to-end coverage paragraph.
+ */
+function scanHeadings(lines: readonly string[]): HeadingScan[] {
+  const headings: HeadingScan[] = [];
+  let fence: string | null = null;
+  lines.forEach((line, index) => {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/u.exec(line);
+    if (fenceMatch !== null) {
+      const marker = fenceMatch[1]?.[0] ?? '';
+      if (fence === null) {
+        fence = marker;
+      } else if (fence === marker) {
+        fence = null;
+      }
+      return;
+    }
+    if (fence !== null) {
+      return;
+    }
+    const level = headingLevel(line);
+    if (level !== null) {
+      headings.push({ index, level });
+    }
+  });
+  return headings;
+}
+
 /** Heading occurrence count and body lines of one heading-delimited section. */
 function findSection(text: string, heading: string): SectionInfo {
   const lines = text.split(/\r?\n/);
-  const indexes: number[] = [];
-  lines.forEach((line, index) => {
-    if (line.trim() === heading) {
-      indexes.push(index);
-    }
-  });
+  const headings = scanHeadings(lines);
+  const indexes = headings
+    .filter((candidate) => (lines[candidate.index] ?? '').trim() === heading)
+    .map((candidate) => candidate.index);
   const start = indexes[0];
   const level = headingLevel(heading);
   if (indexes.length !== 1 || start === undefined || level === null) {
     return { count: indexes.length, lines: [] };
   }
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const candidate = headingLevel(lines[index] ?? '');
-    if (candidate !== null && candidate <= level) {
-      end = index;
-      break;
-    }
-  }
+  const end =
+    headings.find(
+      (candidate) => candidate.index > start && candidate.level <= level,
+    )?.index ?? lines.length;
   return { count: 1, lines: lines.slice(start + 1, end) };
 }
 
@@ -159,19 +342,18 @@ function replaceSectionBody(
   replace: (body: string) => string,
 ): string {
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === heading);
+  const headings = scanHeadings(lines);
+  const start = headings.find(
+    (candidate) => (lines[candidate.index] ?? '').trim() === heading,
+  )?.index;
   const level = headingLevel(heading);
-  if (start === -1 || level === null) {
+  if (start === undefined || level === null) {
     throw new Error(`找不到小节：${heading}`);
   }
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const candidate = headingLevel(lines[index] ?? '');
-    if (candidate !== null && candidate <= level) {
-      end = index;
-      break;
-    }
-  }
+  const end =
+    headings.find(
+      (candidate) => candidate.index > start && candidate.level <= level,
+    )?.index ?? lines.length;
   const body = lines.slice(start + 1, end).join('\n');
   return [
     ...lines.slice(0, start + 1),
@@ -188,7 +370,7 @@ function replaceSectionBody(
  */
 function collectProblems(readme: string): string[] {
   const problems: string[] = [];
-  for (const heading of [RECORDS_HEADING, BROWSER_COVERAGE_HEADING]) {
+  for (const heading of TARGET_HEADINGS) {
     const info = findSection(readme, heading);
     if (info.count === 0) {
       problems.push(`README.md 缺少小节：${heading}`);
@@ -226,8 +408,8 @@ describe('README 本机最高分与战绩册/存档 e2e 文档守卫', () => {
     expect(collectProblems(README_TEXT)).toEqual([]);
   });
 
-  it('两个目标小节标题都恰好出现一次', () => {
-    for (const heading of [RECORDS_HEADING, BROWSER_COVERAGE_HEADING]) {
+  it('目标小节标题都恰好出现一次', () => {
+    for (const heading of TARGET_HEADINGS) {
       const info = findSection(README_TEXT, heading);
       expect(info.count, `README.md 应恰好有一个「${heading}」标题`).toBe(1);
       expect(info.lines.length, `README.md「${heading}」正文不能为空`).toBeGreaterThan(0);
