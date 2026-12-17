@@ -5,6 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import {
+  BEST_SCORE_LOCK_NAME,
+  getBestScoreLockCapability,
+  getBestScoreLockStatus,
+  recordBestScore,
+  resetBestScoreLockStatus,
+  subscribeBestScoreLockStatus,
+  type BestScoreLockManager,
+  type BestScoreLockStatus,
+} from '../../share/best-score-lock';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
@@ -177,6 +187,95 @@ class MemoryStore implements KeyValueStore {
   }
 }
 
+/** A deterministic lock manager that runs callbacks one at a time in order. */
+class SerializingLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+  readonly events: string[] = [];
+  private tail: Promise<void> = Promise.resolve();
+
+  request<T>(name: string, callback: () => T | Promise<T>): Promise<T> {
+    this.requests.push(name);
+    const run = this.tail.then(async () => {
+      this.events.push('enter');
+      try {
+        return await callback();
+      } finally {
+        this.events.push('leave');
+      }
+    });
+    this.tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+}
+
+/** A lock manager whose requests wait until the test releases them in order. */
+class ManualLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+  private readonly queue: Array<{
+    readonly callback: () => unknown;
+    readonly resolve: (value: unknown) => void;
+    readonly reject: (reason?: unknown) => void;
+  }> = [];
+
+  request<T>(name: string, callback: () => T | Promise<T>): Promise<T> {
+    this.requests.push(name);
+    return new Promise<T>((resolve, reject) => {
+      this.queue.push({
+        callback,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+    });
+  }
+
+  get pending(): number {
+    return this.queue.length;
+  }
+
+  async releaseNext(): Promise<void> {
+    const next = this.queue.shift();
+    if (!next) {
+      throw new Error('No pending lock request to release');
+    }
+    try {
+      next.resolve(await next.callback());
+    } catch (error) {
+      next.reject(error);
+    }
+  }
+}
+
+/** A lock manager whose every request rejects before running its callback. */
+class RejectingLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+
+  request<T>(name: string): Promise<T> {
+    this.requests.push(name);
+    return Promise.reject(new Error('lock request denied'));
+  }
+}
+
+function installLocks(locks: BestScoreLockManager): void {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: locks,
+  });
+}
+
+function clearLocks(): void {
+  Reflect.deleteProperty(navigator, 'locks');
+}
+
+/** Let queued promises and the view's write-settlement callbacks run. */
+async function flushBestScoreWrites(): Promise<void> {
+  for (let step = 0; step < 12; step += 1) {
+    await Promise.resolve();
+  }
+}
+
 function createServices(store: MemoryStore): GameServices {
   const storage = new StorageService(store);
   return { storage, audio: new AudioService(storage), reduceMotion: true };
@@ -333,6 +432,8 @@ const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
 );
 
 beforeEach(() => {
+  resetBestScoreLockStatus();
+  clearLocks();
   // Fake only the clock, so `formatReportTimeLabel(new Date())` is controllable
   // while the shared action's deferred object-URL release still uses real timers.
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -353,6 +454,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearLocks();
   mounted?.handle.destroy();
   mounted?.root.remove();
   mounted = null;
@@ -1611,6 +1713,7 @@ describe('tetris per-difficulty best score', () => {
       expect(textOf(view.root, 'best')).toBe('0');
 
       clearOneLine(view);
+      await flushBestScoreWrites();
 
       expect(textOf(view.root, 'status')).toBe('进行中');
       expect(textOf(view.root, 'score')).toBe('100');
@@ -1708,6 +1811,7 @@ describe('tetris per-difficulty best score', () => {
     expect(textOf(view.root, 'best')).toBe('50');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
 
     // The round is still running; the new record is already shown and stored.
     expect(textOf(view.root, 'status')).toBe('进行中');
@@ -1757,16 +1861,23 @@ describe('tetris per-difficulty best score', () => {
     expect(textOf(view.root, 'best')).toBe('50');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
 
     expect(textOf(view.root, 'status')).toBe('进行中');
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBe('50');
     expect(bestWriteAttempts).toBe(1);
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: true,
+      fallbackReason: 'unsupported',
+      degradedAttempts: 1,
+    });
 
     // Later syncs at the same score must not retry the rejected write.
     sceneState.callbacks?.onStep('idle');
     sceneState.callbacks?.onStep('idle');
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBe('50');
     expect(bestWriteAttempts).toBe(1);
@@ -1785,6 +1896,7 @@ describe('tetris per-difficulty best score', () => {
     store.setItem(BEST_KEYS.normal, '500');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
 
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('500');
@@ -1807,6 +1919,43 @@ describe('tetris per-difficulty best score', () => {
     sceneState.callbacks?.onStep('idle');
   }
 
+  /**
+   * Force the current engine (including one created by a tier switch) to
+   * settle at `score`, then sync once.
+   */
+  function settleCurrentEngineAtScore(score: number): void {
+    const base = currentEngine().state;
+    const spy = vi
+      .spyOn(TetrisEngine.prototype, 'state', 'get')
+      .mockImplementation(() => ({
+        ...base,
+        status: 'gameover' as const,
+        score,
+        lines: 1,
+        level: 1,
+      }));
+    try {
+      sceneState.callbacks?.onStep('idle');
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  /** Drive a running round to a chosen score and sync once. */
+  function syncAtRunningScore(score: number): void {
+    const engine = currentEngine();
+    const base = engine.state;
+    Object.defineProperty(engine, 'state', {
+      configurable: true,
+      get: () => ({
+        ...base,
+        status: 'running' as const,
+        score,
+      }),
+    });
+    sceneState.callbacks?.onStep('idle');
+  }
+
   it('drops a new-record settlement when another tab raises the stored record after this run wrote its own best', async () => {
     const store = new MemoryStore();
     store.setItem(DIFFICULTY_KEY, 'normal');
@@ -1817,6 +1966,7 @@ describe('tetris per-difficulty best score', () => {
     expect(textOf(view.root, 'best')).toBe('50');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBe('100');
@@ -1874,6 +2024,7 @@ describe('tetris per-difficulty best score', () => {
     // recorded, yet the HUD and settlement must follow the now-higher stored
     // record and not claim a new record.
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(wroteBest).toBe(true);
     expect(readsAfterWrite).toBeGreaterThanOrEqual(2);
     expect(store.getItem(BEST_KEYS.normal)).toBe('500');
@@ -1904,6 +2055,7 @@ describe('tetris per-difficulty best score', () => {
     expect(textOf(view.root, 'best')).toBe('50');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBe('50');
@@ -1943,6 +2095,7 @@ describe('tetris per-difficulty best score', () => {
     // An empty store whose best-score write is rejected leaves this round's
     // in-memory best and new-record flag raised.
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBeNull();
@@ -1975,6 +2128,7 @@ describe('tetris per-difficulty best score', () => {
     expect(textOf(view.root, 'best')).toBe('50');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBe('100');
@@ -2007,12 +2161,14 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(BEST_KEYS.hard)).toBe('33');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.hard)).toBe('100');
     expect(store.getItem(BEST_KEYS.easy)).toBe('500');
 
     playUntilGameOver(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
     expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
     expect(textOf(view.root, 'overlay-score')).toBe(
@@ -2062,6 +2218,7 @@ describe('tetris per-difficulty best score', () => {
       }),
     });
     sceneState.callbacks?.onStep('idle');
+    await flushBestScoreWrites();
 
     expect(textOf(view.root, 'status')).toBe('已结束');
     expect(textOf(view.root, 'best')).toBe('500');
@@ -2069,6 +2226,11 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(BEST_KEYS.easy)).toBe('30');
     expect(store.getItem(BEST_KEYS.normal)).toBeNull();
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 500 分 · 最高 500 分 · 等级 2 · 消行 4',
+    );
   });
 
   it('reads and writes the normal tier for a daily start without overwriting the preference', async () => {
@@ -2083,6 +2245,7 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'status')).toBe('进行中');
     expect(textOf(view.root, 'score')).toBe('100');
     expect(textOf(view.root, 'best')).toBe('100');
@@ -2094,7 +2257,10 @@ describe('tetris per-difficulty best score', () => {
     // Finishing the daily round still leaves the local preference untouched
     // and writes nothing into the other tiers.
     playUntilGameOver(view);
+    await flushBestScoreWrites();
     expect(textOf(view.root, 'status')).toBe('已结束');
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
     expect(store.getItem(BEST_KEYS.easy)).toBe('5');
@@ -2115,6 +2281,7 @@ describe('tetris per-difficulty best score', () => {
     expect(textOf(view.root, 'best')).toBe('0');
 
     clearOneLine(view);
+    await flushBestScoreWrites();
 
     expect(textOf(view.root, 'best')).toBe('100');
     expect(store.getItem(BEST_KEYS.normal)).toBe('100');
@@ -2126,6 +2293,410 @@ describe('tetris per-difficulty best score', () => {
     expect(store.getItem(legacyKeys.oldTetris)).toBe('999');
     expect(store.getItem(legacyKeys.oldSnake)).toBe('888');
     expect(store.getItem(legacyKeys.old2048)).toBe('777');
+  });
+
+  it('serialises the locked write behind another tab and keeps the higher stored record', async () => {
+    const locks = new SerializingLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const originalGetItem = store.getItem.bind(store);
+    let armed = false;
+    let external: Promise<boolean> | undefined;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      const value = originalGetItem(key);
+      if (armed && external === undefined && key === BEST_KEYS.normal) {
+        // Another tab starts its higher write after this view's pre-read but
+        // before its own locked write runs; both use the shared lock name.
+        external = recordBestScore(
+          new StorageService(store),
+          'tetris',
+          'normal',
+          500,
+          { locks },
+        );
+      }
+      return value;
+    });
+
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+    armed = true;
+    clearOneLine(view);
+
+    expect(external).toBeDefined();
+    expect(locks.requests).toEqual([
+      BEST_SCORE_LOCK_NAME,
+      BEST_SCORE_LOCK_NAME,
+    ]);
+    await external;
+    await flushBestScoreWrites();
+
+    expect(locks.events).toEqual(['enter', 'leave', 'enter', 'leave']);
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(textOf(view.root, 'best')).toBe('500');
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 500 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('does not overwrite a higher record written after the pre-read while the locked write is pending', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(locks.pending).toBe(1);
+
+    // Another tab writes a higher record before this view's lock callback runs.
+    store.setItem(BEST_KEYS.normal, '500');
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 500 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('writes once for repeated syncs while a locked write is in flight and keeps the new-record copy', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(locks.pending).toBe(1);
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(locks.pending).toBe(1);
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+    expect(textOf(view.root, 'best')).toBe('100');
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('keeps rapid score increases ordered through the shared lock', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    expect(locks.pending).toBe(1);
+    syncAtRunningScore(200);
+    expect(locks.pending).toBe(2);
+    expect(locks.requests).toEqual([
+      BEST_SCORE_LOCK_NAME,
+      BEST_SCORE_LOCK_NAME,
+    ]);
+    expect(textOf(view.root, 'best')).toBe('200');
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('200');
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('200');
+    expect(textOf(view.root, 'best')).toBe('200');
+  });
+
+  it('falls back lock-free without Web Locks and exposes the degraded status', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    expect(getBestScoreLockCapability()).toEqual({
+      supported: false,
+      lockName: BEST_SCORE_LOCK_NAME,
+    });
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: true,
+      fallbackReason: 'unsupported',
+      degradedAttempts: 1,
+    });
+
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+  });
+
+  it('keeps the new-record flag when a lock-free own write settles after a same-score sync', async () => {
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+    // Without Web Locks the fallback writes 100 to storage synchronously while
+    // the promise returned by recordBestScore has not settled yet.
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    sceneState.callbacks?.onStep('idle');
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('falls back lock-free and exposes the failure when the Web Lock request rejects', async () => {
+    const locks = new RejectingLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const statuses: BestScoreLockStatus[] = [];
+    const unsubscribe = subscribeBestScoreLockStatus((status) => {
+      statuses.push(status);
+    });
+    try {
+      const view = await mountView(SCORE_HASH, store);
+
+      clearOneLine(view);
+      await flushBestScoreWrites();
+
+      expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+      expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+      expect(textOf(view.root, 'best')).toBe('100');
+      expect(getBestScoreLockCapability()).toEqual({
+        supported: true,
+        lockName: BEST_SCORE_LOCK_NAME,
+      });
+      expect(getBestScoreLockStatus()).toEqual({
+        degraded: true,
+        fallbackReason: 'lock-request-failed',
+        degradedAttempts: 1,
+      });
+      expect(statuses[statuses.length - 1]).toEqual(
+        getBestScoreLockStatus(),
+      );
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('updates the settlement when a pending locked write resolves after gameover', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    settleAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+
+    // Another tab raises the record while this run's write still waits.
+    store.setItem(BEST_KEYS.normal, '500');
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-body')).toBe(
+      '按 R 或点击按钮，再来一局。',
+    );
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 500 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('ignores a late locked-write completion after restart for the next round flags', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    expect(locks.pending).toBe(1);
+    view.root
+      .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')!
+      .click();
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(textOf(view.root, 'score')).toBe('0');
+    expect(textOf(view.root, 'best')).toBe('100');
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+
+    settleAtScore(50);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-body')).toBe(
+      '按 R 或点击按钮，再来一局。',
+    );
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 50 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('does not let an earlier round write claim a new record after a tier round-trip', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    expect(textOf(view.root, 'best')).toBe('50');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(locks.pending).toBe(1);
+    expect(store.getItem(BEST_KEYS.normal)).toBe('50');
+
+    // Switch away and back before the first write runs: the new normal round
+    // starts from the still-stored 50 and queues its own 100-point write.
+    difficultyButton(view.root, 'hard').click();
+    difficultyButton(view.root, 'normal').click();
+    expect(pressedTier(view.root)).toBe('normal');
+    expect(textOf(view.root, 'best')).toBe('50');
+    expect(textOf(view.root, 'score')).toBe('0');
+
+    clearOneLine(view);
+    expect(textOf(view.root, 'score')).toBe('100');
+    expect(locks.pending).toBe(2);
+
+    // The old write lands first and stores 100; the new write then declines to
+    // overwrite an equal value. The old completion must not count as this
+    // round's own write, so 100 only ties the stored record.
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(textOf(view.root, 'best')).toBe('100');
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+
+    settleCurrentEngineAtScore(100);
+    expect(textOf(view.root, 'overlay-title')).toBe('堆到顶了');
+    expect(textOf(view.root, 'overlay-body')).toBe(
+      '按 R 或点击按钮，再来一局。',
+    );
+    expect(textOf(view.root, 'overlay-score')).toBe(
+      '本局 100 分 · 最高 100 分 · 等级 1 · 消行 1',
+    );
+  });
+
+  it('refreshes the current tier without raising its flags when an earlier tier write settles', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    store.setItem(BEST_KEYS.hard, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    expect(locks.pending).toBe(1);
+    difficultyButton(view.root, 'hard').click();
+    expect(pressedTier(view.root)).toBe('hard');
+    expect(textOf(view.root, 'best')).toBe('50');
+    expect(textOf(view.root, 'score')).toBe('0');
+
+    // Another tab raises the current tier while the old tier's write waits;
+    // that write's completion re-reads the current tier and refreshes the HUD.
+    store.setItem(BEST_KEYS.hard, '500');
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('100');
+    expect(store.getItem(BEST_KEYS.hard)).toBe('500');
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(pressedTier(view.root)).toBe('hard');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+  });
+
+  it('does not touch the view when a pending locked write settles after destroy', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+    const root = view.root;
+
+    clearOneLine(view);
+    expect(locks.pending).toBe(1);
+    expect(textOf(root, 'best')).toBe('100');
+    store.setItem(BEST_KEYS.normal, '500');
+    view.handle.destroy();
+    root.remove();
+    mounted = null;
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(store.getItem(BEST_KEYS.normal)).toBe('500');
+    expect(textOf(root, 'best')).toBe('100');
   });
 
   it('keeps the four HUD stats shrinkable without horizontal overflow at 320px', () => {
