@@ -11,6 +11,10 @@ import {
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
+import {
+  readAchievementProgress,
+  type AchievementProgress,
+} from '../../share/achievements';
 import type {
   Cell,
   Direction,
@@ -27,6 +31,7 @@ import {
 import { snakeConfigForDifficulty } from './difficulty';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
 import type { SnakeScene } from './scene';
+import { createAchievementSettlement } from '../achievement-settlement';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
@@ -316,6 +321,7 @@ export async function mountSnake(
    */
   let saveAction: ReportSaveAction | null = null;
   let challengeSettlement: ChallengeSettlement | null = null;
+  let achievementSettlement: HTMLElement | null = null;
   /**
    * Set once a debug fixed-tick count is requested. It keeps focus / visibility
    * events from waking the loop or pausing the engine before the deterministic
@@ -324,11 +330,46 @@ export async function mountSnake(
   let debugTicksPaused = false;
 
   /**
+   * Read one achievement snapshot for the settlement feedback.
+   *
+   * `readAchievementProgress` normally folds a storage failure into an empty
+   * progress object; an unexpected throw is treated the same way as an
+   * unreadable snapshot and hides the feedback instead of breaking the
+   * settlement.
+   */
+  function readSettlementProgress(): AchievementProgress | null {
+    try {
+      return readAchievementProgress(services.storage);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * A snake settlement always records at least one play, so a completely empty
+   * `after` snapshot means the read or write did not round-trip (for example a
+   * storage that throws while the helper silently returns empty progress).
+   * Showing `下一枚` from such a snapshot would misreport the settled round.
+   */
+  function hasRecordedProgress(progress: AchievementProgress): boolean {
+    return (
+      progress.dailyDays > 0 ||
+      Object.values(progress.plays).some((count) => count > 0)
+    );
+  }
+
+  /**
    * Create the terminal overlay's settlement actions and append this round's
    * one report-history record. The settlement time is sampled here, on the
    * first sync that observes a terminal status, and reused for the card label,
    * the stored `at` and the challenge link, so later syncs of the same round
    * cannot append a second record or action.
+   *
+   * The achievement feedback snapshots the progress before the settlement
+   * writes, replays those writes, then snapshots the progress afterwards, so
+   * the block shows exactly the badges this round unlocked. Building the block
+   * and reading its snapshots stay isolated from the save, challenge and
+   * best-score paths.
    *
    * The challenge link is encoded from this round's own card plus the current
    * round's seed and start configuration, so a later round never keeps the
@@ -345,6 +386,7 @@ export async function mountSnake(
       state,
       formatReportTimeLabel(settledAt),
     );
+    const achievementBefore = readSettlementProgress();
     saveAction = createReportSaveAction(summary, { announcer });
     // Record the history before building the optional challenge action, so a
     // link problem can never lose the finished run's report record.
@@ -355,6 +397,7 @@ export async function mountSnake(
     if (dailyDate !== undefined) {
       recordDaily(dailyDate, 'snake', summary, services.storage);
     }
+    const achievementAfter = readSettlementProgress();
     overlayActions.classList.add('snake-overlay-actions--split');
     overlayActions.append(saveAction.element);
     challengeSettlement = createChallengeSettlement({
@@ -365,17 +408,37 @@ export async function mountSnake(
       friendCard,
     });
     overlayActions.append(challengeSettlement.element);
+    if (achievementBefore !== null && achievementAfter !== null) {
+      try {
+        if (hasRecordedProgress(achievementAfter)) {
+          const feedback = createAchievementSettlement(
+            achievementBefore,
+            achievementAfter,
+          );
+          overlayActions.append(feedback);
+          achievementSettlement = feedback;
+        }
+      } catch {
+        achievementSettlement = null;
+      }
+    }
   }
 
   /** Remove the finished round's actions when the round leaves the terminal state. */
   function clearSettlementActions(): void {
-    if (saveAction === null && challengeSettlement === null) {
+    if (
+      saveAction === null &&
+      challengeSettlement === null &&
+      achievementSettlement === null
+    ) {
       return;
     }
     saveAction?.element.remove();
     saveAction = null;
     challengeSettlement?.element.remove();
     challengeSettlement = null;
+    achievementSettlement?.remove();
+    achievementSettlement = null;
     overlayActions.classList.remove('snake-overlay-actions--split');
   }
 
