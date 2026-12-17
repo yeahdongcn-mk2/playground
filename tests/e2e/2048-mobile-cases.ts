@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+import type { Game2048Snapshot } from '../../src/games/2048/engine';
 import { expect, test } from './fixtures';
 import {
   countTiles,
@@ -16,6 +18,149 @@ import {
 } from './2048-helpers';
 import { endTouch, moveTouch, startTouch } from './touch-input';
 
+type Board = Game2048Snapshot['board'];
+
+interface Debug2048State extends Game2048Snapshot {
+  readonly seed: number;
+}
+
+interface Debug2048Api {
+  gameId?: string;
+  getState?: () => Debug2048State;
+  __mobile2048StaleInstance?: boolean;
+}
+
+interface Debug2048Window {
+  __playground?: Debug2048Api;
+  __mobile2048StaleDocument?: boolean;
+}
+
+/**
+ * Read the mounted instance's board, score, status and debug seed. Returns null
+ * while the document is still mounting, so reload assertions can poll for the
+ * fresh instance instead of touching a missing or stale debug API.
+ */
+async function readMountedState(page: Page): Promise<{
+  board: Board;
+  score: number;
+  status: Game2048Snapshot['status'];
+  seed: number;
+} | null> {
+  return page.evaluate(() => {
+    const debug = window as unknown as Debug2048Window;
+    const api = debug.__playground;
+    if (api?.gameId !== '2048' || !api.getState) {
+      return null;
+    }
+    const state = api.getState();
+    return {
+      board: state.board,
+      score: state.score,
+      status: state.status,
+      seed: state.seed,
+    };
+  });
+}
+
+/** Assert the mounted instance requested this exact board and its debug seed. */
+async function expectReadyBoard(
+  page: Page,
+  expected: { readonly board: Board; readonly seed: number },
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const state = await readMountedState(page);
+        if (state === null) {
+          return null;
+        }
+        return {
+          board: state.board,
+          score: state.score,
+          status: state.status,
+          seed: state.seed,
+        };
+      },
+      {
+        message: `2048 must mount a ready instance for the requested board (seed ${expected.seed})`,
+      },
+    )
+    .toEqual({
+      board: expected.board.map((row) => [...row]),
+      score: 0,
+      status: 'playing',
+      seed: expected.seed,
+    });
+}
+
+/** Assert a freshly loaded instance is ready for the requested seed and tier. */
+async function expectReadySeed(
+  page: Page,
+  expected: { readonly seed: number; readonly tiles: number },
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const state = await readMountedState(page);
+        if (state === null) {
+          return null;
+        }
+        return {
+          boardReady:
+            state.board.length === 4 &&
+            state.board.every((row) => row.length === 4),
+          score: state.score,
+          status: state.status,
+          seed: state.seed,
+          tiles: state.board.flat().filter((value) => value !== null).length,
+        };
+      },
+      {
+        message: `2048 must mount a ready instance for seed ${expected.seed} with ${expected.tiles} opening tiles`,
+      },
+    )
+    .toEqual({
+      boardReady: true,
+      score: 0,
+      status: 'playing',
+      seed: expected.seed,
+      tiles: expected.tiles,
+    });
+}
+
+/** Mark the current document and mounted debug API before a same-route reopen. */
+async function markCurrentDocumentAndInstance(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const debug = window as unknown as Debug2048Window;
+    debug.__mobile2048StaleDocument = true;
+    if (debug.__playground) {
+      debug.__playground.__mobile2048StaleInstance = true;
+    }
+  });
+}
+
+/** Assert neither the old document nor its debug API survived the reopen. */
+async function expectFreshDocumentAndInstance(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const debug = window as unknown as Debug2048Window;
+          return {
+            keptOldDocument: debug.__mobile2048StaleDocument === true,
+            keptOldInstance: debug.__playground?.__mobile2048StaleInstance === true,
+            gameId: debug.__playground?.gameId ?? null,
+          };
+        }),
+      { message: 'open2048 must mount a fresh document and debug instance' },
+    )
+    .toEqual({
+      keptOldDocument: false,
+      keptOldInstance: false,
+      gameId: '2048',
+    });
+}
+
 /**
  * Shared 2048 phone cases for the Chromium `mobile` project and the WebKit
  * `mobile-webkit` project. The swipe-to-start / merge / score assertion runs on
@@ -26,6 +171,7 @@ export function define2048MobileCases(): void {
   test.describe('2048 on a phone viewport', () => {
     test('swipes from the ready overlay to start, merge and score', async ({ page }) => {
       await open2048(page, { board: MERGE_BOARD });
+      await expectReadyBoard(page, { board: MERGE_BOARD, seed: 1 });
       await expectNoHorizontalOverflow(page);
       await expect(page.getByTestId('swipe-hint')).toBeVisible();
 
@@ -57,6 +203,7 @@ export function define2048MobileCases(): void {
       page,
     }) => {
       await open2048(page, { board: NEAR_STUCK_BOARD });
+      await expectReadyBoard(page, { board: NEAR_STUCK_BOARD, seed: 1 });
       await startGame(page);
       await page.keyboard.press('ArrowLeft');
       await expect.poll(() => readStatus(page)).toBe('gameover');
@@ -74,6 +221,7 @@ export function define2048MobileCases(): void {
     }) => {
       await seed2048BestScores(page, { normal: 64 });
       await open2048(page, { board: NEAR_STUCK_BOARD });
+      await expectReadyBoard(page, { board: NEAR_STUCK_BOARD, seed: 1 });
       await startGame(page);
       await page.keyboard.press('ArrowLeft');
       await expect.poll(() => readStatus(page)).toBe('gameover');
@@ -93,6 +241,7 @@ export function define2048MobileCases(): void {
       page,
     }) => {
       await open2048(page, { seed: 135 });
+      await expectReadySeed(page, { seed: 135, tiles: 2 });
       await page.setViewportSize({ width: 320, height: 640 });
       const selector = page.getByTestId('difficulty-selector');
       await selector.scrollIntoViewIfNeeded();
@@ -124,6 +273,7 @@ export function define2048MobileCases(): void {
       await expect(page.getByTestId('2048-game')).toBeVisible();
       await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
       await expect.poll(() => readStatus(page)).toBe('playing');
+      await expectReadySeed(page, { seed: 135, tiles: 3 });
       const reloaded = page.getByTestId('difficulty-selector');
       await reloaded.scrollIntoViewIfNeeded();
       await expect(reloaded.locator('[data-difficulty="hard"]')).toHaveAttribute(
@@ -153,6 +303,7 @@ export function define2048MobileCases(): void {
     }) => {
       await seed2048BestScores(page, { easy: 5, hard: 90 });
       await open2048(page, { seed: 135 });
+      await expectReadySeed(page, { seed: 135, tiles: 2 });
       await page.setViewportSize({ width: 320, height: 640 });
       const selector = page.getByTestId('difficulty-selector');
       await selector.scrollIntoViewIfNeeded();
@@ -188,6 +339,7 @@ export function define2048MobileCases(): void {
 
       await page.reload();
       await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+      await expectReadySeed(page, { seed: 135, tiles: 2 });
       const reloaded = page.getByTestId('difficulty-selector');
       await reloaded.scrollIntoViewIfNeeded();
       await expect(reloaded.locator('[data-difficulty="easy"]')).toHaveAttribute(
@@ -197,9 +349,17 @@ export function define2048MobileCases(): void {
       await expect(page.getByTestId('best')).toHaveText('5');
       expect(await readStoredBestScore(page, 'easy')).toBe('5');
 
+      // Reopening on the same route must replace the document and debug API;
+      // the returned instance must already hold the requested deterministic
+      // board and seed at score 0 before the first move is sent.
+      await markCurrentDocumentAndInstance(page);
+      await open2048(page, { board: MERGE_BOARD });
+      await expectFreshDocumentAndInstance(page);
+      await expectReadyBoard(page, { board: MERGE_BOARD, seed: 1 });
+      await expect(page.getByTestId('score')).toHaveText('0');
+
       // A deterministic merge scores 8, strictly above easy's 5: the HUD updates
       // immediately, only easy's key is written and the other keys stay untouched.
-      await open2048(page, { board: MERGE_BOARD });
       await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
       await page.keyboard.press('ArrowLeft');
       await expect(page.getByTestId('score')).toHaveText('8');
@@ -211,6 +371,7 @@ export function define2048MobileCases(): void {
 
       await page.reload();
       await expect(page.locator('[data-testid="2048-board"] canvas')).toBeVisible();
+      await expectReadyBoard(page, { board: MERGE_BOARD, seed: 1 });
       const afterScore = page.getByTestId('difficulty-selector');
       await afterScore.scrollIntoViewIfNeeded();
       await expect(afterScore.locator('[data-difficulty="easy"]')).toHaveAttribute(
