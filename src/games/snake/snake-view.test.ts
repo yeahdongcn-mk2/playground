@@ -3025,6 +3025,27 @@ describe('snake settlement achievement feedback', () => {
     expect(challengeActions(root)).toHaveLength(0);
   });
 
+  it('clears the feedback when switching difficulty at the settlement', async () => {
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    const feedback = achievementFeedbacks(root)[0];
+    expect(feedback).toBeDefined();
+
+    press(
+      button(
+        root,
+        '[data-testid="difficulty-selector"] [data-difficulty="hard"]',
+      ),
+    );
+
+    expect(feedback?.isConnected).toBe(false);
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(challengeActions(root)).toHaveLength(0);
+  });
+
   it('silently hides feedback when progress reads fail without blocking settlement writes', async () => {
     const originalGet = store.getItem.bind(store);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
@@ -3048,6 +3069,30 @@ describe('snake settlement achievement feedback', () => {
     expect(overlayActions(root)?.children).toHaveLength(3);
     expect(history()).toHaveLength(1);
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+
+  it('silently hides feedback when progress reads fail without blocking a daily check-in', async () => {
+    const originalGet = store.getItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        throw new Error('achievement storage read failed');
+      }
+      return originalGet(key);
+    });
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=0,0&seed=7',
+      dailyStart(),
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(dailyRecords()).toHaveLength(1);
+    expect(rawDaily()).not.toBeNull();
   });
 });
 
