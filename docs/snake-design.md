@@ -113,7 +113,7 @@ src/games/snake/
 - 三档最高分：桌面与手机（Chromium 手机、WebKit 手机）都断言默认 `normal` 档回退旧版 `snake.highscore`、无记录的 `hard` 档显示 0 且不借用其他档分数、有记录的 `easy` 档显示自己的 5 分、只把超过当前档的新高分写入当前档且不改其他档与旧版键，以及刷新后保持当前档与更新后的最高分；手机在 320×640 下同时断言无横向溢出。
 - 贪食蛇 canvas 像素断言：`defineSnakePixelCases()` 提供 READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片、移动后像素签名变化、吃固定果实后像素签名变化 3 条共享用例；`tests/e2e/snake-pixels.spec.ts`（桌面 Chromium）、`tests/e2e/snake-pixels.mobile.spec.ts`（Pixel 7）与 `tests/e2e/snake-pixels.mobile.webkit.spec.ts`（mobile-webkit）三处只接线调用，在三个项目各跑一遍（共 9 条）。
 
-整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 413 passed（桌面 203 + 手机 109 + WebKit 101）。
+整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 414 passed（桌面 204 + 手机 109 + WebKit 101）。
 
 测试通过 `?debug=1`（生产构建）或开发服务器启用只读的 `window.__playground`、固定首果 `?food=x,y`、固定 RNG `?seed=n` 与固定 tick `?ticks=n`；生产构建默认不安装调试 API，只有带 `?debug=1` 时才启用这些接缝，正常入口不会出现可见的调试 UI，也不会使用固定 seed / tick。
 
