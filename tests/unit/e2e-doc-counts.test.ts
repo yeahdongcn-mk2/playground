@@ -28,14 +28,18 @@ import type {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Documents that record the whole-project `npm run test:e2e` count. */
-const E2E_DOC_PATHS = ['README.md', 'docs/framework.md'] as const;
+const E2E_DOC_PATHS = [
+  'README.md',
+  'docs/framework.md',
+  'docs/snake-design.md',
+] as const;
 
 /**
  * Locked e2e manifest counts, split by Playwright project.
  *
- * Update this together with README.md / docs/framework.md when a spec is added
- * or removed; the test then fails until both the docs and this lock agree with
- * the `playwright test --list` output.
+ * Update this together with README.md / docs/framework.md / docs/snake-design.md
+ * when a spec is added or removed; the test then fails until both the docs and
+ * this lock agree with the `playwright test --list` output.
  */
 const EXPECTED_E2E_COUNTS = {
   total: 413,

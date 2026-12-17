@@ -2,12 +2,18 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  collectPlaywrightListSync,
+  parseDocumentedE2eCount,
+  parsePlaywrightList,
+} from '../../scripts/lib/e2e-doc-counts.mjs';
 
 /**
  * Regression guard for docs/snake-design.md after snake moved to the shared
  * Canvas 2D runtime (#1204 / #1229 / #1230). It pins the implementation
  * wording to the current `src/games/snake/` sources and keeps the existing
- * screenshot evidence and generated unit-test-count conventions intact.
+ * screenshot evidence, e2e counts and generated unit-test-count conventions
+ * intact.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -22,6 +28,14 @@ const SNAKE_SCENE = readFileSync(
 );
 const CANVAS2D = readFileSync(
   join(ROOT, 'src', 'engine', 'canvas2d.ts'),
+  'utf8',
+);
+const SNAKE_SPEC = readFileSync(
+  join(ROOT, 'tests', 'e2e', 'snake.spec.ts'),
+  'utf8',
+);
+const SNAKE_MOBILE_CASES = readFileSync(
+  join(ROOT, 'tests', 'e2e', 'snake-mobile-cases.ts'),
   'utf8',
 );
 
@@ -53,6 +67,64 @@ const SCOPE = section(SNAKE_DESIGN, '## 范围');
 const STRUCTURE = section(SNAKE_DESIGN, '## 结构');
 const RENDERING = section(SNAKE_DESIGN, '## 渲染与输入');
 const SCREENSHOTS = section(SNAKE_DESIGN, '### 截图');
+
+/** The `### 端到端（N）` section body, whatever its current total is. */
+function e2eSection(text: string): string {
+  const heading = text
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => /^### 端到端（\d+）$/.test(line));
+  if (heading === undefined) {
+    throw new Error('missing e2e section heading');
+  }
+  return section(text, heading);
+}
+
+interface PlaywrightListSuite {
+  title?: string;
+  file?: string;
+  specs?: Array<{
+    title?: string;
+    tests?: Array<{ projectName?: string }>;
+  }>;
+  suites?: PlaywrightListSuite[];
+}
+
+/** Every listed snake test with its defining file and Playwright project. */
+function listedSnakeTests(
+  reportText: string,
+): Array<{ file: string; project: string; title: string }> {
+  const report = JSON.parse(reportText) as { suites?: PlaywrightListSuite[] };
+  const rows: Array<{ file: string; project: string; title: string }> = [];
+
+  const visit = (
+    suites: PlaywrightListSuite[] | undefined,
+    parentFile: string,
+  ): void => {
+    for (const suite of suites ?? []) {
+      const file = suite.file ?? parentFile;
+      for (const spec of suite.specs ?? []) {
+        for (const test of spec.tests ?? []) {
+          if (
+            typeof test.projectName !== 'string' ||
+            !/^snake(?:-|\.)/.test(file)
+          ) {
+            continue;
+          }
+          rows.push({
+            file,
+            project: test.projectName,
+            title: spec.title ?? '',
+          });
+        }
+      }
+      visit(suite.suites, file);
+    }
+  };
+
+  visit(report.suites, '');
+  return rows;
+}
 
 describe('snake design doc follows the Canvas 2D implementation (#1230)', () => {
   it('no longer keeps the pre-migration Phaser / Graphics wording', () => {
@@ -154,5 +226,79 @@ describe('snake design doc follows the Canvas 2D implementation (#1230)', () => 
     expect(unitCountLines[0]).toMatch(
       /^运行：`npm run test:unit`（全仓 \d+ 个用例）。$/,
     );
+  });
+});
+
+describe('snake design doc e2e counts and coverage', () => {
+  it('matches the Playwright --list manifest for snake projects and the overall e2e count', () => {
+    const manifest = collectPlaywrightListSync();
+    const measured = parsePlaywrightList(manifest.reportText, manifest.reportPath);
+    const documented = parseDocumentedE2eCount(
+      SNAKE_DESIGN,
+      'docs/snake-design.md',
+    );
+    expect(documented.total).toBe(measured.total);
+    expect(documented.chromium).toBe(measured.byProject.chromium ?? 0);
+    expect(documented.mobile).toBe(measured.byProject.mobile ?? 0);
+    expect(documented.mobileWebkit).toBe(measured.byProject['mobile-webkit'] ?? 0);
+
+    const snakeRows = listedSnakeTests(manifest.reportText);
+    const desktop = snakeRows.filter((row) => row.project === 'chromium');
+    const mobile = snakeRows.filter((row) => row.project === 'mobile');
+    const webkit = snakeRows.filter((row) => row.project === 'mobile-webkit');
+    const desktopSpec = desktop.filter(
+      (row) => row.file === 'snake.spec.ts',
+    ).length;
+    const mobileCases = mobile.filter(
+      (row) => row.file === 'snake-mobile-cases.ts',
+    ).length;
+    const pixelCases = desktop.filter(
+      (row) => row.file === 'snake-pixels.ts',
+    ).length;
+    const pixelTotal = snakeRows.filter(
+      (row) => row.file === 'snake-pixels.ts',
+    ).length;
+
+    expect(desktopSpec).toBeGreaterThan(0);
+    expect(mobileCases).toBeGreaterThan(0);
+    expect(pixelCases).toBeGreaterThan(0);
+    expect(
+      webkit.filter((row) => row.file === 'snake-mobile-cases.ts').length,
+    ).toBe(mobileCases);
+    expect(
+      mobile.filter((row) => row.file === 'snake-pixels.ts').length,
+    ).toBe(pixelCases);
+    expect(
+      webkit.filter((row) => row.file === 'snake-pixels.ts').length,
+    ).toBe(pixelCases);
+
+    const heading = `### 端到端（${snakeRows.length}）`;
+    expect(SNAKE_DESIGN).toContain(heading);
+    const E2E = e2eSection(SNAKE_DESIGN);
+    expect(E2E).toContain(`\`tests/e2e/snake.spec.ts\`（桌面 ${desktopSpec} 个）`);
+    expect(E2E).toContain(
+      `\`tests/e2e/snake-mobile-cases.ts\`（手机 ${mobileCases} 个，Chromium 手机与 WebKit 手机各运行一遍，共 ${mobileCases * 2} 条）`,
+    );
+    expect(E2E).toContain(
+      `\`tests/e2e/snake-pixels.ts\`（${pixelCases} 个共享像素用例，在三个项目各跑一遍，共 ${pixelTotal} 条）`,
+    );
+    expect(E2E).toContain(
+      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases}），共 ${snakeRows.length} 条`,
+    );
+  });
+
+  it('documents the three-tier best score coverage asserted by desktop and mobile e2e', () => {
+    const E2E = e2eSection(SNAKE_DESIGN);
+    expect(E2E).toContain('三档最高分');
+    expect(E2E).toContain('`normal` 档回退旧版 `snake.highscore`');
+    expect(E2E).toContain('`hard` 档显示 0 且不借用其他档分数');
+    expect(E2E).toContain('`easy` 档显示自己的 5 分');
+    expect(E2E).toContain('只把超过当前档的新高分写入当前档且不改其他档与旧版键');
+    expect(E2E).toContain('刷新后保持当前档与更新后的最高分');
+
+    const tierBestTitle =
+      'shows each tier best score, keeps it after reload and records a higher current-tier score';
+    expect(SNAKE_SPEC).toContain(tierBestTitle);
+    expect(SNAKE_MOBILE_CASES).toContain(tierBestTitle);
   });
 });

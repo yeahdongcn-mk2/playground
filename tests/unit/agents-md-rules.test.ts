@@ -112,7 +112,8 @@ describe('AGENTS.md worktree rules', () => {
     for (const generatedPath of artifactPaths('with-change')) {
       expect(withChangeLine).toContain(`\`${generatedPath}\``);
     }
-    expect(withChangeLine).not.toContain('docs/snake-design.md');
+    expect(withChangeLine).toContain('`docs/snake-design.md`');
+    expect(withChangeLine).toContain('e2e 计数');
   });
 
   it('leaves the CI-generated unit-test counts to doc-counts-sync', () => {
@@ -121,7 +122,11 @@ describe('AGENTS.md worktree rules', () => {
     expect(neverLine).toContain('CI 生成、PR 不提交');
     expect(neverLine).toContain('Generate doc test counts');
     expect(neverLine).toContain('doc-counts-sync');
-    expect(neverLine).toContain('`docs/snake-design.md` 的计数行属于明确豁免');
+    expect(neverLine).toContain(
+      '只有 `docs/snake-design.md` 的单测计数行属于明确豁免',
+    );
+    expect(neverLine).toContain('e2e 计数');
+    expect(neverLine).toContain('e2e-test-counts');
     for (const generatedPath of artifactPaths('never')) {
       expect(neverLine).toContain(`\`${generatedPath}\``);
     }
