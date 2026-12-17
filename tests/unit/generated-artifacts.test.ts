@@ -72,6 +72,7 @@ const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
     paths: [
       'README.md',
       'docs/framework.md',
+      'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
       'tests/unit/browser-coverage-docs.test.ts',
     ],
@@ -273,6 +274,23 @@ describe('generated artifact registry', () => {
     expect(withChangeIds(['src/app/foo.ts'])).toContain('score-baseline-bytes');
   });
 
+  it('lets the with-change e2e record govern docs/snake-design.md while its unit count stays never', () => {
+    const path = 'docs/snake-design.md';
+    const neverOwners = GENERATED_ARTIFACTS.filter(
+      (artifact) => artifact.commit === 'never' && artifact.paths.includes(path),
+    );
+    const withChangeOwners = GENERATED_ARTIFACTS.filter(
+      (artifact) => artifact.commit === 'with-change' && artifact.paths.includes(path),
+    );
+
+    expect(neverOwners.map((artifact) => artifact.id)).toEqual(['unit-test-counts']);
+    expect(withChangeOwners.map((artifact) => artifact.id)).toEqual([
+      'e2e-test-counts',
+    ]);
+    expect(withChangeIds(['tests/e2e/foo.spec.ts'])).toContain('e2e-test-counts');
+    expect(withChangeIds(['tests/unit/foo.test.ts'])).toEqual([]);
+  });
+
   it('freezes the registry, every record and every nested list', () => {
     expect(Object.isFrozen(GENERATED_ARTIFACTS)).toBe(true);
     expect(Object.isFrozen(ARTIFACT_COMMIT_MODES)).toBe(true);
@@ -348,10 +366,12 @@ describe('scope triggers', () => {
       [
         'README.md',
         'docs/framework.md',
+        'docs/snake-design.md',
         'tests/unit/browser-coverage-docs.test.ts',
         'tests/unit/e2e-doc-counts.test.ts',
       ].sort(),
     );
+    expect(e2e?.paths).toContain('docs/snake-design.md');
     expect(e2e?.paths).toContain('tests/unit/browser-coverage-docs.test.ts');
     expect(withChangeIds(['tests/e2e/foo.spec.ts'])).toEqual(['e2e-test-counts']);
   });
@@ -465,6 +485,7 @@ describe('scopeCoversPath', () => {
     const exactScope = [
       'README.md',
       'docs/framework.md',
+      'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
       'tests/unit/browser-coverage-docs.test.ts',
     ];
@@ -479,6 +500,7 @@ describe('scopeCoversPath', () => {
     const missing = e2e.paths.filter((path) => !scopeCoversPath(partial, path));
     expect(missing).toEqual([
       'docs/framework.md',
+      'docs/snake-design.md',
       'tests/unit/browser-coverage-docs.test.ts',
     ]);
   });
@@ -489,6 +511,7 @@ describe('scopeCoversPath', () => {
       'tests/e2e/foo.spec.ts',
       'README.md',
       'docs/framework.md',
+      'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
     ];
     const missing = e2e.paths.filter((path) => !scopeCoversPath(scopeWithoutDoc, path));
