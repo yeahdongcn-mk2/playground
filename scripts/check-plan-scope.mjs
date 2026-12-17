@@ -11,9 +11,12 @@
  * The registry (`scripts/lib/generated-artifacts.mjs`) stays the single source
  * of truth: scope entries are normalized with `artifactsAffectedByScope()` and
  * paths are matched with `scopeCoversPath()`, exactly like the contract tests.
- * `commit: 'never'` artifacts (the CI-generated unit-test counts, including
- * `docs/snake-design.md`) only print an informational hint; a pull request
- * never commits those counts.
+ * `commit: 'never'` artifacts (the CI-generated unit-test count lines in
+ * README.md, docs/framework.md, docs/snake-design.md and
+ * docs/score-baseline.json) only print an informational hint; a pull request
+ * never commits those count lines. The e2e count in `docs/snake-design.md` is
+ * not exempt: it stays a `with-change` artifact and must be covered by
+ * `e2e-test-counts`.
  *
  * Exit codes: 0 plan passes, 1 a rule is violated, 2 the plan file is missing,
  * its JSON cannot be parsed or the command line is invalid.
@@ -54,7 +57,8 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
 - scope 非空，每项是仓库相对文件或目录前缀；
 - 命中 commit=with-change 生成产物的任务，scope 必须覆盖该产物的全部 paths，
   或由依赖它的收尾同步任务（depends_on 传递闭包）覆盖；
-- commit=never 的单测计数只提示「CI 生成、PR 不提交」。
+- commit=never 的单测计数行只提示「CI 生成、PR 不提交」，无需 scope 覆盖；
+  docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。
 
 Options:
   plan-path     计划文件路径，默认 ${DEFAULT_PLAN_PATH}
@@ -468,7 +472,8 @@ export function validatePlan(plan) {
       if (artifact.commit === 'never') {
         hints.push(
           `提示: 任务 ${task.id} 命中生成产物 ${artifact.id}（${artifact.kind}）：` +
-            '由 CI 生成、PR 不提交，无需 scope 覆盖；docs/snake-design.md 的计数即由此豁免。',
+            '仅单测计数行由 CI 生成、PR 不提交，无需 scope 覆盖；' +
+            'docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。',
         );
         continue;
       }

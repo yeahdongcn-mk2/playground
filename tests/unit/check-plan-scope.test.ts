@@ -195,9 +195,12 @@ describe('check-plan-scope success', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('unit-test-counts');
+    expect(result.stdout).toContain('仅单测计数行');
     expect(result.stdout).toContain('CI 生成');
     expect(result.stdout).toContain('PR 不提交');
-    expect(result.stdout).toContain('docs/snake-design.md');
+    expect(result.stdout).toContain('docs/snake-design.md 的 e2e 计数不豁免');
+    expect(result.stdout).toContain('e2e-test-counts');
+    expect(result.stdout).not.toContain('docs/snake-design.md 的计数即由此豁免');
   });
 
   it('accepts a src change once the budget and baseline paths are in scope', () => {

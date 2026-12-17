@@ -925,17 +925,25 @@ describe('browser coverage documentation', () => {
       frameworkUnit: documentedCount(FRAMEWORK, 'npm run test:unit'),
       frameworkE2e: documentedCount(FRAMEWORK, 'npm run test:e2e'),
       snakeDesignUnit: documentedCount(SNAKE_DESIGN, 'npm run test:unit'),
+      snakeDesignE2e: documentedCount(SNAKE_DESIGN, 'npm run test:e2e'),
     };
     expect(counts.frameworkUnit).toBe(counts.readmeUnit);
     expect(counts.frameworkE2e).toBe(counts.readmeE2e);
     // The game design doc repeats the whole-repo unit count; keep it from
     // drifting back to the stale 44 it carried when the snake game landed.
     expect(counts.snakeDesignUnit).toBe(counts.readmeUnit);
+    // The snake design doc also records the whole-project e2e count and its
+    // desktop / mobile / WebKit breakdown (#1362); those documented counts
+    // must stay in sync with README.md and docs/framework.md.
+    expect(counts.snakeDesignE2e).toBe(counts.readmeE2e);
 
     const readmeBreakdown = documentedBreakdown(README);
     const frameworkBreakdown = documentedBreakdown(FRAMEWORK);
+    const snakeDesignBreakdown = documentedBreakdown(SNAKE_DESIGN);
     expect(readmeBreakdown).not.toBeNull();
     expect(frameworkBreakdown).toEqual(readmeBreakdown);
+    expect(snakeDesignBreakdown).not.toBeNull();
+    expect(snakeDesignBreakdown).toEqual(readmeBreakdown);
     const [desktop, mobile, webkit] = readmeBreakdown ?? [0, 0, 0];
     expect(desktop + mobile + webkit).toBe(counts.readmeE2e);
     // The WebKit project now runs framework, the minesweeper touch gestures

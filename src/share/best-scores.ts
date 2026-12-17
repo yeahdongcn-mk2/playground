@@ -58,7 +58,7 @@ export interface BestScoreTiers {
 
 const GAME_IDS: readonly string[] = BEST_SCORE_GAME_IDS;
 const DIFFICULTY_VALUES: readonly string[] = DIFFICULTY_TIERS;
-const NON_NEGATIVE_INTEGER = /^\d+$/;
+const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/;
 
 function isBestScoreGameId(value: unknown): value is BestScoreGameId {
   return typeof value === 'string' && GAME_IDS.includes(value);
@@ -71,9 +71,10 @@ function isBestScoreDifficulty(value: unknown): value is BestScoreDifficulty {
 /**
  * Parse one stored raw score.
  *
- * Only canonical decimal digits that convert to a safe integer are accepted.
- * Empty strings, whitespace, signs, fractions, exponents, non-finite values,
- * negative numbers and unsafe integers all return `null`.
+ * Only canonical decimal non-negative integers (`"0"` or `[1-9]` followed by
+ * digits) that convert to a safe integer are accepted. Empty strings, leading
+ * zeros, whitespace, signs, fractions, exponents, non-finite values, negative
+ * numbers and unsafe integers all return `null`.
  */
 function parseStoredScore(raw: unknown): number | null {
   if (typeof raw !== 'string' || !NON_NEGATIVE_INTEGER.test(raw)) {
