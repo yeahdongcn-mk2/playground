@@ -390,6 +390,9 @@ test.describe('breakout gameplay', () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    // Keep a stored record far above anything this run can score so the
+    // game-over overlay stays on the non-record copy this test covers.
+    await seedBreakoutBestScores(page, { normal: 1_000_000 });
     await openBreakout(page, { seed: 7, speed: 640 });
     await expect(page.getByTestId('lives')).toHaveText('3');
 
