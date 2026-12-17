@@ -250,18 +250,23 @@ class ManualLockManager implements BestScoreLockManager {
     });
   }
 
+  /** Run only the oldest currently queued lock callback. */
+  async releaseNext(): Promise<void> {
+    const next = this.queued.shift();
+    if (!next) {
+      return;
+    }
+    try {
+      next.resolve(await next.callback());
+    } catch (error) {
+      next.reject(error);
+    }
+  }
+
   /** Run every currently queued lock callback one by one. */
   async releaseAll(): Promise<void> {
     while (this.queued.length > 0) {
-      const next = this.queued.shift();
-      if (!next) {
-        return;
-      }
-      try {
-        next.resolve(await next.callback());
-      } catch (error) {
-        next.reject(error);
-      }
+      await this.releaseNext();
     }
   }
 }
@@ -2225,6 +2230,56 @@ describe('2048 per-difficulty best scores', () => {
     expect(textOf(root, 'overlay-title')).toBe('新纪录！');
     expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
     expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 60 分');
+  });
+
+  it('keeps the HUD on the newer maximum when a queued lower write settles first', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(
+      '2,2,4,4/2,2,4,4/.,.,.,./.,.,.,.',
+      store,
+    );
+
+    press('ArrowLeft');
+    expect(textOf(root, 'score')).toBe('24');
+    expect(textOf(root, 'best')).toBe('24');
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('10');
+
+    // The same run reaches a higher maximum while the 24 write is queued.
+    press('ArrowDown');
+    expect(textOf(root, 'score')).toBe('48');
+    expect(textOf(root, 'best')).toBe('48');
+    expect(locks.requests).toEqual([
+      BEST_SCORE_LOCK_NAME,
+      BEST_SCORE_LOCK_NAME,
+    ]);
+
+    // Settling the older 24 write must not lower the HUD to 24 or enqueue a
+    // duplicate write for the 48 that is already waiting in the lock queue.
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('24');
+    expect(textOf(root, 'score')).toBe('48');
+    expect(textOf(root, 'best')).toBe('48');
+    expect(locks.requests).toEqual([
+      BEST_SCORE_LOCK_NAME,
+      BEST_SCORE_LOCK_NAME,
+    ]);
+
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('48');
+    expect(textOf(root, 'best')).toBe('48');
+    settleAtScore(48);
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toContain('本局 48 分 · 最高 48 分');
   });
 
   it('keeps the new tier HUD when an earlier tier write settles after a tier switch', async () => {
