@@ -2,10 +2,8 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeDifficulty } from '../../share/challenge-link';
-import {
-  readBestScore,
-  recordBestScore,
-} from '../../share/best-scores';
+import { readBestScore } from '../../share/best-scores';
+import { recordBestScore } from '../../share/best-score-lock';
 import {
   DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
@@ -285,7 +283,23 @@ export async function mountSnake(
    * equal value after a failed write is another tab's tie.
    */
   let runRecordedBest = 0;
+  /**
+   * Identity of the round currently on screen. Every start, restart and tier
+   * switch starts a new round, so a write requested by a previous round can
+   * only reconcile its stored score and never mark the new round as a record.
+   */
+  let roundId = 0;
+  /**
+   * Difficulty/score pairs with an asynchronous best-score write in flight,
+   * mapped to the rounds that requested or coalesced into that write. Repeated
+   * syncs (duplicate step callbacks, terminal syncs, re-renders) must not queue
+   * the same write twice before the first request resolves, but a later round
+   * that reaches the same score still owns the write's outcome for its own
+   * new-record claim.
+   */
+  const pendingBestWrites = new Map<string, Set<number>>();
   let lastStatus = engine.currentStatus;
+  let destroyed = false;
 
   const controller = new AbortController();
   const listenerSignal = controller.signal;
@@ -393,6 +407,7 @@ export async function mountSnake(
     best = readBestScore(services.storage, 'snake', next);
     runRaisedBest = false;
     runRecordedBest = 0;
+    roundId += 1;
     clearSettlementActions();
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
@@ -401,7 +416,122 @@ export async function mountSnake(
     sync();
   }
 
+  /**
+   * Persist one new in-memory maximum through the Web Locks writer.
+   *
+   * The HUD already follows the in-memory maximum when the request is made;
+   * `applyBestWriteResult` reconciles it with the stored value when the request
+   * settles. Web Locks serialise the read-modify-write with other tabs, and
+   * when the API is unavailable or the request fails the writer still runs its
+   * lock-free fallback and records the degradation through the shared status
+   * interface.
+   */
+  function persistBestScore(
+    difficulty: ChallengeDifficulty,
+    round: number,
+    score: number,
+  ): void {
+    const pendingKey = `${difficulty}:${score}`;
+    const pendingRounds = pendingBestWrites.get(pendingKey);
+    if (pendingRounds) {
+      // A new round reaching the same score reuses the in-flight write and
+      // shares ownership of its result.
+      pendingRounds.add(round);
+      return;
+    }
+    const rounds = new Set<number>([round]);
+    pendingBestWrites.set(pendingKey, rounds);
+    void recordBestScore(services.storage, 'snake', difficulty, score).then(
+      (recorded) => {
+        pendingBestWrites.delete(pendingKey);
+        applyBestWriteResult(
+          difficulty,
+          round,
+          score,
+          recorded,
+          rounds.has(roundId),
+        );
+      },
+      () => {
+        pendingBestWrites.delete(pendingKey);
+        applyBestWriteResult(
+          difficulty,
+          round,
+          score,
+          false,
+          rounds.has(roundId),
+        );
+      },
+    );
+  }
+
+  /**
+   * Reconcile one settled asynchronous best-score write with what is on screen.
+   *
+   * The stored value is authoritative: a higher stored record (for example one
+   * another tab wrote before this request held the lock) wins and drops the
+   * new-record claim, while an equal stored record is this run's own write only
+   * when the locked writer verified it. A rejected write whose stored value
+   * stayed below the score still keeps the in-memory new-record display when
+   * storage is unavailable, matching the previous synchronous behaviour.
+   *
+   * Callbacks are discarded once the view is destroyed or after the player
+   * switched to another difficulty. A write from an earlier round (restart or
+   * tier switch) still persists its tier, but it may only raise the currently
+   * displayed record, never mark the new round as a new record — unless the
+   * current round reached the same score and coalesced into that in-flight
+   * write, in which case the write's success or failure belongs to it as well.
+   */
+  function applyBestWriteResult(
+    difficulty: ChallengeDifficulty,
+    round: number,
+    score: number,
+    recorded: boolean,
+    claimedByCurrentRound: boolean,
+  ): void {
+    if (destroyed || difficulty !== currentDifficulty) {
+      return;
+    }
+    const state = engine.state;
+    const stateScore = state.score;
+    const persistedBest = readBestScore(services.storage, 'snake', difficulty);
+    const roundOwnsWrite = round === roundId || claimedByCurrentRound;
+    if (recorded && roundOwnsWrite) {
+      runRecordedBest = Math.max(runRecordedBest, score);
+    }
+    best = Math.max(best, persistedBest, stateScore);
+    // A settled request deletes its pending key before reconciling, so an
+    // entry here is a *different* in-flight write for the current score.
+    const writePending = pendingBestWrites.has(
+      `${difficulty}:${stateScore}`,
+    );
+    if (persistedBest > stateScore) {
+      runRaisedBest = false;
+    } else if (persistedBest === stateScore) {
+      if (runRecordedBest === stateScore) {
+        runRaisedBest = true;
+      } else if (!writePending) {
+        // Another tab holds exactly the current score; a lower write from
+        // this run having succeeded earlier does not make it a new record.
+        runRaisedBest = false;
+      }
+    } else if (
+      (roundOwnsWrite && (recorded || score === stateScore)) ||
+      writePending
+    ) {
+      // Storage stayed below the current score: the in-memory record keeps
+      // displaying as new when its own write failed; a later write still in
+      // flight decides for itself. A stale lower write from an earlier round
+      // may not revive the current round's claim otherwise.
+      runRaisedBest = true;
+    }
+    render(state);
+  }
+
   function sync(result?: StepResult): void {
+    if (destroyed) {
+      return;
+    }
     const state = engine.state;
 
     // Reconcile with storage on every sync, not only when the score grows:
@@ -416,55 +546,39 @@ export async function mountSnake(
     const standingBest = Math.max(best, storedBest);
     if (state.score > standingBest) {
       // The HUD, settlement copy and new-record check always follow the
-      // in-memory best, even when storage is unavailable (private mode, quota).
-      // Persistence is attempted once per new in-memory maximum, not on every
-      // sync; the stored value stays authoritative across restarts. The sync
-      // pre-read above, together with recordBestScore's own pre-write read,
-      // keeps a score that only ties an externally raised record unwritten and
-      // out of the new-record copy.
-      const recorded = recordBestScore(
-        services.storage,
-        'snake',
-        currentDifficulty,
-        state.score,
-      );
-      // Another tab may still raise the record between the pre-read and
-      // recordBestScore's own write/verification, so re-read and let the
-      // highest stored value win. A rejected write still counts when storage
-      // itself is unavailable: the HUD and new-record copy follow the
-      // in-memory best even then.
-      const persistedBest = readBestScore(
-        services.storage,
-        'snake',
-        currentDifficulty,
-      );
-      if (recorded) {
-        runRecordedBest = state.score;
-      }
-      if (persistedBest > state.score) {
-        best = persistedBest;
-        runRaisedBest = false;
-      } else if (recorded || persistedBest < state.score) {
-        best = state.score;
-        runRaisedBest = true;
-      } else {
-        // Another tab holds exactly this score, so this run only tied it.
-        best = persistedBest;
-        runRaisedBest = false;
-      }
+      // in-memory best immediately, even when storage is unavailable (private
+      // mode, quota). Persistence is attempted once per new in-memory maximum,
+      // not on every sync; the asynchronous writer re-reads under the shared
+      // lock before writing, so a score that only ties an externally raised
+      // record is left unwritten and its new-record claim is cleared when the
+      // request settles.
+      best = state.score;
+      runRaisedBest = true;
+      persistBestScore(currentDifficulty, roundId, state.score);
     } else {
       best = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
-      // itself; a higher stored record, or an equal one after this run's write
-      // failed, belongs to another tab and is only a tie.
+      // itself, or while this run's write for that score is still in flight
+      // (the settled write decides whether the equal value is its own or
+      // another tab's tie). A higher stored record, or an equal one after this
+      // run's write failed, belongs to another tab and is only a tie.
+      const writePending = pendingBestWrites.has(
+        `${currentDifficulty}:${state.score}`,
+      );
       if (
         storedBest > state.score ||
-        (storedBest === state.score && runRecordedBest !== state.score)
+        (storedBest === state.score &&
+          runRecordedBest !== state.score &&
+          !writePending)
       ) {
         runRaisedBest = false;
       }
     }
 
+    render(state, result);
+  }
+
+  function render(state: SnakeSnapshot, result?: StepResult): void {
     gameRoot.dataset.status = state.status;
     setText(scoreElement, String(state.score));
     setText(bestElement, String(best));
@@ -533,8 +647,9 @@ export async function mountSnake(
     if (state.status === 'gameover' || state.status === 'won') {
       ensureSettlementActions(state);
       // Focus the replay action only on the transition into the terminal
-      // state. A later terminal sync (visibility change or a duplicate step
-      // callback) must not pull focus off the save button.
+      // state. A later terminal sync (visibility change, a duplicate step
+      // callback or an async best-score write settling) must not pull focus off
+      // the save button.
       if (state.status !== lastStatus) {
         primaryButton.focus({ preventScroll: true });
       }
@@ -579,6 +694,7 @@ export async function mountSnake(
     blurActiveElement();
     scene?.resetRunState();
     engine.start();
+    roundId += 1;
     runStartBest = best;
     runRaisedBest = false;
     runRecordedBest = 0;
@@ -843,7 +959,6 @@ export async function mountSnake(
 
   sync();
 
-  let destroyed = false;
   return {
     destroy(): void {
       if (destroyed) {
