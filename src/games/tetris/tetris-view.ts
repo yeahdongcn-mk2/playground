@@ -327,7 +327,9 @@ export async function mountTetris(
    * Generation of the current round. Incremented whenever the run's best-score
    * flags reset (a start, restart or tier switch), so a late asynchronous write
    * completion from an earlier round cannot raise the current round's record
-   * flag or disturb its settlement copy.
+   * flag or disturb its settlement copy. The per-start bump is a defensive
+   * reset: `runStartBest = bestScore` already bounds an earlier round's write
+   * within the same tier, while a tier round-trip still depends on the epoch.
    */
   let runEpoch = 0;
   /**
@@ -694,6 +696,10 @@ export async function mountTetris(
     blurActiveElement();
     scene?.resetRunState();
     engine.start();
+    // Defensive per-round reset: the fresh `runStartBest` below already keeps
+    // an earlier round's late write from claiming a new record in this run, but
+    // starting a new epoch keeps each round's pending writes tagged to it, just
+    // like the tier-switch reset.
     runEpoch += 1;
     runStartBest = bestScore;
     runRaisedBest = false;
