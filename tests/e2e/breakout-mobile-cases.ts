@@ -162,7 +162,7 @@ export function defineBreakoutMobileCases(): void {
       });
       await expect(page.getByTestId('score')).toHaveText('10');
       await expect(page.getByTestId('best')).toHaveText('10');
-      expect(await readStoredBestScore(page, 'hard')).toBe('10');
+      await expect.poll(() => readStoredBestScore(page, 'hard')).toBe('10');
       expect(await readStoredBestScore(page, 'easy')).toBe('120');
       expect(await readStoredBestScore(page, 'normal')).toBeNull();
       await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -172,7 +172,7 @@ export function defineBreakoutMobileCases(): void {
       await expect(page.getByTestId('best')).toHaveText('10');
       await page.evaluate(() => window.dispatchEvent(new Event('blur')));
       await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
-      expect(await readStoredBestScore(page, 'hard')).toBe('10');
+      await expect.poll(() => readStoredBestScore(page, 'hard')).toBe('10');
       expect(await readStoredBestScore(page, 'easy')).toBe('120');
       expect(await readStoredBestScore(page, 'normal')).toBeNull();
       await expectNoHorizontalOverflow(page);
