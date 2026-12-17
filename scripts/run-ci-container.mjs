@@ -36,7 +36,10 @@
  *   -> npm run check:score-baseline
  *   -> npm run score
  *
- * The order mirrors the remote `verify` job in `.github/workflows/ci.yml`.
+ * The order follows the remote `verify` job in `.github/workflows/ci.yml`,
+ * with one addition: the local entry runs `verify:screenshots:webkit`
+ * explicitly before `build`, in addition to the indirect run inside `score`
+ * after `build` that both entries perform.
  * The only remote-only gate left is the WebKit narrow smoke test: it needs the
  * WebKit capture flow and is deliberately not part of this entry.
  *
@@ -60,13 +63,12 @@
  * `test-results/`, and the `verify:doc-counts` step reuses that report with
  * `--report` instead of running the unit tests again there (the later `score`
  * step keeps its own measurement, matching the remote job). The screenshot
- * dimensions / sha256 / WebKit artifact gates and `score` read committed
- * evidence and the fresh `dist/` the build writes. Unlike the remote job, the
- * local entry verifies the committed doc counts instead of first running
- * `docs:counts:write`: after
- * changing the unit-test count, sync the working tree with
- * `npm run docs:counts:write` and do not commit the generated counts (the
- * remote CI regenerates them).
+ * dimensions / sha256 / WebKit artifact gates read committed evidence, and
+ * `score` reads that evidence plus the fresh `dist/` the build writes. Unlike
+ * the remote job, the local entry verifies the committed doc counts instead of
+ * first running `docs:counts:write`: after changing the unit-test count, sync
+ * the working tree with `npm run docs:counts:write` and do not commit the
+ * generated counts (the remote CI regenerates them).
  * `--e2e` appends `npm run test:e2e` and then
  * `node scripts/check-e2e-flakes.mjs`, which reads the
  * `test-results/e2e-report.json` Playwright writes because the container sets
