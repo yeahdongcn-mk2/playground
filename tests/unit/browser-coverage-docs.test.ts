@@ -943,13 +943,14 @@ describe('browser coverage documentation', () => {
     // flag cases), the touch difficulty form, the snake / tetris phone cases,
     // the 2048 / breakout phone cases, the challenge closed-loop phone cases,
     // the daily round / next-day rotation phone cases, the about-page closed
-    // loop, the report-card settlements / deep links / 320x640 layout, the
-    // records page / record-settlement cases, the achievements wall cases, the
-    // save-transfer export / import cases, the PWA offline shell cases, the
-    // 2048 READY two-run byte guard, the ghost wall / lobby ghost entry cases
-    // and the zhen-sha settlement / first-screen / seal-download cases on top
-    // of the contract / smoke cases.
-    expect(webkit).toBe(98);
+    // loop, the report-card settlements (including both 2048 new-record and
+    // no-moves variants) / deep links / 320x640 layout, the records page /
+    // record-settlement cases, the achievements wall cases, the save-transfer
+    // export / import cases, the PWA offline shell cases, the 2048 READY
+    // two-run byte guard, the ghost wall / lobby ghost entry cases and the
+    // zhen-sha settlement / first-screen / seal-download cases on top of the
+    // contract / smoke cases.
+    expect(webkit).toBe(101);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

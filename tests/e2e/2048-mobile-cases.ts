@@ -5,6 +5,7 @@ import {
   difficultyButton,
   expectNoHorizontalOverflow,
   MERGE_BOARD,
+  NEAR_STUCK_BOARD,
   open2048,
   readState,
   readStatus,
@@ -49,6 +50,42 @@ export function define2048MobileCases(): void {
       await expect(page.getByTestId('status')).toHaveText('进行中');
       await expect(page.getByTestId('score')).toHaveText('8');
       await expect.poll(async () => (await readState(page)).board[0]?.[3]).toBe(4);
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('shows the new-record settlement after a run ends with no moves', async ({
+      page,
+    }) => {
+      await open2048(page, { board: NEAR_STUCK_BOARD });
+      await startGame(page);
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(() => readStatus(page)).toBe('gameover');
+      await expect(page.getByTestId('overlay-title')).toHaveText('新纪录！');
+      await expect(page.getByTestId('overlay-body')).toHaveText('这局刷新了你的最高分。');
+      await expect(page.getByTestId('overlay-score')).toHaveText(
+        '本局 4 分 · 最高 4 分 · 最大方块 16',
+      );
+      await expect(page.getByTestId('status')).toHaveText('已结束');
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('shows the no-moves settlement when the current tier record is higher', async ({
+      page,
+    }) => {
+      await seed2048BestScores(page, { normal: 64 });
+      await open2048(page, { board: NEAR_STUCK_BOARD });
+      await startGame(page);
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(() => readStatus(page)).toBe('gameover');
+      await expect(page.getByTestId('overlay-title')).toHaveText('无路可走');
+      await expect(page.getByTestId('overlay-body')).toHaveText(
+        '棋盘上没有可移动或合并的方块了。点击「再来一局」重新开始。',
+      );
+      await expect(page.getByTestId('overlay-score')).toHaveText(
+        '本局 4 分 · 最高 64 分 · 最大方块 16',
+      );
+      await expect(page.getByTestId('best')).toHaveText('64');
+      await expect(page.getByTestId('status')).toHaveText('已结束');
       await expectNoHorizontalOverflow(page);
     });
 

@@ -38,35 +38,41 @@ import {
 
 test.describe('desktop report card', () => {
   for (const scenario of SHARED_SAVE_SCENARIOS) {
-    test(`${scenario.gameId}: saves a real 1080x1440 PNG and stays tappable at 320x640`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(REPORT_CARD_VIEWPORTS.desktop);
-      await settleScenario(page, scenario);
+    for (const settlement of scenario.settlements) {
+      test(`${scenario.gameId} (${settlement.id}): saves a real 1080x1440 PNG and stays tappable at 320x640`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(REPORT_CARD_VIEWPORTS.desktop);
+        await settleScenario(page, scenario, settlement);
 
-      // Five shared games carry exactly one shared action and no legacy seal.
-      await expect(page.locator('[data-testid="report-save-action"]')).toHaveCount(1);
-      await expect(page.locator('[data-testid="overlay-save-seal"]')).toHaveCount(0);
-      await expectSaveButtonLayout(page, scenario, REPORT_CARD_VIEWPORTS.desktop);
+        // Five shared games carry exactly one shared action and no legacy seal.
+        await expect(page.locator('[data-testid="report-save-action"]')).toHaveCount(1);
+        await expect(page.locator('[data-testid="overlay-save-seal"]')).toHaveCount(0);
+        await expectSaveButtonLayout(page, scenario, REPORT_CARD_VIEWPORTS.desktop);
 
-      const png = await downloadReportCard(page, scenario);
-      expectReportCardPng(png);
+        const png = await downloadReportCard(page, scenario);
+        expectReportCardPng(png);
 
-      // The same settlement must remain usable after the layout collapses to
-      // the narrowest supported phone width.
-      await page.setViewportSize(REPORT_CARD_VIEWPORTS.phone);
-      await expect(page.getByTestId('overlay-title')).toHaveText(
-        scenario.settlementTitle,
-      );
-      await expectSaveButtonLayout(page, scenario, REPORT_CARD_VIEWPORTS.phone);
-    });
+        // The same settlement must remain usable after the layout collapses to
+        // the narrowest supported phone width.
+        await page.setViewportSize(REPORT_CARD_VIEWPORTS.phone);
+        await expect(page.getByTestId('overlay-title')).toHaveText(
+          settlement.title,
+        );
+        await expectSaveButtonLayout(page, scenario, REPORT_CARD_VIEWPORTS.phone);
+      });
+    }
   }
 
   test('zhen-sha keeps its original 保存战绩符 and has no second save button', async ({
     page,
   }) => {
     await page.setViewportSize(REPORT_CARD_VIEWPORTS.desktop);
-    await settleScenario(page, ZHEN_SHA_SAVE_SCENARIO);
+    await settleScenario(
+      page,
+      ZHEN_SHA_SAVE_SCENARIO,
+      ZHEN_SHA_SAVE_SCENARIO.settlements[0],
+    );
 
     // The original seal is the only save control; the shared action must not
     // leak into the Zhen Sha settlement.

@@ -4,9 +4,11 @@ import { expect } from './fixtures';
 import {
   MINESWEEPER_WIN_CELL_TEST_ID,
   type ReportCardScenario,
+  type ReportCardSettlement,
   type ReportDeepLinkErrorCase,
   type ReportDeepLinkScenario,
 } from './report-card-cases';
+import { seed2048BestScores } from './2048-helpers';
 import { playFixedWin } from './zhen-sha-helpers';
 
 /**
@@ -55,17 +57,22 @@ async function waitForDebugGame(page: Page, gameId: string): Promise<void> {
 }
 
 /**
- * Drive the deterministic debug URL to its settlement.
+ * Drive the deterministic debug URL to one of its settlement variants.
  *
  * Every step below is a fixed input, not a timing-sensitive loop: the snake
  * turns up once, 2048 slides left once, Minesweeper reveals the one winning
  * cell, Zhen Sha runs the shared fixed-win sequence, and Tetris / Breakout
- * settle from their debug state without further play.
+ * settle from their debug state without further play. A variant that needs a
+ * pre-existing record (2048's no-moves state) seeds storage before navigation.
  */
 export async function settleScenario(
   page: Page,
   scenario: ReportCardScenario,
+  settlement: ReportCardSettlement,
 ): Promise<void> {
+  if (settlement.seed2048BestScores !== undefined) {
+    await seed2048BestScores(page, settlement.seed2048BestScores);
+  }
   await page.goto(scenario.debugUrl);
   await waitForDebugGame(page, scenario.gameId);
 
@@ -105,12 +112,20 @@ export async function settleScenario(
   }
 
   await expect(page.getByTestId('overlay-title')).toHaveText(
-    scenario.settlementTitle,
+    settlement.title,
     { timeout: SETTLE_TIMEOUT },
   );
-  await expect(page.locator(scenario.primaryEvidence.selector)).toContainText(
-    scenario.primaryEvidence.text,
+  if (settlement.body !== undefined) {
+    await expect(page.getByTestId('overlay-body')).toHaveText(settlement.body);
+  }
+  await expect(page.locator(settlement.primaryEvidence.selector)).toContainText(
+    settlement.primaryEvidence.text,
   );
+  if (settlement.overlayScore !== undefined) {
+    await expect(page.getByTestId('overlay-score')).toHaveText(
+      settlement.overlayScore,
+    );
+  }
 }
 
 /**
