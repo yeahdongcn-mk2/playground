@@ -2421,6 +2421,42 @@ describe('snake per-difficulty best scores', () => {
     expect(textOf(root, 'best')).toBe('10');
   });
 
+  it('coalesces an in-flight write for the same tier and score after a tier round trip', async () => {
+    const locks = new ControllableLockManager();
+    vi.stubGlobal('navigator', { locks });
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_SCORE_KEYS.normal, '5');
+    store.setItem(BEST_SCORE_KEYS.hard, '50');
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(textOf(root, 'best')).toBe('10');
+
+    // Leave normal while its score-10 write is still in flight, then come back.
+    press(difficultyButton(root, 'hard'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    press(difficultyButton(root, 'normal'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(textOf(root, 'best')).toBe('5');
+
+    // A new round reaching the same score must reuse the pending write rather
+    // than queue a second lock request for the same tier and score.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(textOf(root, 'best')).toBe('10');
+    expect(locks.requestedNames).toHaveLength(1);
+    store.sets.length = 0;
+
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+    expect(locks.requestedNames).toHaveLength(1);
+    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+
   it('ignores a previous tier write that settles after switching difficulty', async () => {
     const locks = new ControllableLockManager();
     vi.stubGlobal('navigator', { locks });
@@ -2540,6 +2576,12 @@ describe('snake per-difficulty best scores', () => {
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('100');
     expect(store.sets).not.toContain(BEST_SCORE_KEYS.normal);
     expect(textOf(view.root, 'best')).toBe('10');
+
+    // A scene callback firing after destroy must be ignored before it can
+    // reconcile with storage or repaint the last shown score.
+    const snapshot = view.root.outerHTML;
+    view.scene.callbacks.onStep('ate');
+    expect(view.root.outerHTML).toBe(snapshot);
   });
 
   it('uses the documented lock-free fallback and exposes the degradation when Web Locks is unavailable', async () => {
