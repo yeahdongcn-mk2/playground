@@ -9,7 +9,8 @@ import {
   readDifficulty,
   writeDifficulty,
 } from '../../share/difficulty';
-import { readBestScore, recordBestScore } from '../../share/best-scores';
+import { readBestScore } from '../../share/best-scores';
+import { recordBestScore } from '../../share/best-score-lock';
 import {
   applyBreakoutDifficulty,
   type BreakoutDifficulty,
@@ -464,6 +465,14 @@ export async function mountBreakout(
   );
   /** Record when the current run began; only beating it is a new record. */
   let runStartBest = bestScore;
+  /** Set when this mount is destroyed so late lock callbacks do nothing. */
+  let destroyed = false;
+  /**
+   * Identity of the current run/round. Starting, restarting and switching
+   * tiers advance it so a best-score write from an earlier round can never
+   * overwrite the new round's HUD or new-record flag when it completes.
+   */
+  let runToken = 0;
   /**
    * Whether this run's current score set a new record by strictly exceeding
    * every record in memory or storage when it was reached. A score that merely
@@ -474,11 +483,30 @@ export async function mountBreakout(
    */
   let runRaisedBest = false;
   /**
-   * Highest score this run successfully persisted. A stored record equal to the
-   * current score is this run's own write only when it matches this value; an
-   * equal value after a failed write is another tab's tie.
+   * Highest score this run successfully persisted, including a write it
+   * coalesced into while another round's request for the same tier and score
+   * was in flight. A stored record equal to the current score is this run's own
+   * write only when it matches this value; an equal value after a failed write
+   * is another tab's tie.
    */
   let runRecordedBest = 0;
+  interface PendingBestWrite {
+    readonly score: number;
+    readonly difficulty: BreakoutDifficulty;
+    /**
+     * Round tokens that requested or coalesced into this write. Every owning
+     * round shares the write's recorded outcome for its new-record claim.
+     */
+    readonly tokens: Set<number>;
+  }
+  /**
+   * Asynchronous best-score writes that have been started but not settled yet.
+   * A later round that reaches the same tier and score coalesces into the
+   * pending write instead of queueing a duplicate, and shares its ownership:
+   * an equal stored value is this run's own write while its entry is pending,
+   * not another tab's tie.
+   */
+  const pendingBestWrites: PendingBestWrite[] = [];
   const engine = createEngine(roundSeed, currentDifficulty);
   /**
    * Start configuration carried by this round's challenge link. It always
@@ -515,6 +543,114 @@ export async function mountBreakout(
   const onMountAbort = (): void => controller.abort();
   mountSignal.addEventListener('abort', onMountAbort, { once: true });
 
+  /**
+   * Start the serialised best-score write for one new in-memory maximum.
+   *
+   * The write runs through the shared Web Locks path, so it can settle after
+   * the sync that requested it. Its completion is reconciled against the
+   * captured tier and round; a stale round, tier switch, later score or
+   * destroyed view can never overwrite the current HUD or new-record flag.
+   */
+  function persistBestScore(
+    score: number,
+    difficulty: BreakoutDifficulty,
+    token: number,
+  ): void {
+    const pending = pendingBestWrites.find(
+      (write) => write.difficulty === difficulty && write.score === score,
+    );
+    if (pending) {
+      // A later round reaching the same tier and score reuses the in-flight
+      // write and shares ownership of its result, so it still claims the new
+      // record its own score raised instead of reading the old write as an
+      // external tie.
+      pending.tokens.add(token);
+      return;
+    }
+    const entry: PendingBestWrite = {
+      score,
+      difficulty,
+      tokens: new Set([token]),
+    };
+    pendingBestWrites.push(entry);
+    const settle = (recorded: boolean): void => {
+      const index = pendingBestWrites.indexOf(entry);
+      if (index >= 0) {
+        pendingBestWrites.splice(index, 1);
+      }
+      applyBestScoreWrite(score, difficulty, recorded, entry.tokens);
+    };
+    void recordBestScore(services.storage, 'breakout', difficulty, score).then(
+      settle,
+      () => settle(false),
+    );
+  }
+
+  /**
+   * Reconcile one completed asynchronous write with the current round.
+   *
+   * Only a write from the same tier can affect the on-screen record. A write
+   * from an earlier round in the same tier may still raise the HUD to the
+   * stored record, but it is attributed to the new round only when that round
+   * coalesced into the same write.
+   */
+  function applyBestScoreWrite(
+    score: number,
+    difficulty: BreakoutDifficulty,
+    recorded: boolean,
+    tokens: ReadonlySet<number>,
+  ): void {
+    if (destroyed || difficulty !== currentDifficulty) {
+      return;
+    }
+    const storedBest = readBestScore(services.storage, 'breakout', difficulty);
+    const stateScore = engine.state.score;
+    const roundOwnsWrite = tokens.has(runToken);
+    // Defensive isolation for a stale round's settle. The score-mismatch path
+    // below would reach the same final HUD and new-record state, but this
+    // guard also keeps the stale settle from touching this round's recorded
+    // score or clearing its optimistic new-record flag while this round's own
+    // write is still pending.
+    if (!roundOwnsWrite) {
+      if (storedBest > bestScore) {
+        bestScore = storedBest;
+      }
+      if (storedBest > stateScore) {
+        runRaisedBest = false;
+      }
+      sync();
+      return;
+    }
+    if (recorded) {
+      runRecordedBest = Math.max(runRecordedBest, score);
+    }
+    if (stateScore !== score) {
+      // A higher score arrived while this write was queued. The stored record
+      // still wins when another tab raised it above the current score, while
+      // the in-flight write for the new maximum owns the new-record flag.
+      if (storedBest > bestScore) {
+        bestScore = storedBest;
+      }
+      if (storedBest > stateScore) {
+        runRaisedBest = false;
+      }
+      sync();
+      return;
+    }
+    if (storedBest > score) {
+      bestScore = storedBest;
+      runRaisedBest = false;
+    } else if (recorded || storedBest < score) {
+      bestScore = score;
+      runRaisedBest = true;
+    } else {
+      // Another tab holds exactly this score, so this run only tied it.
+      bestScore = storedBest;
+      runRaisedBest = false;
+    }
+    sync();
+  }
+
   function sync(): void {
     const state = engine.state;
     if (state.status !== 'running') {
@@ -536,50 +672,30 @@ export async function mountBreakout(
     const standingBest = Math.max(bestScore, storedBest);
     if (state.score > standingBest) {
       // The HUD, settlement copy and new-record check always follow the
-      // in-memory best, even when storage is unavailable (private mode, quota).
-      // Persistence is attempted once per new in-memory maximum, not on every
-      // sync; the stored value stays authoritative across restarts. The sync
-      // pre-read above, together with recordBestScore's own pre-write read,
-      // keeps a score that only ties an externally raised record unwritten and
-      // out of the new-record copy.
-      const recorded = recordBestScore(
-        services.storage,
-        'breakout',
-        currentDifficulty,
-        state.score,
-      );
-      // Another tab may still raise the record between the pre-read and
-      // recordBestScore's own write/verification, so re-read and let the
-      // highest stored value win. A rejected write still counts when storage
-      // itself is unavailable: the HUD and new-record copy follow the
-      // in-memory best even then.
-      const persistedBest = readBestScore(
-        services.storage,
-        'breakout',
-        currentDifficulty,
-      );
-      if (recorded) {
-        runRecordedBest = state.score;
-      }
-      if (persistedBest > state.score) {
-        bestScore = persistedBest;
-        runRaisedBest = false;
-      } else if (recorded || persistedBest < state.score) {
-        bestScore = state.score;
-        runRaisedBest = true;
-      } else {
-        // Another tab holds exactly this score, so this run only tied it.
-        bestScore = persistedBest;
-        runRaisedBest = false;
-      }
+      // in-memory best immediately, even while the asynchronous write is
+      // pending or storage is unavailable (private mode, quota). Persistence is
+      // attempted once per new in-memory maximum, not on every sync; the stored
+      // value stays authoritative across restarts.
+      bestScore = state.score;
+      runRaisedBest = true;
+      persistBestScore(state.score, currentDifficulty, runToken);
     } else {
       bestScore = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
-      // itself; a higher stored record, or an equal one after this run's write
-      // failed, belongs to another tab and is only a tie.
+      // itself, including while that asynchronous write is still pending; a
+      // higher stored record, or an equal one after this run's write failed,
+      // belongs to another tab and is only a tie.
+      const ownWritePending = pendingBestWrites.some(
+        (write) =>
+          write.tokens.has(runToken) &&
+          write.difficulty === currentDifficulty &&
+          write.score === state.score,
+      );
       if (
         storedBest > state.score ||
-        (storedBest === state.score && runRecordedBest !== state.score)
+        (storedBest === state.score &&
+          runRecordedBest !== state.score &&
+          !ownWritePending)
       ) {
         runRaisedBest = false;
       }
@@ -746,6 +862,7 @@ export async function mountBreakout(
     }
     currentDifficulty = next;
     writeDifficulty(services.storage, 'breakout', next);
+    runToken += 1;
     bestScore = readBestScore(services.storage, 'breakout', next);
     runStartBest = bestScore;
     runRaisedBest = false;
@@ -785,6 +902,7 @@ export async function mountBreakout(
       return;
     }
     if (!started) {
+      runToken += 1;
       runStartBest = bestScore;
       runRaisedBest = false;
       runRecordedBest = 0;
@@ -828,6 +946,7 @@ export async function mountBreakout(
       startRun();
       return;
     }
+    runToken += 1;
     runStartBest = bestScore;
     runRaisedBest = false;
     runRecordedBest = 0;
@@ -1038,7 +1157,6 @@ export async function mountBreakout(
   };
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
 
-  let destroyed = false;
   const destroy = (): void => {
     if (destroyed) {
       return;
