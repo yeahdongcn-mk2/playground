@@ -949,7 +949,7 @@ describe('browser coverage documentation', () => {
     // 2048 READY two-run byte guard, the ghost wall / lobby ghost entry cases
     // and the zhen-sha settlement / first-screen / seal-download cases on top
     // of the contract / smoke cases.
-    expect(webkit).toBe(97);
+    expect(webkit).toBe(98);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
