@@ -178,6 +178,9 @@ describe('readBestScore', () => {
       '12abc',
       '-1',
       '-0',
+      '00',
+      '01',
+      '007',
       '+5',
       '0x10',
       '1.5',
@@ -360,6 +363,25 @@ describe('readBestScores', () => {
   });
 
   it('returns zeros for missing keys, an invalid game id and broken storage', () => {
+    for (const stored of ['00', '01', '007']) {
+      for (const gameId of GAMES) {
+        const { store, storage } = newStorage();
+        for (const tier of TIERS) {
+          store.values.set(
+            namespacedKey(bestScoreStorageKey(gameId, tier)),
+            stored,
+          );
+        }
+        expect(readBestScores(storage, gameId)).toEqual({
+          easy: 0,
+          normal: 0,
+          hard: 0,
+        });
+        expect(store.sets).toEqual([]);
+        expect(store.removes).toEqual([]);
+      }
+    }
+
     const { store, storage } = newStorage();
     expect(readBestScores(storage, 'snake')).toEqual({
       easy: 0,
@@ -760,7 +782,7 @@ describe('invalid read arguments', () => {
 });
 
 describe('best scores module purity', () => {
-  it('imports only the storage type and the shared difficulty tier constants', () => {
+  it('imports only the storage type and the shared difficulty tier constants and keeps canonical scores', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
 
     expect(source).not.toMatch(/\b(?:window|document)\b/);
@@ -778,5 +800,17 @@ describe('best scores module purity', () => {
     expect(importClauses).toHaveLength(2);
     expect((importClauses[0] ?? '').trim().startsWith('type ')).toBe(true);
     expect(importClauses[1] ?? '').toContain('DIFFICULTY_TIERS');
+
+    const literal = source.match(/const NON_NEGATIVE_INTEGER = \/(.+)\/;/);
+    expect(literal).not.toBeNull();
+    const canonical = new RegExp(literal?.[1] ?? '(?!)');
+    for (const valid of ['0', '1', '42', '9007199254740991']) {
+      expect(canonical.test(valid)).toBe(true);
+    }
+    // '00' is the one leading-zero value whose numeric value is already 0, so
+    // readBestScore cannot distinguish it from null without checking the pattern.
+    for (const invalid of ['00', '01', '007', '000', '']) {
+      expect(canonical.test(invalid)).toBe(false);
+    }
   });
 });
