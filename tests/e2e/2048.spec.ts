@@ -186,7 +186,7 @@ test.describe('2048 gameplay', () => {
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => readStatus(page)).toBe('gameover');
     await expect(page.getByTestId('overlay')).toBeVisible();
-    await expect(page.getByTestId('overlay-title')).toHaveText('无路可走');
+    await expect(page.getByTestId('overlay-title')).toHaveText('新纪录！');
     await expect(page.getByTestId('overlay-score')).toContainText('本局 4 分');
     await expect(page.getByTestId('status')).toHaveText('已结束');
 
