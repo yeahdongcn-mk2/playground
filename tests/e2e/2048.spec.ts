@@ -25,6 +25,8 @@ import {
   startGame,
 } from './2048-helpers';
 import { COLORS, TILE_STYLES } from '../../src/games/2048/palette';
+import type { Page } from '@playwright/test';
+import type { Game2048Snapshot } from '../../src/games/2048/engine';
 
 const rgb = (fill: number): string =>
   `${(fill >> 16) & 0xff},${(fill >> 8) & 0xff},${fill & 0xff}`;
@@ -46,6 +48,59 @@ const COLOR_BOARD = [
 
 const TILE_COLORS = [2, 4, 8, 16].map(tileFill);
 const MERGED_TILE_COLORS = [8, 16, 32].map(tileFill);
+
+/** Easy tier opening board for seed 135: two tiles at (0,1) and (3,1). */
+const EASY_SEED_135_BOARD = [
+  [null, 2, null, null],
+  [null, null, null, null],
+  [null, null, null, null],
+  [null, 2, null, null],
+] as const;
+
+interface OpenInstanceProbeWindow {
+  __desktop2048OldDocument?: boolean;
+  __playground?: {
+    gameId: string;
+    __desktop2048OldInstance?: boolean;
+  };
+}
+
+/** Debug snapshot actually returned by the seam, including the round seed. */
+interface Debug2048State extends Game2048Snapshot {
+  readonly seed: number;
+}
+
+/** Mark the current document and mounted API so a same-document reuse is visible. */
+async function markCurrent2048Instance(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const debug = window as unknown as OpenInstanceProbeWindow;
+    debug.__desktop2048OldDocument = true;
+    if (debug.__playground) {
+      debug.__playground.__desktop2048OldInstance = true;
+    }
+  });
+}
+
+/**
+ * Assert the previous document and instance are gone, then return the fresh
+ * instance's debug snapshot for board, seed and score checks.
+ */
+async function expectFresh2048Instance(page: Page): Promise<Debug2048State> {
+  const probe = await page.evaluate(() => {
+    const debug = window as unknown as OpenInstanceProbeWindow;
+    return {
+      keptOldDocument: debug.__desktop2048OldDocument === true,
+      keptOldInstance: debug.__playground?.__desktop2048OldInstance === true,
+      gameId: debug.__playground?.gameId ?? null,
+    };
+  });
+  expect(probe).toEqual({
+    keptOldDocument: false,
+    keptOldInstance: false,
+    gameId: '2048',
+  });
+  return (await readState(page)) as Debug2048State;
+}
 
 test.describe('2048 gameplay', () => {
   test('hub card opens the game and the back link returns to the hub', async ({ page }) => {
@@ -411,6 +466,26 @@ test.describe('2048 rendering and teardown', () => {
     expect(await countTiles(page)).toBe(2);
     await expectNoHorizontalOverflow(page);
 
+    // The reload left the page on the 2048 route; reopening the requested seed
+    // hits the same URL and must still mount a fresh instance, while keeping
+    // the selected easy tier and its two-tile opening board.
+    await markCurrent2048Instance(page);
+    await open2048(page, { seed: 135 });
+    const reopened = await expectFresh2048Instance(page);
+    expect(reopened.board).toEqual(EASY_SEED_135_BOARD.map((row) => [...row]));
+    expect(reopened.seed).toBe(135);
+    expect(reopened.score).toBe(0);
+    expect(reopened.status).toBe('playing');
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByTestId('difficulty-selector').locator('[aria-pressed="true"]'),
+    ).toHaveCount(1);
+    await expect(page.getByTestId('best')).toHaveText('0');
+    expect(await countTiles(page)).toBe(2);
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+    ).toBe('easy');
+
     // Restarting keeps the selected tier and its opening tile count.
     await startGame(page);
     await page.keyboard.press('KeyR');
@@ -472,10 +547,25 @@ test.describe('2048 rendering and teardown', () => {
     await expect(page.getByTestId('best')).toHaveText('5');
     expect(await readStoredBestScore(page, 'easy')).toBe('5');
 
+    // The reload left the page on the 2048 route, so this open is a same-route
+    // reopen: it must replace the document and instance, then expose the
+    // requested fixed board with the easy tier's 5-point record intact.
+    await markCurrent2048Instance(page);
+    await open2048(page, { board: MERGE_BOARD });
+    const reopened = await expectFresh2048Instance(page);
+    expect(reopened.board).toEqual(MERGE_BOARD.map((row) => [...row]));
+    // No `seed` option: the debug seam must use its documented seed-1 fallback.
+    expect(reopened.seed).toBe(1);
+    expect(reopened.score).toBe(0);
+    expect(reopened.status).toBe('playing');
+    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
+    await expect(selector.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('best')).toHaveText('5');
+    expect(await readStoredBestScore(page, 'easy')).toBe('5');
+
     // A deterministic merge scores 8, strictly above easy's 5: the HUD updates
     // immediately, only easy's key is written and the other keys stay untouched.
-    await open2048(page, { board: MERGE_BOARD });
-    await expect(difficultyButton(page, 'easy')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByTestId('score')).toHaveText('8');
     await expect(page.getByTestId('best')).toHaveText('8');
