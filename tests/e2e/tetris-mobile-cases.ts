@@ -183,10 +183,32 @@ export function defineTetrisMobileCases(): void {
       const hardDrop = page.getByTestId('touch-controls').locator('[data-action="hardDrop"]');
 
       for (let index = 0; index < 60; index += 1) {
-        if ((await readStatus(page)) === 'gameover') {
+        // A gravity tick can lock the last piece and show the full-screen
+        // settlement overlay between a status read and a Playwright click,
+        // leaving that click waiting on an intercepted button. Check the
+        // status and click the real hard-drop button in the same page task:
+        // the game loop cannot run in between, so a click is never attempted
+        // once the round has ended. The first click on READY still starts the
+        // round just like a touch tap.
+        const status = await hardDrop.evaluate((button) => {
+          const api = (
+            window as unknown as {
+              __playground?: { gameId: string; getState: () => { status: string } };
+            }
+          ).__playground;
+          const current = api?.getState().status ?? 'missing';
+          if (current !== 'ready' && current !== 'running') {
+            return current;
+          }
+          if (!(button instanceof HTMLButtonElement)) {
+            throw new Error('Tetris touch hard-drop button is missing');
+          }
+          button.click();
+          return current;
+        });
+        if (status === 'gameover') {
           break;
         }
-        await hardDrop.click();
       }
       await expect.poll(() => readStatus(page), { timeout: 15_000 }).toBe('gameover');
       await expect(page.getByTestId('overlay-title')).toHaveText('堆到顶了');
