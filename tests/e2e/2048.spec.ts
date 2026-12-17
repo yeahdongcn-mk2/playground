@@ -159,7 +159,7 @@ test.describe('2048 gameplay', () => {
 
     // The normal tier best score lives in the current tier's namespaced
     // storage, never the legacy single key or another tier, and survives a reload.
-    expect(await readStoredBestScore(page, 'normal')).toBe('16');
+    await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('16');
     expect(await readStoredLegacyBestScore(page)).toBeNull();
     expect(await readStoredBestScore(page, 'easy')).toBeNull();
     expect(await readStoredBestScore(page, 'hard')).toBeNull();
@@ -569,7 +569,7 @@ test.describe('2048 rendering and teardown', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByTestId('score')).toHaveText('8');
     await expect(page.getByTestId('best')).toHaveText('8');
-    expect(await readStoredBestScore(page, 'easy')).toBe('8');
+    await expect.poll(() => readStoredBestScore(page, 'easy')).toBe('8');
     expect(await readStoredBestScore(page, 'normal')).toBeNull();
     expect(await readStoredBestScore(page, 'hard')).toBe('90');
     expect(await readStoredLegacyBestScore(page)).toBeNull();
