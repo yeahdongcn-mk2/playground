@@ -3,13 +3,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { StorageService, type KeyValueStore } from '../../src/core/storage';
+import * as bestScoresModule from '../../src/share/best-scores';
 import {
   BEST_SCORE_GAME_IDS,
   LEGACY_BEST_SCORE_KEYS,
   bestScoreStorageKey,
   readBestScore,
   readBestScores,
-  recordBestScore,
   type BestScoreDifficulty,
   type BestScoreGameId,
 } from '../../src/share/best-scores';
@@ -79,12 +79,6 @@ class ThrowingStore implements KeyValueStore {
 
   removeItem(): void {
     throw new Error('storage unavailable');
-  }
-}
-
-class WriteThrowingStore extends MemoryStore {
-  override setItem(): void {
-    throw new Error('quota exceeded');
   }
 }
 
@@ -410,294 +404,6 @@ describe('readBestScores', () => {
   });
 });
 
-describe('recordBestScore', () => {
-  it('writes a strictly greater score to the new key for every game and tier', () => {
-    for (const gameId of GAMES) {
-      for (const tier of TIERS) {
-        const { store, storage } = newStorage();
-        const key = namespacedKey(bestScoreStorageKey(gameId, tier));
-
-        expect(recordBestScore(storage, gameId, tier, 10)).toBe(true);
-        expect(store.sets).toEqual([key]);
-        expect(store.values.get(key)).toBe('10');
-        expect(store.removes).toEqual([]);
-        expect(store.values.size).toBe(1);
-        expect(readBestScore(storage, gameId, tier)).toBe(10);
-
-        store.clearLogs();
-        expect(recordBestScore(storage, gameId, tier, 10)).toBe(false);
-        expect(recordBestScore(storage, gameId, tier, 9)).toBe(false);
-        expect(recordBestScore(storage, gameId, tier, 0)).toBe(false);
-        expect(store.sets).toEqual([]);
-        expect(store.values.get(key)).toBe('10');
-
-        store.clearLogs();
-        expect(recordBestScore(storage, gameId, tier, 11)).toBe(true);
-        expect(store.sets).toEqual([key]);
-        expect(store.values.get(key)).toBe('11');
-        expect(store.removes).toEqual([]);
-        expect(readBestScore(storage, gameId, tier)).toBe(11);
-      }
-    }
-  });
-
-  it('rejects non-finite, negative, fractional, unsafe and non-number scores', () => {
-    const invalidScores: readonly unknown[] = [
-      NaN,
-      Infinity,
-      -Infinity,
-      -1,
-      1.5,
-      Number.MAX_SAFE_INTEGER + 1,
-      '10',
-      null,
-      undefined,
-      true,
-      false,
-      {},
-      [],
-    ];
-    for (const score of invalidScores) {
-      const { store, storage } = newStorage();
-      expect(() =>
-        recordBestScore(storage, 'snake', 'easy', score as number),
-      ).not.toThrow();
-      expect(recordBestScore(storage, 'snake', 'easy', score as number)).toBe(
-        false,
-      );
-      expect(store.gets).toEqual([]);
-      expect(store.sets).toEqual([]);
-      expect(store.removes).toEqual([]);
-      expect(store.values.size).toBe(0);
-    }
-  });
-
-  it('accepts the maximum safe integer and not one more', () => {
-    const { store, storage } = newStorage();
-    expect(
-      recordBestScore(storage, 'tetris', 'hard', Number.MAX_SAFE_INTEGER),
-    ).toBe(true);
-    expect(store.values.get(namespacedKey('tetris.best.hard'))).toBe(
-      String(Number.MAX_SAFE_INTEGER),
-    );
-    expect(readBestScore(storage, 'tetris', 'hard')).toBe(
-      Number.MAX_SAFE_INTEGER,
-    );
-    expect(
-      recordBestScore(storage, 'tetris', 'hard', Number.MAX_SAFE_INTEGER + 1),
-    ).toBe(false);
-  });
-
-  it('compares the normal tier against the legacy score and never writes the legacy key', () => {
-    for (const [gameId, legacyKey] of LEGACY_KEYS) {
-      const newKey = namespacedKey(bestScoreStorageKey(gameId, 'normal'));
-      const legacyStorageKey = namespacedKey(legacyKey);
-
-      const rejected = newStorage();
-      rejected.store.values.set(legacyStorageKey, '200');
-      rejected.store.clearLogs();
-      expect(recordBestScore(rejected.storage, gameId, 'normal', 150)).toBe(
-        false,
-      );
-      expect(recordBestScore(rejected.storage, gameId, 'normal', 200)).toBe(
-        false,
-      );
-      expect(rejected.store.sets).toEqual([]);
-      expect(rejected.store.values.get(newKey)).toBeUndefined();
-      expect(rejected.store.values.get(legacyStorageKey)).toBe('200');
-
-      const accepted = newStorage();
-      accepted.store.values.set(legacyStorageKey, '200');
-      accepted.store.clearLogs();
-      expect(recordBestScore(accepted.storage, gameId, 'normal', 201)).toBe(
-        true,
-      );
-      expect(accepted.store.sets).toEqual([newKey]);
-      expect(accepted.store.removes).toEqual([]);
-      expect(accepted.store.values.get(newKey)).toBe('201');
-      expect(accepted.store.values.get(legacyStorageKey)).toBe('200');
-      expect(readBestScore(accepted.storage, gameId, 'normal')).toBe(201);
-      expect(new Set(accepted.store.gets)).toEqual(
-        new Set([newKey, legacyStorageKey]),
-      );
-
-      accepted.store.clearLogs();
-      expect(recordBestScore(accepted.storage, gameId, 'normal', 200)).toBe(
-        false,
-      );
-      expect(recordBestScore(accepted.storage, gameId, 'normal', 190)).toBe(
-        false,
-      );
-      expect(accepted.store.sets).toEqual([]);
-      expect(accepted.store.values.get(newKey)).toBe('201');
-      expect(accepted.store.values.get(legacyStorageKey)).toBe('200');
-    }
-  });
-
-  it('keeps easy and hard independent from the legacy score when recording', () => {
-    for (const [gameId, legacyKey] of LEGACY_KEYS) {
-      const { store, storage } = newStorage();
-      const legacyStorageKey = namespacedKey(legacyKey);
-      store.values.set(legacyStorageKey, '200');
-      store.clearLogs();
-
-      expect(recordBestScore(storage, gameId, 'easy', 10)).toBe(true);
-      expect(recordBestScore(storage, gameId, 'hard', 5)).toBe(true);
-      expect(store.sets).toEqual([
-        namespacedKey(bestScoreStorageKey(gameId, 'easy')),
-        namespacedKey(bestScoreStorageKey(gameId, 'hard')),
-      ]);
-      expect(store.values.get(namespacedKey(bestScoreStorageKey(gameId, 'easy')))).toBe('10');
-      expect(store.values.get(namespacedKey(bestScoreStorageKey(gameId, 'hard')))).toBe('5');
-      expect(store.values.get(legacyStorageKey)).toBe('200');
-      expect(store.values.get(namespacedKey(bestScoreStorageKey(gameId, 'normal')))).toBeUndefined();
-      expect(readBestScores(storage, gameId)).toEqual({
-        easy: 10,
-        normal: 200,
-        hard: 5,
-      });
-    }
-  });
-
-  it('only writes the selected game and tier key and leaves every other key alone', () => {
-    const { store, storage } = newStorage();
-    const unrelated: readonly (readonly [string, string])[] = [
-      [namespacedKey('snake.highscore'), '100'],
-      [namespacedKey('2048.best'), '200'],
-      [namespacedKey('snake.difficulty'), 'hard'],
-      [namespacedKey('tetris.difficulty'), 'normal'],
-      [namespacedKey('snake.best.easy'), '50'],
-      [namespacedKey('snake.best.hard'), '60'],
-      [namespacedKey('tetris.best.normal'), '70'],
-      [namespacedKey('2048.best.easy'), '80'],
-      [namespacedKey('breakout.best.hard'), '90'],
-      [namespacedKey('report.history'), '{"version":1,"entries":[]}'],
-      ['theme', 'dark'],
-    ];
-    store.seed(unrelated);
-    const before = new Map(store.values);
-    store.clearLogs();
-
-    const targetKey = namespacedKey('snake.best.normal');
-    expect(recordBestScore(storage, 'snake', 'normal', 500)).toBe(true);
-
-    expect(store.sets).toEqual([targetKey]);
-    expect(store.removes).toEqual([]);
-    expect(store.values.get(targetKey)).toBe('500');
-    for (const [key, value] of unrelated) {
-      expect(store.values.get(key)).toBe(value);
-    }
-    expect(store.values.size).toBe(before.size + 1);
-    const touchedReadKeys = new Set(store.gets);
-    expect(touchedReadKeys).toEqual(
-      new Set([targetKey, namespacedKey('snake.highscore')]),
-    );
-  });
-
-  it('returns false for an invalid game id or difficulty without touching storage', () => {
-    const invalidValues: readonly unknown[] = [
-      '',
-      ' ',
-      'Snake',
-      'EASY',
-      'Normal',
-      'insane',
-      'medium',
-      0,
-      1,
-      NaN,
-      null,
-      undefined,
-      true,
-      {},
-      [],
-      Symbol('snake'),
-      () => 'snake',
-    ];
-
-    for (const invalidGameId of invalidValues) {
-      const { store, storage } = newStorage();
-      expect(() =>
-        recordBestScore(
-          storage,
-          invalidGameId as BestScoreGameId,
-          'easy',
-          10,
-        ),
-      ).not.toThrow();
-      expect(
-        recordBestScore(storage, invalidGameId as BestScoreGameId, 'easy', 10),
-      ).toBe(false);
-      expect(store.gets).toEqual([]);
-      expect(store.sets).toEqual([]);
-      expect(store.removes).toEqual([]);
-      expect(store.values.size).toBe(0);
-    }
-
-    for (const invalidDifficulty of invalidValues) {
-      const { store, storage } = newStorage();
-      expect(() =>
-        recordBestScore(
-          storage,
-          'snake',
-          invalidDifficulty as BestScoreDifficulty,
-          10,
-        ),
-      ).not.toThrow();
-      expect(
-        recordBestScore(
-          storage,
-          'snake',
-          invalidDifficulty as BestScoreDifficulty,
-          10,
-        ),
-      ).toBe(false);
-      expect(store.gets).toEqual([]);
-      expect(store.sets).toEqual([]);
-      expect(store.removes).toEqual([]);
-      expect(store.values.size).toBe(0);
-    }
-  });
-
-  it('returns false silently when storage throws or is unavailable', () => {
-    const throwing = new StorageService(new ThrowingStore());
-    expect(readBestScore(throwing, 'snake', 'normal')).toBe(0);
-    expect(readBestScores(throwing, '2048')).toEqual({
-      easy: 0,
-      normal: 0,
-      hard: 0,
-    });
-    expect(() =>
-      recordBestScore(throwing, 'snake', 'normal', 100),
-    ).not.toThrow();
-    expect(recordBestScore(throwing, 'snake', 'normal', 100)).toBe(false);
-
-    const unavailable = new StorageService(null);
-    expect(readBestScore(unavailable, 'snake', 'easy')).toBe(0);
-    expect(recordBestScore(unavailable, 'snake', 'easy', 100)).toBe(false);
-
-    const writeThrowingStore = new WriteThrowingStore();
-    writeThrowingStore.values.set(namespacedKey('snake.best.easy'), '5');
-    const writeThrowing = new StorageService(writeThrowingStore);
-    expect(readBestScore(writeThrowing, 'snake', 'easy')).toBe(5);
-    expect(recordBestScore(writeThrowing, 'snake', 'easy', 10)).toBe(false);
-    expect(writeThrowingStore.values.get(namespacedKey('snake.best.easy'))).toBe(
-      '5',
-    );
-    expect(writeThrowingStore.removes).toEqual([]);
-
-    const singleThrowStore = new WriteThrowingStore();
-    expect(
-      recordBestScore(
-        new StorageService(singleThrowStore),
-        'tetris',
-        'hard',
-        10,
-      ),
-    ).toBe(false);
-  });
-});
-
 describe('invalid read arguments', () => {
   const invalidGameIds: readonly unknown[] = [
     '',
@@ -778,6 +484,30 @@ describe('invalid read arguments', () => {
         expect(store.removes).toEqual([]);
       }
     }
+  });
+});
+
+describe('read-only best-score contract', () => {
+  it('does not export or define a synchronous score writer', () => {
+    const source = readFileSync(SOURCE_PATH, 'utf8');
+    expect(source).not.toMatch(/\brecordBestScore\b/);
+    expect(source).not.toMatch(/\.set\s*\(/);
+
+    const moduleExports = bestScoresModule as Record<string, unknown>;
+    expect(
+      Object.prototype.hasOwnProperty.call(moduleExports, 'recordBestScore'),
+    ).toBe(false);
+    expect(moduleExports.recordBestScore).toBeUndefined();
+  });
+
+  it('exports only key helpers and read functions at runtime', () => {
+    expect(Object.keys(bestScoresModule).sort()).toEqual([
+      'BEST_SCORE_GAME_IDS',
+      'LEGACY_BEST_SCORE_KEYS',
+      'bestScoreStorageKey',
+      'readBestScore',
+      'readBestScores',
+    ]);
   });
 });
 
