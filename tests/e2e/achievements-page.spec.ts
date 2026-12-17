@@ -242,7 +242,7 @@ test('opens the empty achievements wall without network calls, read-only and wit
     EMPTY_SUMMARY,
   );
 
-  const badges = page.locator('[data-testid^="achievement-"]');
+  const badges = page.locator('li[data-testid^="achievement-"]');
   await expect(badges).toHaveCount(BADGE_COUNT);
   for (let index = 0; index < BADGE_COUNT; index += 1) {
     const badge = badges.nth(index);
@@ -280,7 +280,7 @@ test('opens the empty achievements wall without network calls, read-only and wit
         viewportHeight,
         summary: toBox(document.querySelector('[data-testid="achievements-summary"]')),
         badges: Array.from(
-          group?.querySelectorAll('[data-testid^="achievement-"]') ?? [],
+          group?.querySelectorAll('li[data-testid^="achievement-"]') ?? [],
         ).map(toBox),
       };
     },

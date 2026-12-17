@@ -9,12 +9,15 @@
  * {@link evaluateAchievements} / {@link unlockedAchievementCount} to turn that
  * value into 18 badge results.
  *
- * The wall shows a summary (`已解锁 X / 18`), one group per tracked game with
- * its two badges, and a final「全局」group with the six aggregate badges. Every
- * badge carries the shared evaluation as data attributes (`data-state`,
- * `data-progress`, `data-target`) so an e2e test can assert the page without
- * depending on layout, and its accessible name repeats the title, condition,
- * progress and lock state.
+ * The wall shows a summary (`已解锁 X / 18`), the shared next-badge callout
+ * (`下一枚徽章`: title, condition and `还差 N 局 / 天 / 款`, or the all-unlocked
+ * message once every badge is earned), one group per tracked game with its two
+ * badges, and a final「全局」group with the six aggregate badges. The next badge
+ * comes straight from {@link nextAchievement} so the wall never reimplements
+ * its ordering or unit rules. Every badge carries the shared evaluation as
+ * data attributes (`data-state`, `data-progress`, `data-target`) so an e2e test
+ * can assert the page without depending on layout, and its accessible name
+ * repeats the title, condition, progress and lock state.
  *
  * Badge text comes from the catalogue, which is untrusted only in the sense
  * that the page must not be able to turn it into markup: every title and
@@ -24,6 +27,7 @@
  */
 
 import { escapeHtml } from '../core/dom';
+import { nextAchievement } from '../share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
   ACHIEVEMENT_GAME_IDS,
@@ -61,6 +65,12 @@ const GAME_GROUP_TITLES: Readonly<Record<AchievementGameId, string>> = {
 
 /** Group title for the six aggregate badges. */
 const GLOBAL_GROUP_TITLE = '全局';
+
+/** Kicker shared by both states of the next-badge callout. */
+const NEXT_BADGE_KICKER = '下一枚徽章';
+
+/** Message shown once every catalogue badge is unlocked. */
+const NEXT_BADGE_COMPLETE_TEXT = '18 枚徽章已全部解锁';
 
 /** Options for {@link renderAchievementsPage}. */
 export interface AchievementsPageOptions {
@@ -186,6 +196,41 @@ function badgeMarkup(view: BadgeView): string {
   </li>`;
 }
 
+/**
+ * The「下一枚徽章」callout between the summary and the first group.
+ *
+ * It asks the shared {@link nextAchievement} helper for the closest locked
+ * badge and renders its title, condition and remaining amount. The visible
+ * text carries the complete meaning without colour; `aria-label` repeats the
+ * full sentence for an accessible name. Once every badge is unlocked the
+ * helper returns `null` and the block switches to the complete message with
+ * `data-state="complete"`.
+ */
+function nextBadgeMarkup(progress: AchievementProgress): string {
+  const next = nextAchievement(progress);
+  if (next === null) {
+    return `<section class="achievements-page__next achievements-page__next--complete" data-testid="achievement-next" data-state="complete" aria-label="${escapeHtml(
+      NEXT_BADGE_COMPLETE_TEXT,
+    )}">
+      <p class="achievements-page__next-kicker">${escapeHtml(NEXT_BADGE_KICKER)}</p>
+      <p class="achievements-page__next-complete">${escapeHtml(NEXT_BADGE_COMPLETE_TEXT)}</p>
+    </section>`;
+  }
+
+  const title = next.definition.title;
+  const condition = next.definition.condition;
+  const remainingText = `还差 ${next.remaining} ${next.unit}`;
+  const label = `${NEXT_BADGE_KICKER}：${title}，${condition}，${remainingText}`;
+  return `<section class="achievements-page__next" data-testid="achievement-next" data-state="in-progress" aria-label="${escapeHtml(
+    label,
+  )}">
+    <p class="achievements-page__next-kicker">${escapeHtml(NEXT_BADGE_KICKER)}</p>
+    <p class="achievements-page__next-title">${escapeHtml(title)}</p>
+    <p class="achievements-page__next-condition">${escapeHtml(condition)}</p>
+    <p class="achievements-page__next-remaining">${escapeHtml(remainingText)}</p>
+  </section>`;
+}
+
 /** One group, labelled by its own heading. */
 function groupMarkup(group: BadgeGroup, index: number): string {
   // The index keeps heading ids unique even if a caller ever renders two walls
@@ -232,6 +277,7 @@ export function renderAchievementsPage(
       )}</p>
       <p class="achievements-page__intro">${escapeHtml(INTRO_TEXT)}</p>
     </header>
+    ${nextBadgeMarkup(options.progress)}
     <div class="achievements-page__groups">
       ${groups.map(groupMarkup).join('')}
     </div>

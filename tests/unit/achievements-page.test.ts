@@ -8,6 +8,7 @@ import {
   renderAchievementsPage,
   type RenderedAchievementsPage,
 } from '../../src/app/achievements-page';
+import { nextAchievement } from '../../src/share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
   ACHIEVEMENT_GAME_IDS,
@@ -70,11 +71,23 @@ function byTestId(root: ParentNode, testId: string): HTMLElement {
   return element;
 }
 
-/** Every badge node, in document order (the group test ids do not match). */
+/** Every badge node, in document order (the next callout is not a badge). */
 function badgesOf(page: HTMLElement): HTMLElement[] {
   return Array.from(
-    page.querySelectorAll<HTMLElement>('[data-testid^="achievement-"]'),
+    page.querySelectorAll<HTMLElement>('li[data-testid^="achievement-"]'),
   );
+}
+
+function nextBlockOf(page: HTMLElement): HTMLElement {
+  return byTestId(page, 'achievement-next');
+}
+
+function allGames(count: number): Partial<Record<AchievementGameId, number>> {
+  const plays: Partial<Record<AchievementGameId, number>> = {};
+  for (const gameId of ACHIEVEMENT_GAME_IDS) {
+    plays[gameId] = count;
+  }
+  return plays;
 }
 
 function badgeFor(page: HTMLElement, definitionId: string): HTMLElement {
@@ -183,6 +196,114 @@ describe('achievements page summary', () => {
     expect(byTestId(page.element, 'achievements-summary').textContent).toBe(
       '已解锁 1 / 18',
     );
+  });
+});
+
+describe('achievements page next badge', () => {
+  it('renders the next badge under the summary and before the groups', () => {
+    const page = render(progressWith());
+    const next = nextBlockOf(page.element);
+    const summary = byTestId(page.element, 'achievements-summary');
+    const groups = page.element.querySelector('.achievements-page__groups');
+
+    expect(next.tagName).toBe('SECTION');
+    expect(groups).not.toBeNull();
+    expect(
+      summary.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      next.compareDocumentPosition(groups as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(next.getAttribute('data-state')).toBe('in-progress');
+  });
+
+  it('shows 贪食蛇·首局 and 还差 1 局 for empty progress', () => {
+    const progress = progressWith();
+    const page = render(progress);
+    const next = nextBlockOf(page.element);
+    const shared = nextAchievement(progress);
+    const label = next.getAttribute('aria-label') ?? '';
+
+    expect(shared?.definition.id).toBe('snake.first');
+    expect(next.textContent).toContain('下一枚徽章');
+    expect(next.textContent).toContain('贪食蛇·首局');
+    expect(next.textContent).toContain('在「贪食蛇」完成 1 局');
+    expect(next.textContent).toContain('还差 1 局');
+    expect(next.querySelector('.achievements-page__next-title')?.textContent).toBe(
+      '贪食蛇·首局',
+    );
+    expect(
+      next.querySelector('.achievements-page__next-condition')?.textContent,
+    ).toBe('在「贪食蛇」完成 1 局');
+    expect(
+      next.querySelector('.achievements-page__next-remaining')?.textContent,
+    ).toBe('还差 1 局');
+    expect(label).toContain('贪食蛇·首局');
+    expect(label).toContain('在「贪食蛇」完成 1 局');
+    expect(label).toContain('还差 1 局');
+  });
+
+  it('breaks a remaining-progress tie by catalogue order', () => {
+    const progress = progressWith(allGames(7));
+    const shared = nextAchievement(progress);
+    const page = render(progress);
+    const next = nextBlockOf(page.element);
+
+    expect(shared?.definition.id).toBe('snake.ten');
+    expect(shared?.remaining).toBe(3);
+    expect(shared?.unit).toBe('局');
+    expect(next.querySelector('.achievements-page__next-title')?.textContent).toBe(
+      '贪食蛇·十局',
+    );
+    expect(next.textContent).toContain('在「贪食蛇」完成 10 局');
+    expect(next.textContent).toContain('还差 3 局');
+  });
+
+  it('uses the shared unit for daily badges', () => {
+    const progress = progressWith(allGames(1), 2);
+    const shared = nextAchievement(progress);
+    const page = render(progress);
+    const next = nextBlockOf(page.element);
+
+    expect(shared?.definition.id).toBe('daily-3');
+    expect(shared?.remaining).toBe(1);
+    expect(shared?.unit).toBe('天');
+    expect(next.querySelector('.achievements-page__next-title')?.textContent).toBe(
+      '三日打卡',
+    );
+    expect(next.textContent).toContain('每日一局累计打卡 3 天');
+    expect(next.textContent).toContain('还差 1 天');
+  });
+
+  it('shows the complete state when all 18 badges are unlocked', () => {
+    const page = render(fullyUnlockedProgress());
+    const next = nextBlockOf(page.element);
+    const label = next.getAttribute('aria-label') ?? '';
+
+    expect(nextAchievement(fullyUnlockedProgress())).toBeNull();
+    expect(next.getAttribute('data-state')).toBe('complete');
+    expect(next.textContent).toContain('18 枚徽章已全部解锁');
+    expect(label).toContain('18 枚徽章已全部解锁');
+    expect(next.querySelector('.achievements-page__next-title')).toBeNull();
+    expect(
+      next.querySelector('.achievements-page__next-condition'),
+    ).toBeNull();
+    expect(next.textContent).not.toContain('还差');
+    expect(badgesOf(page.element)).toHaveLength(ACHIEVEMENT_TOTAL);
+  });
+
+  it('does not write to storage while rendering either state', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    const clear = vi.spyOn(Storage.prototype, 'clear');
+
+    render(progressWith());
+    render(fullyUnlockedProgress());
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
   });
 });
 
@@ -409,6 +530,7 @@ describe('achievements page escaping', () => {
         document,
       });
       const badge = byTestId(page.element, 'achievement-snake.first');
+      const next = nextBlockOf(page.element);
 
       expect(page.element.querySelector('img')).toBeNull();
       expect(page.element.querySelector('script')).toBeNull();
@@ -421,6 +543,15 @@ describe('achievements page escaping', () => {
       ).toBe(condition);
       expect(badge.textContent).toContain(condition);
       expect(badge.getAttribute('aria-label')).toContain(title);
+      expect(
+        next.querySelector('.achievements-page__next-title')?.textContent,
+      ).toBe(title);
+      expect(
+        next.querySelector('.achievements-page__next-condition')?.textContent,
+      ).toBe(condition);
+      expect(next.textContent).toContain('还差 1 局');
+      expect(next.getAttribute('aria-label')).toContain(title);
+      expect(next.getAttribute('aria-label')).toContain(condition);
     } finally {
       vi.doUnmock('../../src/share/achievements');
       vi.resetModules();
@@ -433,6 +564,9 @@ describe('achievements page escaping', () => {
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(definition\.condition\)/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(group\.title\)/);
     expect(PAGE_SOURCE).toMatch(/escapeHtml\(progressText\)/);
+    expect(PAGE_SOURCE).toMatch(/escapeHtml\(title\)/);
+    expect(PAGE_SOURCE).toMatch(/escapeHtml\(condition\)/);
+    expect(PAGE_SOURCE).toMatch(/escapeHtml\(remainingText\)/);
   });
 });
 
@@ -442,9 +576,14 @@ describe('achievements page purity and styles', () => {
     expect(PAGE_SOURCE).not.toMatch(/localStorage|sessionStorage/);
     expect(PAGE_SOURCE).not.toMatch(/Date\.now|new Date\(/);
     expect(PAGE_SOURCE).not.toMatch(/\bfetch\s*\(/);
+    expect(PAGE_SOURCE).not.toMatch(/XMLHttpRequest|WebSocket/);
     expect(PAGE_SOURCE).not.toMatch(/__playground\s*=/);
     expect(PAGE_SOURCE).toMatch(/evaluateAchievements\(/);
     expect(PAGE_SOURCE).toMatch(/unlockedAchievementCount\(/);
+    // The next badge and its unit come from the shared contract, never a local
+    // ordering or unit table.
+    expect(PAGE_SOURCE).toMatch(/nextAchievement\(/);
+    expect(PAGE_SOURCE).not.toMatch(/achievementUnit/);
   });
 
   it('keeps the 44px touch target and the reduced-motion opt-out in CSS', () => {
@@ -456,5 +595,11 @@ describe('achievements page purity and styles', () => {
     );
     expect(PAGE_CSS).toMatch(/overflow-wrap:\s*anywhere/);
     expect(PAGE_CSS).toMatch(/min-width:\s*0/);
+    expect(PAGE_CSS).toMatch(
+      /\.achievements-page__next\s*{[^}]*min-width:\s*0/s,
+    );
+    expect(PAGE_CSS).toMatch(
+      /\.achievements-page__next\s*{[^}]*overflow-wrap:\s*anywhere/s,
+    );
   });
 });

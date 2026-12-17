@@ -332,7 +332,7 @@ async function readStoredAchievement(
 function readWallSnapshot(page: Page): Promise<WallBadgeSnapshot[]> {
   return page.evaluate(() =>
     Array.from(
-      document.querySelectorAll<HTMLElement>('[data-testid^="achievement-"]'),
+      document.querySelectorAll<HTMLElement>('li[data-testid^="achievement-"]'),
     ).map((badge) => {
       const testId = badge.getAttribute('data-testid') ?? '';
       return {
