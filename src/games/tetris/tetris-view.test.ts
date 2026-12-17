@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import {
   BEST_SCORE_LOCK_NAME,
   getBestScoreLockCapability,
@@ -39,6 +40,9 @@ import { mountTetris } from './tetris-view';
  * the view makes, so a test can fire a gravity tick (`onStep`) exactly like
  * the real scene would and still assert the runtime wiring.
  */
+/** Toggle that makes the progress read fail without breaking writes. */
+const achievementState = vi.hoisted(() => ({ failReads: false }));
+
 const sceneState = vi.hoisted(() => ({
   callbacks: null as null | {
     onAction: (action: string) => void;
@@ -153,6 +157,22 @@ vi.mock('../../share/report-card-renderer', () => ({
 vi.mock('../report-summary', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../report-summary')>();
   return { ...actual, toReportSummary: vi.fn(actual.toReportSummary) };
+});
+
+/** The real contract runs unless a test asks for a failing progress read. */
+vi.mock('../../share/achievements', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../share/achievements')>();
+  return {
+    ...actual,
+    readAchievementProgress: (
+      ...args: Parameters<typeof actual.readAchievementProgress>
+    ) => {
+      if (achievementState.failReads) {
+        throw new Error('achievement progress unavailable');
+      }
+      return actual.readAchievementProgress(...args);
+    },
+  };
 });
 
 const WIDTH = 10;
@@ -350,6 +370,89 @@ function rawDaily(view: MountedView): string | null {
   return view.store.getItem(DAILY_KEY);
 }
 
+const ACHIEVEMENT_KEY = `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
+type AchievementGame = 'snake' | 'tetris' | '2048' | 'breakout' | 'minesweeper' | 'zhen-sha';
+interface StoredAchievementProgress {
+  readonly version: number;
+  readonly plays: Record<AchievementGame, number>;
+  readonly dailyDays: number;
+}
+
+/** Seed the shared progress store before a round settles. */
+function seedAchievementProgress(
+  store: MemoryStore,
+  plays: Partial<Record<AchievementGame, number>> = {},
+  dailyDays = 0,
+): void {
+  store.setItem(
+    ACHIEVEMENT_KEY,
+    JSON.stringify({
+      version: 1,
+      plays: {
+        snake: 0,
+        tetris: 0,
+        '2048': 0,
+        breakout: 0,
+        minesweeper: 0,
+        'zhen-sha': 0,
+        ...plays,
+      },
+      dailyDays,
+    }),
+  );
+}
+
+function achievementProgress(view: MountedView): StoredAchievementProgress {
+  const raw = view.store.getItem(ACHIEVEMENT_KEY);
+  expect(raw).not.toBeNull();
+  return JSON.parse(raw ?? '{}') as StoredAchievementProgress;
+}
+
+function achievementFeedback(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-testid="achievement-feedback"]');
+}
+
+function feedbackBlocks(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('[data-testid="achievement-feedback"]')];
+}
+
+function unlockedBadges(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>('[data-testid^="achievement-unlocked-"]'),
+  ];
+}
+
+/** A store that records the achievement progress state at each access. */
+class RecordingStore extends MemoryStore {
+  readonly achievementEvents: Array<{
+    readonly type: 'read' | 'write';
+    readonly tetris: number;
+  }> = [];
+
+  override getItem(key: string): string | null {
+    const value = super.getItem(key);
+    if (key === ACHIEVEMENT_KEY) {
+      const parsed = JSON.parse(value ?? '{}') as Partial<StoredAchievementProgress>;
+      this.achievementEvents.push({
+        type: 'read',
+        tetris: parsed.plays?.tetris ?? 0,
+      });
+    }
+    return value;
+  }
+
+  override setItem(key: string, value: string): void {
+    super.setItem(key, value);
+    if (key === ACHIEVEMENT_KEY) {
+      const parsed = JSON.parse(value) as StoredAchievementProgress;
+      this.achievementEvents.push({
+        type: 'write',
+        tetris: parsed.plays?.tetris ?? 0,
+      });
+    }
+  }
+}
+
 function saveButtons(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[data-testid="report-save-button"]')];
 }
@@ -432,6 +535,7 @@ const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
 );
 
 beforeEach(() => {
+  achievementState.failReads = false;
   resetBestScoreLockStatus();
   clearLocks();
   // Fake only the clock, so `formatReportTimeLabel(new Date())` is controllable
@@ -454,6 +558,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  achievementState.failReads = false;
   clearLocks();
   mounted?.handle.destroy();
   mounted?.root.remove();
@@ -1078,6 +1183,240 @@ describe('tetris daily check-in', () => {
     const secondEngine = sceneState.engine as TetrisEngine;
     expect(secondEngine.state.active).toEqual(firstActive);
     expect(secondEngine.state.next).toBe(firstNext);
+  });
+});
+
+describe('tetris settlement achievement feedback', () => {
+  const FRIEND_CARD: ReportCard = {
+    gameId: 'tetris',
+    gameTitle: '俄罗斯方块',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [0, 1],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#c084fc',
+  };
+
+  it('adds the badges unlocked by this settlement and the next badge row', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { tetris: 9 });
+    const view = await mountView(fullBoardHash(), store);
+
+    const feedback = achievementFeedback(view.root);
+    expect(feedback).not.toBeNull();
+    expect(feedback?.parentElement).toBe(
+      view.root.querySelector('[data-testid="overlay-actions"]'),
+    );
+    const unlocked = unlockedBadges(view.root);
+    expect(unlocked.map((item) => item.dataset.testid)).toEqual([
+      'achievement-unlocked-tetris.ten',
+      'achievement-unlocked-plays-10',
+    ]);
+    expect(unlocked[0]?.textContent).toContain('俄罗斯方块·十局');
+    expect(unlocked[1]?.textContent).toContain('十局成就');
+    expect(textOf(view.root, 'achievement-next')).toBe(
+      '下一枚：贪食蛇·首局，还差 1 局',
+    );
+    // The existing save and challenge actions remain beside the feedback.
+    expect(saveButtons(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(achievementProgress(view).plays.tetris).toBe(10);
+  });
+
+  it('keeps the next badge row when this round unlocks nothing', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { tetris: 1 });
+    const view = await mountView(fullBoardHash(), store);
+
+    expect(achievementFeedback(view.root)).not.toBeNull();
+    expect(unlockedBadges(view.root)).toHaveLength(0);
+    expect(
+      achievementFeedback(view.root)?.querySelector(
+        '.achievement-settlement__unlocked',
+      ),
+    ).toBeNull();
+    expect(textOf(view.root, 'achievement-next')).toBe(
+      '下一枚：贪食蛇·首局，还差 1 局',
+    );
+    expect(achievementProgress(view).plays.tetris).toBe(2);
+  });
+
+  it('reads the before snapshot before settlement writes and the after snapshot afterwards', async () => {
+    const store = new RecordingStore();
+    seedAchievementProgress(store, { tetris: 9 });
+    store.achievementEvents.length = 0;
+    const view = await mountView(fullBoardHash(), store);
+
+    expect(
+      unlockedBadges(view.root).map((item) => item.dataset.testid),
+    ).toEqual([
+      'achievement-unlocked-tetris.ten',
+      'achievement-unlocked-plays-10',
+    ]);
+    const firstRead = store.achievementEvents.findIndex(
+      (event) => event.type === 'read',
+    );
+    const firstWrite = store.achievementEvents.findIndex(
+      (event) => event.type === 'write',
+    );
+    const lastRead = store.achievementEvents.findLastIndex(
+      (event) => event.type === 'read',
+    );
+    expect(firstRead).toBeGreaterThanOrEqual(0);
+    expect(firstWrite).toBeGreaterThan(firstRead);
+    expect(lastRead).toBeGreaterThan(firstWrite);
+    expect(store.achievementEvents[firstRead]?.tetris).toBe(9);
+    expect(store.achievementEvents[firstWrite]?.tetris).toBe(10);
+    expect(store.achievementEvents[lastRead]?.tetris).toBe(10);
+  });
+
+  it('keeps one feedback node and does not advance progress on repeated syncs', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { tetris: 9 });
+    const view = await mountView(fullBoardHash(), store);
+    const feedback = achievementFeedback(view.root);
+    const badge = unlockedBadges(view.root)[0];
+    const nextText = textOf(view.root, 'achievement-next');
+    expect(feedback).not.toBeNull();
+
+    vi.setSystemTime(new Date('2026-12-04T02:29:00.000Z'));
+    sceneState.callbacks?.onStep('idle');
+    sceneState.callbacks?.onStep('idle');
+
+    expect(feedbackBlocks(view.root)).toHaveLength(1);
+    expect(achievementFeedback(view.root)).toBe(feedback);
+    expect(unlockedBadges(view.root)).toHaveLength(2);
+    expect(unlockedBadges(view.root)[0]).toBe(badge);
+    expect(textOf(view.root, 'achievement-next')).toBe(nextText);
+    expect(achievementProgress(view).plays.tetris).toBe(10);
+    expect(history(view)).toHaveLength(1);
+  });
+
+  it('shows feedback for a challenge-link settlement', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { tetris: 1 });
+    const view = await mountView(fullBoardHash(), store, {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: FRIEND_CARD },
+    });
+
+    expect(achievementFeedback(view.root)).not.toBeNull();
+    expect(unlockedBadges(view.root)).toHaveLength(0);
+    expect(textOf(view.root, 'achievement-next')).toContain('下一枚：');
+    expect(achievementProgress(view).plays.tetris).toBe(2);
+    expect(challengeActions(view.root)).toHaveLength(1);
+  });
+
+  it('shows the daily unlock after both play and daily writes', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { tetris: 1 }, 2);
+    const view = await mountView(fullBoardHash(), store, dailyStart());
+
+    expect(
+      unlockedBadges(view.root).map((item) => item.dataset.testid),
+    ).toEqual(['achievement-unlocked-daily-3']);
+    expect(textOf(view.root, 'achievement-next')).toBe(
+      '下一枚：贪食蛇·首局，还差 1 局',
+    );
+    const progress = achievementProgress(view);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(3);
+  });
+
+  it('clears feedback on restart and creates a fresh node on the next settlement', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { tetris: 9 });
+    const view = await mountView(READY_HASH, store);
+    playUntilGameOver(view);
+    const first = achievementFeedback(view.root);
+    expect(first).not.toBeNull();
+    expect(
+      unlockedBadges(view.root).map((item) => item.dataset.testid),
+    ).toEqual([
+      'achievement-unlocked-tetris.ten',
+      'achievement-unlocked-plays-10',
+    ]);
+
+    view.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    expect(
+      view.root
+        .querySelector('[data-testid="tetris-game"]')
+        ?.getAttribute('data-status'),
+    ).toBe('running');
+    expect(first?.isConnected).toBe(false);
+    expect(feedbackBlocks(view.root)).toHaveLength(0);
+
+    playUntilGameOver(view);
+    const second = achievementFeedback(view.root);
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    expect(feedbackBlocks(view.root)).toHaveLength(1);
+    expect(unlockedBadges(view.root)).toHaveLength(0);
+    expect(textOf(view.root, 'achievement-next')).toContain('下一枚：');
+    expect(achievementProgress(view).plays.tetris).toBe(11);
+  });
+
+  it('removes feedback on destroy', async () => {
+    const view = await mountView(fullBoardHash());
+    const feedback = achievementFeedback(view.root);
+    expect(feedback).not.toBeNull();
+
+    view.handle.destroy();
+
+    expect(feedback?.isConnected).toBe(false);
+    expect(feedbackBlocks(view.root)).toHaveLength(0);
+  });
+
+  it('hides feedback silently when progress reads fail without blocking writes', async () => {
+    const store = new MemoryStore();
+    store.setItem('playground:v1:tetris.best.normal', '100');
+    achievementState.failReads = true;
+    const view = await mountView(READY_HASH, store, dailyStart());
+
+    const engine = sceneState.engine as TetrisEngine;
+    const base = engine.state;
+    Object.defineProperty(engine, 'state', {
+      configurable: true,
+      get: () => ({
+        ...base,
+        status: 'gameover' as const,
+        score: 500,
+        lines: 4,
+        level: 2,
+      }),
+    });
+    sceneState.callbacks?.onStep('idle');
+    await flushBestScoreWrites();
+
+    expect(feedbackBlocks(view.root)).toHaveLength(0);
+    expect(saveButtons(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    expect(history(view)).toHaveLength(1);
+    expect(dailyRecords(view)).toHaveLength(1);
+    expect(store.getItem('playground:v1:tetris.best.normal')).toBe('500');
+    const progress = achievementProgress(view);
+    expect(progress.plays.tetris).toBe(1);
+    expect(progress.dailyDays).toBe(1);
+  });
+
+  it('keeps feedback in flow on a full-width row at 320px', () => {
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-actions\s*\{[^}]*display:\s*grid[^}]*gap:\s*10px/s,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-actions \.achievement-settlement\s*\{[^}]*grid-column:\s*1 \/ -1[^}]*min-width:\s*0[^}]*max-width:\s*100%/s,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-card \.tetris-overlay-actions \.button\s*\{[^}]*width:\s*100%/s,
+    );
+    expect(TETRIS_CSS).not.toMatch(
+      /\.achievement-settlement\s*\{[^}]*position:\s*(?:absolute|fixed)/s,
+    );
   });
 });
 
