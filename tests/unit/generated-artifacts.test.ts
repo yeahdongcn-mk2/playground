@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   BASELINE_RELATIVE_PATH,
@@ -9,6 +10,7 @@ import {
 import {
   ARTIFACT_COMMIT_MODES,
   ARTIFACT_KINDS,
+  ARTIFACT_SCOPE_COVERAGES,
   GENERATED_ARTIFACTS,
   GeneratedArtifactsError,
   artifactsAffectedByScope,
@@ -52,6 +54,7 @@ const UNIT_COUNT_PATHS = [
 interface ExpectedArtifact {
   commit: 'never' | 'with-change';
   kind: string;
+  scopeCoverage: 'self' | 'self-or-downstream';
   paths: string[];
 }
 
@@ -64,11 +67,13 @@ const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
   'unit-test-counts': {
     commit: 'never',
     kind: 'doc-counts',
+    scopeCoverage: 'self-or-downstream',
     paths: UNIT_COUNT_PATHS,
   },
   'e2e-test-counts': {
     commit: 'with-change',
     kind: 'e2e-counts',
+    scopeCoverage: 'self',
     paths: [
       'README.md',
       'docs/framework.md',
@@ -80,16 +85,19 @@ const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
   'budget-docs': {
     commit: 'with-change',
     kind: 'budget-docs',
+    scopeCoverage: 'self-or-downstream',
     paths: ['README.md', 'docs/framework.md'],
   },
   'score-baseline-bytes': {
     commit: 'with-change',
     kind: 'baseline-bytes',
+    scopeCoverage: 'self-or-downstream',
     paths: [BASELINE_RELATIVE_PATH],
   },
   'zhen-sha-production-size': {
     commit: 'with-change',
     kind: 'size-snapshot',
+    scopeCoverage: 'self-or-downstream',
     paths: [SNAPSHOT_PATH],
   },
 };
@@ -140,6 +148,9 @@ describe('generated artifact registry', () => {
       expect(expected, `${artifact.id} 未在测试期望中登记`).toBeDefined();
       expect(artifact.kind, `${artifact.id}.kind`).toBe(expected?.kind);
       expect(artifact.commit, `${artifact.id}.commit`).toBe(expected?.commit);
+      expect(artifact.scopeCoverage, `${artifact.id}.scopeCoverage`).toBe(
+        expected?.scopeCoverage,
+      );
       expect(
         [...artifact.paths].sort(),
         `${artifact.id}.paths`,
@@ -168,6 +179,7 @@ describe('generated artifact registry', () => {
 
   it('keeps the runtime mode and kind lists aligned with the declared unions', () => {
     expect([...ARTIFACT_COMMIT_MODES]).toEqual(['never', 'with-change']);
+    expect([...ARTIFACT_SCOPE_COVERAGES]).toEqual(['self', 'self-or-downstream']);
     expect([...ARTIFACT_KINDS]).toEqual([
       'doc-counts',
       'e2e-counts',
@@ -185,6 +197,10 @@ describe('generated artifact registry', () => {
       expect(ARTIFACT_COMMIT_MODES, `${artifact.id}.commit 非法`).toContain(
         artifact.commit,
       );
+      expect(
+        ARTIFACT_SCOPE_COVERAGES,
+        `${artifact.id}.scopeCoverage 非法`,
+      ).toContain(artifact.scopeCoverage);
       expect(artifact.note.trim().length, `${artifact.id}.note 不能为空`).toBeGreaterThan(0);
 
       expect(artifact.paths.length, `${artifact.id} 缺少 paths`).toBeGreaterThan(0);
@@ -294,6 +310,7 @@ describe('generated artifact registry', () => {
   it('freezes the registry, every record and every nested list', () => {
     expect(Object.isFrozen(GENERATED_ARTIFACTS)).toBe(true);
     expect(Object.isFrozen(ARTIFACT_COMMIT_MODES)).toBe(true);
+    expect(Object.isFrozen(ARTIFACT_SCOPE_COVERAGES)).toBe(true);
     expect(Object.isFrozen(ARTIFACT_KINDS)).toBe(true);
 
     for (const artifact of GENERATED_ARTIFACTS) {
@@ -314,6 +331,65 @@ describe('generated artifact registry', () => {
     expect(() => {
       (artifactById('unit-test-counts').paths as unknown as string[]).push('unexpected');
     }).toThrow(TypeError);
+    expect(() => {
+      (
+        artifactById('e2e-test-counts') as unknown as { scopeCoverage: string }
+      ).scopeCoverage = 'self-or-downstream';
+    }).toThrow(TypeError);
+  });
+
+  it('marks e2e-test-counts as self-only and the other with-change artifacts as self-or-downstream', () => {
+    expect(artifactById('e2e-test-counts').scopeCoverage).toBe('self');
+    expect(
+      GENERATED_ARTIFACTS.filter((artifact) => artifact.commit === 'with-change')
+        .filter((artifact) => artifact.scopeCoverage === 'self')
+        .map((artifact) => artifact.id),
+    ).toEqual(['e2e-test-counts']);
+    for (const artifact of GENERATED_ARTIFACTS) {
+      if (artifact.id === 'e2e-test-counts') continue;
+      expect(artifact.scopeCoverage, `${artifact.id}.scopeCoverage`).toBe(
+        'self-or-downstream',
+      );
+    }
+  });
+
+  async function loadMutatedRegistry(mutate: (source: string) => string): Promise<unknown> {
+    const source = readFileSync(
+      join(ROOT, 'scripts', 'lib', 'generated-artifacts.mjs'),
+      'utf8',
+    );
+    const mutated = mutate(source);
+    expect(mutated).not.toBe(source);
+    const dir = mkdtempSync(join(tmpdir(), 'generated-artifacts-'));
+    try {
+      const file = join(dir, 'generated-artifacts.mjs');
+      writeFileSync(file, mutated, 'utf8');
+      return await import(pathToFileURL(file).href);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('throws GeneratedArtifactsError when the registry loads an illegal scopeCoverage', async () => {
+    await expect(
+      loadMutatedRegistry((source) =>
+        source.replace(/scopeCoverage:\s*'[^']*'/, "scopeCoverage: 'downstream'"),
+      ),
+    ).rejects.toMatchObject({
+      name: 'GeneratedArtifactsError',
+      message: expect.stringContaining('scopeCoverage'),
+    });
+  });
+
+  it('throws GeneratedArtifactsError when a registry record omits scopeCoverage', async () => {
+    await expect(
+      loadMutatedRegistry((source) =>
+        source.replace(/\n\s*scopeCoverage: 'self-or-downstream',/, ''),
+      ),
+    ).rejects.toMatchObject({
+      name: 'GeneratedArtifactsError',
+      message: expect.stringContaining('scopeCoverage'),
+    });
   });
 
   it('returns fresh path arrays so callers cannot mutate the registry', () => {

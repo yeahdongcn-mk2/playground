@@ -23,6 +23,13 @@
  *   the unit-test count and the exact gzip bytes). Registry paths are
  *   normalized at load, so they are canonical files with no `./` or trailing
  *   slash.
+ * - `scopeCoverage`: how a task hit discharges the artifact in its plan scope.
+ *   `'self'` requires every artifact path to sit in the scope of the task that
+ *   triggered the artifact; `'self-or-downstream'` accepts either that task or
+ *   a finishing task in its transitive `depends_on` closure. `e2e-test-counts`
+ *   is `'self'` because the count files belong to the same change as the e2e
+ *   spec that changes them; the `commit: 'never'` record's value is declarative
+ *   only because that fragment is never committed by a pull request.
  * - `triggers`: conservative repository-relative scope prefixes or file paths
  *   whose change can invalidate the artifact. A directory prefix also matches
  *   test-only edits under it (for example `src/app/foo.test.ts` matches
@@ -42,6 +49,9 @@
 
 /** Commit modes an artifact can declare. */
 export const ARTIFACT_COMMIT_MODES = Object.freeze(['never', 'with-change']);
+
+/** Scope coverage modes a with-change artifact can declare. */
+export const ARTIFACT_SCOPE_COVERAGES = Object.freeze(['self', 'self-or-downstream']);
 
 /** Logical kinds of generated artifacts. */
 export const ARTIFACT_KINDS = Object.freeze([
@@ -80,6 +90,7 @@ function describeValue(value) {
  * @property {string} id
  * @property {string} kind
  * @property {'never' | 'with-change'} commit
+ * @property {'self' | 'self-or-downstream'} scopeCoverage
  * @property {string[]} paths
  * @property {string[]} triggers
  * @property {string[]} updateCommands
@@ -166,6 +177,11 @@ function normalizePath(value, label) {
  * @returns {GeneratedArtifact}
  */
 function freezeArtifact(artifact) {
+  if (!ARTIFACT_SCOPE_COVERAGES.includes(artifact.scopeCoverage)) {
+    throw new GeneratedArtifactsError(
+      `${artifact.id}.scopeCoverage 非法（合法：${ARTIFACT_SCOPE_COVERAGES.join(', ')}；实际：${describeValue(artifact.scopeCoverage)}）`,
+    );
+  }
   artifact.paths = artifact.paths.map((path, index) => {
     const normalized = normalizePath(path, `${artifact.id}.paths[${index}]`);
     if (normalized.directory) {
@@ -204,6 +220,7 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       id: 'unit-test-counts',
       kind: 'doc-counts',
       commit: 'never',
+      scopeCoverage: 'self-or-downstream',
       paths: [
         'README.md',
         'docs/framework.md',
@@ -219,6 +236,7 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       id: 'e2e-test-counts',
       kind: 'e2e-counts',
       commit: 'with-change',
+      scopeCoverage: 'self',
       paths: [
         'README.md',
         'docs/framework.md',
@@ -235,6 +253,7 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       id: 'budget-docs',
       kind: 'budget-docs',
       commit: 'with-change',
+      scopeCoverage: 'self-or-downstream',
       paths: ['README.md', 'docs/framework.md'],
       triggers: ['src/', 'index.html', 'vite.config.ts', 'public/', 'package-lock.json'],
       updateCommands: ['npm run build', 'npm run check:budget'],
@@ -245,6 +264,7 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       id: 'score-baseline-bytes',
       kind: 'baseline-bytes',
       commit: 'with-change',
+      scopeCoverage: 'self-or-downstream',
       paths: ['docs/score-baseline.json'],
       triggers: ['src/', 'index.html', 'vite.config.ts', 'public/', 'package-lock.json'],
       updateCommands: ['npm run build', 'npm run score -- --update'],
@@ -255,6 +275,7 @@ export const GENERATED_ARTIFACTS = Object.freeze(
       id: 'zhen-sha-production-size',
       kind: 'size-snapshot',
       commit: 'with-change',
+      scopeCoverage: 'self-or-downstream',
       paths: ['docs/zhen-sha-production-size.json'],
       triggers: ['src/games/zhen-sha/'],
       updateCommands: ['npm run sync:zhen-sha-size'],
