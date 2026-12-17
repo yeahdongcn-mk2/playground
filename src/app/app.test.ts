@@ -717,7 +717,7 @@ describe('App achievements route', () => {
         root.querySelector('#view [data-testid="achievements-page"]'),
       ).not.toBeNull();
       expect(
-        root.querySelectorAll('#view [data-testid^="achievement-"]'),
+        root.querySelectorAll('#view li[data-testid^="achievement-"]'),
       ).toHaveLength(18);
       expect(
         root.querySelector('#view [data-testid="achievements-summary"]')?.textContent,
