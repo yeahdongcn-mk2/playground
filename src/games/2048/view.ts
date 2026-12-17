@@ -6,7 +6,8 @@ import type {
   ChallengeDifficulty,
   ChallengeStartConfig,
 } from '../../share/challenge-link';
-import { readBestScore, recordBestScore } from '../../share/best-scores';
+import { readBestScore } from '../../share/best-scores';
+import { recordBestScore } from '../../share/best-score-lock';
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
@@ -446,6 +447,14 @@ export async function mount2048(
 
   let started = false;
   let best = readBestScore(services.storage, '2048', currentDifficulty);
+  /** Set when this mount is destroyed so late lock callbacks do nothing. */
+  let destroyed = false;
+  /**
+   * Identity of the current run/round. Restarting, starting and switching
+   * tiers advance it so a best-score write from an earlier round can never
+   * overwrite the new round's HUD or new-record flag when it completes.
+   */
+  let runToken = 0;
   /** Record shown when the current run starts, for the settlement copy. */
   let runStartBest = best;
   /**
@@ -463,6 +472,17 @@ export async function mount2048(
    * equal value after a failed write is another tab's tie.
    */
   let runRecordedBest = 0;
+  interface PendingBestWrite {
+    readonly score: number;
+    readonly difficulty: ChallengeDifficulty;
+    readonly token: number;
+  }
+  /**
+   * Asynchronous best-score writes that have been started but not settled yet.
+   * An equal stored value is this run's own write while its entry is pending,
+   * not another tab's tie.
+   */
+  const pendingBestWrites: PendingBestWrite[] = [];
   let lastStatus = engine.currentStatus;
   let scene: Game2048Scene | null = null;
   let reportSaveAction: ReportSaveAction | null = null;
@@ -482,6 +502,92 @@ export async function mount2048(
     }
   }
 
+  /**
+   * Start the serialised best-score write for one new in-memory maximum.
+   *
+   * The write runs through the shared Web Locks path, so it can settle after
+   * the sync that requested it. Its completion is reconciled against the
+   * captured tier and round; a stale round, tier switch, later score or
+   * destroyed view can never overwrite the current HUD or new-record flag.
+   */
+  function persistBestScore(
+    score: number,
+    difficulty: ChallengeDifficulty,
+    token: number,
+  ): void {
+    const pending: PendingBestWrite = { score, difficulty, token };
+    pendingBestWrites.push(pending);
+    const settle = (recorded: boolean): void => {
+      const index = pendingBestWrites.indexOf(pending);
+      if (index >= 0) {
+        pendingBestWrites.splice(index, 1);
+      }
+      applyBestScoreWrite(score, difficulty, token, recorded);
+    };
+    void recordBestScore(services.storage, '2048', difficulty, score).then(
+      settle,
+      () => settle(false),
+    );
+  }
+
+  /**
+   * Reconcile one completed asynchronous write with the current round.
+   *
+   * Only a write from the same tier can affect the on-screen record. A write
+   * from an earlier round in the same tier may still raise the HUD to the
+   * stored record, but it is never attributed to the new round's own write.
+   */
+  function applyBestScoreWrite(
+    score: number,
+    difficulty: ChallengeDifficulty,
+    token: number,
+    recorded: boolean,
+  ): void {
+    if (destroyed || difficulty !== currentDifficulty) {
+      return;
+    }
+    const storedBest = readBestScore(services.storage, '2048', difficulty);
+    const stateScore = engine.state.score;
+    if (token !== runToken) {
+      if (storedBest > best) {
+        best = storedBest;
+      }
+      if (storedBest > stateScore) {
+        runRaisedBest = false;
+      }
+      sync();
+      return;
+    }
+    if (recorded) {
+      runRecordedBest = Math.max(runRecordedBest, score);
+    }
+    if (stateScore !== score) {
+      // A higher score arrived while this write was queued. The stored record
+      // still wins when another tab raised it above the current score, while
+      // the in-flight write for the new maximum owns the new-record flag.
+      if (storedBest > best) {
+        best = storedBest;
+      }
+      if (storedBest > stateScore) {
+        runRaisedBest = false;
+      }
+      sync();
+      return;
+    }
+    if (storedBest > score) {
+      best = storedBest;
+      runRaisedBest = false;
+    } else if (recorded || storedBest < score) {
+      best = score;
+      runRaisedBest = true;
+    } else {
+      // Another tab holds exactly this score, so this run only tied it.
+      best = storedBest;
+      runRaisedBest = false;
+    }
+    sync();
+  }
+
   function sync(): void {
     const state = engine.state;
     const maxTile = maxTileOf(state);
@@ -499,50 +605,30 @@ export async function mount2048(
     const standingBest = Math.max(best, storedBest);
     if (state.score > standingBest) {
       // The HUD, settlement copy and new-record check always follow the
-      // in-memory best, even when storage is unavailable (private mode, quota).
-      // Persistence is attempted once per new in-memory maximum, not on every
-      // sync; the stored value stays authoritative across restarts. The sync
-      // pre-read above, together with recordBestScore's own pre-write read,
-      // keeps a score that only ties an externally raised record unwritten and
-      // out of the new-record copy.
-      const recorded = recordBestScore(
-        services.storage,
-        '2048',
-        currentDifficulty,
-        state.score,
-      );
-      // Another tab may still raise the record between the pre-read and
-      // recordBestScore's own write/verification, so re-read and let the
-      // highest stored value win. A rejected write still counts when storage
-      // itself is unavailable: the HUD and new-record copy follow the
-      // in-memory best even then.
-      const persistedBest = readBestScore(
-        services.storage,
-        '2048',
-        currentDifficulty,
-      );
-      if (recorded) {
-        runRecordedBest = state.score;
-      }
-      if (persistedBest > state.score) {
-        best = persistedBest;
-        runRaisedBest = false;
-      } else if (recorded || persistedBest < state.score) {
-        best = state.score;
-        runRaisedBest = true;
-      } else {
-        // Another tab holds exactly this score, so this run only tied it.
-        best = persistedBest;
-        runRaisedBest = false;
-      }
+      // in-memory best immediately, even while the asynchronous write is
+      // pending or storage is unavailable (private mode, quota). Persistence is
+      // attempted once per new in-memory maximum, not on every sync; the stored
+      // value stays authoritative across restarts.
+      best = state.score;
+      runRaisedBest = true;
+      persistBestScore(state.score, currentDifficulty, runToken);
     } else {
       best = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
-      // itself; a higher stored record, or an equal one after this run's write
-      // failed, belongs to another tab and is only a tie.
+      // itself, including while that asynchronous write is still pending; a
+      // higher stored record, or an equal one after this run's write failed,
+      // belongs to another tab and is only a tie.
+      const ownWritePending = pendingBestWrites.some(
+        (write) =>
+          write.token === runToken &&
+          write.difficulty === currentDifficulty &&
+          write.score === state.score,
+      );
       if (
         storedBest > state.score ||
-        (storedBest === state.score && runRecordedBest !== state.score)
+        (storedBest === state.score &&
+          runRecordedBest !== state.score &&
+          !ownWritePending)
       ) {
         runRaisedBest = false;
       }
@@ -666,6 +752,7 @@ export async function mount2048(
   function startRun(): void {
     blurActiveElement();
     started = true;
+    runToken += 1;
     runStartBest = best;
     runRaisedBest = false;
     runRecordedBest = 0;
@@ -688,6 +775,7 @@ export async function mount2048(
     roundSeed = nextSeed();
     engine.restart(roundSeed);
     roundConfig = { difficulty: currentDifficulty };
+    runToken += 1;
     best = readBestScore(services.storage, '2048', currentDifficulty);
     started = true;
     runStartBest = best;
@@ -710,6 +798,7 @@ export async function mount2048(
     writeDifficulty(services.storage, '2048', next);
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
+    runToken += 1;
     best = readBestScore(services.storage, '2048', currentDifficulty);
     runStartBest = best;
     runRaisedBest = false;
@@ -916,7 +1005,6 @@ export async function mount2048(
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
   bindSwipe(stageElement, performMove, listenerSignal);
 
-  let destroyed = false;
   const destroy = (): void => {
     if (destroyed) {
       return;

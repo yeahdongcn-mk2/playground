@@ -12,6 +12,13 @@ import {
   createDailyRecords,
   DAILY_RECORD_STORAGE_KEY,
 } from '../../share/daily-record';
+import {
+  BEST_SCORE_LOCK_NAME,
+  getBestScoreLockStatus,
+  recordBestScore as recordLockedBestScore,
+  resetBestScoreLockStatus,
+  type BestScoreLockManager,
+} from '../../share/best-score-lock';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -191,6 +198,82 @@ let clickedAnchors: HTMLAnchorElement[];
 
 const originalCreateObjectURL = URL.createObjectURL;
 const originalRevokeObjectURL = URL.revokeObjectURL;
+
+/** Drain the promise chain of an asynchronous best-score write. */
+async function flushBestScoreWrites(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+/** Deterministic Web Locks manager that runs callbacks one at a time in order. */
+class SerializingLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+  readonly events: string[] = [];
+  private tail: Promise<void> = Promise.resolve();
+
+  request<T>(name: string, callback: () => T | Promise<T>): Promise<T> {
+    this.requests.push(name);
+    const run = this.tail.then(async () => {
+      this.events.push('enter');
+      try {
+        return await callback();
+      } finally {
+        this.events.push('leave');
+      }
+    });
+    this.tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+}
+
+/** Web Locks manager whose callbacks wait until the test releases them. */
+class ManualLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+  private queued: Array<{
+    readonly callback: () => unknown;
+    readonly resolve: (value: unknown) => void;
+    readonly reject: (reason: unknown) => void;
+  }> = [];
+
+  request<T>(name: string, callback: () => T | Promise<T>): Promise<T> {
+    this.requests.push(name);
+    return new Promise<T>((resolve, reject) => {
+      this.queued.push({
+        callback,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+    });
+  }
+
+  /** Run every currently queued lock callback one by one. */
+  async releaseAll(): Promise<void> {
+    while (this.queued.length > 0) {
+      const next = this.queued.shift();
+      if (!next) {
+        return;
+      }
+      try {
+        next.resolve(await next.callback());
+      } catch (error) {
+        next.reject(error);
+      }
+    }
+  }
+}
+
+class RejectingLockManager implements BestScoreLockManager {
+  readonly requests: string[] = [];
+
+  request<T>(name: string): Promise<T> {
+    this.requests.push(name);
+    return Promise.reject(new Error('lock request denied'));
+  }
+}
 
 function createServices(store: MemoryStore): GameServices {
   return {
@@ -441,6 +524,7 @@ beforeEach(() => {
   viewHarness.runtimes.length = 0;
   viewHarness.rendered.length = 0;
   clickedAnchors = [];
+  resetBestScoreLockStatus();
 
   createObjectURL = vi.fn(() => 'blob:2048-report');
   URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
@@ -465,6 +549,8 @@ afterEach(() => {
   mounted = null;
   window.location.hash = '';
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  resetBestScoreLockStatus();
   vi.restoreAllMocks();
   vi.useRealTimers();
   if (originalCreateObjectURL) {
@@ -1770,6 +1856,7 @@ describe('2048 per-difficulty best scores', () => {
     store.sets.length = 0;
 
     press('ArrowLeft');
+    await flushBestScoreWrites();
 
     expect(wroteBest).toBe(true);
     expect(readsAfterWrite).toBeGreaterThanOrEqual(2);
@@ -1802,6 +1889,7 @@ describe('2048 per-difficulty best scores', () => {
     expect(textOf(root, 'score')).toBe('60');
     expect(textOf(root, 'best')).toBe('60');
     expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('5');
+    await flushBestScoreWrites();
 
     setItem.mockRestore();
     // Storage is readable again and another tab now holds exactly this run's
@@ -1809,6 +1897,7 @@ describe('2048 per-difficulty best scores', () => {
     originalSetItem(BEST_TIER_KEYS.normal, '60');
     store.sets.length = 0;
     press('ArrowLeft');
+    await flushBestScoreWrites();
 
     expect(textOf(root, 'score')).toBe('60');
     expect(textOf(root, 'best')).toBe('60');
@@ -1993,6 +2082,308 @@ describe('2048 per-difficulty best scores', () => {
     expect(store.getItem(BEST_TIER_KEYS.normal)).toBeNull();
     expect(store.getItem(BEST_KEY)).toBeNull();
     expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+  });
+
+  it('serialises new-best writes through navigator.locks so a concurrent higher tab write is not lost', async () => {
+    const locks = new SerializingLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    store.sets.length = 0;
+    const root = await mount(MERGE_BOARD, store);
+    const otherTab = new StorageService(store);
+
+    press('ArrowLeft');
+    const otherWrite = recordLockedBestScore(otherTab, '2048', 'normal', 100);
+    await otherWrite;
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('100');
+    expect(store.sets).toEqual([
+      BEST_TIER_KEYS.normal,
+      BEST_TIER_KEYS.normal,
+    ]);
+    expect(locks.requests).toEqual([
+      BEST_SCORE_LOCK_NAME,
+      BEST_SCORE_LOCK_NAME,
+    ]);
+    expect(locks.events).toEqual(['enter', 'leave', 'enter', 'leave']);
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+
+    // A later sync follows the higher stored record instead of keeping this
+    // run's stale optimistic 60, and settlement is no longer a new record.
+    press('ArrowLeft');
+    expect(textOf(root, 'best')).toBe('100');
+    settleAtScore(60);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    expect(textOf(root, 'overlay-score')).toContain(
+      '本局 60 分 · 最高 100 分',
+    );
+  });
+
+  it('follows an external higher record written before the locked write reads storage', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    // Another tab raises the record after this view's sync pre-read but before
+    // the locked critical section reads the stored value.
+    store.values.set(BEST_TIER_KEYS.normal, '100');
+    store.sets.length = 0;
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('100');
+    expect(store.sets).toEqual([]);
+    expect(textOf(root, 'best')).toBe('100');
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+
+    settleAtScore(60);
+    expect(textOf(root, 'overlay-title')).toBe('无路可走');
+    expect(textOf(root, 'overlay-score')).toContain(
+      '本局 60 分 · 最高 100 分',
+    );
+  });
+
+  it('persists through the lock-free fallback when Web Locks is unavailable and reports the status', async () => {
+    vi.stubGlobal('navigator', {});
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: true,
+      fallbackReason: 'unsupported',
+      degradedAttempts: 1,
+    });
+  });
+
+  it('degrades to lock-free persistence when the lock request fails and exposes the reason', async () => {
+    const locks = new RejectingLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: true,
+      fallbackReason: 'lock-request-failed',
+      degradedAttempts: 1,
+    });
+  });
+
+  it('does not submit duplicate writes when sync repeats before an asynchronous write settles', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    // The in-memory record is shown while the lock write is still pending.
+    expect(textOf(root, 'best')).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('10');
+    press('ArrowLeft');
+
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('10');
+
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(textOf(root, 'best')).toBe('60');
+    settleAtScore(60);
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toContain('本局 60 分 · 最高 60 分');
+  });
+
+  it('keeps the new tier HUD when an earlier tier write settles after a tier switch', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    store.setItem(BEST_TIER_KEYS.easy, '99');
+    store.setItem(BEST_TIER_KEYS.hard, '33');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    difficultyButton(root, 'hard').click();
+    expect(textOf(root, 'best')).toBe('33');
+    expect(pressedTiers(root)).toEqual(['hard']);
+
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    // The old tier's score still persists, but it cannot overwrite the HUD of
+    // the newly selected tier.
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('33');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('99');
+    expect(textOf(root, 'best')).toBe('33');
+    expect(pressedTiers(root)).toEqual(['hard']);
+  });
+
+  it('follows a restarted run when the previous round write settles after restart', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '10');
+    const root = await mount(MERGE_BOARD, store);
+
+    press('ArrowLeft');
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    restartButton(root).click();
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'best')).toBe('10');
+
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('60');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'best')).toBe('60');
+    expect(textOf(root, 'overlay-title')).toBe('合并出 2048');
+  });
+
+  it('ignores a best-score callback after the view is destroyed', async () => {
+    const locks = new ManualLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_TIER_KEYS.normal, '3');
+    const root = await mount(STUCK_BOARD, store);
+
+    press('ArrowLeft');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(locks.requests).toEqual([BEST_SCORE_LOCK_NAME]);
+    closeMounted();
+    expect(saveButtons(root)).toHaveLength(0);
+
+    await locks.releaseAll();
+    await flushBestScoreWrites();
+
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+    // A late completion must not rebuild settlement actions or rewrite history.
+    expect(saveButtons(root)).toHaveLength(0);
+  });
+
+  it('shows the in-memory record and new-record copy when storage is unavailable', async () => {
+    const store = new MemoryStore();
+    vi.spyOn(store, 'getItem').mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    vi.spyOn(store, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    const root = await mount(STUCK_BOARD, store);
+
+    press('ArrowLeft');
+    await flushBestScoreWrites();
+
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'score')).toBe('4');
+    expect(textOf(root, 'best')).toBe('4');
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toBe(
+      '本局 4 分 · 最高 4 分 · 最大方块 16',
+    );
+  });
+
+  it('records challenge and daily rounds through the lock on their owned tier with the new-record copy', async () => {
+    const locks = new SerializingLockManager();
+    vi.stubGlobal('navigator', { locks });
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_TIER_KEYS.easy, '77');
+    store.setItem(BEST_TIER_KEYS.normal, '88');
+    store.setItem(BEST_TIER_KEYS.hard, '3');
+    const challenge: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'hard' },
+    };
+    let root = await mount(STUCK_BOARD, store, challenge);
+
+    press('ArrowLeft');
+    await flushBestScoreWrites();
+
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toBe(
+      '本局 4 分 · 最高 4 分 · 最大方块 16',
+    );
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe('4');
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('77');
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('88');
+    expect(store.getItem(BEST_KEY)).toBeNull();
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    closeMounted();
+
+    const dailyStore = new MemoryStore();
+    dailyStore.setItem(DIFFICULTY_KEY, 'hard');
+    dailyStore.setItem(BEST_TIER_KEYS.normal, '3');
+    dailyStore.setItem(BEST_TIER_KEYS.hard, '50');
+    const daily: GameStart = {
+      seed: 12_345,
+      config: { difficulty: 'normal' },
+      daily: '1970-01-03',
+    };
+    root = await mount(STUCK_BOARD, dailyStore, daily);
+
+    press('ArrowLeft');
+    await flushBestScoreWrites();
+
+    expect(textOf(root, 'overlay-title')).toBe('新纪录！');
+    expect(textOf(root, 'overlay-body')).toBe('这局刷新了你的最高分。');
+    expect(textOf(root, 'overlay-score')).toBe(
+      '本局 4 分 · 最高 4 分 · 最大方块 16',
+    );
+    expect(dailyStore.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+    expect(dailyStore.getItem(BEST_TIER_KEYS.hard)).toBe('50');
+    expect(dailyStore.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(pressedTiers(root)).toEqual(['normal']);
+    expect(getBestScoreLockStatus()).toEqual({
+      degraded: false,
+      fallbackReason: null,
+      degradedAttempts: 0,
+    });
+    expect(locks.requests).toEqual([
+      BEST_SCORE_LOCK_NAME,
+      BEST_SCORE_LOCK_NAME,
+    ]);
   });
 });
 
