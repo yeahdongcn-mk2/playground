@@ -1,4 +1,5 @@
 import { defineBreakoutMobileCases } from './breakout-mobile-cases';
+import { defineBreakoutSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
  * The Chromium `mobile` entry point for the shared breakout phone cases. The
@@ -6,3 +7,4 @@ import { defineBreakoutMobileCases } from './breakout-mobile-cases';
  * in.
  */
 defineBreakoutMobileCases();
+defineBreakoutSettlementAchievementCases();

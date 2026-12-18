@@ -24,6 +24,7 @@ import {
   seed2048BestScores,
   startGame,
 } from './2048-helpers';
+import { define2048SettlementAchievementCases } from './settlement-achievement-cases';
 import { COLORS, TILE_STYLES } from '../../src/games/2048/palette';
 import type { Page } from '@playwright/test';
 import type { Game2048Snapshot } from '../../src/games/2048/engine';
@@ -584,3 +585,5 @@ test.describe('2048 rendering and teardown', () => {
     await expectNoHorizontalOverflow(page);
   });
 });
+
+define2048SettlementAchievementCases();

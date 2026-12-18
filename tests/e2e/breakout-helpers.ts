@@ -87,6 +87,8 @@ export interface OpenBreakoutOptions {
   readonly ball?: { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number };
   readonly level?: number;
   readonly seed?: number;
+  /** Starting lives (1-9 debug override). */
+  readonly lives?: number;
   /** Ball speed in logical units per second (max 680). */
   readonly speed?: number;
 }
@@ -132,6 +134,9 @@ export async function openBreakout(
   }
   if (options.seed !== undefined) {
     params.set('seed', String(options.seed));
+  }
+  if (options.lives !== undefined) {
+    params.set('lives', String(options.lives));
   }
   if (options.speed !== undefined) {
     params.set('speed', String(options.speed));
