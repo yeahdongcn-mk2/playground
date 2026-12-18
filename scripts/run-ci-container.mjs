@@ -45,19 +45,27 @@
  *
  * The image's `/usr/bin/python3` has no pip, and the container runs as the
  * calling host uid / gid rather than root, so it cannot write the system
- * Python. The install step therefore bootstraps pip with `get-pip.py` into the
- * caller-writable HOME (`/tmp/.local`) and installs the same pinned
- * `pre-commit==4.7.0` as the remote job; the run step invokes that binary.
- * The container is ephemeral, so both the pip bootstrap and the pre-commit
- * hook environments are downloaded on every run instead of reusing the remote
- * `actions/cache`: this entry needs network access to bootstrap.pypa.io, PyPI
- * and the hook repository. The get-pip.py bootstrap download is bounded: curl
- * keeps its retries and adds `--connect-timeout` / `--max-time`, so an
- * unreachable or hung bootstrap.pypa.io fails the step in finite time instead
- * of waiting forever. A failure anywhere in the bootstrap / install chain
- * prints a stderr line that names the pre-commit bootstrap/install stage and
- * re-exits with the failing command's non-zero status, so the host receives a
- * non-zero exit code and can tell which stage failed.
+ * Python. The install step therefore bootstraps pip from the repository's
+ * verified offline source (`scripts/precommit/`) into the caller-writable HOME
+ * (`/tmp/.local`) and installs the same pinned `pre-commit==4.7.0` as the
+ * remote job from that source's local `wheelhouse/` with `--no-index
+ * --find-links`; the run step invokes that binary. It never downloads
+ * `get-pip.py` from bootstrap.pypa.io or installs from PyPI.
+ *
+ * Before Docker starts, the entry resolves the offline source
+ * (`scripts/precommit/` by default, or `CI_PRE_COMMIT_SOURCE_DIR` when set)
+ * and verifies every file listed in its `manifest.json` against the recorded
+ * sha256. An in-repo source maps to `/work/...`; an outside-repo host
+ * directory is bind-mounted read-only at its host absolute path. A missing or
+ * tampered source fails before Docker is touched, with an error that names the
+ * source override. A failure anywhere in the install chain prints a stderr
+ * line that names the pre-commit bootstrap/install stage and re-exits with the
+ * failing command's non-zero status, so the host receives a non-zero exit code
+ * and can tell which stage failed.
+ *
+ * The container is ephemeral, so the hook environment is created on every run
+ * instead of reusing the remote `actions/cache`, and `pre-commit` itself still
+ * needs network access to clone the configured hook repository.
  *
  * `test:unit` writes the Vitest JSON report under the gitignored
  * `test-results/`, and the `verify:doc-counts` step reuses that report with
@@ -106,6 +114,12 @@ import {
   buildContainerArgs,
   pinnedImageReference,
 } from './lib/container-run.mjs';
+import {
+  PRE_COMMIT_ASSET_DIR,
+  buildPreCommitInstallCommand,
+  resolvePreCommitSource,
+  verifyPreCommitSource,
+} from './lib/precommit-bootstrap.mjs';
 import { CAPTURE_LOCK_HASH_FILE } from './run-container-capture.mjs';
 
 /**
@@ -167,58 +181,15 @@ export const CI_E2E_STEP = 'test:e2e';
 /** The flake gate `--e2e` appends after the e2e run. */
 const CI_E2E_FLAKES_STEP = 'check:e2e-flakes';
 
-/** The exact pre-commit version the remote verify job installs. */
-const PRE_COMMIT_VERSION = '4.7.0';
-
 /**
  * The container fixes `HOME` to `/tmp`, so the user site and scripts pip
  * installs as the caller live under that writable directory.
  */
 const PRE_COMMIT_USER_PREFIX = `${CONTAINER_FIXED_ENV.HOME}/.local`;
 const PRE_COMMIT_BIN = `${PRE_COMMIT_USER_PREFIX}/bin/pre-commit`;
-const PRE_COMMIT_GET_PIP = `${CONTAINER_FIXED_ENV.HOME}/get-pip.py`;
 
-/** curl connect / total timeouts for the bounded get-pip.py download. */
-export const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS = 10;
-export const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS = 60;
-
-/**
- * Stderr message that identifies the failing stage. It is printed by the
- * bootstrap/install command wrapper below so a timeout or install failure is
- * not mistaken for a later CI step.
- */
-const PRE_COMMIT_INSTALL_FAILURE_MESSAGE =
-  'run-ci-container: pre-commit bootstrap/install failed: could not download ' +
-  'get-pip.py or install pre-commit (see the command error above); exiting ' +
-  'with the failing status';
-
-/**
- * Bootstrap pip for the image interpreter without touching the root-owned
- * system Python, then install the pinned pre-commit into the caller's user
- * site. The remote job uses the same interpreter and `--break-system-packages`
- * because it runs as root; as the caller we add `--user` so the install lands
- * in the writable HOME. `--version` proves the binary runs with that site.
- *
- * The get-pip.py download has bounded connect and total timeouts; the retries
- * remain, so an unreachable endpoint cannot hang the install step forever.
- * The chain is wrapped so any failure prints a stage-specific stderr message
- * and exits with the failing command's non-zero status.
- */
-const PRE_COMMIT_INSTALL_COMMAND =
-  '{ ' +
-  [
-    'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
-      `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
-      `--max-time ${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS} ` +
-      `https://bootstrap.pypa.io/get-pip.py --output ${PRE_COMMIT_GET_PIP}`,
-    `/usr/bin/python3 ${PRE_COMMIT_GET_PIP} --user --break-system-packages`,
-    '/usr/bin/python3 -m pip install --user --break-system-packages ' +
-      `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
-    `${PRE_COMMIT_BIN} --version`,
-  ].join(' && ') +
-  '; } || { status=$?; ' +
-  `printf "%s\\n" "${PRE_COMMIT_INSTALL_FAILURE_MESSAGE}" >&2; ` +
-  'exit "$status"; }';
+/** Default container path of the vendored offline pre-commit source. */
+const DEFAULT_PRE_COMMIT_SOURCE_DIR = `${CONTAINER_WORKDIR}/${PRE_COMMIT_ASSET_DIR}`;
 
 /** The same all-files run the remote "Run pre-commit checks" step uses. */
 const PRE_COMMIT_RUN_COMMAND = `${PRE_COMMIT_BIN} run --all-files --show-diff-on-failure`;
@@ -401,9 +372,9 @@ export function packageLockHash({
  * and invoke the pinned binary, and `check:e2e-flakes` runs the Node CLI the
  * remote job runs because it has no npm script.
  */
-function ciStepCommand(name, workdir) {
+function ciStepCommand(name, workdir, preCommitSourceDir) {
   if (name === 'install:pre-commit') {
-    return PRE_COMMIT_INSTALL_COMMAND;
+    return buildPreCommitInstallCommand({ sourceDir: preCommitSourceDir });
   }
   if (name === 'pre-commit') {
     return PRE_COMMIT_RUN_COMMAND;
@@ -434,11 +405,16 @@ function ciStepCommand(name, workdir) {
  * marker matching the current package-lock.json hash. The marker name is shared
  * with the capture entry, so dependencies installed by one container step are
  * reused by the other. Every command runs through `set -euo pipefail` so the
- * first failure is the container exit code.
+ * first failure is the container exit code. `preCommitSourceDir` is the
+ * container path of the verified offline source the install step uses.
  */
 export function ciInnerScript(
   steps,
-  { lockHash = null, workdir = CONTAINER_WORKDIR } = {},
+  {
+    lockHash = null,
+    workdir = CONTAINER_WORKDIR,
+    preCommitSourceDir = `${workdir}/${PRE_COMMIT_ASSET_DIR}`,
+  } = {},
 ) {
   if (!Array.isArray(steps) || steps.length === 0) {
     throw new TypeError('ciInnerScript needs a non-empty step list.');
@@ -466,7 +442,7 @@ export function ciInnerScript(
     if (name === 'install') {
       continue;
     }
-    lines.push(ciStepCommand(name, workdir));
+    lines.push(ciStepCommand(name, workdir, preCommitSourceDir));
   }
 
   return lines.join('\n');
@@ -620,8 +596,10 @@ export function resolveGitMounts({
  * `buildContainerArgs` owns the fixed flags (pinned image, `--ipc host`,
  * `--platform linux/amd64`, `--user <uid>:<gid>`, `<repoRoot>:/work`, `HOME` and
  * `CI`). `mounts` are passed through after the worktree mount so a linked
- * worktree can bind-mount its git common dir read-only. `assertCallerIdentity`
- * re-checks the generated argv and refuses uid 0.
+ * worktree can bind-mount its git common dir read-only and an outside-repo
+ * offline pre-commit source can be mounted read-only at its host absolute
+ * path. `preCommitSourceDir` is the container path of that verified source.
+ * `assertCallerIdentity` re-checks the generated argv and refuses uid 0.
  */
 export function buildCiDockerArgs({
   repoRoot,
@@ -630,8 +608,9 @@ export function buildCiDockerArgs({
   gid,
   lockHash = null,
   mounts = [],
+  preCommitSourceDir = DEFAULT_PRE_COMMIT_SOURCE_DIR,
 }) {
-  const script = ciInnerScript(steps, { lockHash });
+  const script = ciInnerScript(steps, { lockHash, preCommitSourceDir });
   const args = buildContainerArgs({
     repoRoot,
     command: ['bash', '-e', '-u', '-o', 'pipefail', '-c', script],
@@ -746,15 +725,20 @@ export function runDockerContainer({
 /**
  * Run the requested CI steps in the pinned container.
  *
- * Resolves with the container exit code (0 on success). Argument, identity and
- * lockfile errors reject before Docker is touched. Git metadata is resolved on
- * the host before building the argv; when that fails it warns and runs without
- * the extra mount. A dry run returns 0 after printing the argv and never
- * probes Docker or spawns the container.
+ * Resolves with the container exit code (0 on success). Argument, identity,
+ * offline pre-commit source and lockfile errors reject before Docker is
+ * touched. The source is resolved (default `scripts/precommit/` or
+ * `CI_PRE_COMMIT_SOURCE_DIR`) and verified against its `manifest.json` on the
+ * host; an outside-repo source adds a read-only bind mount and its host path
+ * is also the container path. Git metadata is resolved on the host before
+ * building the argv; when that fails it warns and runs without the extra
+ * mount. A dry run returns 0 after printing the argv and never probes Docker
+ * or spawns the container.
  */
 export async function runCiContainer({
   argv = process.argv.slice(2),
   repoRoot = CAPTURE_REPO_ROOT,
+  env = process.env,
   spawn = defaultSpawn,
   spawnSync = defaultSpawnSync,
   getuid = process.getuid,
@@ -766,10 +750,16 @@ export async function runCiContainer({
   const selected = resolveCiSteps({ e2e, steps });
   const { uid, gid } = currentCallerIdentity({ getuid, getgid });
 
+  const preCommitSource = resolvePreCommitSource({ repoRoot, env });
+  verifyPreCommitSource({ sourceDir: preCommitSource.hostPath });
+
   const lockHash = selected.includes('install')
     ? packageLockHash({ repoRoot, readFile })
     : null;
-  const mounts = resolveGitMounts({ repoRoot, spawnSync, readFile, logger });
+  const gitMounts = resolveGitMounts({ repoRoot, spawnSync, readFile, logger });
+  const mounts = preCommitSource.mount === null
+    ? gitMounts
+    : [...gitMounts, preCommitSource.mount];
   const args = buildCiDockerArgs({
     repoRoot,
     steps: selected,
@@ -777,6 +767,7 @@ export async function runCiContainer({
     gid,
     lockHash,
     mounts,
+    preCommitSourceDir: preCommitSource.containerPath,
   });
 
   if (dryRun) {

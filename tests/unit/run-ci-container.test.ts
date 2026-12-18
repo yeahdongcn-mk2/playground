@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
   chmodSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
   CAPTURE_PLATFORM,
@@ -20,12 +21,15 @@ import {
 } from '../../scripts/lib/capture-env.mjs';
 import { pinnedImageReference } from '../../scripts/lib/container-run.mjs';
 import {
+  CI_PRE_COMMIT_SOURCE_DIR,
+  PRE_COMMIT_INSTALL_FAILURE_MESSAGE,
+  buildPreCommitInstallCommand,
+} from '../../scripts/lib/precommit-bootstrap.mjs';
+import {
   CI_DEFAULT_STEP_NAMES,
   CI_E2E_STEP,
   CI_STEPS,
   CI_STEP_NAMES,
-  PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
-  PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS,
   buildCiDockerArgs,
   ciInnerScript,
   currentCallerIdentity,
@@ -47,8 +51,14 @@ import type {
 } from '../../scripts/run-ci-container.mjs';
 import type { ContainerMount } from '../../scripts/lib/container-run.mjs';
 
-const REPO_ROOT = '/home/tester/work/plan-520-implement-0-69df4e3c8644';
 const PROJECT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+/**
+ * Existing argv tests used a fictional worktree path. The real project root is
+ * a valid repository with the default offline pre-commit source, so source
+ * verification can run against real files while every assertion still keys off
+ * this one constant.
+ */
+const REPO_ROOT = resolve(PROJECT_ROOT);
 const CLI_SCRIPT = fileURLToPath(
   new URL('../../scripts/run-ci-container.mjs', import.meta.url),
 );
@@ -68,27 +78,12 @@ const E2E_STEP_COMMAND = 'npm run test:e2e';
 const E2E_FLAKES_COMMAND = 'node scripts/check-e2e-flakes.mjs';
 /** The exact pre-commit version both the remote and local entries install. */
 const PRE_COMMIT_VERSION = '4.7.0';
-/** Stderr line the installer prints when any bootstrap/install command fails. */
-const PRE_COMMIT_INSTALL_FAILURE_MESSAGE =
-  'run-ci-container: pre-commit bootstrap/install failed: could not download ' +
-  'get-pip.py or install pre-commit (see the command error above); exiting ' +
-  'with the failing status';
-/** pip bootstrap + user-site install under the container's fixed HOME (/tmp). */
-const PRE_COMMIT_INSTALL_COMMAND =
-  '{ ' +
-  [
-    'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
-      `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
-      `--max-time ${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS} ` +
-      'https://bootstrap.pypa.io/get-pip.py --output /tmp/get-pip.py',
-    '/usr/bin/python3 /tmp/get-pip.py --user --break-system-packages',
-    '/usr/bin/python3 -m pip install --user --break-system-packages ' +
-      `--disable-pip-version-check --no-cache-dir pre-commit==${PRE_COMMIT_VERSION}`,
-    '/tmp/.local/bin/pre-commit --version',
-  ].join(' && ') +
-  '; } || { status=$?; ' +
-  `printf "%s\\n" "${PRE_COMMIT_INSTALL_FAILURE_MESSAGE}" >&2; ` +
-  'exit "$status"; }';
+/** The default offline source path inside the container. */
+const DEFAULT_PRE_COMMIT_SOURCE_DIR = '/work/scripts/precommit';
+/** pip bootstrap + user-site install from the verified local source only. */
+const PRE_COMMIT_INSTALL_COMMAND = buildPreCommitInstallCommand({
+  sourceDir: DEFAULT_PRE_COMMIT_SOURCE_DIR,
+});
 /** The all-files run the remote "Run pre-commit checks" step performs. */
 const PRE_COMMIT_RUN_COMMAND =
   '/tmp/.local/bin/pre-commit run --all-files --show-diff-on-failure';
@@ -307,6 +302,7 @@ function packageScripts(): Record<string, string> {
 
 interface RunCiWithStubOptions {
   readonly argv?: readonly string[];
+  readonly env?: Readonly<Record<string, string | undefined>>;
   readonly spawn: CiSpawn;
   readonly spawnSync: CiSpawnSync;
   readonly getuid?: () => number;
@@ -317,6 +313,7 @@ interface RunCiWithStubOptions {
 /** Run the entry with the test's repo root, identity and lockfile seams. */
 function runCiWith({
   argv = ['--steps', 'typecheck'],
+  env = {},
   spawn,
   spawnSync,
   getuid = () => UID,
@@ -326,6 +323,7 @@ function runCiWith({
   return runCiContainer({
     argv,
     repoRoot: REPO_ROOT,
+    env,
     spawn,
     spawnSync,
     getuid,
@@ -440,6 +438,64 @@ function createFakeDocker(runExitCode: number): FakeDocker {
     logPath,
     preloadPath,
     cleanup: () => rmSync(root, { recursive: true, force: true }),
+  };
+}
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir !== undefined) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+function makeTempDir(prefix = 'run-ci-container-precommit-'): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+const FIXTURE_PRE_COMMIT_FILES: Record<string, string> = {
+  'get-pip.py': '# offline get-pip.py fixture\n',
+  'wheelhouse/pre_commit-4.7.0-py3-none-any.whl': 'pre-commit wheel fixture\n',
+};
+
+/**
+ * Write a minimal manifest-verified offline source under `dir`. With
+ * `tamper`, get-pip.py differs from the hashes recorded in the manifest.
+ */
+function writePreCommitSource(
+  dir: string,
+  { tamper = false }: { tamper?: boolean } = {},
+): string {
+  for (const [relativePath, contents] of Object.entries(FIXTURE_PRE_COMMIT_FILES)) {
+    const filePath = join(dir, ...relativePath.split('/'));
+    mkdirSync(join(filePath, '..'), { recursive: true });
+    writeFileSync(filePath, contents);
+  }
+  const manifest = {
+    preCommitVersion: PRE_COMMIT_VERSION,
+    files: Object.entries(FIXTURE_PRE_COMMIT_FILES).map(([path, contents]) => ({
+      path,
+      sha256: createHash('sha256').update(contents).digest('hex'),
+    })),
+  };
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
+  if (tamper) {
+    writeFileSync(join(dir, 'get-pip.py'), 'tampered get-pip.py\n');
+  }
+  return dir;
+}
+
+function gitSpawnSyncFor(commonDir: string): CiSpawnSync {
+  return (command) => {
+    if (command === 'git') {
+      return { status: 0, stdout: `${commonDir}\n`, stderr: '' };
+    }
+    throw new Error(`spawnSync must not touch Docker during --dry-run: ${command}`);
   };
 }
 
@@ -963,6 +1019,10 @@ describe('buildCiDockerArgs', () => {
     expect(runAt).toBeGreaterThan(installAt);
     expect(typecheckAt).toBeGreaterThan(runAt);
     expect(script).toContain(`pre-commit==${PRE_COMMIT_VERSION}`);
+    expect(script).toContain('--no-index');
+    expect(script).toContain('--find-links /work/scripts/precommit/wheelhouse');
+    expect(script).not.toContain('bootstrap.pypa.io');
+    expect(script).not.toMatch(/\bcurl\b/);
 
     // The remote verify job installs the same pinned version and runs the same
     // all-files command; the local entry only differs by using the absolute
@@ -983,14 +1043,18 @@ describe('buildCiDockerArgs', () => {
     expect(header).toContain(
       'The only remote-only gate left is the WebKit narrow smoke test',
     );
-    // The header describes the bounded get-pip.py bootstrap and its readable
-    // stage failure, matching what the installer command actually does.
-    expect(header).toContain('--connect-timeout');
-    expect(header).toContain('--max-time');
+    // The header describes the verified offline source and its readable stage
+    // failure, matching what the installer command actually does.
+    expect(header).toContain('scripts/precommit/');
+    expect(header).toContain('manifest.json');
+    expect(header).toContain('sha256');
+    expect(header).toContain('CI_PRE_COMMIT_SOURCE_DIR');
+    expect(header).toContain('read-only');
+    expect(header).toContain('pre-commit==4.7.0');
     expect(header).toContain('pre-commit bootstrap/install');
   });
 
-  it('bounds the get-pip.py curl download with connect and total timeouts', () => {
+  it('builds the default install command offline from the verified local source', () => {
     const script = commandScript(
       buildCiDockerArgs({
         repoRoot: REPO_ROOT,
@@ -1000,61 +1064,52 @@ describe('buildCiDockerArgs', () => {
       }),
     );
 
-    expect(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS).toBeGreaterThan(0);
-    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThan(0);
-    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThanOrEqual(
-      PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
+    expect(script).toContain(PRE_COMMIT_INSTALL_COMMAND);
+    expect(script).toContain(
+      '/usr/bin/python3 /work/scripts/precommit/get-pip.py --user --break-system-packages',
     );
     expect(script).toContain(
-      'curl --fail --silent --show-error --location --retry 3 --retry-delay 2 ' +
-        `--connect-timeout ${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS} ` +
-        `--max-time ${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS} ` +
-        'https://bootstrap.pypa.io/get-pip.py --output /tmp/get-pip.py',
+      '/usr/bin/python3 -m pip install --user --break-system-packages ' +
+        '--no-index --find-links /work/scripts/precommit/wheelhouse ' +
+        `pre-commit==${PRE_COMMIT_VERSION}`,
     );
-    // The existing retry policy stays in place; the new per-attempt timeouts
-    // make the total wait bounded.
-    expect(script).toContain('--retry 3 --retry-delay 2');
-    expect(script).toContain(PRE_COMMIT_INSTALL_COMMAND);
+    expect(script).toContain('/tmp/.local/bin/pre-commit --version');
+    expect(script).not.toContain('bootstrap.pypa.io');
+    expect(script).not.toMatch(/\bcurl\b/);
+    expect(script).not.toContain('https://');
+    expect(script).toContain(PRE_COMMIT_INSTALL_FAILURE_MESSAGE);
   });
 
   it.skipIf(process.platform === 'win32')(
     'prints a readable pre-commit bootstrap error and preserves the failing exit code',
     () => {
-      const root = mkdtempSync(join(tmpdir(), 'run-ci-container-install-'));
-      try {
-        const binDir = join(root, 'bin');
-        const fakeCurl = join(binDir, 'curl');
-        mkdirSync(binDir);
-        writeFileSync(
-          fakeCurl,
-          [
-            '#!/bin/sh',
-            'printf "%s\\n" "curl: (28) Operation timed out after 60000 milliseconds" >&2',
-            'exit 28',
-            '',
-          ].join('\n'),
-        );
-        chmodSync(fakeCurl, 0o755);
-        const path =
-          process.env.PATH === undefined
-            ? binDir
-            : `${binDir}${delimiter}${process.env.PATH}`;
-        const script = ciInnerScript(['install:pre-commit']);
+      const root = makeTempDir();
+      writeFileSync(
+        join(root, 'get-pip.py'),
+        [
+          'import sys',
+          'print("offline bootstrap failed", file=sys.stderr)',
+          'sys.exit(28)',
+          '',
+        ].join('\n'),
+      );
+      const script = ciInnerScript(['install:pre-commit'], {
+        preCommitSourceDir: root,
+      });
+      expect(script).not.toContain('bootstrap.pypa.io');
+      expect(script).not.toMatch(/\bcurl\b/);
 
-        const result = spawnSync(
-          'bash',
-          ['-e', '-u', '-o', 'pipefail', '-c', script],
-          { encoding: 'utf8', env: { ...process.env, PATH: path } },
-        );
+      const result = spawnSync(
+        'bash',
+        ['-e', '-u', '-o', 'pipefail', '-c', script],
+        { encoding: 'utf8' },
+      );
 
-        expect(result.error).toBeUndefined();
-        expect(result.status).toBe(28);
-        expect(result.stderr).toContain('curl: (28) Operation timed out');
-        expect(result.stderr).toContain(PRE_COMMIT_INSTALL_FAILURE_MESSAGE);
-        expect(result.stderr).toContain('pre-commit bootstrap/install failed');
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(28);
+      expect(result.stderr).toContain('offline bootstrap failed');
+      expect(result.stderr).toContain(PRE_COMMIT_INSTALL_FAILURE_MESSAGE);
+      expect(result.stderr).toContain('pre-commit bootstrap/install failed');
     },
   );
 
@@ -1442,11 +1497,20 @@ describe('runCiContainer', () => {
     // The dry run lists every local gate: pre-commit and its installer, the
     // report reuse, the screenshot verifications and score, with e2e left
     // for --e2e.
-    expect(command).toContain(PRE_COMMIT_INSTALL_COMMAND);
-    expect(command).toContain(PRE_COMMIT_RUN_COMMAND);
-    expect(command.indexOf(PRE_COMMIT_INSTALL_COMMAND)).toBeLessThan(
-      command.indexOf(PRE_COMMIT_RUN_COMMAND),
+    // The dry-run command shell-quotes the whole script, so assert the
+    // offline install fragments rather than the unquoted inner command.
+    expect(command).toContain(
+      '/usr/bin/python3 /work/scripts/precommit/get-pip.py --user --break-system-packages',
     );
+    expect(command).toContain(
+      '--no-index --find-links /work/scripts/precommit/wheelhouse pre-commit==4.7.0',
+    );
+    expect(command).toContain(PRE_COMMIT_RUN_COMMAND);
+    expect(command).not.toContain('bootstrap.pypa.io');
+    expect(command).not.toMatch(/\bcurl\b/);
+    expect(
+      command.indexOf('/usr/bin/python3 /work/scripts/precommit/get-pip.py'),
+    ).toBeLessThan(command.indexOf(PRE_COMMIT_RUN_COMMAND));
     expect(command.indexOf(PRE_COMMIT_RUN_COMMAND)).toBeLessThan(
       command.indexOf('npm run typecheck'),
     );
@@ -1510,6 +1574,113 @@ describe('runCiContainer', () => {
     expect(command.indexOf(E2E_STEP_COMMAND)).toBeLessThan(
       command.indexOf(E2E_FLAKES_COMMAND),
     );
+  });
+
+  it('fails before touching Docker when the default offline source is tampered', async () => {
+    const repoRoot = makeTempDir('run-ci-repo-');
+    writePreCommitSource(join(repoRoot, 'scripts', 'precommit'), { tamper: true });
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub();
+
+    await expect(
+      runCiContainer({
+        argv: ['--steps', 'install:pre-commit'],
+        repoRoot,
+        env: {},
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+        getuid: () => UID,
+        getgid: () => GID,
+        readFile: () => Buffer.from('lockfile'),
+      }),
+    ).rejects.toThrow(/get-pip\.py.*sha256 mismatch/);
+    expect(spawn.calls).toHaveLength(0);
+    expect(sync.calls).toHaveLength(0);
+  });
+
+  it('fails before touching Docker when CI_PRE_COMMIT_SOURCE_DIR points at a tampered source', async () => {
+    const source = makeTempDir('run-ci-source-');
+    writePreCommitSource(source, { tamper: true });
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub();
+
+    await expect(
+      runCiWith({
+        argv: ['--steps', 'install:pre-commit'],
+        env: { [CI_PRE_COMMIT_SOURCE_DIR]: source },
+        spawn: spawn.spawn,
+        spawnSync: sync.spawnSync,
+      }),
+    ).rejects.toThrow(/sha256 mismatch/);
+    expect(spawn.calls).toHaveLength(0);
+    expect(sync.calls).toHaveLength(0);
+  });
+
+  it('maps an in-repo CI_PRE_COMMIT_SOURCE_DIR to /work without an extra mount', async () => {
+    const repoRoot = makeTempDir('run-ci-repo-');
+    writePreCommitSource(join(repoRoot, 'vendor', 'precommit'));
+    const printed: string[] = [];
+
+    const code = await runCiContainer({
+      argv: ['--dry-run', '--steps', 'install:pre-commit'],
+      repoRoot,
+      env: { [CI_PRE_COMMIT_SOURCE_DIR]: 'vendor/precommit' },
+      spawn: forbiddenSpawn(),
+      spawnSync: gitSpawnSyncFor(join(repoRoot, '.git')),
+      getuid: () => UID,
+      getgid: () => GID,
+      readFile: () => Buffer.from('lockfile'),
+      logger: {
+        log: (...args: unknown[]) => {
+          printed.push(args.map(String).join(' '));
+        },
+      },
+    });
+
+    const command = printed.join('\n');
+    expect(code).toBe(0);
+    expect(command).toContain(`-v ${repoRoot}:/work`);
+    expect(command).not.toContain(`${join(repoRoot, 'vendor', 'precommit')}:`);
+    expect(command).toContain('/work/vendor/precommit/get-pip.py');
+    expect(command).toContain(
+      '--no-index --find-links /work/vendor/precommit/wheelhouse',
+    );
+    expect(command).not.toContain('bootstrap.pypa.io');
+    expect(command).not.toMatch(/\bcurl\b/);
+  });
+
+  it('mounts an outside-repo CI_PRE_COMMIT_SOURCE_DIR read-only and uses its host path', async () => {
+    const repoRoot = makeTempDir('run-ci-repo-');
+    const source = makeTempDir('run-ci-source-');
+    writePreCommitSource(source);
+    const printed: string[] = [];
+
+    const code = await runCiContainer({
+      argv: ['--dry-run', '--steps', 'install:pre-commit'],
+      repoRoot,
+      env: { [CI_PRE_COMMIT_SOURCE_DIR]: source },
+      spawn: forbiddenSpawn(),
+      spawnSync: gitSpawnSyncFor(join(repoRoot, '.git')),
+      getuid: () => UID,
+      getgid: () => GID,
+      readFile: () => Buffer.from('lockfile'),
+      logger: {
+        log: (...args: unknown[]) => {
+          printed.push(args.map(String).join(' '));
+        },
+      },
+    });
+
+    const command = printed.join('\n');
+    expect(code).toBe(0);
+    const worktreeMountAt = command.indexOf(`-v ${repoRoot}:/work`);
+    const sourceMountAt = command.indexOf(`-v ${source}:${source}:ro`);
+    expect(worktreeMountAt).toBeGreaterThan(-1);
+    expect(sourceMountAt).toBeGreaterThan(worktreeMountAt);
+    expect(command).toContain(`${source}/get-pip.py`);
+    expect(command).toContain(`--no-index --find-links ${source}/wheelhouse`);
+    expect(command).not.toContain('bootstrap.pypa.io');
+    expect(command).not.toMatch(/\bcurl\b/);
   });
 
   it('mounts a linked worktree git common dir read-only in the run argv', async () => {

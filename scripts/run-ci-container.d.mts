@@ -11,10 +11,6 @@ export const CI_E2E_STEP: string;
 /** Short spellings accepted by `--steps`. */
 export const CI_STEP_ALIASES: Readonly<Record<string, string>>;
 export const CI_USAGE: string;
-/** curl connect timeout, in seconds, for the bounded get-pip.py download. */
-export const PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS: number;
-/** curl total timeout, in seconds, for the bounded get-pip.py download. */
-export const PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS: number;
 
 export interface CiArgs {
   readonly e2e: boolean;
@@ -53,6 +49,8 @@ export interface CiInnerScriptOptions {
   /** sha256 of package-lock.json; required when the install step runs. */
   lockHash?: string | null;
   workdir?: string;
+  /** Container path of the verified offline pre-commit source. */
+  preCommitSourceDir?: string;
 }
 
 export function ciInnerScript(
@@ -66,8 +64,10 @@ export interface BuildCiDockerArgsOptions {
   uid: number;
   gid: number;
   lockHash?: string | null;
-  /** Extra read-only binds; the linked-worktree git common dir. */
+  /** Extra read-only binds; git common dir and outside-repo pre-commit source. */
   mounts?: readonly ContainerMount[];
+  /** Container path of the verified offline pre-commit source. */
+  preCommitSourceDir?: string;
 }
 
 export function buildCiDockerArgs(options: BuildCiDockerArgsOptions): string[];
@@ -135,6 +135,8 @@ export interface CiLogger {
 export interface RunCiContainerOptions {
   argv?: readonly string[];
   repoRoot?: string;
+  /** Environment used to resolve CI_PRE_COMMIT_SOURCE_DIR; defaults to process.env. */
+  env?: Readonly<Record<string, string | undefined>>;
   spawn?: CiSpawn;
   spawnSync?: CiSpawnSync;
   getuid?: (() => number) | undefined;
