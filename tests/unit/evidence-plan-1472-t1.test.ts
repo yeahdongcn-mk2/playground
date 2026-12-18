@@ -3,6 +3,11 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  archivePinForPhase,
+  assertPinnedArchiveTree,
+  resolveAfterCommitFlag,
+} from '../../scripts/lib/plan-1472-evidence.mjs';
 
 /**
  * Structural guard for the 2048 terminal overlay Before / After evidence line
@@ -132,6 +137,102 @@ function relativeLinks(text: string): string[] {
     .filter((target) => target !== '');
 }
 
+function productDigest(
+  sha256: string,
+  fileCount: number,
+): { sha256: string; files: Record<string, string> } {
+  return {
+    sha256,
+    files: Object.fromEntries(
+      Array.from({ length: fileCount }, (_, index) => [
+        `file-${String(index)}.ts`,
+        '0'.repeat(64),
+      ]),
+    ),
+  };
+}
+
+function thrownMessage(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the call to throw');
+}
+
+describe('plan-1472 pinned archive contract', () => {
+  it('validates both pinned archive phases and rejects sha256 / file count mismatches', () => {
+    const cases = [
+      {
+        phase: 'before' as const,
+        commit: BASELINE_COMMIT,
+        root: '.plan/plan-1472-t1-before',
+        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+        fileCount: BEFORE_PRODUCT_FILE_COUNT,
+      },
+      {
+        phase: 'after' as const,
+        commit: AFTER_COMMIT,
+        root: '.plan/plan-1472-t1-after',
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: AFTER_PRODUCT_FILE_COUNT,
+      },
+    ];
+    for (const { phase, ...provenance } of cases) {
+      const { commit, productTreeSha256, fileCount } = provenance;
+      expect(archivePinForPhase(phase)).toEqual(provenance);
+      expect(
+        assertPinnedArchiveTree(phase, productDigest(productTreeSha256, fileCount)),
+      ).toEqual(provenance);
+
+      // Matching file count but a different aggregate sha256 must fail.
+      const shaMismatch = thrownMessage(() =>
+        assertPinnedArchiveTree(phase, productDigest('0'.repeat(64), fileCount)),
+      );
+      expect(shaMismatch).toContain(
+        `expected the pinned ${commit.slice(0, 8)} tree ${productTreeSha256} (${fileCount} files)`,
+      );
+      expect(shaMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+
+      // Matching sha256 but a different file count must fail too.
+      const countMismatch = thrownMessage(() =>
+        assertPinnedArchiveTree(phase, productDigest(productTreeSha256, fileCount + 1)),
+      );
+      expect(countMismatch).toContain(
+        `(${String(fileCount + 1)} files), expected the pinned ${commit.slice(0, 8)}`,
+      );
+      expect(countMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+
+      // Both dimensions wrong must fail and still name the fixed archive.
+      const bothMismatch = thrownMessage(() =>
+        assertPinnedArchiveTree(phase, productDigest('f'.repeat(64), fileCount - 1)),
+      );
+      expect(bothMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+    }
+  });
+
+  it('accepts only the pinned After archive commit through --after-commit', () => {
+    expect(resolveAfterCommitFlag(['--after-commit', AFTER_COMMIT])).toBe(AFTER_COMMIT);
+    expect(resolveAfterCommitFlag([`--after-commit=${AFTER_COMMIT}`])).toBe(AFTER_COMMIT);
+
+    expect(thrownMessage(() => resolveAfterCommitFlag([]))).toContain(
+      `Pass --after-commit ${AFTER_COMMIT} naming the pinned After archive commit`,
+    );
+
+    const otherCommit = '1'.repeat(40);
+    const mismatch = thrownMessage(() =>
+      resolveAfterCommitFlag(['--after-commit', otherCommit]),
+    );
+    expect(mismatch).toContain(
+      `--after-commit ${otherCommit} does not match the pinned After archive commit ${AFTER_COMMIT}`,
+    );
+    expect(mismatch).toContain(`git archive ${AFTER_COMMIT.slice(0, 8)}`);
+    expect(mismatch).not.toContain(`git archive ${otherCommit.slice(0, 8)}`);
+    expect(mismatch).not.toContain(`expected the pinned ${otherCommit.slice(0, 8)}`);
+  });
+});
+
 describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () => {
   it('pins both fixed archive trees, provenance and the recapture command', () => {
     expect(report.issue).toBe(1472);
@@ -158,16 +259,25 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     expect(report.captureCommand).toBe(
       `npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit ${AFTER_COMMIT}`,
     );
-    expect(captureSource).toContain(`'${BASELINE_COMMIT}'`);
-    expect(captureSource).toContain(`'${BEFORE_PRODUCT_TREE_SHA256}'`);
-    expect(captureSource).toContain(`'${AFTER_PRODUCT_TREE_SHA256}'`);
+    // The capture script takes both fixed commits, digests and file counts
+    // from the pinned contract module; the runtime contract tests above check
+    // that module against the literal values pinned here.
+    expect(archivePinForPhase('before')).toEqual({
+      commit: BASELINE_COMMIT,
+      root: '.plan/plan-1472-t1-before',
+      productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+      fileCount: BEFORE_PRODUCT_FILE_COUNT,
+    });
+    expect(archivePinForPhase('after')).toEqual({
+      commit: AFTER_COMMIT,
+      root: '.plan/plan-1472-t1-after',
+      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+      fileCount: AFTER_PRODUCT_FILE_COUNT,
+    });
     expect(captureSource).toContain(
-      `BEFORE_PRODUCT_FILE_COUNT = ${String(BEFORE_PRODUCT_FILE_COUNT)}`,
+      "from '../../scripts/lib/plan-1472-evidence.mjs'",
     );
-    expect(captureSource).toContain(
-      `AFTER_PRODUCT_FILE_COUNT = ${String(AFTER_PRODUCT_FILE_COUNT)}`,
-    );
-    expect(captureSource).toContain('--after-commit');
+    expect(captureSource).toContain('resolveAfterCommitFlag(process.argv.slice(2))');
     expect(captureSource).toContain('evidence/plan-1472-t1/capture.mjs');
   });
 
@@ -187,13 +297,21 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
       expect(args).not.toContain('CAPTURE_REPO_ROOT');
       expect(args).not.toContain('REPO_ROOT');
     }
-    // prepareRoot must pin expected digests / file counts for both phases.
-    expect(captureSource).toMatch(
-      /phase === 'before'\s*\? BEFORE_PRODUCT_TREE_SHA256\s*:\s*AFTER_PRODUCT_TREE_SHA256/,
+    // prepareRoot must delegate to the pinned contract for whichever phase it
+    // is given: no phase conditional may skip the After tree or the file-count
+    // check, and both fixed archive trees must be prepared before any build.
+    const prepareRootBody =
+      /function prepareRoot\(root, phase\) \{([\s\S]*?)\n\}/.exec(captureSource)?.[1] ??
+      '';
+    expect(prepareRootBody).not.toBe('');
+    expect(prepareRootBody).toContain('archivePinForPhase(phase)');
+    expect(prepareRootBody).toMatch(
+      /assertPinnedArchiveTree\(\s*phase,\s*digest,\s*\{\s*root:\s*displayRoot\(root\),?\s*\},?\s*\)/,
     );
-    expect(captureSource).toMatch(
-      /phase === 'before'\s*\? BEFORE_PRODUCT_FILE_COUNT\s*:\s*AFTER_PRODUCT_FILE_COUNT/,
-    );
+    expect(prepareRootBody).not.toMatch(/['"](?:before|after)['"]/);
+    expect(prepareRootBody).not.toMatch(/\bif\s*\(/);
+    expect(captureSource).toMatch(/prepareRoot\(\s*beforeRoot,\s*'before'\s*\)/);
+    expect(captureSource).toMatch(/prepareRoot\(\s*afterRoot,\s*'after'\s*\)/);
     expect(captureSource).not.toContain('After archive product tree');
     expect(captureSource).not.toContain('differs from the working tree');
   });
