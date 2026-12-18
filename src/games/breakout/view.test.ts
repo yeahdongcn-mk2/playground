@@ -1046,9 +1046,9 @@ describe('breakout settlement achievement feedback', () => {
     await flushBestScoreWrites();
 
     // Read 1 is the failed before snapshot; recordReportCard then reads and
-    // writes one breakout play. The after snapshot is skipped because the
-    // before snapshot is unavailable, existing counts are preserved, and no
-    // feedback may claim a new unlock.
+    // writes one breakout play. The seeded snake count and dailyDays survive
+    // instead of being replaced by this round's write, and no feedback may
+    // claim a new unlock.
     expect(achievementReads).toBe(2);
     expect(achievementFeedback(root)).toHaveLength(0);
     expect(unlockedAchievementItems(root)).toHaveLength(0);
@@ -1062,8 +1062,9 @@ describe('breakout settlement achievement feedback', () => {
     expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
   });
 
-  it('hides feedback when only the before read fails even if the after state looks like a fresh write', async () => {
+  it('hides feedback when only the before read fails even if the persisted progress looks like a fresh write', async () => {
     const store = new MemoryStore();
+    seedAchievementProgress(store);
     const originalGet = store.getItem.bind(store);
     let achievementReads = 0;
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
