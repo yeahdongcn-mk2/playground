@@ -466,10 +466,14 @@ const FIXTURE_PRE_COMMIT_FILES: Record<string, string> = {
 /**
  * Write a minimal manifest-verified offline source under `dir`. With
  * `tamper`, get-pip.py differs from the hashes recorded in the manifest.
+ * `unlistedWheels` adds wheel files to `wheelhouse/` that the manifest omits.
  */
 function writePreCommitSource(
   dir: string,
-  { tamper = false }: { tamper?: boolean } = {},
+  {
+    tamper = false,
+    unlistedWheels = [],
+  }: { tamper?: boolean; unlistedWheels?: readonly string[] } = {},
 ): string {
   for (const [relativePath, contents] of Object.entries(FIXTURE_PRE_COMMIT_FILES)) {
     const filePath = join(dir, ...relativePath.split('/'));
@@ -486,6 +490,9 @@ function writePreCommitSource(
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
   if (tamper) {
     writeFileSync(join(dir, 'get-pip.py'), 'tampered get-pip.py\n');
+  }
+  for (const wheel of unlistedWheels) {
+    writeFileSync(join(dir, 'wheelhouse', wheel), 'unlisted wheel fixture\n');
   }
   return dir;
 }
@@ -1612,6 +1619,70 @@ describe('runCiContainer', () => {
         spawnSync: sync.spawnSync,
       }),
     ).rejects.toThrow(/sha256 mismatch/);
+    expect(spawn.calls).toHaveLength(0);
+    expect(sync.calls).toHaveLength(0);
+  });
+
+  it('fails before touching Docker when the default offline source has an unlisted wheel', async () => {
+    const repoRoot = makeTempDir('run-ci-repo-');
+    const unlistedWheel = 'unlisted-default-1.0-py3-none-any.whl';
+    writePreCommitSource(join(repoRoot, 'scripts', 'precommit'), {
+      unlistedWheels: [unlistedWheel],
+    });
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub();
+
+    const error = await runCiContainer({
+      argv: ['--steps', 'install:pre-commit'],
+      repoRoot,
+      env: {},
+      spawn: spawn.spawn,
+      spawnSync: sync.spawnSync,
+      getuid: () => UID,
+      getgid: () => GID,
+      readFile: () => Buffer.from('lockfile'),
+    }).then(
+      () => {
+        throw new Error('runCiContainer must reject an unlisted wheel');
+      },
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    const message = error instanceof Error ? error.message : String(error);
+    expect(message).toContain(`"wheelhouse/${unlistedWheel}"`);
+    expect(message).toContain(
+      `Set ${CI_PRE_COMMIT_SOURCE_DIR} to a local source directory`,
+    );
+    expect(spawn.calls).toHaveLength(0);
+    expect(sync.calls).toHaveLength(0);
+  });
+
+  it('fails before touching Docker when CI_PRE_COMMIT_SOURCE_DIR has an unlisted wheel', async () => {
+    const source = makeTempDir('run-ci-source-');
+    const unlistedWheel = 'unlisted-local-1.0-py3-none-any.whl';
+    writePreCommitSource(source, { unlistedWheels: [unlistedWheel] });
+    const spawn = createSpawnStub(0);
+    const sync = createSpawnSyncStub();
+
+    const error = await runCiWith({
+      argv: ['--steps', 'install:pre-commit'],
+      env: { [CI_PRE_COMMIT_SOURCE_DIR]: source },
+      spawn: spawn.spawn,
+      spawnSync: sync.spawnSync,
+    }).then(
+      () => {
+        throw new Error('runCiContainer must reject an unlisted wheel');
+      },
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    const message = error instanceof Error ? error.message : String(error);
+    expect(message).toContain(`"wheelhouse/${unlistedWheel}"`);
+    expect(message).toContain(
+      `Set ${CI_PRE_COMMIT_SOURCE_DIR} to a local source directory`,
+    );
     expect(spawn.calls).toHaveLength(0);
     expect(sync.calls).toHaveLength(0);
   });
