@@ -34,8 +34,9 @@
 两棵产品树都在构建前由 `capture.mjs` 调用
 `scripts/lib/product-tree-provenance.mjs` 校验整体产品树 digest，并额外锁定
 `src/games/snake/snake.css` 与 `src/games/snake/snake-view.ts` 的 sha256；任一
-漂移或缺失都会在构建前失败，不会覆盖现有 PNG 与报告。当前工作树的产品文件与
-After 一致，本次证据提交只新增证据与测试。
+漂移或缺失都会在构建前失败，不会覆盖现有 PNG 与报告。证据来自两棵固定归档树
+（Before `3ff4bec1`、After `685d87ea`），不是当前工作树：当前 `main` 可能已有
+后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。
 
 | 阶段 | 产品提交 | 简短 | 产品树 digest | 文件数 | `snake.css` sha256 | `snake-view.ts` sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
