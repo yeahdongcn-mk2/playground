@@ -1047,10 +1047,24 @@ describe('2048 terminal overlay CSS contract', () => {
   const LIVE_OVERLAY = '.game-2048-overlay';
 
   const VIEWPORTS = [
+    { label: '320x640', width: 320, height: 640 },
     { label: '768x640', width: 768, height: 640 },
     { label: '667x375', width: 667, height: 375 },
     { label: '1280x720', width: 1280, height: 720 },
+    // Edge viewports wider than 860 and taller than 720: the old
+    // `(max-width: 860px), (max-height: 720px)` query missed both, while the
+    // square stage still clipped the finished card.
+    { label: '1024x768', width: 1024, height: 768 },
+    { label: '861x800', width: 861, height: 800 },
+    // Boundary viewports that trigger only the width or only the height half
+    // of the old combined query.
+    { label: '768x900 (width only)', width: 768, height: 900 },
+    { label: '900x720 (height only)', width: 900, height: 720 },
   ] as const;
+
+  const WIDE_VIEWPORTS = VIEWPORTS.filter(
+    (viewport) => viewport.width > 560,
+  );
 
   it.each(VIEWPORTS)(
     'keeps the fixed scrollable settlement layer at $label',
@@ -1082,18 +1096,50 @@ describe('2048 terminal overlay CSS contract', () => {
       expect(
         declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport).get('position'),
       ).toBe('absolute');
+      expect(
+        declarationsAt(OVERLAY_CSS, '.game-2048-stage', viewport).get(
+          'z-index',
+        ),
+      ).toBeUndefined();
     },
   );
 
-  it('still matches the old 560px single-breakpoint viewports', () => {
-    const viewport = { width: 320, height: 640 };
+  it('promotes the terminal layer unconditionally instead of behind a breakpoint', () => {
+    const rules = parseCssRules(OVERLAY_CSS);
+    // A viewport breakpoint cannot tell when the settlement card outgrows the
+    // clipped square stage. Any media-gated gameover overlay/card/stage rule
+    // would let 1024x768 and 861x800 regress to the clipped in-stage overlay,
+    // and the old 560px-only or 860/720 gates would put these selectors back
+    // in a query.
+    const isTerminalLayerSelector = (selector: string): boolean =>
+      selector.includes('[data-status="gameover"]') &&
+      /\.game-2048-(?:overlay(?:-card)?|stage)(?![-\w])/.test(selector);
+    const gatedTerminalRules = rules.filter(
+      (rule) =>
+        rule.media !== null &&
+        rule.selectors.some(isTerminalLayerSelector),
+    );
+    expect(gatedTerminalRules).toEqual([]);
+
+    // The fixed layer is declared at top level, so a roomy desktop viewport
+    // also gets it rather than depending on a media threshold.
+    const topLevelFixed = rules.some(
+      (rule) =>
+        rule.media === null &&
+        rule.selectors.includes(GAMEOVER_OVERLAY) &&
+        /\bposition:\s*fixed\b/.test(rule.body),
+    );
+    expect(topLevelFixed).toBe(true);
     expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, viewport).get('position'),
+      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, {
+        width: 1440,
+        height: 1000,
+      }).get('position'),
     ).toBe('fixed');
   });
 
   it('keeps other narrow-screen rules inside the 560px query', () => {
-    for (const viewport of VIEWPORTS) {
+    for (const viewport of WIDE_VIEWPORTS) {
       const stat = declarationsAt(OVERLAY_CSS, '.game-2048-stat', viewport);
       expect(stat.get('min-width')).toBe('78px');
       expect(stat.get('padding')).toBe('8px 13px');
@@ -1106,33 +1152,24 @@ describe('2048 terminal overlay CSS contract', () => {
       ).toBe('26px 22px');
     }
 
-    const narrow = { width: 560, height: 800 };
-    expect(
-      declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('min-width'),
-    ).toBe('0');
-    expect(
-      declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('padding'),
-    ).toBe('7px 10px');
-    expect(
-      declarationsAt(
-        OVERLAY_CSS,
-        '.game-2048-overlay-card',
-        narrow,
-      ).get('padding'),
-    ).toBe('20px 16px');
-  });
-
-  it('does not pull the fixed layer out on a roomy viewport', () => {
-    const roomy = { width: 861, height: 800 };
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, roomy).get('position'),
-    ).toBeUndefined();
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, roomy).get('margin-block'),
-    ).toBeUndefined();
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, roomy).get('z-index'),
-    ).toBeUndefined();
+    for (const narrow of [
+      { width: 320, height: 640 },
+      { width: 560, height: 800 },
+    ]) {
+      expect(
+        declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('min-width'),
+      ).toBe('0');
+      expect(
+        declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('padding'),
+      ).toBe('7px 10px');
+      expect(
+        declarationsAt(
+          OVERLAY_CSS,
+          '.game-2048-overlay-card',
+          narrow,
+        ).get('padding'),
+      ).toBe('20px 16px');
+    }
   });
 });
 

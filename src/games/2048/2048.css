@@ -285,41 +285,41 @@
 }
 
 /*
- * Viewport-level settlement (same pattern as Snake / Minesweeper #814): the
- * square stage has `overflow: hidden`, while the finished card is taller once
- * the shared achievement feedback and the challenge action are present. On
- * gameover the overlay leaves the stage, becomes a fixed viewport layer and
- * scrolls vertically if it ever outgrows the screen. The combined width /
- * height query pulls that layer out whenever the stage is too small: narrow
- * screens, 561-860px layouts, landscape phones and short desktop windows
- * (<=720px tall) all share it. The stage needs an explicit z-index because
- * `isolation: isolate` makes it a stacking context: without it the sticky site
- * header (z-index 20) paints over the fixed layer. Ready / playing keep the
- * in-stage overlay unchanged.
+ * Terminal settlement is a viewport-level fixed, scrollable layer at every
+ * viewport (same pattern as Minesweeper #826): the square stage is sized from
+ * the viewport height (`clamp(260px, 52dvh, 480px)`, or 50dvh / 440px below
+ * 860px) and clips with `overflow: hidden`, while the finished card grows past
+ * that square once the shared achievement feedback and the challenge action
+ * are present. A fixed breakpoint cannot know when the card no longer fits:
+ * 1024x768 and 861x800 are wider than 860px and taller than 720px yet still
+ * stage a square smaller than the finished card. Promoting gameover
+ * unconditionally means the card is centred when it fits and scrolls from the
+ * top when it does not, at any viewport. The stage needs an explicit z-index
+ * because `isolation: isolate` makes it a stacking context: without it the
+ * sticky site header (z-index 20) paints over the fixed layer. Ready / playing
+ * keep the in-stage overlay unchanged.
  */
-@media (max-width: 860px), (max-height: 720px) {
-  .game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 12px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
+.game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
-  /* Short cards centre; a taller card starts at the top and scrolls. */
-  .game-2048[data-status="gameover"] .game-2048-overlay-card {
-    margin-block: auto;
-  }
+/* Short cards centre; a taller card starts at the top and scrolls. */
+.game-2048[data-status="gameover"] .game-2048-overlay-card {
+  margin-block: auto;
+}
 
-  .game-2048[data-status="gameover"] .game-2048-stage {
-    z-index: 30;
-  }
+.game-2048[data-status="gameover"] .game-2048-stage {
+  z-index: 30;
 }
 
 /* Narrow-screen HUD, panel and card sizing; the settlement layer is separate. */
