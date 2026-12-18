@@ -163,96 +163,144 @@ const TETRIS_CSS = readFileSync(
   'utf8',
 );
 
-interface Viewport {
+interface CssViewport {
   readonly width: number;
   readonly height: number;
 }
 
-interface MediaBlock {
-  readonly query: string;
+interface ParsedCssRule {
+  readonly media: string | null;
+  readonly selectors: string[];
   readonly body: string;
 }
 
-/** Every `@media <query>` block in source order. */
-function mediaBlocks(css: string): MediaBlock[] {
-  const blocks: MediaBlock[] = [];
+/** Collapse formatting whitespace so a wrapped selector still compares. */
+function normalizeCssSelector(selector: string): string {
+  return selector.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Flatten top-level rules and @media blocks from the comment-stripped
+ * stylesheet. Each rule keeps its media query so the contract below evaluates
+ * the query against real viewport sizes instead of only matching its text.
+ */
+function parseTetrisCssRules(
+  css: string,
+  media: string | null = null,
+): ParsedCssRule[] {
+  const rules: ParsedCssRule[] = [];
   let cursor = 0;
   while (cursor < css.length) {
-    const start = css.indexOf('@media', cursor);
-    if (start < 0) {
+    const open = css.indexOf('{', cursor);
+    if (open < 0) {
       break;
     }
-    const open = css.indexOf('{', start);
-    if (open < 0) {
-      throw new Error('tetris.css 的 @media 缺少左花括号');
-    }
-    const query = css.slice(start + '@media'.length, open).trim();
-    let depth = 0;
-    let end = -1;
-    for (let index = open; index < css.length; index += 1) {
+    const prelude = css.slice(cursor, open).trim();
+    let depth = 1;
+    let index = open + 1;
+    while (index < css.length && depth > 0) {
       if (css[index] === '{') {
         depth += 1;
       } else if (css[index] === '}') {
         depth -= 1;
-        if (depth === 0) {
-          end = index;
-          break;
-        }
       }
+      index += 1;
     }
-    if (end < 0) {
-      throw new Error(`tetris.css 的 @media ${query} 媒体块没有闭合`);
+    const body = css.slice(open + 1, index - 1);
+    if (prelude.startsWith('@media')) {
+      rules.push(
+        ...parseTetrisCssRules(body, prelude.slice('@media'.length).trim()),
+      );
+    } else if (!prelude.startsWith('@')) {
+      rules.push({
+        media,
+        selectors: prelude.split(',').map(normalizeCssSelector),
+        body,
+      });
     }
-    blocks.push({ query, body: css.slice(open + 1, end) });
-    cursor = end + 1;
+    cursor = index;
   }
-  return blocks;
+  return rules;
 }
 
-const TETRIS_MEDIA_BLOCKS = mediaBlocks(TETRIS_CSS);
+const TETRIS_CSS_RULES = parseTetrisCssRules(
+  TETRIS_CSS.replace(/\/\*[\s\S]*?\*\//g, ''),
+);
 
 /**
- * Evaluate the width / height features a media query uses against a viewport.
- * Unknown features (hover, pointer, orientation...) never match, so only the
- * width/height gating the settlement overlay is asserted here.
+ * Evaluate the width / height media features used by tetris.css against a
+ * concrete viewport. Unknown features (hover/pointer) never match, so only the
+ * geometry gating the settlement overlay is asserted.
  */
-function viewportMatchesMediaQuery(query: string, viewport: Viewport): boolean {
-  return query.split(',').some((alternative) => {
-    const features: string[] = [];
-    for (const match of alternative.matchAll(/\(([^)]+)\)/g)) {
-      const feature = match[1];
-      if (feature !== undefined) {
-        features.push(feature.trim());
-      }
-    }
-    if (features.length === 0) {
-      return false;
-    }
-    return features.every((feature) => {
-      const parsed = /^(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px$/.exec(
-        feature,
-      );
-      if (!parsed) {
-        return false;
-      }
-      const [, bound, axis, rawValue] = parsed;
-      if (bound === undefined || axis === undefined || rawValue === undefined) {
-        return false;
-      }
-      const actual = axis === 'width' ? viewport.width : viewport.height;
-      const limit = Number(rawValue);
-      return bound === 'max' ? actual <= limit : actual >= limit;
-    });
-  });
+function tetrisMediaMatches(
+  query: string,
+  viewport: CssViewport,
+): boolean {
+  return query.split(',').some((clause) =>
+    clause
+      .trim()
+      .split(/\s+and\s+/i)
+      .every((condition) => {
+        const trimmed = condition.trim();
+        if (trimmed === '' || trimmed === 'all' || trimmed === 'screen') {
+          return true;
+        }
+        if (trimmed === 'print') {
+          return false;
+        }
+        const match =
+          /^\(\s*(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px\s*\)$/i.exec(
+            trimmed,
+          );
+        if (match === null) {
+          return false;
+        }
+        const bound = match[1]?.toLowerCase();
+        const axis = match[2]?.toLowerCase();
+        const limit = Number(match[3]);
+        if (
+          (bound !== 'min' && bound !== 'max') ||
+          (axis !== 'width' && axis !== 'height') ||
+          !Number.isFinite(limit)
+        ) {
+          return false;
+        }
+        const size = axis === 'width' ? viewport.width : viewport.height;
+        return bound === 'max' ? size <= limit : size >= limit;
+      }),
+  );
 }
 
-/** CSS from every media block whose width / height features match the viewport. */
-function activeMediaCss(viewport: Viewport): string {
-  return TETRIS_MEDIA_BLOCKS.filter((block) =>
-    viewportMatchesMediaQuery(block.query, viewport),
-  )
-    .map((block) => block.body)
-    .join('\n');
+/** Declarations for one exact selector after matching media queries. */
+function tetrisDeclarationsAt(
+  selector: string,
+  viewport: CssViewport,
+): Map<string, string> {
+  const declarations = new Map<string, string>();
+  const wanted = normalizeCssSelector(selector);
+  for (const rule of TETRIS_CSS_RULES) {
+    if (rule.media !== null && !tetrisMediaMatches(rule.media, viewport)) {
+      continue;
+    }
+    if (!rule.selectors.includes(wanted)) {
+      continue;
+    }
+    for (const part of rule.body.split(';')) {
+      const trimmed = part.trim();
+      if (trimmed === '') {
+        continue;
+      }
+      const colon = trimmed.indexOf(':');
+      if (colon <= 0) {
+        continue;
+      }
+      declarations.set(
+        trimmed.slice(0, colon).trim(),
+        trimmed.slice(colon + 1).trim(),
+      );
+    }
+  }
+  return declarations;
 }
 
 /** A ready-with-full-board debug URL: every spawn collides, so the round is over. */
@@ -1507,42 +1555,140 @@ describe('tetris settlement achievement feedback', () => {
     );
   });
 
-  it('releases the game-over overlay from the clipped stage at 768x640, 667x375 and 1280x720', () => {
-    const viewports: readonly Viewport[] = [
-      { width: 768, height: 640 },
-      { width: 667, height: 375 },
-      { width: 1280, height: 720 },
-    ];
-    for (const viewport of viewports) {
-      const label = `${viewport.width}x${viewport.height}`;
-      const activeCss = activeMediaCss(viewport);
-      expect(activeCss, `${label} 应命中终局遮罩的固定定位规则`).toMatch(
-        /\.tetris-game\[data-status="gameover"\] \.tetris-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/,
-      );
-      expect(activeCss, `${label} 应让结算卡片垂直居中`).toMatch(
-        /\.tetris-game\[data-status="gameover"\] \.tetris-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
-      );
-      expect(activeCss, `${label} 应提升终局舞台层级`).toMatch(
-        /\.tetris-game\[data-status="gameover"\] \.tetris-stage\s*\{[^}]*z-index:\s*30;/,
-      );
-    }
-    // READY / playing / paused keep the in-stage absolutely positioned overlay.
-    expect(TETRIS_CSS).not.toMatch(/^\s*\.tetris-overlay\s*\{[^}]*position:\s*fixed/m);
-    expect(TETRIS_CSS).not.toMatch(/^\s*\.tetris-stage\s*\{[^}]*z-index:\s*30/m);
+  const GAMEOVER_OVERLAY =
+    '.tetris-game[data-status="gameover"] .tetris-overlay:not([hidden])';
+  const UNGUARDED_GAMEOVER_OVERLAY =
+    '.tetris-game[data-status="gameover"] .tetris-overlay';
+  const GAMEOVER_CARD =
+    '.tetris-game[data-status="gameover"] .tetris-overlay-card';
+  const GAMEOVER_STAGE =
+    '.tetris-game[data-status="gameover"] .tetris-stage';
+  const LIVE_OVERLAY = '.tetris-overlay';
+  const LIVE_STAGE = '.tetris-stage';
+
+  /**
+   * Every settlement viewport from the issue: the 320px phone, the 561-860px
+   * and short-window ranges, landscape phones, and the roomy edge viewports
+   * (1024x768, 861x800) that the old max-width: 860px / max-height: 720px
+   * query missed. The boundary cases isolate width-only, height-only and
+   * just-past conditions so no fixed breakpoint can pass by coincidence.
+   */
+  const TERMINAL_VIEWPORTS = [
+    { label: '320x640', width: 320, height: 640 },
+    { label: '768x640', width: 768, height: 640 },
+    { label: '667x375', width: 667, height: 375 },
+    { label: '844x390', width: 844, height: 390 },
+    { label: '1280x720', width: 1280, height: 720 },
+    { label: '1024x768', width: 1024, height: 768 },
+    { label: '861x800', width: 861, height: 800 },
+    { label: 'width-only 768x900', width: 768, height: 900 },
+    { label: 'width boundary 860x900', width: 860, height: 900 },
+    { label: 'width edge 861x900', width: 861, height: 900 },
+    { label: 'height-only 900x720', width: 900, height: 720 },
+    { label: 'height edge 900x721', width: 900, height: 721 },
+    { label: 'roomy 1280x900', width: 1280, height: 900 },
+  ] as const;
+
+  it.each(TERMINAL_VIEWPORTS)(
+    'keeps the game-over overlay in the viewport-level scrollable layer at $label',
+    ({ width, height }) => {
+      const viewport: CssViewport = { width, height };
+
+      const overlay = tetrisDeclarationsAt(GAMEOVER_OVERLAY, viewport);
+      expect(overlay.get('position')).toBe('fixed');
+      expect(overlay.get('inset')).toBe('0');
+      expect(overlay.get('z-index')).toBe('40');
+      expect(overlay.get('display')).toBe('flex');
+      expect(overlay.get('flex-direction')).toBe('column');
+      expect(overlay.get('align-items')).toBe('center');
+      expect(overlay.get('justify-content')).toBe('flex-start');
+      expect(overlay.get('padding')).toBe('12px');
+      expect(overlay.get('overflow-x')).toBe('hidden');
+      expect(overlay.get('overflow-y')).toBe('auto');
+      expect(overlay.get('overscroll-behavior')).toBe('contain');
+
+      // Short cards centre; a taller card starts at the top and scrolls.
+      expect(
+        tetrisDeclarationsAt(GAMEOVER_CARD, viewport).get('margin-block'),
+      ).toBe('auto');
+
+      // `isolation: isolate` already forms a stacking context, so the stage
+      // itself must outrank the sticky header (z-index 20) for the fixed
+      // overlay to paint above it.
+      expect(
+        tetrisDeclarationsAt(GAMEOVER_STAGE, viewport).get('z-index'),
+      ).toBe('30');
+
+      // READY / playing / paused keep the in-stage, absolutely positioned
+      // overlay and the plain stage stacking.
+      const liveOverlay = tetrisDeclarationsAt(LIVE_OVERLAY, viewport);
+      expect(liveOverlay.get('position')).toBe('absolute');
+      expect(liveOverlay.get('inset')).toBe('0');
+      expect(liveOverlay.get('z-index')).toBe('3');
+      expect(liveOverlay.get('display')).toBe('grid');
+      expect(liveOverlay.get('place-items')).toBe('center');
+      expect(
+        tetrisDeclarationsAt(LIVE_STAGE, viewport).get('z-index'),
+      ).toBeUndefined();
+    },
+  );
+
+  it('keeps a finished but hidden overlay hidden', () => {
+    // The terminal rule sets `display: flex` with higher specificity than
+    // `.tetris-overlay[hidden]`, so it only applies while the overlay is
+    // visible. Otherwise a finished-but-hidden overlay would beat the base
+    // `[hidden] { display: none; }` contract and still paint.
+    const ruleSelectors = TETRIS_CSS_RULES.flatMap((rule) => rule.selectors);
+    expect(ruleSelectors).not.toContain(UNGUARDED_GAMEOVER_OVERLAY);
+    expect(
+      tetrisDeclarationsAt('.tetris-overlay[hidden]', {
+        width: 1024,
+        height: 768,
+      }).get('display'),
+    ).toBe('none');
   });
 
-  it('keeps the other 560px narrow-screen rules out of the wider settlement query', () => {
-    // 768x640 matches both the combined settlement query and the existing
-    // max-width: 860px layout query, but not the 560px narrow-screen block.
-    const wideCss = activeMediaCss({ width: 768, height: 640 });
-    expect(wideCss).toContain(
-      '.tetris-game[data-status="gameover"] .tetris-overlay',
-    );
-    expect(wideCss).not.toMatch(/\.tetris-hud\s*\{[^}]*display:\s*grid/);
-    expect(wideCss).not.toMatch(/\.tetris-touch-grid\s*\{[^}]*52px/);
-    expect(wideCss).not.toMatch(
-      /\.tetris-overlay-card\s*\{[^}]*padding:\s*20px 16px/,
-    );
+  it('keeps the other 560px phone rules at the narrow breakpoint only', () => {
+    const phone: CssViewport = { width: 320, height: 640 };
+    const wide: CssViewport = { width: 768, height: 640 };
+    const landscape: CssViewport = { width: 667, height: 375 };
+    const expectations: ReadonlyArray<
+      readonly [
+        selector: string,
+        property: string,
+        narrow: string,
+        regular: string,
+      ]
+    > = [
+      ['.tetris-hud', 'display', 'grid', 'flex'],
+      ['.tetris-overlay-card', 'padding', '20px 16px', '26px 22px'],
+      ['.tetris-overlay-card h2', 'font-size', '1.3rem', '1.5rem'],
+      [
+        '.tetris-touch-grid',
+        'grid-template-columns',
+        'repeat(3, 52px)',
+        'repeat(3, 56px)',
+      ],
+      [
+        '.tetris-panel',
+        'grid-template-columns',
+        '1fr',
+        'repeat(2, minmax(0, 1fr))',
+      ],
+    ];
+    for (const [selector, property, narrow, regular] of expectations) {
+      const label = `${selector} ${property}`;
+      expect(tetrisDeclarationsAt(selector, phone).get(property), label).toBe(
+        narrow,
+      );
+      expect(tetrisDeclarationsAt(selector, wide).get(property), label).toBe(
+        regular,
+      );
+      expect(
+        tetrisDeclarationsAt(selector, landscape).get(property),
+        label,
+      ).toBe(regular);
+    }
   });
 });
 
