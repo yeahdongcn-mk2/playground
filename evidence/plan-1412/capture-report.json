@@ -1,35 +1,35 @@
 {
   "script": "evidence/plan-1412/capture.mjs",
   "issue": 1412,
-  "subtask": "t1",
-  "title": "Snake settlement achievement feedback Before / After evidence (Issue #1412 t1)",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1412/capture.mjs --after-commit d1bc6e0dac49cecee686e13722e74e0412dfa262",
+  "subtask": "t2",
+  "title": "Four-game settlement achievement feedback Before / After evidence (Issue #1412 / t2)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1412/capture.mjs",
   "baselineCommit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
   "baselineShort": "9a4d61d5",
-  "afterCommit": "d1bc6e0dac49cecee686e13722e74e0412dfa262",
-  "afterShort": "d1bc6e0d",
+  "afterCommit": "d5503a2695762dac2131460d3d063ceae70516cf",
+  "afterShort": "d5503a26",
   "provenance": {
     "before": {
       "commit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
       "root": ".plan/plan-1412-before",
       "productTreeSha256": "b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57",
-      "fileCount": 158
+      "fileCount": 158,
+      "manifest": "evidence/plan-1412/before-product-tree.json"
     },
     "after": {
-      "commit": "d1bc6e0dac49cecee686e13722e74e0412dfa262",
+      "commit": "d5503a2695762dac2131460d3d063ceae70516cf",
       "root": ".plan/plan-1412-after",
-      "productTreeSha256": "1ed1a8decef3faf4eb734094623d991104bdd69905e8820f9d23f21234097511",
-      "fileCount": 161
+      "productTreeSha256": "0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f",
+      "fileCount": 161,
+      "manifest": "evidence/plan-1412/after-product-tree.json"
     },
     "workingTree": {
-      "productTreeSha256": "1ed1a8decef3faf4eb734094623d991104bdd69905e8820f9d23f21234097511",
+      "productTreeSha256": "0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f",
       "fileCount": 161
     }
   },
   "scenario": {
-    "route": "#/games/snake",
-    "hash": "/#/games/snake?debug=1&food=0,0",
-    "state": "gameover settlement after a real Snake round",
+    "state": "gameover settlement after a real round in each of the four games",
     "theme": "dark",
     "reducedMotion": "reduce",
     "locale": "zh-CN",
@@ -49,28 +49,129 @@
         "height": 640
       }
     ],
-    "seededProgress": {
-      "version": 1,
-      "plays": {
-        "2048": 0,
-        "snake": 9,
-        "tetris": 0,
-        "breakout": 0,
-        "minesweeper": 0,
-        "zhen-sha": 0
-      },
-      "dailyDays": 2
-    },
     "progressStorageKey": "playground:v1:achievement.progress",
-    "expectedUnlocks": [
-      "snake.ten",
-      "plays-10"
-    ],
-    "expectedUnlockTexts": [
-      "新解锁：贪食蛇·十局",
-      "新解锁：十局成就"
-    ],
-    "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局"
+    "games": [
+      {
+        "id": "snake",
+        "title": "贪食蛇",
+        "route": "#/games/snake",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "state": "gameover settlement after Snake hits the top wall",
+        "overlayTitle": "撞上了",
+        "seededProgress": {
+          "version": 1,
+          "plays": {
+            "2048": 0,
+            "snake": 9,
+            "tetris": 0,
+            "breakout": 0,
+            "minesweeper": 0,
+            "zhen-sha": 0
+          },
+          "dailyDays": 2
+        },
+        "expectedUnlocks": [
+          "snake.ten",
+          "plays-10"
+        ],
+        "expectedUnlockTexts": [
+          "新解锁：贪食蛇·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "expectedProgressCount": 10
+      },
+      {
+        "id": "tetris",
+        "title": "俄罗斯方块",
+        "route": "#/games/tetris",
+        "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+        "state": "gameover settlement after a Tetris piece locks at the stack top",
+        "overlayTitle": "堆到顶了",
+        "seededProgress": {
+          "version": 1,
+          "plays": {
+            "2048": 0,
+            "snake": 0,
+            "tetris": 9,
+            "breakout": 0,
+            "minesweeper": 0,
+            "zhen-sha": 0
+          },
+          "dailyDays": 2
+        },
+        "expectedUnlocks": [
+          "tetris.ten",
+          "plays-10"
+        ],
+        "expectedUnlockTexts": [
+          "新解锁：俄罗斯方块·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+        "expectedProgressCount": 10
+      },
+      {
+        "id": "2048",
+        "title": "2048",
+        "route": "#/games/2048",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+        "state": "gameover settlement after the last 2048 move fills the board",
+        "overlayTitle": "新纪录！",
+        "seededProgress": {
+          "version": 1,
+          "plays": {
+            "2048": 9,
+            "snake": 0,
+            "tetris": 0,
+            "breakout": 0,
+            "minesweeper": 0,
+            "zhen-sha": 0
+          },
+          "dailyDays": 2
+        },
+        "expectedUnlocks": [
+          "2048.ten",
+          "plays-10"
+        ],
+        "expectedUnlockTexts": [
+          "新解锁：2048·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+        "expectedProgressCount": 10
+      },
+      {
+        "id": "breakout",
+        "title": "打砖块",
+        "route": "#/games/breakout",
+        "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+        "state": "gameover settlement after Breakout loses its only life",
+        "overlayTitle": "生命用完了",
+        "seededProgress": {
+          "version": 1,
+          "plays": {
+            "2048": 0,
+            "snake": 0,
+            "tetris": 0,
+            "breakout": 9,
+            "minesweeper": 0,
+            "zhen-sha": 0
+          },
+          "dailyDays": 2
+        },
+        "expectedUnlocks": [
+          "breakout.ten",
+          "plays-10"
+        ],
+        "expectedUnlockTexts": [
+          "新解锁：打砖块·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+        "expectedProgressCount": 10
+      }
+    ]
   },
   "environment": {
     "source": "container",
@@ -86,10 +187,13 @@
     {
       "file": "before-snake-settlement-1440x1000.png",
       "phase": "before",
+      "game": "snake",
       "viewport": "1440x1000",
       "fullPage": false,
       "deviceScaleFactor": 1,
       "engine": "chromium",
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=0,0",
       "png": {
         "width": 1440,
         "height": 1000
@@ -105,7 +209,7 @@
         {
           "name": "snake-gameover",
           "pass": true,
-          "detail": "gameover"
+          "detail": "dataset=gameover debug=gameover"
         },
         {
           "name": "overlay-title",
@@ -113,7 +217,17 @@
           "detail": "撞上了"
         },
         {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
           "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
           "pass": true,
           "detail": "0"
         },
@@ -130,7 +244,12 @@
         {
           "name": "no-achievement-feedback",
           "pass": true,
-          "detail": "0"
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
         },
         {
           "name": "png-matches-viewport",
@@ -140,9 +259,15 @@
       ],
       "probe": {
         "phase": "before",
+        "game": "snake",
         "status": "gameover",
+        "debugStatus": "gameover",
         "overlayTitle": "撞上了",
+        "overlayBody": "再来一局，冲一次最高分。",
+        "overlayScore": "本局 0 分 · 最高 0 分",
         "documentTitle": "贪食蛇 · Playground Arcade",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "route": "#/games/snake",
         "viewport": {
           "width": 1440,
           "height": 1000
@@ -156,21 +281,37 @@
           "clientHeight": 1000,
           "overflowX": 0
         },
+        "overlay": {
+          "box": {
+            "x": 222,
+            "y": 193.14,
+            "width": 678,
+            "height": 678,
+            "top": 193.14,
+            "right": 900,
+            "bottom": 871.14,
+            "left": 222
+          },
+          "hidden": false,
+          "scrollWidth": 678,
+          "clientWidth": 678,
+          "overflowX": 0
+        },
         "feedbackCount": 0,
         "feedbackBox": null,
         "feedbackInFrame": false,
         "feedbackVisible": false,
         "feedbackPlacement": false,
         "feedbackParentTestId": null,
+        "unlocked": [],
         "unlockedIds": [],
         "unlockedTexts": [],
-        "expectedUnlocks": [
-          "snake.ten",
-          "plays-10"
-        ],
-        "nextText": "",
-        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
-        "nextState": null,
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
         "overlayActionsChildren": [
           "BUTTON",
           "report-save-action",
@@ -184,8 +325,13 @@
               "x": 406,
               "y": 559.55,
               "width": 150,
-              "height": 45.55
-            }
+              "height": 45.55,
+              "top": 559.55,
+              "right": 556,
+              "bottom": 605.09,
+              "left": 406
+            },
+            "inFrame": true
           },
           {
             "testid": "report-save-button",
@@ -194,8 +340,13 @@
               "x": 566,
               "y": 559.55,
               "width": 150,
-              "height": 45.55
-            }
+              "height": 45.55,
+              "top": 559.55,
+              "right": 716,
+              "bottom": 605.09,
+              "left": 566
+            },
+            "inFrame": true
           },
           {
             "testid": "challenge-button",
@@ -204,25 +355,34 @@
               "x": 406,
               "y": 615.09,
               "width": 310,
-              "height": 45.55
-            }
+              "height": 45.55,
+              "top": 615.09,
+              "right": 716,
+              "bottom": 660.64,
+              "left": 406
+            },
+            "inFrame": true
           }
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540935225}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-18 03:18\",\"accent\":\"#a3e635\"},\"at\":1797563929505}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540933032"
-        }
+          "playground:v1:snake.lastPlayed": "1797563927313"
+        },
+        "allActionsInFrame": true
       }
     },
     {
       "file": "before-snake-settlement-320x640.png",
       "phase": "before",
+      "game": "snake",
       "viewport": "320x640",
       "fullPage": false,
       "deviceScaleFactor": 1,
       "engine": "chromium",
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=0,0",
       "png": {
         "width": 320,
         "height": 640
@@ -238,7 +398,7 @@
         {
           "name": "snake-gameover",
           "pass": true,
-          "detail": "gameover"
+          "detail": "dataset=gameover debug=gameover"
         },
         {
           "name": "overlay-title",
@@ -246,7 +406,17 @@
           "detail": "撞上了"
         },
         {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
           "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
           "pass": true,
           "detail": "0"
         },
@@ -263,7 +433,12 @@
         {
           "name": "no-achievement-feedback",
           "pass": true,
-          "detail": "0"
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
         },
         {
           "name": "png-matches-viewport",
@@ -273,9 +448,15 @@
       ],
       "probe": {
         "phase": "before",
+        "game": "snake",
         "status": "gameover",
+        "debugStatus": "gameover",
         "overlayTitle": "撞上了",
+        "overlayBody": "再来一局，冲一次最高分。",
+        "overlayScore": "本局 0 分 · 最高 0 分",
         "documentTitle": "贪食蛇 · Playground Arcade",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "route": "#/games/snake",
         "viewport": {
           "width": 320,
           "height": 640
@@ -289,21 +470,37 @@
           "clientHeight": 640,
           "overflowX": 0
         },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
         "feedbackCount": 0,
         "feedbackBox": null,
         "feedbackInFrame": false,
         "feedbackVisible": false,
         "feedbackPlacement": false,
         "feedbackParentTestId": null,
+        "unlocked": [],
         "unlockedIds": [],
         "unlockedTexts": [],
-        "expectedUnlocks": [
-          "snake.ten",
-          "plays-10"
-        ],
-        "nextText": "",
-        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
-        "nextState": null,
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
         "overlayActionsChildren": [
           "BUTTON",
           "report-save-action",
@@ -317,8 +514,13 @@
               "x": 29,
               "y": 346.75,
               "width": 127,
-              "height": 44.02
-            }
+              "height": 44.02,
+              "top": 346.75,
+              "right": 156,
+              "bottom": 390.77,
+              "left": 29
+            },
+            "inFrame": true
           },
           {
             "testid": "report-save-button",
@@ -327,8 +529,13 @@
               "x": 164,
               "y": 346.75,
               "width": 127,
-              "height": 44.02
-            }
+              "height": 44.02,
+              "top": 346.75,
+              "right": 291,
+              "bottom": 390.77,
+              "left": 164
+            },
+            "inFrame": true
           },
           {
             "testid": "challenge-button",
@@ -337,25 +544,1170 @@
               "x": 29,
               "y": 398.77,
               "width": 262,
-              "height": 44.02
-            }
+              "height": 44.02,
+              "top": 398.77,
+              "right": 291,
+              "bottom": 442.78,
+              "left": 29
+            },
+            "inFrame": true
           }
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540938858}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-18 03:18\",\"accent\":\"#a3e635\"},\"at\":1797563933221}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540936680"
+          "playground:v1:snake.lastPlayed": "1797563931035"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-tetris-settlement-1440x1000.png",
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 357218,
+      "sha256": "b4196d554bf75e7286b7ee7f4153ef286b221114994a56ef54b06c0d73a1d745",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "tetris-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "堆到顶了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
         }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "tetris",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "堆到顶了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 最高 0 分 · 等级 1 · 消行 0",
+        "documentTitle": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+        "route": "#/games/tetris",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1445,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 387,
+            "y": 193.14,
+            "width": 348,
+            "height": 698,
+            "top": 193.14,
+            "right": 735,
+            "bottom": 891.14,
+            "left": 387
+          },
+          "hidden": false,
+          "scrollWidth": 348,
+          "clientWidth": 348,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 426,
+              "y": 540.38,
+              "width": 270,
+              "height": 45.55,
+              "top": 540.38,
+              "right": 696,
+              "bottom": 585.92,
+              "left": 426
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 426,
+              "y": 595.92,
+              "width": 270,
+              "height": 45.55,
+              "top": 595.92,
+              "right": 696,
+              "bottom": 641.47,
+              "left": 426
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 426,
+              "y": 651.47,
+              "width": 270,
+              "height": 45.55,
+              "top": 651.47,
+              "right": 696,
+              "bottom": 697.02,
+              "left": 426
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:tetris.lastPlayed": "1797563934491",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[0,1],\"timeLabel\":\"2026-12-18 03:18\",\"accent\":\"#c084fc\"},\"at\":1797563935035}]}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-tetris-settlement-320x640.png",
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 141184,
+      "sha256": "5c5eea99da49c37617278aaacd069180c0ecf54ed75777399494abf319cd5911",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "tetris-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "堆到顶了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "tetris",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "堆到顶了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 最高 0 分 · 等级 1 · 消行 0",
+        "documentTitle": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+        "route": "#/games/tetris",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 2134,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 52.2,
+            "y": 253.3,
+            "width": 215.59,
+            "height": 433.19,
+            "top": 253.3,
+            "right": 267.8,
+            "bottom": 686.48,
+            "left": 52.2
+          },
+          "hidden": false,
+          "scrollWidth": 216,
+          "clientWidth": 216,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 85.2,
+              "y": 489.7,
+              "width": 149.59,
+              "height": 45.55,
+              "top": 489.7,
+              "right": 234.8,
+              "bottom": 535.25,
+              "left": 85.2
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 85.2,
+              "y": 545.25,
+              "width": 149.59,
+              "height": 45.55,
+              "top": 545.25,
+              "right": 234.8,
+              "bottom": 590.8,
+              "left": 85.2
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 85.2,
+              "y": 600.8,
+              "width": 149.59,
+              "height": 45.55,
+              "top": 600.8,
+              "right": 234.8,
+              "bottom": 646.34,
+              "left": 85.2
+            },
+            "inFrame": false
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:tetris.lastPlayed": "1797563936490",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[0,1],\"timeLabel\":\"2026-12-18 03:18\",\"accent\":\"#c084fc\"},\"at\":1797563937019}]}"
+        },
+        "allActionsInFrame": false
+      }
+    },
+    {
+      "file": "before-2048-settlement-1440x1000.png",
+      "phase": "before",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 391507,
+      "sha256": "17aeefb779146b6f908a8a1a7a22d096329ddabf65f4cfec68c868d15f09c3ba",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "2048-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "2048",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "documentTitle": "2048 · Playground Arcade",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+        "route": "#/games/2048",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1084,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 322,
+            "y": 193.14,
+            "width": 478,
+            "height": 478,
+            "top": 193.14,
+            "right": 800,
+            "bottom": 671.14,
+            "left": 322
+          },
+          "hidden": false,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 424,
+              "y": 459.14,
+              "width": 133,
+              "height": 45.55,
+              "top": 459.14,
+              "right": 557,
+              "bottom": 504.69,
+              "left": 424
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 565,
+              "y": 459.14,
+              "width": 133,
+              "height": 45.55,
+              "top": 459.14,
+              "right": 698,
+              "bottom": 504.69,
+              "left": 565
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 424,
+              "y": 512.69,
+              "width": 274,
+              "height": 45.55,
+              "top": 512.69,
+              "right": 698,
+              "bottom": 558.23,
+              "left": 424
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:2048.best.normal": "4",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"2048\",\"gameTitle\":\"2048\",\"result\":\"lost\",\"primaryNumber\":4,\"secondaryNumbers\":[16,0],\"timeLabel\":\"2026-12-18 03:18\",\"accent\":\"#fbbf24\"},\"at\":1797563938833}]}",
+          "playground:v1:2048.lastPlayed": "1797563938284",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-2048-settlement-320x640.png",
+      "phase": "before",
+      "game": "2048",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 135714,
+      "sha256": "7db9a383678b685e651cbd4e1c528b3c85092001c14273b72f10fea2349419d4",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "2048-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "2048",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "documentTitle": "2048 · Playground Arcade",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+        "route": "#/games/2048",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1544,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 13,
+            "y": 254.83,
+            "width": 294,
+            "height": 294,
+            "top": 254.83,
+            "right": 307,
+            "bottom": 548.83,
+            "left": 13
+          },
+          "hidden": false,
+          "scrollWidth": 294,
+          "clientWidth": 294,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 46,
+              "y": 465.41,
+              "width": 110,
+              "height": 45.55,
+              "top": 465.41,
+              "right": 156,
+              "bottom": 510.95,
+              "left": 46
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 465.41,
+              "width": 110,
+              "height": 45.55,
+              "top": 465.41,
+              "right": 274,
+              "bottom": 510.95,
+              "left": 164
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 46,
+              "y": 518.95,
+              "width": 228,
+              "height": 45.55,
+              "top": 518.95,
+              "right": 274,
+              "bottom": 564.5,
+              "left": 46
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:2048.best.normal": "4",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"2048\",\"gameTitle\":\"2048\",\"result\":\"lost\",\"primaryNumber\":4,\"secondaryNumbers\":[16,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#fbbf24\"},\"at\":1797563940814}]}",
+          "playground:v1:2048.lastPlayed": "1797563940256",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-breakout-settlement-1440x1000.png",
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 359461,
+      "sha256": "099bdf16da7e49d1c743adf27e25cd7475cbaacb5fa51fc9b361809a7918a363",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "breakout-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "生命用完了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "breakout",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "生命用完了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 到达第 1 关",
+        "documentTitle": "打砖块 · Playground Arcade",
+        "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+        "route": "#/games/breakout",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1220,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 347,
+            "y": 193.14,
+            "width": 428,
+            "height": 643,
+            "top": 193.14,
+            "right": 775,
+            "bottom": 836.14,
+            "left": 347
+          },
+          "hidden": false,
+          "scrollWidth": 428,
+          "clientWidth": 428,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 424,
+              "y": 512.88,
+              "width": 274,
+              "height": 45.55,
+              "top": 512.88,
+              "right": 698,
+              "bottom": 558.42,
+              "left": 424
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 424,
+              "y": 568.42,
+              "width": 274,
+              "height": 45.55,
+              "top": 568.42,
+              "right": 698,
+              "bottom": 613.97,
+              "left": 424
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 424,
+              "y": 623.97,
+              "width": 274,
+              "height": 45.55,
+              "top": 623.97,
+              "right": 698,
+              "bottom": 669.52,
+              "left": 424
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"breakout\",\"gameTitle\":\"打砖块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[1,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#22d3ee\"},\"at\":1797563942109}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:breakout.lastPlayed": "1797563942017"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-breakout-settlement-320x640.png",
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 132701,
+      "sha256": "56e94dfe47db01d8f849023e843ec1157121b0b5d68d4dea31db604b9481e8c3",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "breakout-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "生命用完了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "breakout",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "生命用完了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 到达第 1 关",
+        "documentTitle": "打砖块 · Playground Arcade",
+        "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+        "route": "#/games/breakout",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1826,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 13.8,
+            "y": 254.83,
+            "width": 292.39,
+            "height": 439.58,
+            "top": 254.83,
+            "right": 306.19,
+            "bottom": 694.41,
+            "left": 13.8
+          },
+          "hidden": false,
+          "scrollWidth": 292,
+          "clientWidth": 292,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 46.8,
+              "y": 470.28,
+              "width": 226.39,
+              "height": 45.55,
+              "top": 470.28,
+              "right": 273.19,
+              "bottom": 515.83,
+              "left": 46.8
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 46.8,
+              "y": 525.83,
+              "width": 226.39,
+              "height": 45.55,
+              "top": 525.83,
+              "right": 273.19,
+              "bottom": 571.38,
+              "left": 46.8
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 46.8,
+              "y": 581.38,
+              "width": 226.39,
+              "height": 45.55,
+              "top": 581.38,
+              "right": 273.19,
+              "bottom": 626.92,
+              "left": 46.8
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"breakout\",\"gameTitle\":\"打砖块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[1,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#22d3ee\"},\"at\":1797563944092}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:breakout.lastPlayed": "1797563944001"
+        },
+        "allActionsInFrame": true
       }
     },
     {
       "file": "after-snake-settlement-1440x1000.png",
       "phase": "after",
+      "game": "snake",
       "viewport": "1440x1000",
       "fullPage": false,
       "deviceScaleFactor": 1,
       "engine": "chromium",
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=0,0",
       "png": {
         "width": 1440,
         "height": 1000
@@ -371,7 +1723,7 @@
         {
           "name": "snake-gameover",
           "pass": true,
-          "detail": "gameover"
+          "detail": "dataset=gameover debug=gameover"
         },
         {
           "name": "overlay-title",
@@ -379,7 +1731,17 @@
           "detail": "撞上了"
         },
         {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
           "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
           "pass": true,
           "detail": "0"
         },
@@ -406,7 +1768,7 @@
         {
           "name": "feedback-visible",
           "pass": true,
-          "detail": "{\"x\":406,\"y\":638.06,\"width\":310,\"height\":55.16}"
+          "detail": "{\"x\":406,\"y\":638.06,\"width\":310,\"height\":55.16,\"top\":638.06,\"right\":716,\"bottom\":693.22,\"left\":406}"
         },
         {
           "name": "unlocked-badges",
@@ -426,10 +1788,20 @@
         {
           "name": "feedback-in-frame",
           "pass": true,
-          "detail": "{\"x\":406,\"y\":638.06,\"width\":310,\"height\":55.16}"
+          "detail": "{\"x\":406,\"y\":638.06,\"width\":310,\"height\":55.16,\"top\":638.06,\"right\":716,\"bottom\":693.22,\"left\":406}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":406,\"y\":673.53,\"width\":310,\"height\":19.69,\"top\":673.53,\"right\":716,\"bottom\":693.22,\"left\":406}"
         },
         {
           "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
           "pass": true,
           "detail": "[]"
         },
@@ -446,9 +1818,15 @@
       ],
       "probe": {
         "phase": "after",
+        "game": "snake",
         "status": "gameover",
+        "debugStatus": "gameover",
         "overlayTitle": "撞上了",
+        "overlayBody": "再来一局，冲一次最高分。",
+        "overlayScore": "本局 0 分 · 最高 0 分",
         "documentTitle": "贪食蛇 · Playground Arcade",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "route": "#/games/snake",
         "viewport": {
           "width": 1440,
           "height": 1000
@@ -462,17 +1840,67 @@
           "clientHeight": 1000,
           "overflowX": 0
         },
+        "overlay": {
+          "box": {
+            "x": 222,
+            "y": 193.14,
+            "width": 678,
+            "height": 678,
+            "top": 193.14,
+            "right": 900,
+            "bottom": 871.14,
+            "left": 222
+          },
+          "hidden": false,
+          "scrollWidth": 678,
+          "clientWidth": 678,
+          "overflowX": 0
+        },
         "feedbackCount": 1,
         "feedbackBox": {
           "x": 406,
           "y": 638.06,
           "width": 310,
-          "height": 55.16
+          "height": 55.16,
+          "top": 638.06,
+          "right": 716,
+          "bottom": 693.22,
+          "left": 406
         },
         "feedbackInFrame": true,
         "feedbackVisible": true,
         "feedbackPlacement": true,
         "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 406,
+              "y": 638.06,
+              "width": 133.2,
+              "height": 27.47,
+              "top": 638.06,
+              "right": 539.2,
+              "bottom": 665.53,
+              "left": 406
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 545.2,
+              "y": 638.06,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 638.06,
+              "right": 662.95,
+              "bottom": 665.53,
+              "left": 545.2
+            }
+          }
+        ],
         "unlockedIds": [
           "snake.ten",
           "plays-10"
@@ -481,13 +1909,21 @@
           "新解锁：贪食蛇·十局",
           "新解锁：十局成就"
         ],
-        "expectedUnlocks": [
-          "snake.ten",
-          "plays-10"
-        ],
-        "nextText": "下一枚：俄罗斯方块·首局，还差 1 局",
-        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
-        "nextState": null,
+        "next": {
+          "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 406,
+            "y": 673.53,
+            "width": 310,
+            "height": 19.69,
+            "top": 673.53,
+            "right": 716,
+            "bottom": 693.22,
+            "left": 406
+          },
+          "inFrame": true
+        },
         "overlayActionsChildren": [
           "BUTTON",
           "report-save-action",
@@ -502,8 +1938,13 @@
               "x": 406,
               "y": 526.97,
               "width": 150,
-              "height": 45.55
-            }
+              "height": 45.55,
+              "top": 526.97,
+              "right": 556,
+              "bottom": 572.52,
+              "left": 406
+            },
+            "inFrame": true
           },
           {
             "testid": "report-save-button",
@@ -512,8 +1953,13 @@
               "x": 566,
               "y": 526.97,
               "width": 150,
-              "height": 45.55
-            }
+              "height": 45.55,
+              "top": 526.97,
+              "right": 716,
+              "bottom": 572.52,
+              "left": 566
+            },
+            "inFrame": true
           },
           {
             "testid": "challenge-button",
@@ -522,25 +1968,34 @@
               "x": 406,
               "y": 582.52,
               "width": 310,
-              "height": 45.55
-            }
+              "height": 45.55,
+              "top": 582.52,
+              "right": 716,
+              "bottom": 628.06,
+              "left": 406
+            },
+            "inFrame": true
           }
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540942524}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#a3e635\"},\"at\":1797563948221}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540940345"
-        }
+          "playground:v1:snake.lastPlayed": "1797563946041"
+        },
+        "allActionsInFrame": true
       }
     },
     {
       "file": "after-snake-settlement-320x640.png",
       "phase": "after",
+      "game": "snake",
       "viewport": "320x640",
       "fullPage": false,
       "deviceScaleFactor": 1,
       "engine": "chromium",
+      "route": "#/games/snake",
+      "hash": "#/games/snake?debug=1&food=0,0",
       "png": {
         "width": 320,
         "height": 640
@@ -556,7 +2011,7 @@
         {
           "name": "snake-gameover",
           "pass": true,
-          "detail": "gameover"
+          "detail": "dataset=gameover debug=gameover"
         },
         {
           "name": "overlay-title",
@@ -564,7 +2019,17 @@
           "detail": "撞上了"
         },
         {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
           "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
           "pass": true,
           "detail": "0"
         },
@@ -591,7 +2056,7 @@
         {
           "name": "feedback-visible",
           "pass": true,
-          "detail": "{\"x\":29,\"y\":419.2,\"width\":262,\"height\":55.16}"
+          "detail": "{\"x\":29,\"y\":419.2,\"width\":262,\"height\":55.16,\"top\":419.2,\"right\":291,\"bottom\":474.36,\"left\":29}"
         },
         {
           "name": "unlocked-badges",
@@ -611,10 +2076,20 @@
         {
           "name": "feedback-in-frame",
           "pass": true,
-          "detail": "{\"x\":29,\"y\":419.2,\"width\":262,\"height\":55.16}"
+          "detail": "{\"x\":29,\"y\":419.2,\"width\":262,\"height\":55.16,\"top\":419.2,\"right\":291,\"bottom\":474.36,\"left\":29}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":454.67,\"width\":262,\"height\":19.69,\"top\":454.67,\"right\":291,\"bottom\":474.36,\"left\":29}"
         },
         {
           "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
           "pass": true,
           "detail": "[]"
         },
@@ -631,9 +2106,15 @@
       ],
       "probe": {
         "phase": "after",
+        "game": "snake",
         "status": "gameover",
+        "debugStatus": "gameover",
         "overlayTitle": "撞上了",
+        "overlayBody": "再来一局，冲一次最高分。",
+        "overlayScore": "本局 0 分 · 最高 0 分",
         "documentTitle": "贪食蛇 · Playground Arcade",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "route": "#/games/snake",
         "viewport": {
           "width": 320,
           "height": 640
@@ -647,17 +2128,67 @@
           "clientHeight": 640,
           "overflowX": 0
         },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
         "feedbackCount": 1,
         "feedbackBox": {
           "x": 29,
           "y": 419.2,
           "width": 262,
-          "height": 55.16
+          "height": 55.16,
+          "top": 419.2,
+          "right": 291,
+          "bottom": 474.36,
+          "left": 29
         },
         "feedbackInFrame": true,
         "feedbackVisible": true,
         "feedbackPlacement": true,
         "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 29,
+              "y": 419.2,
+              "width": 133.2,
+              "height": 27.47,
+              "top": 419.2,
+              "right": 162.2,
+              "bottom": 446.67,
+              "left": 29
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 168.2,
+              "y": 419.2,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 419.2,
+              "right": 285.95,
+              "bottom": 446.67,
+              "left": 168.2
+            }
+          }
+        ],
         "unlockedIds": [
           "snake.ten",
           "plays-10"
@@ -666,13 +2197,21 @@
           "新解锁：贪食蛇·十局",
           "新解锁：十局成就"
         ],
-        "expectedUnlocks": [
-          "snake.ten",
-          "plays-10"
-        ],
-        "nextText": "下一枚：俄罗斯方块·首局，还差 1 局",
-        "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
-        "nextState": null,
+        "next": {
+          "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 29,
+            "y": 454.67,
+            "width": 262,
+            "height": 19.69,
+            "top": 454.67,
+            "right": 291,
+            "bottom": 474.36,
+            "left": 29
+          },
+          "inFrame": true
+        },
         "overlayActionsChildren": [
           "BUTTON",
           "report-save-action",
@@ -687,8 +2226,13 @@
               "x": 29,
               "y": 315.17,
               "width": 127,
-              "height": 44.02
-            }
+              "height": 44.02,
+              "top": 315.17,
+              "right": 156,
+              "bottom": 359.19,
+              "left": 29
+            },
+            "inFrame": true
           },
           {
             "testid": "report-save-button",
@@ -697,8 +2241,13 @@
               "x": 164,
               "y": 315.17,
               "width": 127,
-              "height": 44.02
-            }
+              "height": 44.02,
+              "top": 315.17,
+              "right": 291,
+              "bottom": 359.19,
+              "left": 164
+            },
+            "inFrame": true
           },
           {
             "testid": "challenge-button",
@@ -707,16 +2256,1752 @@
               "x": 29,
               "y": 367.19,
               "width": 262,
-              "height": 44.02
-            }
+              "height": 44.02,
+              "top": 367.19,
+              "right": 291,
+              "bottom": 411.2,
+              "left": 29
+            },
+            "inFrame": true
           }
         ],
         "overlaps": [],
         "storage": {
-          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-17 20:55\",\"accent\":\"#a3e635\"},\"at\":1797540946141}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"snake\",\"gameTitle\":\"贪食蛇\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[3,150],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#a3e635\"},\"at\":1797563951921}]}",
           "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":10,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
-          "playground:v1:snake.lastPlayed": "1797540943977"
+          "playground:v1:snake.lastPlayed": "1797563949731"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-tetris-settlement-1440x1000.png",
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 359338,
+      "sha256": "1d57dcb7f15fcdcd93be5e39db89863fd021a2e98d3d6b670f7d9ac042620e9b",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "tetris-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "堆到顶了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":426,\"y\":657.7,\"width\":270,\"height\":88.63,\"top\":657.7,\"right\":696,\"bottom\":746.33,\"left\":426}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"tetris.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：俄罗斯方块·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":426,\"y\":657.7,\"width\":270,\"height\":88.63,\"top\":657.7,\"right\":696,\"bottom\":746.33,\"left\":426}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":426,\"y\":726.64,\"width\":270,\"height\":19.69,\"top\":726.64,\"right\":696,\"bottom\":746.33,\"left\":426}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
         }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "tetris",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "堆到顶了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 最高 0 分 · 等级 1 · 消行 0",
+        "documentTitle": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+        "route": "#/games/tetris",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1445,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 387,
+            "y": 193.14,
+            "width": 348,
+            "height": 698,
+            "top": 193.14,
+            "right": 735,
+            "bottom": 891.14,
+            "left": 387
+          },
+          "hidden": false,
+          "scrollWidth": 348,
+          "clientWidth": 348,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 426,
+          "y": 657.7,
+          "width": 270,
+          "height": 88.63,
+          "top": 657.7,
+          "right": 696,
+          "bottom": 746.33,
+          "left": 426
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 426,
+              "y": 657.7,
+              "width": 158.14,
+              "height": 27.47,
+              "top": 657.7,
+              "right": 584.14,
+              "bottom": 685.17,
+              "left": 426
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 426,
+              "y": 691.17,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 691.17,
+              "right": 543.75,
+              "bottom": 718.64,
+              "left": 426
+            }
+          }
+        ],
+        "unlockedIds": [
+          "tetris.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：俄罗斯方块·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 426,
+            "y": 726.64,
+            "width": 270,
+            "height": 19.69,
+            "top": 726.64,
+            "right": 696,
+            "bottom": 746.33,
+            "left": 426
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 426,
+              "y": 491.06,
+              "width": 270,
+              "height": 45.55,
+              "top": 491.06,
+              "right": 696,
+              "bottom": 536.61,
+              "left": 426
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 426,
+              "y": 546.61,
+              "width": 270,
+              "height": 45.55,
+              "top": 546.61,
+              "right": 696,
+              "bottom": 592.16,
+              "left": 426
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 426,
+              "y": 602.16,
+              "width": 270,
+              "height": 45.55,
+              "top": 602.16,
+              "right": 696,
+              "bottom": 647.7,
+              "left": 426
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:tetris.lastPlayed": "1797563953197",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[0,1],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#c084fc\"},\"at\":1797563953730}]}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-tetris-settlement-320x640.png",
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/tetris",
+      "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 124122,
+      "sha256": "f7ec5a1226679fe3f98bc212019c3f64d8900a9d48defe5f972e24362c0d7a70",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "tetris-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "堆到顶了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":445.8,\"width\":262,\"height\":88.63,\"top\":445.8,\"right\":291,\"bottom\":534.42,\"left\":29}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"tetris.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：俄罗斯方块·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":445.8,\"width\":262,\"height\":88.63,\"top\":445.8,\"right\":291,\"bottom\":534.42,\"left\":29}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":514.73,\"width\":262,\"height\":19.69,\"top\":514.73,\"right\":291,\"bottom\":534.42,\"left\":29}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "tetris",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "堆到顶了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 最高 0 分 · 等级 1 · 消行 0",
+        "documentTitle": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+        "route": "#/games/tetris",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 2134,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 29,
+          "y": 445.8,
+          "width": 262,
+          "height": 88.63,
+          "top": 445.8,
+          "right": 291,
+          "bottom": 534.42,
+          "left": 29
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 29,
+              "y": 445.8,
+              "width": 158.14,
+              "height": 27.47,
+              "top": 445.8,
+              "right": 187.14,
+              "bottom": 473.27,
+              "left": 29
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 29,
+              "y": 479.27,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 479.27,
+              "right": 146.75,
+              "bottom": 506.73,
+              "left": 29
+            }
+          }
+        ],
+        "unlockedIds": [
+          "tetris.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：俄罗斯方块·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 29,
+            "y": 514.73,
+            "width": 262,
+            "height": 19.69,
+            "top": 514.73,
+            "right": 291,
+            "bottom": 534.42,
+            "left": 29
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 279.16,
+              "width": 262,
+              "height": 45.55,
+              "top": 279.16,
+              "right": 291,
+              "bottom": 324.7,
+              "left": 29
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 29,
+              "y": 334.7,
+              "width": 262,
+              "height": 45.55,
+              "top": 334.7,
+              "right": 291,
+              "bottom": 380.25,
+              "left": 29
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 390.25,
+              "width": 262,
+              "height": 45.55,
+              "top": 390.25,
+              "right": 291,
+              "bottom": 435.8,
+              "left": 29
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:tetris.lastPlayed": "1797563955249",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":10,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"tetris\",\"gameTitle\":\"俄罗斯方块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[0,1],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#c084fc\"},\"at\":1797563955778}]}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-2048-settlement-1440x1000.png",
+      "phase": "after",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 393302,
+      "sha256": "e344b131ce17b0b2d23d790d25662925b273ab0480ec81ba5d98b9ca0cf72480",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "2048-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"achievement-feedback\",\"challenge-action\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":424,\"y\":481.11,\"width\":274,\"height\":55.16,\"top\":481.11,\"right\":698,\"bottom\":536.27,\"left\":424}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"2048.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：2048·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":424,\"y\":481.11,\"width\":274,\"height\":55.16,\"top\":481.11,\"right\":698,\"bottom\":536.27,\"left\":424}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":424,\"y\":516.58,\"width\":274,\"height\":19.69,\"top\":516.58,\"right\":698,\"bottom\":536.27,\"left\":424}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "2048",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "documentTitle": "2048 · Playground Arcade",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+        "route": "#/games/2048",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1084,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 322,
+            "y": 193.14,
+            "width": 478,
+            "height": 478,
+            "top": 193.14,
+            "right": 800,
+            "bottom": 671.14,
+            "left": 322
+          },
+          "hidden": false,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 424,
+          "y": 481.11,
+          "width": 274,
+          "height": 55.16,
+          "top": 481.11,
+          "right": 698,
+          "bottom": 536.27,
+          "left": 424
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "2048.ten",
+            "text": "新解锁：2048·十局",
+            "box": {
+              "x": 424,
+              "y": 481.11,
+              "width": 125.7,
+              "height": 27.47,
+              "top": 481.11,
+              "right": 549.7,
+              "bottom": 508.58,
+              "left": 424
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 555.7,
+              "y": 481.11,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 481.11,
+              "right": 673.45,
+              "bottom": 508.58,
+              "left": 555.7
+            }
+          }
+        ],
+        "unlockedIds": [
+          "2048.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：2048·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 424,
+            "y": 516.58,
+            "width": 274,
+            "height": 19.69,
+            "top": 516.58,
+            "right": 698,
+            "bottom": 536.27,
+            "left": 424
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "achievement-feedback",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 424,
+              "y": 427.56,
+              "width": 133,
+              "height": 45.55,
+              "top": 427.56,
+              "right": 557,
+              "bottom": 473.11,
+              "left": 424
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 565,
+              "y": 427.56,
+              "width": 133,
+              "height": 45.55,
+              "top": 427.56,
+              "right": 698,
+              "bottom": 473.11,
+              "left": 565
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 424,
+              "y": 544.27,
+              "width": 274,
+              "height": 45.55,
+              "top": 544.27,
+              "right": 698,
+              "bottom": 589.81,
+              "left": 424
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:2048.best.normal": "4",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"2048\",\"gameTitle\":\"2048\",\"result\":\"lost\",\"primaryNumber\":4,\"secondaryNumbers\":[16,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#fbbf24\"},\"at\":1797563957616}]}",
+          "playground:v1:2048.lastPlayed": "1797563957046",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-2048-settlement-320x640.png",
+      "phase": "after",
+      "game": "2048",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/2048",
+      "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 133242,
+      "sha256": "e2a1ea5cb09566606aad8b5307d48b8f92196cd78bb8cee11253435c4a19ca43",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "2048-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"achievement-feedback\",\"challenge-action\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":366.42,\"width\":262,\"height\":55.16,\"top\":366.42,\"right\":291,\"bottom\":421.58,\"left\":29}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"2048.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：2048·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":366.42,\"width\":262,\"height\":55.16,\"top\":366.42,\"right\":291,\"bottom\":421.58,\"left\":29}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":401.89,\"width\":262,\"height\":19.69,\"top\":401.89,\"right\":291,\"bottom\":421.58,\"left\":29}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "2048",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "documentTitle": "2048 · Playground Arcade",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8",
+        "route": "#/games/2048",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1544,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 29,
+          "y": 366.42,
+          "width": 262,
+          "height": 55.16,
+          "top": 366.42,
+          "right": 291,
+          "bottom": 421.58,
+          "left": 29
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "2048.ten",
+            "text": "新解锁：2048·十局",
+            "box": {
+              "x": 29,
+              "y": 366.42,
+              "width": 125.7,
+              "height": 27.47,
+              "top": 366.42,
+              "right": 154.7,
+              "bottom": 393.89,
+              "left": 29
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 160.7,
+              "y": 366.42,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 366.42,
+              "right": 278.45,
+              "bottom": 393.89,
+              "left": 160.7
+            }
+          }
+        ],
+        "unlockedIds": [
+          "2048.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：2048·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 29,
+            "y": 401.89,
+            "width": 262,
+            "height": 19.69,
+            "top": 401.89,
+            "right": 291,
+            "bottom": 421.58,
+            "left": 29
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "achievement-feedback",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 312.88,
+              "width": 127,
+              "height": 45.55,
+              "top": 312.88,
+              "right": 156,
+              "bottom": 358.42,
+              "left": 29
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 312.88,
+              "width": 127,
+              "height": 45.55,
+              "top": 312.88,
+              "right": 291,
+              "bottom": 358.42,
+              "left": 164
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 428.58,
+              "width": 262,
+              "height": 45.55,
+              "top": 428.58,
+              "right": 291,
+              "bottom": 474.13,
+              "left": 29
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:2048.best.normal": "4",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"2048\",\"gameTitle\":\"2048\",\"result\":\"lost\",\"primaryNumber\":4,\"secondaryNumbers\":[16,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#fbbf24\"},\"at\":1797563959614}]}",
+          "playground:v1:2048.lastPlayed": "1797563959052",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-breakout-settlement-1440x1000.png",
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 366928,
+      "sha256": "1bb2440b1a66e995e3d7a69d09729a7c6b82424435c3ea5eaf9f34d9b5cececf",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "breakout-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "生命用完了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":424,\"y\":646.94,\"width\":274,\"height\":55.16,\"top\":646.94,\"right\":698,\"bottom\":702.09,\"left\":424}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"breakout.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：打砖块·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":424,\"y\":646.94,\"width\":274,\"height\":55.16,\"top\":646.94,\"right\":698,\"bottom\":702.09,\"left\":424}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":424,\"y\":682.41,\"width\":274,\"height\":19.69,\"top\":682.41,\"right\":698,\"bottom\":702.09,\"left\":424}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "breakout",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "生命用完了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 到达第 1 关",
+        "documentTitle": "打砖块 · Playground Arcade",
+        "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+        "route": "#/games/breakout",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1220,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 347,
+            "y": 193.14,
+            "width": 428,
+            "height": 643,
+            "top": 193.14,
+            "right": 775,
+            "bottom": 836.14,
+            "left": 347
+          },
+          "hidden": false,
+          "scrollWidth": 428,
+          "clientWidth": 428,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 424,
+          "y": 646.94,
+          "width": 274,
+          "height": 55.16,
+          "top": 646.94,
+          "right": 698,
+          "bottom": 702.09,
+          "left": 424
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "breakout.ten",
+            "text": "新解锁：打砖块·十局",
+            "box": {
+              "x": 424,
+              "y": 646.94,
+              "width": 133.2,
+              "height": 27.47,
+              "top": 646.94,
+              "right": 557.2,
+              "bottom": 674.41,
+              "left": 424
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 563.2,
+              "y": 646.94,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 646.94,
+              "right": 680.95,
+              "bottom": 674.41,
+              "left": 563.2
+            }
+          }
+        ],
+        "unlockedIds": [
+          "breakout.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：打砖块·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 424,
+            "y": 682.41,
+            "width": 274,
+            "height": 19.69,
+            "top": 682.41,
+            "right": 698,
+            "bottom": 702.09,
+            "left": 424
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 424,
+              "y": 480.3,
+              "width": 274,
+              "height": 45.55,
+              "top": 480.3,
+              "right": 698,
+              "bottom": 525.84,
+              "left": 424
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 424,
+              "y": 535.84,
+              "width": 274,
+              "height": 45.55,
+              "top": 535.84,
+              "right": 698,
+              "bottom": 581.39,
+              "left": 424
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 424,
+              "y": 591.39,
+              "width": 274,
+              "height": 45.55,
+              "top": 591.39,
+              "right": 698,
+              "bottom": 636.94,
+              "left": 424
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"breakout\",\"gameTitle\":\"打砖块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[1,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#22d3ee\"},\"at\":1797563960942}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:breakout.lastPlayed": "1797563960848"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-breakout-settlement-320x640.png",
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/breakout",
+      "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 115483,
+      "sha256": "6bf7cd41f834a301c9c3bda8d785248b963c97bf6467dd20aa5292ac6019696a",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "breakout-gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "生命用完了"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"BUTTON\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":449.73,\"width\":262,\"height\":55.16,\"top\":449.73,\"right\":291,\"bottom\":504.89,\"left\":29}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"breakout.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：打砖块·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":449.73,\"width\":262,\"height\":55.16,\"top\":449.73,\"right\":291,\"bottom\":504.89,\"left\":29}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":29,\"y\":485.2,\"width\":262,\"height\":19.69,\"top\":485.2,\"right\":291,\"bottom\":504.89,\"left\":29}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "breakout",
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "overlayTitle": "生命用完了",
+        "overlayBody": "按 R 或点击按钮，再来一局。",
+        "overlayScore": "本局 0 分 · 到达第 1 关",
+        "documentTitle": "打砖块 · Playground Arcade",
+        "hash": "#/games/breakout?debug=1&seed=7&lives=1&ball=240%2C700%2C0%2C320",
+        "route": "#/games/breakout",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1826,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 29,
+          "y": 449.73,
+          "width": 262,
+          "height": 55.16,
+          "top": 449.73,
+          "right": 291,
+          "bottom": 504.89,
+          "left": 29
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "breakout.ten",
+            "text": "新解锁：打砖块·十局",
+            "box": {
+              "x": 29,
+              "y": 449.73,
+              "width": 133.2,
+              "height": 27.47,
+              "top": 449.73,
+              "right": 162.2,
+              "bottom": 477.2,
+              "left": 29
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 168.2,
+              "y": 449.73,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 449.73,
+              "right": 285.95,
+              "bottom": 477.2,
+              "left": 168.2
+            }
+          }
+        ],
+        "unlockedIds": [
+          "breakout.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：打砖块·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 29,
+            "y": 485.2,
+            "width": 262,
+            "height": 19.69,
+            "top": 485.2,
+            "right": 291,
+            "bottom": 504.89,
+            "left": 29
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "BUTTON",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 283.09,
+              "width": 262,
+              "height": 45.55,
+              "top": 283.09,
+              "right": 291,
+              "bottom": 328.64,
+              "left": 29
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 29,
+              "y": 338.64,
+              "width": 262,
+              "height": 45.55,
+              "top": 338.64,
+              "right": 291,
+              "bottom": 384.19,
+              "left": 29
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 394.19,
+              "width": 262,
+              "height": 45.55,
+              "top": 394.19,
+              "right": 291,
+              "bottom": 439.73,
+              "left": 29
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"breakout\",\"gameTitle\":\"打砖块\",\"result\":\"lost\",\"primaryNumber\":0,\"secondaryNumbers\":[1,0],\"timeLabel\":\"2026-12-18 03:19\",\"accent\":\"#22d3ee\"},\"at\":1797563962908}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":10,\"minesweeper\":0,\"zhen-sha\":0},\"dailyDays\":2}",
+          "playground:v1:breakout.lastPlayed": "1797563962815"
+        },
+        "allActionsInFrame": true
       }
     }
   ]
