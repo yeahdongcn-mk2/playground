@@ -3,7 +3,6 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
  * Structural guard for the 2048 terminal overlay Before / After evidence line
@@ -29,8 +28,13 @@ const AFTER_COMMIT = '955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6';
 const AFTER_SHORT = '955d01c7';
 const BEFORE_PRODUCT_TREE_SHA256 =
   'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
+const BEFORE_PRODUCT_FILE_COUNT = 161;
 const AFTER_PRODUCT_TREE_SHA256 =
   '3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411';
+const AFTER_PRODUCT_FILE_COUNT = 161;
+const FIXED_ARCHIVE_PROVENANCE =
+  `证据来自两棵固定归档树（Before \`${BASELINE_SHORT}\`、After \`${AFTER_SHORT}\`），` +
+  '不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。';
 
 interface AssertionRecord {
   readonly name: string;
@@ -54,6 +58,13 @@ interface ReportRow {
   readonly sha256: string;
 }
 
+interface PinnedProvenance {
+  readonly commit: string;
+  readonly root: string;
+  readonly productTreeSha256: string;
+  readonly fileCount: number;
+}
+
 interface CaptureReport {
   readonly issue: number;
   readonly subtask: string;
@@ -63,20 +74,8 @@ interface CaptureReport {
   readonly afterShort: string;
   readonly captureCommand: string;
   readonly provenance: {
-    readonly before: {
-      readonly commit: string;
-      readonly productTreeSha256: string;
-      readonly fileCount: number;
-    };
-    readonly after: {
-      readonly commit: string;
-      readonly productTreeSha256: string;
-      readonly fileCount: number;
-    };
-    readonly workingTree: {
-      readonly productTreeSha256: string;
-      readonly fileCount: number;
-    };
+    readonly before: PinnedProvenance;
+    readonly after: PinnedProvenance;
   };
   readonly scenario: {
     readonly viewports: readonly string[];
@@ -134,35 +133,69 @@ function relativeLinks(text: string): string[] {
 }
 
 describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () => {
-  it('pins the before / after revisions, provenance digests and recapture command', () => {
+  it('pins both fixed archive trees, provenance and the recapture command', () => {
     expect(report.issue).toBe(1472);
     expect(report.subtask).toBe('t1');
     expect(report.baselineCommit).toBe(BASELINE_COMMIT);
     expect(report.baselineShort).toBe(BASELINE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
-    expect(report.provenance.before.commit).toBe(BASELINE_COMMIT);
-    expect(report.provenance.before.productTreeSha256).toBe(
-      BEFORE_PRODUCT_TREE_SHA256,
-    );
-    expect(report.provenance.after.commit).toBe(AFTER_COMMIT);
-    expect(report.provenance.after.productTreeSha256).toBe(
-      AFTER_PRODUCT_TREE_SHA256,
-    );
-    expect(report.provenance.workingTree.productTreeSha256).toBe(
-      AFTER_PRODUCT_TREE_SHA256,
-    );
-    // The committed evidence / docs / guard test must not change the product
-    // tree the After screenshots were taken from.
-    const current = computeProductTreeDigest(ROOT);
-    expect(current.sha256).toBe(AFTER_PRODUCT_TREE_SHA256);
-    expect(Object.keys(current.files).length).toBe(report.provenance.after.fileCount);
+    expect(report.provenance).toEqual({
+      before: {
+        commit: BASELINE_COMMIT,
+        root: '.plan/plan-1472-t1-before',
+        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+        fileCount: BEFORE_PRODUCT_FILE_COUNT,
+      },
+      after: {
+        commit: AFTER_COMMIT,
+        root: '.plan/plan-1472-t1-after',
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: AFTER_PRODUCT_FILE_COUNT,
+      },
+    });
+    expect(report.provenance).not.toHaveProperty('workingTree');
     expect(report.captureCommand).toBe(
       `npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit ${AFTER_COMMIT}`,
     );
     expect(captureSource).toContain(`'${BASELINE_COMMIT}'`);
     expect(captureSource).toContain(`'${BEFORE_PRODUCT_TREE_SHA256}'`);
+    expect(captureSource).toContain(`'${AFTER_PRODUCT_TREE_SHA256}'`);
+    expect(captureSource).toContain(
+      `BEFORE_PRODUCT_FILE_COUNT = ${String(BEFORE_PRODUCT_FILE_COUNT)}`,
+    );
+    expect(captureSource).toContain(
+      `AFTER_PRODUCT_FILE_COUNT = ${String(AFTER_PRODUCT_FILE_COUNT)}`,
+    );
+    expect(captureSource).toContain('--after-commit');
     expect(captureSource).toContain('evidence/plan-1472-t1/capture.mjs');
+  });
+
+  it('validates only the two fixed archive trees and never the current working tree', () => {
+    // The report keeps only the pinned Before / After archive provenance.
+    expect(Object.keys(report.provenance).sort()).toEqual(['after', 'before']);
+    expect(report.provenance).not.toHaveProperty('workingTree');
+    expect(captureSource).not.toContain('workingTree');
+    // No digest call may hash the current checkout; both runs hash the
+    // extracted fixed archive root passed to prepareRoot instead.
+    const digestCalls = [
+      ...captureSource.matchAll(/computeProductTreeDigest\(([^)]*)\)/g),
+    ].map((match) => match[1] ?? '');
+    expect(digestCalls.length).toBeGreaterThan(0);
+    for (const args of digestCalls) {
+      expect(args).toContain('root');
+      expect(args).not.toContain('CAPTURE_REPO_ROOT');
+      expect(args).not.toContain('REPO_ROOT');
+    }
+    // prepareRoot must pin expected digests / file counts for both phases.
+    expect(captureSource).toMatch(
+      /phase === 'before'\s*\? BEFORE_PRODUCT_TREE_SHA256\s*:\s*AFTER_PRODUCT_TREE_SHA256/,
+    );
+    expect(captureSource).toMatch(
+      /phase === 'before'\s*\? BEFORE_PRODUCT_FILE_COUNT\s*:\s*AFTER_PRODUCT_FILE_COUNT/,
+    );
+    expect(captureSource).not.toContain('After archive product tree');
+    expect(captureSource).not.toContain('differs from the working tree');
   });
 
   it('covers every required viewport and keeps the Before / After PNG inventory exact', () => {
@@ -254,6 +287,23 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
       `npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \\\n  --after-commit ${AFTER_COMMIT}`,
     );
     expect(readme).toContain('capture-report.json');
+    expect(readme).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(readme).toContain(AFTER_PRODUCT_TREE_SHA256);
+    // Provenance is pinned to the two fixed archive trees, not the current
+    // main/worktree, which may have later product changes.
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    expect(flatReadme, 'fixed archive provenance statement').toContain(
+      FIXED_ARCHIVE_PROVENANCE,
+    );
+    expect(flatReadme, 'stale current-worktree equality removed').not.toContain(
+      '与当前工作树产品树一致',
+    );
+    expect(flatReadme, 'stale After-equals-worktree removed').not.toContain(
+      'After 产品树等于工作树',
+    );
+    expect(flatReadme, 'no current-worktree After equality claim').not.toMatch(
+      /当前工作树[^。]{0,40}?After\s*一致/,
+    );
     const links = relativeLinks(readme);
     for (const link of links) {
       expect(existsSync(resolve(EVIDENCE_DIR, link)), `missing link ${link}`).toBe(true);

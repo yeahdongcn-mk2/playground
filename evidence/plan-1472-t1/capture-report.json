@@ -20,10 +20,6 @@
       "root": ".plan/plan-1472-t1-after",
       "productTreeSha256": "3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411",
       "fileCount": 161
-    },
-    "workingTree": {
-      "productTreeSha256": "3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411",
-      "fileCount": 161
     }
   },
   "scenario": {
