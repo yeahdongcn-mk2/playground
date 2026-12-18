@@ -618,6 +618,45 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1412.test.ts`：它只读校验 16 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、四款游戏 Before 无反馈块 / After 反馈块文案与几何、两棵产品树的固定提交与 digest、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 打砖块终局结算遮罩 Before/After 来源（Issue #1446 t1 / PR #1467）
+
+本节只索引 [`evidence/plan-1446-t1/`](../../evidence/plan-1446-t1/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为评审点名的基线 main `91ba0db8117db49ae19f74964e77eb02b30f9850`（`91ba0db8`，终局遮罩只在 `@media (max-width: 560px)` 提升为固定层）；After 为 PR #1467 产品提交 `4b1cee9b99ed03fc8ae1d4177b067b2a96b09610`（`4b1cee9b`，`levelclear` / `gameover` 遮罩始终为铺满视口的固定可滚动层；本次证据提交只改证据 / 文档 / 测试，产品树与 `4b1cee9b` 一致）。两版分别从 `git archive 91ba0db8` / `git archive 4b1cee9b` 展开的固定产品树构建，不构建当前 checkout。
+- 场景与环境：25 张 PNG 来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium 156.0.8078.80 headless，视口 768×640、667×375、1280×720、1024×768、861×800 与 1440×1000，DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，不是 mockup，没有裁切或拼接。两阶段在 `#/games/breakout?debug=1&...` 进入同一 `levelclear` / `gameover` 结算并预置同一成就进度（`breakout` 9 局、每日 2 天）；After 逐视口断言遮罩 `position: fixed` 铺满视口、`z-index: 40` 高于头部 `z-index: 20`、`overflow-y: auto`、结算卡不被舞台裁切、无横向滚动、动作按钮滚动后可见高度 ≥44px 且无遮挡；667×375 `gameover` 额外有滚动到底的截图。
+- 实测差异：667×375 的 Before `levelclear` / `gameover` 三个动作按钮可见高度均为 0 且被舞台裁切，After 固定层滚动后全部可达（`45.55px`，`maxScroll` 78px / 35px）；768×640 Before 关卡结算的「发起挑战」按钮仅 42.94px 可见且超出视口，1280×720 Before `gameover` 结算卡被舞台裁切；After 六个视口均无裁切且全部按钮可达。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1446-t1/before-product-tree.json) 的 digest 为 `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f`（161 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1446-t1/after-product-tree.json) 的 digest 为 `44cc1fc987e1f9d6edcb36ff787860456401d71cf76415f95f8efad8007e91a0`（161 个文件）。构建前校验两份清单与阶段源码标记，漂移在 `vite build` 前失败；该证据线仍可从两棵固定归档重采，不是冻结。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1446-before .plan/plan-1446-after`、`git archive 91ba0db8 | tar -x -C .plan/plan-1446-before`、`git archive 4b1cee9b | tar -x -C .plan/plan-1446-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1446-t1/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1446-t1/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1446-t1/`）：
+  - `after-gameover-1024x768.png` — `cb44733d9a9ce034660e667a329f3de90cf67b95b60c56bb7a189cce1644fe6e`
+  - `after-gameover-1280x720.png` — `0100bf69f801dd7ef5c17b8123c45bfe0f6c470a043fd8d8be161ff92972c2d3`
+  - `after-gameover-1440x1000.png` — `e6eebff97f7c95e79d268a9b1188350d0d122ab4b8dc7d16694d97311b693e66`
+  - `after-gameover-667x375-scrolled.png` — `a400d89a401c97e8dea23f031d24deeaa562cce4feae20b3406fe1ffb8f7cae7`
+  - `after-gameover-667x375.png` — `de07bd11e1c471473db3b46bddb9936c704c5ed3cafe911226aaf9a086f04507`
+  - `after-gameover-768x640.png` — `a1a44f3cc4db91f51c7a077e13c6173e4c4a0791d166fb9120e4a4901df7f197`
+  - `after-gameover-861x800.png` — `09b41e85257b3467c671c6966d83ff134ba57f49b404f16847ea4a7ccbbcd544`
+  - `after-levelclear-1024x768.png` — `7d2df0d8444c81d39947c1abbd904951fff401eadae9f886adf2feaf63903023`
+  - `after-levelclear-1280x720.png` — `a26cdcc33811e7592d60e05f4cf71420aa0c00e1436321d1ce9f4500795d6dd5`
+  - `after-levelclear-1440x1000.png` — `3d579db0ce7899f9ece9f05e4f842051bd25674c7e2f0e7bd4db3ff458d92e69`
+  - `after-levelclear-667x375.png` — `dad1cb47da3f6e7c23ac2ebc89069dc693f7f71734186526cd74d6456c21a4f1`
+  - `after-levelclear-768x640.png` — `1ed80b32d2f08eaf2c273620df4f0c12035f6ddf69ee03e951da929b1954c402`
+  - `after-levelclear-861x800.png` — `dfc2ef2b61495b98603a96c1ed9676bf33ae40df936a350013b41ec063e0c7e2`
+  - `before-gameover-1024x768.png` — `9ff77d0029056461efe2e1c597da27c32c50c0d9ca9461777302df782c784e84`
+  - `before-gameover-1280x720.png` — `7c38409861d00d46fe29c8d774ce56c965a2236c985ba06ba1028ce744427397`
+  - `before-gameover-1440x1000.png` — `1bb2440b1a66e995e3d7a69d09729a7c6b82424435c3ea5eaf9f34d9b5cececf`
+  - `before-gameover-667x375.png` — `3bb3d91525cf9062ebf265e8364f7b80a102c8828aff39fa7278763672500d6b`
+  - `before-gameover-768x640.png` — `adc6d35883bd2bb8a04ed66beffabe959e5489a5bd586604850a7893c3b931de`
+  - `before-gameover-861x800.png` — `aca5a516389ab9ec9708f70e93b89624ae17df298a2ea4c79ba319e625fd4e9a`
+  - `before-levelclear-1024x768.png` — `16aa9f93f9722de346ae250fd7d8126b259543dc18e4985019ff031d9b2a3798`
+  - `before-levelclear-1280x720.png` — `30bd6a6d262bbf57c5fcc883c12d04d955709f5b15a24bd8811164b0071a6588`
+  - `before-levelclear-1440x1000.png` — `9b2179b33ded3d99e38866cdc1158b08a6c810bf18c7dd11d1f59f105bee288b`
+  - `before-levelclear-667x375.png` — `053620a9145fbf8252fc6d873148e589259c3298bb29a64dd2b93bb8474bd3ba`
+  - `before-levelclear-768x640.png` — `8c18a83b744c82253fcc0f51599c00a1aebedce9f0128e59aa6107ac899b9532`
+  - `before-levelclear-861x800.png` — `0aa8669c38410dd500d57e48ab5ddeab23fca7c4ea3ae98c99078b3bf72451d8`
+
+结构守卫是 `tests/unit/evidence-plan-1446-t1.test.ts`：它校验 25 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告中的布局 / 可达性断言与六个视口、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 新大厅与收口合并 Before/After 来源（Issue #1143）
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
