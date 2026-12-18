@@ -281,6 +281,44 @@ test.describe('2048 gameplay', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('keeps the desktop side-panel restart reachable over the finished settlement', async ({
+    page,
+  }) => {
+    // The desktop project runs at 1440x1000, where the finished card fits in
+    // the stage. The settlement must stay in-stage there: a viewport-fixed
+    // overlay covers the side panel and intercepts its restart button.
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open2048(page, { board: NEAR_STUCK_BOARD });
+    await startGame(page);
+
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => readStatus(page)).toBe('gameover');
+    const overlay = page.getByTestId('overlay');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveCSS('position', 'absolute');
+    const restart = page.getByTestId('restart-button');
+    await expect(restart).toBeEnabled();
+
+    // Hit-test the button centre: the overlay must not cover the side panel.
+    const hitsRestart = await page.evaluate(() => {
+      const button = document.querySelector('[data-testid="restart-button"]');
+      if (!(button instanceof HTMLElement)) {
+        return false;
+      }
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return hit === button || (hit !== null && button.contains(hit));
+    });
+    expect(hitsRestart).toBe(true);
+
+    await restart.click();
+    await expect.poll(() => readStatus(page)).toBe('playing');
+    await expect(overlay).toBeHidden();
+  });
+
   test('keeps the no-moves settlement when the current tier record is higher', async ({
     page,
   }) => {
