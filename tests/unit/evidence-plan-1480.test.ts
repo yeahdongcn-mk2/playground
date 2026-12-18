@@ -572,11 +572,14 @@ describe('evidence/plan-1480 directory contract', () => {
     expect(readme, 're-capture and provenance follow fixed archives').toContain(
       '复采与 provenance 校验一律以按固定 commit 展开的归档树为准',
     );
-    expect(readme, 'stale current-worktree equality claim removed').not.toContain(
+    // Negative guards match whitespace-normalised text so a stale claim folded
+    // across lines (as in the original README) is still caught.
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    expect(flatReadme, 'stale current-worktree equality claim removed').not.toContain(
       '当前工作树的产品文件与 After 一致',
     );
-    expect(readme, 'no current-worktree product-file equality claim').not.toMatch(
-      /当前工作树[^。\n]*After\s*一致/,
+    expect(flatReadme, 'no current-worktree product-file equality claim').not.toMatch(
+      /当前工作树[^。]{0,40}?After\s*一致/,
     );
   });
 
