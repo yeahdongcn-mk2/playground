@@ -292,19 +292,17 @@
  * challenge action are present. So the gameover overlay is always a vertical
  * flex scroller: a short card is centred by `margin-block: auto` and a taller
  * card starts at the top and scrolls instead of being clipped at both ends.
- * That covers wide-but-still-small viewports such as 1024x768 and 861x800,
- * which are wider than 860px and taller than 720px yet still stage a square
- * smaller than the finished card.
+ * That covers 1024x768 and 861x800, which are wider than 860px and taller than
+ * 720px yet still stage a square smaller than the finished card.
  *
- * When the stage is smaller than the finished card (<=860px wide, or <=860px
- * tall where `52dvh` leaves the stage below the card height, covering
- * 1024x768 and 861x800 too), the overlay is also promoted to a viewport-level
- * fixed layer so it is not trapped in the small square; the stage needs an
- * explicit z-index there because `isolation: isolate` makes it a stacking
- * context and the sticky site header (z-index 20) would otherwise paint over
- * the fixed layer. Wider-and-taller layouts keep the in-stage scroller so the
- * desktop side panel (including its restart action) stays uncovered and
- * clickable. Ready / playing keep the in-stage overlay unchanged.
+ * On narrow or short layouts (<=860px wide or <=720px tall) the overlay is
+ * also promoted to a viewport-level fixed layer so it is not trapped in the
+ * small square; the stage needs an explicit z-index there because
+ * `isolation: isolate` makes it a stacking context and the sticky site header
+ * (z-index 20) would otherwise paint over the fixed layer. Wider-and-taller
+ * layouts keep the in-stage scroller so the desktop side panel (including its
+ * restart action) stays uncovered and clickable. Ready / playing keep the
+ * in-stage overlay unchanged.
  */
 .game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
   display: flex;
@@ -326,7 +324,7 @@
   touch-action: pan-y;
 }
 
-@media (max-width: 860px), (max-height: 860px) {
+@media (max-width: 860px), (max-height: 720px) {
   .game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
     position: fixed;
     inset: 0;

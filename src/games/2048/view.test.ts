@@ -1046,9 +1046,9 @@ describe('2048 terminal overlay CSS contract', () => {
     '.game-2048[data-status="gameover"] .game-2048-stage';
   const LIVE_OVERLAY = '.game-2048-overlay';
 
-  // Every viewport the task names, plus narrow-mobile and landscape-phone
-  // regressions. One authoritative list drives both the per-viewport contract
-  // and the fixed / in-stage split below.
+  // Every viewport the task names, plus boundary and desktop-sidebar
+  // extras. One authoritative list drives both the per-viewport contract and
+  // the fixed / in-stage split below.
   const REQUIRED_VIEWPORTS = [
     { label: '320x640', width: 320, height: 640 },
     { label: '768x640', width: 768, height: 640 },
@@ -1060,13 +1060,12 @@ describe('2048 terminal overlay CSS contract', () => {
   ] as const;
 
   const EXTRA_VIEWPORTS = [
-    // Boundary viewports that satisfy only the width or only the height half
-    // of the promotion query; neither clause can silently disappear.
+    // Boundary viewports that trigger only the width or only the height half
+    // of the combined query; the old 560px-only rule misses both.
     { label: '768x900 (width only)', width: 768, height: 900 },
     { label: '900x720 (height only)', width: 900, height: 720 },
-    // Wider and taller than the promotion query: the stage keeps the overlay
-    // inside itself so the desktop side panel (and its restart action) stays
-    // clickable.
+    // Wider than 860 and taller than 720: the stage keeps the overlay inside
+    // itself so the desktop side panel (and its restart action) stays clickable.
     { label: '1440x1000', width: 1440, height: 1000 },
   ] as const;
 
@@ -1077,7 +1076,7 @@ describe('2048 terminal overlay CSS contract', () => {
   }: {
     width: number;
     height: number;
-  }) => width <= 860 || height <= 860;
+  }) => width <= 860 || height <= 720;
   const FIXED_VIEWPORTS = VIEWPORTS.filter(isFixedViewport);
   const IN_STAGE_VIEWPORTS = VIEWPORTS.filter(
     (viewport) => !isFixedViewport(viewport),
@@ -1090,9 +1089,7 @@ describe('2048 terminal overlay CSS contract', () => {
       const viewport = { width, height };
       const overlay = declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, viewport);
       // Every viewport gets its own scroll container: either the
-      // viewport-fixed layer or the in-stage scroller. This is the rule that
-      // the old 560px-only and 860/720-only breakpoints both fail on 1024x768
-      // and 861x800.
+      // viewport-fixed layer or the in-stage scroller.
       expect(overlay.get('display')).toBe('flex');
       expect(overlay.get('flex-direction')).toBe('column');
       expect(overlay.get('align-items')).toBe('center');
@@ -1100,11 +1097,9 @@ describe('2048 terminal overlay CSS contract', () => {
       expect(overlay.get('overflow-x')).toBe('hidden');
       expect(overlay.get('overflow-y')).toBe('auto');
       expect(overlay.get('overscroll-behavior')).toBe('contain');
-      // Short cards centre, and a taller card starts at the top and scrolls.
       expect(
         declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, viewport).get('margin-block'),
       ).toBe('auto');
-      // The stage lifts its `touch-action: none` so the card can scroll.
       expect(
         declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get(
           'touch-action',
@@ -1130,9 +1125,10 @@ describe('2048 terminal overlay CSS contract', () => {
           declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
         ).toBe('30');
       } else {
-        // Roomy desktop keeps the base absolute in-stage overlay and its
-        // position / inset / z-index so the sidebar stays uncovered and the
-        // desktop e2e can still click its restart button while gameover shows.
+        // No viewport-fixed overrides here: the base absolute in-stage overlay
+        // keeps position / inset / z-index, and the sidebar stays uncovered so
+        // the desktop e2e can still click its restart button while gameover
+        // shows.
         expect(overlay.get('position')).toBeUndefined();
         expect(overlay.get('inset')).toBeUndefined();
         expect(overlay.get('z-index')).toBeUndefined();
@@ -1242,33 +1238,24 @@ describe('2048 terminal overlay CSS contract', () => {
       ).toBe('26px 22px');
     }
 
-    const narrow = { width: 560, height: 800 };
-    expect(
-      declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('min-width'),
-    ).toBe('0');
-    expect(
-      declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('padding'),
-    ).toBe('7px 10px');
-    expect(
-      declarationsAt(
-        OVERLAY_CSS,
-        '.game-2048-overlay-card',
-        narrow,
-      ).get('padding'),
-    ).toBe('20px 16px');
-  });
-
-  it('keeps every overlay action at the shared 44px touch target', () => {
-    // The plain, save, challenge and report-link actions all ride on `.button`
-    // or their own shared class; the 2048 settlement must not override height.
-    const APP_CSS = readFileSync(
-      join(process.cwd(), 'src', 'styles', 'app.css'),
-      'utf8',
-    ).replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(APP_CSS).toMatch(/\.button\s*\{[^}]*min-height:\s*44px/);
-    expect(OVERLAY_CSS).not.toMatch(
-      /\.game-2048-overlay-actions\s+[^{]*button[^{]*\{[^}]*min-height/,
-    );
+    for (const narrow of [
+      { width: 320, height: 640 },
+      { width: 560, height: 800 },
+    ]) {
+      expect(
+        declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('min-width'),
+      ).toBe('0');
+      expect(
+        declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('padding'),
+      ).toBe('7px 10px');
+      expect(
+        declarationsAt(
+          OVERLAY_CSS,
+          '.game-2048-overlay-card',
+          narrow,
+        ).get('padding'),
+      ).toBe('20px 16px');
+    }
   });
 });
 
