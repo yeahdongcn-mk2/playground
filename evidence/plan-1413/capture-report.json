@@ -1,0 +1,1082 @@
+{
+  "script": "evidence/plan-1413/capture.mjs",
+  "issue": 1413,
+  "subtask": "t1",
+  "title": "Minesweeper settlement achievement feedback Before / After evidence (Issue #1413 / t1)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1413/capture.mjs",
+  "baselineCommit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+  "baselineShort": "9a4d61d5",
+  "afterCommit": "7959194771316221d5632b890bc60c34d25ad1f6",
+  "afterShort": "79591947",
+  "provenance": {
+    "before": {
+      "commit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+      "root": ".plan/plan-1413-before",
+      "productTreeSha256": "b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57",
+      "fileCount": 158,
+      "manifest": "evidence/plan-1413/before-product-tree.json"
+    },
+    "after": {
+      "commit": "7959194771316221d5632b890bc60c34d25ad1f6",
+      "root": ".plan/plan-1413-after",
+      "productTreeSha256": "d3924349a826a86fc1f2a7641e5cb4846c03eb46040e8a0d5945d9867ce6c6cf",
+      "fileCount": 161,
+      "manifest": "evidence/plan-1413/after-product-tree.json"
+    },
+    "workingTree": {
+      "productTreeSha256": "d3924349a826a86fc1f2a7641e5cb4846c03eb46040e8a0d5945d9867ce6c6cf",
+      "fileCount": 161
+    }
+  },
+  "scenario": {
+    "state": "won settlement after a real Minesweeper round on the fixed debug board",
+    "route": "#/games/minesweeper",
+    "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+    "winClick": "cell-8-8",
+    "overlayTitle": "扫雷成功",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "engine": "chromium",
+    "screenshot": "viewport screenshot (1440x1000 and 320x640)",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "seededProgress": {
+      "version": 1,
+      "plays": {
+        "2048": 0,
+        "snake": 0,
+        "tetris": 0,
+        "breakout": 0,
+        "minesweeper": 9,
+        "zhen-sha": 0
+      },
+      "dailyDays": 2
+    },
+    "expectedUnlocks": [
+      "minesweeper.ten",
+      "plays-10"
+    ],
+    "expectedUnlockTexts": [
+      "新解锁：扫雷·十局",
+      "新解锁：十局成就"
+    ],
+    "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+    "expectedProgressCount": 10
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-minesweeper-settlement-1440x1000.png",
+      "phase": "before",
+      "game": "minesweeper",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 442726,
+      "sha256": "0bf7d757e173b47906e8cb6e1a3c776d5c93603bb48bd98d65d8e5c9c228995c",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "minesweeper-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "status": "won",
+        "debugStatus": "won",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1598,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 1000,
+            "top": 0,
+            "right": 1440,
+            "bottom": 1000,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 583,
+              "y": 479.44,
+              "width": 274,
+              "height": 45.55,
+              "top": 479.44,
+              "right": 857,
+              "bottom": 524.98,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 583,
+              "y": 534.98,
+              "width": 274,
+              "height": 45.55,
+              "top": 534.98,
+              "right": 857,
+              "bottom": 580.53,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 583,
+              "y": 590.53,
+              "width": 274,
+              "height": 45.55,
+              "top": 590.53,
+              "right": 857,
+              "bottom": 636.08,
+              "left": 583
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 09:35\",\"accent\":\"#f472b6\"},\"at\":1797586546577}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797586546012",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-minesweeper-settlement-320x640.png",
+      "phase": "before",
+      "game": "minesweeper",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 118021,
+      "sha256": "3ac93040df1e52d850c93135d57c4e644188300f4f6f5ca5af122d15058414c5",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "minesweeper-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "status": "won",
+        "debugStatus": "won",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 2022,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 17,
+              "y": 288.77,
+              "width": 286,
+              "height": 45.55,
+              "top": 288.77,
+              "right": 303,
+              "bottom": 334.31,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 17,
+              "y": 339.31,
+              "width": 286,
+              "height": 45.55,
+              "top": 339.31,
+              "right": 303,
+              "bottom": 384.86,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 17,
+              "y": 389.86,
+              "width": 286,
+              "height": 45.55,
+              "top": 389.86,
+              "right": 303,
+              "bottom": 435.41,
+              "left": 17
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 09:35\",\"accent\":\"#f472b6\"},\"at\":1797586549175}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797586548624",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-minesweeper-settlement-1440x1000.png",
+      "phase": "after",
+      "game": "minesweeper",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 454101,
+      "sha256": "4a66e2fb3c36eac203a1c5c2fb271132455cc85e0f4ee24cd3c07c407e7fa518",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "minesweeper-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":583,\"y\":613.5,\"width\":274,\"height\":55.16,\"top\":613.5,\"right\":857,\"bottom\":668.66,\"left\":583}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"minesweeper.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：扫雷·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":583,\"y\":613.5,\"width\":274,\"height\":55.16,\"top\":613.5,\"right\":857,\"bottom\":668.66,\"left\":583}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":583,\"y\":648.97,\"width\":274,\"height\":19.69,\"top\":648.97,\"right\":857,\"bottom\":668.66,\"left\":583}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "unlocked-badges-in-frame",
+          "pass": true,
+          "detail": "[{\"x\":583,\"y\":613.5,\"width\":120.73,\"height\":27.47,\"top\":613.5,\"right\":703.73,\"bottom\":640.97,\"left\":583},{\"x\":709.73,\"y\":613.5,\"width\":117.75,\"height\":27.47,\"top\":613.5,\"right\":827.48,\"bottom\":640.97,\"left\":709.73}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "status": "won",
+        "debugStatus": "won",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1598,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 1000,
+            "top": 0,
+            "right": 1440,
+            "bottom": 1000,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 583,
+          "y": 613.5,
+          "width": 274,
+          "height": 55.16,
+          "top": 613.5,
+          "right": 857,
+          "bottom": 668.66,
+          "left": 583
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "minesweeper.ten",
+            "text": "新解锁：扫雷·十局",
+            "box": {
+              "x": 583,
+              "y": 613.5,
+              "width": 120.73,
+              "height": 27.47,
+              "top": 613.5,
+              "right": 703.73,
+              "bottom": 640.97,
+              "left": 583
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 709.73,
+              "y": 613.5,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 613.5,
+              "right": 827.48,
+              "bottom": 640.97,
+              "left": 709.73
+            }
+          }
+        ],
+        "unlockedIds": [
+          "minesweeper.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：扫雷·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 583,
+            "y": 648.97,
+            "width": 274,
+            "height": 19.69,
+            "top": 648.97,
+            "right": 857,
+            "bottom": 668.66,
+            "left": 583
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 583,
+              "y": 446.86,
+              "width": 274,
+              "height": 45.55,
+              "top": 446.86,
+              "right": 857,
+              "bottom": 492.41,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 583,
+              "y": 502.41,
+              "width": 274,
+              "height": 45.55,
+              "top": 502.41,
+              "right": 857,
+              "bottom": 547.95,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 583,
+              "y": 557.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 557.95,
+              "right": 857,
+              "bottom": 603.5,
+              "left": 583
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 09:35\",\"accent\":\"#f472b6\"},\"at\":1797586551191}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797586550649",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-minesweeper-settlement-320x640.png",
+      "phase": "after",
+      "game": "minesweeper",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 123715,
+      "sha256": "c3a4d38b2d9c80f5cfbece8ab8d3d4df057a1ca4bc0f9df78d19d54644d3a7e4",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "minesweeper-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "save-and-challenge-actions",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parent\":\"overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":17,\"y\":410.33,\"width\":286,\"height\":55.16,\"top\":410.33,\"right\":303,\"bottom\":465.48,\"left\":17}"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"minesweeper.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：扫雷·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":17,\"y\":410.33,\"width\":286,\"height\":55.16,\"top\":410.33,\"right\":303,\"bottom\":465.48,\"left\":17}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":17,\"y\":445.8,\"width\":286,\"height\":19.69,\"top\":445.8,\"right\":303,\"bottom\":465.48,\"left\":17}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "unlocked-badges-in-frame",
+          "pass": true,
+          "detail": "[{\"x\":17,\"y\":410.33,\"width\":120.73,\"height\":27.47,\"top\":410.33,\"right\":137.73,\"bottom\":437.8,\"left\":17},{\"x\":143.73,\"y\":410.33,\"width\":117.75,\"height\":27.47,\"top\":410.33,\"right\":261.48,\"bottom\":437.8,\"left\":143.73}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "status": "won",
+        "debugStatus": "won",
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 2022,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 17,
+          "y": 410.33,
+          "width": 286,
+          "height": 55.16,
+          "top": 410.33,
+          "right": 303,
+          "bottom": 465.48,
+          "left": 17
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "unlocked": [
+          {
+            "id": "minesweeper.ten",
+            "text": "新解锁：扫雷·十局",
+            "box": {
+              "x": 17,
+              "y": 410.33,
+              "width": 120.73,
+              "height": 27.47,
+              "top": 410.33,
+              "right": 137.73,
+              "bottom": 437.8,
+              "left": 17
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 143.73,
+              "y": 410.33,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 410.33,
+              "right": 261.48,
+              "bottom": 437.8,
+              "left": 143.73
+            }
+          }
+        ],
+        "unlockedIds": [
+          "minesweeper.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：扫雷·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 17,
+            "y": 445.8,
+            "width": 286,
+            "height": 19.69,
+            "top": 445.8,
+            "right": 303,
+            "bottom": 465.48,
+            "left": 17
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 17,
+              "y": 258.69,
+              "width": 286,
+              "height": 45.55,
+              "top": 258.69,
+              "right": 303,
+              "bottom": 304.23,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 17,
+              "y": 309.23,
+              "width": 286,
+              "height": 45.55,
+              "top": 309.23,
+              "right": 303,
+              "bottom": 354.78,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 17,
+              "y": 359.78,
+              "width": 286,
+              "height": 45.55,
+              "top": 359.78,
+              "right": 303,
+              "bottom": 405.33,
+              "left": 17
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 09:35\",\"accent\":\"#f472b6\"},\"at\":1797586553778}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797586553228",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    }
+  ]
+}
