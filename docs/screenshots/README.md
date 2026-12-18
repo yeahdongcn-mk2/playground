@@ -576,6 +576,37 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1414.test.ts`：它校验 8 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、Before 无区块 / After 区块文案与几何、18 枚徽章状态、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 四款游戏结算成就 Before/After 来源（Issue #1412 / 子任务 2）
+
+本节只索引 [`evidence/plan-1412/`](../../evidence/plan-1412/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为 Issue #1412 指定起点 main `9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`，四款游戏结算遮罩只有保存战报 / 发起挑战动作，没有共享 `src/games/achievement-settlement.ts` 与成就反馈块）；After 为含四款游戏全部成就反馈接入的固定产品提交 `d5503a2695762dac2131460d3d063ceae70516cf`（`d5503a26`，包含之后合入的 2048 / 俄罗斯方块终局遮罩宽高组合断点修复；本证据子任务只改证据 / 文档 / 测试，保持同一产品树）。四款游戏（贪食蛇、俄罗斯方块、2048、打砖块）× 两阶段 × 两视口（1440×1000、320×640）= 16 张 PNG，全部来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless `156.0.8078.80`，DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，由两棵固定归档分别 `vite build` 后用 `vite preview` 提供，不是 mockup，没有裁切或拼接。两版都在截图前等待真实 gameover 结算遮罩、保存战报与发起挑战动作出现、落定帧后采集。
+- 场景：每张图只预置 `playground:v1:achievement.progress`：`version: 1`、`dailyDays: 2`，目标游戏 `plays[game] = 9`、其余五款为 `0`；各游戏用固定调试参数真实开局到结算（贪食蛇上撞顶墙「撞上了」、俄罗斯方块堆到顶「堆到顶了」、2048 最后一步后无路可走「新纪录！」、打砖块唯一一条命漏球「生命用完了」），结算后目标游戏进度写为 `10`，After 解锁该游戏「十局」徽章与全局「十局成就」，并显示下一枚文案（贪食蛇为「俄罗斯方块·首局，还差 1 局」，其余三款为「贪食蛇·首局，还差 1 局」）。完整调试 hash、预置进度与逐项断言见 [`evidence/plan-1412/capture-report.json`](../../evidence/plan-1412/capture-report.json)。
+- Before / After：Before 四款游戏在 1440×1000 与 320×640 都没有 `[data-testid="achievement-feedback"]`、没有新解锁徽章、也没有 `[data-testid="achievement-next"]`，结算动作区只有 `BUTTON / report-save-action / challenge-action`；After 四款游戏都只有 1 个 `achievement-feedback`，位于 `overlay-actions` 内（贪食蛇 / 俄罗斯方块 / 打砖块为 `BUTTON / report-save-action / challenge-action / achievement-feedback`，2048 为 `BUTTON / report-save-action / achievement-feedback / challenge-action`），显示两条新解锁文案与下一枚文案，且反馈块、下一枚行与全部结算动作按钮都完整位于截图视口内，反馈块不遮挡任何动作按钮，页面与结算遮罩都无横向滚动（`overflowX <= 1`）；每张图还断言无 console / page error、DOM 与调试状态均为 `gameover`、遮罩标题与场景一致、路由 hash 一致、保存战报 / 发起挑战按钮存在、目标游戏进度为 10 与 PNG 尺寸等于视口尺寸。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1412/before-product-tree.json) 的 digest 为 `b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57`（158 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1412/after-product-tree.json) 的 digest 为 `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f`（161 个文件），当前工作树产品树 digest 与 After 相同（记录在报告 `provenance.workingTree`）。构建前校验两份清单、聚合 digest 与阶段源码标记（Before 无共享成就反馈文件与四款游戏视图接入标记，After 四款游戏视图都有 `createAchievementSettlement` / `readAchievementProgress`），漂移在 `vite build` 前失败；该 lane 仍可从两棵固定归档重采，不是冻结。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1412-before .plan/plan-1412-after`、`git archive 9a4d61d5 | tar -x -C .plan/plan-1412-before`、`git archive d5503a26 | tar -x -C .plan/plan-1412-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1412/provenance.mjs <archive-root> --lane <before|after> --manifest` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1412/capture.mjs`
+- 复采命令（先准备依赖与两棵固定归档）：`npm run deps:worktree`、`git archive 9a4d61d5 | tar -x -C .plan/plan-1412-before`、`git archive d5503a26 | tar -x -C .plan/plan-1412-after`、`npm run screenshots:container -- evidence/plan-1412/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1412/`）：
+  - `before-snake-settlement-1440x1000.png` — `24fb2593ef6110b3409ff12291ceb0a47d92c1fb9a9aae15b15c51cf276b00d9`
+  - `before-snake-settlement-320x640.png` — `1ba7eef9268ed0d97bafb54c322e64a18b939b3b9b95bd615877d4c63ed16adb`
+  - `before-tetris-settlement-1440x1000.png` — `b4196d554bf75e7286b7ee7f4153ef286b221114994a56ef54b06c0d73a1d745`
+  - `before-tetris-settlement-320x640.png` — `5c5eea99da49c37617278aaacd069180c0ecf54ed75777399494abf319cd5911`
+  - `before-2048-settlement-1440x1000.png` — `17aeefb779146b6f908a8a1a7a22d096329ddabf65f4cfec68c868d15f09c3ba`
+  - `before-2048-settlement-320x640.png` — `7db9a383678b685e651cbd4e1c528b3c85092001c14273b72f10fea2349419d4`
+  - `before-breakout-settlement-1440x1000.png` — `099bdf16da7e49d1c743adf27e25cd7475cbaacb5fa51fc9b361809a7918a363`
+  - `before-breakout-settlement-320x640.png` — `56e94dfe47db01d8f849023e843ec1157121b0b5d68d4dea31db604b9481e8c3`
+  - `after-snake-settlement-1440x1000.png` — `7b5083e258a5e48c2ec36fd9e26c9a999de9fdde5e2d564842c0559c4bd03620`
+  - `after-snake-settlement-320x640.png` — `6bff936afdb6c4486896cbc703e5a113270a6ad1b602243fbe2d84a65488d881`
+  - `after-tetris-settlement-1440x1000.png` — `1d57dcb7f15fcdcd93be5e39db89863fd021a2e98d3d6b670f7d9ac042620e9b`
+  - `after-tetris-settlement-320x640.png` — `f7ec5a1226679fe3f98bc212019c3f64d8900a9d48defe5f972e24362c0d7a70`
+  - `after-2048-settlement-1440x1000.png` — `e344b131ce17b0b2d23d790d25662925b273ab0480ec81ba5d98b9ca0cf72480`
+  - `after-2048-settlement-320x640.png` — `e2a1ea5cb09566606aad8b5307d48b8f92196cd78bb8cee11253435c4a19ca43`
+  - `after-breakout-settlement-1440x1000.png` — `1bb2440b1a66e995e3d7a69d09729a7c6b82424435c3ea5eaf9f34d9b5cececf`
+  - `after-breakout-settlement-320x640.png` — `6bf7cd41f834a301c9c3bda8d785248b963c97bf6467dd20aa5292ac6019696a`
+
+结构守卫是 `tests/unit/evidence-plan-1412.test.ts`：它只读校验 16 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、四款游戏 Before 无反馈块 / After 反馈块文案与几何、两棵产品树的固定提交与 digest、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 新大厅与收口合并 Before/After 来源（Issue #1143）
 
 本节只索引 [`evidence/plan-1143/`](../../evidence/plan-1143/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
