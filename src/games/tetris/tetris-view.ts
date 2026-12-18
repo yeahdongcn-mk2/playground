@@ -6,7 +6,8 @@ import type {
   ChallengeStartConfig,
 } from '../../share/challenge-link';
 import {
-  readAchievementProgress,
+  hasRecordedAchievementProgress,
+  readAchievementProgressSnapshot,
   type AchievementProgress,
 } from '../../share/achievements';
 import { readBestScore } from '../../share/best-scores';
@@ -457,30 +458,17 @@ export async function mountTetris(
   /**
    * Read one achievement snapshot, or `null` when the read fails.
    *
-   * The shared reader normally folds a storage failure into the empty progress
-   * object, so an unexpected throw is treated the same way: feedback is hidden
-   * while save, challenge and best-score writes still proceed.
+   * The shared snapshot reader reports a throwing backing store as `failed`
+   * instead of folding it into empty progress, so feedback is hidden while
+   * save, challenge and best-score writes still proceed.
    */
   function readAchievementSnapshot(): AchievementProgress | null {
     try {
-      return readAchievementProgress(services.storage);
+      const snapshot = readAchievementProgressSnapshot(services.storage);
+      return snapshot.status === 'failed' ? null : snapshot.progress;
     } catch {
       return null;
     }
-  }
-
-  /**
-   * A tetris settlement always records at least one play. If the `after`
-   * snapshot is still completely empty, the shared helpers swallowed a storage
-   * failure and returned empty progress instead of the stored counts, so the
-   * feedback must stay hidden rather than guess a next badge from a failed
-   * round trip.
-   */
-  function hasRecordedProgress(progress: AchievementProgress): boolean {
-    return (
-      progress.dailyDays > 0 ||
-      Object.values(progress.plays).some((count) => count > 0)
-    );
   }
 
   /**
@@ -534,7 +522,7 @@ export async function mountTetris(
     if (
       beforeAchievements !== null &&
       afterAchievements !== null &&
-      hasRecordedProgress(afterAchievements)
+      hasRecordedAchievementProgress(afterAchievements)
     ) {
       try {
         achievementSettlement = createAchievementSettlement(
