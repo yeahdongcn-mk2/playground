@@ -1324,8 +1324,8 @@ npm run screenshots:container -- screenshots
 
 本节只索引 [`evidence/plan-1472-t1/`](../../evidence/plan-1472-t1/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 与历史 PNG。
 
-- **Before 基线**：`ba82b0f4802a8f6ea3b0140f5741535a76c015d7`（`ba82b0f4`，PR #1471 合并前的 main）。
-- **After 产品提交**：`b6d2de3d6db04f1e3a2b6d2619da2b902d64d7b5`（`b6d2de3d`，PR #1471 产品改动提交；后续证据 / 文档 / 测试提交不改产品树）。
+- **Before 基线**：`df15daf31bccac31b871c3d913b68b01f1eba09e`（`df15daf3`，PR #1471 合并前的最新 main，含 #1469）。
+- **After 产品提交**：`da7e7da5eef0cc6fa5861aada307f1f83da8dbf3`（`da7e7da5`，合并最新 main 后的 PR #1471 产品提交；后续证据 / 文档 / 测试提交不改产品树）。
 - **证据**：7 个视口（1440×1000、1280×720、1024×768、861×800、768×640、667×375、320×640）的真实 Chromium Before/After 共 16 张 PNG，附 1024×768 与 861×800 滚到底部的 After 证据；固定 Playwright 容器内由两棵固定产品树真实构建并截图，断言数据见 `evidence/plan-1472-t1/capture-report.json`。
-- **复采命令**：`npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit b6d2de3d6db04f1e3a2b6d2619da2b902d64d7b5`（Before / After 归档准备见证据 README）。
+- **复采命令**：`npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit da7e7da5eef0cc6fa5861aada307f1f83da8dbf3`（Before / After 归档准备见证据 README）。
 - **结构守卫**：`tests/unit/evidence-plan-1472-t1.test.ts` 校验 PNG 清单 / 尺寸 / 字节 / sha256、README 相对链接与复采命令、两份产品树 provenance、报告断言（Before 裁切不可滚、After 舞台内滚动可到底、宽屏侧栏命中重开按钮）与本节索引。
