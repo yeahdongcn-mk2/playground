@@ -1,10 +1,16 @@
 import type { SoundEvent } from '../../core/audio';
 import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
+import {
+  hasRecordedAchievementProgress,
+  readAchievementProgressSnapshot,
+  type AchievementProgress,
+} from '../../share/achievements';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { createGhostLedger } from '../../share/ghost-ledger';
 import { formatReportTimeLabel } from '../../share/report-time';
+import { createAchievementSettlement } from '../achievement-settlement';
 import {
   createChallengeSettlement,
   type ChallengeSettlement,
@@ -449,6 +455,8 @@ export function mountZhenSha(
    * removed when the round leaves its result (restart, leaving, destroy).
    */
   let challengeSettlement: ChallengeSettlement | null = null;
+  /** The shared achievement feedback created with the same finished duel. */
+  let achievementSettlement: HTMLElement | null = null;
   /**
    * The recording settlement's ghost actions ("再打这个影子" + "复制幽灵链接")
    * for the current recorded duel. Like the challenge action it is built once
@@ -613,6 +621,7 @@ export function mountZhenSha(
     if (state.status === 'playing') {
       closeSettlement();
       clearChallengeSettlement();
+      clearAchievementSettlement();
       clearGhostSettlement();
       ghostComparison = null;
       ghostCompare.hidden = true;
@@ -634,6 +643,11 @@ export function mountZhenSha(
           { settlement, status: state.status },
           formatReportTimeLabel(settledAt),
         );
+        // Snapshot the achievement progress before this settlement advances
+        // it, so the shared feedback lists exactly the badges this round
+        // unlocked. A failed read silently hides the feedback instead of
+        // blocking the report, daily, seal, challenge or ghost writes/actions.
+        const achievementBefore = readAchievementSnapshot();
         recordReportCard(summary, services.storage, settledAt.getTime());
         if (dailyDate !== null) {
           recordDaily(dailyDate, 'zhen-sha', summary, services.storage);
@@ -700,6 +714,29 @@ export function mountZhenSha(
           ghostSettlement = createGhostLinkAction(finishedRun);
           overlayActions.append(ghostSettlement.element);
         }
+        // Every settlement write (report, daily, ghost ledger) has finished;
+        // read the progress afterwards and append one shared feedback block.
+        // A failed read silently hides the feedback without disturbing the
+        // existing save, challenge or ghost actions.
+        const achievementAfter =
+          achievementBefore === null ? null : readAchievementSnapshot();
+        if (
+          achievementBefore !== null &&
+          achievementAfter !== null &&
+          hasRecordedAchievementProgress(achievementAfter)
+        ) {
+          try {
+            const feedback = createAchievementSettlement(
+              achievementBefore,
+              achievementAfter,
+              { compact: true },
+            );
+            achievementSettlement = feedback;
+            overlayActions.append(feedback);
+          } catch {
+            achievementSettlement = null;
+          }
+        }
       }
       if (state.status === 'won') {
         setText(overlayKicker, 'VICTORY');
@@ -764,6 +801,35 @@ export function mountZhenSha(
     }
     challengeSettlement.element.remove();
     challengeSettlement = null;
+  }
+
+  /**
+   * Read one achievement progress snapshot, or `null` when the read fails.
+   *
+   * A `failed` snapshot means the backing store could not be read, so the view
+   * hides the feedback rather than showing a misleading next-badge line. An
+   * unexpected throw is treated the same way so a broken read can never block
+   * the settlement.
+   */
+  function readAchievementSnapshot(): AchievementProgress | null {
+    try {
+      const snapshot = readAchievementProgressSnapshot(services.storage);
+      return snapshot.status === 'failed' ? null : snapshot.progress;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Remove the shared achievement feedback for the finished duel, if any, so a
+   * restart, route leave or destroy never leaves a stale feedback node behind.
+   */
+  function clearAchievementSettlement(): void {
+    if (achievementSettlement === null) {
+      return;
+    }
+    achievementSettlement.remove();
+    achievementSettlement = null;
   }
 
   /**
@@ -1040,6 +1106,7 @@ export function mountZhenSha(
     duelEvents = [];
     settlement = null;
     clearChallengeSettlement();
+    clearAchievementSettlement();
     clearGhostSettlement();
     ghostCompare.hidden = true;
     ghostCompare.textContent = '';
@@ -1156,6 +1223,7 @@ export function mountZhenSha(
     running = false;
     closeSettlement();
     clearChallengeSettlement();
+    clearAchievementSettlement();
     clearGhostSettlement();
     teardownGhost();
     resetPointer();
