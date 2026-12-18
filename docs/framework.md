@@ -458,7 +458,7 @@ const vector = directions.vector(); // 对角线已归一化
 - **只增写入**：`recordAchievementPlay(gameId, storage)` 与 `recordAchievementDailyDay(storage)` 每次先读回整份进度再写回，六款计数与打卡天数互不覆盖；`gameId` 不在六款内是 no-op。`src/games/report-record.ts` 的 `recordReportCard` 在结算时调用前者：只要卡的 `gameId` 属于六款就先记一局，即使战绩册随后拒绝这张卡或时间；`recordDaily` 只在每日记录首次接受当天日期后调用后者，重放不重复加天。两个写入各自 try/catch，互不影响且都不会让结算抛错。进度只增不减：读取、清空战绩册与重复结算都不会降低已有计数。
 - **成就页只读投影**：`src/app/app.ts` 在 `#/achievements` 路由上懒加载页面，`src/app/achievements-page.ts` 只接收已经读好的 `AchievementProgress`，用 `evaluateAchievements` 与 `unlockedAchievementCount` 生成 18 枚徽章；页面不读 storage、时钟或网络，不写 `window.__playground`，也不修改进度。大厅六张卡同样只读同一份进度（外壳每次渲染读一次），`blank` 不显示成就行。
 - **与存档导出 / 导入的边界**：成就模块不直接调用 `src/share/save-file.ts`。因为 `playground:v1:achievement.progress` 位于导出命名空间内，`exportSaveFile` 会把它逐字节写进 `keys`，`applySaveFile` 的整份覆盖会把同一个键逐字节写回；导入后第一次 `readAchievementProgress` 才按上面的规则校验，合法载荷原样生效，损坏载荷整份丢弃并删除。导入不与现有进度合并或累加，重复导入同一份存档是幂等的。
-- **覆盖**：单测 `tests/unit/achievements.test.ts`（目录、校验、只增写入与纯函数判定）、`tests/unit/achievements-page.test.ts`（页面投影、转义、44px 与无横向滚动约束）、`tests/unit/report-record.test.ts`（结算接缝调用）与 `tests/unit/achievements-docs.test.ts`（本文档的结构守卫）覆盖；e2e 由桌面 `tests/e2e/achievements-page.spec.ts`、`tests/e2e/achievements-entry.spec.ts` 与三套共用 `tests/e2e/achievements-cases.ts` 的入口（`achievements.spec.ts` / `achievements.mobile.spec.ts` / `achievements.mobile.webkit.spec.ts`）覆盖，后者断言预置进度、大厅卡片、真实镇煞结算 +1、导出 / 导入往返与清空战绩不降进度。
+- **覆盖**：单测 `tests/unit/achievements.test.ts`（目录、校验、只增写入与纯函数判定）、`tests/unit/achievements-page.test.ts`（页面投影、转义、44px 与无横向滚动约束）、`tests/unit/report-record.test.ts`（结算接缝调用）与 `tests/unit/achievements-docs.test.ts`（本文档的结构守卫）覆盖；e2e 由桌面 `tests/e2e/achievements-page.spec.ts`、`tests/e2e/achievements-entry.spec.ts` 与三套共用 `tests/e2e/achievements-cases.ts` 的入口（`achievements.spec.ts` / `achievements.mobile.spec.ts` / `achievements.mobile.webkit.spec.ts`）覆盖，后者断言预置进度、大厅卡片、真实镇煞结算 +1、导出 / 导入往返与清空战绩不降进度。贪食蛇、俄罗斯方块、2048、打砖块的结算成就反馈另由共享 `tests/e2e/settlement-achievement-cases.ts` 的四个 `define*SettlementAchievementCases()` 在三套入口接线覆盖：预置 0 / 1 局完成一局后的 `achievement-unlocked-<badgeId>` 与 `achievement-next`、刷新后进度保留且不重复计入、重复同步 / 重绘只有一个反馈节点、320×640 无横向滚动且反馈块不遮挡结算动作按钮、按钮触控高度 ≥44px、既有结算动作与首屏断言保留；2048 既有成就结算断言不回退。
 
 ## 10. 新增一个 2D 游戏
 
@@ -534,7 +534,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 6825 个用例（含 skipped）；`npm run test:e2e` 417 passed（桌面 205 + 手机 110 + WebKit 102）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 6860 个用例（含 skipped）；`npm run test:e2e` 453 passed（桌面 217 + 手机 122 + WebKit 114）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
@@ -634,7 +634,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含任何 2D 引擎；当前所有 2D 游戏都使用自研 Canvas 2D 运行时，旧 Phaser 适配层与依赖已移除，本地构建不再产出 Phaser chunk；扫雷与镇煞等 DOM 游戏不加载任何 2D 引擎。
-- 入口 JS 约 21.59 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 137.73 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.76 KB gzip）；当前文件名 `zhen-sha-view-Dx_oYt7y.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 21.63 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 137.55 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.76 KB gzip）；当前文件名 `zhen-sha-view-CxFXsQmD.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Canvas 2D 运行时。

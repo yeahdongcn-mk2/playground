@@ -297,6 +297,15 @@
   margin-top: 18px;
 }
 
+/* The shared achievement feedback is an in-flow full-width row of the result
+ * actions. It stays shrinkable so long badge titles wrap at 320px instead of
+ * widening the card or covering the action buttons. */
+.minesweeper-overlay-actions .achievement-settlement {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .minesweeper-overlay-card .minesweeper-overlay-actions .button {
   width: 100%;
   margin-top: 0;

@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /**
- * Before / After visual evidence for the Snake settlement achievement feedback
- * (Issue #1412 t1, PR #1432).
+ * Before / After visual evidence for the four-game settlement achievement
+ * feedback (Issue #1412 / t2).
  *
  * Two fixed product trees are built and captured:
  *
- *   before: baseline main 9a4d61d5 (snake settlement has the save and challenge
- *           actions but no achievement feedback block);
- *   after:  the PR product tree archived from the After commit (snake settlement
- *           reads achievement progress before/after its existing writes and
- *           appends the shared feedback block with this round's unlocks and the
- *           next badge).
+ *   before: baseline main 9a4d61d5 (all four game settlements have only the
+ *           save and challenge actions, with no achievement feedback block);
+ *   after:  the pinned product commit d5503a26 (Snake, Tetris, 2048 and
+ *           Breakout all append the shared achievement feedback block showing
+ *           this round's unlocks and the next badge).
  *
  * Prepare both trees on the host from git archives (the linked worktree's git
  * dir is not mounted in the capture container):
@@ -18,22 +17,21 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1412-before .plan/plan-1412-after
  *   git archive 9a4d61d5 | tar -x -C .plan/plan-1412-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1412-after
+ *   git archive d5503a26 | tar -x -C .plan/plan-1412-after
  *
  * Then run through the container entry:
  *
- *   npm run screenshots:container -- evidence/plan-1412/capture.mjs \
- *     --after-commit <40-hex after commit>
+ *   npm run screenshots:container -- evidence/plan-1412/capture.mjs
  *
- * Both trees are served by `vite preview` and rendered by real Chromium. The
- * scenario starts a Snake round on the debug URL, drives the snake into the
- * top wall, and captures the settlement overlay with seeded achievement
- * progress (snake 9 rounds, 2 daily check-ins). The After settlement unlocks
- * 贪食蛇·十局 and 十局成就 and shows 下一枚：俄罗斯方块·首局，还差 1 局.
- * Before must have no achievement feedback element; After must have exactly one
- * and show both unlocks and the next-badge line. All geometry assertions
- * (buttons / feedback non-overlap, no horizontal overflow, feedback visible in
- * the screenshot frame) must pass before any PNG or the report is published.
+ * Both trees are served by `vite preview` and rendered by real Chromium. Each
+ * game reaches a real game-over settlement through its fixed debug scenario
+ * with seeded achievement progress: the game has 9 played rounds and 2 daily
+ * check-ins, so one real settlement unlocks that game's ten-round badge plus
+ * `十局成就` and shows the next badge with its remaining count. Before must
+ * have no achievement feedback element; After must have exactly one feedback
+ * block, in the settlement action group, fully inside the viewport, without
+ * covering any action button or causing horizontal overflow. All assertions
+ * must pass before any PNG or the report is published.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -50,7 +48,6 @@ import {
 } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
-import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   assertAllDeclaredCaptureTargets,
   captureScreenshot,
@@ -70,6 +67,19 @@ import {
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
+import {
+  AFTER_PRODUCT_COMMIT,
+  AFTER_PRODUCT_SHORT,
+  AFTER_PRODUCT_TREE,
+  AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_PRODUCT_COMMIT,
+  BEFORE_PRODUCT_SHORT,
+  BEFORE_PRODUCT_TREE,
+  BEFORE_PRODUCT_TREE_SHA256,
+  assertAfterProductTree,
+  assertBeforeProductTree,
+  assertPhaseMarkers,
+} from './provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1412/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1412';
@@ -77,30 +87,19 @@ const REPORT_NAME = 'capture-report.json';
 const TEMP_DIR = '.plan/plan-1412-captures';
 const BEFORE_ROOT = '.plan/plan-1412-before';
 const AFTER_ROOT = '.plan/plan-1412-after';
-const BASELINE_COMMIT = '9a4d61d5416d86e600fb17d0a9665491eb2cb27c';
-const BEFORE_PRODUCT_TREE_SHA256 =
-  'b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57';
 const DEFAULT_PREVIEW_PORT = 4612;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
 const TIMEZONE = 'UTC';
 const ACHIEVEMENT_KEY = 'playground:v1:achievement.progress';
-const SNAKE_DEBUG_URL = '/#/games/snake?debug=1&food=0,0';
-const SEEDED_PROGRESS = {
-  version: 1,
-  plays: {
-    snake: 9,
-    tetris: 0,
-    '2048': 0,
-    breakout: 0,
-    minesweeper: 0,
-    'zhen-sha': 0,
-  },
-  dailyDays: 2,
-};
-const EXPECTED_UNLOCKS = ['snake.ten', 'plays-10'];
-const EXPECTED_UNLOCK_TEXTS = ['新解锁：贪食蛇·十局', '新解锁：十局成就'];
-const EXPECTED_NEXT_TEXT = '下一枚：俄罗斯方块·首局，还差 1 局';
+const ACHIEVEMENT_GAME_IDS = [
+  'snake',
+  'tetris',
+  '2048',
+  'breakout',
+  'minesweeper',
+  'zhen-sha',
+];
 
 const VIEWPORTS = Object.freeze([
   Object.freeze({
@@ -121,15 +120,81 @@ if (isPrintCaptureTargetsRequested(process.argv.slice(2))) {
   printCaptureTargets(SCRIPT_NAME, DECLARED_TARGETS, DEFAULT_PREVIEW_PORT);
 }
 
-const AFTER_COMMIT = parseCommitFlagValue(process.argv.slice(2));
-if (AFTER_COMMIT === null) {
-  throw new Error(
-    'Pass --after-commit <40-hex sha> naming the product commit built as After.',
-  );
+const TETRIS_STACK_BOARD = [
+  '..........',
+  '..........',
+  ...Array.from({ length: 18 }, () => '.IIIIIIIII'),
+].join('/');
+const BOARD_2048 = '2,2,16,8/8,4,2,16/4,8,16,2/16,2,4,8';
+
+function encodeQueryValue(value) {
+  return encodeURIComponent(value);
 }
-if (AFTER_COMMIT === BASELINE_COMMIT) {
-  throw new Error('The After commit must differ from the Before baseline commit.');
+
+function seededProgress(gameId) {
+  const plays = {};
+  for (const id of ACHIEVEMENT_GAME_IDS) {
+    plays[id] = id === gameId ? 9 : 0;
+  }
+  return { version: 1, plays, dailyDays: 2 };
 }
+
+const GAME_SPECS = Object.freeze({
+  snake: Object.freeze({
+    id: 'snake',
+    title: '贪食蛇',
+    route: '#/games/snake',
+    hash: '#/games/snake?debug=1&food=0,0',
+    state: 'gameover settlement after Snake hits the top wall',
+    overlayTitle: '撞上了',
+    expectedUnlocks: ['snake.ten', 'plays-10'],
+    expectedUnlockTexts: ['新解锁：贪食蛇·十局', '新解锁：十局成就'],
+    expectedNextText: '下一枚：俄罗斯方块·首局，还差 1 局',
+    expectedProgressCount: 10,
+  }),
+  tetris: Object.freeze({
+    id: 'tetris',
+    title: '俄罗斯方块',
+    route: '#/games/tetris',
+    hash:
+      '#/games/tetris?debug=1&seed=135&piece=O&board=' +
+      encodeQueryValue(TETRIS_STACK_BOARD),
+    state: 'gameover settlement after a Tetris piece locks at the stack top',
+    overlayTitle: '堆到顶了',
+    expectedUnlocks: ['tetris.ten', 'plays-10'],
+    expectedUnlockTexts: ['新解锁：俄罗斯方块·十局', '新解锁：十局成就'],
+    expectedNextText: '下一枚：贪食蛇·首局，还差 1 局',
+    expectedProgressCount: 10,
+  }),
+  '2048': Object.freeze({
+    id: '2048',
+    title: '2048',
+    route: '#/games/2048',
+    hash: `#/games/2048?debug=1&seed=135&board=${encodeQueryValue(BOARD_2048)}`,
+    state: 'gameover settlement after the last 2048 move fills the board',
+    overlayTitle: '新纪录！',
+    expectedUnlocks: ['2048.ten', 'plays-10'],
+    expectedUnlockTexts: ['新解锁：2048·十局', '新解锁：十局成就'],
+    expectedNextText: '下一枚：贪食蛇·首局，还差 1 局',
+    expectedProgressCount: 10,
+  }),
+  breakout: Object.freeze({
+    id: 'breakout',
+    title: '打砖块',
+    route: '#/games/breakout',
+    hash:
+      '#/games/breakout?debug=1&seed=7&lives=1&ball=' +
+      encodeQueryValue('240,700,0,320'),
+    state: 'gameover settlement after Breakout loses its only life',
+    overlayTitle: '生命用完了',
+    expectedUnlocks: ['breakout.ten', 'plays-10'],
+    expectedUnlockTexts: ['新解锁：打砖块·十局', '新解锁：十局成就'],
+    expectedNextText: '下一枚：贪食蛇·首局，还差 1 局',
+    expectedProgressCount: 10,
+  }),
+});
+
+const GAME_ORDER = Object.freeze(['snake', 'tetris', '2048', 'breakout']);
 
 const NODE_MODULES = join(CAPTURE_REPO_ROOT, 'node_modules');
 const VITE_ENTRY = join(NODE_MODULES, 'vite', 'bin', 'vite.js');
@@ -176,51 +241,36 @@ function linkSharedDependencies(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
-function assertSourceMarker(file, needle, present, label) {
-  const text = readFileSync(file, 'utf8');
-  check(
-    text.includes(needle) === present,
-    `${label}: ${displayRoot(file)} ${present ? 'must contain' : 'must not contain'} ${JSON.stringify(needle)}.`,
-  );
-}
-
 function prepareRoot(root, phase) {
-  const commit = phase === 'before' ? BASELINE_COMMIT : AFTER_COMMIT;
+  const commit = phase === 'before' ? BEFORE_PRODUCT_COMMIT : AFTER_PRODUCT_COMMIT;
+  const expectedTree =
+    phase === 'before' ? BEFORE_PRODUCT_TREE : AFTER_PRODUCT_TREE;
+  const expectedSha =
+    phase === 'before' ? BEFORE_PRODUCT_TREE_SHA256 : AFTER_PRODUCT_TREE_SHA256;
   const prepare = `mkdir -p ${displayRoot(root)} && git archive ${commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}`;
   check(
     existsSync(join(root, 'package.json')),
     `Missing ${phase} product tree at ${displayRoot(root)}. Prepare it on the host with:\n  ${prepare}`,
   );
-  const snakeView = join(root, 'src', 'games', 'snake', 'snake-view.ts');
-  const settlement = join(root, 'src', 'games', 'achievement-settlement.ts');
-  if (phase === 'before') {
-    assertSourceMarker(snakeView, 'createAchievementSettlement', false, phase);
-    check(
-      !existsSync(settlement),
-      `before: ${displayRoot(root)} unexpectedly contains src/games/achievement-settlement.ts.`,
-    );
-  } else {
-    assertSourceMarker(snakeView, 'createAchievementSettlement', true, phase);
-    assertSourceMarker(snakeView, 'readAchievementProgress', true, phase);
-    check(
-      existsSync(settlement),
-      `after: ${displayRoot(root)} is missing src/games/achievement-settlement.ts.`,
-    );
-  }
+  assertPhaseMarkers(root, phase);
   const digest = computeProductTreeDigest(root);
+  check(
+    digest.sha256 === expectedSha,
+    `${phase}: product tree at ${displayRoot(root)} has sha256 ${digest.sha256}, ` +
+      `expected the pinned ${phase} tree ${expectedSha}. Re-extract git archive ` +
+      `${commit.slice(0, 8)}.`,
+  );
   if (phase === 'before') {
-    check(
-      digest.sha256 === BEFORE_PRODUCT_TREE_SHA256,
-      `before: product tree at ${displayRoot(root)} has sha256 ${digest.sha256}, ` +
-        `expected the pinned baseline ${BASELINE_COMMIT} tree ` +
-        `${BEFORE_PRODUCT_TREE_SHA256}. Re-extract git archive ${BASELINE_COMMIT.slice(0, 8)}.`,
-    );
+    assertBeforeProductTree(root, expectedTree, { actual: digest });
+  } else {
+    assertAfterProductTree(root, expectedTree, { actual: digest });
   }
   return {
     commit,
     root: displayRoot(root),
     productTreeSha256: digest.sha256,
     fileCount: Object.keys(digest.files).length,
+    manifest: `evidence/plan-1412/${phase}-product-tree.json`,
   };
 }
 
@@ -293,42 +343,60 @@ function pngSize(buffer) {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
-function captureFileName(phase, viewportName) {
-  return `${phase}-snake-settlement-${viewportName}.png`;
+function captureFileName(phase, gameId, viewportName) {
+  return `${phase}-${gameId}-settlement-${viewportName}.png`;
 }
 
-async function seedProgress(context) {
+async function seedProgress(context, gameId) {
+  const progress = seededProgress(gameId);
   await context.addInitScript(
     ({ key, value }) => {
       window.localStorage.setItem(key, value);
     },
-    { key: ACHIEVEMENT_KEY, value: JSON.stringify(SEEDED_PROGRESS) },
+    { key: ACHIEVEMENT_KEY, value: JSON.stringify(progress) },
+  );
+  return progress;
+}
+
+async function waitForStatus(page, status, timeout = 10_000) {
+  await page.waitForFunction(
+    (expected) => window.__playground?.getState?.()?.status === expected,
+    status,
+    { timeout },
   );
 }
 
-async function playToSettlement(page, origin) {
-  await page.goto(`${origin}${SNAKE_DEBUG_URL}`, {
-    waitUntil: 'networkidle',
-  });
-  await page.waitForSelector('[data-testid="snake-board"] canvas');
-  await page.waitForFunction(
-    () => window.__playground?.getState().status === 'ready',
-  );
-  await page.keyboard.press('Space');
-  await page.waitForFunction(
-    () => window.__playground?.getState().status === 'running',
-  );
-  await page.keyboard.press('ArrowUp');
-  await page.waitForFunction(
-    () => window.__playground?.getState().status === 'gameover',
-    undefined,
-    { timeout: 10_000 },
-  );
+async function playToSettlement(page, origin, gameId) {
+  const game = GAME_SPECS[gameId];
+  await page.goto(`${origin}/${game.hash}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector(`[data-testid="${gameId}-board"] canvas`);
+  if (gameId === 'snake') {
+    await waitForStatus(page, 'ready');
+    await page.keyboard.press('Space');
+    await waitForStatus(page, 'running');
+    await page.keyboard.press('ArrowUp');
+  } else if (gameId === 'tetris') {
+    await waitForStatus(page, 'ready');
+    await page.keyboard.press('Space');
+    await waitForStatus(page, 'running');
+    await page.keyboard.press('Space');
+  } else if (gameId === '2048') {
+    await waitForStatus(page, 'playing');
+    await page.locator('[data-testid="overlay"] [data-action="primary"]').click();
+    await page.keyboard.press('ArrowLeft');
+  } else if (gameId === 'breakout') {
+    // The debug ball starts below the paddle with one life, so the real
+    // simulation loses its only life and ends the round without input.
+  } else {
+    throw new Error(`Unknown game ${JSON.stringify(gameId)}.`);
+  }
+  await waitForStatus(page, 'gameover', 12_000);
   await page.waitForSelector('[data-testid="report-save-button"]');
   await page.waitForSelector('[data-testid="challenge-action"]');
 }
 
-async function captureShot(browser, viewport, origin, phase) {
+async function captureShot(browser, viewport, origin, phase, gameId) {
+  const game = GAME_SPECS[gameId];
   const context = await createDesktopContext(browser, {
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: 1,
@@ -339,7 +407,7 @@ async function captureShot(browser, viewport, origin, phase) {
   });
   const errors = [];
   try {
-    await seedProgress(context);
+    await seedProgress(context, gameId);
     const page = await context.newPage();
     page.on('console', (message) => {
       if (message.type() === 'error') {
@@ -350,14 +418,15 @@ async function captureShot(browser, viewport, origin, phase) {
       errors.push(`pageerror: ${error.message}`);
     });
 
-    await playToSettlement(page, origin);
+    await playToSettlement(page, origin, gameId);
     if (phase === 'after') {
       await page.waitForSelector('[data-testid="achievement-feedback"]');
+      await page.waitForSelector('[data-testid="achievement-next"]');
     }
     await settleCapturePaint(page);
 
     const probe = await page.evaluate(
-      ({ expectedUnlocks, expectedNextText, phase }) => {
+      ({ phase, gameId }) => {
         const text = (element) =>
           (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
         const rect = (element) => {
@@ -370,39 +439,22 @@ async function captureShot(browser, viewport, origin, phase) {
             y: Math.round(box.y * 100) / 100,
             width: Math.round(box.width * 100) / 100,
             height: Math.round(box.height * 100) / 100,
+            top: Math.round(box.top * 100) / 100,
+            right: Math.round(box.right * 100) / 100,
+            bottom: Math.round(box.bottom * 100) / 100,
+            left: Math.round(box.left * 100) / 100,
           };
         };
         const root = document.documentElement;
+        const overlay = document.querySelector('[data-testid="overlay"]');
+        const overlayActionsElement = document.querySelector(
+          '[data-testid="overlay-actions"]',
+        );
         const feedbacks = Array.from(
           document.querySelectorAll('[data-testid="achievement-feedback"]'),
         );
         const feedback = feedbacks[0] ?? null;
-        const unlockedItems = Array.from(
-          document.querySelectorAll(
-            '[data-testid^="achievement-unlocked-"]',
-          ),
-        );
-        const unlockedIds = unlockedItems.map(
-          (item) =>
-            item.dataset.testid?.slice('achievement-unlocked-'.length) ?? '',
-        );
-        const unlockedTexts = unlockedItems.map((item) => text(item));
-        const next = document.querySelector(
-          '[data-testid="achievement-next"]',
-        );
-        const actionButtons = Array.from(
-          document.querySelectorAll(
-            '[data-testid="overlay-actions"] button, [data-testid="overlay-actions"] a.button',
-          ),
-        ).map((button) => ({
-          testid: button.dataset.testid ?? button.dataset.action ?? '',
-          text: text(button),
-          box: rect(button),
-        }));
         const feedbackBox = rect(feedback);
-        const overlayActionsElement = document.querySelector(
-          '[data-testid="overlay-actions"]',
-        );
         const feedbackParent = feedback?.parentElement ?? null;
         const feedbackStyle =
           feedback === null ? null : window.getComputedStyle(feedback);
@@ -415,9 +467,43 @@ async function captureShot(browser, viewport, origin, phase) {
           feedbackStyle.visibility !== 'hidden' &&
           Number(feedbackStyle.opacity) > 0;
         const feedbackPlacement =
-          feedback !== null &&
-          feedbackParent === overlayActionsElement &&
-          overlayActionsElement?.lastElementChild === feedback;
+          feedback !== null && feedbackParent === overlayActionsElement;
+        const inViewport = (box) =>
+          box !== null &&
+          box.width > 0 &&
+          box.height > 0 &&
+          box.x >= -0.5 &&
+          box.y >= -0.5 &&
+          box.x + box.width <= window.innerWidth + 0.5 &&
+          box.y + box.height <= window.innerHeight + 0.5;
+        const feedbackInFrame = inViewport(feedbackBox);
+        const unlockedItems = Array.from(
+          document.querySelectorAll(
+            '[data-testid^="achievement-unlocked-"]',
+          ),
+        );
+        const unlocked = unlockedItems.map((item) => ({
+          id: item.dataset.testid?.slice('achievement-unlocked-'.length) ?? '',
+          text: text(item),
+          box: rect(item),
+        }));
+        const next = document.querySelector(
+          '[data-testid="achievement-next"]',
+        );
+        const nextBox = rect(next);
+        const actionButtons = Array.from(
+          document.querySelectorAll(
+            '[data-testid="overlay-actions"] button, [data-testid="overlay-actions"] a.button',
+          ),
+        ).map((button) => {
+          const box = rect(button);
+          return {
+            testid: button.dataset.testid ?? button.dataset.action ?? '',
+            text: text(button),
+            box,
+            inFrame: inViewport(box),
+          };
+        });
         const overlaps = feedbackBox
           ? actionButtons
               .filter((button) => button.box !== null)
@@ -446,24 +532,34 @@ async function captureShot(browser, viewport, origin, phase) {
             storage[key] = localStorage.getItem(key) ?? '';
           }
         }
-        const inFrame =
-          feedbackBox !== null &&
-          feedbackBox.width > 0 &&
-          feedbackBox.height > 0 &&
-          feedbackBox.x >= -0.5 &&
-          feedbackBox.y >= -0.5 &&
-          feedbackBox.x + feedbackBox.width <= window.innerWidth + 0.5 &&
-          feedbackBox.y + feedbackBox.height <= window.innerHeight + 0.5;
+        const gameRoot = document.querySelector(
+          `[data-testid="${gameId}-game"]`,
+        );
+        const api = window.__playground;
+        let debugStatus = null;
+        try {
+          debugStatus = api?.getState?.()?.status ?? null;
+        } catch {
+          debugStatus = null;
+        }
+        const overlayBox = rect(overlay);
         return {
           phase,
-          status:
-            document
-              .querySelector('[data-testid="snake-game"]')
-              ?.getAttribute('data-status') ?? '',
+          game: gameId,
+          status: gameRoot?.getAttribute('data-status') ?? '',
+          debugStatus,
           overlayTitle: text(
             document.querySelector('[data-testid="overlay-title"]'),
           ),
+          overlayBody: text(
+            document.querySelector('[data-testid="overlay-body"]'),
+          ),
+          overlayScore: text(
+            document.querySelector('[data-testid="overlay-score"]'),
+          ),
           documentTitle: document.title,
+          hash: window.location.hash,
+          route: window.location.hash.split('?')[0],
           viewport: {
             width: window.innerWidth,
             height: window.innerHeight,
@@ -477,84 +573,180 @@ async function captureShot(browser, viewport, origin, phase) {
             clientHeight: root.clientHeight,
             overflowX: root.scrollWidth - root.clientWidth,
           },
+          overlay: {
+            box: overlayBox,
+            hidden: overlay instanceof HTMLElement ? overlay.hidden : null,
+            scrollWidth: overlay?.scrollWidth ?? null,
+            clientWidth: overlay?.clientWidth ?? null,
+            overflowX:
+              overlay === null ? null : overlay.scrollWidth - overlay.clientWidth,
+          },
           feedbackCount: feedbacks.length,
           feedbackBox,
-          feedbackInFrame: inFrame,
+          feedbackInFrame,
           feedbackVisible,
           feedbackPlacement,
           feedbackParentTestId:
             feedbackParent?.getAttribute('data-testid') ?? null,
-          unlockedIds,
-          unlockedTexts,
-          expectedUnlocks,
-          nextText: text(next),
-          expectedNextText,
-          nextState: next?.getAttribute('data-state') ?? null,
+          unlocked,
+          unlockedIds: unlocked.map((item) => item.id),
+          unlockedTexts: unlocked.map((item) => item.text),
+          next: {
+            text: text(next),
+            state: next?.getAttribute('data-state') ?? null,
+            box: nextBox,
+            inFrame: inViewport(nextBox),
+          },
           overlayActionsChildren: Array.from(
-            document.querySelector('[data-testid="overlay-actions"]')
-              ?.children ?? [],
+            overlayActionsElement?.children ?? [],
           ).map((child) => child.getAttribute('data-testid') ?? child.tagName),
           actionButtons,
           overlaps,
           storage,
         };
       },
-      {
-        expectedUnlocks: EXPECTED_UNLOCKS,
-        expectedNextText: EXPECTED_NEXT_TEXT,
-        phase,
-      },
+      { phase, gameId },
     );
 
+    // `allActionsInFrame` is computed above only after the button list exists.
+    const actionButtonsInFrame = probe.actionButtons.every(
+      (button) => button.inFrame,
+    );
     const assertions = [];
     const assert = (name, condition, detail = '') => {
       assertions.push({ name, pass: Boolean(condition), detail });
-      check(condition, `${phase} ${viewport.name} assertion "${name}" failed: ${detail}`);
+      check(
+        condition,
+        `${phase} ${gameId} ${viewport.name} assertion "${name}" failed: ${detail}`,
+      );
     };
-    assert('no-page-errors', errors.length === 0, errors.join(' | '));
-    assert('snake-gameover', probe.status === 'gameover', probe.status);
-    assert('overlay-title', probe.overlayTitle === '撞上了', probe.overlayTitle);
-    assert('no-horizontal-overflow', probe.scroll.overflowX <= 1, String(probe.scroll.overflowX));
-    assert('save-and-challenge-actions', probe.actionButtons.length >= 3, JSON.stringify(probe.actionButtons.map((button) => button.testid)));
-
     const expectedActions =
       phase === 'before'
         ? ['BUTTON', 'report-save-action', 'challenge-action']
-        : ['BUTTON', 'report-save-action', 'challenge-action', 'achievement-feedback'];
+        : gameId === '2048'
+          ? [
+              'BUTTON',
+              'report-save-action',
+              'achievement-feedback',
+              'challenge-action',
+            ]
+          : [
+              'BUTTON',
+              'report-save-action',
+              'challenge-action',
+              'achievement-feedback',
+            ];
+
+    assert('no-page-errors', errors.length === 0, errors.join(' | '));
+    assert(
+      `${gameId}-gameover`,
+      probe.status === 'gameover' && probe.debugStatus === 'gameover',
+      `dataset=${probe.status} debug=${String(probe.debugStatus)}`,
+    );
+    assert(
+      'overlay-title',
+      probe.overlayTitle === game.overlayTitle,
+      probe.overlayTitle,
+    );
+    assert('route-hash', probe.hash === game.hash, probe.hash);
+    assert(
+      'no-horizontal-overflow',
+      probe.scroll.overflowX <= 1,
+      String(probe.scroll.overflowX),
+    );
+    assert(
+      'overlay-no-horizontal-overflow',
+      typeof probe.overlay.overflowX === 'number' &&
+        probe.overlay.overflowX <= 1,
+      String(probe.overlay.overflowX),
+    );
+    assert(
+      'save-and-challenge-actions',
+      probe.actionButtons.length >= 3,
+      JSON.stringify(probe.actionButtons.map((button) => button.testid)),
+    );
     assert(
       'overlay-action-structure',
-      JSON.stringify(probe.overlayActionsChildren) === JSON.stringify(expectedActions),
+      JSON.stringify(probe.overlayActionsChildren) ===
+        JSON.stringify(expectedActions),
       JSON.stringify(probe.overlayActionsChildren),
     );
 
     if (phase === 'before') {
-      assert('no-achievement-feedback', probe.feedbackCount === 0, String(probe.feedbackCount));
+      assert(
+        'no-achievement-feedback',
+        probe.feedbackCount === 0 &&
+          probe.unlockedIds.length === 0 &&
+          probe.next.text === '',
+        JSON.stringify({
+          feedbackCount: probe.feedbackCount,
+          unlocked: probe.unlockedIds,
+          next: probe.next.text,
+        }),
+      );
     } else {
-      assert('single-achievement-feedback', probe.feedbackCount === 1, String(probe.feedbackCount));
-      assert('feedback-placement', probe.feedbackPlacement, JSON.stringify({ parent: probe.feedbackParentTestId }));
-      assert('feedback-visible', probe.feedbackVisible, JSON.stringify(probe.feedbackBox));
+      assert(
+        'single-achievement-feedback',
+        probe.feedbackCount === 1,
+        String(probe.feedbackCount),
+      );
+      assert(
+        'feedback-placement',
+        probe.feedbackPlacement,
+        JSON.stringify({ parent: probe.feedbackParentTestId }),
+      );
+      assert(
+        'feedback-visible',
+        probe.feedbackVisible,
+        JSON.stringify(probe.feedbackBox),
+      );
       assert(
         'unlocked-badges',
-        JSON.stringify(probe.unlockedIds) === JSON.stringify(EXPECTED_UNLOCKS),
+        JSON.stringify(probe.unlockedIds) ===
+          JSON.stringify(game.expectedUnlocks),
         JSON.stringify(probe.unlockedIds),
       );
       assert(
         'unlocked-texts',
-        JSON.stringify(probe.unlockedTexts) === JSON.stringify(EXPECTED_UNLOCK_TEXTS),
+        JSON.stringify(probe.unlockedTexts) ===
+          JSON.stringify(game.expectedUnlockTexts),
         JSON.stringify(probe.unlockedTexts),
       );
-      assert('next-badge-text', probe.nextText === EXPECTED_NEXT_TEXT, probe.nextText);
-      assert('feedback-in-frame', probe.feedbackInFrame, JSON.stringify(probe.feedbackBox));
+      assert(
+        'next-badge-text',
+        probe.next.text === game.expectedNextText,
+        probe.next.text,
+      );
+      assert(
+        'feedback-in-frame',
+        probe.feedbackInFrame,
+        JSON.stringify(probe.feedbackBox),
+      );
+      assert('next-in-frame', probe.next.inFrame, JSON.stringify(probe.next.box));
       assert(
         'feedback-no-overlap',
         probe.overlaps.length === 0,
         JSON.stringify(probe.overlaps),
       );
-      const saved = JSON.parse(probe.storage[ACHIEVEMENT_KEY] ?? 'null');
-      assert('progress-saved', saved?.plays?.snake === 10, probe.storage[ACHIEVEMENT_KEY] ?? 'absent');
+      assert(
+        'action-buttons-in-frame',
+        actionButtonsInFrame,
+        JSON.stringify(
+          probe.actionButtons
+            .filter((button) => !button.inFrame)
+            .map((button) => button.testid),
+        ),
+      );
     }
 
-    const fileName = captureFileName(phase, viewport.name);
+    const saved = JSON.parse(probe.storage[ACHIEVEMENT_KEY] ?? 'null');
+    assert(
+      'progress-saved',
+      saved?.plays?.[gameId] === game.expectedProgressCount,
+      probe.storage[ACHIEVEMENT_KEY] ?? 'absent',
+    );
+
+    const fileName = captureFileName(phase, gameId, viewport.name);
     await captureScreenshot(page, fileName, {
       engine: 'chromium',
       outputDir: resolve(CAPTURE_REPO_ROOT, TEMP_DIR),
@@ -573,15 +765,18 @@ async function captureShot(browser, viewport, origin, phase) {
       record: {
         file: fileName,
         phase,
+        game: gameId,
         viewport: viewport.name,
         fullPage: false,
         deviceScaleFactor: 1,
         engine: 'chromium',
+        route: game.route,
+        hash: game.hash,
         png: { width: size.width, height: size.height },
         bytes: bytes.length,
         sha256: createHash('sha256').update(bytes).digest('hex'),
         assertions,
-        probe,
+        probe: { ...probe, allActionsInFrame: actionButtonsInFrame },
       },
       bytes,
     };
@@ -596,8 +791,12 @@ async function captureTree(browser, root, port, phase) {
   try {
     await waitForPreviewServer(server, { origin, port });
     const captures = [];
-    for (const viewport of VIEWPORTS) {
-      captures.push(await captureShot(browser, viewport, origin, phase));
+    for (const gameId of GAME_ORDER) {
+      for (const viewport of VIEWPORTS) {
+        captures.push(
+          await captureShot(browser, viewport, origin, phase, gameId),
+        );
+      }
     }
     return captures;
   } catch (error) {
@@ -623,12 +822,12 @@ const workingTree = computeProductTreeDigest(CAPTURE_REPO_ROOT);
 check(
   afterTree.productTreeSha256 === workingTree.sha256,
   `After archive product tree ${afterTree.productTreeSha256} differs from the ` +
-    `working tree ${workingTree.sha256}; archive ${AFTER_COMMIT} from the final head ` +
-    'and re-run so the screenshots describe the PR head product tree.',
+    `working tree ${workingTree.sha256}; archive ${AFTER_PRODUCT_COMMIT.slice(0, 8)} ` +
+    'and re-run so the screenshots describe the pinned After product tree.',
 );
 
-buildTree(beforeRoot, `before (${BASELINE_COMMIT.slice(0, 8)})`);
-buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
+buildTree(beforeRoot, `before (${BEFORE_PRODUCT_SHORT})`);
+buildTree(afterRoot, `after (${AFTER_PRODUCT_SHORT})`);
 
 await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
 await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
@@ -641,28 +840,55 @@ try {
   assertAllDeclaredCaptureTargets(DECLARED_TARGETS, { source: SCRIPT_NAME });
 
   const captures = [...before, ...after];
+  const games = GAME_ORDER.map((gameId) => {
+    const game = GAME_SPECS[gameId];
+    return {
+      id: game.id,
+      title: game.title,
+      route: game.route,
+      hash: game.hash,
+      state: game.state,
+      overlayTitle: game.overlayTitle,
+      seededProgress: seededProgress(gameId),
+      expectedUnlocks: game.expectedUnlocks,
+      expectedUnlockTexts: game.expectedUnlockTexts,
+      expectedNextText: game.expectedNextText,
+      expectedProgressCount: game.expectedProgressCount,
+    };
+  });
   const report = {
     script: SCRIPT_NAME,
     issue: 1412,
-    subtask: 't1',
-    title: 'Snake settlement achievement feedback Before / After evidence (Issue #1412 t1)',
-    captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${AFTER_COMMIT}`,
-    baselineCommit: BASELINE_COMMIT,
-    baselineShort: BASELINE_COMMIT.slice(0, 8),
-    afterCommit: AFTER_COMMIT,
-    afterShort: AFTER_COMMIT.slice(0, 8),
+    subtask: 't2',
+    title:
+      'Four-game settlement achievement feedback Before / After evidence (Issue #1412 / t2)',
+    captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
+    baselineCommit: BEFORE_PRODUCT_COMMIT,
+    baselineShort: BEFORE_PRODUCT_SHORT,
+    afterCommit: AFTER_PRODUCT_COMMIT,
+    afterShort: AFTER_PRODUCT_SHORT,
     provenance: {
-      before: beforeTree,
-      after: afterTree,
+      before: {
+        commit: BEFORE_PRODUCT_COMMIT,
+        root: beforeTree.root,
+        productTreeSha256: beforeTree.productTreeSha256,
+        fileCount: beforeTree.fileCount,
+        manifest: beforeTree.manifest,
+      },
+      after: {
+        commit: AFTER_PRODUCT_COMMIT,
+        root: afterTree.root,
+        productTreeSha256: afterTree.productTreeSha256,
+        fileCount: afterTree.fileCount,
+        manifest: afterTree.manifest,
+      },
       workingTree: {
         productTreeSha256: workingTree.sha256,
         fileCount: Object.keys(workingTree.files).length,
       },
     },
     scenario: {
-      route: '#/games/snake',
-      hash: SNAKE_DEBUG_URL,
-      state: 'gameover settlement after a real Snake round',
+      state: 'gameover settlement after a real round in each of the four games',
       theme: SCHEME,
       reducedMotion: 'reduce',
       locale: LOCALE,
@@ -671,11 +897,8 @@ try {
       engine: 'chromium',
       screenshot: 'viewport screenshot (1440x1000 and 320x640)',
       viewports: VIEWPORTS,
-      seededProgress: SEEDED_PROGRESS,
       progressStorageKey: ACHIEVEMENT_KEY,
-      expectedUnlocks: EXPECTED_UNLOCKS,
-      expectedUnlockTexts: EXPECTED_UNLOCK_TEXTS,
-      expectedNextText: EXPECTED_NEXT_TEXT,
+      games,
     },
     environment: {
       source: process.env.CAPTURE_CONTAINER === '1' ? 'container' : 'host',

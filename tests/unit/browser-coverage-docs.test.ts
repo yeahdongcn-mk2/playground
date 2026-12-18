@@ -199,6 +199,48 @@ const SHARED_MOBILE_ENTRIES = [
     shared: 'tests/e2e/tetris-mobile-cases.ts',
     define: 'defineTetrisMobileCases',
   },
+  {
+    name: 'snake settlement achievement cases',
+    chromium: 'tests/e2e/snake.mobile.spec.ts',
+    webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/snake.spec.ts',
+    // The desktop entry keeps its own gameplay matrix and only adds the shared
+    // settlement wiring, so it is guarded for import/call but not pure wiring.
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/settlement-achievement-cases.ts',
+    define: 'defineSnakeSettlementAchievementCases',
+  },
+  {
+    name: 'tetris settlement achievement cases',
+    chromium: 'tests/e2e/tetris.mobile.spec.ts',
+    webkit: 'tests/e2e/tetris.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/tetris.spec.ts',
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/settlement-achievement-cases.ts',
+    define: 'defineTetrisSettlementAchievementCases',
+  },
+  {
+    name: '2048 settlement achievement cases',
+    chromium: 'tests/e2e/2048.mobile.spec.ts',
+    webkit: 'tests/e2e/2048.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/2048.spec.ts',
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/settlement-achievement-cases.ts',
+    define: 'define2048SettlementAchievementCases',
+  },
+  {
+    name: 'breakout settlement achievement cases',
+    chromium: 'tests/e2e/breakout.mobile.spec.ts',
+    webkit: 'tests/e2e/breakout.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/breakout.spec.ts',
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/settlement-achievement-cases.ts',
+    define: 'defineBreakoutSettlementAchievementCases',
+  },
 ] as const;
 
 /** The basename of a repository-relative path. */
@@ -595,15 +637,25 @@ describe('browser coverage documentation', () => {
         `export function ${entry.define}(`,
       );
       // Entries that must stay pure wiring points: the WebKit one, the desktop
-      // one when named, and the Chromium one for entries that opt in with
-      // `chromiumWiring`. Other Chromium entries stay the home of their
-      // engine-specific layout matrices, so they are not included by default.
+      // one when named unless it keeps its own tests (`desktopKeepsOwnTests`),
+      // and the Chromium one for entries that opt in with `chromiumWiring`.
+      // Other Chromium entries stay the home of their engine-specific layout
+      // matrices, so they are not included by default.
       const wiringEntries = [
         ...('chromiumWiring' in entry ? [entry.chromium] : []),
         entry.webkit,
-        ...('desktop' in entry ? [entry.desktop] : []),
+        ...('desktop' in entry && !('desktopKeepsOwnTests' in entry)
+          ? [entry.desktop]
+          : []),
       ];
-      for (const specPath of new Set([entry.chromium, ...wiringEntries])) {
+      const allEntries = [
+        ...new Set([
+          entry.chromium,
+          ...('desktop' in entry ? [entry.desktop] : []),
+          ...wiringEntries,
+        ]),
+      ];
+      for (const specPath of allEntries) {
         const entrySource = read(specPath);
         expect(entrySource, `${specPath} should import the shared module`).toContain(
           `from './${baseName(entry.shared).replace(/\.ts$/, '')}'`,
@@ -1043,10 +1095,10 @@ describe('browser coverage documentation', () => {
     // no-moves variants) / deep links / 320x640 layout, the records page /
     // record-settlement cases, the achievements wall cases, the save-transfer
     // export / import cases, the PWA offline shell cases, the 2048 READY
-    // two-run byte guard, the ghost wall / lobby ghost entry cases and the
-    // zhen-sha settlement / first-screen / seal-download cases on top of the
-    // contract / smoke cases.
-    expect(webkit).toBe(102);
+    // two-run byte guard, the ghost wall / lobby ghost entry cases, the four
+    // shared settlement achievement cases and the zhen-sha settlement /
+    // first-screen / seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(114);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

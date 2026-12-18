@@ -993,9 +993,11 @@ describe('breakout settlement achievement feedback', () => {
     expect(achievementFeedback(root)).toHaveLength(0);
   });
 
-  it('silently hides feedback when the achievement store read fails without blocking the other writes', async () => {
+  it('silently hides feedback when every achievement read fails without overwriting stored progress', async () => {
     const store = new MemoryStore();
+    seedAchievementProgress(store, { breakout: 2, snake: 1 }, 1);
     const originalGet = store.getItem.bind(store);
+    const seededRaw = originalGet(ACHIEVEMENT_KEY);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
       if (key === ACHIEVEMENT_KEY) {
         throw new Error('achievement storage read failed');
@@ -1008,6 +1010,16 @@ describe('breakout settlement achievement feedback', () => {
     await flushBestScoreWrites();
 
     expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    // Every read failed, so both achievement write paths must skip their
+    // update and leave the stored progress exactly as it was seeded.
+    expect(originalGet(ACHIEVEMENT_KEY)).toBe(seededRaw);
+    const preserved = JSON.parse(
+      originalGet(ACHIEVEMENT_KEY) ?? '{}',
+    ) as AchievementProgress;
+    expect(preserved.plays.breakout).toBe(2);
+    expect(preserved.plays.snake).toBe(1);
+    expect(preserved.dailyDays).toBe(1);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
     expect(history()).toHaveLength(1);
@@ -1016,7 +1028,7 @@ describe('breakout settlement achievement feedback', () => {
 
   it('silently hides feedback when only the before achievement read fails', async () => {
     const store = new MemoryStore();
-    seedAchievementProgress(store, { breakout: 1 });
+    seedAchievementProgress(store, { breakout: 2, snake: 1 }, 1);
     const originalGet = store.getItem.bind(store);
     let achievementReads = 0;
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
@@ -1033,9 +1045,79 @@ describe('breakout settlement achievement feedback', () => {
     advanceUntil('gameover');
     await flushBestScoreWrites();
 
-    // The after snapshot still records the second play, but without a valid
-    // before snapshot the already-unlocked 打砖块·首局 must not reappear as new.
+    // Read 1 is the failed before snapshot; recordReportCard then reads and
+    // writes one breakout play. The seeded snake count and dailyDays survive
+    // instead of being replaced by this round's write, and no feedback may
+    // claim a new unlock.
+    expect(achievementReads).toBe(2);
     expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    const progress = storedAchievementProgress(store);
+    expect(progress.plays.breakout).toBe(3);
+    expect(progress.plays.snake).toBe(1);
+    expect(progress.dailyDays).toBe(1);
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
+  });
+
+  it('hides feedback when only the before read fails even if the persisted progress looks like a fresh write', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('only the before achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(SCORE_GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+    await flushBestScoreWrites();
+
+    // Read 1 is the failed before snapshot; recordReportCard then reads and
+    // writes one breakout play. The after snapshot is skipped because the
+    // before snapshot is unavailable, and no feedback may claim a new unlock.
+    expect(achievementReads).toBe(2);
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays.breakout).toBe(1);
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
+  });
+
+  it('silently hides feedback when only the after achievement read fails', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { breakout: 1 });
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 3) {
+          throw new Error('only the after achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(SCORE_GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+    await flushBestScoreWrites();
+
+    // before read, then recordReportCard's read/write, then the after read
+    // fails: the round is recorded, but no feedback may claim a new unlock.
+    expect(achievementReads).toBe(3);
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
     expect(history()).toHaveLength(1);
