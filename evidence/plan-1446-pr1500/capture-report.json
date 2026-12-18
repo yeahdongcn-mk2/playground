@@ -1,0 +1,4266 @@
+{
+  "script": "evidence/plan-1446-pr1500/capture.mjs",
+  "issue": 1446,
+  "subtask": "pr-1500",
+  "title": "Snake settlement mask Before / After evidence (#1446 PR #1500)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1446-pr1500/capture.mjs",
+  "baselineCommit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+  "baselineShort": "ba82b0f4",
+  "afterCommit": "ede3a0751cd93ac181a4c8013958afc3a0b69a9b",
+  "afterShort": "ede3a075",
+  "provenance": {
+    "before": {
+      "commit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+      "sha256": "d3924349a826a86fc1f2a7641e5cb4846c03eb46040e8a0d5945d9867ce6c6cf",
+      "fileCount": 161
+    },
+    "after": {
+      "commit": "ede3a0751cd93ac181a4c8013958afc3a0b69a9b",
+      "sha256": "f33937644607967df502568cc11a57e0cbbfe0a1210e4c9f2df0018d0d9b296b",
+      "fileCount": 161
+    },
+    "productTreeRoots": [
+      "index.html",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "public",
+      "src",
+      "scripts/lib/pages-deploy.mjs",
+      "scripts/generate-pwa.mjs",
+      "scripts/lib/pwa-build.mjs",
+      "scripts/pwa"
+    ]
+  },
+  "afterBuildTree": {
+    "root": ".plan/plan-1446-pr1500-after",
+    "productTreeSha256": "f33937644607967df502568cc11a57e0cbbfe0a1210e4c9f2df0018d0d9b296b",
+    "fileCount": 161
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1
+  },
+  "scenario": {
+    "route": "#/games/snake",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "seededProgress": {
+      "version": 1,
+      "plays": {
+        "2048": 0,
+        "snake": 9,
+        "tetris": 0,
+        "breakout": 0,
+        "minesweeper": 0,
+        "zhen-sha": 0
+      },
+      "dailyDays": 2
+    },
+    "screenshot": "viewport screenshot (fullPage: false) at top scroll position",
+    "viewports": [
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      },
+      {
+        "name": "768x640",
+        "width": 768,
+        "height": 640
+      },
+      {
+        "name": "667x375",
+        "width": 667,
+        "height": 375
+      },
+      {
+        "name": "844x390",
+        "width": 844,
+        "height": 390
+      },
+      {
+        "name": "1280x720",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "name": "1024x768",
+        "width": 1024,
+        "height": 768
+      },
+      {
+        "name": "861x800",
+        "width": 861,
+        "height": 800
+      },
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "states": [
+      {
+        "id": "gameover",
+        "debugParams": {
+          "food": "11,10"
+        },
+        "expectedTitle": "撞上了",
+        "expectedKicker": "GAME OVER",
+        "expectsAchievementFeedback": true,
+        "expectedButtonTexts": [
+          "再来一局",
+          "保存战报",
+          "发起挑战"
+        ]
+      }
+    ],
+    "afterSettlementBehavior": {
+      "overlayPosition": "fixed",
+      "overlayCoversViewport": true,
+      "overlayZIndex": 40,
+      "overlayOverflowY": "auto",
+      "stickyHeaderZIndex": 20,
+      "cardNotClippedByStage": true,
+      "allActionButtonsReachableByOverlayScroll": true,
+      "minimumButtonVisibleHeight": 44
+    },
+    "baselineSettlementBehavior": {
+      "overlayPosition": "absolute inside the clipped square stage",
+      "fixedLayerOnlyAtOrBelowWidth": 860,
+      "fixedLayerOnlyAtOrBelowHeight": 720
+    }
+  },
+  "captures": [
+    {
+      "file": "after-gameover-1024x768.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "1024x768",
+      "viewportPx": {
+        "width": 1024,
+        "height": 768
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 319129,
+      "sha256": "d2dbe582df27578a85d5657d03a698f1cd428b2db261d75c40403170a83cf487",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "document": {
+          "scrollWidth": 1024,
+          "clientWidth": 1024,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1024,
+            "height": 768,
+            "right": 1024,
+            "bottom": 768
+          },
+          "scrollHeight": 768,
+          "clientHeight": 768,
+          "scrollTop": 0,
+          "card": {
+            "x": 332,
+            "y": 193.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 692,
+            "bottom": 574.09
+          },
+          "stage": {
+            "x": 24,
+            "y": 192.14,
+            "width": 670,
+            "height": 670,
+            "right": 694,
+            "bottom": 862.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 357,
+              "y": 378.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 507,
+              "bottom": 424.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 517,
+              "y": 378.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 667,
+              "bottom": 424.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 357,
+              "y": 434.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 667,
+              "bottom": 479.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 378.84,
+            "bottom": 424.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 378.84,
+            "bottom": 424.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 434.39,
+            "bottom": 479.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 489.94,
+            "bottom": 545.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 489.94,
+            "bottom": 517.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 489.94,
+            "bottom": 517.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 525.41,
+            "bottom": 545.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-1280x720.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "1280x720",
+      "viewportPx": {
+        "width": 1280,
+        "height": 720
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 353580,
+      "sha256": "d724846827dfd203eb8868e3887523dc3cd3563ee1eef8acb317ce00973cba2e",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "document": {
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1280,
+            "height": 720,
+            "right": 1280,
+            "bottom": 720
+          },
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollTop": 0,
+          "card": {
+            "x": 460,
+            "y": 169.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 820,
+            "bottom": 550.09
+          },
+          "stage": {
+            "x": 141,
+            "y": 192.14,
+            "width": 680,
+            "height": 680,
+            "right": 821,
+            "bottom": 872.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 485,
+              "y": 354.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 635,
+              "bottom": 400.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 645,
+              "y": 354.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 795,
+              "bottom": 400.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 485,
+              "y": 410.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 795,
+              "bottom": 455.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 354.84,
+            "bottom": 400.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 354.84,
+            "bottom": 400.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 410.39,
+            "bottom": 455.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 465.94,
+            "bottom": 521.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 465.94,
+            "bottom": 493.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 465.94,
+            "bottom": 493.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 501.41,
+            "bottom": 521.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-1440x1000.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "1440x1000",
+      "viewportPx": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 448739,
+      "sha256": "7722a12e53db0382f8f7d74c43d38802d3b0c4f9f70b5d63568b2afd1a70006b",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 1000,
+            "right": 1440,
+            "bottom": 1000
+          },
+          "scrollHeight": 1000,
+          "clientHeight": 1000,
+          "scrollTop": 0,
+          "card": {
+            "x": 540,
+            "y": 309.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 900,
+            "bottom": 690.09
+          },
+          "stage": {
+            "x": 221,
+            "y": 192.14,
+            "width": 680,
+            "height": 680,
+            "right": 901,
+            "bottom": 872.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 565,
+              "y": 494.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 715,
+              "bottom": 540.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 725,
+              "y": 494.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 875,
+              "bottom": 540.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 565,
+              "y": 550.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 875,
+              "bottom": 595.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 494.84,
+            "bottom": 540.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 494.84,
+            "bottom": 540.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 550.39,
+            "bottom": 595.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 605.94,
+            "bottom": 661.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 605.94,
+            "bottom": 633.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 605.94,
+            "bottom": 633.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 641.41,
+            "bottom": 661.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-320x640.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 117017,
+      "sha256": "f79bfb7dffdb094d35fa0b1b1b740e6f97e8af36a0940c982ac6f8f6450fe28b",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "right": 320,
+            "bottom": 640
+          },
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollTop": 0,
+          "card": {
+            "x": 12,
+            "y": 144.64,
+            "width": 296,
+            "height": 350.72,
+            "right": 308,
+            "bottom": 495.36
+          },
+          "stage": {
+            "x": 12,
+            "y": 253.83,
+            "width": 296,
+            "height": 296,
+            "right": 308,
+            "bottom": 549.83
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 29,
+              "y": 315.17,
+              "width": 127,
+              "height": 44.02,
+              "right": 156,
+              "bottom": 359.19
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 164,
+              "y": 315.17,
+              "width": 127,
+              "height": 44.02,
+              "right": 291,
+              "bottom": 359.19
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 29,
+              "y": 367.19,
+              "width": 262,
+              "height": 44.02,
+              "right": 291,
+              "bottom": 411.2
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 127,
+            "height": 44.02,
+            "top": 315.17,
+            "bottom": 359.19,
+            "visibleHeight": 44.02,
+            "visibleWidth": 127,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 127,
+            "height": 44.02,
+            "top": 315.17,
+            "bottom": 359.19,
+            "visibleHeight": 44.02,
+            "visibleWidth": 127,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 262,
+            "height": 44.02,
+            "top": 367.19,
+            "bottom": 411.2,
+            "visibleHeight": 44.02,
+            "visibleWidth": 262,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 262,
+            "height": 55.16,
+            "top": 419.2,
+            "bottom": 474.36,
+            "visibleHeight": 55.16,
+            "visibleWidth": 262,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 419.2,
+            "bottom": 446.67,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 419.2,
+            "bottom": 446.67,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 262,
+            "height": 19.69,
+            "top": 454.67,
+            "bottom": 474.36,
+            "visibleHeight": 19.69,
+            "visibleWidth": 262,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-667x375-scrolled.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "scrolled": true,
+      "scrollTop": 29,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 121588,
+      "sha256": "a33f57088dc3034a8f57a669de2e9625a6e81ec244c544143f4bd84c4a032e84",
+      "assertions": [
+        "scrolled-to-bottom"
+      ]
+    },
+    {
+      "file": "after-gameover-667x375.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 120769,
+      "sha256": "7e4a8fb846645551a57fab019a31056930c3ca1cb6acc75bef576559d8745947",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 667,
+          "height": 375
+        },
+        "document": {
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "scrollHeight": 2013
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 667,
+            "height": 375,
+            "right": 667,
+            "bottom": 375
+          },
+          "scrollHeight": 404,
+          "clientHeight": 375,
+          "scrollTop": 0,
+          "card": {
+            "x": 153.5,
+            "y": 12,
+            "width": 360,
+            "height": 380.17,
+            "right": 513.5,
+            "bottom": 392.17
+          },
+          "stage": {
+            "x": 16,
+            "y": -189.41,
+            "width": 635,
+            "height": 635,
+            "right": 651,
+            "bottom": 445.59
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 178.5,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 328.5,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 338.5,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 488.5,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 178.5,
+              "y": 252.47,
+              "width": 310,
+              "height": 45.55,
+              "right": 488.5,
+              "bottom": 298.02
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 29,
+        "scrolledTo": 29,
+        "canScroll": true,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 167.92,
+            "bottom": 213.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 167.92,
+            "bottom": 213.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 223.47,
+            "bottom": 269.02,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 279.02,
+            "bottom": 334.17,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 279.02,
+            "bottom": 306.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 279.02,
+            "bottom": 306.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 314.48,
+            "bottom": 334.17,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-768x640.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "768x640",
+      "viewportPx": {
+        "width": 768,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 183639,
+      "sha256": "5a4d5f946b4db7058682313d1d8cb75b795fb7da7630d262f4e700820b6dc684",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 768,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollHeight": 2114
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 768,
+            "height": 640,
+            "right": 768,
+            "bottom": 640
+          },
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollTop": 0,
+          "card": {
+            "x": 204,
+            "y": 129.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 564,
+            "bottom": 510.09
+          },
+          "stage": {
+            "x": 16,
+            "y": -107.41,
+            "width": 736,
+            "height": 736,
+            "right": 752,
+            "bottom": 628.59
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 229,
+              "y": 314.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 379,
+              "bottom": 360.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 389,
+              "y": 314.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 539,
+              "bottom": 360.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 229,
+              "y": 370.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 539,
+              "bottom": 415.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 314.84,
+            "bottom": 360.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 314.84,
+            "bottom": 360.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 370.39,
+            "bottom": 415.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 425.94,
+            "bottom": 481.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 425.94,
+            "bottom": 453.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 425.94,
+            "bottom": 453.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 461.41,
+            "bottom": 481.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-844x390-scrolled.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "844x390",
+      "viewportPx": {
+        "width": 844,
+        "height": 390
+      },
+      "scrolled": true,
+      "scrollTop": 14,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 143939,
+      "sha256": "6375bafece8dcc62a6a3f0dc587652282c893de9a3ae1a91e5dbc36048bef8f2",
+      "assertions": [
+        "scrolled-to-bottom"
+      ]
+    },
+    {
+      "file": "after-gameover-844x390.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "844x390",
+      "viewportPx": {
+        "width": 844,
+        "height": 390
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 142166,
+      "sha256": "57b66d506e6019330039e47e5325ddc61fd2a867037370338927e68d2277b187",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "document": {
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "scrollHeight": 2190
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 390,
+            "right": 844,
+            "bottom": 390
+          },
+          "scrollHeight": 404,
+          "clientHeight": 390,
+          "scrollTop": 0,
+          "card": {
+            "x": 242,
+            "y": 12,
+            "width": 360,
+            "height": 380.17,
+            "right": 602,
+            "bottom": 392.17
+          },
+          "stage": {
+            "x": 16,
+            "y": -270.41,
+            "width": 812,
+            "height": 812,
+            "right": 828,
+            "bottom": 541.59
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 267,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 417,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 427,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 577,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 267,
+              "y": 252.47,
+              "width": 310,
+              "height": 45.55,
+              "right": 577,
+              "bottom": 298.02
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 14,
+        "scrolledTo": 14,
+        "canScroll": true,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 182.92,
+            "bottom": 228.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 182.92,
+            "bottom": 228.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 238.47,
+            "bottom": 284.02,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 294.02,
+            "bottom": 349.17,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 294.02,
+            "bottom": 321.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 294.02,
+            "bottom": 321.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 329.48,
+            "bottom": 349.17,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-gameover-861x800.png",
+      "phase": "after",
+      "state": "gameover",
+      "viewport": "861x800",
+      "viewportPx": {
+        "width": 861,
+        "height": 800
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 283942,
+      "sha256": "b00abbcab0501dd79a9e56904263aeef382ececd39ea83e889c78fb1936893d9",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "after-overlay-fixed",
+        "after-overlay-covers-viewport",
+        "after-overlay-above-header",
+        "after-overlay-scrollable",
+        "after-card-within-width",
+        "after-card-outside-stage-clip",
+        "after-button-reachable:再来一局",
+        "after-button-reachable:report-save-button",
+        "after-button-reachable:challenge-button",
+        "after-feedback-targets-present",
+        "after-feedback-reachable:achievement-feedback",
+        "after-feedback-reachable:achievement-unlocked-snake.ten",
+        "after-feedback-reachable:achievement-unlocked-plays-10",
+        "after-feedback-reachable:achievement-next",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 861,
+          "height": 800
+        },
+        "document": {
+          "scrollWidth": 861,
+          "clientWidth": 861,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 861,
+            "height": 800,
+            "right": 861,
+            "bottom": 800
+          },
+          "scrollHeight": 800,
+          "clientHeight": 800,
+          "scrollTop": 0,
+          "card": {
+            "x": 250.5,
+            "y": 209.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 610.5,
+            "bottom": 590.09
+          },
+          "stage": {
+            "x": 24,
+            "y": 192.14,
+            "width": 507,
+            "height": 507,
+            "right": 531,
+            "bottom": 699.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 275.5,
+              "y": 394.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 425.5,
+              "bottom": 440.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 435.5,
+              "y": 394.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 585.5,
+              "bottom": 440.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 275.5,
+              "y": 450.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 585.5,
+              "bottom": 495.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 394.84,
+            "bottom": 440.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 394.84,
+            "bottom": 440.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 450.39,
+            "bottom": 495.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 505.94,
+            "bottom": 561.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 505.94,
+            "bottom": 533.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 505.94,
+            "bottom": 533.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 541.41,
+            "bottom": 561.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-1024x768.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "1024x768",
+      "viewportPx": {
+        "width": 1024,
+        "height": 768
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 299894,
+      "sha256": "f71f9c68bf9f0ef62d2eb8909adfcca07548b1224e0bc937e43f233b029e1357",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "document": {
+          "scrollWidth": 1024,
+          "clientWidth": 1024,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "absolute",
+          "zIndex": "3",
+          "numericZIndex": 3,
+          "overflowY": "visible",
+          "rect": {
+            "x": 25,
+            "y": 193.14,
+            "width": 668,
+            "height": 668,
+            "right": 693,
+            "bottom": 861.14
+          },
+          "scrollHeight": 668,
+          "clientHeight": 668,
+          "scrollTop": 0,
+          "card": {
+            "x": 179,
+            "y": 337.05,
+            "width": 360,
+            "height": 380.17,
+            "right": 539,
+            "bottom": 717.22
+          },
+          "stage": {
+            "x": 24,
+            "y": 192.14,
+            "width": 670,
+            "height": 670,
+            "right": 694,
+            "bottom": 862.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 204,
+              "y": 521.97,
+              "width": 150,
+              "height": 45.55,
+              "right": 354,
+              "bottom": 567.52
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 364,
+              "y": 521.97,
+              "width": 150,
+              "height": 45.55,
+              "right": 514,
+              "bottom": 567.52
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 204,
+              "y": 576.52,
+              "width": 310,
+              "height": 45.55,
+              "right": 514,
+              "bottom": 622.06
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 521.97,
+            "bottom": 567.52,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 521.97,
+            "bottom": 567.52,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 576.52,
+            "bottom": 622.06,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 633.06,
+            "bottom": 688.22,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 633.06,
+            "bottom": 660.53,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 633.06,
+            "bottom": 660.53,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 668.53,
+            "bottom": 688.22,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-1280x720.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "1280x720",
+      "viewportPx": {
+        "width": 1280,
+        "height": 720
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 353580,
+      "sha256": "d724846827dfd203eb8868e3887523dc3cd3563ee1eef8acb317ce00973cba2e",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "document": {
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1280,
+            "height": 720,
+            "right": 1280,
+            "bottom": 720
+          },
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollTop": 0,
+          "card": {
+            "x": 460,
+            "y": 169.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 820,
+            "bottom": 550.09
+          },
+          "stage": {
+            "x": 141,
+            "y": 192.14,
+            "width": 680,
+            "height": 680,
+            "right": 821,
+            "bottom": 872.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 485,
+              "y": 354.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 635,
+              "bottom": 400.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 645,
+              "y": 354.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 795,
+              "bottom": 400.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 485,
+              "y": 410.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 795,
+              "bottom": 455.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 354.84,
+            "bottom": 400.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 354.84,
+            "bottom": 400.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 410.39,
+            "bottom": 455.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 465.94,
+            "bottom": 521.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 465.94,
+            "bottom": 493.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 465.94,
+            "bottom": 493.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 501.41,
+            "bottom": 521.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-1440x1000.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "1440x1000",
+      "viewportPx": {
+        "width": 1440,
+        "height": 1000
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 388470,
+      "sha256": "0313634f6501cbae92c3d60551b9b48560bc083ddadb75870d26b7cabc05b7b2",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "absolute",
+          "zIndex": "3",
+          "numericZIndex": 3,
+          "overflowY": "visible",
+          "rect": {
+            "x": 222,
+            "y": 193.14,
+            "width": 678,
+            "height": 678,
+            "right": 900,
+            "bottom": 871.14
+          },
+          "scrollHeight": 678,
+          "clientHeight": 678,
+          "scrollTop": 0,
+          "card": {
+            "x": 381,
+            "y": 342.05,
+            "width": 360,
+            "height": 380.17,
+            "right": 741,
+            "bottom": 722.22
+          },
+          "stage": {
+            "x": 221,
+            "y": 192.14,
+            "width": 680,
+            "height": 680,
+            "right": 901,
+            "bottom": 872.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 406,
+              "y": 526.97,
+              "width": 150,
+              "height": 45.55,
+              "right": 556,
+              "bottom": 572.52
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 566,
+              "y": 526.97,
+              "width": 150,
+              "height": 45.55,
+              "right": 716,
+              "bottom": 572.52
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 406,
+              "y": 581.52,
+              "width": 310,
+              "height": 45.55,
+              "right": 716,
+              "bottom": 627.06
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 526.97,
+            "bottom": 572.52,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 526.97,
+            "bottom": 572.52,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 581.52,
+            "bottom": 627.06,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 638.06,
+            "bottom": 693.22,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 638.06,
+            "bottom": 665.53,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 638.06,
+            "bottom": 665.53,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 673.53,
+            "bottom": 693.22,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-320x640.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 116842,
+      "sha256": "4002ea5371ecaab76017071954a80aa7bde86c2572fe1dd7f9ad58c59c477ad7",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "right": 320,
+            "bottom": 640
+          },
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollTop": 0,
+          "card": {
+            "x": 12,
+            "y": 144.64,
+            "width": 296,
+            "height": 350.72,
+            "right": 308,
+            "bottom": 495.36
+          },
+          "stage": {
+            "x": 12,
+            "y": 253.83,
+            "width": 296,
+            "height": 296,
+            "right": 308,
+            "bottom": 549.83
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 29,
+              "y": 315.17,
+              "width": 127,
+              "height": 44.02,
+              "right": 156,
+              "bottom": 359.19
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 164,
+              "y": 315.17,
+              "width": 127,
+              "height": 44.02,
+              "right": 291,
+              "bottom": 359.19
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 29,
+              "y": 367.19,
+              "width": 262,
+              "height": 44.02,
+              "right": 291,
+              "bottom": 411.2
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 127,
+            "height": 44.02,
+            "top": 315.17,
+            "bottom": 359.19,
+            "visibleHeight": 44.02,
+            "visibleWidth": 127,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 127,
+            "height": 44.02,
+            "top": 315.17,
+            "bottom": 359.19,
+            "visibleHeight": 44.02,
+            "visibleWidth": 127,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 262,
+            "height": 44.02,
+            "top": 367.19,
+            "bottom": 411.2,
+            "visibleHeight": 44.02,
+            "visibleWidth": 262,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 262,
+            "height": 55.16,
+            "top": 419.2,
+            "bottom": 474.36,
+            "visibleHeight": 55.16,
+            "visibleWidth": 262,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 419.2,
+            "bottom": 446.67,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 419.2,
+            "bottom": 446.67,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 262,
+            "height": 19.69,
+            "top": 454.67,
+            "bottom": 474.36,
+            "visibleHeight": 19.69,
+            "visibleWidth": 262,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-667x375.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 120107,
+      "sha256": "59798d56e00b3c105d7c84350bc23b0fdcd74672bb62887c1cdc66442b98981a",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 667,
+          "height": 375
+        },
+        "document": {
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "scrollHeight": 2013
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 667,
+            "height": 375,
+            "right": 667,
+            "bottom": 375
+          },
+          "scrollHeight": 404,
+          "clientHeight": 375,
+          "scrollTop": 0,
+          "card": {
+            "x": 153.5,
+            "y": 12,
+            "width": 360,
+            "height": 380.17,
+            "right": 513.5,
+            "bottom": 392.17
+          },
+          "stage": {
+            "x": 16,
+            "y": -189.41,
+            "width": 635,
+            "height": 635,
+            "right": 651,
+            "bottom": 445.59
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 178.5,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 328.5,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 338.5,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 488.5,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 178.5,
+              "y": 252.47,
+              "width": 310,
+              "height": 45.55,
+              "right": 488.5,
+              "bottom": 298.02
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 29,
+        "scrolledTo": 29,
+        "canScroll": true,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 167.92,
+            "bottom": 213.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 167.92,
+            "bottom": 213.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 223.47,
+            "bottom": 269.02,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 279.02,
+            "bottom": 334.17,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 279.02,
+            "bottom": 306.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 279.02,
+            "bottom": 306.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 314.48,
+            "bottom": 334.17,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-768x640.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "768x640",
+      "viewportPx": {
+        "width": 768,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 183963,
+      "sha256": "cef0e5bd9bd0095741c436988a2295679261957a9936d0ff215050d22acb9f45",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 768,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollHeight": 2114
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 768,
+            "height": 640,
+            "right": 768,
+            "bottom": 640
+          },
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollTop": 0,
+          "card": {
+            "x": 204,
+            "y": 129.92,
+            "width": 360,
+            "height": 380.17,
+            "right": 564,
+            "bottom": 510.09
+          },
+          "stage": {
+            "x": 16,
+            "y": -107.41,
+            "width": 736,
+            "height": 736,
+            "right": 752,
+            "bottom": 628.59
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 229,
+              "y": 314.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 379,
+              "bottom": 360.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 389,
+              "y": 314.84,
+              "width": 150,
+              "height": 45.55,
+              "right": 539,
+              "bottom": 360.39
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 229,
+              "y": 370.39,
+              "width": 310,
+              "height": 45.55,
+              "right": 539,
+              "bottom": 415.94
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 314.84,
+            "bottom": 360.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 314.84,
+            "bottom": 360.39,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 370.39,
+            "bottom": 415.94,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 425.94,
+            "bottom": 481.09,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 425.94,
+            "bottom": 453.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 425.94,
+            "bottom": 453.41,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 461.41,
+            "bottom": 481.09,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-844x390.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "844x390",
+      "viewportPx": {
+        "width": 844,
+        "height": 390
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 142301,
+      "sha256": "4406e89a0db504a4923a5e777e08a56881670fe8b4b90fabd22f7b93928a0bcd",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "document": {
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "scrollHeight": 2190
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "fixed",
+          "zIndex": "40",
+          "numericZIndex": 40,
+          "overflowY": "auto",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 390,
+            "right": 844,
+            "bottom": 390
+          },
+          "scrollHeight": 404,
+          "clientHeight": 390,
+          "scrollTop": 0,
+          "card": {
+            "x": 242,
+            "y": 12,
+            "width": 360,
+            "height": 380.17,
+            "right": 602,
+            "bottom": 392.17
+          },
+          "stage": {
+            "x": 16,
+            "y": -270.41,
+            "width": 812,
+            "height": 812,
+            "right": 828,
+            "bottom": 541.59
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 267,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 417,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 427,
+              "y": 196.92,
+              "width": 150,
+              "height": 45.55,
+              "right": 577,
+              "bottom": 242.47
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 267,
+              "y": 252.47,
+              "width": 310,
+              "height": 45.55,
+              "right": 577,
+              "bottom": 298.02
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 14,
+        "scrolledTo": 14,
+        "canScroll": true,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 182.92,
+            "bottom": 228.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 182.92,
+            "bottom": 228.47,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 238.47,
+            "bottom": 284.02,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 294.02,
+            "bottom": 349.17,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 294.02,
+            "bottom": 321.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 294.02,
+            "bottom": 321.48,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 329.48,
+            "bottom": 349.17,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-gameover-861x800.png",
+      "phase": "before",
+      "state": "gameover",
+      "viewport": "861x800",
+      "viewportPx": {
+        "width": 861,
+        "height": 800
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 261994,
+      "sha256": "038b321ee7ca49040f9cf0c9893302e4397cc1fc5ec4d2dd911bedac416f5100",
+      "assertions": [
+        "no-console-or-page-errors",
+        "game-status",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "overlay-visible",
+        "overlay-title",
+        "overlay-kicker",
+        "overlay-body",
+        "settlement-buttons",
+        "challenge-action",
+        "achievement-feedback-state",
+        "achievement-feedback-copy",
+        "reachability-probe",
+        "baseline-overlay-position-matches-860-720-rule",
+        "baseline-stage-clipping-recorded",
+        "png-matches-viewport"
+      ],
+      "layout": {
+        "status": "gameover",
+        "viewport": {
+          "width": 861,
+          "height": 800
+        },
+        "document": {
+          "scrollWidth": 861,
+          "clientWidth": 861,
+          "scrollHeight": 1246
+        },
+        "prefersDark": true,
+        "prefersReducedMotion": true,
+        "locale": "zh-CN",
+        "timezone": "UTC",
+        "overlay": {
+          "found": true,
+          "hidden": false,
+          "position": "absolute",
+          "zIndex": "3",
+          "numericZIndex": 3,
+          "overflowY": "visible",
+          "rect": {
+            "x": 25,
+            "y": 193.14,
+            "width": 505,
+            "height": 505,
+            "right": 530,
+            "bottom": 698.14
+          },
+          "scrollHeight": 505,
+          "clientHeight": 505,
+          "scrollTop": 0,
+          "card": {
+            "x": 97.5,
+            "y": 255.55,
+            "width": 360,
+            "height": 380.17,
+            "right": 457.5,
+            "bottom": 635.72
+          },
+          "stage": {
+            "x": 24,
+            "y": 192.14,
+            "width": 507,
+            "height": 507,
+            "right": 531,
+            "bottom": 699.14
+          },
+          "stageOverflow": "hidden",
+          "stageClippedCard": false,
+          "headerZIndex": 20
+        },
+        "title": "撞上了",
+        "kicker": "GAME OVER",
+        "body": "再来一局，冲一次最高分。",
+        "summary": "本局 10 分 · 最高 100 分",
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "rect": {
+              "x": 122.5,
+              "y": 440.47,
+              "width": 150,
+              "height": 45.55,
+              "right": 272.5,
+              "bottom": 486.02
+            },
+            "disabled": false
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "rect": {
+              "x": 282.5,
+              "y": 440.47,
+              "width": 150,
+              "height": 45.55,
+              "right": 432.5,
+              "bottom": 486.02
+            },
+            "disabled": false
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "rect": {
+              "x": 122.5,
+              "y": 495.02,
+              "width": 310,
+              "height": 45.55,
+              "right": 432.5,
+              "bottom": 540.56
+            },
+            "disabled": false
+          }
+        ],
+        "achievementFeedback": {
+          "found": true,
+          "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+          "ariaLabel": "成就反馈"
+        },
+        "challengeAction": {
+          "found": true,
+          "text": "发起挑战"
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "scrolledTo": 0,
+        "canScroll": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "再来一局",
+            "width": 150,
+            "height": 45.55,
+            "top": 440.47,
+            "bottom": 486.02,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": null
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "width": 150,
+            "height": 45.55,
+            "top": 440.47,
+            "bottom": 486.02,
+            "visibleHeight": 45.55,
+            "visibleWidth": 150,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "report-save-button"
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "width": 310,
+            "height": 45.55,
+            "top": 495.02,
+            "bottom": 540.56,
+            "visibleHeight": 45.55,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "challenge-button"
+          }
+        ],
+        "feedbackTargets": [
+          {
+            "testid": "achievement-feedback",
+            "text": "新解锁：贪食蛇·十局新解锁：十局成就下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 55.16,
+            "top": 551.56,
+            "bottom": 606.72,
+            "visibleHeight": 55.16,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-feedback"
+          },
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "width": 133.2,
+            "height": 27.47,
+            "top": 551.56,
+            "bottom": 579.03,
+            "visibleHeight": 27.47,
+            "visibleWidth": 133.2,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-snake.ten"
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "width": 117.75,
+            "height": 27.47,
+            "top": 551.56,
+            "bottom": 579.03,
+            "visibleHeight": 27.47,
+            "visibleWidth": 117.75,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-unlocked-plays-10"
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "width": 310,
+            "height": 19.69,
+            "top": 587.03,
+            "bottom": 606.72,
+            "visibleHeight": 19.69,
+            "visibleWidth": 310,
+            "inViewport": true,
+            "covered": false,
+            "hitTestId": "achievement-next"
+          }
+        ]
+      }
+    }
+  ]
+}
