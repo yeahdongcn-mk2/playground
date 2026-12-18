@@ -52,7 +52,6 @@ import {
 } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
-import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   assertAllDeclaredCaptureTargets,
   captureScreenshot,
@@ -67,6 +66,13 @@ import {
   printCaptureTargets,
 } from '../../scripts/lib/capture-targets.mjs';
 import {
+  AFTER_COMMIT,
+  BASELINE_COMMIT,
+  archivePinForPhase,
+  preparePinnedArchiveTree,
+  resolveAfterCommitFlag,
+} from '../../scripts/lib/plan-1446-t2-evidence.mjs';
+import {
   assertPortAvailable,
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
@@ -77,16 +83,8 @@ const SCRIPT_NAME = 'evidence/plan-1446-t2/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1446-t2';
 const REPORT_NAME = 'capture-report.json';
 const TEMP_DIR = '.plan/plan-1446-t2-captures';
-const BEFORE_ROOT = '.plan/plan-1446-t2-before';
-const AFTER_ROOT = '.plan/plan-1446-t2-after';
-const BASELINE_COMMIT = 'c4b081cd85b10b1905ab2ecf950f925f6f528328';
-const AFTER_COMMIT = 'ef01db10c42287115844dfe3753440baaac58c34';
-const BEFORE_PRODUCT_TREE_SHA256 =
-  '3e3397c521221c969f2cbc05cdb806c2260b7d9ae730b97d9492f0794d274455';
-const AFTER_PRODUCT_TREE_SHA256 =
-  '04f1fbabb20dd0039661ad95fb3555a371463624ac29f218ad0e35598acdb0f2';
-const BEFORE_PRODUCT_FILE_COUNT = 161;
-const AFTER_PRODUCT_FILE_COUNT = 161;
+const BEFORE_ROOT = archivePinForPhase('before').root;
+const AFTER_ROOT = archivePinForPhase('after').root;
 const DEFAULT_PREVIEW_PORT = 4646;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -154,19 +152,7 @@ if (isPrintCaptureTargetsRequested(process.argv.slice(2))) {
   printCaptureTargets(SCRIPT_NAME, DECLARED_TARGETS, DEFAULT_PREVIEW_PORT);
 }
 
-const afterCommitFlag = parseCommitFlagValue(process.argv.slice(2));
-if (afterCommitFlag === null) {
-  throw new Error(
-    `Pass --after-commit ${AFTER_COMMIT} naming the pinned After archive commit (${AFTER_COMMIT.slice(0, 8)}).`,
-  );
-}
-if (afterCommitFlag !== AFTER_COMMIT) {
-  throw new Error(
-    `--after-commit ${afterCommitFlag} does not match the pinned After archive commit ${AFTER_COMMIT}; ` +
-      `the After tree is pinned to git archive ${AFTER_COMMIT.slice(0, 8)}. ` +
-      `Pass ${AFTER_COMMIT} or update the pinned commit and digest together before re-capturing.`,
-  );
-}
+resolveAfterCommitFlag(process.argv.slice(2));
 
 const NODE_MODULES = join(CAPTURE_REPO_ROOT, 'node_modules');
 const VITE_ENTRY = join(NODE_MODULES, 'vite', 'bin', 'vite.js');
@@ -214,37 +200,13 @@ function linkSharedDependencies(root) {
 }
 
 function prepareRoot(root, phase) {
-  const commit = phase === 'before' ? BASELINE_COMMIT : AFTER_COMMIT;
-  const expectedSha256 =
-    phase === 'before'
-      ? BEFORE_PRODUCT_TREE_SHA256
-      : AFTER_PRODUCT_TREE_SHA256;
-  const expectedFileCount =
-    phase === 'before'
-      ? BEFORE_PRODUCT_FILE_COUNT
-      : AFTER_PRODUCT_FILE_COUNT;
-  const prepare =
-    `mkdir -p ${displayRoot(root)} && git archive ${commit.slice(0, 8)} | ` +
-    `tar -x -C ${displayRoot(root)}`;
-  check(
-    existsSync(join(root, 'package.json')),
-    `Missing ${phase} product tree at ${displayRoot(root)}. Prepare it on the host with:\n  ${prepare}`,
-  );
-  const digest = computeProductTreeDigest(root, { prepareCommand: prepare });
-  const fileCount = Object.keys(digest.files).length;
-  check(
-    digest.sha256 === expectedSha256 && fileCount === expectedFileCount,
-    `${phase}: product tree at ${displayRoot(root)} has sha256 ${digest.sha256} ` +
-      `(${String(fileCount)} files), expected the pinned ${commit.slice(0, 8)} ` +
-      `tree ${expectedSha256} (${String(expectedFileCount)} files). ` +
-      `Re-extract git archive ${commit.slice(0, 8)}.`,
-  );
-  return {
-    commit,
-    root: displayRoot(root),
-    productTreeSha256: digest.sha256,
-    fileCount,
-  };
+  return preparePinnedArchiveTree({
+    phase,
+    root,
+    displayRoot,
+    exists: existsSync,
+    computeDigest: computeProductTreeDigest,
+  });
 }
 
 function buildTree(root, label) {
