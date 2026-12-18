@@ -12,7 +12,8 @@ import {
   writeDifficulty,
 } from '../../share/difficulty';
 import {
-  readAchievementProgress,
+  hasRecordedAchievementProgress,
+  readAchievementProgressSnapshot,
   type AchievementProgress,
 } from '../../share/achievements';
 import type {
@@ -332,30 +333,18 @@ export async function mountSnake(
   /**
    * Read one achievement snapshot for the settlement feedback.
    *
-   * `readAchievementProgress` normally folds a storage failure into an empty
-   * progress object; an unexpected throw is treated the same way as an
-   * unreadable snapshot and hides the feedback instead of breaking the
-   * settlement.
+   * A `failed` snapshot means the backing store could not be read, so the view
+   * treats the progress as unavailable and hides the feedback instead of
+   * reporting a misleading empty progress. An unexpected throw is treated the
+   * same way so a broken read can never break the settlement.
    */
   function readSettlementProgress(): AchievementProgress | null {
     try {
-      return readAchievementProgress(services.storage);
+      const snapshot = readAchievementProgressSnapshot(services.storage);
+      return snapshot.status === 'failed' ? null : snapshot.progress;
     } catch {
       return null;
     }
-  }
-
-  /**
-   * A snake settlement always records at least one play, so a completely empty
-   * `after` snapshot means the read or write did not round-trip (for example a
-   * storage that throws while the helper silently returns empty progress).
-   * Showing `下一枚` from such a snapshot would misreport the settled round.
-   */
-  function hasRecordedProgress(progress: AchievementProgress): boolean {
-    return (
-      progress.dailyDays > 0 ||
-      Object.values(progress.plays).some((count) => count > 0)
-    );
   }
 
   /**
@@ -410,7 +399,10 @@ export async function mountSnake(
     overlayActions.append(challengeSettlement.element);
     if (achievementBefore !== null && achievementAfter !== null) {
       try {
-        if (hasRecordedProgress(achievementAfter)) {
+        // A settlement records at least one play, so an empty after snapshot
+        // means the read/write did not round-trip; hide it rather than showing
+        // `下一枚` for a settlement that was not recorded.
+        if (hasRecordedAchievementProgress(achievementAfter)) {
           const feedback = createAchievementSettlement(
             achievementBefore,
             achievementAfter,
