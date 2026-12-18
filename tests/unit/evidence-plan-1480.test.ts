@@ -504,6 +504,18 @@ function rowByFile(file: string): CaptureRow {
   return row;
 }
 
+function boxOf(box: Box | null, label: string): Box {
+  expect(box, `${label} box`).not.toBeNull();
+  if (box === null) {
+    throw new Error(`missing ${label} box`);
+  }
+  return box;
+}
+
+function boxSize(box: Box): string {
+  return `${box.width}×${box.height}`;
+}
+
 describe('evidence/plan-1480 directory contract', () => {
   it('contains only the README, capture script, report and fourteen PNGs', () => {
     const expected = [
@@ -580,6 +592,42 @@ describe('evidence/plan-1480 directory contract', () => {
     );
     expect(flatReadme, 'no current-worktree product-file equality claim').not.toMatch(
       /当前工作树[^。]{0,40}?After\s*一致/,
+    );
+  });
+
+  it('matches the Before geometry numbers recorded in the README against the report layout boxes', () => {
+    const flatReadme = readFileSync(README_PATH, 'utf8').replace(/\s+/g, ' ');
+    const before768 = rowByFile('before-snake-settlement-768x640.png').layout;
+    const before667 = rowByFile('before-snake-settlement-667x375.png').layout;
+    const overlay768 = boxOf(before768.overlay.box, 'before 768x640 overlay');
+    const stage768 = boxOf(before768.stage.box, 'before 768x640 stage');
+    const card768 = boxOf(before768.card.box, 'before 768x640 card');
+    const card667 = boxOf(before667.card.box, 'before 667x375 card');
+
+    // Derive the expected geometry from the report layout, then compare every
+    // number in the README sentence against it so editing either side fails.
+    const geometryPattern =
+      /768×640 下遮罩 `([^`]+)`、舞台 `([^`]+)`、卡片 y ([\d.]+)–([\d.]+)；667×375 下卡片 y ([\d.]+)–([\d.]+)/;
+    const match = flatReadme.match(geometryPattern);
+    expect(match, 'README Before geometry sentence').not.toBeNull();
+    if (match === null) {
+      return;
+    }
+    expect(match[1], 'README 768×640 overlay size').toBe(boxSize(overlay768));
+    expect(match[2], 'README 768×640 stage size').toBe(boxSize(stage768));
+    expect(`${match[3]}–${match[4]}`, 'README 768×640 card y range').toBe(
+      `${card768.y}–${card768.bottom}`,
+    );
+    expect(`${match[5]}–${match[6]}`, 'README 667×375 card y range').toBe(
+      `${card667.y}–${card667.bottom}`,
+    );
+    // The old text reported the stage box as the overlay box; keep the two
+    // dimensions distinct so the README cannot silently swap them again.
+    expect(boxSize(overlay768), '768×640 overlay is not the stage box').not.toBe(
+      boxSize(stage768),
+    );
+    expect(flatReadme, 'stale 768×640 overlay size removed').not.toContain(
+      '768×640 下遮罩为 `736×736`',
     );
   });
 

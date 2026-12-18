@@ -94,8 +94,8 @@
 - **Before**：宽度 ≤560px 时断言 `position: fixed`、覆盖视口、`z-index: 40`、
   `overflow-y: auto`；宽度 >560px 时断言 `position: absolute`、不覆盖视口、
   `z-index: 3`、舞台 `overflow: hidden`，且遮罩盒完全位于舞台盒内。实际几何（例如
-  768×640 下遮罩为 `736×736`、卡片 y 433.5–813.67；667×375 下卡片 y 383–763.17
-  完全在首屏之下）记录在报告里。
+  768×640 下遮罩 `734×734`、舞台 `736×736`、卡片 y 433.5–813.67；667×375 下卡片
+  y 383–763.17 完全在首屏之下）记录在报告里。
 - **After**：所有 7 个视口断言遮罩 `position: fixed` 并覆盖整个视口、`z-index: 40`、
   `display: flex; flex-direction: column; align-items: center;
   justify-content: flex-start`、`overflow-x: hidden; overflow-y: auto;
