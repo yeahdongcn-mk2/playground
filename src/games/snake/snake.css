@@ -363,16 +363,19 @@
 }
 
 /*
- * Narrow-screen settlement (Issue #814): the phone stage is a ~296px square
- * with `overflow: hidden`, while a finished card is taller than that — the
- * challenge comparison block is completely clipped at 320px. On a terminal
- * status the overlay leaves the stage entirely (fixed to the viewport) and
- * scrolls vertically, mirroring the Zhen Sha terminal overlay. The stage needs
- * an explicit z-index because `isolation: isolate` makes it a stacking
- * context: without it the sticky site header (z-index 20) paints over the
- * fixed layer. READY / playing / paused keep the in-stage overlay unchanged.
+ * Terminal settlement (Issues #814, #1446): the stage is a square with
+ * `overflow: hidden`, while a finished card is taller than a narrow phone
+ * stage — the challenge comparison block is clipped at 320px — and it can
+ * also overflow the ~320–374px stage at 561–860px widths, landscape phones,
+ * or short desktop windows. On a terminal status the overlay leaves the
+ * stage entirely (fixed to the viewport) and scrolls vertically whenever the
+ * viewport is narrow OR short, mirroring the Zhen Sha terminal overlay. The
+ * stage needs an explicit z-index because `isolation: isolate` makes it a
+ * stacking context: without it the sticky site header (z-index 20) paints
+ * over the fixed layer. READY / playing / paused keep the in-stage overlay
+ * unchanged, and the other phone-only rules stay in their 560px breakpoint.
  */
-@media (max-width: 560px) {
+@media (max-width: 860px), (max-height: 720px) {
   .snake-game[data-status="gameover"] .snake-overlay,
   .snake-game[data-status="won"] .snake-overlay {
     position: fixed;
