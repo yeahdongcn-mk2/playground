@@ -285,36 +285,51 @@
 }
 
 /*
- * Viewport-level settlement (same pattern as Snake / Minesweeper #814): the
- * square stage has `overflow: hidden`, while the finished card is taller once
- * the shared achievement feedback and the challenge action are present. On
- * gameover the overlay leaves the stage, becomes a fixed viewport layer and
- * scrolls vertically if it ever outgrows the screen. The combined width /
- * height query pulls that layer out whenever the stage is too small: narrow
- * screens, 561-860px layouts, landscape phones and short desktop windows
- * (<=720px tall) all share it. The stage needs an explicit z-index because
- * `isolation: isolate` makes it a stacking context: without it the sticky site
- * header (z-index 20) paints over the fixed layer. Ready / playing keep the
- * in-stage overlay unchanged.
+ * Terminal settlement: the square stage clips with `overflow: hidden`, while
+ * the finished card grows past that square once the shared achievement
+ * feedback and the challenge action are present. On gameover the overlay is
+ * always a vertical flex scroller (a short card centres with
+ * `margin-block: auto`, a taller card starts at the top and scrolls), so it
+ * is never clipped at the top or bottom even where it stays inside the stage.
+ *
+ * The stage is sized from `52dvh` above 860px wide. When the viewport is
+ * narrow (<=860px) or short enough that `52dvh` leaves the stage smaller than
+ * the finished card (<=860px tall, which covers 1024x768 and 861x800 as well
+ * as the landscape-phone and short-desktop cases), the overlay leaves the
+ * stage and becomes a viewport-level fixed, vertically scrollable layer. The
+ * stage needs an explicit z-index there because `isolation: isolate` makes it
+ * a stacking context: without it the sticky site header (z-index 20) paints
+ * over the fixed layer. Wider-and-taller layouts keep the overlay inside the
+ * stage so the desktop side panel (including its restart action) stays
+ * uncovered and clickable. Ready / playing keep the in-stage overlay
+ * unchanged.
  */
-@media (max-width: 860px), (max-height: 720px) {
+.game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Short cards centre; a taller card starts at the top and scrolls. */
+.game-2048[data-status="gameover"] .game-2048-overlay-card {
+  margin-block: auto;
+}
+
+/* Gameover no longer needs the board's swipe gesture; let the card scroll. */
+.game-2048[data-status="gameover"] .game-2048-stage {
+  touch-action: pan-y;
+}
+
+@media (max-width: 860px), (max-height: 860px) {
   .game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
     position: fixed;
     inset: 0;
     z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
     padding: 12px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  /* Short cards centre; a taller card starts at the top and scrolls. */
-  .game-2048[data-status="gameover"] .game-2048-overlay-card {
-    margin-block: auto;
   }
 
   .game-2048[data-status="gameover"] .game-2048-stage {

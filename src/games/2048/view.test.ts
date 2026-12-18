@@ -1050,6 +1050,14 @@ describe('2048 terminal overlay CSS contract', () => {
     { label: '768x640', width: 768, height: 640 },
     { label: '667x375', width: 667, height: 375 },
     { label: '1280x720', width: 1280, height: 720 },
+    // Wider than 860 and taller than 720, but the stage is still shorter than
+    // the finished card: the old width/height query missed both.
+    { label: '1024x768', width: 1024, height: 768 },
+    { label: '861x800', width: 861, height: 800 },
+    // Boundary viewports that satisfy only the width or only the height half
+    // of the promotion query, so neither clause can silently disappear.
+    { label: '768x900 (width only)', width: 768, height: 900 },
+    { label: '900x720 (height only)', width: 900, height: 720 },
   ] as const;
 
   it.each(VIEWPORTS)(
@@ -1066,6 +1074,9 @@ describe('2048 terminal overlay CSS contract', () => {
       expect(overlay.get('z-index')).toBe('40');
       expect(overlay.get('display')).toBe('flex');
       expect(overlay.get('flex-direction')).toBe('column');
+      expect(overlay.get('align-items')).toBe('center');
+      expect(overlay.get('justify-content')).toBe('flex-start');
+      expect(overlay.get('padding')).toBe('12px');
       expect(overlay.get('overflow-x')).toBe('hidden');
       expect(overlay.get('overflow-y')).toBe('auto');
       expect(overlay.get('overscroll-behavior')).toBe('contain');
@@ -1079,17 +1090,58 @@ describe('2048 terminal overlay CSS contract', () => {
         declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
       ).toBe('30');
       // Ready / playing keep the in-stage overlay.
+      const live = declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport);
+      expect(live.get('position')).toBe('absolute');
+      expect(live.get('inset')).toBe('0');
+      expect(live.get('z-index')).toBe('3');
       expect(
-        declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport).get('position'),
-      ).toBe('absolute');
+        declarationsAt(OVERLAY_CSS, '.game-2048-stage', viewport).get(
+          'z-index',
+        ),
+      ).toBeUndefined();
     },
   );
 
-  it('still matches the old 560px single-breakpoint viewports', () => {
+  it('still matches the narrow-phone viewports the old 560px rule covered', () => {
     const viewport = { width: 320, height: 640 };
     expect(
       declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, viewport).get('position'),
     ).toBe('fixed');
+  });
+
+  it('promotes the terminal layer through a media query instead of unconditionally', () => {
+    const rules = parseCssRules(OVERLAY_CSS);
+    const fixedGameoverRules = rules.filter(
+      (rule) =>
+        rule.selectors.includes(GAMEOVER_OVERLAY) &&
+        /\bposition:\s*fixed\b/.test(rule.body),
+    );
+    expect(fixedGameoverRules.length).toBeGreaterThan(0);
+    for (const rule of fixedGameoverRules) {
+      expect(rule.media).not.toBeNull();
+      for (const viewport of VIEWPORTS) {
+        expect(
+          cssMediaMatches(rule.media as string, viewport),
+          `${viewport.label} must receive the fixed viewport layer`,
+        ).toBe(true);
+      }
+      // Roomy desktop keeps the overlay inside the stage so the side panel's
+      // restart action is not covered.
+      expect(
+        cssMediaMatches(rule.media as string, { width: 1440, height: 1000 }),
+      ).toBe(false);
+    }
+
+    // The scrollable flex override is top-level, so tall cards remain
+    // reachable even when the overlay stays inside the stage.
+    const topLevelScroller = rules.some(
+      (rule) =>
+        rule.media === null &&
+        rule.selectors.includes(GAMEOVER_OVERLAY) &&
+        /\bdisplay:\s*flex\b/.test(rule.body) &&
+        /\boverflow-y:\s*auto\b/.test(rule.body),
+    );
+    expect(topLevelScroller).toBe(true);
   });
 
   it('keeps other narrow-screen rules inside the 560px query', () => {
@@ -1122,14 +1174,28 @@ describe('2048 terminal overlay CSS contract', () => {
     ).toBe('20px 16px');
   });
 
-  it('does not pull the fixed layer out on a roomy viewport', () => {
-    const roomy = { width: 861, height: 800 };
+  it('keeps the scrollable overlay inside the stage on a roomy desktop viewport', () => {
+    const roomy = { width: 1440, height: 1000 };
+    const overlay = declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, roomy);
+    // The base `.game-2048-overlay` rule keeps it in-stage; gameover only
+    // overrides the layout to a scroller at this size.
+    expect(overlay.get('position')).toBeUndefined();
     expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, roomy).get('position'),
-    ).toBeUndefined();
+      declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, roomy).get('position'),
+    ).toBe('absolute');
+    expect(overlay.get('display')).toBe('flex');
+    expect(overlay.get('flex-direction')).toBe('column');
+    expect(overlay.get('align-items')).toBe('center');
+    expect(overlay.get('justify-content')).toBe('flex-start');
+    expect(overlay.get('overflow-x')).toBe('hidden');
+    expect(overlay.get('overflow-y')).toBe('auto');
+    expect(overlay.get('overscroll-behavior')).toBe('contain');
     expect(
       declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, roomy).get('margin-block'),
-    ).toBeUndefined();
+    ).toBe('auto');
+    expect(
+      declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, roomy).get('touch-action'),
+    ).toBe('pan-y');
     expect(
       declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, roomy).get('z-index'),
     ).toBeUndefined();
