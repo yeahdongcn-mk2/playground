@@ -3046,7 +3046,85 @@ describe('snake settlement achievement feedback', () => {
     expect(challengeActions(root)).toHaveLength(0);
   });
 
-  it('silently hides feedback when progress reads fail without blocking settlement writes', async () => {
+  it('hides feedback when only the before snapshot read fails and keeps progress', async () => {
+    seedAchievementProgress({ snake: 4, tetris: 2 }, 1);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('achievement storage read failed before writes');
+        }
+      }
+      return originalGet(key);
+    });
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(overlayActions(root)?.textContent).not.toContain('新解锁');
+    // The settlement's own write still reads and advances the existing
+    // progress instead of replacing it with empty counts.
+    const progress = storedAchievementProgress();
+    expect(progress.plays.snake).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(overlayActions(root)?.children).toHaveLength(3);
+    expect(history()).toHaveLength(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+
+  it('hides feedback when only the after snapshot read fails and keeps progress', async () => {
+    seedAchievementProgress({ snake: 4, tetris: 2 }, 1);
+    let achievementWritten = false;
+    const originalGet = store.getItem.bind(store);
+    const originalSet = store.setItem.bind(store);
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      originalSet(key, value);
+      if (key === ACHIEVEMENT_KEY) {
+        achievementWritten = true;
+      }
+    });
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY && achievementWritten) {
+        throw new Error('achievement storage read failed after writes');
+      }
+      return originalGet(key);
+    });
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(overlayActions(root)?.textContent).not.toContain('新解锁');
+    const progress = storedAchievementProgress();
+    expect(progress.plays.snake).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(overlayActions(root)?.children).toHaveLength(3);
+    expect(history()).toHaveLength(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+
+  it('hides feedback and preserves existing progress when every progress read fails', async () => {
+    seedAchievementProgress({ snake: 4, tetris: 2 }, 1);
+    const originalStored = store.values.get(ACHIEVEMENT_KEY);
     const originalGet = store.getItem.bind(store);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
       if (key === ACHIEVEMENT_KEY) {
@@ -3063,6 +3141,14 @@ describe('snake settlement achievement feedback', () => {
     dieAgainstTopWall(scene);
 
     expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(overlayActions(root)?.textContent).not.toContain('新解锁');
+    // A failed read must skip the achievement write, so the previous counts
+    // stay untouched instead of being overwritten with empty progress.
+    expect(store.values.get(ACHIEVEMENT_KEY)).toBe(originalStored);
+    expect(storedAchievementProgress().plays.snake).toBe(4);
+    expect(storedAchievementProgress().plays.tetris).toBe(2);
+    expect(storedAchievementProgress().dailyDays).toBe(1);
     // Existing save, challenge, history and best-score writes still happen.
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
@@ -3072,6 +3158,8 @@ describe('snake settlement achievement feedback', () => {
   });
 
   it('silently hides feedback when progress reads fail without blocking a daily check-in', async () => {
+    seedAchievementProgress({ snake: 1 }, 0);
+    const originalStored = store.values.get(ACHIEVEMENT_KEY);
     const originalGet = store.getItem.bind(store);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
       if (key === ACHIEVEMENT_KEY) {
@@ -3088,6 +3176,8 @@ describe('snake settlement achievement feedback', () => {
     dieAgainstTopWall(scene);
 
     expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(store.values.get(ACHIEVEMENT_KEY)).toBe(originalStored);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
     expect(history()).toHaveLength(1);

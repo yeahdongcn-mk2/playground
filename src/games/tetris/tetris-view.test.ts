@@ -495,13 +495,29 @@ function unlockedBadges(root: HTMLElement): HTMLElement[] {
   ];
 }
 
-/** A store that only fails reads of the achievement progress key. */
+/**
+ * A store that only fails reads of the achievement progress key.
+ *
+ * `failReads` fails every progress read. Setting `failOnReadNumbers` instead
+ * fails only the listed 1-based reads of the progress key, so a test can make
+ * the settlement's before or after snapshot fail while the write helpers'
+ * internal read still succeeds.
+ */
 class FailingAchievementReadsStore extends MemoryStore {
   failReads = true;
+  failOnReadNumbers: ReadonlySet<number> | null = null;
+  private achievementReads = 0;
 
   override getItem(key: string): string | null {
-    if (this.failReads && key === ACHIEVEMENT_KEY) {
-      throw new Error('achievement progress unavailable');
+    if (key === ACHIEVEMENT_KEY) {
+      this.achievementReads += 1;
+      const shouldFail =
+        this.failOnReadNumbers === null
+          ? this.failReads
+          : this.failOnReadNumbers.has(this.achievementReads);
+      if (shouldFail) {
+        throw new Error('achievement progress unavailable');
+      }
     }
     return super.getItem(key);
   }
@@ -1455,6 +1471,46 @@ describe('tetris settlement achievement feedback', () => {
     expect(feedbackBlocks(view.root)).toHaveLength(0);
   });
 
+  it('hides feedback without misreporting unlocks when only the before snapshot read fails', async () => {
+    const store = new FailingAchievementReadsStore();
+    store.failReads = false;
+    // The first progress read is the settlement's before snapshot; the later
+    // write helper read and after snapshot both succeed.
+    store.failOnReadNumbers = new Set([1]);
+    seedAchievementProgress(store, { tetris: 9, snake: 2 }, 1);
+    const view = await mountView(fullBoardHash(), store);
+
+    expect(feedbackBlocks(view.root)).toHaveLength(0);
+    expect(unlockedBadges(view.root)).toHaveLength(0);
+    // The failed snapshot does not block the other settlement actions or
+    // discard the existing progress around the new tetris play.
+    expect(saveButtons(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    const progress = achievementProgress(view);
+    expect(progress.plays.tetris).toBe(10);
+    expect(progress.plays.snake).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+  });
+
+  it('hides feedback without misreporting unlocks when only the after snapshot read fails', async () => {
+    const store = new FailingAchievementReadsStore();
+    store.failReads = false;
+    // Read 1 is the before snapshot, read 2 is recordAchievementPlay's read
+    // before its write, and read 3 is the settlement's after snapshot.
+    store.failOnReadNumbers = new Set([3]);
+    seedAchievementProgress(store, { tetris: 9, snake: 2 }, 1);
+    const view = await mountView(fullBoardHash(), store);
+
+    expect(feedbackBlocks(view.root)).toHaveLength(0);
+    expect(unlockedBadges(view.root)).toHaveLength(0);
+    expect(saveButtons(view.root)).toHaveLength(1);
+    expect(challengeActions(view.root)).toHaveLength(1);
+    const progress = achievementProgress(view);
+    expect(progress.plays.tetris).toBe(10);
+    expect(progress.plays.snake).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+  });
+
   it('hides feedback and preserves stored progress when storage reads fail without blocking other writes', async () => {
     const store = new FailingAchievementReadsStore();
     store.setItem('playground:v1:tetris.best.normal', '100');
@@ -1480,6 +1536,7 @@ describe('tetris settlement achievement feedback', () => {
     // counts survive instead of being overwritten with empty progress, and
     // the view hides the feedback instead of guessing a next badge.
     expect(feedbackBlocks(view.root)).toHaveLength(0);
+    expect(unlockedBadges(view.root)).toHaveLength(0);
     // Every other settlement write still succeeds through other keys.
     expect(saveButtons(view.root)).toHaveLength(1);
     expect(challengeActions(view.root)).toHaveLength(1);
