@@ -9,6 +9,10 @@ import { CI_DEFAULT_STEP_NAMES, CI_E2E_STEP } from '../../scripts/run-ci-contain
  * tell an operator when to use them, so both the README command table and
  * `docs/framework.md` section 13 must keep the same flags and paths, the
  * purpose, the root cause and the deployment boundary next to the commands.
+ * Issue #1529 moved the container pre-commit bootstrap to a verified offline
+ * source under `scripts/precommit/`; both documents and the README local
+ * pre-commit section must explain that source, its manifest checks and the
+ * `CI_PRE_COMMIT_SOURCE_DIR` read-only override.
  * These cases read tracked repository files only, never `node_modules`.
  */
 
@@ -18,6 +22,7 @@ const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
 
 const README_COMMANDS_HEADING = '## 命令';
 const README_TOOLING_NOTE_PREFIX = '**容器 CI 与工作树依赖（#520）**：';
+const README_LOCAL_PRE_COMMIT_HEADING = '### 本地 pre-commit';
 const FRAMEWORK_ENV_HEADING = '## 13. 环境与命令';
 const FRAMEWORK_TOOLING_NOTE_PREFIX = '这三条命令';
 
@@ -67,6 +72,19 @@ const SHARED_COMMAND_LITERALS: readonly {
     literals: ['--root', '$HOME/dsh-3090/work', 'chown', '--dry-run'],
   },
 ];
+
+/** Offline pre-commit source terms both documents must state consistently. */
+const PRE_COMMIT_OFFLINE_TERMS = [
+  'scripts/precommit/',
+  'manifest.json',
+  'sha256',
+  'get-pip.py',
+  'wheelhouse/',
+  'pre-commit==4.7.0',
+  'bootstrap.pypa.io',
+  'CI_PRE_COMMIT_SOURCE_DIR',
+  '只读挂载',
+] as const;
 
 /** Root cause: the container writes as root, and every tree copies node_modules. */
 const ROOT_CAUSE_TERMS = ['容器', 'root', '每棵', 'node_modules', '线性增长'] as const;
@@ -153,6 +171,7 @@ function expectRootCauseAndBoundary(docName: string, scope: string): void {
 describe('agent tooling documentation', () => {
   const commandSection = section(README, README_COMMANDS_HEADING);
   const frameworkSection = section(FRAMEWORK, FRAMEWORK_ENV_HEADING);
+  const readmeLocalPreCommit = section(README, README_LOCAL_PRE_COMMIT_HEADING);
   const readmeNote = paragraphStartingWith(commandSection, README_TOOLING_NOTE_PREFIX);
   const frameworkNote = paragraphStartingWith(frameworkSection, FRAMEWORK_TOOLING_NOTE_PREFIX);
 
@@ -193,6 +212,27 @@ describe('agent tooling documentation', () => {
         );
       }
     }
+
+    const readmeCiLine = lineWithCommand(commandSection, 'ci:container');
+    const frameworkCiLine = lineWithCommand(frameworkSection, 'ci:container');
+    for (const term of PRE_COMMIT_OFFLINE_TERMS) {
+      expect(
+        readmeCiLine,
+        `README ci:container line should document offline pre-commit term "${term}"`,
+      ).toContain(term);
+      expect(
+        frameworkCiLine,
+        `docs/framework.md ci:container line should document offline pre-commit term "${term}"`,
+      ).toContain(term);
+      expect(
+        readmeLocalPreCommit,
+        `README local pre-commit section should document "${term}"`,
+      ).toContain(term);
+    }
+    expect(
+      frameworkSection,
+      'docs/framework.md section 13 should describe the read-only CI_PRE_COMMIT_SOURCE_DIR override',
+    ).toContain('CI_PRE_COMMIT_SOURCE_DIR');
   });
 
   it('lists the default ci:container steps in the entrypoint order in both documents', () => {
