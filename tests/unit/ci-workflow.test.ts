@@ -13,10 +13,6 @@ import { WEBKIT_SCREENSHOT_ARTIFACTS } from '../../scripts/lib/screenshot-artifa
 import type { ScreenshotArtifact } from '../../scripts/lib/screenshot-artifacts.mjs';
 import { DEFAULT_E2E_REPORT_PATH } from '../../scripts/lib/e2e-flakes.mjs';
 import {
-  PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
-  PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS,
-} from '../../scripts/run-ci-container.mjs';
-import {
   AFTER_PRODUCT_COMMIT,
   BEFORE_PRODUCT_COMMIT,
 } from '../../evidence/plan-632-minesweeper/provenance.mjs';
@@ -784,7 +780,7 @@ describe('CI workflow', () => {
     ).toBe(false);
   });
 
-  it('bounds the get-pip.py download with timeouts that match the local container entry', () => {
+  it('bounds the get-pip.py download with explicit numeric timeouts', () => {
     const install = requireStep(isPreCommitInstall, 'a pre-commit install step');
     const bootstrap = logicalCommandsOf(install).find(isPipBootstrap);
     expect(bootstrap, 'the install step should curl get-pip.py').toBeDefined();
@@ -804,9 +800,8 @@ describe('CI workflow', () => {
       expect(command, `get-pip.py curl is missing ${option}`).toContain(option);
     }
 
-    // Parse the actual numeric flags from the workflow command instead of
-    // matching imported constants directly: a drift in either file must fail
-    // with both concrete values in the message.
+    // Parse the actual numeric flags from the workflow command so a missing or
+    // non-numeric timeout fails with the concrete command in the message.
     const ciConnectMatch = /(?:^|\s)--connect-timeout\s+(\d+)(?=\s|$)/.exec(command);
     const ciMaxTimeMatch = /(?:^|\s)--max-time\s+(\d+)(?=\s|$)/.exec(command);
     expect(
@@ -820,31 +815,12 @@ describe('CI workflow', () => {
     const ciConnectTimeout = Number(ciConnectMatch?.[1]);
     const ciMaxTime = Number(ciMaxTimeMatch?.[1]);
 
-    // The local entry and the remote workflow each bound the download; changing
-    // one value without the other fails here and names both files and numbers.
-    expect(
-      ciConnectTimeout,
-      `.github/workflows/ci.yml --connect-timeout is ${ciConnectTimeout}s, but ` +
-        `scripts/run-ci-container.mjs exports PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS=` +
-        `${PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS}s; the two files must match`,
-    ).toBe(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS);
-    expect(
-      ciMaxTime,
-      `.github/workflows/ci.yml --max-time is ${ciMaxTime}s, but ` +
-        `scripts/run-ci-container.mjs exports PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS=` +
-        `${PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS}s; the two files must match`,
-    ).toBe(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS);
-
-    // Values must stay positive and the total timeout must cover the connect
-    // timeout in both the workflow and the local entry.
+    // The remote verify job keeps its bounded download unchanged: the local
+    // container entry now installs from the verified offline source instead.
+    expect(ciConnectTimeout).toBe(10);
+    expect(ciMaxTime).toBe(60);
     expect(ciConnectTimeout).toBeGreaterThan(0);
-    expect(ciMaxTime).toBeGreaterThan(0);
     expect(ciMaxTime).toBeGreaterThanOrEqual(ciConnectTimeout);
-    expect(PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS).toBeGreaterThan(0);
-    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThan(0);
-    expect(PRE_COMMIT_GET_PIP_MAX_TIME_SECONDS).toBeGreaterThanOrEqual(
-      PRE_COMMIT_GET_PIP_CONNECT_TIMEOUT_SECONDS,
-    );
   });
 
   it('pins one exact pre-commit version and ties the cache key to it', () => {
