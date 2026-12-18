@@ -14,6 +14,7 @@ import {
   startGame,
   trackPageErrors,
 } from './snake-helpers';
+import { defineSnakeSettlementAchievementCases } from './settlement-achievement-cases';
 
 test.describe('snake gameplay', () => {
   test('starts, eats the deterministic fruit, grows and persists the best score', async ({
@@ -408,3 +409,5 @@ test.describe('additional input paths', () => {
     expect(await readStoredLegacyBestScore(page)).toBe('7');
   });
 });
+
+defineSnakeSettlementAchievementCases();

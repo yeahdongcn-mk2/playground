@@ -458,7 +458,7 @@ const vector = directions.vector(); // 对角线已归一化
 - **只增写入**：`recordAchievementPlay(gameId, storage)` 与 `recordAchievementDailyDay(storage)` 每次先读回整份进度再写回，六款计数与打卡天数互不覆盖；`gameId` 不在六款内是 no-op。`src/games/report-record.ts` 的 `recordReportCard` 在结算时调用前者：只要卡的 `gameId` 属于六款就先记一局，即使战绩册随后拒绝这张卡或时间；`recordDaily` 只在每日记录首次接受当天日期后调用后者，重放不重复加天。两个写入各自 try/catch，互不影响且都不会让结算抛错。进度只增不减：读取、清空战绩册与重复结算都不会降低已有计数。
 - **成就页只读投影**：`src/app/app.ts` 在 `#/achievements` 路由上懒加载页面，`src/app/achievements-page.ts` 只接收已经读好的 `AchievementProgress`，用 `evaluateAchievements` 与 `unlockedAchievementCount` 生成 18 枚徽章；页面不读 storage、时钟或网络，不写 `window.__playground`，也不修改进度。大厅六张卡同样只读同一份进度（外壳每次渲染读一次），`blank` 不显示成就行。
 - **与存档导出 / 导入的边界**：成就模块不直接调用 `src/share/save-file.ts`。因为 `playground:v1:achievement.progress` 位于导出命名空间内，`exportSaveFile` 会把它逐字节写进 `keys`，`applySaveFile` 的整份覆盖会把同一个键逐字节写回；导入后第一次 `readAchievementProgress` 才按上面的规则校验，合法载荷原样生效，损坏载荷整份丢弃并删除。导入不与现有进度合并或累加，重复导入同一份存档是幂等的。
-- **覆盖**：单测 `tests/unit/achievements.test.ts`（目录、校验、只增写入与纯函数判定）、`tests/unit/achievements-page.test.ts`（页面投影、转义、44px 与无横向滚动约束）、`tests/unit/report-record.test.ts`（结算接缝调用）与 `tests/unit/achievements-docs.test.ts`（本文档的结构守卫）覆盖；e2e 由桌面 `tests/e2e/achievements-page.spec.ts`、`tests/e2e/achievements-entry.spec.ts` 与三套共用 `tests/e2e/achievements-cases.ts` 的入口（`achievements.spec.ts` / `achievements.mobile.spec.ts` / `achievements.mobile.webkit.spec.ts`）覆盖，后者断言预置进度、大厅卡片、真实镇煞结算 +1、导出 / 导入往返与清空战绩不降进度。
+- **覆盖**：单测 `tests/unit/achievements.test.ts`（目录、校验、只增写入与纯函数判定）、`tests/unit/achievements-page.test.ts`（页面投影、转义、44px 与无横向滚动约束）、`tests/unit/report-record.test.ts`（结算接缝调用）与 `tests/unit/achievements-docs.test.ts`（本文档的结构守卫）覆盖；e2e 由桌面 `tests/e2e/achievements-page.spec.ts`、`tests/e2e/achievements-entry.spec.ts` 与三套共用 `tests/e2e/achievements-cases.ts` 的入口（`achievements.spec.ts` / `achievements.mobile.spec.ts` / `achievements.mobile.webkit.spec.ts`）覆盖，后者断言预置进度、大厅卡片、真实镇煞结算 +1、导出 / 导入往返与清空战绩不降进度。贪食蛇、俄罗斯方块、2048、打砖块的结算成就反馈另由共享 `tests/e2e/settlement-achievement-cases.ts` 的四个 `define*SettlementAchievementCases()` 在三套入口接线覆盖：预置 0 / 1 局完成一局后的 `achievement-unlocked-<badgeId>` 与 `achievement-next`、刷新后进度保留且不重复计入、重复同步 / 重绘只有一个反馈节点、320×640 无横向滚动且反馈块不遮挡结算动作按钮、按钮触控高度 ≥44px、既有结算动作与首屏断言保留；2048 既有成就结算断言不回退。
 
 ## 10. 新增一个 2D 游戏
 
@@ -534,7 +534,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 6840 个用例（含 skipped）；`npm run test:e2e` 417 passed（桌面 205 + 手机 110 + WebKit 102）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 6840 个用例（含 skipped）；`npm run test:e2e` 453 passed（桌面 217 + 手机 122 + WebKit 114）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 

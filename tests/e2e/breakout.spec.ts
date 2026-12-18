@@ -28,6 +28,7 @@ import {
   setPageHidden,
   startGame,
 } from './breakout-helpers';
+import { defineBreakoutSettlementAchievementCases } from './settlement-achievement-cases';
 import { BREAKOUT_COLORS, BRICK_COLORS } from '../../src/games/breakout/palette';
 
 const rgb = (fill: number): string =>
@@ -561,3 +562,5 @@ test.describe('breakout rendering and teardown', () => {
     await expectNoAnimationFrames(page);
   });
 });
+
+defineBreakoutSettlementAchievementCases();
