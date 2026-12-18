@@ -558,6 +558,29 @@ describe('evidence/plan-1480 directory contract', () => {
       expect(readme, `${shot.file} sha256 in README`).toContain(shot.sha256);
       expect(readme, `${shot.file} bytes in README`).toContain(String(shot.bytes));
     }
+    // Evidence provenance is pinned to the two fixed archived trees, not to
+    // whatever product files the current main/worktree happens to contain.
+    expect(readme, 'archived trees provenance statement').toContain(
+      '证据来自两棵固定归档树',
+    );
+    expect(readme, 'Before/After archived commits in provenance').toContain(
+      `（Before \`${BEFORE_SHORT}\`、After \`${AFTER_SHORT}\`），不是当前工作树`,
+    );
+    expect(readme, 'current main may diverge after After').toContain(
+      '当前 `main` 可能已有\n后续产品改动',
+    );
+    expect(readme, 're-capture and provenance follow fixed archives').toContain(
+      '复采与 provenance 校验一律以按固定 commit 展开的归档树为准',
+    );
+    // Negative guards match whitespace-normalised text so a stale claim folded
+    // across lines (as in the original README) is still caught.
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    expect(flatReadme, 'stale current-worktree equality claim removed').not.toContain(
+      '当前工作树的产品文件与 After 一致',
+    );
+    expect(flatReadme, 'no current-worktree product-file equality claim').not.toMatch(
+      /当前工作树[^。]{0,40}?After\s*一致/,
+    );
   });
 
   it('links only existing relative paths and every committed PNG', () => {
