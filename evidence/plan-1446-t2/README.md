@@ -1,7 +1,8 @@
 # 2048 终局结算遮罩 Before / After 证据（Issue #1446 t2）
 
-- Before 基线：`c4b081cd85b10b1905ab2ecf950f925f6f528328`（`c4b081cd`，当前 main，终局遮罩仅在 `@media (max-width: 860px), (max-height: 720px)` 提升为固定层；861×800、1024×768、1440×1000 舞台内遮罩无滚动，结算卡被 `overflow: hidden` 裁切）。
-- After 改动 commit：`ef01db10c42287115844dfe3753440baaac58c34`（`ef01db10`，`gameover` 遮罩在任意视口均是纵向 flex 滚动容器，窄/矮视口另提升为固定层，宽高均 >860/720 时保留舞台内遮罩以保留桌面侧栏）。
+- Before 固定归档：`c4b081cd85b10b1905ab2ecf950f925f6f528328`（`c4b081cd`，终局遮罩仅在 `@media (max-width: 860px), (max-height: 720px)` 提升为固定层；861×800、1024×768、1440×1000 舞台内遮罩无滚动，结算卡被 `overflow: hidden` 裁切）。
+- After 固定归档：`ef01db10c42287115844dfe3753440baaac58c34`（`ef01db10`，`gameover` 遮罩在任意视口均是纵向 flex 滚动容器，窄/矮视口另提升为固定层，宽高均 >860/720 时保留舞台内遮罩以保留桌面侧栏）。
+- 固定归档 provenance：证据来自两棵固定归档树（Before `c4b081cd`、After `ef01db10`），不是当前工作树。Before 产品树 sha256 固定为 `3e3397c521221c969f2cbc05cdb806c2260b7d9ae730b97d9492f0794d274455`（161 文件），After 产品树 sha256 固定为 `04f1fbabb20dd0039661ad95fb3555a371463624ac29f218ad0e35598acdb0f2`（161 文件）；脚本只校验这两棵固定归档树，不计算也不比较当前工作树的产品树，因此可在任意当前 `main` 工作树（产品树可与 `ef01db10` 不同）上复采。`--after-commit` 必须等于固定 After 归档 commit `ef01db10c42287115844dfe3753440baaac58c34`。
 - 采集命令（先在宿主用 `git archive` 展开两棵固定树，再经固定容器入口执行）：`npm run screenshots:container -- evidence/plan-1446-t2/capture.mjs --after-commit ef01db10c42287115844dfe3753440baaac58c34`（真实 Chromium，固定 Playwright 容器，深色主题、`reducedMotion: reduce`、zh-CN、UTC、DPR 1；两版由 `vite build` + PWA 生成后由 `vite preview` 提供）：
   ```bash
   npm run deps:worktree
