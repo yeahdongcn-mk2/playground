@@ -232,6 +232,13 @@ const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
 const SOURCE_INDEX_HEADING =
   '## 四款游戏结算成就 Before/After 来源（Issue #1412 / 子任务 2）';
+const FIXED_ARCHIVE_PROVENANCE =
+  `证据来自两棵固定归档树（Before \`${BEFORE_PRODUCT_SHORT}\`、After \`${AFTER_PRODUCT_SHORT}\`），` +
+  '不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。';
+// Evidence provenance is pinned to the two fixed archived trees, not to
+// whatever product files the current main/worktree happens to contain.
+const STALE_WORKTREE_EQUALITY =
+  /当前工作树[^。]{0,60}?与\s*After[^。]{0,20}?相同/;
 const PROGRESS_STORAGE_KEY = 'playground:v1:achievement.progress';
 const FIXED_IMAGE_DIGEST =
   'sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
@@ -749,6 +756,19 @@ describe('evidence/plan-1412 README and docs source index', () => {
     );
     expect(readme).toContain('tests/unit/evidence-plan-1412.test.ts');
 
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    expect(flatReadme, 'fixed archived trees provenance statement').toContain(
+      FIXED_ARCHIVE_PROVENANCE,
+    );
+    // Negative guards match whitespace-normalised text so a stale claim folded
+    // across lines (as in the original README) is still caught.
+    expect(flatReadme, 'stale plan-1412 current-worktree equality claim removed').not.toContain(
+      '当前工作树的产品树 digest 与 After 产品树相同',
+    );
+    expect(flatReadme, 'no plan-1412 current-worktree equality claim').not.toMatch(
+      STALE_WORKTREE_EQUALITY,
+    );
+
     for (const shot of SHOTS) {
       const imageLink = `](./${shot.file})`;
       expect(readme, `${shot.file} image link`).toContain(imageLink);
@@ -779,6 +799,18 @@ describe('evidence/plan-1412 README and docs source index', () => {
     expect(index).toContain('不复制 PNG');
     expect(index).toContain(`git archive ${BEFORE_PRODUCT_SHORT} | tar -x -C .plan/plan-1412-before`);
     expect(index).toContain(`git archive ${AFTER_PRODUCT_SHORT} | tar -x -C .plan/plan-1412-after`);
+    const flatIndex = index.replace(/\s+/g, ' ');
+    expect(flatIndex, 'fixed archived trees provenance statement in docs index').toContain(
+      FIXED_ARCHIVE_PROVENANCE,
+    );
+    // Negative guards match whitespace-normalised text so a stale claim folded
+    // across lines (as in the original screenshots index) is still caught.
+    expect(flatIndex, 'stale docs current-worktree equality claim removed').not.toContain(
+      '当前工作树产品树 digest 与 After 相同',
+    );
+    expect(flatIndex, 'no docs current-worktree equality claim').not.toMatch(
+      STALE_WORKTREE_EQUALITY,
+    );
     for (const shot of SHOTS) {
       expect(index, `${shot.file} in docs index`).toContain(shot.file);
       expect(index, `${shot.file} sha in docs index`).toContain(shot.sha256);

@@ -20,7 +20,7 @@ After 在结算时显示本局新解锁的徽章与「下一枚还差多少」�
 | After | `d5503a2695762dac2131460d3d063ceae70516cf` | `d5503a26` | `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f` | 161 |
 
 - Before 是指定起点 main `9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`）：四款游戏的结算遮罩已有保存战报与发起挑战动作，但都还没有成就反馈块，也没有共享 `src/games/achievement-settlement.ts` 组件与 `src/share/achievement-feedback.ts` 契约。
-- After 是含四款游戏全部成就反馈接入的固定产品提交 `d5503a2695762dac2131460d3d063ceae70516cf`（`d5503a26`，包含之后合入的 2048 / 俄罗斯方块终局遮罩宽高组合断点修复）：四款游戏结算都在既有写入前后读取成就进度，并追加共享成就反馈块。本次证据 / 文档 / 测试提交不改产品源码，因此当前工作树的产品树 digest 与 After 产品树相同（`capture-report.json` 的 `provenance.workingTree` 已记录）。
+- After 是含四款游戏全部成就反馈接入的固定产品提交 `d5503a2695762dac2131460d3d063ceae70516cf`（`d5503a26`，包含之后合入的 2048 / 俄罗斯方块终局遮罩宽高组合断点修复）：四款游戏结算都在既有写入前后读取成就进度，并追加共享成就反馈块。本次证据 / 文档 / 测试提交不改产品源码；证据来自两棵固定归档树（Before `9a4d61d5`、After `d5503a26`），不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。
 - 共享产品树摘要覆盖 `index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public/`、`src/` 与受控构建脚本；测试文件不参与构建也不计入摘要。
 - 两棵树都在 `vite build` 之前由 `capture.mjs` 调用 `provenance.mjs` 校验固定 manifest、聚合 digest 与阶段源码标记：Before 不存在 `src/games/achievement-settlement.ts` / `src/share/achievement-feedback.ts`，四款游戏视图也不含 `createAchievementSettlement` / `readAchievementProgress`；After 必须存在共享组件、契约，四款游戏视图都接入 `createAchievementSettlement` 与 `readAchievementProgress`。任一漂移都会在构建前失败，不覆盖现有 PNG 与报告。
 
