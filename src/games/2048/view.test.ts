@@ -1046,28 +1046,33 @@ describe('2048 terminal overlay CSS contract', () => {
     '.game-2048[data-status="gameover"] .game-2048-stage';
   const LIVE_OVERLAY = '.game-2048-overlay';
 
-  const VIEWPORTS = [
+  const FIXED_VIEWPORTS = [
     { label: '320x640', width: 320, height: 640 },
     { label: '768x640', width: 768, height: 640 },
     { label: '667x375', width: 667, height: 375 },
     { label: '1280x720', width: 1280, height: 720 },
-    // Edge viewports wider than 860 and taller than 720: the old
-    // `(max-width: 860px), (max-height: 720px)` query missed both, while the
-    // square stage still clipped the finished card.
-    { label: '1024x768', width: 1024, height: 768 },
-    { label: '861x800', width: 861, height: 800 },
     // Boundary viewports that trigger only the width or only the height half
-    // of the old combined query.
+    // of the old combined query; the 560px-only rule misses the first one.
     { label: '768x900 (width only)', width: 768, height: 900 },
     { label: '900x720 (height only)', width: 900, height: 720 },
   ] as const;
+
+  // Wider than 860 and taller than 720: the stage keeps the overlay inside
+  // itself so the desktop side panel (and its restart action) stays clickable.
+  const IN_STAGE_VIEWPORTS = [
+    { label: '861x800', width: 861, height: 800 },
+    { label: '1024x768', width: 1024, height: 768 },
+    { label: '1440x1000', width: 1440, height: 1000 },
+  ] as const;
+
+  const VIEWPORTS = [...FIXED_VIEWPORTS, ...IN_STAGE_VIEWPORTS] as const;
 
   const WIDE_VIEWPORTS = VIEWPORTS.filter(
     (viewport) => viewport.width > 560,
   );
 
-  it.each(VIEWPORTS)(
-    'keeps the fixed scrollable settlement layer at $label',
+  it.each(FIXED_VIEWPORTS)(
+    'promotes the terminal layer to a fixed viewport scroller at $label',
     ({ width, height }) => {
       const viewport = { width, height };
       const overlay = declarationsAt(
@@ -1080,6 +1085,9 @@ describe('2048 terminal overlay CSS contract', () => {
       expect(overlay.get('z-index')).toBe('40');
       expect(overlay.get('display')).toBe('flex');
       expect(overlay.get('flex-direction')).toBe('column');
+      expect(overlay.get('align-items')).toBe('center');
+      expect(overlay.get('justify-content')).toBe('flex-start');
+      expect(overlay.get('padding')).toBe('12px');
       expect(overlay.get('overflow-x')).toBe('hidden');
       expect(overlay.get('overflow-y')).toBe('auto');
       expect(overlay.get('overscroll-behavior')).toBe('contain');
@@ -1104,38 +1112,85 @@ describe('2048 terminal overlay CSS contract', () => {
     },
   );
 
-  it('promotes the terminal layer unconditionally instead of behind a breakpoint', () => {
-    const rules = parseCssRules(OVERLAY_CSS);
-    // A viewport breakpoint cannot tell when the settlement card outgrows the
-    // clipped square stage. Any media-gated gameover overlay/card/stage rule
-    // would let 1024x768 and 861x800 regress to the clipped in-stage overlay,
-    // and the old 560px-only or 860/720 gates would put these selectors back
-    // in a query.
-    const isTerminalLayerSelector = (selector: string): boolean =>
-      selector.includes('[data-status="gameover"]') &&
-      /\.game-2048-(?:overlay(?:-card)?|stage)(?![-\w])/.test(selector);
-    const gatedTerminalRules = rules.filter(
-      (rule) =>
-        rule.media !== null &&
-        rule.selectors.some(isTerminalLayerSelector),
-    );
-    expect(gatedTerminalRules).toEqual([]);
+  it.each(IN_STAGE_VIEWPORTS)(
+    'keeps the terminal overlay scrollable inside the stage at $label without covering the desktop panel',
+    ({ width, height }) => {
+      const viewport = { width, height };
+      const overlay = declarationsAt(
+        OVERLAY_CSS,
+        GAMEOVER_OVERLAY,
+        viewport,
+      );
+      // No viewport-fixed promotion here: the sidebar stays uncovered and the
+      // desktop e2e can still click its restart button while gameover shows.
+      expect(overlay.get('position')).not.toBe('fixed');
+      expect(overlay.get('inset')).toBeUndefined();
+      expect(overlay.get('z-index')).toBeUndefined();
+      // It still scrolls instead of clipping the finished card: a tall card
+      // starts at the top and the rest stays reachable by scrolling.
+      expect(overlay.get('display')).toBe('flex');
+      expect(overlay.get('flex-direction')).toBe('column');
+      expect(overlay.get('align-items')).toBe('center');
+      expect(overlay.get('justify-content')).toBe('flex-start');
+      expect(overlay.get('overflow-x')).toBe('hidden');
+      expect(overlay.get('overflow-y')).toBe('auto');
+      expect(overlay.get('overscroll-behavior')).toBe('contain');
+      expect(
+        declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, viewport).get('margin-block'),
+      ).toBe('auto');
+      expect(
+        declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('touch-action'),
+      ).toBe('pan-y');
+      expect(
+        declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
+      ).toBeUndefined();
+      expect(
+        declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport).get('position'),
+      ).toBe('absolute');
+      expect(
+        declarationsAt(OVERLAY_CSS, '.game-2048-stage', viewport).get(
+          'z-index',
+        ),
+      ).toBeUndefined();
+    },
+  );
 
-    // The fixed layer is declared at top level, so a roomy desktop viewport
-    // also gets it rather than depending on a media threshold.
-    const topLevelFixed = rules.some(
+  it('gates the fixed promotion and keeps the in-stage scroller top level', () => {
+    const rules = parseCssRules(OVERLAY_CSS);
+    // Fixed promotion is only a narrow/short fallback; making it unconditional
+    // would cover the desktop side panel again (blocker on 1440x1000).
+    const fixedGameoverRules = rules.filter(
       (rule) =>
-        rule.media === null &&
         rule.selectors.includes(GAMEOVER_OVERLAY) &&
         /\bposition:\s*fixed\b/.test(rule.body),
     );
-    expect(topLevelFixed).toBe(true);
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, {
-        width: 1440,
-        height: 1000,
-      }).get('position'),
-    ).toBe('fixed');
+    expect(fixedGameoverRules.length).toBeGreaterThan(0);
+    for (const rule of fixedGameoverRules) {
+      expect(rule.media).not.toBeNull();
+      for (const viewport of IN_STAGE_VIEWPORTS) {
+        expect(
+          cssMediaMatches(rule.media as string, viewport),
+          `${viewport.label} must not receive the fixed viewport layer`,
+        ).toBe(false);
+      }
+      for (const viewport of FIXED_VIEWPORTS) {
+        expect(
+          cssMediaMatches(rule.media as string, viewport),
+          `${viewport.label} must receive the fixed viewport layer`,
+        ).toBe(true);
+      }
+    }
+
+    // The scrollable flex override is declared outside any breakpoint, so
+    // 1024x768 / 861x800 / 1440x1000 all keep the finished card reachable.
+    const topLevelScroller = rules.some(
+      (rule) =>
+        rule.media === null &&
+        rule.selectors.includes(GAMEOVER_OVERLAY) &&
+        /\bdisplay:\s*flex\b/.test(rule.body) &&
+        /\boverflow-y:\s*auto\b/.test(rule.body),
+    );
+    expect(topLevelScroller).toBe(true);
   });
 
   it('keeps other narrow-screen rules inside the 560px query', () => {
