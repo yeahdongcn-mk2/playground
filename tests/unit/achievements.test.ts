@@ -8,7 +8,9 @@ import {
   ACHIEVEMENT_PROGRESS_VERSION,
   ACHIEVEMENT_TOTAL,
   evaluateAchievements,
+  hasRecordedAchievementProgress,
   readAchievementProgress,
+  readAchievementProgressSnapshot,
   recordAchievementDailyDay,
   recordAchievementPlay,
   unlockedAchievementCount,
@@ -57,6 +59,27 @@ class ThrowingStore implements KeyValueStore {
 
   removeItem(): void {
     throw new Error('storage unavailable');
+  }
+}
+
+/** Memory store whose achievement-key reads throw on selected call numbers. */
+class FlakyAchievementReadStore extends MemoryStore {
+  private achievementReads = 0;
+  private readonly failingReads: ReadonlySet<number>;
+
+  constructor(...failingReads: number[]) {
+    super();
+    this.failingReads = new Set(failingReads);
+  }
+
+  override getItem(key: string): string | null {
+    if (key === KEY) {
+      this.achievementReads += 1;
+      if (this.failingReads.has(this.achievementReads)) {
+        throw new Error('transient storage failure');
+      }
+    }
+    return super.getItem(key);
   }
 }
 
@@ -388,6 +411,77 @@ describe('readAchievementProgress', () => {
   });
 });
 
+describe('readAchievementProgressSnapshot', () => {
+  it('returns stored progress as ok without writing or removing the key', () => {
+    const store = createStore();
+    seed(store, {
+      version: 1,
+      plays: { snake: 3, tetris: 4 },
+      dailyDays: 2,
+    });
+    const writesBefore = store.writes.length;
+
+    const snapshot = readAchievementProgressSnapshot(serviceFor(store));
+
+    expect(snapshot).toEqual({
+      status: 'ok',
+      progress: progressWith({ snake: 3, tetris: 4 }, 2),
+    });
+    expect(store.values.has(KEY)).toBe(true);
+    expect(store.writes).toHaveLength(writesBefore);
+    expect(store.removals).toEqual([]);
+  });
+
+  it('reports a missing key as missing with empty progress and no writes', () => {
+    const store = createStore();
+
+    const snapshot = readAchievementProgressSnapshot(serviceFor(store));
+
+    expect(snapshot).toEqual({ status: 'missing', progress: progressWith() });
+    expect(store.values.has(KEY)).toBe(false);
+    expect(store.writes).toEqual([]);
+    expect(store.removals).toEqual([]);
+  });
+
+  it('reports a corrupt payload as corrupt, resets and removes the key', () => {
+    const store = createStore();
+    seedRaw(store, '{not json');
+
+    const snapshot = readAchievementProgressSnapshot(serviceFor(store));
+
+    expect(snapshot).toEqual({ status: 'corrupt', progress: progressWith() });
+    expect(store.values.has(KEY)).toBe(false);
+    expect(store.removals).toContain(KEY);
+  });
+
+  it('reports a failed read without deleting or changing the stored key', () => {
+    const store = new FlakyAchievementReadStore(1);
+    seed(store, {
+      version: 1,
+      plays: { snake: 5, tetris: 2 },
+      dailyDays: 4,
+    });
+    const before = store.values.get(KEY);
+
+    const snapshot = readAchievementProgressSnapshot(serviceFor(store));
+
+    expect(snapshot).toEqual({ status: 'failed', progress: null });
+    expect(store.values.get(KEY)).toBe(before);
+    expect(store.removals).toEqual([]);
+    expect(readAchievementProgress(serviceFor(store))).toEqual(
+      progressWith({ snake: 5, tetris: 2 }, 4),
+    );
+  });
+
+  it('reports a missing store as missing with empty progress', () => {
+    const snapshot = readAchievementProgressSnapshot(
+      new StorageService(null, NAMESPACE),
+    );
+
+    expect(snapshot).toEqual({ status: 'missing', progress: progressWith() });
+  });
+});
+
 describe('recordAchievementPlay', () => {
   it('increments only the requested game and keeps other counts', () => {
     const store = createStore();
@@ -502,6 +596,29 @@ describe('recordAchievementPlay', () => {
 
     expect(() => recordAchievementPlay('snake', service)).not.toThrow();
   });
+
+  it('skips the write and preserves stored progress when the read fails', () => {
+    const store = new FlakyAchievementReadStore(1);
+    seed(store, {
+      version: 1,
+      plays: { snake: 5, tetris: 4 },
+      dailyDays: 3,
+    });
+    const before = store.values.get(KEY);
+    const writesBefore = store.writes.length;
+
+    expect(() => recordAchievementPlay('snake', serviceFor(store))).not.toThrow();
+
+    expect(store.values.get(KEY)).toBe(before);
+    expect(store.writes).toHaveLength(writesBefore);
+    expect(store.removals).toEqual([]);
+    expect(readAchievementProgress(serviceFor(store))).toEqual(
+      progressWith({ snake: 5, tetris: 4 }, 3),
+    );
+    // The failure was transient: the next successful call still increments.
+    recordAchievementPlay('snake', serviceFor(store));
+    expect(readAchievementProgress(serviceFor(store)).plays.snake).toBe(6);
+  });
 });
 
 describe('recordAchievementDailyDay', () => {
@@ -542,6 +659,56 @@ describe('recordAchievementDailyDay', () => {
     const service = serviceFor(new ThrowingStore());
 
     expect(() => recordAchievementDailyDay(service)).not.toThrow();
+  });
+
+  it('replaces a corrupt payload with valid progress after one daily day', () => {
+    const store = createStore();
+    seedRaw(store, '{not json');
+
+    recordAchievementDailyDay(serviceFor(store));
+
+    expect(store.removals).toContain(KEY);
+    expect(readAchievementProgress(serviceFor(store))).toEqual(
+      progressWith({}, 1),
+    );
+  });
+
+  it('skips the write and preserves stored progress when the read fails', () => {
+    const store = new FlakyAchievementReadStore(1);
+    seed(store, {
+      version: 1,
+      plays: { snake: 5, tetris: 4 },
+      dailyDays: 3,
+    });
+    const before = store.values.get(KEY);
+    const writesBefore = store.writes.length;
+
+    expect(() =>
+      recordAchievementDailyDay(serviceFor(store)),
+    ).not.toThrow();
+
+    expect(store.values.get(KEY)).toBe(before);
+    expect(store.writes).toHaveLength(writesBefore);
+    expect(store.removals).toEqual([]);
+    expect(readAchievementProgress(serviceFor(store))).toEqual(
+      progressWith({ snake: 5, tetris: 4 }, 3),
+    );
+  });
+});
+
+describe('hasRecordedAchievementProgress', () => {
+  it('is false for empty and all-zero progress', () => {
+    expect(hasRecordedAchievementProgress(progressWith())).toBe(false);
+    expect(
+      hasRecordedAchievementProgress(progressWith({ snake: 0, tetris: 0 }, 0)),
+    ).toBe(false);
+  });
+
+  it('is true when any play count or the daily count is positive', () => {
+    expect(hasRecordedAchievementProgress(progressWith({ snake: 1 }))).toBe(
+      true,
+    );
+    expect(hasRecordedAchievementProgress(progressWith({}, 1))).toBe(true);
   });
 });
 

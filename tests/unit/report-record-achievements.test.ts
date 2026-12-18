@@ -72,6 +72,27 @@ class ThrowingStore implements KeyValueStore {
   }
 }
 
+/** Memory store whose achievement-key reads throw on selected call numbers. */
+class FlakyAchievementReadStore extends MemoryStore {
+  private achievementReads = 0;
+  private readonly failingReads: ReadonlySet<number>;
+
+  constructor(...failingReads: number[]) {
+    super();
+    this.failingReads = new Set(failingReads);
+  }
+
+  override getItem(key: string): string | null {
+    if (key === namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY)) {
+      this.achievementReads += 1;
+      if (this.failingReads.has(this.achievementReads)) {
+        throw new Error('transient achievement read failure');
+      }
+    }
+    return super.getItem(key);
+  }
+}
+
 function namespaced(key: string): string {
   return `${NAMESPACE}:${key}`;
 }
@@ -198,6 +219,44 @@ describe('recordReportCard achievement progress', () => {
 
     expect(() => recordReportCard(card(), storage, NOW)).not.toThrow();
   });
+
+  it('preserves stored progress when the achievement read fails', () => {
+    const store = new FlakyAchievementReadStore(1);
+    const seeded = {
+      version: 1,
+      plays: { snake: 5, tetris: 4 },
+      dailyDays: 2,
+    };
+    store.setItem(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+      JSON.stringify(seeded),
+    );
+    const before = store.values.get(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+    );
+
+    expect(() => recordReportCard(card(), storageFor(store), NOW)).not.toThrow();
+
+    expect(
+      store.values.get(namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY)),
+    ).toBe(before);
+    expect(readAchievements(store)).toEqual({
+      version: 1,
+      plays: {
+        snake: 5,
+        tetris: 4,
+        '2048': 0,
+        breakout: 0,
+        minesweeper: 0,
+        'zhen-sha': 0,
+      },
+      dailyDays: 2,
+    });
+    expect(readHistory(store)).toEqual([{ card: card(), at: NOW }]);
+    // The read failure was transient: a later settlement still counts.
+    recordReportCard(card(), storageFor(store), NOW + 1000);
+    expect(readAchievements(store).plays.snake).toBe(6);
+  });
 });
 
 describe('recordDaily achievement progress', () => {
@@ -308,5 +367,86 @@ describe('recordDaily achievement progress', () => {
     const storage = storageFor(new ThrowingStore());
 
     expect(() => recordDaily(DATE, 'snake', card(), storage)).not.toThrow();
+  });
+
+  it('preserves stored progress when the achievement read fails', () => {
+    const store = new FlakyAchievementReadStore(1);
+    store.setItem(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+      JSON.stringify({
+        version: 1,
+        plays: { snake: 5, tetris: 4 },
+        dailyDays: 4,
+      }),
+    );
+    const before = store.values.get(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+    );
+
+    expect(() =>
+      recordDaily(DATE, 'snake', card(), storageFor(store)),
+    ).not.toThrow();
+
+    expect(
+      store.values.get(namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY)),
+    ).toBe(before);
+    expect(readAchievements(store)).toEqual({
+      version: 1,
+      plays: {
+        snake: 5,
+        tetris: 4,
+        '2048': 0,
+        breakout: 0,
+        minesweeper: 0,
+        'zhen-sha': 0,
+      },
+      dailyDays: 4,
+    });
+    expect(readDaily(store)).toEqual([
+      { date: DATE, game: 'snake', card: card() },
+    ]);
+  });
+
+  it('keeps the play count when only the daily achievement read fails', () => {
+    const store = new FlakyAchievementReadStore(2);
+    store.setItem(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+      JSON.stringify({
+        version: 1,
+        plays: { snake: 5 },
+        dailyDays: 2,
+      }),
+    );
+
+    recordReportCard(card(), storageFor(store), NOW);
+    recordDaily(DATE, 'snake', card(), storageFor(store));
+
+    expect(readAchievements(store).plays.snake).toBe(6);
+    expect(readAchievements(store).dailyDays).toBe(2);
+    expect(readDaily(store)).toEqual([
+      { date: DATE, game: 'snake', card: card() },
+    ]);
+  });
+
+  it('keeps the daily count when only the play achievement read fails', () => {
+    const store = new FlakyAchievementReadStore(1);
+    store.setItem(
+      namespaced(ACHIEVEMENT_PROGRESS_STORAGE_KEY),
+      JSON.stringify({
+        version: 1,
+        plays: { snake: 5 },
+        dailyDays: 2,
+      }),
+    );
+
+    recordReportCard(card(), storageFor(store), NOW);
+    recordDaily(DATE, 'snake', card(), storageFor(store));
+
+    expect(readAchievements(store).plays.snake).toBe(5);
+    expect(readAchievements(store).dailyDays).toBe(3);
+    expect(readHistory(store)).toEqual([{ card: card(), at: NOW }]);
+    expect(readDaily(store)).toEqual([
+      { date: DATE, game: 'snake', card: card() },
+    ]);
   });
 });
