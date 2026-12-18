@@ -114,7 +114,7 @@ src/games/snake/
 - 贪食蛇 canvas 像素断言：`defineSnakePixelCases()` 提供 READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片、移动后像素签名变化、吃固定果实后像素签名变化 3 条共享用例；`tests/e2e/snake-pixels.spec.ts`（桌面 Chromium）、`tests/e2e/snake-pixels.mobile.spec.ts`（Pixel 7）与 `tests/e2e/snake-pixels.mobile.webkit.spec.ts`（mobile-webkit）三处只接线调用，在三个项目各跑一遍（共 9 条）。
 - 结算成就共享用例由 `tests/e2e/settlement-achievement-cases.ts` 提供，桌面 `tests/e2e/snake.spec.ts` 与手机入口 `tests/e2e/snake.mobile.spec.ts`、`tests/e2e/snake.mobile.webkit.spec.ts` 只接线其 `defineSnakeSettlementAchievementCases()`；该共享模块在三个项目运行贪食蛇预置 0 / 1 局的新解锁与下一枚文案、刷新不重复计数、重复同步单反馈节点与 320×640 布局断言，2048 既有成就结算断言保留。
 
-整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 453 passed（桌面 217 + 手机 122 + WebKit 114）。
+整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 454 passed（桌面 218 + 手机 122 + WebKit 114）。
 
 测试通过 `?debug=1`（生产构建）或开发服务器启用只读的 `window.__playground`、固定首果 `?food=x,y`、固定 RNG `?seed=n` 与固定 tick `?ticks=n`；生产构建默认不安装调试 API，只有带 `?debug=1` 时才启用这些接缝，正常入口不会出现可见的调试 UI，也不会使用固定 seed / tick。
 

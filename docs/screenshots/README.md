@@ -1369,3 +1369,13 @@ npm run screenshots:container -- screenshots
 
 - 起点没有应用 UI，所以 Before 只能是 base commit 的仓库页，无法提供“同一应用场景”的旧版截图；Before / After 的页面内容不同，不能逐像素比较。
 - 手机端为 Playwright 设备模拟（Pixel 7 视口与触摸），不是真实设备截图。
+
+## 2048 终局结算遮罩 Before/After 来源（Issue #1472 / 子任务 t1）
+
+本节只索引 [`evidence/plan-1472-t1/`](../../evidence/plan-1472-t1/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 与历史 PNG。
+
+- **Before 基线**：`df15daf31bccac31b871c3d913b68b01f1eba09e`（`df15daf3`，PR #1471 合并前的最新 main，含 #1469）。
+- **After 产品提交**：`955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（`955d01c7`，PR #1471 rebase 到最新 main 后的提交；2048 终局结算层产品契约与 main #1486 一致，本 PR 保留桌面侧栏重启 e2e 与证据线；后续证据 / 文档 / 测试提交不改产品树）。
+- **证据**：7 个视口（1440×1000、1280×720、1024×768、861×800、768×640、667×375、320×640）的真实 Chromium Before/After 共 16 张 PNG，附 1024×768 与 861×800 滚到底部的 After 证据；固定 Playwright 容器内由两棵固定产品树真实构建并截图，断言数据见 `evidence/plan-1472-t1/capture-report.json`。
+- **复采命令**：`npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（Before / After 归档准备见证据 README）。
+- **结构守卫**：`tests/unit/evidence-plan-1472-t1.test.ts` 校验 PNG 清单 / 尺寸 / 字节 / sha256、README 相对链接与复采命令、两份产品树 provenance、报告断言（Before 裁切不可滚、After 舞台内滚动可到底、宽屏侧栏命中重开按钮）与本节索引。
