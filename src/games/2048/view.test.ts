@@ -910,6 +910,232 @@ describe('2048 overlay action CSS contract', () => {
   });
 });
 
+interface CssViewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+interface ParsedCssRule {
+  readonly media: string | null;
+  readonly selectors: string[];
+  readonly body: string;
+}
+
+/** Collapse formatting whitespace so a wrapped selector still compares. */
+function normalizeCssSelector(selector: string): string {
+  return selector.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Flatten top-level rules and @media blocks from the comment-stripped game
+ * stylesheet. Each rule keeps its media query so the contract below evaluates
+ * the query against real viewport sizes instead of only matching its text.
+ */
+function parseCssRules(css: string, media: string | null = null): ParsedCssRule[] {
+  const rules: ParsedCssRule[] = [];
+  let cursor = 0;
+  while (cursor < css.length) {
+    const open = css.indexOf('{', cursor);
+    if (open < 0) {
+      break;
+    }
+    const prelude = css.slice(cursor, open).trim();
+    let depth = 1;
+    let index = open + 1;
+    while (index < css.length && depth > 0) {
+      if (css[index] === '{') {
+        depth += 1;
+      } else if (css[index] === '}') {
+        depth -= 1;
+      }
+      index += 1;
+    }
+    const body = css.slice(open + 1, index - 1);
+    if (prelude.startsWith('@media')) {
+      rules.push(...parseCssRules(body, prelude.slice('@media'.length).trim()));
+    } else if (!prelude.startsWith('@')) {
+      rules.push({
+        media,
+        selectors: prelude.split(',').map(normalizeCssSelector),
+        body,
+      });
+    }
+    cursor = index;
+  }
+  return rules;
+}
+
+/** Evaluate the width/height media features used by the 2048 stylesheet. */
+function cssMediaMatches(query: string, viewport: CssViewport): boolean {
+  return query.split(',').some((clause) =>
+    clause
+      .trim()
+      .split(/\s+and\s+/i)
+      .every((condition) => {
+        const trimmed = condition.trim();
+        if (trimmed === '' || trimmed === 'all' || trimmed === 'screen') {
+          return true;
+        }
+        if (trimmed === 'print') {
+          return false;
+        }
+        const match = /^\(\s*(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px\s*\)$/i.exec(
+          trimmed,
+        );
+        if (match === null) {
+          // Unknown features (for example pointer/hover) are not part of this
+          // viewport contract; only the width/height rules are asserted.
+          return false;
+        }
+        const bound = match[1]?.toLowerCase();
+        const axis = match[2]?.toLowerCase();
+        const limit = Number(match[3]);
+        if (
+          (bound !== 'min' && bound !== 'max') ||
+          (axis !== 'width' && axis !== 'height') ||
+          !Number.isFinite(limit)
+        ) {
+          return false;
+        }
+        const size =
+          axis === 'width' ? viewport.width : viewport.height;
+        return bound === 'max' ? size <= limit : size >= limit;
+      }),
+  );
+}
+
+/** Declarations for one exact selector after matching media queries. */
+function declarationsAt(
+  css: string,
+  selector: string,
+  viewport: CssViewport,
+): Map<string, string> {
+  const declarations = new Map<string, string>();
+  const wanted = normalizeCssSelector(selector);
+  for (const rule of parseCssRules(css)) {
+    if (rule.media !== null && !cssMediaMatches(rule.media, viewport)) {
+      continue;
+    }
+    if (!rule.selectors.includes(wanted)) {
+      continue;
+    }
+    for (const part of rule.body.split(';')) {
+      const trimmed = part.trim();
+      if (trimmed === '') {
+        continue;
+      }
+      const colon = trimmed.indexOf(':');
+      if (colon <= 0) {
+        continue;
+      }
+      declarations.set(
+        trimmed.slice(0, colon).trim(),
+        trimmed.slice(colon + 1).trim(),
+      );
+    }
+  }
+  return declarations;
+}
+
+describe('2048 terminal overlay CSS contract', () => {
+  const GAMEOVER_OVERLAY =
+    '.game-2048[data-status="gameover"] .game-2048-overlay:not([hidden])';
+  const GAMEOVER_CARD =
+    '.game-2048[data-status="gameover"] .game-2048-overlay-card';
+  const GAMEOVER_STAGE =
+    '.game-2048[data-status="gameover"] .game-2048-stage';
+  const LIVE_OVERLAY = '.game-2048-overlay';
+
+  const VIEWPORTS = [
+    { label: '768x640', width: 768, height: 640 },
+    { label: '667x375', width: 667, height: 375 },
+    { label: '1280x720', width: 1280, height: 720 },
+  ] as const;
+
+  it.each(VIEWPORTS)(
+    'keeps the fixed scrollable settlement layer at $label',
+    ({ width, height }) => {
+      const viewport = { width, height };
+      const overlay = declarationsAt(
+        OVERLAY_CSS,
+        GAMEOVER_OVERLAY,
+        viewport,
+      );
+      expect(overlay.get('position')).toBe('fixed');
+      expect(overlay.get('inset')).toBe('0');
+      expect(overlay.get('z-index')).toBe('40');
+      expect(overlay.get('display')).toBe('flex');
+      expect(overlay.get('flex-direction')).toBe('column');
+      expect(overlay.get('overflow-x')).toBe('hidden');
+      expect(overlay.get('overflow-y')).toBe('auto');
+      expect(overlay.get('overscroll-behavior')).toBe('contain');
+
+      // Short cards centre and scroll from the top when they outgrow the view.
+      expect(
+        declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, viewport).get('margin-block'),
+      ).toBe('auto');
+      // The stage stays a stacking context; it must outrank the sticky header.
+      expect(
+        declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
+      ).toBe('30');
+      // Ready / playing keep the in-stage overlay.
+      expect(
+        declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport).get('position'),
+      ).toBe('absolute');
+    },
+  );
+
+  it('still matches the old 560px single-breakpoint viewports', () => {
+    const viewport = { width: 320, height: 640 };
+    expect(
+      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, viewport).get('position'),
+    ).toBe('fixed');
+  });
+
+  it('keeps other narrow-screen rules inside the 560px query', () => {
+    for (const viewport of VIEWPORTS) {
+      const stat = declarationsAt(OVERLAY_CSS, '.game-2048-stat', viewport);
+      expect(stat.get('min-width')).toBe('78px');
+      expect(stat.get('padding')).toBe('8px 13px');
+      expect(
+        declarationsAt(
+          OVERLAY_CSS,
+          '.game-2048-overlay-card',
+          viewport,
+        ).get('padding'),
+      ).toBe('26px 22px');
+    }
+
+    const narrow = { width: 560, height: 800 };
+    expect(
+      declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('min-width'),
+    ).toBe('0');
+    expect(
+      declarationsAt(OVERLAY_CSS, '.game-2048-stat', narrow).get('padding'),
+    ).toBe('7px 10px');
+    expect(
+      declarationsAt(
+        OVERLAY_CSS,
+        '.game-2048-overlay-card',
+        narrow,
+      ).get('padding'),
+    ).toBe('20px 16px');
+  });
+
+  it('does not pull the fixed layer out on a roomy viewport', () => {
+    const roomy = { width: 861, height: 800 };
+    expect(
+      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, roomy).get('position'),
+    ).toBeUndefined();
+    expect(
+      declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, roomy).get('margin-block'),
+    ).toBeUndefined();
+    expect(
+      declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, roomy).get('z-index'),
+    ).toBeUndefined();
+  });
+});
+
 describe('2048 settlement achievement feedback', () => {
   const DAILY_DATE = '1970-01-03';
   const DAILY_START: GameStart = {
