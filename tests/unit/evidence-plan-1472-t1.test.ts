@@ -23,14 +23,14 @@ const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const DOCS_README_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
-const BASELINE_COMMIT = 'ba82b0f4802a8f6ea3b0140f5741535a76c015d7';
-const BASELINE_SHORT = 'ba82b0f4';
-const AFTER_COMMIT = 'b6d2de3d6db04f1e3a2b6d2619da2b902d64d7b5';
-const AFTER_SHORT = 'b6d2de3d';
+const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
+const BASELINE_SHORT = 'df15daf3';
+const AFTER_COMMIT = 'da7e7da5eef0cc6fa5861aada307f1f83da8dbf3';
+const AFTER_SHORT = 'da7e7da5';
 const BEFORE_PRODUCT_TREE_SHA256 =
-  'd3924349a826a86fc1f2a7641e5cb4846c03eb46040e8a0d5945d9867ce6c6cf';
+  'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
 const AFTER_PRODUCT_TREE_SHA256 =
-  '3db4203e0251121f40f5d38c69f7be41d7f1a0bf5d3167a611896aeae3cb913d';
+  '63e4cd7625ea052834189e7b66d1c4bca55e0f4443126aee40e467db088be883';
 
 interface AssertionRecord {
   readonly name: string;

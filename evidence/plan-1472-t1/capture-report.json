@@ -3,26 +3,26 @@
   "issue": 1472,
   "subtask": "t1",
   "title": "2048 terminal settlement overlay Before / After evidence (Issue #1472 t1)",
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit b6d2de3d6db04f1e3a2b6d2619da2b902d64d7b5",
-  "baselineCommit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
-  "baselineShort": "ba82b0f4",
-  "afterCommit": "b6d2de3d6db04f1e3a2b6d2619da2b902d64d7b5",
-  "afterShort": "b6d2de3d",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit da7e7da5eef0cc6fa5861aada307f1f83da8dbf3",
+  "baselineCommit": "df15daf31bccac31b871c3d913b68b01f1eba09e",
+  "baselineShort": "df15daf3",
+  "afterCommit": "da7e7da5eef0cc6fa5861aada307f1f83da8dbf3",
+  "afterShort": "da7e7da5",
   "provenance": {
     "before": {
-      "commit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+      "commit": "df15daf31bccac31b871c3d913b68b01f1eba09e",
       "root": ".plan/plan-1472-t1-before",
-      "productTreeSha256": "d3924349a826a86fc1f2a7641e5cb4846c03eb46040e8a0d5945d9867ce6c6cf",
+      "productTreeSha256": "f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e",
       "fileCount": 161
     },
     "after": {
-      "commit": "b6d2de3d6db04f1e3a2b6d2619da2b902d64d7b5",
+      "commit": "da7e7da5eef0cc6fa5861aada307f1f83da8dbf3",
       "root": ".plan/plan-1472-t1-after",
-      "productTreeSha256": "3db4203e0251121f40f5d38c69f7be41d7f1a0bf5d3167a611896aeae3cb913d",
+      "productTreeSha256": "63e4cd7625ea052834189e7b66d1c4bca55e0f4443126aee40e467db088be883",
       "fileCount": 161
     },
     "workingTree": {
-      "productTreeSha256": "3db4203e0251121f40f5d38c69f7be41d7f1a0bf5d3167a611896aeae3cb913d",
+      "productTreeSha256": "63e4cd7625ea052834189e7b66d1c4bca55e0f4443126aee40e467db088be883",
       "fileCount": 161
     }
   },
@@ -117,7 +117,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -257,7 +257,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":503,\"y\":406.28,\"width\":274,\"height\":234.81,\"top\":406.28,\"right\":777,\"bottom\":641.09,\"left\":503},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":503,\"y\":406.28,\"width\":274,\"height\":234.81,\"top\":406.28,\"right\":777,\"bottom\":641.09,\"left\":503},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -387,7 +387,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -527,7 +527,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -667,7 +667,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":247,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":521,\"bottom\":601.17,\"left\":247},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":247,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":521,\"bottom\":601.17,\"left\":247},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -797,7 +797,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":196.5,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":470.5,\"bottom\":601.17,\"left\":196.5},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":196.5,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":470.5,\"bottom\":601.17,\"left\":196.5},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -927,7 +927,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":29,\"y\":355.23,\"width\":262,\"height\":310.08,\"top\":355.23,\"right\":291,\"bottom\":665.31,\"left\":29},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":29,\"y\":355.23,\"width\":262,\"height\":310.08,\"top\":355.23,\"right\":291,\"bottom\":665.31,\"left\":29},\"text\":\"负你204842026-12-18 11:05朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1057,7 +1057,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1202,7 +1202,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":503,\"y\":406.28,\"width\":274,\"height\":234.81,\"top\":406.28,\"right\":777,\"bottom\":641.09,\"left\":503},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":503,\"y\":406.28,\"width\":274,\"height\":234.81,\"top\":406.28,\"right\":777,\"bottom\":641.09,\"left\":503},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1342,7 +1342,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1492,7 +1492,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1642,7 +1642,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":247,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":521,\"bottom\":601.17,\"left\":247},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":247,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":521,\"bottom\":601.17,\"left\":247},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1782,7 +1782,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":196.5,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":470.5,\"bottom\":601.17,\"left\":196.5},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":196.5,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":470.5,\"bottom\":601.17,\"left\":196.5},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -1922,7 +1922,7 @@
         {
           "name": "challenge-compare-visible",
           "pass": true,
-          "detail": "{\"box\":{\"x\":29,\"y\":355.23,\"width\":262,\"height\":310.08,\"top\":355.23,\"right\":291,\"bottom\":665.31,\"left\":29},\"text\":\"负你204842026-12-18 10:48朋友20481002026-12-18 10:00\"}"
+          "detail": "{\"box\":{\"x\":29,\"y\":355.23,\"width\":262,\"height\":310.08,\"top\":355.23,\"right\":291,\"bottom\":665.31,\"left\":29},\"text\":\"负你204842026-12-18 11:06朋友20481002026-12-18 10:00\"}"
         },
         {
           "name": "no-horizontal-overflow",
@@ -2124,7 +2124,7 @@
             "bottom": 798.31,
             "left": 424
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -2230,8 +2230,8 @@
         "width": 1280,
         "height": 720
       },
-      "bytes": 355155,
-      "sha256": "25dbecc47b6c56c29125c1751d502fe58e4de1f6f67a9a0749cd8debf57052dd",
+      "bytes": 354915,
+      "sha256": "50257731cd204f37d86721afc72e4d6e0c958c054bb5cdc0229828ade5354e80",
       "probe": {
         "phase": "before",
         "scrolled": false,
@@ -2310,7 +2310,7 @@
             "bottom": 641.09,
             "left": 503
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -2496,7 +2496,7 @@
             "bottom": 798.31,
             "left": 221.98
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -2602,8 +2602,8 @@
         "width": 861,
         "height": 800
       },
-      "bytes": 256275,
-      "sha256": "52c6669c6b6f323b86a2a628d7e4b274740cf6097687eeb7f53472ac47e229b9",
+      "bytes": 256311,
+      "sha256": "695564b36f12231b0172390dde6ee9d4f912f6aae39e910df71481b3ba4acea5",
       "probe": {
         "phase": "before",
         "scrolled": false,
@@ -2682,7 +2682,7 @@
             "bottom": 798.31,
             "left": 140.5
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -2788,8 +2788,8 @@
         "width": 768,
         "height": 640
       },
-      "bytes": 223139,
-      "sha256": "f620733b14bfa570f138e25b3af72758bde0674c7f6b579412d38f7ee507b28d",
+      "bytes": 223039,
+      "sha256": "1eb15b97ee6266a3677b769ea9e3104d011fa49f477ce2f412945ce5481c44c3",
       "probe": {
         "phase": "before",
         "scrolled": false,
@@ -2868,7 +2868,7 @@
             "bottom": 601.17,
             "left": 247
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -3054,7 +3054,7 @@
             "bottom": 601.17,
             "left": 196.5
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -3160,8 +3160,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 98780,
-      "sha256": "1486977a24a8bf99a96fc25657ed6628300045a97f8bfa5ae9c1cf8e53942f13",
+      "bytes": 98612,
+      "sha256": "0d323cecbdec85707a6dac05cf091f2cf7c47d943e776ca77d643173f7cd8a72",
       "probe": {
         "phase": "before",
         "scrolled": false,
@@ -3240,7 +3240,7 @@
             "bottom": 665.31,
             "left": 29
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:05朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -3346,8 +3346,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 381744,
-      "sha256": "89cd91ab31c990bcb5fd1528887bd885294a19c31f25dec6c3415b863fadd171",
+      "bytes": 381742,
+      "sha256": "8cd18243444c1d2c9e4433efa4dab09386614452ec13b0bdb5ac478138c420b4",
       "probe": {
         "phase": "after",
         "scrolled": false,
@@ -3426,7 +3426,7 @@
             "bottom": 798.31,
             "left": 424
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -3532,8 +3532,8 @@
         "width": 1280,
         "height": 720
       },
-      "bytes": 355155,
-      "sha256": "25dbecc47b6c56c29125c1751d502fe58e4de1f6f67a9a0749cd8debf57052dd",
+      "bytes": 355020,
+      "sha256": "af192d5ae1f4e0c1f6da68240a41e11461457f98e83d3dfe2f5091ad5a5f17b8",
       "probe": {
         "phase": "after",
         "scrolled": false,
@@ -3612,7 +3612,7 @@
             "bottom": 641.09,
             "left": 503
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -3718,8 +3718,8 @@
         "width": 1024,
         "height": 768
       },
-      "bytes": 262293,
-      "sha256": "457c2736550f034331e044cb49731420131ceefa14bee6ebf367cab870641f64",
+      "bytes": 262289,
+      "sha256": "51d9c943555f718c23327470c0fa3b6691b761fffc9af2d997f03edf0bbc650d",
       "probe": {
         "phase": "after",
         "scrolled": false,
@@ -3798,7 +3798,7 @@
             "bottom": 798.31,
             "left": 221.98
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -3904,8 +3904,8 @@
         "width": 1024,
         "height": 768
       },
-      "bytes": 227867,
-      "sha256": "ea04568df87273e76678e03080afd4733406221012a772f51ac2abf30cd92500",
+      "bytes": 227801,
+      "sha256": "79d896c68cf5c3b48daad9646f9698d3155506396ada0aee10d3c6e6d5ba8cc3",
       "probe": {
         "phase": "after",
         "scrolled": true,
@@ -3984,7 +3984,7 @@
             "bottom": 547.31,
             "left": 221.98
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -4090,8 +4090,8 @@
         "width": 861,
         "height": 800
       },
-      "bytes": 256137,
-      "sha256": "ecf444907c650846d256d27f9bbd0ca22201dd2495c45f6cc0380e3b3f6042b2",
+      "bytes": 256173,
+      "sha256": "15f5d745d983e8b72d712f4226de7b80fc69bc0c0d1dd1a6f5d40cdba0023048",
       "probe": {
         "phase": "after",
         "scrolled": false,
@@ -4170,7 +4170,7 @@
             "bottom": 798.31,
             "left": 140.5
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -4276,8 +4276,8 @@
         "width": 861,
         "height": 800
       },
-      "bytes": 224085,
-      "sha256": "403aada452fcd9b6d9f71371b879e45408342bb1abd46f6e6f7c9f13b95adbf1",
+      "bytes": 224060,
+      "sha256": "3ac078042f495519dfa4f3755226484b87b71908b0d7600679af04ff88d2f5ad",
       "probe": {
         "phase": "after",
         "scrolled": true,
@@ -4356,7 +4356,7 @@
             "bottom": 564.31,
             "left": 140.5
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -4462,8 +4462,8 @@
         "width": 768,
         "height": 640
       },
-      "bytes": 223139,
-      "sha256": "f620733b14bfa570f138e25b3af72758bde0674c7f6b579412d38f7ee507b28d",
+      "bytes": 223064,
+      "sha256": "487b4b1ad60e6446748c8212b9aeb09a0bb4bd8b441fce55b22cc267ba02da74",
       "probe": {
         "phase": "after",
         "scrolled": false,
@@ -4542,7 +4542,7 @@
             "bottom": 601.17,
             "left": 247
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -4728,7 +4728,7 @@
             "bottom": 601.17,
             "left": 196.5
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,
@@ -4834,8 +4834,8 @@
         "width": 320,
         "height": 640
       },
-      "bytes": 98780,
-      "sha256": "1486977a24a8bf99a96fc25657ed6628300045a97f8bfa5ae9c1cf8e53942f13",
+      "bytes": 98641,
+      "sha256": "e04ad0d81fa4b5b3024798de54ac1c89b68b193ee2c5824b2a5861a3aca4bf97",
       "probe": {
         "phase": "after",
         "scrolled": false,
@@ -4914,7 +4914,7 @@
             "bottom": 665.31,
             "left": 29
           },
-          "text": "负你204842026-12-18 10:48朋友20481002026-12-18 10:00"
+          "text": "负你204842026-12-18 11:06朋友20481002026-12-18 10:00"
         },
         "feedback": {
           "count": 1,

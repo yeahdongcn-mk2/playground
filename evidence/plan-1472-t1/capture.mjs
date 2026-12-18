@@ -3,7 +3,7 @@
  * Before / After visual evidence for the 2048 terminal settlement overlay
  * (Issue #1472 t1 for PR #1471).
  *
- *   before: baseline main ba82b0f4 — the gameover overlay is only promoted to a
+ *   before: baseline main df15daf3 — the gameover overlay is only promoted to a
  *           viewport-fixed scroller at <=860px wide or <=720px tall; at
  *           1024x768 and 861x800 the finished card overflows the clipped square
  *           stage with no way to scroll to the bottom actions.
@@ -17,7 +17,7 @@
  *
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1472-t1-before .plan/plan-1472-t1-after
- *   git archive ba82b0f4 | tar -x -C .plan/plan-1472-t1-before
+ *   git archive df15daf3 | tar -x -C .plan/plan-1472-t1-before
  *   git archive <after-commit> | tar -x -C .plan/plan-1472-t1-after
  *   npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \
  *     --after-commit <40-hex after commit>
@@ -73,9 +73,9 @@ const REPORT_NAME = 'capture-report.json';
 const TEMP_DIR = '.plan/plan-1472-t1-captures';
 const BEFORE_ROOT = '.plan/plan-1472-t1-before';
 const AFTER_ROOT = '.plan/plan-1472-t1-after';
-const BASELINE_COMMIT = 'ba82b0f4802a8f6ea3b0140f5741535a76c015d7';
+const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
 const BEFORE_PRODUCT_TREE_SHA256 =
-  'd3924349a826a86fc1f2a7641e5cb4846c03eb46040e8a0d5945d9867ce6c6cf';
+  'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
 const DEFAULT_PREVIEW_PORT = 4636;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
