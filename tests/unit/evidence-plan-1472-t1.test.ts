@@ -3,6 +3,14 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  Plan1472EvidenceError,
+  archivePinForPhase,
+  assertPinnedArchiveTree,
+  preparePinnedArchiveTree,
+  resolveAfterCommitFlag,
+  type Plan1472ArchivePhase,
+} from '../../scripts/lib/plan-1472-evidence.mjs';
 
 /**
  * Structural guard for the 2048 terminal overlay Before / After evidence line
@@ -35,6 +43,22 @@ const AFTER_PRODUCT_FILE_COUNT = 161;
 const FIXED_ARCHIVE_PROVENANCE =
   `证据来自两棵固定归档树（Before \`${BASELINE_SHORT}\`、After \`${AFTER_SHORT}\`），` +
   '不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。';
+const PINNED_PHASES = [
+  {
+    phase: 'before' as const,
+    commit: BASELINE_COMMIT,
+    root: '.plan/plan-1472-t1-before',
+    productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+    fileCount: BEFORE_PRODUCT_FILE_COUNT,
+  },
+  {
+    phase: 'after' as const,
+    commit: AFTER_COMMIT,
+    root: '.plan/plan-1472-t1-after',
+    productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+    fileCount: AFTER_PRODUCT_FILE_COUNT,
+  },
+];
 
 interface AssertionRecord {
   readonly name: string;
@@ -132,6 +156,222 @@ function relativeLinks(text: string): string[] {
     .filter((target) => target !== '');
 }
 
+function productDigest(
+  sha256: string,
+  fileCount: number,
+): { sha256: string; files: Record<string, string> } {
+  return {
+    sha256,
+    files: Object.fromEntries(
+      Array.from({ length: fileCount }, (_, index) => [
+        `file-${String(index)}.ts`,
+        '0'.repeat(64),
+      ]),
+    ),
+  };
+}
+
+function thrownMessage(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(Plan1472EvidenceError);
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the call to throw');
+}
+
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+/** The body of a named function declaration or block arrow, by brace matching. */
+function functionBody(source: string, name: string): string {
+  const match = new RegExp(
+    `(?:async\\s+)?function\\s+${name}\\s*\\([^)]*\\)\\s*\\{|` +
+      `(?:const|let|var)\\s+${name}\\s*=\\s*(?:async\\s*)?\\([^)]*\\)\\s*=>\\s*\\{`,
+  ).exec(source);
+  if (!match) {
+    throw new Error(`missing function: ${name}`);
+  }
+  const open = match.index + match[0].length - 1;
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1;
+    if (source[index] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(open, index + 1);
+      }
+    }
+  }
+  throw new Error(`unterminated function: ${name}`);
+}
+
+describe('plan-1472 pinned archive contract', () => {
+  it('validates both pinned archive phases and rejects sha256 / file count mismatches', () => {
+    for (const { phase, ...provenance } of PINNED_PHASES) {
+      const { commit, productTreeSha256, fileCount } = provenance;
+      expect(archivePinForPhase(phase)).toEqual(provenance);
+      expect(
+        assertPinnedArchiveTree(phase, productDigest(productTreeSha256, fileCount)),
+      ).toEqual(provenance);
+
+      // Matching file count but a different aggregate sha256 must fail.
+      const shaMismatch = thrownMessage(() =>
+        assertPinnedArchiveTree(phase, productDigest('0'.repeat(64), fileCount)),
+      );
+      expect(shaMismatch).toContain(
+        `expected the pinned ${commit.slice(0, 8)} tree ${productTreeSha256} (${fileCount} files)`,
+      );
+      expect(shaMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+
+      // Matching sha256 but a different file count must fail too.
+      const countMismatch = thrownMessage(() =>
+        assertPinnedArchiveTree(phase, productDigest(productTreeSha256, fileCount + 1)),
+      );
+      expect(countMismatch).toContain(
+        `(${String(fileCount + 1)} files), expected the pinned ${commit.slice(0, 8)}`,
+      );
+      expect(countMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+
+      // Both dimensions wrong must fail and still name the fixed archive.
+      const bothMismatch = thrownMessage(() =>
+        assertPinnedArchiveTree(phase, productDigest('f'.repeat(64), fileCount - 1)),
+      );
+      expect(bothMismatch).toContain(`Re-extract git archive ${commit.slice(0, 8)}.`);
+    }
+  });
+
+  it('rejects unknown phases and malformed archive digests', () => {
+    expect(
+      thrownMessage(() =>
+        archivePinForPhase('during' as Plan1472ArchivePhase),
+      ),
+    ).toContain(
+      'Unknown archive phase "during"; expected "before" or "after".',
+    );
+    for (const malformed of [
+      null,
+      undefined,
+      {},
+      { sha256: BEFORE_PRODUCT_TREE_SHA256 },
+      { files: {} },
+      { sha256: BEFORE_PRODUCT_TREE_SHA256, files: null },
+      { sha256: BEFORE_PRODUCT_TREE_SHA256, files: 'not-a-map' },
+    ]) {
+      const message = thrownMessage(() =>
+        assertPinnedArchiveTree('before', malformed),
+      );
+      expect(message).toContain(
+        `expected the pinned ${BASELINE_SHORT} tree ${BEFORE_PRODUCT_TREE_SHA256}`,
+      );
+      expect(message).toContain(`Re-extract git archive ${BASELINE_SHORT}.`);
+    }
+  });
+
+  it('prepares and validates both pinned archive trees and names their fixed commit in hints', () => {
+    for (const expected of PINNED_PHASES) {
+      const { phase, commit, root, productTreeSha256, fileCount } = expected;
+      const hostRoot = `/repo/${root}`;
+      const displayRoot = (path: string) => path.replace('/repo/', '');
+      const digestCalls: { root: string; prepareCommand: string }[] = [];
+      const provenance = preparePinnedArchiveTree({
+        phase,
+        root: hostRoot,
+        displayRoot,
+        exists: (path) => {
+          expect(path).toBe(`${hostRoot}/package.json`);
+          return true;
+        },
+        computeDigest: (digestRoot, options) => {
+          digestCalls.push({
+            root: digestRoot,
+            prepareCommand: options.prepareCommand,
+          });
+          return productDigest(productTreeSha256, fileCount);
+        },
+      });
+      expect(provenance).toEqual({ commit, root, productTreeSha256, fileCount });
+      expect(digestCalls).toEqual([
+        {
+          root: hostRoot,
+          prepareCommand:
+            `mkdir -p ${root} && git archive ${commit.slice(0, 8)} | ` +
+            `tar -x -C ${root}`,
+        },
+      ]);
+
+      // A tree whose measured digest drifts from the pin fails in the same
+      // production flow for either phase.
+      expect(() =>
+        preparePinnedArchiveTree({
+          phase,
+          root: hostRoot,
+          displayRoot,
+          exists: () => true,
+          computeDigest: () =>
+            productDigest(productTreeSha256, fileCount + 1),
+        }),
+      ).toThrow(
+        `expected the pinned ${commit.slice(0, 8)} tree ${productTreeSha256} (${fileCount} files)`,
+      );
+
+      // A missing tree's preparation hint names the phase's fixed commit.
+      const missing = thrownMessage(() =>
+        preparePinnedArchiveTree({
+          phase,
+          root: hostRoot,
+          displayRoot,
+          exists: () => false,
+          computeDigest: () => {
+            throw new Error('must not hash a missing tree');
+          },
+        }),
+      );
+      expect(missing).toContain(`Missing ${phase} product tree at ${root}.`);
+      expect(missing).toContain(`git archive ${commit.slice(0, 8)}`);
+      expect(missing).not.toContain(
+        `git archive ${(phase === 'before' ? AFTER_COMMIT : BASELINE_COMMIT).slice(0, 8)}`,
+      );
+    }
+  });
+
+  it('accepts only the pinned After archive commit through --after-commit', () => {
+    expect(resolveAfterCommitFlag(['--after-commit', AFTER_COMMIT])).toBe(AFTER_COMMIT);
+    expect(resolveAfterCommitFlag([`--after-commit=${AFTER_COMMIT}`])).toBe(AFTER_COMMIT);
+
+    expect(thrownMessage(() => resolveAfterCommitFlag([]))).toContain(
+      `Pass --after-commit ${AFTER_COMMIT} naming the pinned After archive commit`,
+    );
+
+    const otherCommit = '1'.repeat(40);
+    for (const args of [
+      ['--after-commit', otherCommit],
+      [`--after-commit=${otherCommit}`],
+    ]) {
+      const mismatch = thrownMessage(() => resolveAfterCommitFlag(args));
+      expect(mismatch).toContain(
+        `--after-commit ${otherCommit} does not match the pinned After archive commit ${AFTER_COMMIT}`,
+      );
+      expect(mismatch).toContain(`git archive ${AFTER_COMMIT.slice(0, 8)}`);
+      expect(mismatch).not.toContain(`git archive ${otherCommit.slice(0, 8)}`);
+      expect(mismatch).not.toContain(`expected the pinned ${otherCommit.slice(0, 8)}`);
+    }
+
+    for (const args of [
+      ['--after-commit', AFTER_SHORT],
+      [`--after-commit=${AFTER_SHORT}`],
+    ]) {
+      expect(thrownMessage(() => resolveAfterCommitFlag(args))).toContain(
+        `--after-commit must be a 40-character lowercase sha, got "${AFTER_SHORT}".`,
+      );
+    }
+  });
+});
+
 describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () => {
   it('pins both fixed archive trees, provenance and the recapture command', () => {
     expect(report.issue).toBe(1472);
@@ -140,34 +380,25 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     expect(report.baselineShort).toBe(BASELINE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
-    expect(report.provenance).toEqual({
-      before: {
-        commit: BASELINE_COMMIT,
-        root: '.plan/plan-1472-t1-before',
-        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
-        fileCount: BEFORE_PRODUCT_FILE_COUNT,
-      },
-      after: {
-        commit: AFTER_COMMIT,
-        root: '.plan/plan-1472-t1-after',
-        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
-        fileCount: AFTER_PRODUCT_FILE_COUNT,
-      },
-    });
+    expect(report.provenance).toEqual(
+      Object.fromEntries(
+        PINNED_PHASES.map(({ phase, ...provenance }) => [phase, provenance]),
+      ),
+    );
     expect(report.provenance).not.toHaveProperty('workingTree');
     expect(report.captureCommand).toBe(
       `npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit ${AFTER_COMMIT}`,
     );
-    expect(captureSource).toContain(`'${BASELINE_COMMIT}'`);
-    expect(captureSource).toContain(`'${BEFORE_PRODUCT_TREE_SHA256}'`);
-    expect(captureSource).toContain(`'${AFTER_PRODUCT_TREE_SHA256}'`);
+    // The capture script takes both fixed commits, digests and file counts
+    // from the pinned contract module; the runtime contract tests above check
+    // that module against the literal values pinned here.
+    for (const { phase, ...provenance } of PINNED_PHASES) {
+      expect(archivePinForPhase(phase)).toEqual(provenance);
+    }
     expect(captureSource).toContain(
-      `BEFORE_PRODUCT_FILE_COUNT = ${String(BEFORE_PRODUCT_FILE_COUNT)}`,
+      "from '../../scripts/lib/plan-1472-evidence.mjs'",
     );
-    expect(captureSource).toContain(
-      `AFTER_PRODUCT_FILE_COUNT = ${String(AFTER_PRODUCT_FILE_COUNT)}`,
-    );
-    expect(captureSource).toContain('--after-commit');
+    expect(captureSource).toContain('resolveAfterCommitFlag(process.argv.slice(2))');
     expect(captureSource).toContain('evidence/plan-1472-t1/capture.mjs');
   });
 
@@ -176,24 +407,41 @@ describe('2048 terminal overlay Before / After evidence (Issue #1472 t1)', () =>
     expect(Object.keys(report.provenance).sort()).toEqual(['after', 'before']);
     expect(report.provenance).not.toHaveProperty('workingTree');
     expect(captureSource).not.toContain('workingTree');
-    // No digest call may hash the current checkout; both runs hash the
-    // extracted fixed archive root passed to prepareRoot instead.
-    const digestCalls = [
-      ...captureSource.matchAll(/computeProductTreeDigest\(([^)]*)\)/g),
-    ].map((match) => match[1] ?? '');
-    expect(digestCalls.length).toBeGreaterThan(0);
-    for (const args of digestCalls) {
-      expect(args).toContain('root');
-      expect(args).not.toContain('CAPTURE_REPO_ROOT');
-      expect(args).not.toContain('REPO_ROOT');
-    }
-    // prepareRoot must pin expected digests / file counts for both phases.
+    // No digest call may hash the current checkout; the real digest function
+    // is injected into the tested prepare flow, which hashes the extracted
+    // fixed archive root passed by prepareRoot.
+    expect(captureSource).not.toContain('computeProductTreeDigest(');
+    expect(captureSource).toMatch(/computeDigest:\s*computeProductTreeDigest/);
+    // The two archive roots must come from their own phase pins, and both
+    // fixed archive trees must be prepared before any build.
     expect(captureSource).toMatch(
-      /phase === 'before'\s*\? BEFORE_PRODUCT_TREE_SHA256\s*:\s*AFTER_PRODUCT_TREE_SHA256/,
+      /const BEFORE_ROOT = archivePinForPhase\('before'\)\.root;/,
     );
     expect(captureSource).toMatch(
-      /phase === 'before'\s*\? BEFORE_PRODUCT_FILE_COUNT\s*:\s*AFTER_PRODUCT_FILE_COUNT/,
+      /const AFTER_ROOT = archivePinForPhase\('after'\)\.root;/,
     );
+    expect(captureSource).toMatch(
+      /const beforeRoot = resolve\(CAPTURE_REPO_ROOT, BEFORE_ROOT\);/,
+    );
+    expect(captureSource).toMatch(
+      /const afterRoot = resolve\(CAPTURE_REPO_ROOT, AFTER_ROOT\);/,
+    );
+    expect(captureSource).toMatch(/prepareRoot\(\s*beforeRoot,\s*'before'\s*\)/);
+    expect(captureSource).toMatch(/prepareRoot\(\s*afterRoot,\s*'after'\s*\)/);
+
+    // prepareRoot is a pure delegation: stripping comments prevents a
+    // commented-out call from satisfying the guard, and the normalized body
+    // prevents returning fabricated provenance or shadowing the measured
+    // digest without a phase conditional or direct validation call.
+    const strippedSource = stripComments(captureSource);
+    const prepareRootBody = functionBody(strippedSource, 'prepareRoot')
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(prepareRootBody).toMatch(
+      /^\{ return preparePinnedArchiveTree\(\{ phase, root, displayRoot, exists: existsSync, computeDigest: computeProductTreeDigest,? \}\); \}$/,
+    );
+    expect(prepareRootBody).not.toMatch(/['"](?:before|after)['"]/);
+    expect(prepareRootBody).not.toMatch(/\bif\s*\(/);
     expect(captureSource).not.toContain('After archive product tree');
     expect(captureSource).not.toContain('differs from the working tree');
   });
