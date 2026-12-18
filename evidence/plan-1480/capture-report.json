@@ -1,0 +1,3934 @@
+{
+  "script": "evidence/plan-1480/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#1480",
+  "subtask": "t0",
+  "title": "Snake terminal settlement overlay Before/After visual evidence for #1452 / #1469",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1480/capture.mjs",
+  "baselineCommit": "3ff4bec16af328a32052906438fff843bbec6fc6",
+  "baselineShort": "3ff4bec1",
+  "afterCommit": "685d87ea1671b406b6b69afb3e72dd64cfd366b7",
+  "afterShort": "685d87ea",
+  "provenance": {
+    "before": {
+      "commit": "3ff4bec16af328a32052906438fff843bbec6fc6",
+      "short": "3ff4bec1",
+      "root": ".plan/plan-1480-before",
+      "productTreeSha256": "0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f",
+      "fileCount": 161,
+      "snakeCssSha256": "f014fd9dab7051d16c61a20b49eb51d4a38f8d10c3aa14d7092f4297bc28cb83",
+      "snakeViewSha256": "658938fa0023c068d70a17260ed95f7baa420fc12507fa9e3cdfbe15bf901676"
+    },
+    "after": {
+      "commit": "685d87ea1671b406b6b69afb3e72dd64cfd366b7",
+      "short": "685d87ea",
+      "root": ".plan/plan-1480-after",
+      "productTreeSha256": "f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e",
+      "fileCount": 161,
+      "snakeCssSha256": "631123bc19648f2d747bfa412d5b8d728c1758132989f7909e0313717cd0b4da",
+      "snakeViewSha256": "45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554"
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1
+  },
+  "scenario": {
+    "route": "#/games/snake",
+    "hash": "#/games/snake?debug=1&food=0,0",
+    "state": "gameover settlement after Snake hits the top wall",
+    "overlayTitle": "撞上了",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "seededProgress": {
+      "version": 1,
+      "plays": {
+        "2048": 0,
+        "snake": 9,
+        "tetris": 0,
+        "breakout": 0,
+        "minesweeper": 0,
+        "zhen-sha": 0
+      },
+      "dailyDays": 2
+    },
+    "expectedUnlockedBadges": [
+      "snake.ten",
+      "plays-10"
+    ],
+    "expectedUnlockedTexts": [
+      "新解锁：贪食蛇·十局",
+      "新解锁：十局成就"
+    ],
+    "expectedNextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+    "screenshot": "viewport screenshot (fullPage: false) at the top overlay scroll position",
+    "requiredViewports": [
+      "768x640",
+      "667x375",
+      "1280x720",
+      "860x900",
+      "861x721"
+    ],
+    "controlViewports": [
+      "320x640",
+      "1440x1000"
+    ],
+    "viewports": [
+      {
+        "name": "768x640",
+        "width": 768,
+        "height": 640
+      },
+      {
+        "name": "667x375",
+        "width": 667,
+        "height": 375
+      },
+      {
+        "name": "1280x720",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "name": "860x900",
+        "width": 860,
+        "height": 900
+      },
+      {
+        "name": "861x721",
+        "width": 861,
+        "height": 721
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      },
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "afterSettlementBehavior": {
+      "overlayPosition": "fixed",
+      "overlayCoversViewport": true,
+      "overlayZIndex": 40,
+      "overlayOverflowY": "auto",
+      "overlayOverflowX": "hidden",
+      "stickyHeaderZIndex": 20,
+      "stageZIndex": 30,
+      "cardMarginBlock": "auto",
+      "allFeedbackRowsAndActionButtonsReachableByOverlayScroll": true,
+      "minimumButtonVisibleHeight": 44,
+      "noHorizontalOverflow": true
+    },
+    "baselineSettlementBehavior": {
+      "overlayPosition": "fixed at width <= 560px; absolute inside the overflow-hidden stage at width > 560px",
+      "fixedLayerOnlyWhen": "width <= 560px",
+      "mediaQuery": "@media (max-width: 560px)"
+    }
+  },
+  "captures": [
+    {
+      "file": "after-snake-settlement-1280x720.png",
+      "phase": "after",
+      "viewport": "1280x720",
+      "viewportPx": {
+        "width": 1280,
+        "height": 720
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 353238,
+      "sha256": "14b5779c1947d87e9a346faafeb6880e0b21c00ffccd82b84a866398d150777f",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":1280,\"bottom\":720,\"left\":0,\"width\":1280,\"height\":720},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=0 layout=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":310,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":310,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 1280,
+            "bottom": 720,
+            "left": 0,
+            "width": 1280,
+            "height": 720
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 141,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 821,
+            "bottom": 872.14,
+            "left": 141,
+            "width": 680,
+            "height": 680
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 460,
+            "y": 169.92,
+            "top": 169.92,
+            "right": 820,
+            "bottom": 550.09,
+            "left": 460,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "157.922px 157.906px",
+          "insideStage": false
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 485,
+              "y": 354.84,
+              "top": 354.84,
+              "right": 635,
+              "bottom": 400.39,
+              "left": 485,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 645,
+              "y": 354.84,
+              "top": 354.84,
+              "right": 795,
+              "bottom": 400.39,
+              "left": 645,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 485,
+              "y": 410.39,
+              "top": 410.39,
+              "right": 795,
+              "bottom": 455.94,
+              "left": 485,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 485,
+              "y": 465.94,
+              "top": 465.94,
+              "right": 618.2,
+              "bottom": 493.41,
+              "left": 485,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 624.2,
+              "y": 465.94,
+              "top": 465.94,
+              "right": 741.95,
+              "bottom": 493.41,
+              "left": 624.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 485,
+              "y": 501.41,
+              "top": 501.41,
+              "right": 795,
+              "bottom": 521.09,
+              "left": 485,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 310,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 310,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-snake-settlement-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "viewportPx": {
+        "width": 1440,
+        "height": 1000
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 447998,
+      "sha256": "63bbce9777f5324b5e75bceeba783e29f87cec40eb0b47325e3a88d88bbe9fd5",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":1440,\"bottom\":1000,\"left\":0,\"width\":1440,\"height\":1000},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=0 layout=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":310,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":310,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 1440,
+            "bottom": 1000,
+            "left": 0,
+            "width": 1440,
+            "height": 1000
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 221,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 901,
+            "bottom": 872.14,
+            "left": 221,
+            "width": 680,
+            "height": 680
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 540,
+            "y": 309.92,
+            "top": 309.92,
+            "right": 900,
+            "bottom": 690.09,
+            "left": 540,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "297.922px 297.906px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 565,
+              "y": 494.84,
+              "top": 494.84,
+              "right": 715,
+              "bottom": 540.39,
+              "left": 565,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 725,
+              "y": 494.84,
+              "top": 494.84,
+              "right": 875,
+              "bottom": 540.39,
+              "left": 725,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 565,
+              "y": 550.39,
+              "top": 550.39,
+              "right": 875,
+              "bottom": 595.94,
+              "left": 565,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 565,
+              "y": 605.94,
+              "top": 605.94,
+              "right": 698.2,
+              "bottom": 633.41,
+              "left": 565,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 704.2,
+              "y": 605.94,
+              "top": 605.94,
+              "right": 821.95,
+              "bottom": 633.41,
+              "left": 704.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 565,
+              "y": 641.41,
+              "top": 641.41,
+              "right": 875,
+              "bottom": 661.09,
+              "left": 565,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 310,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 310,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-snake-settlement-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 116290,
+      "sha256": "6bff936afdb6c4486896cbc703e5a113270a6ad1b602243fbe2d84a65488d881",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":320,\"bottom\":640,\"left\":0,\"width\":320,\"height\":640},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=0 layout=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":262,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":44.02,\"width\":127,\"visibleHeight\":44.02,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":44.02,\"width\":127,\"visibleHeight\":44.02,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":44.02,\"width\":262,\"visibleHeight\":44.02,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0,
+            "width": 320,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 12,
+            "y": 253.83,
+            "top": 253.83,
+            "right": 308,
+            "bottom": 549.83,
+            "left": 12,
+            "width": 296,
+            "height": 296
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 12,
+            "y": 144.64,
+            "top": 144.64,
+            "right": 308,
+            "bottom": 495.36,
+            "left": 12,
+            "width": 296,
+            "height": 350.72
+          },
+          "marginBlock": "132.641px",
+          "insideStage": false
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 315.17,
+              "top": 315.17,
+              "right": 156,
+              "bottom": 359.19,
+              "left": 29,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 315.17,
+              "top": 315.17,
+              "right": 291,
+              "bottom": 359.19,
+              "left": 164,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 367.19,
+              "top": 367.19,
+              "right": 291,
+              "bottom": 411.2,
+              "left": 29,
+              "width": 262,
+              "height": 44.02
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 29,
+              "y": 419.2,
+              "top": 419.2,
+              "right": 162.2,
+              "bottom": 446.67,
+              "left": 29,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 168.2,
+              "y": 419.2,
+              "top": 419.2,
+              "right": 285.95,
+              "bottom": 446.67,
+              "left": 168.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 29,
+              "y": 454.67,
+              "top": 454.67,
+              "right": 291,
+              "bottom": 474.36,
+              "left": 29,
+              "width": 262,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 262,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 44.02,
+            "width": 127,
+            "visibleHeight": 44.02,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 44.02,
+            "width": 127,
+            "visibleHeight": 44.02,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 44.02,
+            "width": 262,
+            "visibleHeight": 44.02,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-snake-settlement-667x375.png",
+      "phase": "after",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 141824,
+      "sha256": "596f841c1b6aadc79fc85dd4020998a03ce7a58a4b585a73877ac89ec9a2fd3e",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":667,\"bottom\":375,\"left\":0,\"width\":667,\"height\":375},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":29,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=29 layout=29"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":310,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":310,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 667,
+          "height": 375
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 667,
+            "bottom": 375,
+            "left": 0,
+            "width": 667,
+            "height": 375
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 29,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 16,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 651,
+            "bottom": 890.59,
+            "left": 16,
+            "width": 635,
+            "height": 635
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 153.5,
+            "y": 12,
+            "top": 12,
+            "right": 513.5,
+            "bottom": 392.17,
+            "left": 153.5,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": false
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 178.5,
+              "y": 196.92,
+              "top": 196.92,
+              "right": 328.5,
+              "bottom": 242.47,
+              "left": 178.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 338.5,
+              "y": 196.92,
+              "top": 196.92,
+              "right": 488.5,
+              "bottom": 242.47,
+              "left": 338.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 178.5,
+              "y": 252.47,
+              "top": 252.47,
+              "right": 488.5,
+              "bottom": 298.02,
+              "left": 178.5,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 178.5,
+              "y": 308.02,
+              "top": 308.02,
+              "right": 311.7,
+              "bottom": 335.48,
+              "left": 178.5,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 317.7,
+              "y": 308.02,
+              "top": 308.02,
+              "right": 435.45,
+              "bottom": 335.48,
+              "left": 317.7,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 178.5,
+              "y": 343.48,
+              "top": 343.48,
+              "right": 488.5,
+              "bottom": 363.17,
+              "left": 178.5,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 29,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 310,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 310,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-snake-settlement-768x640.png",
+      "phase": "after",
+      "viewport": "768x640",
+      "viewportPx": {
+        "width": 768,
+        "height": 640
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 219757,
+      "sha256": "796fe2b84806dda20a97c83777dbef5f06263e26e987330d6ff9cfff5d4f17be",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":768,\"bottom\":640,\"left\":0,\"width\":768,\"height\":640},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=0 layout=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":310,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":310,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 768,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 768,
+            "bottom": 640,
+            "left": 0,
+            "width": 768,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 16,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 752,
+            "bottom": 991.59,
+            "left": 16,
+            "width": 736,
+            "height": 736
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 204,
+            "y": 129.92,
+            "top": 129.92,
+            "right": 564,
+            "bottom": 510.09,
+            "left": 204,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "117.922px 117.906px",
+          "insideStage": false
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 229,
+              "y": 314.84,
+              "top": 314.84,
+              "right": 379,
+              "bottom": 360.39,
+              "left": 229,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 389,
+              "y": 314.84,
+              "top": 314.84,
+              "right": 539,
+              "bottom": 360.39,
+              "left": 389,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 229,
+              "y": 370.39,
+              "top": 370.39,
+              "right": 539,
+              "bottom": 415.94,
+              "left": 229,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 229,
+              "y": 425.94,
+              "top": 425.94,
+              "right": 362.2,
+              "bottom": 453.41,
+              "left": 229,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 368.2,
+              "y": 425.94,
+              "top": 425.94,
+              "right": 485.95,
+              "bottom": 453.41,
+              "left": 368.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 229,
+              "y": 461.41,
+              "top": 461.41,
+              "right": 539,
+              "bottom": 481.09,
+              "left": 229,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 310,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 310,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-snake-settlement-860x900.png",
+      "phase": "after",
+      "viewport": "860x900",
+      "viewportPx": {
+        "width": 860,
+        "height": 900
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 860,
+        "height": 900
+      },
+      "bytes": 280807,
+      "sha256": "293c1c203c0b0c72e4ddbc0bb66745a100b6aa1a372f8267874bd10496b966ba",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":860,\"bottom\":900,\"left\":0,\"width\":860,\"height\":900},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=0 layout=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":310,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":310,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 860,
+          "height": 900
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 860,
+            "bottom": 900,
+            "left": 0,
+            "width": 860,
+            "height": 900
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 16,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 844,
+            "bottom": 1083.59,
+            "left": 16,
+            "width": 828,
+            "height": 828
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 250,
+            "y": 259.92,
+            "top": 259.92,
+            "right": 610,
+            "bottom": 640.09,
+            "left": 250,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "247.922px 247.906px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 275,
+              "y": 444.84,
+              "top": 444.84,
+              "right": 425,
+              "bottom": 490.39,
+              "left": 275,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 435,
+              "y": 444.84,
+              "top": 444.84,
+              "right": 585,
+              "bottom": 490.39,
+              "left": 435,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 275,
+              "y": 500.39,
+              "top": 500.39,
+              "right": 585,
+              "bottom": 545.94,
+              "left": 275,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 275,
+              "y": 555.94,
+              "top": 555.94,
+              "right": 408.2,
+              "bottom": 583.41,
+              "left": 275,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 414.2,
+              "y": 555.94,
+              "top": 555.94,
+              "right": 531.95,
+              "bottom": 583.41,
+              "left": 414.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 275,
+              "y": 591.41,
+              "top": 591.41,
+              "right": 585,
+              "bottom": 611.09,
+              "left": 275,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 310,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 310,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-snake-settlement-861x721.png",
+      "phase": "after",
+      "viewport": "861x721",
+      "viewportPx": {
+        "width": 861,
+        "height": 721
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 861,
+        "height": 721
+      },
+      "bytes": 271059,
+      "sha256": "7bc19b4a275963f2699ac8482cf271153296c977880f3be35dce2389154a5c07",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":861,\"bottom\":721,\"left\":0,\"width\":861,\"height\":721},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-overlay-scroll-metrics",
+          "pass": true,
+          "detail": "reachability=0 layout=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-snake.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-snake.ten\",\"isButton\":false,\"height\":27.47,\"width\":133.2,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":310,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":150,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":310,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 861,
+          "height": 721
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 861,
+            "bottom": 721,
+            "left": 0,
+            "width": 861,
+            "height": 721
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 24,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 531,
+            "bottom": 699.14,
+            "left": 24,
+            "width": 507,
+            "height": 507
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 250.5,
+            "y": 170.42,
+            "top": 170.42,
+            "right": 610.5,
+            "bottom": 550.59,
+            "left": 250.5,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "158.422px 158.406px",
+          "insideStage": false
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 275.5,
+              "y": 355.34,
+              "top": 355.34,
+              "right": 425.5,
+              "bottom": 400.89,
+              "left": 275.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 435.5,
+              "y": 355.34,
+              "top": 355.34,
+              "right": 585.5,
+              "bottom": 400.89,
+              "left": 435.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 275.5,
+              "y": 410.89,
+              "top": 410.89,
+              "right": 585.5,
+              "bottom": 456.44,
+              "left": 275.5,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 275.5,
+              "y": 466.44,
+              "top": 466.44,
+              "right": 408.7,
+              "bottom": 493.91,
+              "left": 275.5,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 414.7,
+              "y": 466.44,
+              "top": 466.44,
+              "right": 532.45,
+              "bottom": 493.91,
+              "left": 414.7,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 275.5,
+              "y": 501.91,
+              "top": 501.91,
+              "right": 585.5,
+              "bottom": 521.59,
+              "left": 275.5,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-snake.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 133.2,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 310,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 150,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 310,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-snake-settlement-1280x720.png",
+      "phase": "before",
+      "viewport": "1280x720",
+      "viewportPx": {
+        "width": 1280,
+        "height": 720
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 313034,
+      "sha256": "1d1cf4565474036eace16e7249e4c3c857899c6ef6c5a567a6b13dca21d43fcc",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"overlay\":{\"box\":{\"x\":142,\"y\":193.14,\"top\":193.14,\"right\":820,\"bottom\":871.14,\"left\":142,\"width\":678,\"height\":678},\"position\":\"absolute\",\"zIndex\":\"3\",\"display\":\"grid\",\"flexDirection\":\"row\",\"alignItems\":\"center\",\"justifyContent\":\"normal\",\"overflowX\":\"visible\",\"overflowY\":\"visible\",\"overscrollBehavior\":\"auto\",\"coversViewport\":false,\"maxScroll\":0,\"horizontalOverflow\":0},\"stage\":{\"box\":{\"x\":141,\"y\":192.14,\"top\":192.14,\"right\":821,\"bottom\":872.14,\"left\":141,\"width\":680,\"height\":680},\"position\":\"relative\",\"zIndex\":\"auto\",\"overflow\":\"hidden\"}}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "overlay": {
+          "box": {
+            "x": 142,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 820,
+            "bottom": 871.14,
+            "left": 142,
+            "width": 678,
+            "height": 678
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 141,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 821,
+            "bottom": 872.14,
+            "left": 141,
+            "width": 680,
+            "height": 680
+          },
+          "position": "relative",
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 301,
+            "y": 342.05,
+            "top": 342.05,
+            "right": 661,
+            "bottom": 722.22,
+            "left": 301,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 326,
+              "y": 526.97,
+              "top": 526.97,
+              "right": 476,
+              "bottom": 572.52,
+              "left": 326,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 486,
+              "y": 526.97,
+              "top": 526.97,
+              "right": 636,
+              "bottom": 572.52,
+              "left": 486,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 326,
+              "y": 582.52,
+              "top": 582.52,
+              "right": 636,
+              "bottom": 628.06,
+              "left": 326,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 326,
+              "y": 638.06,
+              "top": 638.06,
+              "right": 459.2,
+              "bottom": 665.53,
+              "left": 326,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 465.2,
+              "y": 638.06,
+              "top": 638.06,
+              "right": 582.95,
+              "bottom": 665.53,
+              "left": 465.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 326,
+              "y": 673.53,
+              "top": 673.53,
+              "right": 636,
+              "bottom": 693.22,
+              "left": 326,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    },
+    {
+      "file": "before-snake-settlement-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "viewportPx": {
+        "width": 1440,
+        "height": 1000
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 385580,
+      "sha256": "7b5083e258a5e48c2ec36fd9e26c9a999de9fdde5e2d564842c0559c4bd03620",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"overlay\":{\"box\":{\"x\":222,\"y\":193.14,\"top\":193.14,\"right\":900,\"bottom\":871.14,\"left\":222,\"width\":678,\"height\":678},\"position\":\"absolute\",\"zIndex\":\"3\",\"display\":\"grid\",\"flexDirection\":\"row\",\"alignItems\":\"center\",\"justifyContent\":\"normal\",\"overflowX\":\"visible\",\"overflowY\":\"visible\",\"overscrollBehavior\":\"auto\",\"coversViewport\":false,\"maxScroll\":0,\"horizontalOverflow\":0},\"stage\":{\"box\":{\"x\":221,\"y\":192.14,\"top\":192.14,\"right\":901,\"bottom\":872.14,\"left\":221,\"width\":680,\"height\":680},\"position\":\"relative\",\"zIndex\":\"auto\",\"overflow\":\"hidden\"}}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overlay": {
+          "box": {
+            "x": 222,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 900,
+            "bottom": 871.14,
+            "left": 222,
+            "width": 678,
+            "height": 678
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 221,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 901,
+            "bottom": 872.14,
+            "left": 221,
+            "width": 680,
+            "height": 680
+          },
+          "position": "relative",
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 381,
+            "y": 342.05,
+            "top": 342.05,
+            "right": 741,
+            "bottom": 722.22,
+            "left": 381,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 406,
+              "y": 526.97,
+              "top": 526.97,
+              "right": 556,
+              "bottom": 572.52,
+              "left": 406,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 566,
+              "y": 526.97,
+              "top": 526.97,
+              "right": 716,
+              "bottom": 572.52,
+              "left": 566,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 406,
+              "y": 582.52,
+              "top": 582.52,
+              "right": 716,
+              "bottom": 628.06,
+              "left": 406,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 406,
+              "y": 638.06,
+              "top": 638.06,
+              "right": 539.2,
+              "bottom": 665.53,
+              "left": 406,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 545.2,
+              "y": 638.06,
+              "top": 638.06,
+              "right": 662.95,
+              "bottom": 665.53,
+              "left": 545.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 406,
+              "y": 673.53,
+              "top": 673.53,
+              "right": 716,
+              "bottom": 693.22,
+              "left": 406,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    },
+    {
+      "file": "before-snake-settlement-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 116290,
+      "sha256": "6bff936afdb6c4486896cbc703e5a113270a6ad1b602243fbe2d84a65488d881",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":320,\"bottom\":640,\"left\":0,\"width\":320,\"height\":640},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"flex-start\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0,
+            "width": 320,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "alignItems": "center",
+          "justifyContent": "flex-start",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 12,
+            "y": 253.83,
+            "top": 253.83,
+            "right": 308,
+            "bottom": 549.83,
+            "left": 12,
+            "width": 296,
+            "height": 296
+          },
+          "position": "relative",
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 12,
+            "y": 144.64,
+            "top": 144.64,
+            "right": 308,
+            "bottom": 495.36,
+            "left": 12,
+            "width": 296,
+            "height": 350.72
+          },
+          "marginBlock": "132.641px",
+          "insideStage": false
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 315.17,
+              "top": 315.17,
+              "right": 156,
+              "bottom": 359.19,
+              "left": 29,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 315.17,
+              "top": 315.17,
+              "right": 291,
+              "bottom": 359.19,
+              "left": 164,
+              "width": 127,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 367.19,
+              "top": 367.19,
+              "right": 291,
+              "bottom": 411.2,
+              "left": 29,
+              "width": 262,
+              "height": 44.02
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 29,
+              "y": 419.2,
+              "top": 419.2,
+              "right": 162.2,
+              "bottom": 446.67,
+              "left": 29,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 168.2,
+              "y": 419.2,
+              "top": 419.2,
+              "right": 285.95,
+              "bottom": 446.67,
+              "left": 168.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 29,
+              "y": 454.67,
+              "top": 454.67,
+              "right": 291,
+              "bottom": 474.36,
+              "left": 29,
+              "width": 262,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    },
+    {
+      "file": "before-snake-settlement-667x375.png",
+      "phase": "before",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 112008,
+      "sha256": "b9e874673843e938527a4acc9edceae3ba702ed322c2589cea2b31f46524cffc",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"overlay\":{\"box\":{\"x\":17,\"y\":256.59,\"top\":256.59,\"right\":650,\"bottom\":889.59,\"left\":17,\"width\":633,\"height\":633},\"position\":\"absolute\",\"zIndex\":\"3\",\"display\":\"grid\",\"flexDirection\":\"row\",\"alignItems\":\"center\",\"justifyContent\":\"normal\",\"overflowX\":\"visible\",\"overflowY\":\"visible\",\"overscrollBehavior\":\"auto\",\"coversViewport\":false,\"maxScroll\":0,\"horizontalOverflow\":0},\"stage\":{\"box\":{\"x\":16,\"y\":255.59,\"top\":255.59,\"right\":651,\"bottom\":890.59,\"left\":16,\"width\":635,\"height\":635},\"position\":\"relative\",\"zIndex\":\"auto\",\"overflow\":\"hidden\"}}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 667,
+          "height": 375
+        },
+        "overlay": {
+          "box": {
+            "x": 17,
+            "y": 256.59,
+            "top": 256.59,
+            "right": 650,
+            "bottom": 889.59,
+            "left": 17,
+            "width": 633,
+            "height": 633
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 16,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 651,
+            "bottom": 890.59,
+            "left": 16,
+            "width": 635,
+            "height": 635
+          },
+          "position": "relative",
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 153.5,
+            "y": 383,
+            "top": 383,
+            "right": 513.5,
+            "bottom": 763.17,
+            "left": 153.5,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 178.5,
+              "y": 567.92,
+              "top": 567.92,
+              "right": 328.5,
+              "bottom": 613.47,
+              "left": 178.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 338.5,
+              "y": 567.92,
+              "top": 567.92,
+              "right": 488.5,
+              "bottom": 613.47,
+              "left": 338.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 178.5,
+              "y": 623.47,
+              "top": 623.47,
+              "right": 488.5,
+              "bottom": 669.02,
+              "left": 178.5,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 178.5,
+              "y": 679.02,
+              "top": 679.02,
+              "right": 311.7,
+              "bottom": 706.48,
+              "left": 178.5,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 317.7,
+              "y": 679.02,
+              "top": 679.02,
+              "right": 435.45,
+              "bottom": 706.48,
+              "left": 317.7,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 178.5,
+              "y": 714.48,
+              "top": 714.48,
+              "right": 488.5,
+              "bottom": 734.17,
+              "left": 178.5,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    },
+    {
+      "file": "before-snake-settlement-768x640.png",
+      "phase": "before",
+      "viewport": "768x640",
+      "viewportPx": {
+        "width": 768,
+        "height": 640
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 195350,
+      "sha256": "fe1e0bd1faee2500c7fb57d939011478640f758ee997b8f63f948c58941e72d1",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"overlay\":{\"box\":{\"x\":17,\"y\":256.59,\"top\":256.59,\"right\":751,\"bottom\":990.59,\"left\":17,\"width\":734,\"height\":734},\"position\":\"absolute\",\"zIndex\":\"3\",\"display\":\"grid\",\"flexDirection\":\"row\",\"alignItems\":\"center\",\"justifyContent\":\"normal\",\"overflowX\":\"visible\",\"overflowY\":\"visible\",\"overscrollBehavior\":\"auto\",\"coversViewport\":false,\"maxScroll\":0,\"horizontalOverflow\":0},\"stage\":{\"box\":{\"x\":16,\"y\":255.59,\"top\":255.59,\"right\":752,\"bottom\":991.59,\"left\":16,\"width\":736,\"height\":736},\"position\":\"relative\",\"zIndex\":\"auto\",\"overflow\":\"hidden\"}}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 768,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 17,
+            "y": 256.59,
+            "top": 256.59,
+            "right": 751,
+            "bottom": 990.59,
+            "left": 17,
+            "width": 734,
+            "height": 734
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 16,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 752,
+            "bottom": 991.59,
+            "left": 16,
+            "width": 736,
+            "height": 736
+          },
+          "position": "relative",
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 204,
+            "y": 433.5,
+            "top": 433.5,
+            "right": 564,
+            "bottom": 813.67,
+            "left": 204,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 229,
+              "y": 618.42,
+              "top": 618.42,
+              "right": 379,
+              "bottom": 663.97,
+              "left": 229,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 389,
+              "y": 618.42,
+              "top": 618.42,
+              "right": 539,
+              "bottom": 663.97,
+              "left": 389,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 229,
+              "y": 673.97,
+              "top": 673.97,
+              "right": 539,
+              "bottom": 719.52,
+              "left": 229,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 229,
+              "y": 729.52,
+              "top": 729.52,
+              "right": 362.2,
+              "bottom": 756.98,
+              "left": 229,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 368.2,
+              "y": 729.52,
+              "top": 729.52,
+              "right": 485.95,
+              "bottom": 756.98,
+              "left": 368.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 229,
+              "y": 764.98,
+              "top": 764.98,
+              "right": 539,
+              "bottom": 784.67,
+              "left": 229,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    },
+    {
+      "file": "before-snake-settlement-860x900.png",
+      "phase": "before",
+      "viewport": "860x900",
+      "viewportPx": {
+        "width": 860,
+        "height": 900
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 860,
+        "height": 900
+      },
+      "bytes": 285521,
+      "sha256": "9ccc5095299ebb3252bf71b1795bf8ad060c3fcb570cd6db39c22e4902f048ce",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"overlay\":{\"box\":{\"x\":17,\"y\":256.59,\"top\":256.59,\"right\":843,\"bottom\":1082.59,\"left\":17,\"width\":826,\"height\":826},\"position\":\"absolute\",\"zIndex\":\"3\",\"display\":\"grid\",\"flexDirection\":\"row\",\"alignItems\":\"center\",\"justifyContent\":\"normal\",\"overflowX\":\"visible\",\"overflowY\":\"visible\",\"overscrollBehavior\":\"auto\",\"coversViewport\":false,\"maxScroll\":0,\"horizontalOverflow\":0},\"stage\":{\"box\":{\"x\":16,\"y\":255.59,\"top\":255.59,\"right\":844,\"bottom\":1083.59,\"left\":16,\"width\":828,\"height\":828},\"position\":\"relative\",\"zIndex\":\"auto\",\"overflow\":\"hidden\"}}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 860,
+          "height": 900
+        },
+        "overlay": {
+          "box": {
+            "x": 17,
+            "y": 256.59,
+            "top": 256.59,
+            "right": 843,
+            "bottom": 1082.59,
+            "left": 17,
+            "width": 826,
+            "height": 826
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 16,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 844,
+            "bottom": 1083.59,
+            "left": 16,
+            "width": 828,
+            "height": 828
+          },
+          "position": "relative",
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 250,
+            "y": 479.5,
+            "top": 479.5,
+            "right": 610,
+            "bottom": 859.67,
+            "left": 250,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 275,
+              "y": 664.42,
+              "top": 664.42,
+              "right": 425,
+              "bottom": 709.97,
+              "left": 275,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 435,
+              "y": 664.42,
+              "top": 664.42,
+              "right": 585,
+              "bottom": 709.97,
+              "left": 435,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 275,
+              "y": 719.97,
+              "top": 719.97,
+              "right": 585,
+              "bottom": 765.52,
+              "left": 275,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 275,
+              "y": 775.52,
+              "top": 775.52,
+              "right": 408.2,
+              "bottom": 802.98,
+              "left": 275,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 414.2,
+              "y": 775.52,
+              "top": 775.52,
+              "right": 531.95,
+              "bottom": 802.98,
+              "left": 414.2,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 275,
+              "y": 810.98,
+              "top": 810.98,
+              "right": 585,
+              "bottom": 830.67,
+              "left": 275,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    },
+    {
+      "file": "before-snake-settlement-861x721.png",
+      "phase": "before",
+      "viewport": "861x721",
+      "viewportPx": {
+        "width": 861,
+        "height": 721
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 861,
+        "height": 721
+      },
+      "bytes": 254381,
+      "sha256": "851fb872506f18c0f2c6f1d94a6077e85a5b6e06a644542ff774a1888fe451b5",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "snake-gameover",
+          "pass": true,
+          "detail": "status=gameover"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "\"撞上了\""
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=0,0"
+        },
+        {
+          "name": "settlement-actions",
+          "pass": true,
+          "detail": "[\"primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "achievement-feedback-rows",
+          "pass": true,
+          "detail": "[\"achievement-unlocked-snake.ten\",\"achievement-unlocked-plays-10\",\"achievement-next\"]"
+        },
+        {
+          "name": "before-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0"
+        },
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"overlay\":{\"box\":{\"x\":25,\"y\":193.14,\"top\":193.14,\"right\":530,\"bottom\":698.14,\"left\":25,\"width\":505,\"height\":505},\"position\":\"absolute\",\"zIndex\":\"3\",\"display\":\"grid\",\"flexDirection\":\"row\",\"alignItems\":\"center\",\"justifyContent\":\"normal\",\"overflowX\":\"visible\",\"overflowY\":\"visible\",\"overscrollBehavior\":\"auto\",\"coversViewport\":false,\"maxScroll\":0,\"horizontalOverflow\":0},\"stage\":{\"box\":{\"x\":24,\"y\":192.14,\"top\":192.14,\"right\":531,\"bottom\":699.14,\"left\":24,\"width\":507,\"height\":507},\"position\":\"relative\",\"zIndex\":\"auto\",\"overflow\":\"hidden\"}}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "撞上了",
+        "hash": "#/games/snake?debug=1&food=0,0",
+        "viewport": {
+          "width": 861,
+          "height": 721
+        },
+        "overlay": {
+          "box": {
+            "x": 25,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 530,
+            "bottom": 698.14,
+            "left": 25,
+            "width": 505,
+            "height": 505
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 24,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 531,
+            "bottom": 699.14,
+            "left": 24,
+            "width": 507,
+            "height": 507
+          },
+          "position": "relative",
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 97.5,
+            "y": 255.55,
+            "top": 255.55,
+            "right": 457.5,
+            "bottom": 635.72,
+            "left": 97.5,
+            "width": 360,
+            "height": 380.17
+          },
+          "marginBlock": "0px",
+          "insideStage": true
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 122.5,
+              "y": 440.47,
+              "top": 440.47,
+              "right": 272.5,
+              "bottom": 486.02,
+              "left": 122.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 282.5,
+              "y": 440.47,
+              "top": 440.47,
+              "right": 432.5,
+              "bottom": 486.02,
+              "left": 282.5,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 122.5,
+              "y": 496.02,
+              "top": 496.02,
+              "right": 432.5,
+              "bottom": 541.56,
+              "left": 122.5,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-snake.ten",
+            "text": "新解锁：贪食蛇·十局",
+            "box": {
+              "x": 122.5,
+              "y": 551.56,
+              "top": 551.56,
+              "right": 255.7,
+              "bottom": 579.03,
+              "left": 122.5,
+              "width": 133.2,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 261.7,
+              "y": 551.56,
+              "top": 551.56,
+              "right": 379.45,
+              "bottom": 579.03,
+              "left": 261.7,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：俄罗斯方块·首局，还差 1 局",
+            "box": {
+              "x": 122.5,
+              "y": 587.03,
+              "top": 587.03,
+              "right": 432.5,
+              "bottom": 606.72,
+              "left": 122.5,
+              "width": 310,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": null
+    }
+  ]
+}
