@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -412,5 +412,101 @@ describe('#1271 t2 four-game difficulty evidence source index', () => {
     expect(SECTION).toContain('tests/unit/evidence-plan-1271.test.ts');
     expect(SECTION).toContain('tests/unit/screenshot-evidence-docs.test.ts');
     expect(SECTION).toContain('不启动浏览器或容器');
+  });
+});
+
+describe('#1480 snake settlement overlay Before/After evidence source index', () => {
+  const EVIDENCE_HEADING =
+    '## 贪食蛇终局结算遮罩宽/高组合断点 Before/After（Issue #1480）';
+  const SECTION = section(SCREENSHOTS_README, EVIDENCE_HEADING);
+  const BEFORE_COMMIT = '3ff4bec16af328a32052906438fff843bbec6fc6';
+  const AFTER_PRODUCT_HEAD = 'efcb38ec4e56e1254e8b36a9017d9f30799812ce';
+  const AFTER_MERGE = '685d87ea1671b406b6b69afb3e72dd64cfd366b7';
+  const CAPTURE_COMMAND =
+    'npm run screenshots:container -- evidence/plan-1480/capture.mjs';
+  const VIEWPORTS = [
+    '768×640',
+    '667×375',
+    '1280×720',
+    '860×900',
+    '861×721',
+    '320×640',
+    '1440×1000',
+  ] as const;
+
+  it('links evidence/plan-1480/README.md with the pinned revisions, viewports and 14 captures', () => {
+    expect(SECTION).toContain(
+      '[`evidence/plan-1480/`](../../evidence/plan-1480/README.md)',
+    );
+    expect(SECTION).toContain('14 张 PNG');
+    expect(SECTION).toContain('7 视口 × Before/After');
+    expect(SECTION).toContain(BEFORE_COMMIT);
+    expect(SECTION).toContain('3ff4bec1');
+    expect(SECTION).toContain(AFTER_PRODUCT_HEAD);
+    expect(SECTION).toContain('efcb38ec');
+    expect(SECTION).toContain(AFTER_MERGE);
+    expect(SECTION).toContain('685d87ea');
+    for (const viewport of VIEWPORTS) {
+      expect(SECTION).toContain(viewport);
+    }
+    expect(SECTION).toContain('#/games/snake?debug=1&food=0,0');
+    expect(SECTION).toContain('dark');
+    expect(SECTION).toContain('reduce');
+    expect(SECTION).toContain('zh-CN');
+    expect(SECTION).toContain('UTC');
+    expect(SECTION).toContain('撞上了');
+    expect(SECTION).toContain('gameover');
+    expect(SECTION).toContain('同一成就进度');
+    expect(SECTION).toContain('固定 Playwright 容器');
+    expect(SECTION).toContain(CAPTURE_COMMAND);
+  });
+
+  it('points to an existing evidence README that records the same revisions, viewports, scene and command', () => {
+    const linkedReadmePath = resolve(
+      join(ROOT, 'docs', 'screenshots'),
+      '../../evidence/plan-1480/README.md',
+    );
+    expect(existsSync(linkedReadmePath)).toBe(true);
+    const linkedReadme = readFileSync(linkedReadmePath, 'utf8');
+    expect(linkedReadme).toContain(BEFORE_COMMIT);
+    expect(linkedReadme).toContain('3ff4bec1');
+    expect(linkedReadme).toContain(AFTER_PRODUCT_HEAD);
+    expect(linkedReadme).toContain('efcb38ec');
+    expect(linkedReadme).toContain(AFTER_MERGE);
+    expect(linkedReadme).toContain('685d87ea');
+    expect(linkedReadme).toContain('14 张 PNG');
+    for (const viewport of VIEWPORTS) {
+      expect(linkedReadme).toContain(viewport);
+    }
+    expect(linkedReadme).toContain('#/games/snake?debug=1&food=0,0');
+    expect(linkedReadme).toContain('撞上了');
+    expect(linkedReadme).toContain('固定 Playwright 容器');
+    expect(linkedReadme).toContain(CAPTURE_COMMAND);
+    expect(linkedReadme).toContain('tests/unit/evidence-plan-1480.test.ts');
+  });
+
+  it('names the fixed archive extraction and read-only guard tests', () => {
+    expect(SECTION).toContain('git archive 3ff4bec1');
+    expect(SECTION).toContain('git archive 685d87ea');
+    expect(SECTION).toContain('tests/unit/evidence-plan-1480.test.ts');
+    expect(SECTION).toContain('tests/unit/screenshot-evidence-docs.test.ts');
+  });
+
+  it('keeps #1480 evidence out of docs/screenshots tables and PNG copies', () => {
+    expect(SECTION).not.toMatch(/^\|/m);
+    for (const phase of ['before', 'after']) {
+      for (const size of ['768x640', '667x375', '1280x720', '860x900', '861x721']) {
+        expect(
+          existsSync(
+            join(
+              ROOT,
+              'docs',
+              'screenshots',
+              `${phase}-snake-settlement-${size}.png`,
+            ),
+          ),
+        ).toBe(false);
+      }
+    }
   });
 });

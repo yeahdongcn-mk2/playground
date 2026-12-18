@@ -147,6 +147,17 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1271/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1271.test.ts` 只读校验 PNG 签名 / 尺寸 / sha256、报告契约、README 与来源索引链接，不启动浏览器或容器；`tests/unit/screenshot-evidence-docs.test.ts` 钉住本来源索引入口。
 
+## 贪食蛇终局结算遮罩宽/高组合断点 Before/After（Issue #1480）
+
+- 目的：记录贪食蛇终局结算遮罩在宽 / 高组合断点修复前后的真实浏览器 Before / After 视觉证据：Before 基线仅在窄视口命中固定层，更宽视口仍是舞台内绝对定位层；After 在任意视口下都是覆盖视口的固定可滚动层。
+- 证据入口与逐图说明：[`evidence/plan-1480/`](../../evidence/plan-1480/README.md)。目录内含 `README.md`、`capture-report.json`、`capture.mjs` 与 **14 张 PNG**（7 视口 × Before/After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before 基线：`3ff4bec16af328a32052906438fff843bbec6fc6`（`3ff4bec1`，PR #1452 合入前父提交）。After：产品 head `efcb38ec4e56e1254e8b36a9017d9f30799812ce`（`efcb38ec`，PR #1469 产品 head commit）与 squash 合并 `685d87ea1671b406b6b69afb3e72dd64cfd366b7`（`685d87ea`）；两者产品树一致，两棵归档树固定到 `685d87ea`，报告同时标注产品 head `efcb38ec`。
+- 视口覆盖：验收视口 `768×640`、`667×375`、`1280×720`、`860×900`、`861×721`；补充对照 `320×640`（Before / After 字节一致的不变对照）与 `1440×1000`（宽屏补充对照，After 仍变化）。
+- 同一场景与口径：固定 debug hash `#/games/snake?debug=1&food=0,0`，深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC，标题「撞上了」的 `gameover` 结算，同一成就进度（`snake` 预置 9 局，结算后写入第 10 局并显示解锁反馈）；两阶段都等待真实结算状态与落定帧后截图。
+- 固定环境：采集在固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内的真实 Chromium headless 完成；两棵固定产品归档分别 `vite build` 并用 `vite preview` 提供，不使用 mock 页面。
+- 复采命令（先在宿主展开两棵固定归档，`.plan/` 已在 `.gitignore` 中）：`npm run deps:worktree`、`mkdir -p .plan/plan-1480-before .plan/plan-1480-after`、`git archive 3ff4bec1 | tar -x -C .plan/plan-1480-before`、`git archive 685d87ea | tar -x -C .plan/plan-1480-after`，然后用固定容器入口执行 `npm run screenshots:container -- evidence/plan-1480/capture.mjs`；完整展开步骤、几何 / 滚动可达性断言与逐图 sha256 见证据目录 `README.md`。
+- 证据守卫：`tests/unit/evidence-plan-1480.test.ts` 只读校验 14 张 PNG 的签名 / 尺寸 / 字节 / sha256、报告契约、README 提交标注与固定树 provenance，不启动浏览器或容器；`tests/unit/screenshot-evidence-docs.test.ts` 钉住本来源索引入口。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。
