@@ -1,0 +1,3779 @@
+{
+  "script": "evidence/plan-1446-t3/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#1446",
+  "subtask": "t3",
+  "title": "Tetris game-over overlay is a fixed scrollable viewport layer at every viewport",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1446-t3/capture.mjs",
+  "baselineCommit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+  "baselineShort": "ba82b0f4",
+  "afterCommit": "9d64686530d6a28732ed4ee2f9fd32886c866c79",
+  "afterShort": "9d646865",
+  "provenance": {
+    "before": {
+      "commit": "ba82b0f4802a8f6ea3b0140f5741535a76c015d7",
+      "short": "ba82b0f4",
+      "tetrisCssSha256": "940adb6e8bde113b0d56fd6d39db23f70d951669c5f275b03e564ad392eecd99"
+    },
+    "after": {
+      "commit": "9d64686530d6a28732ed4ee2f9fd32886c866c79",
+      "short": "9d646865",
+      "tetrisCssSha256": "6fb77295dd17f9e99346cad7f1c32001879eeb5bc06a2fcd1a5ab0549608d9de"
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1
+  },
+  "scenario": {
+    "route": "#/games/tetris",
+    "hash": "#/games/tetris?debug=1&seed=135&piece=O&board=..........%2F..........%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII%2F.IIIIIIIII",
+    "state": "gameover settlement after a Tetris piece locks at the stack top",
+    "overlayTitle": "堆到顶了",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "seededProgress": {
+      "version": 1,
+      "plays": {
+        "2048": 0,
+        "snake": 0,
+        "tetris": 9,
+        "breakout": 0,
+        "minesweeper": 0,
+        "zhen-sha": 0
+      },
+      "dailyDays": 2
+    },
+    "expectedUnlockedBadges": [
+      "tetris.ten",
+      "plays-10"
+    ],
+    "screenshot": "viewport screenshot (fullPage: false) at the top overlay scroll position",
+    "viewports": [
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      },
+      {
+        "name": "768x640",
+        "width": 768,
+        "height": 640
+      },
+      {
+        "name": "667x375",
+        "width": 667,
+        "height": 375
+      },
+      {
+        "name": "844x390",
+        "width": 844,
+        "height": 390
+      },
+      {
+        "name": "1280x720",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "name": "1024x768",
+        "width": 1024,
+        "height": 768
+      },
+      {
+        "name": "861x800",
+        "width": 861,
+        "height": 800
+      }
+    ],
+    "afterSettlementBehavior": {
+      "overlayPosition": "fixed",
+      "overlayCoversViewport": true,
+      "overlayZIndex": 40,
+      "overlayOverflowY": "auto",
+      "stickyHeaderZIndex": 20,
+      "stageZIndex": 30,
+      "cardMarginBlock": "auto",
+      "allFeedbackRowsAndActionButtonsReachableByOverlayScroll": true,
+      "minimumButtonVisibleHeight": 44,
+      "noHorizontalOverflow": true
+    },
+    "baselineSettlementBehavior": {
+      "overlayPosition": "fixed at width <= 860px or height <= 720px; absolute inside the clipped stage otherwise",
+      "fixedLayerOnlyWhen": "width <= 860px or height <= 720px"
+    }
+  },
+  "captures": [
+    {
+      "file": "after-1024x768.png",
+      "phase": "after",
+      "viewport": "1024x768",
+      "viewportPx": {
+        "width": 1024,
+        "height": 768
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 353978,
+      "sha256": "534a1e65a4f61c653446026ab1e04aadf29ffbc5fcb358290db75e4753d1cd71",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":1024,\"bottom\":768,\"left\":0,\"width\":1024,\"height\":768},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":274,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 1024,
+            "bottom": 768,
+            "left": 0,
+            "width": 1024,
+            "height": 768
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 224.59,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 493.39,
+            "bottom": 729.73,
+            "left": 224.59,
+            "width": 268.8,
+            "height": 537.59
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 352,
+            "y": 152.81,
+            "top": 152.81,
+            "right": 672,
+            "bottom": 615.19,
+            "left": 352,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 375,
+              "y": 332.92,
+              "top": 332.92,
+              "right": 649,
+              "bottom": 378.47,
+              "left": 375,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 375,
+              "y": 388.47,
+              "top": 388.47,
+              "right": 649,
+              "bottom": 434.02,
+              "left": 375,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 375,
+              "y": 444.02,
+              "top": 444.02,
+              "right": 649,
+              "bottom": 489.56,
+              "left": 375,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 375,
+              "y": 499.56,
+              "top": 499.56,
+              "right": 533.14,
+              "bottom": 527.03,
+              "left": 375,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 375,
+              "y": 533.03,
+              "top": 533.03,
+              "right": 492.75,
+              "bottom": 560.5,
+              "left": 375,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 375,
+              "y": 568.5,
+              "top": 568.5,
+              "right": 649,
+              "bottom": 588.19,
+              "left": 375,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-1280x720.png",
+      "phase": "after",
+      "viewport": "1280x720",
+      "viewportPx": {
+        "width": 1280,
+        "height": 720
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 379731,
+      "sha256": "a8ce0c841f17663313718f903dec972cf25774d947be47a771e4f2d0d90056b9",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":1280,\"bottom\":720,\"left\":0,\"width\":1280,\"height\":720},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":274,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 1280,
+            "bottom": 720,
+            "left": 0,
+            "width": 1280,
+            "height": 720
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 355,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 607,
+            "bottom": 696.14,
+            "left": 355,
+            "width": 252,
+            "height": 504
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 480,
+            "y": 128.81,
+            "top": 128.81,
+            "right": 800,
+            "bottom": 591.19,
+            "left": 480,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 503,
+              "y": 308.92,
+              "top": 308.92,
+              "right": 777,
+              "bottom": 354.47,
+              "left": 503,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 503,
+              "y": 364.47,
+              "top": 364.47,
+              "right": 777,
+              "bottom": 410.02,
+              "left": 503,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 503,
+              "y": 420.02,
+              "top": 420.02,
+              "right": 777,
+              "bottom": 465.56,
+              "left": 503,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 503,
+              "y": 475.56,
+              "top": 475.56,
+              "right": 661.14,
+              "bottom": 503.03,
+              "left": 503,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 503,
+              "y": 509.03,
+              "top": 509.03,
+              "right": 620.75,
+              "bottom": 536.5,
+              "left": 503,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 503,
+              "y": 544.5,
+              "top": 544.5,
+              "right": 777,
+              "bottom": 564.19,
+              "left": 503,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 124122,
+      "sha256": "f7ec5a1226679fe3f98bc212019c3f64d8900a9d48defe5f972e24362c0d7a70",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":320,\"bottom\":640,\"left\":0,\"width\":320,\"height\":640},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":262,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":262,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":262,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":262,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0,
+            "width": 320,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 51.2,
+            "y": 252.3,
+            "top": 252.3,
+            "right": 268.8,
+            "bottom": 687.48,
+            "left": 51.2,
+            "width": 217.59,
+            "height": 435.19
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 12,
+            "y": 84.58,
+            "top": 84.58,
+            "right": 308,
+            "bottom": 555.42,
+            "left": 12,
+            "width": 296,
+            "height": 470.84
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 279.16,
+              "top": 279.16,
+              "right": 291,
+              "bottom": 324.7,
+              "left": 29,
+              "width": 262,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 29,
+              "y": 334.7,
+              "top": 334.7,
+              "right": 291,
+              "bottom": 380.25,
+              "left": 29,
+              "width": 262,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 390.25,
+              "top": 390.25,
+              "right": 291,
+              "bottom": 435.8,
+              "left": 29,
+              "width": 262,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 29,
+              "y": 445.8,
+              "top": 445.8,
+              "right": 187.14,
+              "bottom": 473.27,
+              "left": 29,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 29,
+              "y": 479.27,
+              "top": 479.27,
+              "right": 146.75,
+              "bottom": 506.73,
+              "left": 29,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 29,
+              "y": 514.73,
+              "top": 514.73,
+              "right": 291,
+              "bottom": 534.42,
+              "left": 29,
+              "width": 262,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 262,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 262,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 262,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 262,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-667x375-scrolled.png",
+      "phase": "after",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "scrolled": true,
+      "scrollTop": 111,
+      "maxScroll": 111,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 149175,
+      "sha256": "050df638a15b402dbb64b5b07ba0826f96177a6167630ae99791cfcbc3f5b7bb",
+      "assertions": [
+        {
+          "name": "after-overlay-scrolled-to-bottom",
+          "pass": true,
+          "detail": "111"
+        }
+      ]
+    },
+    {
+      "file": "after-667x375.png",
+      "phase": "after",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 146825,
+      "sha256": "8a5f0d20d209f7a0ab8e85c8c9a56faac811f905aa3eb3309fdbfa43d9d942b0",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":667,\"bottom\":375,\"left\":0,\"width\":667,\"height\":375},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":111,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":274,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 667,
+          "height": 375
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 667,
+            "bottom": 375,
+            "left": 0,
+            "width": 667,
+            "height": 375
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 111,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 228.5,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 438.5,
+            "bottom": 675.59,
+            "left": 228.5,
+            "width": 210,
+            "height": 420
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 173.5,
+            "y": 12,
+            "top": 12,
+            "right": 493.5,
+            "bottom": 474.38,
+            "left": 173.5,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 196.5,
+              "y": 192.11,
+              "top": 192.11,
+              "right": 470.5,
+              "bottom": 237.66,
+              "left": 196.5,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 196.5,
+              "y": 247.66,
+              "top": 247.66,
+              "right": 470.5,
+              "bottom": 293.2,
+              "left": 196.5,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 196.5,
+              "y": 303.2,
+              "top": 303.2,
+              "right": 470.5,
+              "bottom": 348.75,
+              "left": 196.5,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 196.5,
+              "y": 358.75,
+              "top": 358.75,
+              "right": 354.64,
+              "bottom": 386.22,
+              "left": 196.5,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 196.5,
+              "y": 392.22,
+              "top": 392.22,
+              "right": 314.25,
+              "bottom": 419.69,
+              "left": 196.5,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 196.5,
+              "y": 427.69,
+              "top": 427.69,
+              "right": 470.5,
+              "bottom": 447.38,
+              "left": 196.5,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 111,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-768x640.png",
+      "phase": "after",
+      "viewport": "768x640",
+      "viewportPx": {
+        "width": 768,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 234528,
+      "sha256": "d8b07269be257a7bcbc70394a18d67cf2347f8311b33b4a06f93df4053a85f94",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":768,\"bottom\":640,\"left\":0,\"width\":768,\"height\":640},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":274,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 768,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 768,
+            "bottom": 640,
+            "left": 0,
+            "width": 768,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 275.2,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 492.8,
+            "bottom": 690.78,
+            "left": 275.2,
+            "width": 217.59,
+            "height": 435.19
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 224,
+            "y": 88.81,
+            "top": 88.81,
+            "right": 544,
+            "bottom": 551.19,
+            "left": 224,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 247,
+              "y": 268.92,
+              "top": 268.92,
+              "right": 521,
+              "bottom": 314.47,
+              "left": 247,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 247,
+              "y": 324.47,
+              "top": 324.47,
+              "right": 521,
+              "bottom": 370.02,
+              "left": 247,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 247,
+              "y": 380.02,
+              "top": 380.02,
+              "right": 521,
+              "bottom": 425.56,
+              "left": 247,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 247,
+              "y": 435.56,
+              "top": 435.56,
+              "right": 405.14,
+              "bottom": 463.03,
+              "left": 247,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 247,
+              "y": 469.03,
+              "top": 469.03,
+              "right": 364.75,
+              "bottom": 496.5,
+              "left": 247,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 247,
+              "y": 504.5,
+              "top": 504.5,
+              "right": 521,
+              "bottom": 524.19,
+              "left": 247,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-844x390.png",
+      "phase": "after",
+      "viewport": "844x390",
+      "viewportPx": {
+        "width": 844,
+        "height": 390
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 182104,
+      "sha256": "8cf270eb07ac0d37edb24e450c07832635752d5b9c7f03ed482f41791009f24a",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":844,\"bottom\":390,\"left\":0,\"width\":844,\"height\":390},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":96,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":274,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 844,
+            "bottom": 390,
+            "left": 0,
+            "width": 844,
+            "height": 390
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 96,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 317,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 527,
+            "bottom": 675.59,
+            "left": 317,
+            "width": 210,
+            "height": 420
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 262,
+            "y": 12,
+            "top": 12,
+            "right": 582,
+            "bottom": 474.38,
+            "left": 262,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 285,
+              "y": 192.11,
+              "top": 192.11,
+              "right": 559,
+              "bottom": 237.66,
+              "left": 285,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 285,
+              "y": 247.66,
+              "top": 247.66,
+              "right": 559,
+              "bottom": 293.2,
+              "left": 285,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 285,
+              "y": 303.2,
+              "top": 303.2,
+              "right": 559,
+              "bottom": 348.75,
+              "left": 285,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 285,
+              "y": 358.75,
+              "top": 358.75,
+              "right": 443.14,
+              "bottom": 386.22,
+              "left": 285,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 285,
+              "y": 392.22,
+              "top": 392.22,
+              "right": 402.75,
+              "bottom": 419.69,
+              "left": 285,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 285,
+              "y": 427.69,
+              "top": 427.69,
+              "right": 559,
+              "bottom": 447.38,
+              "left": 285,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 96,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-861x800.png",
+      "phase": "after",
+      "viewport": "861x800",
+      "viewportPx": {
+        "width": 861,
+        "height": 800
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 321741,
+      "sha256": "c51ddd8849931e865ef5296d5601bfec7f65589dee7037927783b08defb3a08a",
+      "assertions": [
+        {
+          "name": "after-fixed-layer",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":0,\"y\":0,\"top\":0,\"right\":861,\"bottom\":800,\"left\":0,\"width\":861,\"height\":800},\"position\":\"fixed\",\"zIndex\":\"40\",\"display\":\"flex\",\"flexDirection\":\"column\",\"overflowX\":\"hidden\",\"overflowY\":\"auto\",\"overscrollBehavior\":\"contain\",\"coversViewport\":true,\"maxScroll\":0,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-overlay-z-index",
+          "pass": true,
+          "detail": "40"
+        },
+        {
+          "name": "after-stage-above-header",
+          "pass": true,
+          "detail": "stage=30 header=20"
+        },
+        {
+          "name": "after-no-horizontal-overflow",
+          "pass": true,
+          "detail": "document=0 overlay=0"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-tetris.ten",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-tetris.ten\",\"isButton\":false,\"height\":27.47,\"width\":158.14,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-unlocked-plays-10",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-unlocked-plays-10\",\"isButton\":false,\"height\":27.47,\"width\":117.75,\"visibleHeight\":27.47,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:achievement-next",
+          "pass": true,
+          "detail": "{\"label\":\"achievement-next\",\"isButton\":false,\"height\":19.69,\"width\":274,\"visibleHeight\":19.69,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:再来一局",
+          "pass": true,
+          "detail": "{\"label\":\"button:再来一局\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:保存战报",
+          "pass": true,
+          "detail": "{\"label\":\"button:保存战报\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        },
+        {
+          "name": "after-reachable:button:发起挑战",
+          "pass": true,
+          "detail": "{\"label\":\"button:发起挑战\",\"isButton\":true,\"height\":45.55,\"width\":274,\"visibleHeight\":45.55,\"inViewport\":true,\"hitTarget\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 861,
+          "height": 800
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 861,
+            "bottom": 800,
+            "left": 0,
+            "width": 861,
+            "height": 800
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 137.5,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 417.5,
+            "bottom": 752.14,
+            "left": 137.5,
+            "width": 280,
+            "height": 560
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 270.5,
+            "y": 168.81,
+            "top": 168.81,
+            "right": 590.5,
+            "bottom": 631.19,
+            "left": 270.5,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 293.5,
+              "y": 348.92,
+              "top": 348.92,
+              "right": 567.5,
+              "bottom": 394.47,
+              "left": 293.5,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 293.5,
+              "y": 404.47,
+              "top": 404.47,
+              "right": 567.5,
+              "bottom": 450.02,
+              "left": 293.5,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 293.5,
+              "y": 460.02,
+              "top": 460.02,
+              "right": 567.5,
+              "bottom": 505.56,
+              "left": 293.5,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 293.5,
+              "y": 515.56,
+              "top": 515.56,
+              "right": 451.64,
+              "bottom": 543.03,
+              "left": 293.5,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 293.5,
+              "y": 549.03,
+              "top": 549.03,
+              "right": 411.25,
+              "bottom": 576.5,
+              "left": 293.5,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 293.5,
+              "y": 584.5,
+              "top": 584.5,
+              "right": 567.5,
+              "bottom": 604.19,
+              "left": 293.5,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-1024x768.png",
+      "phase": "before",
+      "viewport": "1024x768",
+      "viewportPx": {
+        "width": 1024,
+        "height": 768
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 271694,
+      "sha256": "91138d12a13c70275cd381bb3d1c657cd8abcae73a2d508cc9a5dc47b1205560",
+      "assertions": [
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"coversViewport\":false}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "overlay": {
+          "box": {
+            "x": 225.59,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 492.39,
+            "bottom": 728.73,
+            "left": 225.59,
+            "width": 266.8,
+            "height": 535.59
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 224.59,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 493.39,
+            "bottom": 729.73,
+            "left": 224.59,
+            "width": 268.8,
+            "height": 537.59
+          },
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 241.59,
+            "y": 209.14,
+            "top": 209.14,
+            "right": 476.39,
+            "bottom": 716.8,
+            "left": 241.59,
+            "width": 234.8,
+            "height": 507.66
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 264.59,
+              "y": 414.84,
+              "top": 414.84,
+              "right": 453.39,
+              "bottom": 460.39,
+              "left": 264.59,
+              "width": 188.8,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 264.59,
+              "y": 470.39,
+              "top": 470.39,
+              "right": 453.39,
+              "bottom": 515.94,
+              "left": 264.59,
+              "width": 188.8,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 264.59,
+              "y": 525.94,
+              "top": 525.94,
+              "right": 453.39,
+              "bottom": 571.48,
+              "left": 264.59,
+              "width": 188.8,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 264.59,
+              "y": 581.48,
+              "top": 581.48,
+              "right": 422.73,
+              "bottom": 608.95,
+              "left": 264.59,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 264.59,
+              "y": 614.95,
+              "top": 614.95,
+              "right": 382.34,
+              "bottom": 642.42,
+              "left": 264.59,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 264.59,
+              "y": 650.42,
+              "top": 650.42,
+              "right": 453.39,
+              "bottom": 689.8,
+              "left": 264.59,
+              "width": 188.8,
+              "height": 39.38
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 39.38,
+            "width": 188.8,
+            "visibleHeight": 39.38,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 188.8,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 188.8,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 188.8,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-1280x720.png",
+      "phase": "before",
+      "viewport": "1280x720",
+      "viewportPx": {
+        "width": 1280,
+        "height": 720
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 379731,
+      "sha256": "a8ce0c841f17663313718f903dec972cf25774d947be47a771e4f2d0d90056b9",
+      "assertions": [
+        {
+          "name": "baseline-fixed-layer",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"coversViewport\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 1280,
+            "bottom": 720,
+            "left": 0,
+            "width": 1280,
+            "height": 720
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 355,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 607,
+            "bottom": 696.14,
+            "left": 355,
+            "width": 252,
+            "height": 504
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 480,
+            "y": 128.81,
+            "top": 128.81,
+            "right": 800,
+            "bottom": 591.19,
+            "left": 480,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 503,
+              "y": 308.92,
+              "top": 308.92,
+              "right": 777,
+              "bottom": 354.47,
+              "left": 503,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 503,
+              "y": 364.47,
+              "top": 364.47,
+              "right": 777,
+              "bottom": 410.02,
+              "left": 503,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 503,
+              "y": 420.02,
+              "top": 420.02,
+              "right": 777,
+              "bottom": 465.56,
+              "left": 503,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 503,
+              "y": 475.56,
+              "top": 475.56,
+              "right": 661.14,
+              "bottom": 503.03,
+              "left": 503,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 503,
+              "y": 509.03,
+              "top": 509.03,
+              "right": 620.75,
+              "bottom": 536.5,
+              "left": 503,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 503,
+              "y": 544.5,
+              "top": 544.5,
+              "right": 777,
+              "bottom": 564.19,
+              "left": 503,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 124122,
+      "sha256": "f7ec5a1226679fe3f98bc212019c3f64d8900a9d48defe5f972e24362c0d7a70",
+      "assertions": [
+        {
+          "name": "baseline-fixed-layer",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"coversViewport\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0,
+            "width": 320,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 51.2,
+            "y": 252.3,
+            "top": 252.3,
+            "right": 268.8,
+            "bottom": 687.48,
+            "left": 51.2,
+            "width": 217.59,
+            "height": 435.19
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 12,
+            "y": 84.58,
+            "top": 84.58,
+            "right": 308,
+            "bottom": 555.42,
+            "left": 12,
+            "width": 296,
+            "height": 470.84
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 279.16,
+              "top": 279.16,
+              "right": 291,
+              "bottom": 324.7,
+              "left": 29,
+              "width": 262,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 29,
+              "y": 334.7,
+              "top": 334.7,
+              "right": 291,
+              "bottom": 380.25,
+              "left": 29,
+              "width": 262,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 390.25,
+              "top": 390.25,
+              "right": 291,
+              "bottom": 435.8,
+              "left": 29,
+              "width": 262,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 29,
+              "y": 445.8,
+              "top": 445.8,
+              "right": 187.14,
+              "bottom": 473.27,
+              "left": 29,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 29,
+              "y": 479.27,
+              "top": 479.27,
+              "right": 146.75,
+              "bottom": 506.73,
+              "left": 29,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 29,
+              "y": 514.73,
+              "top": 514.73,
+              "right": 291,
+              "bottom": 534.42,
+              "left": 29,
+              "width": 262,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 262,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 262,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 262,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 262,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-667x375.png",
+      "phase": "before",
+      "viewport": "667x375",
+      "viewportPx": {
+        "width": 667,
+        "height": 375
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 146825,
+      "sha256": "8a5f0d20d209f7a0ab8e85c8c9a56faac811f905aa3eb3309fdbfa43d9d942b0",
+      "assertions": [
+        {
+          "name": "baseline-fixed-layer",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"coversViewport\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 667,
+          "height": 375
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 667,
+            "bottom": 375,
+            "left": 0,
+            "width": 667,
+            "height": 375
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 111,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 228.5,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 438.5,
+            "bottom": 675.59,
+            "left": 228.5,
+            "width": 210,
+            "height": 420
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 173.5,
+            "y": 12,
+            "top": 12,
+            "right": 493.5,
+            "bottom": 474.38,
+            "left": 173.5,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 196.5,
+              "y": 192.11,
+              "top": 192.11,
+              "right": 470.5,
+              "bottom": 237.66,
+              "left": 196.5,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 196.5,
+              "y": 247.66,
+              "top": 247.66,
+              "right": 470.5,
+              "bottom": 293.2,
+              "left": 196.5,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 196.5,
+              "y": 303.2,
+              "top": 303.2,
+              "right": 470.5,
+              "bottom": 348.75,
+              "left": 196.5,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 196.5,
+              "y": 358.75,
+              "top": 358.75,
+              "right": 354.64,
+              "bottom": 386.22,
+              "left": 196.5,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 196.5,
+              "y": 392.22,
+              "top": 392.22,
+              "right": 314.25,
+              "bottom": 419.69,
+              "left": 196.5,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 196.5,
+              "y": 427.69,
+              "top": 427.69,
+              "right": 470.5,
+              "bottom": 447.38,
+              "left": 196.5,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 111,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-768x640.png",
+      "phase": "before",
+      "viewport": "768x640",
+      "viewportPx": {
+        "width": 768,
+        "height": 640
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 234528,
+      "sha256": "d8b07269be257a7bcbc70394a18d67cf2347f8311b33b4a06f93df4053a85f94",
+      "assertions": [
+        {
+          "name": "baseline-fixed-layer",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"coversViewport\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 768,
+          "height": 640
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 768,
+            "bottom": 640,
+            "left": 0,
+            "width": 768,
+            "height": 640
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 275.2,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 492.8,
+            "bottom": 690.78,
+            "left": 275.2,
+            "width": 217.59,
+            "height": 435.19
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 224,
+            "y": 88.81,
+            "top": 88.81,
+            "right": 544,
+            "bottom": 551.19,
+            "left": 224,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 247,
+              "y": 268.92,
+              "top": 268.92,
+              "right": 521,
+              "bottom": 314.47,
+              "left": 247,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 247,
+              "y": 324.47,
+              "top": 324.47,
+              "right": 521,
+              "bottom": 370.02,
+              "left": 247,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 247,
+              "y": 380.02,
+              "top": 380.02,
+              "right": 521,
+              "bottom": 425.56,
+              "left": 247,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 247,
+              "y": 435.56,
+              "top": 435.56,
+              "right": 405.14,
+              "bottom": 463.03,
+              "left": 247,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 247,
+              "y": 469.03,
+              "top": 469.03,
+              "right": 364.75,
+              "bottom": 496.5,
+              "left": 247,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 247,
+              "y": 504.5,
+              "top": 504.5,
+              "right": 521,
+              "bottom": 524.19,
+              "left": 247,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-844x390.png",
+      "phase": "before",
+      "viewport": "844x390",
+      "viewportPx": {
+        "width": 844,
+        "height": 390
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 182104,
+      "sha256": "8cf270eb07ac0d37edb24e450c07832635752d5b9c7f03ed482f41791009f24a",
+      "assertions": [
+        {
+          "name": "baseline-fixed-layer",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"coversViewport\":true}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "top": 0,
+            "right": 844,
+            "bottom": 390,
+            "left": 0,
+            "width": 844,
+            "height": 390
+          },
+          "position": "fixed",
+          "zIndex": "40",
+          "display": "flex",
+          "flexDirection": "column",
+          "overflowX": "hidden",
+          "overflowY": "auto",
+          "overscrollBehavior": "contain",
+          "coversViewport": true,
+          "maxScroll": 96,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 317,
+            "y": 255.59,
+            "top": 255.59,
+            "right": 527,
+            "bottom": 675.59,
+            "left": 317,
+            "width": 210,
+            "height": 420
+          },
+          "zIndex": "30",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 262,
+            "y": 12,
+            "top": 12,
+            "right": 582,
+            "bottom": 474.38,
+            "left": 262,
+            "width": 320,
+            "height": 462.38
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 285,
+              "y": 192.11,
+              "top": 192.11,
+              "right": 559,
+              "bottom": 237.66,
+              "left": 285,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 285,
+              "y": 247.66,
+              "top": 247.66,
+              "right": 559,
+              "bottom": 293.2,
+              "left": 285,
+              "width": 274,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 285,
+              "y": 303.2,
+              "top": 303.2,
+              "right": 559,
+              "bottom": 348.75,
+              "left": 285,
+              "width": 274,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 285,
+              "y": 358.75,
+              "top": 358.75,
+              "right": 443.14,
+              "bottom": 386.22,
+              "left": 285,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 285,
+              "y": 392.22,
+              "top": 392.22,
+              "right": 402.75,
+              "bottom": 419.69,
+              "left": 285,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 285,
+              "y": 427.69,
+              "top": 427.69,
+              "right": 559,
+              "bottom": 447.38,
+              "left": 285,
+              "width": 274,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 96,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 274,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 274,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-861x800.png",
+      "phase": "before",
+      "viewport": "861x800",
+      "viewportPx": {
+        "width": 861,
+        "height": 800
+      },
+      "scrolled": false,
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 263792,
+      "sha256": "4c318a6920cab8b3bc9b3c1e311fa1bee9f4f9a4604154f0e16fec00fd85e9c6",
+      "assertions": [
+        {
+          "name": "baseline-in-stage-overlay",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"coversViewport\":false}"
+        }
+      ],
+      "layout": {
+        "status": "gameover",
+        "overlayTitle": "堆到顶了",
+        "viewport": {
+          "width": 861,
+          "height": 800
+        },
+        "overlay": {
+          "box": {
+            "x": 138.5,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 416.5,
+            "bottom": 751.14,
+            "left": 138.5,
+            "width": 278,
+            "height": 558
+          },
+          "position": "absolute",
+          "zIndex": "3",
+          "display": "grid",
+          "flexDirection": "row",
+          "overflowX": "visible",
+          "overflowY": "visible",
+          "overscrollBehavior": "auto",
+          "coversViewport": false,
+          "maxScroll": 0,
+          "horizontalOverflow": 0
+        },
+        "stage": {
+          "box": {
+            "x": 137.5,
+            "y": 192.14,
+            "top": 192.14,
+            "right": 417.5,
+            "bottom": 752.14,
+            "left": 137.5,
+            "width": 280,
+            "height": 560
+          },
+          "zIndex": "auto",
+          "overflow": "hidden"
+        },
+        "header": {
+          "zIndex": "20"
+        },
+        "card": {
+          "box": {
+            "x": 154.5,
+            "y": 228.16,
+            "top": 228.16,
+            "right": 400.5,
+            "bottom": 716.13,
+            "left": 154.5,
+            "width": 246,
+            "height": 487.97
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 177.5,
+              "y": 433.86,
+              "top": 433.86,
+              "right": 377.5,
+              "bottom": 479.41,
+              "left": 177.5,
+              "width": 200,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 177.5,
+              "y": 489.41,
+              "top": 489.41,
+              "right": 377.5,
+              "bottom": 534.95,
+              "left": 177.5,
+              "width": 200,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 177.5,
+              "y": 544.95,
+              "top": 544.95,
+              "right": 377.5,
+              "bottom": 590.5,
+              "left": 177.5,
+              "width": 200,
+              "height": 45.55
+            }
+          }
+        ],
+        "feedbackRows": [
+          {
+            "testid": "achievement-unlocked-tetris.ten",
+            "text": "新解锁：俄罗斯方块·十局",
+            "box": {
+              "x": 177.5,
+              "y": 600.5,
+              "top": 600.5,
+              "right": 335.64,
+              "bottom": 627.97,
+              "left": 177.5,
+              "width": 158.14,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-unlocked-plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 177.5,
+              "y": 633.97,
+              "top": 633.97,
+              "right": 295.25,
+              "bottom": 661.44,
+              "left": 177.5,
+              "width": 117.75,
+              "height": 27.47
+            }
+          },
+          {
+            "testid": "achievement-next",
+            "text": "下一枚：贪食蛇·首局，还差 1 局",
+            "box": {
+              "x": 177.5,
+              "y": 669.44,
+              "top": 669.44,
+              "right": 377.5,
+              "bottom": 689.13,
+              "left": 177.5,
+              "width": 200,
+              "height": 19.69
+            }
+          }
+        ],
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "horizontalOverflow": 0
+        }
+      },
+      "reachability": {
+        "maxScroll": 0,
+        "measurements": [
+          {
+            "label": "achievement-unlocked-tetris.ten",
+            "isButton": false,
+            "height": 27.47,
+            "width": 158.14,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-unlocked-plays-10",
+            "isButton": false,
+            "height": 27.47,
+            "width": 117.75,
+            "visibleHeight": 27.47,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "achievement-next",
+            "isButton": false,
+            "height": 19.69,
+            "width": 200,
+            "visibleHeight": 19.69,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:再来一局",
+            "isButton": true,
+            "height": 45.55,
+            "width": 200,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:保存战报",
+            "isButton": true,
+            "height": 45.55,
+            "width": 200,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          },
+          {
+            "label": "button:发起挑战",
+            "isButton": true,
+            "height": 45.55,
+            "width": 200,
+            "visibleHeight": 45.55,
+            "inViewport": true,
+            "hitTarget": true
+          }
+        ]
+      }
+    }
+  ]
+}
