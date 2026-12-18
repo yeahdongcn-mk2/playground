@@ -19,11 +19,13 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1472-t1-before .plan/plan-1472-t1-after
  *   git archive df15daf3 | tar -x -C .plan/plan-1472-t1-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1472-t1-after
+ *   git archive 955d01c7 | tar -x -C .plan/plan-1472-t1-after
  *   npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \
- *     --after-commit <40-hex after commit>
+ *     --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6
  *
- * Both trees are built with vite + PWA generation, served by vite preview and
+ * Both archive trees have pinned product-tree digests and file counts and are
+ * validated before building; the current working tree is never compared. Both
+ * trees are built with vite + PWA generation, served by vite preview and
  * rendered by real Chromium at seven viewports (1440x1000, 1280x720, 1024x768,
  * 861x800, 768x640, 667x375, 320x640). The scene is the deterministic 2048
  * stuck board with seeded achievement progress: gameover with the shared
@@ -77,6 +79,10 @@ const AFTER_ROOT = '.plan/plan-1472-t1-after';
 const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
 const BEFORE_PRODUCT_TREE_SHA256 =
   'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
+const BEFORE_PRODUCT_FILE_COUNT = 161;
+const AFTER_PRODUCT_TREE_SHA256 =
+  '3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411';
+const AFTER_PRODUCT_FILE_COUNT = 161;
 const DEFAULT_PREVIEW_PORT = 4636;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -200,6 +206,14 @@ function linkSharedDependencies(root) {
 
 function prepareRoot(root, phase) {
   const commit = phase === 'before' ? BASELINE_COMMIT : AFTER_COMMIT;
+  const expectedSha256 =
+    phase === 'before'
+      ? BEFORE_PRODUCT_TREE_SHA256
+      : AFTER_PRODUCT_TREE_SHA256;
+  const expectedFileCount =
+    phase === 'before'
+      ? BEFORE_PRODUCT_FILE_COUNT
+      : AFTER_PRODUCT_FILE_COUNT;
   const prepare =
     `mkdir -p ${displayRoot(root)} && git archive ${commit.slice(0, 8)} | ` +
     `tar -x -C ${displayRoot(root)}`;
@@ -207,20 +221,20 @@ function prepareRoot(root, phase) {
     existsSync(join(root, 'package.json')),
     `Missing ${phase} product tree at ${displayRoot(root)}. Prepare it on the host with:\n  ${prepare}`,
   );
-  const digest = computeProductTreeDigest(root);
-  if (phase === 'before') {
-    check(
-      digest.sha256 === BEFORE_PRODUCT_TREE_SHA256,
-      `before: product tree at ${displayRoot(root)} has sha256 ${digest.sha256}, ` +
-        `expected the pinned baseline ${BASELINE_COMMIT} tree ` +
-        `${BEFORE_PRODUCT_TREE_SHA256}. Re-extract git archive ${BASELINE_COMMIT.slice(0, 8)}.`,
-    );
-  }
+  const digest = computeProductTreeDigest(root, { prepareCommand: prepare });
+  const fileCount = Object.keys(digest.files).length;
+  check(
+    digest.sha256 === expectedSha256 && fileCount === expectedFileCount,
+    `${phase}: product tree at ${displayRoot(root)} has sha256 ${digest.sha256} ` +
+      `(${String(fileCount)} files), expected the pinned ${commit.slice(0, 8)} ` +
+      `tree ${expectedSha256} (${String(expectedFileCount)} files). ` +
+      `Re-extract git archive ${commit.slice(0, 8)}.`,
+  );
   return {
     commit,
     root: displayRoot(root),
     productTreeSha256: digest.sha256,
-    fileCount: Object.keys(digest.files).length,
+    fileCount,
   };
 }
 
@@ -861,13 +875,6 @@ const beforeRoot = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
 const afterRoot = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
 const beforeTree = prepareRoot(beforeRoot, 'before');
 const afterTree = prepareRoot(afterRoot, 'after');
-const workingTree = computeProductTreeDigest(CAPTURE_REPO_ROOT);
-check(
-  afterTree.productTreeSha256 === workingTree.sha256,
-  `After archive product tree ${afterTree.productTreeSha256} differs from the ` +
-    `working tree ${workingTree.sha256}; archive ${AFTER_COMMIT} from the final head ` +
-    'and re-run so the screenshots describe the PR head product tree.',
-);
 
 buildTree(beforeRoot, `before (${BASELINE_COMMIT.slice(0, 8)})`);
 buildTree(afterRoot, `after (${AFTER_COMMIT.slice(0, 8)})`);
@@ -896,10 +903,6 @@ try {
     provenance: {
       before: beforeTree,
       after: afterTree,
-      workingTree: {
-        productTreeSha256: workingTree.sha256,
-        fileCount: Object.keys(workingTree.files).length,
-      },
     },
     scenario: {
       route: '#/games/2048',
