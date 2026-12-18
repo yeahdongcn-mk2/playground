@@ -398,39 +398,43 @@
 }
 
 /*
- * Narrow or short-viewport settlement: the stage is a clipped box (for
- * example ~217px wide on a 320px phone, ~218px on 768x640, or `35dvh`
- * (~252px) on 1280x720), while a finished card carrying the save action,
- * challenge block and achievement feedback can be taller than it. These
- * viewports span both narrow widths and short heights, so the terminal
- * overlay leaves the stage under a combined media query and becomes a
- * viewport-height scrolling layer, mirroring the snake / Zhen Sha terminal
- * overlays, so new unlocks and the next-badge row stay fully reachable. The
- * stage needs an explicit z-index because `isolation: isolate` makes it a
- * stacking context and the sticky site header would otherwise paint over the
- * fixed layer. The other 560px rules above keep their own width-only
- * breakpoint.
+ * Terminal settlement (Issues #814, #1446): the stage is a clipped 1:2 box
+ * (`overflow: hidden`, ~217px wide on a 320px phone, ~218px on 768x640, or
+ * `35dvh` (~252px) on 1280x720), while a finished card carrying the save
+ * action, challenge block and shared achievement feedback can be taller than
+ * it at any viewport size — narrow phones, 561-860px and landscape/short
+ * windows, but also roomier edge viewports such as 1024x768 and 861x800 where
+ * the 1:2 stage still constrains the card and can clip taller content. A fixed
+ * breakpoint cannot know when the
+ * card stops fitting, so every gameover overlay leaves the stage entirely and
+ * becomes a viewport-level fixed layer that scrolls vertically when the card
+ * outgrows the screen, mirroring the other terminal overlays. The stage needs
+ * an explicit z-index because `isolation: isolate` makes it a stacking context
+ * and the sticky site header (z-index 20) would otherwise paint over the fixed
+ * layer. The terminal layer is guarded by `:not([hidden])`, so the base
+ * `.tetris-overlay[hidden]` rule still wins if a finished overlay is hidden.
+ * Ready / playing / paused keep the in-stage overlay unchanged, and the other
+ * 560px rules above keep their own width-only breakpoint.
  */
-@media (max-width: 860px), (max-height: 720px) {
-  .tetris-game[data-status="gameover"] .tetris-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 12px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
+.tetris-game[data-status="gameover"] .tetris-overlay:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
-  .tetris-game[data-status="gameover"] .tetris-overlay-card {
-    margin-block: auto;
-  }
+/* Short cards centre; a taller card starts at the top and scrolls. */
+.tetris-game[data-status="gameover"] .tetris-overlay-card {
+  margin-block: auto;
+}
 
-  .tetris-game[data-status="gameover"] .tetris-stage {
-    z-index: 30;
-  }
+.tetris-game[data-status="gameover"] .tetris-stage {
+  z-index: 30;
 }

@@ -2,6 +2,12 @@ import { query, setText } from '../../core/dom';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
+  hasRecordedAchievementProgress,
+  readAchievementProgressSnapshot,
+  type AchievementProgress,
+} from '../../share/achievements';
+import { createAchievementSettlement } from '../achievement-settlement';
+import {
   createChallengeSettlement,
   type ChallengeSettlement,
 } from '../challenge-settlement';
@@ -659,6 +665,8 @@ export async function mountMinesweeper(
   let reportSaveStatus: MinesweeperStatus | null = null;
   /** The "发起挑战" action created with the same finished game, if any. */
   let challengeSettlement: ChallengeSettlement | null = null;
+  /** The shared achievement feedback created with the same finished game. */
+  let achievementSettlement: HTMLElement | null = null;
 
   interface TouchGesture {
     readonly pointerId: number;
@@ -1044,13 +1052,36 @@ export async function mountMinesweeper(
   }
 
   /**
-   * Build the report summary, the shared save action, the "发起挑战" action
-   * and one report-history record for the first sync that observes this game's
-   * finished state. A daily start additionally writes the day's first check-in;
-   * the store's first-write-wins rule keeps a replay from changing it. The
-   * settlement time is read here and nowhere else, so repeated syncs keep the
-   * same label and cannot append a second record or action; a different outcome
-   * replaces the previous pair.
+   * Read one achievement progress snapshot, or `null` when the read fails.
+   *
+   * A `failed` snapshot means the backing store could not be read, so the view
+   * treats the progress as unavailable and hides the feedback instead of
+   * showing a misleading next-badge line. An unexpected throw is treated the
+   * same way so a broken read can never block the settlement.
+   */
+  function readAchievementSnapshot(): AchievementProgress | null {
+    try {
+      const snapshot = readAchievementProgressSnapshot(services.storage);
+      return snapshot.status === 'failed' ? null : snapshot.progress;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Build the report summary, the shared save action, the "发起挑战" action,
+   * the shared achievement feedback and one report-history record for the
+   * first sync that observes this game's finished state. A daily start
+   * additionally writes the day's first check-in; the store's
+   * first-write-wins rule keeps a replay from changing it. The settlement time
+   * is read here and nowhere else, so repeated syncs keep the same label and
+   * cannot append a second record, action or feedback node; a different
+   * outcome replaces the previous set.
+   *
+   * The achievement feedback snapshots the progress before the settlement
+   * writes, lets those writes finish, then snapshots the progress afterwards,
+   * so the block lists exactly the badges this round unlocked. A failed read
+   * silently hides the feedback without disturbing the existing actions.
    *
    * The history and daily check-in are recorded before the challenge link is
    * encoded, so a link problem can never lose the finished run's record.
@@ -1073,12 +1104,19 @@ export async function mountMinesweeper(
     reportSaveAction = action;
     reportSaveStatus = status;
     overlayActions.append(action.element);
+    // Snapshot progress before this settlement advances it, so the feedback
+    // below lists exactly the badges this round unlocked.
+    const achievementBefore = readAchievementSnapshot();
     recordReportCard(summary, services.storage, settledAt.getTime());
     if (dailyDate !== null) {
       // First write for the date wins, so a replay or a later finished round on
       // the same day leaves the stored check-in untouched.
       recordDaily(dailyDate, 'minesweeper', summary, services.storage);
     }
+    // Read progress after every settlement write; a failed read hides the
+    // feedback without disturbing the save action, challenge link or writes.
+    const achievementAfter =
+      achievementBefore === null ? null : readAchievementSnapshot();
     const challenge = createChallengeSettlement({
       gameId: 'minesweeper',
       seed: roundSeed,
@@ -1088,11 +1126,27 @@ export async function mountMinesweeper(
     });
     challengeSettlement = challenge;
     overlayActions.append(challenge.element);
+    if (
+      achievementBefore !== null &&
+      achievementAfter !== null &&
+      hasRecordedAchievementProgress(achievementAfter)
+    ) {
+      try {
+        const feedback = createAchievementSettlement(
+          achievementBefore,
+          achievementAfter,
+        );
+        achievementSettlement = feedback;
+        overlayActions.append(feedback);
+      } catch {
+        achievementSettlement = null;
+      }
+    }
   }
 
   /**
    * Remove the finished game's settlement actions so the next game starts
-   * fresh and cannot keep a stale challenge link.
+   * fresh and cannot keep a stale challenge link or achievement feedback.
    */
   function clearSettlementActions(): void {
     reportSaveAction?.element.remove();
@@ -1100,6 +1154,8 @@ export async function mountMinesweeper(
     reportSaveStatus = null;
     challengeSettlement?.element.remove();
     challengeSettlement = null;
+    achievementSettlement?.remove();
+    achievementSettlement = null;
   }
 
   function currentCell(target: EventTarget | null): { row: number; col: number } | null {

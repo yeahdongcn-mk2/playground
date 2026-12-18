@@ -3,8 +3,8 @@ import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import type { Canvas2DRuntime } from '../../engine/canvas2d';
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import {
-  ACHIEVEMENT_GAME_IDS,
-  readAchievementProgress,
+  hasRecordedAchievementProgress,
+  readAchievementProgressSnapshot,
   type AchievementProgress,
 } from '../../share/achievements';
 import {
@@ -846,9 +846,7 @@ export async function mountBreakout(
     if (
       achievementBefore !== null &&
       achievementAfter !== null &&
-      hasRecordedProgress(achievementAfter) &&
-      (hasRecordedProgress(achievementBefore) ||
-        matchesEmptySettlementWrite(achievementAfter, dailyDate !== null))
+      hasRecordedAchievementProgress(achievementAfter)
     ) {
       try {
         const feedback = createAchievementSettlement(
@@ -866,54 +864,18 @@ export async function mountBreakout(
   /**
    * Read one achievement snapshot, or `null` when the read fails.
    *
-   * The shared reader normally folds a storage failure into the empty progress
-   * object, so an unexpected throw is treated the same way: feedback is hidden
-   * while save, challenge and best-score writes still proceed.
+   * The shared snapshot reader reports a failed backing-store read as
+   * `status: 'failed'`; an unexpected throw is treated the same way. Either
+   * failure hides the feedback while save, challenge and best-score writes
+   * still proceed.
    */
   function readAchievementSnapshot(): AchievementProgress | null {
     try {
-      return readAchievementProgress(services.storage);
+      const snapshot = readAchievementProgressSnapshot(services.storage);
+      return snapshot.status === 'failed' ? null : snapshot.progress;
     } catch {
       return null;
     }
-  }
-
-  /**
-   * A finished breakout run always records at least one play, so an `after`
-   * snapshot with no recorded progress at all means the read or write did not
-   * round-trip (for example a throwing store folded into empty progress by the
-   * shared reader). Showing `下一枚` from that snapshot would misreport the
-   * settled round, so the feedback stays hidden.
-   */
-  function hasRecordedProgress(progress: AchievementProgress): boolean {
-    return (
-      progress.dailyDays > 0 ||
-      Object.values(progress.plays).some((count) => count > 0)
-    );
-  }
-
-  /**
-   * When the `before` snapshot is empty, this settlement writes exactly one
-   * breakout play and, on a daily round, at most one daily day. Any other
-   * `after` value means the empty `before` was a failed read folded by the
-   * shared reader into empty progress (for example only the before read
-   * throws), so hide the feedback instead of reporting already-unlocked
-   * badges as new.
-   */
-  function matchesEmptySettlementWrite(
-    progress: AchievementProgress,
-    daily: boolean,
-  ): boolean {
-    for (const gameId of ACHIEVEMENT_GAME_IDS) {
-      const expected = gameId === 'breakout' ? 1 : 0;
-      if (progress.plays[gameId] !== expected) {
-        return false;
-      }
-    }
-    if (daily) {
-      return progress.dailyDays === 0 || progress.dailyDays === 1;
-    }
-    return progress.dailyDays === 0;
   }
 
   /** Remove the settlement actions so the next settlement starts fresh. */

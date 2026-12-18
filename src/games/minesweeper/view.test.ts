@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AudioService } from '../../core/audio';
 import type { GameHandle, GameServices, GameStart } from '../../core/game';
 import { StorageService, type KeyValueStore } from '../../core/storage';
+import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId, dailySeed } from '../../share/daily';
 import {
@@ -2908,5 +2909,419 @@ describe('minesweeper challenge settlement', () => {
     expect(action?.isConnected).toBe(false);
     expect(challengeActions(root)).toHaveLength(0);
     expect(saveButtons(root)).toHaveLength(0);
+  });
+});
+
+describe('minesweeper settlement achievement feedback', () => {
+  const ACHIEVEMENT_KEY = `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
+  // 1970-01-05 rotates to minesweeper, so the daily start is independent of
+  // the day the test runs.
+  const DAILY_DATE = '1970-01-05';
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'minesweeper',
+    gameTitle: '扫雷',
+    result: 'won',
+    primaryNumber: 12.5,
+    secondaryNumbers: [1, 25, 1],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#f472b6',
+  };
+
+  interface StoredAchievementProgress {
+    version: number;
+    plays: Record<string, number>;
+    dailyDays: number;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function seedAchievementProgress(
+    store: MemoryStore,
+    plays: Partial<Record<string, number>> = {},
+    dailyDays = 0,
+  ): void {
+    store.setItem(
+      ACHIEVEMENT_KEY,
+      JSON.stringify({ version: 1, plays, dailyDays }),
+    );
+  }
+
+  function storedAchievementProgress(
+    store: MemoryStore,
+  ): StoredAchievementProgress {
+    const raw = store.getItem(ACHIEVEMENT_KEY);
+    if (raw === null) {
+      throw new Error('expected stored achievement progress');
+    }
+    return JSON.parse(raw) as StoredAchievementProgress;
+  }
+
+  function dailyStart(): GameStart {
+    const seed = dailySeed(DAILY_DATE, 'minesweeper');
+    if (typeof seed !== 'number') {
+      throw new Error(`Expected ${DAILY_DATE} to rotate to minesweeper`);
+    }
+    return { seed, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+  }
+
+  function achievementFeedbacks(root: HTMLElement): HTMLElement[] {
+    return [
+      ...root.querySelectorAll<HTMLElement>(
+        '[data-testid="achievement-feedback"]',
+      ),
+    ];
+  }
+
+  function unlockedAchievementIds(root: HTMLElement): string[] {
+    return [
+      ...root.querySelectorAll<HTMLElement>(
+        '[data-testid^="achievement-unlocked-"]',
+      ),
+    ].map(
+      (item) =>
+        item.dataset.testid?.slice('achievement-unlocked-'.length) ?? '',
+    );
+  }
+
+  function achievementNextText(root: HTMLElement): string {
+    return (
+      root.querySelector<HTMLElement>('[data-testid="achievement-next"]')
+        ?.textContent ?? ''
+    );
+  }
+
+  /** Record the achievement storage reads and writes in invocation order. */
+  function trackAchievementStorage(store: MemoryStore): string[] {
+    const events: string[] = [];
+    const originalGet = store.getItem.bind(store);
+    const originalSet = store.setItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      const value = originalGet(key);
+      if (key === ACHIEVEMENT_KEY) {
+        const parsed =
+          value === null
+            ? null
+            : (JSON.parse(value) as StoredAchievementProgress);
+        events.push(
+          `get:${parsed?.plays.minesweeper ?? 'absent'}:${parsed?.dailyDays ?? 'absent'}`,
+        );
+      }
+      return value;
+    });
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      if (key === ACHIEVEMENT_KEY) {
+        const parsed = JSON.parse(String(value)) as StoredAchievementProgress;
+        events.push(`set:${parsed.plays.minesweeper}:${parsed.dailyDays}`);
+      }
+      originalSet(key, value);
+    });
+    return events;
+  }
+
+  it('shows the badge unlocked by an ordinary settlement and the next badge', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    const feedbacks = achievementFeedbacks(root);
+    expect(feedbacks).toHaveLength(1);
+    expect(
+      root
+        .querySelector('[data-testid="overlay-actions"]')
+        ?.contains(feedbacks[0] ?? null),
+    ).toBe(true);
+    expect(unlockedAchievementIds(root)).toEqual(['minesweeper.first']);
+    expect(feedbacks[0]?.textContent).toContain('新解锁：扫雷·首局');
+    expect(achievementNextText(root)).toMatch(
+      /^下一枚：.+，还差 \d+ (局|天|款)$/,
+    );
+    expect(storedAchievementProgress(store).plays.minesweeper).toBe(1);
+    // The existing settlement actions remain beside the feedback.
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('still shows the next badge line when the settlement unlocks nothing', async () => {
+    const { services, store } = createServices();
+    seedAchievementProgress(store, { minesweeper: 1 });
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    const next = root.querySelector<HTMLElement>(
+      '[data-testid="achievement-next"]',
+    );
+    expect(next).not.toBeNull();
+    expect(next?.dataset.state).toBeUndefined();
+    expect(next?.textContent).toBe('下一枚：贪食蛇·首局，还差 1 局');
+    expect(storedAchievementProgress(store).plays.minesweeper).toBe(2);
+  });
+
+  it('reads progress before the settlement writes and after the daily writes', async () => {
+    const { services, store } = createServices();
+    seedAchievementProgress(store, { minesweeper: 0 }, 2);
+    const events = trackAchievementStorage(store);
+    const root = await mount(services, '#/games/minesweeper?debug=1', dailyStart());
+
+    clickCell(root, 8, 8);
+    expect(statusOf(root)).toBe('playing');
+    winRemainingSafeCells(root);
+    expect(statusOf(root)).toBe('won');
+
+    // The view's snapshots surround the existing report and daily writes:
+    // first read is before any achievement write, last read is after both the
+    // play increment and the accepted daily check-in increment.
+    expect(events[0]).toBe('get:0:2');
+    expect(events.at(-1)).toBe('get:1:3');
+    expect(events.indexOf('set:1:2')).toBeGreaterThan(0);
+    expect(events.indexOf('set:1:3')).toBeGreaterThan(
+      events.indexOf('set:1:2'),
+    );
+    expect(events.indexOf('set:1:3')).toBeLessThan(events.length - 1);
+    expect(unlockedAchievementIds(root)).toEqual([
+      'minesweeper.first',
+      'daily-3',
+    ]);
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+  });
+
+  it('shows feedback with a challenge-linked settlement and keeps the challenge action', async () => {
+    const { services } = createServices();
+    const start: GameStart = {
+      seed: 0x5eed5eed,
+      config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
+      challenge: { card: CHALLENGE_CARD },
+    };
+    const root = await mount(services, BOARD_HASH, start);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(unlockedAchievementIds(root)).toEqual(['minesweeper.first']);
+    expect(
+      root.querySelector('[data-testid="challenge-compare"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps one feedback node and does not advance progress on repeated syncs', async () => {
+    const { services, store } = createServices();
+    seedAchievementProgress(store, { minesweeper: 9 });
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+
+    const firstFeedback = achievementFeedbacks(root)[0];
+    expect(firstFeedback).toBeDefined();
+    expect(unlockedAchievementIds(root)).toEqual([
+      'minesweeper.ten',
+      'plays-10',
+    ]);
+    expect(storedAchievementProgress(store).plays.minesweeper).toBe(10);
+    const setItem = vi.spyOn(store, 'setItem');
+    const api = debugApi();
+    if (!api) {
+      throw new Error('Expected the debug API');
+    }
+
+    api.sync();
+    api.sync();
+    api.sync();
+
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(achievementFeedbacks(root)[0]).toBe(firstFeedback);
+    expect(unlockedAchievementIds(root)).toEqual([
+      'minesweeper.ten',
+      'plays-10',
+    ]);
+    expect(
+      setItem.mock.calls.filter(([key]) => key === ACHIEVEMENT_KEY),
+    ).toHaveLength(0);
+    expect(storedAchievementProgress(store).plays.minesweeper).toBe(10);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('clears feedback on restart and builds a fresh node for the next round', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const firstFeedback = achievementFeedbacks(root)[0];
+    expect(firstFeedback).toBeDefined();
+    expect(unlockedAchievementIds(root)).toEqual(['minesweeper.first']);
+
+    clickRestart(root);
+    expect(statusOf(root)).toBe('ready');
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(firstFeedback?.isConnected).toBe(false);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(challengeActions(root)).toHaveLength(0);
+
+    clickCell(root, 2, 2);
+    const secondFeedback = achievementFeedbacks(root)[0];
+    expect(secondFeedback).toBeDefined();
+    expect(secondFeedback).not.toBe(firstFeedback);
+    expect(achievementFeedbacks(root)).toHaveLength(1);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(achievementNextText(root)).toMatch(/^下一枚：/);
+    expect(storedAchievementProgress(store).plays.minesweeper).toBe(2);
+  });
+
+  it('clears feedback when a difficulty switch rebuilds the board', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const feedback = achievementFeedbacks(root)[0];
+    expect(feedback).toBeDefined();
+
+    clickDifficulty(root, 'beginner');
+
+    expect(statusOf(root)).toBe('ready');
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(feedback?.isConnected).toBe(false);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(challengeActions(root)).toHaveLength(0);
+  });
+
+  it('clears feedback on destroy', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    clickCell(root, 2, 2);
+    const feedback = achievementFeedbacks(root)[0];
+    expect(feedback).toBeDefined();
+
+    mounted?.handle.destroy();
+
+    expect(feedback?.isConnected).toBe(false);
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(challengeActions(root)).toHaveLength(0);
+  });
+
+  it('hides feedback when only the before read fails and keeps progress', async () => {
+    const { services, store } = createServices();
+    seedAchievementProgress(store, { minesweeper: 4, tetris: 2 }, 1);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('achievement storage read failed before writes');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    expect(achievementReads).toBe(2);
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(
+      root.querySelector('[data-testid="overlay-actions"]')?.textContent,
+    ).not.toContain('新解锁');
+    const progress = storedAchievementProgress(store);
+    expect(progress.plays.minesweeper).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('hides feedback when only the after read fails and keeps progress', async () => {
+    const { services, store } = createServices();
+    seedAchievementProgress(store, { minesweeper: 4, tetris: 2 }, 1);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 3) {
+          throw new Error('achievement storage read failed after writes');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(services);
+
+    clickCell(root, 2, 2);
+
+    expect(statusOf(root)).toBe('won');
+    expect(achievementReads).toBe(3);
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(
+      root.querySelector('[data-testid="overlay-actions"]')?.textContent,
+    ).not.toContain('新解锁');
+    const progress = storedAchievementProgress(store);
+    expect(progress.plays.minesweeper).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('hides feedback on failed reads without blocking a daily check-in or overwriting progress', async () => {
+    const { services, store } = createServices();
+    seedAchievementProgress(store, { minesweeper: 4, tetris: 2 }, 1);
+    const originalStored = store.getItem(ACHIEVEMENT_KEY);
+    const originalGet = store.getItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        throw new Error('achievement storage read failed');
+      }
+      return originalGet(key);
+    });
+    const root = await mount(services, '#/games/minesweeper?debug=1', dailyStart());
+
+    clickCell(root, 8, 8);
+    winRemainingSafeCells(root);
+
+    expect(statusOf(root)).toBe('won');
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(
+      root.querySelector('[data-testid="overlay-actions"]')?.textContent,
+    ).not.toContain('新解锁');
+    // A failed read must skip the achievement writes, so the previous counts
+    // stay untouched instead of being overwritten with empty progress.
+    expect(originalGet(ACHIEVEMENT_KEY)).toBe(originalStored);
+    const progress = JSON.parse(
+      originalGet(ACHIEVEMENT_KEY) ?? '{}',
+    ) as StoredAchievementProgress;
+    expect(progress.plays.minesweeper).toBe(4);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    // Existing save, challenge, history and daily writes still happen.
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+  });
+
+  it('gives the achievement feedback its own shrinkable full-width row', () => {
+    expect(MINESWEEPER_CSS).toMatch(
+      /\.minesweeper-overlay-actions \.achievement-settlement\s*\{[^}]*grid-column:\s*1 \/ -1[^}]*min-width:\s*0[^}]*max-width:\s*100%/,
+    );
+    expect(MINESWEEPER_CSS).not.toMatch(
+      /\.achievement-settlement\s*\{[^}]*position:\s*(?:absolute|fixed)/,
+    );
   });
 });
