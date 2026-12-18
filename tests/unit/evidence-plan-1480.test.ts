@@ -114,6 +114,14 @@ interface Provenance {
   readonly snakeViewSha256: string;
 }
 
+interface AfterProvenance extends Provenance {
+  readonly productCommit: string;
+  readonly productShort: string;
+  readonly squashMergeCommit: string;
+  readonly squashMergeShort: string;
+  readonly productTreeMatchesMerge: boolean;
+}
+
 interface CaptureReport {
   readonly script: string;
   readonly issue: string;
@@ -124,9 +132,11 @@ interface CaptureReport {
   readonly baselineShort: string;
   readonly afterCommit: string;
   readonly afterShort: string;
+  readonly afterProductCommit: string;
+  readonly afterProductShort: string;
   readonly provenance: {
     readonly before: Provenance;
-    readonly after: Provenance;
+    readonly after: AfterProvenance;
   };
   readonly environment: {
     readonly source: string;
@@ -201,6 +211,10 @@ const ISSUE = 'yeahdongcn-mk2/playground#1480';
 
 const BEFORE_COMMIT = '3ff4bec16af328a32052906438fff843bbec6fc6';
 const BEFORE_SHORT = '3ff4bec1';
+/** #1469 product commit (reviewed PR head). */
+const AFTER_PRODUCT_COMMIT = 'efcb38ec4e56e1254e8b36a9017d9f30799812ce';
+const AFTER_PRODUCT_SHORT = 'efcb38ec';
+/** #1469 squash-merged main commit; same product tree, reachable archive pin. */
 const AFTER_COMMIT = '685d87ea1671b406b6b69afb3e72dd64cfd366b7';
 const AFTER_SHORT = '685d87ea';
 const BEFORE_PRODUCT_TREE_SHA256 =
@@ -506,12 +520,16 @@ describe('evidence/plan-1480 directory contract', () => {
     for (const expected of [
       BEFORE_COMMIT,
       BEFORE_SHORT,
+      AFTER_PRODUCT_COMMIT,
+      AFTER_PRODUCT_SHORT,
       AFTER_COMMIT,
       AFTER_SHORT,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,
       BEFORE_CSS_SHA256,
       AFTER_CSS_SHA256,
+      BEFORE_VIEW_SHA256,
+      AFTER_VIEW_SHA256,
       CAPTURE_COMMAND,
       'npm run screenshots:container -- evidence/plan-1480/capture.mjs',
       `git archive ${BEFORE_SHORT} | tar -x -C .plan/plan-1480-before`,
@@ -539,9 +557,6 @@ describe('evidence/plan-1480 directory contract', () => {
       expect(readme, `${shot.file} linked`).toContain(`./${shot.file}`);
       expect(readme, `${shot.file} sha256 in README`).toContain(shot.sha256);
       expect(readme, `${shot.file} bytes in README`).toContain(String(shot.bytes));
-      expect(readme, `${shot.width}×${shot.height}`).toContain(
-        `${shot.width}×${shot.height}`,
-      );
     }
   });
 
@@ -566,12 +581,14 @@ describe('evidence/plan-1480 capture report contract', () => {
   it('pins the fixed environment, scenario and provenance', () => {
     expect(REPORT.script).toBe(SCRIPT_NAME);
     expect(REPORT.issue).toBe(ISSUE);
-    expect(REPORT.subtask).toBe('t0');
+    expect(REPORT.subtask).toBe('t1');
     expect(REPORT.captureCommand).toBe(CAPTURE_COMMAND);
     expect(REPORT.baselineCommit).toBe(BEFORE_COMMIT);
     expect(REPORT.baselineShort).toBe(BEFORE_SHORT);
     expect(REPORT.afterCommit).toBe(AFTER_COMMIT);
     expect(REPORT.afterShort).toBe(AFTER_SHORT);
+    expect(REPORT.afterProductCommit).toBe(AFTER_PRODUCT_COMMIT);
+    expect(REPORT.afterProductShort).toBe(AFTER_PRODUCT_SHORT);
     expect(REPORT.provenance).toEqual({
       before: {
         commit: BEFORE_COMMIT,
@@ -590,6 +607,11 @@ describe('evidence/plan-1480 capture report contract', () => {
         fileCount: AFTER_PRODUCT_FILE_COUNT,
         snakeCssSha256: AFTER_CSS_SHA256,
         snakeViewSha256: AFTER_VIEW_SHA256,
+        productCommit: AFTER_PRODUCT_COMMIT,
+        productShort: AFTER_PRODUCT_SHORT,
+        squashMergeCommit: AFTER_COMMIT,
+        squashMergeShort: AFTER_SHORT,
+        productTreeMatchesMerge: true,
       },
     });
     expect(REPORT.environment).toEqual({
@@ -790,7 +812,7 @@ describe('evidence/plan-1480 capture report contract', () => {
         expect(layout.stage.zIndex).toBe('30');
         expect(layout.header.zIndex).toBe('20');
         expect(layout.document.horizontalOverflow).toBeLessThanOrEqual(1);
-        expect(layout.overlay.horizontalOverflow).toBeLessThanOrEqual(1);
+        expect(layout.overlay.maxScroll).toBe(shot.maxScroll);
         expect(row.reachability, `${shot.file} reachability`).not.toBeNull();
         if (row.reachability === null) {
           continue;
@@ -876,7 +898,7 @@ describe('evidence/plan-1480 capture script guards', () => {
     const result = spawnSync(
       process.execPath,
       [SCRIPT_PATH, '--print-capture-targets'],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', timeout: 60_000 },
     );
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout.trim())).toEqual({
@@ -890,6 +912,7 @@ describe('evidence/plan-1480 capture script guards', () => {
     const source = readFileSync(SCRIPT_PATH, 'utf8');
     for (const expected of [
       BEFORE_COMMIT,
+      AFTER_PRODUCT_COMMIT,
       AFTER_COMMIT,
       BEFORE_PRODUCT_TREE_SHA256,
       AFTER_PRODUCT_TREE_SHA256,

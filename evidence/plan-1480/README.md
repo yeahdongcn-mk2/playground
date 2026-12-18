@@ -11,8 +11,12 @@
   `@media (max-width: 560px)` 内为 `position: fixed; inset: 0; z-index: 40` 的
   `overflow-y: auto` 视口层；`width > 560px` 的视口仍是舞台内 `position: absolute`
   层（`z-index: 3`），被 `overflow: hidden` 的方形舞台约束。
-- **After 改动 revision（产品提交）**：`685d87ea1671b406b6b69afb3e72dd64cfd366b7`
-  （`685d87ea`，重新落地贪食蛇终局结算遮罩修复并覆盖边缘视口，PR #1469）。
+- **After 改动 revision（产品提交）**：`efcb38ec4e56e1254e8b36a9017d9f30799812ce`
+  （`efcb38ec`，PR #1469 的产品 head commit），squash 合并为 main 提交
+  `685d87ea1671b406b6b69afb3e72dd64cfd366b7`（`685d87ea`，重新落地贪食蛇终局结算遮罩修复并覆盖边缘视口）。
+  两个 commit 的产品树逐字节一致（`git diff efcb38ec 685d87ea` 为空）；`685d87ea` 可从
+  main 到达，而 `efcb38ec` 只是 PR 分支提交，因此两棵归档树固定到 `685d87ea`，报告同时用
+  `afterProductCommit: efcb38ec…` 标注产品 head commit。
   `gameover` / `won` 遮罩在所有视口下均为 `position: fixed; inset: 0; z-index: 40`
   的 `overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain` 视口级
   可滚动层；结算卡 `margin-block: auto`，舞台 `z-index: 30` 高于粘性头部
@@ -30,20 +34,20 @@
 两棵产品树都在构建前由 `capture.mjs` 调用
 `scripts/lib/product-tree-provenance.mjs` 校验整体产品树 digest，并额外锁定
 `src/games/snake/snake.css` 与 `src/games/snake/snake-view.ts` 的 sha256；任一
-漂移或缺失都会在构建前失败，不会覆盖现有 PNG 与报告。采集只从两个固定提交的
-`git archive` 树构建，不依赖当前工作树的产品文件；本次证据提交只新增证据与测试。
+漂移或缺失都会在构建前失败，不会覆盖现有 PNG 与报告。当前工作树的产品文件与
+After 一致，本次证据提交只新增证据与测试。
 
 | 阶段 | 产品提交 | 简短 | 产品树 digest | 文件数 | `snake.css` sha256 | `snake-view.ts` sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before | `3ff4bec16af328a32052906438fff843bbec6fc6` | `3ff4bec1` | `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f` | 161 | `f014fd9dab7051d16c61a20b49eb51d4a38f8d10c3aa14d7092f4297bc28cb83` | `658938fa0023c068d70a17260ed95f7baa420fc12507fa9e3cdfbe15bf901676` |
-| After | `685d87ea1671b406b6b69afb3e72dd64cfd366b7` | `685d87ea` | `f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e` | 161 | `631123bc19648f2d747bfa412d5b8d728c1758132989f7909e0313717cd0b4da` | `45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554` |
+| After | `685d87ea1671b406b6b69afb3e72dd64cfd366b7`（产品 head `efcb38ec4e56e1254e8b36a9017d9f30799812ce`，同一产品树） | `685d87ea` / `efcb38ec` | `f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e` | 161 | `631123bc19648f2d747bfa412d5b8d728c1758132989f7909e0313717cd0b4da` | `45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554` |
 
 ## 采集环境与同一场景
 
 - **采集环境**：固定 Playwright 容器
   `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   （`linux/amd64`）内真实 Chromium headless `156.0.8078.80`；`source=container`、
-  `target=desktop`、`engine=chromium`、DPR 1、深色主题（`theme=dark`）、
+  `target=desktop`、`engine=chromium`、DPR 1、`theme=dark`（深色主题）、
   `reducedMotion: reduce`、`zh-CN`、UTC；视口截图（`fullPage: false`）。
 - **同一场景**：两阶段都打开 `#/games/snake?debug=1&food=0,0`，等待真实
   `ready` 状态后按 `Space` 开局，再按 `ArrowUp` 让贪食蛇撞上顶墙，进入同一
@@ -74,7 +78,7 @@
 - **320×640**：Before 已被旧 `max-width: 560px` 规则命中为固定层，After 保持固定层；
   两张 PNG 尺寸、字节数与 sha256 完全一致，是不变对照。
 - **1440×1000**：旧宽/高组合断点同样不命中；Before 为舞台内绝对层（卡片未裁切），
-  但 After `685d87ea` 的无条件固定层把它也改为覆盖全视口的固定层。因此它作为
+  但 After `685d87ea`（产品 head `efcb38ec`）的无条件固定层把它也改为覆盖全视口的固定层。因此它作为
   宽屏补充对照保留，Before/After 画面不同，不是字节不变对照。
 
 ## 遮罩几何与滚动可达性断言
@@ -154,6 +158,6 @@ npm run screenshots:container -- evidence/plan-1480/capture.mjs
   尺寸 / 字节数 / sha256 与报告、README 一致；校验报告契约（固定环境、场景、
   验收视口清单、Before/After 断言、遮罩几何与滚动可达性）；校验 5 个验收视口的
   Before/After 均存在且不同、320×640 为字节一致的不变对照；校验 README 的相对链接
-  与基线 / After commit 标注；校验采集脚本的 `--print-capture-targets` 声明与
-  固定树 / 真实构建守卫。
+  与基线 / After 产品提交 `efcb38ec` / squash 合并 `685d87ea` 标注；校验报告
+  `afterProductCommit`、`provenance.after.productTreeMatchesMerge` 与固定树 / 真实构建守卫。
 - 守卫不启动浏览器或容器、不构建、不写仓库文件。

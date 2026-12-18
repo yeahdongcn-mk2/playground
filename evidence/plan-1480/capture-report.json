@@ -1,13 +1,15 @@
 {
   "script": "evidence/plan-1480/capture.mjs",
   "issue": "yeahdongcn-mk2/playground#1480",
-  "subtask": "t0",
-  "title": "Snake terminal settlement overlay Before/After visual evidence for #1452 / #1469",
+  "subtask": "t1",
+  "title": "Snake terminal settlement overlay Before/After visual evidence for #1480 (#1452 baseline -> #1469)",
   "captureCommand": "npm run screenshots:container -- evidence/plan-1480/capture.mjs",
   "baselineCommit": "3ff4bec16af328a32052906438fff843bbec6fc6",
   "baselineShort": "3ff4bec1",
   "afterCommit": "685d87ea1671b406b6b69afb3e72dd64cfd366b7",
   "afterShort": "685d87ea",
+  "afterProductCommit": "efcb38ec4e56e1254e8b36a9017d9f30799812ce",
+  "afterProductShort": "efcb38ec",
   "provenance": {
     "before": {
       "commit": "3ff4bec16af328a32052906438fff843bbec6fc6",
@@ -25,7 +27,12 @@
       "productTreeSha256": "f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e",
       "fileCount": 161,
       "snakeCssSha256": "631123bc19648f2d747bfa412d5b8d728c1758132989f7909e0313717cd0b4da",
-      "snakeViewSha256": "45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554"
+      "snakeViewSha256": "45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554",
+      "productCommit": "efcb38ec4e56e1254e8b36a9017d9f30799812ce",
+      "productShort": "efcb38ec",
+      "squashMergeCommit": "685d87ea1671b406b6b69afb3e72dd64cfd366b7",
+      "squashMergeShort": "685d87ea",
+      "productTreeMatchesMerge": true
     }
   },
   "environment": {

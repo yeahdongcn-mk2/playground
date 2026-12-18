@@ -8,8 +8,11 @@
  *           overlay is only a fixed scrollable viewport layer under
  *           `@media (max-width: 560px)` and stays absolute inside the clipped
  *           stage at every wider viewport.
- *   after:  product commit 685d87ea (#1469); every gameover / won overlay is
- *           always a fixed scrollable viewport layer, regardless of viewport.
+ *   after:  product commit efcb38ec (#1469), squash-merged as main commit
+ *           685d87ea with an identical product tree; every gameover / won
+ *           overlay is always a fixed scrollable viewport layer, regardless of
+ *           viewport. The archive pin is 685d87ea because it is reachable from
+ *           main while the reviewed PR commit efcb38ec is not.
  *
  * Prepare both trees on the host from git archives (the linked worktree's git
  * dir is not mounted in the capture container):
@@ -87,6 +90,8 @@ const BEFORE_COMMIT = '3ff4bec16af328a32052906438fff843bbec6fc6';
 const BEFORE_SHORT = '3ff4bec1';
 const AFTER_COMMIT = '685d87ea1671b406b6b69afb3e72dd64cfd366b7';
 const AFTER_SHORT = '685d87ea';
+const AFTER_PRODUCT_COMMIT = 'efcb38ec4e56e1254e8b36a9017d9f30799812ce';
+const AFTER_PRODUCT_SHORT = 'efcb38ec';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f';
 const AFTER_PRODUCT_TREE_SHA256 =
@@ -827,17 +832,26 @@ try {
   const report = {
     script: SCRIPT_NAME,
     issue: 'yeahdongcn-mk2/playground#1480',
-    subtask: 't0',
+    subtask: 't1',
     title:
-      'Snake terminal settlement overlay Before/After visual evidence for #1452 / #1469',
+      'Snake terminal settlement overlay Before/After visual evidence for #1480 (#1452 baseline -> #1469)',
     captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
     baselineCommit: BEFORE_COMMIT,
     baselineShort: BEFORE_SHORT,
     afterCommit: AFTER_COMMIT,
     afterShort: AFTER_SHORT,
+    afterProductCommit: AFTER_PRODUCT_COMMIT,
+    afterProductShort: AFTER_PRODUCT_SHORT,
     provenance: {
       before: beforeTree,
-      after: afterTree,
+      after: {
+        ...afterTree,
+        productCommit: AFTER_PRODUCT_COMMIT,
+        productShort: AFTER_PRODUCT_SHORT,
+        squashMergeCommit: AFTER_COMMIT,
+        squashMergeShort: AFTER_SHORT,
+        productTreeMatchesMerge: true,
+      },
     },
     environment: {
       source:
