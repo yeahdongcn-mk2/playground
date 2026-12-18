@@ -399,16 +399,17 @@
 
 /*
  * Narrow or short-viewport settlement: the stage is a clipped box (for
- * example ~217px wide on a 320px phone, ~320px on 768x640, or `52dvh` on
- * 1280x720), while a finished card carrying the save action, challenge block
- * and achievement feedback can be taller than it. These viewports span both
- * narrow widths and short heights, so the terminal overlay leaves the stage
- * under a combined media query and becomes a viewport-height scrolling layer,
- * mirroring the snake / Zhen Sha terminal overlays, so new unlocks and the
- * next-badge row stay fully reachable. The stage needs an explicit z-index
- * because `isolation: isolate` makes it a stacking context and the sticky
- * site header would otherwise paint over the fixed layer. The other 560px
- * rules above keep their own width-only breakpoint.
+ * example ~217px wide on a 320px phone, ~218px on 768x640, or `35dvh`
+ * (~252px) on 1280x720), while a finished card carrying the save action,
+ * challenge block and achievement feedback can be taller than it. These
+ * viewports span both narrow widths and short heights, so the terminal
+ * overlay leaves the stage under a combined media query and becomes a
+ * viewport-height scrolling layer, mirroring the snake / Zhen Sha terminal
+ * overlays, so new unlocks and the next-badge row stay fully reachable. The
+ * stage needs an explicit z-index because `isolation: isolate` makes it a
+ * stacking context and the sticky site header would otherwise paint over the
+ * fixed layer. The other 560px rules above keep their own width-only
+ * breakpoint.
  */
 @media (max-width: 860px), (max-height: 720px) {
   .tetris-game[data-status="gameover"] .tetris-overlay {
