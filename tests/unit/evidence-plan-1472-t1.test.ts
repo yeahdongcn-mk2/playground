@@ -25,12 +25,12 @@ const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 
 const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
 const BASELINE_SHORT = 'df15daf3';
-const AFTER_COMMIT = 'da7e7da5eef0cc6fa5861aada307f1f83da8dbf3';
-const AFTER_SHORT = 'da7e7da5';
+const AFTER_COMMIT = '955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6';
+const AFTER_SHORT = '955d01c7';
 const BEFORE_PRODUCT_TREE_SHA256 =
   'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
 const AFTER_PRODUCT_TREE_SHA256 =
-  '63e4cd7625ea052834189e7b66d1c4bca55e0f4443126aee40e467db088be883';
+  '3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411';
 
 interface AssertionRecord {
   readonly name: string;

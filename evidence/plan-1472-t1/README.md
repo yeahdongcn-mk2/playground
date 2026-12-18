@@ -3,7 +3,7 @@
 本目录是 PR #1471（2048 终局结算遮罩边缘视口修复）的 Before / After 真实浏览器视觉证据线，覆盖 1440×1000、1280×720、1024×768、861×800、768×640、667×375 与 320×640 七个视口。
 
 - **Before 基线**：`df15daf31bccac31b871c3d913b68b01f1eba09e`（`df15daf3`，PR #1471 合并前的最新 main，含 #1469）。终局遮罩只在 `(max-width: 860px), (max-height: 720px)` 提升为视口固定层；861×800、1024×768 与 1440×1000 的遮罩留在方形舞台内，结算卡（含成就反馈和挑战对比块）高于舞台时被 `overflow: hidden` 裁切，且遮罩不是滚动容器，无法滚到底部。产品树 sha256：`f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e`（161 文件）。
-- **After 产品提交**：`da7e7da5eef0cc6fa5861aada307f1f83da8dbf3`（`da7e7da5`，合并最新 main 后的 PR #1471 产品提交）。终局遮罩在任何视口都是纵向 flex 滚动容器（卡片放得下时居中、放不下时从顶部开始滚动），只有 `<=860px` 宽或 `<=720px` 高的窗口仍提升为视口固定层；861×800、1024×768 与 1440×1000 保留舞台内遮罩并允许纵向滚动，桌面侧栏与重开按钮不被覆盖。产品树 sha256：`63e4cd7625ea052834189e7b66d1c4bca55e0f4443126aee40e467db088be883`（161 文件），与当前工作树产品树一致。后续证据 / 文档 / 测试提交不改产品源码，产品树仍与 `da7e7da5` 逐字节一致。
+- **After 产品提交**：`955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（`955d01c7`，PR #1471 rebase 到最新 main 后的提交；2048 终局结算层的产品实现与 main 经 #1486 合入的修复等价并沿用 main 更严格的契约测试，本 PR 保留桌面侧栏重启 e2e 与证据线）。终局遮罩在任何视口都是纵向 flex 滚动容器（卡片放得下时居中、放不下时从顶部开始滚动），只有 `<=860px` 宽或 `<=720px` 高的窗口仍提升为视口固定层；861×800、1024×768 与 1440×1000 保留舞台内遮罩并允许纵向滚动，桌面侧栏与重开按钮不被覆盖。产品树 sha256：`3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411`（161 文件），与当前工作树产品树一致。后续证据 / 文档 / 测试提交不改产品源码，产品树仍与 `955d01c7` 逐字节一致。
 - **场景**：`#/games/2048?debug=1&seed=135&board=...&challenge=<固定好友卡>`，预置成就进度 `2048` 9 局、每日打卡 2 天；点「开始游戏」后按一次 `ArrowLeft` 合并成无路可走的终局。结算遮罩显示「新纪录！」、本局新解锁「2048·十局」「十局成就」与下一枚「贪食蛇·首局，还差 1 局」、保存战报、发起挑战、挑战对比块与重开按钮（含对比块时卡片高约 616px，高于 861×800 的 416px 舞台、1024×768 的 399px 舞台与 1440×1000 的 480px 舞台，确保覆盖「放不下时可滚动」路径）。
 - **采集环境**：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`），真实 Chromium headless，深色主题、`reducedMotion: reduce`、`zh-CN`、UTC、DPR 1；两版产品树均由 `vite build` + `scripts/generate-pwa.mjs` 真实构建并由 `vite preview` 提供，不是 mockup。
 - **复采命令**：
@@ -12,16 +12,16 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1472-t1-before .plan/plan-1472-t1-after
 git archive df15daf3 | tar -x -C .plan/plan-1472-t1-before
-git archive da7e7da5 | tar -x -C .plan/plan-1472-t1-after
+git archive 955d01c7 | tar -x -C .plan/plan-1472-t1-after
 npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \
-  --after-commit da7e7da5eef0cc6fa5861aada307f1f83da8dbf3
+  --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6
 ```
 
 脚本在写出任何 PNG / 报告前断言：Before 产品树 sha256 固定为 `f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e`，After 产品树等于工作树；每个视口都真实到达终局、成就反馈与挑战对比块可见、按钮高度 ≥44px、无横向滚动、进度写入 10 局。Before 在 861×800 / 1024×768 / 1440×1000 断言 `overflow-y: visible`、尝试滚到底后 `scrollTop` 仍为 0 且卡片底部落在舞台裁切区外；After 断言卡片顶部在 `scrollTop: 0` 可见、滚到底后卡片底部（含对比块）进入舞台 / 视口内且 `scrollTop > 0`，861×800 / 1024×768 / 1440×1000 的 `document.elementFromPoint` 在侧栏重开按钮中心命中按钮本身（未被遮罩拦截），窄 / 矮视口仍为 `position: fixed` + `z-index: 30` 舞台。逐项断言与几何数据见 [`capture-report.json`](./capture-report.json)。
 
 ## 桌面宽屏 1440×1000
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 1440×1000](./before-2048-gameover-1440x1000.png) | ![After 1440×1000](./after-2048-gameover-1440x1000.png) |
 
@@ -29,37 +29,37 @@ After 在舞台内滚动（`scrollTop` 0 → 170）；侧栏重开按钮保持�
 
 ### 1280×720
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 1280×720](./before-2048-gameover-1280x720.png) | ![After 1280×720](./after-2048-gameover-1280x720.png) |
 
 ### 1024×768
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 1024×768](./before-2048-gameover-1024x768.png) | ![After 1024×768](./after-2048-gameover-1024x768.png) |
 
 ### 861×800
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 861×800](./before-2048-gameover-861x800.png) | ![After 861×800](./after-2048-gameover-861x800.png) |
 
 ### 768×640
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 768×640](./before-2048-gameover-768x640.png) | ![After 768×640](./after-2048-gameover-768x640.png) |
 
 ### 667×375
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 667×375](./before-2048-gameover-667x375.png) | ![After 667×375](./after-2048-gameover-667x375.png) |
 
 ### 320×640
 
-| Before（`df15daf3`） | After（`da7e7da5`） |
+| Before（`df15daf3`） | After（`955d01c7`） |
 | --- | --- |
 | ![Before 320×640](./before-2048-gameover-320x640.png) | ![After 320×640](./after-2048-gameover-320x640.png) |
 
@@ -83,18 +83,18 @@ PNG 尺寸与 sha256：
 | 文件 | 阶段 | 视口 | 状态 | PNG 尺寸 | 字节数 | sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `before-2048-gameover-1440x1000.png` | before | 1440x1000 | gameover top (scrollTop 0) | 1440×1000 | 381742 | `8cd18243444c1d2c9e4433efa4dab09386614452ec13b0bdb5ac478138c420b4` |
-| `before-2048-gameover-1280x720.png` | before | 1280x720 | gameover top (scrollTop 0) | 1280×720 | 354915 | `50257731cd204f37d86721afc72e4d6e0c958c054bb5cdc0229828ade5354e80` |
+| `before-2048-gameover-1280x720.png` | before | 1280x720 | gameover top (scrollTop 0) | 1280×720 | 355066 | `9d21a06030ea8c9f86b3611e34efdca81bf86f2f0283aec7022112189d543549` |
 | `before-2048-gameover-1024x768.png` | before | 1024x768 | gameover top (scrollTop 0) | 1024×768 | 262293 | `457c2736550f034331e044cb49731420131ceefa14bee6ebf367cab870641f64` |
-| `before-2048-gameover-861x800.png` | before | 861x800 | gameover top (scrollTop 0) | 861×800 | 256311 | `695564b36f12231b0172390dde6ee9d4f912f6aae39e910df71481b3ba4acea5` |
-| `before-2048-gameover-768x640.png` | before | 768x640 | gameover top (scrollTop 0) | 768×640 | 223039 | `1eb15b97ee6266a3677b769ea9e3104d011fa49f477ce2f412945ce5481c44c3` |
+| `before-2048-gameover-861x800.png` | before | 861x800 | gameover top (scrollTop 0) | 861×800 | 256275 | `52c6669c6b6f323b86a2a628d7e4b274740cf6097687eeb7f53472ac47e229b9` |
+| `before-2048-gameover-768x640.png` | before | 768x640 | gameover top (scrollTop 0) | 768×640 | 223144 | `8e5b670457586187e348504d68bdbc97f30e241f25098dd2bc2663a9aea93b2a` |
 | `before-2048-gameover-667x375.png` | before | 667x375 | gameover top (scrollTop 0) | 667×375 | 137014 | `ee5536ecdeb952f4a33fd3348c2036caa3af66e813d9ac920efbaf0de084bf7d` |
-| `before-2048-gameover-320x640.png` | before | 320x640 | gameover top (scrollTop 0) | 320×640 | 98612 | `0d323cecbdec85707a6dac05cf091f2cf7c47d943e776ca77d643173f7cd8a72` |
-| `after-2048-gameover-1440x1000.png` | after | 1440x1000 | gameover top (scrollTop 0) | 1440×1000 | 381742 | `8cd18243444c1d2c9e4433efa4dab09386614452ec13b0bdb5ac478138c420b4` |
-| `after-2048-gameover-1280x720.png` | after | 1280x720 | gameover top (scrollTop 0) | 1280×720 | 355020 | `af192d5ae1f4e0c1f6da68240a41e11461457f98e83d3dfe2f5091ad5a5f17b8` |
-| `after-2048-gameover-1024x768.png` | after | 1024x768 | gameover top (scrollTop 0) | 1024×768 | 262289 | `51d9c943555f718c23327470c0fa3b6691b761fffc9af2d997f03edf0bbc650d` |
-| `after-2048-gameover-1024x768-scrolled-bottom.png` | after | 1024x768 | gameover scrolled to overlay bottom | 1024×768 | 227801 | `79d896c68cf5c3b48daad9646f9698d3155506396ada0aee10d3c6e6d5ba8cc3` |
-| `after-2048-gameover-861x800.png` | after | 861x800 | gameover top (scrollTop 0) | 861×800 | 256173 | `15f5d745d983e8b72d712f4226de7b80fc69bc0c0d1dd1a6f5d40cdba0023048` |
-| `after-2048-gameover-861x800-scrolled-bottom.png` | after | 861x800 | gameover scrolled to overlay bottom | 861×800 | 224060 | `3ac078042f495519dfa4f3755226484b87b71908b0d7600679af04ff88d2f5ad` |
-| `after-2048-gameover-768x640.png` | after | 768x640 | gameover top (scrollTop 0) | 768×640 | 223064 | `487b4b1ad60e6446748c8212b9aeb09a0bb4bd8b441fce55b22cc267ba02da74` |
+| `before-2048-gameover-320x640.png` | before | 320x640 | gameover top (scrollTop 0) | 320×640 | 98763 | `944859d2164573e273b846242a1d576c5a2bcfd83ee493672d9d50eda49ce38c` |
+| `after-2048-gameover-1440x1000.png` | after | 1440x1000 | gameover top (scrollTop 0) | 1440×1000 | 381744 | `89cd91ab31c990bcb5fd1528887bd885294a19c31f25dec6c3415b863fadd171` |
+| `after-2048-gameover-1280x720.png` | after | 1280x720 | gameover top (scrollTop 0) | 1280×720 | 355066 | `9d21a06030ea8c9f86b3611e34efdca81bf86f2f0283aec7022112189d543549` |
+| `after-2048-gameover-1024x768.png` | after | 1024x768 | gameover top (scrollTop 0) | 1024×768 | 262293 | `457c2736550f034331e044cb49731420131ceefa14bee6ebf367cab870641f64` |
+| `after-2048-gameover-1024x768-scrolled-bottom.png` | after | 1024x768 | gameover scrolled to overlay bottom | 1024×768 | 227880 | `015214b8d0aed13777b866f01d90fab04ff767812de7a2ab81945d5ffdc8cd5c` |
+| `after-2048-gameover-861x800.png` | after | 861x800 | gameover top (scrollTop 0) | 861×800 | 256137 | `ecf444907c650846d256d27f9bbd0ca22201dd2495c45f6cc0380e3b3f6042b2` |
+| `after-2048-gameover-861x800-scrolled-bottom.png` | after | 861x800 | gameover scrolled to overlay bottom | 861×800 | 224177 | `262f6e9b73d9eb01396fac612f7e1201aaf27b10021de3dd84829e8d3dcd4d18` |
+| `after-2048-gameover-768x640.png` | after | 768x640 | gameover top (scrollTop 0) | 768×640 | 223144 | `8e5b670457586187e348504d68bdbc97f30e241f25098dd2bc2663a9aea93b2a` |
 | `after-2048-gameover-667x375.png` | after | 667x375 | gameover top (scrollTop 0) | 667×375 | 137014 | `ee5536ecdeb952f4a33fd3348c2036caa3af66e813d9ac920efbaf0de084bf7d` |
-| `after-2048-gameover-320x640.png` | after | 320x640 | gameover top (scrollTop 0) | 320×640 | 98641 | `e04ad0d81fa4b5b3024798de54ac1c89b68b193ee2c5824b2a5861a3aca4bf97` |
+| `after-2048-gameover-320x640.png` | after | 320x640 | gameover top (scrollTop 0) | 320×640 | 98763 | `944859d2164573e273b846242a1d576c5a2bcfd83ee493672d9d50eda49ce38c` |

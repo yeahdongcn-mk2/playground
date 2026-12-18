@@ -7,10 +7,11 @@
  *           viewport-fixed scroller at <=860px wide or <=720px tall; at
  *           1024x768 and 861x800 the finished card overflows the clipped square
  *           stage with no way to scroll to the bottom actions.
- *   after:  PR product commit — the gameover overlay is always a vertical flex
- *           scroller (centred when it fits, top-aligned and scrollable when it
- *           does not), while the viewport-fixed promotion stays behind the
- *           narrow/short breakpoint so the desktop side panel stays uncovered.
+ *   after:  rebased PR product tree (955d01c7, same #1486 contract as main) —
+ *           the gameover overlay is always a vertical flex scroller (centred
+ *           when it fits, top-aligned and scrollable when it does not), while
+ *           the viewport-fixed promotion stays behind the narrow/short
+ *           breakpoint so the desktop side panel stays uncovered.
  *
  * Prepare both fixed trees from git archives on the host, then run through the
  * container entry:
