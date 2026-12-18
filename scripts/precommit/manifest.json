@@ -1,0 +1,61 @@
+{
+  "preCommitVersion": "4.7.0",
+  "files": [
+    {
+      "path": "get-pip.py",
+      "sha256": "1d5b08d7a01a909dffaa5c3e4e718f7df60e06ab8aa0400076722d7c88b247a1"
+    },
+    {
+      "path": "wheelhouse/cfgv-3.5.0-py2.py3-none-any.whl",
+      "sha256": "a8dc6b26ad22ff227d2634a65cb388215ce6cc96bbcc5cfde7641ae87e8dacc0"
+    },
+    {
+      "path": "wheelhouse/distlib-0.4.5-py2.py3-none-any.whl",
+      "sha256": "5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61"
+    },
+    {
+      "path": "wheelhouse/filelock-4.6.2-py3-none-any.whl",
+      "sha256": "115d34506566898db8d5ff1e2a09a7a5714442ba3e85c9865bd8fa77d7ce3a05"
+    },
+    {
+      "path": "wheelhouse/identify-2.6.20-py2.py3-none-any.whl",
+      "sha256": "6a16b69b93187244e0548cbfd25b3e4a6f9a7a2ad784625c3bec2b8d27b81aaa"
+    },
+    {
+      "path": "wheelhouse/nodeenv-1.12.0-py3-none-any.whl",
+      "sha256": "80644d65c10cc2be12e3e4b54b3367ff288c7ad24ae75c2dcc65454fc7449d4d"
+    },
+    {
+      "path": "wheelhouse/packaging-26.4-py3-none-any.whl",
+      "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+    },
+    {
+      "path": "wheelhouse/pip-26.3.1-py3-none-any.whl",
+      "sha256": "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb"
+    },
+    {
+      "path": "wheelhouse/platformdirs-4.16.0-py3-none-any.whl",
+      "sha256": "b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18"
+    },
+    {
+      "path": "wheelhouse/pre_commit-4.7.0-py2.py3-none-any.whl",
+      "sha256": "2e229038ad3656081b70c27913157e4b636ef306f643f024a8a8e3f0f7b2f877"
+    },
+    {
+      "path": "wheelhouse/python_discovery-1.9.14-py3-none-any.whl",
+      "sha256": "371c2c51ee56565568e6fbd4e969284bac43229faedf22a1dfe307aa6cf2e52e"
+    },
+    {
+      "path": "wheelhouse/pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426"
+    },
+    {
+      "path": "wheelhouse/typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+    },
+    {
+      "path": "wheelhouse/virtualenv-21.19.0-py3-none-any.whl",
+      "sha256": "184ab6a8b4653ad148ab9bedab2c8b5c79c83736b3a7ece1d5c629780cccbb5b"
+    }
+  ]
+}
