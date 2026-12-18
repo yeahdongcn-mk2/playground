@@ -1125,7 +1125,7 @@ describe('breakout settlement achievement feedback', () => {
     expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
   });
 
-  it('lays the feedback out in-flow and gives settlement overlays a narrow-screen scroll layer', () => {
+  it('lays the feedback out in-flow and promotes settlement overlays to the viewport layer', () => {
     expect(BREAKOUT_CSS).toMatch(
       /\.breakout-overlay-actions \.achievement-settlement[^{]*\{[^}]*grid-column:\s*1 \/ -1/,
     );
@@ -3244,5 +3244,260 @@ describe('breakout difficulty selector CSS contract', () => {
     expect(BREAKOUT_CSS).toMatch(
       /\.breakout-difficulty__button\s*\{[^}]*min-width:\s*0[^}]*min-height:\s*44px/,
     );
+  });
+});
+
+interface CssViewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+interface ParsedCssRule {
+  readonly media: string | null;
+  readonly selectors: string[];
+  readonly body: string;
+}
+
+/** Collapse formatting whitespace so a wrapped selector still compares. */
+function normalizeCssSelector(selector: string): string {
+  return selector.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Flatten top-level rules and @media blocks from the comment-stripped breakout
+ * stylesheet. Each rule keeps its media query so the contract below evaluates
+ * the real media conditions against viewport sizes instead of only matching
+ * source text.
+ */
+function parseCssRules(css: string, media: string | null = null): ParsedCssRule[] {
+  const rules: ParsedCssRule[] = [];
+  let cursor = 0;
+  while (cursor < css.length) {
+    const open = css.indexOf('{', cursor);
+    if (open < 0) {
+      break;
+    }
+    const prelude = css.slice(cursor, open).trim();
+    let depth = 1;
+    let index = open + 1;
+    while (index < css.length && depth > 0) {
+      if (css[index] === '{') {
+        depth += 1;
+      } else if (css[index] === '}') {
+        depth -= 1;
+      }
+      index += 1;
+    }
+    const body = css.slice(open + 1, index - 1);
+    if (prelude.startsWith('@media')) {
+      rules.push(...parseCssRules(body, prelude.slice('@media'.length).trim()));
+    } else if (!prelude.startsWith('@')) {
+      rules.push({
+        media,
+        selectors: prelude.split(',').map(normalizeCssSelector),
+        body,
+      });
+    }
+    cursor = index;
+  }
+  return rules;
+}
+
+/** Evaluate the width/height media features used by the breakout stylesheet. */
+function cssMediaMatches(query: string, viewport: CssViewport): boolean {
+  return query.split(',').some((clause) =>
+    clause
+      .trim()
+      .split(/\s+and\s+/i)
+      .every((condition) => {
+        const trimmed = condition.trim();
+        if (trimmed === '' || trimmed === 'all' || trimmed === 'screen') {
+          return true;
+        }
+        if (trimmed === 'print') {
+          return false;
+        }
+        const match = /^\(\s*(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px\s*\)$/i.exec(
+          trimmed,
+        );
+        if (match === null) {
+          // Unknown features (for example pointer/hover) are not part of this
+          // viewport contract; only the width/height rules are asserted.
+          return false;
+        }
+        const bound = match[1]?.toLowerCase();
+        const axis = match[2]?.toLowerCase();
+        const limit = Number(match[3]);
+        if (
+          (bound !== 'min' && bound !== 'max') ||
+          (axis !== 'width' && axis !== 'height') ||
+          !Number.isFinite(limit)
+        ) {
+          return false;
+        }
+        const size = axis === 'width' ? viewport.width : viewport.height;
+        return bound === 'max' ? size <= limit : size >= limit;
+      }),
+  );
+}
+
+/** Declarations for one exact selector after matching media queries. */
+function declarationsAt(
+  css: string,
+  selector: string,
+  viewport: CssViewport,
+): Map<string, string> {
+  const declarations = new Map<string, string>();
+  const wanted = normalizeCssSelector(selector);
+  for (const rule of parseCssRules(css)) {
+    if (rule.media !== null && !cssMediaMatches(rule.media, viewport)) {
+      continue;
+    }
+    if (!rule.selectors.includes(wanted)) {
+      continue;
+    }
+    for (const part of rule.body.split(';')) {
+      const trimmed = part.trim();
+      if (trimmed === '') {
+        continue;
+      }
+      const colon = trimmed.indexOf(':');
+      if (colon <= 0) {
+        continue;
+      }
+      declarations.set(
+        trimmed.slice(0, colon).trim(),
+        trimmed.slice(colon + 1).trim(),
+      );
+    }
+  }
+  return declarations;
+}
+
+describe('breakout terminal overlay CSS contract', () => {
+  const GAMEOVER_OVERLAY =
+    '.breakout-game[data-status="gameover"] .breakout-overlay:not([hidden])';
+  const LEVELCLEAR_OVERLAY =
+    '.breakout-game[data-status="levelclear"] .breakout-overlay:not([hidden])';
+  const GAMEOVER_CARD =
+    '.breakout-game[data-status="gameover"] .breakout-overlay-card';
+  const LEVELCLEAR_CARD =
+    '.breakout-game[data-status="levelclear"] .breakout-overlay-card';
+  const GAMEOVER_STAGE =
+    '.breakout-game[data-status="gameover"] .breakout-stage';
+  const LEVELCLEAR_STAGE =
+    '.breakout-game[data-status="levelclear"] .breakout-stage';
+  const LIVE_OVERLAY = '.breakout-overlay';
+
+  const VIEWPORTS = [
+    { label: '768x640', width: 768, height: 640 },
+    { label: '667x375', width: 667, height: 375 },
+    { label: '1280x720', width: 1280, height: 720 },
+    { label: '1024x768', width: 1024, height: 768 },
+    { label: '861x800', width: 861, height: 800 },
+    // Width-only at the old 860px width threshold with a tall viewport.
+    { label: 'width-only boundary 861x900', width: 861, height: 900 },
+    // Height-only at the old 720px height threshold with a wide viewport.
+    { label: 'height-only boundary 1440x720', width: 1440, height: 720 },
+    // The terminal layer is not limited to a breakpoint; roomy screens that
+    // need more height than the stage still scroll instead of clipping.
+    { label: 'roomy 1440x1000', width: 1440, height: 1000 },
+  ] as const;
+
+  it.each(VIEWPORTS)(
+    'keeps settlement overlays off the clipped stage at $label',
+    ({ width, height }) => {
+      const viewport = { width, height };
+      for (const overlaySelector of [GAMEOVER_OVERLAY, LEVELCLEAR_OVERLAY]) {
+        const overlay = declarationsAt(BREAKOUT_CSS, overlaySelector, viewport);
+        expect(overlay.get('position')).toBe('fixed');
+        expect(overlay.get('inset')).toBe('0');
+        expect(overlay.get('z-index')).toBe('40');
+        expect(overlay.get('display')).toBe('flex');
+        expect(overlay.get('flex-direction')).toBe('column');
+        expect(overlay.get('justify-content')).toBe('flex-start');
+        expect(overlay.get('overflow-x')).toBe('hidden');
+        expect(overlay.get('overflow-y')).toBe('auto');
+        expect(overlay.get('overscroll-behavior')).toBe('contain');
+      }
+
+      // Short cards centre; a taller card starts at the top and scrolls.
+      for (const cardSelector of [GAMEOVER_CARD, LEVELCLEAR_CARD]) {
+        expect(
+          declarationsAt(BREAKOUT_CSS, cardSelector, viewport).get('margin-block'),
+        ).toBe('auto');
+      }
+      // The stage stays a stacking context; it must outrank the sticky header.
+      for (const stageSelector of [GAMEOVER_STAGE, LEVELCLEAR_STAGE]) {
+        expect(
+          declarationsAt(BREAKOUT_CSS, stageSelector, viewport).get('z-index'),
+        ).toBe('30');
+      }
+
+      // Ready / running keep the in-stage overlay and base hidden contract.
+      const live = declarationsAt(BREAKOUT_CSS, LIVE_OVERLAY, viewport);
+      expect(live.get('position')).toBe('absolute');
+      expect(live.get('inset')).toBe('0');
+      expect(live.get('z-index')).toBe('3');
+      expect(
+        declarationsAt(BREAKOUT_CSS, '.breakout-overlay[hidden]', viewport).get(
+          'display',
+        ),
+      ).toBe('none');
+    },
+  );
+
+  it('falsifies restoring the single 560px breakpoint rule', () => {
+    // With the old rule the promotion only applies at <=560px, so 768x640
+    // (and every wider listed viewport) keeps the stage-clipped absolute
+    // overlay. The viewport assertions above would all fail for those sizes.
+    const belowOldBreakpoint = declarationsAt(BREAKOUT_CSS, GAMEOVER_OVERLAY, {
+      width: 320,
+      height: 640,
+    });
+    expect(belowOldBreakpoint.get('position')).toBe('fixed');
+    const aboveOldBreakpoint = declarationsAt(BREAKOUT_CSS, GAMEOVER_OVERLAY, {
+      width: 768,
+      height: 640,
+    });
+    expect(aboveOldBreakpoint.get('position')).toBe('fixed');
+  });
+
+  it('keeps the other 560px narrow-screen rules unchanged and width-only', () => {
+    for (const viewport of [
+      { width: 768, height: 640 },
+      { width: 1024, height: 768 },
+    ]) {
+      const label = `${viewport.width}x${viewport.height}`;
+      const hud = declarationsAt(BREAKOUT_CSS, '.breakout-hud', viewport);
+      expect(hud.get('gap'), label).toBe('8px');
+      const stat = declarationsAt(BREAKOUT_CSS, '.breakout-stat', viewport);
+      expect(stat.get('min-width'), label).toBe('78px');
+      expect(stat.get('padding'), label).toBe('8px 13px');
+      expect(
+        declarationsAt(BREAKOUT_CSS, '.breakout-overlay-card', viewport).get(
+          'padding',
+        ),
+        label,
+      ).toBe('26px 22px');
+    }
+
+    const narrow = { width: 560, height: 800 };
+    expect(
+      declarationsAt(BREAKOUT_CSS, '.breakout-hud', narrow).get('gap'),
+    ).toBe('6px');
+    const narrowStat = declarationsAt(BREAKOUT_CSS, '.breakout-stat', narrow);
+    expect(narrowStat.get('min-width')).toBe('0');
+    expect(narrowStat.get('padding')).toBe('7px 10px');
+    expect(
+      declarationsAt(BREAKOUT_CSS, '.breakout-overlay-card', narrow).get(
+        'padding',
+      ),
+    ).toBe('20px 16px');
+    expect(
+      declarationsAt(BREAKOUT_CSS, '.breakout-panel', narrow).get(
+        'grid-template-columns',
+      ),
+    ).toBe('1fr');
   });
 });
