@@ -1,0 +1,5654 @@
+{
+  "script": "evidence/plan-1446-t2/capture.mjs",
+  "issue": 1446,
+  "subtask": "t2",
+  "title": "2048 terminal settlement overlay Before / After evidence (Issue #1446 t2)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1446-t2/capture.mjs --after-commit ef01db10c42287115844dfe3753440baaac58c34",
+  "baselineCommit": "c4b081cd85b10b1905ab2ecf950f925f6f528328",
+  "baselineShort": "c4b081cd",
+  "afterCommit": "ef01db10c42287115844dfe3753440baaac58c34",
+  "afterShort": "ef01db10",
+  "provenance": {
+    "before": {
+      "commit": "c4b081cd85b10b1905ab2ecf950f925f6f528328",
+      "root": ".plan/plan-1446-t2-before",
+      "productTreeSha256": "3e3397c521221c969f2cbc05cdb806c2260b7d9ae730b97d9492f0794d274455",
+      "fileCount": 161
+    },
+    "after": {
+      "commit": "ef01db10c42287115844dfe3753440baaac58c34",
+      "root": ".plan/plan-1446-t2-after",
+      "productTreeSha256": "04f1fbabb20dd0039661ad95fb3555a371463624ac29f218ad0e35598acdb0f2",
+      "fileCount": 161
+    },
+    "workingTree": {
+      "productTreeSha256": "04f1fbabb20dd0039661ad95fb3555a371463624ac29f218ad0e35598acdb0f2",
+      "fileCount": 161
+    }
+  },
+  "scenario": {
+    "route": "#/games/2048",
+    "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+    "state": "gameover settlement with achievement feedback, save, challenge and restart actions",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "engine": "chromium",
+    "screenshot": "viewport screenshot at every viewport",
+    "viewports": [
+      "1440x1000",
+      "1280x720",
+      "1024x768",
+      "861x800",
+      "844x390",
+      "768x640",
+      "667x375",
+      "320x640"
+    ],
+    "seededProgress": {
+      "version": 1,
+      "plays": {
+        "2048": 9,
+        "snake": 0,
+        "tetris": 0,
+        "breakout": 0,
+        "minesweeper": 0,
+        "zhen-sha": 0
+      },
+      "dailyDays": 2
+    },
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "expectedUnlocks": [
+      "2048.ten",
+      "plays-10"
+    ],
+    "expectedUnlockTexts": [
+      "新解锁：2048·十局",
+      "新解锁：十局成就"
+    ],
+    "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+    "scrolledEvidenceViewports": [
+      "1024x768",
+      "861x800"
+    ]
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "viewports": [
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "fixedExpected": false,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "in-stage-at-wide-tall",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"zIndex\":\"auto\",\"overflowY\":\"visible\",\"expectedOverflowY\":\"visible\"}"
+        },
+        {
+          "name": "sidebar-restart-not-covered",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":880,\"y\":617.08,\"width\":258,\"height\":45.55,\"top\":617.08,\"right\":1138,\"bottom\":662.63,\"left\":880},\"disabled\":false,\"ariaLabel\":\"\",\"hitAtCenter\":{\"testid\":\"restart-button\",\"tag\":\"BUTTON\",\"insideRestart\":true}}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "baseline-clips-without-scroll",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"overflowY\":\"visible\",\"scrollTop\":0,\"cardNeedsScroll\":true,\"cardBox\":{\"x\":401,\"y\":209.14,\"width\":320,\"height\":616.17,\"top\":209.14,\"right\":721,\"bottom\":825.31,\"left\":401},\"stageBox\":{\"x\":321,\"y\":192.14,\"width\":480,\"height\":480,\"top\":192.14,\"right\":801,\"bottom\":672.14,\"left\":321},\"overlayBox\":{\"x\":322,\"y\":193.14,\"width\":478,\"height\":478,\"top\":193.14,\"right\":800,\"bottom\":671.14,\"left\":322},\"compareBox\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424}}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "visible",
+          "display": "grid",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 478,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 401,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 721,
+          "bottom": 825.31,
+          "left": 401
+        },
+        "stageBox": {
+          "x": 321,
+          "y": 192.14,
+          "width": 480,
+          "height": 480,
+          "top": 192.14,
+          "right": 801,
+          "bottom": 672.14,
+          "left": 321
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "restart-button",
+          "tag": "BUTTON",
+          "insideRestart": true
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 478,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 401,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 721,
+          "bottom": 825.31,
+          "left": 401
+        },
+        "compareBox": {
+          "x": 424,
+          "y": 563.5,
+          "width": 274,
+          "height": 234.81,
+          "top": 563.5,
+          "right": 698,
+          "bottom": 798.31,
+          "left": 424
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "1280x720",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":503,\"y\":406.28,\"width\":274,\"height\":234.81,\"top\":406.28,\"right\":777,\"bottom\":641.09,\"left\":503},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 480,
+          "y": 51.92,
+          "width": 320,
+          "height": 616.17,
+          "top": 51.92,
+          "right": 800,
+          "bottom": 668.09,
+          "left": 480
+        },
+        "stageBox": {
+          "x": 293.8,
+          "y": 192.14,
+          "width": 374.39,
+          "height": 374.39,
+          "top": 192.14,
+          "right": 668.19,
+          "bottom": 566.53,
+          "left": 293.8
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "overlay",
+          "tag": "DIV",
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 480,
+          "y": 51.92,
+          "width": 320,
+          "height": 616.17,
+          "top": 51.92,
+          "right": 800,
+          "bottom": 668.09,
+          "left": 480
+        },
+        "compareBox": {
+          "x": 503,
+          "y": 406.28,
+          "width": 274,
+          "height": 234.81,
+          "top": 406.28,
+          "right": 777,
+          "bottom": 641.09,
+          "left": 503
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "1024x768",
+      "fixedExpected": false,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "in-stage-at-wide-tall",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"zIndex\":\"auto\",\"overflowY\":\"visible\",\"expectedOverflowY\":\"visible\"}"
+        },
+        {
+          "name": "sidebar-restart-not-covered",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":733,\"y\":617.08,\"width\":246,\"height\":45.55,\"top\":617.08,\"right\":979,\"bottom\":662.63,\"left\":733},\"disabled\":false,\"ariaLabel\":\"\",\"hitAtCenter\":{\"testid\":\"restart-button\",\"tag\":\"BUTTON\",\"insideRestart\":true}}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "baseline-clips-without-scroll",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"overflowY\":\"visible\",\"scrollTop\":0,\"cardNeedsScroll\":true,\"cardBox\":{\"x\":198.98,\"y\":209.14,\"width\":320,\"height\":616.17,\"top\":209.14,\"right\":518.98,\"bottom\":825.31,\"left\":198.98},\"stageBox\":{\"x\":159.31,\"y\":192.14,\"width\":399.36,\"height\":399.36,\"top\":192.14,\"right\":558.67,\"bottom\":591.5,\"left\":159.31},\"overlayBox\":{\"x\":160.31,\"y\":193.14,\"width\":397.36,\"height\":397.36,\"top\":193.14,\"right\":557.67,\"bottom\":590.5,\"left\":160.31},\"compareBox\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98}}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "visible",
+          "display": "grid",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 518.98,
+          "bottom": 825.31,
+          "left": 198.98
+        },
+        "stageBox": {
+          "x": 159.31,
+          "y": 192.14,
+          "width": 399.36,
+          "height": 399.36,
+          "top": 192.14,
+          "right": 558.67,
+          "bottom": 591.5,
+          "left": 159.31
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "restart-button",
+          "tag": "BUTTON",
+          "insideRestart": true
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 518.98,
+          "bottom": 825.31,
+          "left": 198.98
+        },
+        "compareBox": {
+          "x": 221.98,
+          "y": 563.5,
+          "width": 274,
+          "height": 234.81,
+          "top": 563.5,
+          "right": 495.98,
+          "bottom": 798.31,
+          "left": 221.98
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "861x800",
+      "fixedExpected": false,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "in-stage-at-wide-tall",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"zIndex\":\"auto\",\"overflowY\":\"visible\",\"expectedOverflowY\":\"visible\"}"
+        },
+        {
+          "name": "sidebar-restart-not-covered",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":570,\"y\":617.08,\"width\":246,\"height\":45.55,\"top\":617.08,\"right\":816,\"bottom\":662.63,\"left\":570},\"disabled\":false,\"ariaLabel\":\"\",\"hitAtCenter\":{\"testid\":\"restart-button\",\"tag\":\"BUTTON\",\"insideRestart\":true}}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "baseline-clips-without-scroll",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"overflowY\":\"visible\",\"scrollTop\":0,\"cardNeedsScroll\":true,\"cardBox\":{\"x\":117.5,\"y\":209.14,\"width\":320,\"height\":616.17,\"top\":209.14,\"right\":437.5,\"bottom\":825.31,\"left\":117.5},\"stageBox\":{\"x\":69.5,\"y\":192.14,\"width\":416,\"height\":416,\"top\":192.14,\"right\":485.5,\"bottom\":608.14,\"left\":69.5},\"overlayBox\":{\"x\":70.5,\"y\":193.14,\"width\":414,\"height\":414,\"top\":193.14,\"right\":484.5,\"bottom\":607.14,\"left\":70.5},\"compareBox\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5}}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "visible",
+          "display": "grid",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 437.5,
+          "bottom": 825.31,
+          "left": 117.5
+        },
+        "stageBox": {
+          "x": 69.5,
+          "y": 192.14,
+          "width": 416,
+          "height": 416,
+          "top": 192.14,
+          "right": 485.5,
+          "bottom": 608.14,
+          "left": 69.5
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "restart-button",
+          "tag": "BUTTON",
+          "insideRestart": true
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 437.5,
+          "bottom": 825.31,
+          "left": 117.5
+        },
+        "compareBox": {
+          "x": 140.5,
+          "y": 563.5,
+          "width": 274,
+          "height": 234.81,
+          "top": 563.5,
+          "right": 414.5,
+          "bottom": 798.31,
+          "left": 140.5
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "844x390",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":285,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":559,\"bottom\":601.17,\"left\":285},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 390,
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 262,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 582,
+          "bottom": 628.17,
+          "left": 262
+        },
+        "stageBox": {
+          "x": 292,
+          "y": -32.41,
+          "width": 260,
+          "height": 260,
+          "top": -32.41,
+          "right": 552,
+          "bottom": 227.59,
+          "left": 292
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 250,
+          "scrollHeight": 640,
+          "clientHeight": 390,
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 262,
+          "y": -238,
+          "width": 320,
+          "height": 616.17,
+          "top": -238,
+          "right": 582,
+          "bottom": 378.17,
+          "left": 262
+        },
+        "compareBox": {
+          "x": 285,
+          "y": 116.36,
+          "width": 274,
+          "height": 234.81,
+          "top": 116.36,
+          "right": 559,
+          "bottom": 351.17,
+          "left": 285
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "768x640",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":247,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":521,\"bottom\":601.17,\"left\":247},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 224,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 544,
+          "bottom": 628.17,
+          "left": 224
+        },
+        "stageBox": {
+          "x": 224,
+          "y": 255.59,
+          "width": 320,
+          "height": 320,
+          "top": 255.59,
+          "right": 544,
+          "bottom": 575.59,
+          "left": 224
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 224,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 544,
+          "bottom": 628.17,
+          "left": 224
+        },
+        "compareBox": {
+          "x": 247,
+          "y": 366.36,
+          "width": 274,
+          "height": 234.81,
+          "top": 366.36,
+          "right": 521,
+          "bottom": 601.17,
+          "left": 247
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "667x375",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":196.5,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":470.5,\"bottom\":601.17,\"left\":196.5},\"text\":\"负你204842026-12-18 07:12朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 375,
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 173.5,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 493.5,
+          "bottom": 628.17,
+          "left": 173.5
+        },
+        "stageBox": {
+          "x": 203.5,
+          "y": -40.41,
+          "width": 260,
+          "height": 260,
+          "top": -40.41,
+          "right": 463.5,
+          "bottom": 219.59,
+          "left": 203.5
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 265,
+          "scrollHeight": 640,
+          "clientHeight": 375,
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 173.5,
+          "y": -253,
+          "width": 320,
+          "height": 616.17,
+          "top": -253,
+          "right": 493.5,
+          "bottom": 363.17,
+          "left": 173.5
+        },
+        "compareBox": {
+          "x": 196.5,
+          "y": 101.36,
+          "width": 274,
+          "height": 234.81,
+          "top": 101.36,
+          "right": 470.5,
+          "bottom": 336.17,
+          "left": 196.5
+        }
+      }
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":29,\"y\":355.23,\"width\":262,\"height\":310.08,\"top\":355.23,\"right\":291,\"bottom\":665.31,\"left\":29},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 698,
+          "clientHeight": 640,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 12,
+          "y": 12,
+          "width": 296,
+          "height": 674.31,
+          "top": 12,
+          "right": 308,
+          "bottom": 686.31,
+          "left": 12
+        },
+        "stageBox": {
+          "x": 12,
+          "y": 253.83,
+          "width": 296,
+          "height": 296,
+          "top": 253.83,
+          "right": 308,
+          "bottom": 549.83,
+          "left": 12
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 58,
+          "scrollHeight": 698,
+          "clientHeight": 640,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 12,
+          "y": -46,
+          "width": 296,
+          "height": 674.31,
+          "top": -46,
+          "right": 308,
+          "bottom": 628.31,
+          "left": 12
+        },
+        "compareBox": {
+          "x": 29,
+          "y": 297.23,
+          "width": 262,
+          "height": 310.08,
+          "top": 297.23,
+          "right": 291,
+          "bottom": 607.31,
+          "left": 29
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "fixedExpected": false,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":424,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":698,\"bottom\":798.31,\"left\":424},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "in-stage-at-wide-tall",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"zIndex\":\"auto\",\"overflowY\":\"auto\",\"expectedOverflowY\":\"auto\"}"
+        },
+        {
+          "name": "sidebar-restart-not-covered",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":880,\"y\":617.08,\"width\":258,\"height\":45.55,\"top\":617.08,\"right\":1138,\"bottom\":662.63,\"left\":880},\"disabled\":false,\"ariaLabel\":\"\",\"hitAtCenter\":{\"testid\":\"restart-button\",\"tag\":\"BUTTON\",\"insideRestart\":true}}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":401,\"y\":209.14,\"width\":320,\"height\":616.17,\"top\":209.14,\"right\":721,\"bottom\":825.31,\"left\":401},\"clip\":{\"x\":321,\"y\":192.14,\"width\":480,\"height\":480,\"top\":192.14,\"right\":801,\"bottom\":672.14,\"left\":321}}"
+        },
+        {
+          "name": "card-scroll-reveals-bottom",
+          "pass": true,
+          "detail": "{\"cardBottom\":655.31,\"clip\":{\"x\":321,\"y\":192.14,\"width\":480,\"height\":480,\"top\":192.14,\"right\":801,\"bottom\":672.14,\"left\":321},\"scrollTop\":170,\"scrollHeight\":648,\"clientHeight\":478}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 648,
+          "clientHeight": 478,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 401,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 721,
+          "bottom": 825.31,
+          "left": 401
+        },
+        "stageBox": {
+          "x": 321,
+          "y": 192.14,
+          "width": 480,
+          "height": 480,
+          "top": 192.14,
+          "right": 801,
+          "bottom": 672.14,
+          "left": 321
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "restart-button",
+          "tag": "BUTTON",
+          "insideRestart": true
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 170,
+          "scrollHeight": 648,
+          "clientHeight": 478,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 401,
+          "y": 39.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 39.14,
+          "right": 721,
+          "bottom": 655.31,
+          "left": 401
+        },
+        "compareBox": {
+          "x": 424,
+          "y": 393.5,
+          "width": 274,
+          "height": 234.81,
+          "top": 393.5,
+          "right": 698,
+          "bottom": 628.31,
+          "left": 424
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "1280x720",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":503,\"y\":406.28,\"width\":274,\"height\":234.81,\"top\":406.28,\"right\":777,\"bottom\":641.09,\"left\":503},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":480,\"y\":51.92,\"width\":320,\"height\":616.17,\"top\":51.92,\"right\":800,\"bottom\":668.09,\"left\":480},\"clip\":{\"top\":0,\"left\":0,\"right\":1280,\"bottom\":720}}"
+        },
+        {
+          "name": "card-fits-in-frame",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":480,\"y\":51.92,\"width\":320,\"height\":616.17,\"top\":51.92,\"right\":800,\"bottom\":668.09,\"left\":480},\"clip\":{\"top\":0,\"left\":0,\"right\":1280,\"bottom\":720}}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 480,
+          "y": 51.92,
+          "width": 320,
+          "height": 616.17,
+          "top": 51.92,
+          "right": 800,
+          "bottom": 668.09,
+          "left": 480
+        },
+        "stageBox": {
+          "x": 293.8,
+          "y": 192.14,
+          "width": 374.39,
+          "height": 374.39,
+          "top": 192.14,
+          "right": 668.19,
+          "bottom": 566.53,
+          "left": 293.8
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "overlay",
+          "tag": "DIV",
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 480,
+          "y": 51.92,
+          "width": 320,
+          "height": 616.17,
+          "top": 51.92,
+          "right": 800,
+          "bottom": 668.09,
+          "left": 480
+        },
+        "compareBox": {
+          "x": 503,
+          "y": 406.28,
+          "width": 274,
+          "height": 234.81,
+          "top": 406.28,
+          "right": 777,
+          "bottom": 641.09,
+          "left": 503
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "1024x768",
+      "fixedExpected": false,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":221.98,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":495.98,\"bottom\":798.31,\"left\":221.98},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "in-stage-at-wide-tall",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"zIndex\":\"auto\",\"overflowY\":\"auto\",\"expectedOverflowY\":\"auto\"}"
+        },
+        {
+          "name": "sidebar-restart-not-covered",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":733,\"y\":617.08,\"width\":246,\"height\":45.55,\"top\":617.08,\"right\":979,\"bottom\":662.63,\"left\":733},\"disabled\":false,\"ariaLabel\":\"\",\"hitAtCenter\":{\"testid\":\"restart-button\",\"tag\":\"BUTTON\",\"insideRestart\":true}}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":198.98,\"y\":209.14,\"width\":320,\"height\":616.17,\"top\":209.14,\"right\":518.98,\"bottom\":825.31,\"left\":198.98},\"clip\":{\"x\":159.31,\"y\":192.14,\"width\":399.36,\"height\":399.36,\"top\":192.14,\"right\":558.67,\"bottom\":591.5,\"left\":159.31}}"
+        },
+        {
+          "name": "card-scroll-reveals-bottom",
+          "pass": true,
+          "detail": "{\"cardBottom\":574.31,\"clip\":{\"x\":159.31,\"y\":192.14,\"width\":399.36,\"height\":399.36,\"top\":192.14,\"right\":558.67,\"bottom\":591.5,\"left\":159.31},\"scrollTop\":251,\"scrollHeight\":648,\"clientHeight\":397}"
+        },
+        {
+          "name": "in-stage-overlay-scrolls",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"scrollTop\":251,\"scrollHeight\":648,\"clientHeight\":397,\"cardNeedsScroll\":true}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 648,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 518.98,
+          "bottom": 825.31,
+          "left": 198.98
+        },
+        "stageBox": {
+          "x": 159.31,
+          "y": 192.14,
+          "width": 399.36,
+          "height": 399.36,
+          "top": 192.14,
+          "right": 558.67,
+          "bottom": 591.5,
+          "left": 159.31
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "restart-button",
+          "tag": "BUTTON",
+          "insideRestart": true
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 251,
+          "scrollHeight": 648,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": -41.86,
+          "width": 320,
+          "height": 616.17,
+          "top": -41.86,
+          "right": 518.98,
+          "bottom": 574.31,
+          "left": 198.98
+        },
+        "compareBox": {
+          "x": 221.98,
+          "y": 312.5,
+          "width": 274,
+          "height": 234.81,
+          "top": 312.5,
+          "right": 495.98,
+          "bottom": 547.31,
+          "left": 221.98
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "861x800",
+      "fixedExpected": false,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":140.5,\"y\":563.5,\"width\":274,\"height\":234.81,\"top\":563.5,\"right\":414.5,\"bottom\":798.31,\"left\":140.5},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "in-stage-at-wide-tall",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"zIndex\":\"auto\",\"overflowY\":\"auto\",\"expectedOverflowY\":\"auto\"}"
+        },
+        {
+          "name": "sidebar-restart-not-covered",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":570,\"y\":617.08,\"width\":246,\"height\":45.55,\"top\":617.08,\"right\":816,\"bottom\":662.63,\"left\":570},\"disabled\":false,\"ariaLabel\":\"\",\"hitAtCenter\":{\"testid\":\"restart-button\",\"tag\":\"BUTTON\",\"insideRestart\":true}}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":117.5,\"y\":209.14,\"width\":320,\"height\":616.17,\"top\":209.14,\"right\":437.5,\"bottom\":825.31,\"left\":117.5},\"clip\":{\"x\":69.5,\"y\":192.14,\"width\":416,\"height\":416,\"top\":192.14,\"right\":485.5,\"bottom\":608.14,\"left\":69.5}}"
+        },
+        {
+          "name": "card-scroll-reveals-bottom",
+          "pass": true,
+          "detail": "{\"cardBottom\":591.31,\"clip\":{\"x\":69.5,\"y\":192.14,\"width\":416,\"height\":416,\"top\":192.14,\"right\":485.5,\"bottom\":608.14,\"left\":69.5},\"scrollTop\":234,\"scrollHeight\":648,\"clientHeight\":414}"
+        },
+        {
+          "name": "in-stage-overlay-scrolls",
+          "pass": true,
+          "detail": "{\"position\":\"absolute\",\"scrollTop\":234,\"scrollHeight\":648,\"clientHeight\":414,\"cardNeedsScroll\":true}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 648,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 437.5,
+          "bottom": 825.31,
+          "left": 117.5
+        },
+        "stageBox": {
+          "x": 69.5,
+          "y": 192.14,
+          "width": 416,
+          "height": 416,
+          "top": 192.14,
+          "right": 485.5,
+          "bottom": 608.14,
+          "left": 69.5
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": "restart-button",
+          "tag": "BUTTON",
+          "insideRestart": true
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 234,
+          "scrollHeight": 648,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": -24.86,
+          "width": 320,
+          "height": 616.17,
+          "top": -24.86,
+          "right": 437.5,
+          "bottom": 591.31,
+          "left": 117.5
+        },
+        "compareBox": {
+          "x": 140.5,
+          "y": 329.5,
+          "width": 274,
+          "height": 234.81,
+          "top": 329.5,
+          "right": 414.5,
+          "bottom": 564.31,
+          "left": 140.5
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "844x390",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":285,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":559,\"bottom\":601.17,\"left\":285},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":262,\"y\":12,\"width\":320,\"height\":616.17,\"top\":12,\"right\":582,\"bottom\":628.17,\"left\":262},\"clip\":{\"top\":0,\"left\":0,\"right\":844,\"bottom\":390}}"
+        },
+        {
+          "name": "card-scroll-reveals-bottom",
+          "pass": true,
+          "detail": "{\"cardBottom\":378.17,\"clip\":{\"top\":0,\"left\":0,\"right\":844,\"bottom\":390},\"scrollTop\":250,\"scrollHeight\":640,\"clientHeight\":390}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 390,
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 262,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 582,
+          "bottom": 628.17,
+          "left": 262
+        },
+        "stageBox": {
+          "x": 292,
+          "y": -32.41,
+          "width": 260,
+          "height": 260,
+          "top": -32.41,
+          "right": 552,
+          "bottom": 227.59,
+          "left": 292
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 250,
+          "scrollHeight": 640,
+          "clientHeight": 390,
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 262,
+          "y": -238,
+          "width": 320,
+          "height": 616.17,
+          "top": -238,
+          "right": 582,
+          "bottom": 378.17,
+          "left": 262
+        },
+        "compareBox": {
+          "x": 285,
+          "y": 116.36,
+          "width": 274,
+          "height": 234.81,
+          "top": 116.36,
+          "right": 559,
+          "bottom": 351.17,
+          "left": 285
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "768x640",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":247,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":521,\"bottom\":601.17,\"left\":247},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":224,\"y\":12,\"width\":320,\"height\":616.17,\"top\":12,\"right\":544,\"bottom\":628.17,\"left\":224},\"clip\":{\"top\":0,\"left\":0,\"right\":768,\"bottom\":640}}"
+        },
+        {
+          "name": "card-fits-in-frame",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":224,\"y\":12,\"width\":320,\"height\":616.17,\"top\":12,\"right\":544,\"bottom\":628.17,\"left\":224},\"clip\":{\"top\":0,\"left\":0,\"right\":768,\"bottom\":640}}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 224,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 544,
+          "bottom": 628.17,
+          "left": 224
+        },
+        "stageBox": {
+          "x": 224,
+          "y": 255.59,
+          "width": 320,
+          "height": 320,
+          "top": 255.59,
+          "right": 544,
+          "bottom": 575.59,
+          "left": 224
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 224,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 544,
+          "bottom": 628.17,
+          "left": 224
+        },
+        "compareBox": {
+          "x": 247,
+          "y": 366.36,
+          "width": 274,
+          "height": 234.81,
+          "top": 366.36,
+          "right": 521,
+          "bottom": 601.17,
+          "left": 247
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "667x375",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":196.5,\"y\":366.36,\"width\":274,\"height\":234.81,\"top\":366.36,\"right\":470.5,\"bottom\":601.17,\"left\":196.5},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":173.5,\"y\":12,\"width\":320,\"height\":616.17,\"top\":12,\"right\":493.5,\"bottom\":628.17,\"left\":173.5},\"clip\":{\"top\":0,\"left\":0,\"right\":667,\"bottom\":375}}"
+        },
+        {
+          "name": "card-scroll-reveals-bottom",
+          "pass": true,
+          "detail": "{\"cardBottom\":363.17,\"clip\":{\"top\":0,\"left\":0,\"right\":667,\"bottom\":375},\"scrollTop\":265,\"scrollHeight\":640,\"clientHeight\":375}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 375,
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 173.5,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 493.5,
+          "bottom": 628.17,
+          "left": 173.5
+        },
+        "stageBox": {
+          "x": 203.5,
+          "y": -40.41,
+          "width": 260,
+          "height": 260,
+          "top": -40.41,
+          "right": 463.5,
+          "bottom": 219.59,
+          "left": 203.5
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 265,
+          "scrollHeight": 640,
+          "clientHeight": 375,
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 173.5,
+          "y": -253,
+          "width": 320,
+          "height": 616.17,
+          "top": -253,
+          "right": 493.5,
+          "bottom": 363.17,
+          "left": 173.5
+        },
+        "compareBox": {
+          "x": 196.5,
+          "y": 101.36,
+          "width": 274,
+          "height": 234.81,
+          "top": 101.36,
+          "right": 470.5,
+          "bottom": 336.17,
+          "left": 196.5
+        }
+      }
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "fixedExpected": true,
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "gameover",
+          "pass": true,
+          "detail": "dataset=gameover debug=gameover"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "新纪录！"
+        },
+        {
+          "name": "achievement-feedback",
+          "pass": true,
+          "detail": "{\"count\":1,\"unlockedIds\":[\"2048.ten\",\"plays-10\"],\"unlockedTexts\":[\"新解锁：2048·十局\",\"新解锁：十局成就\"],\"next\":\"下一枚：贪食蛇·首局，还差 1 局\"}"
+        },
+        {
+          "name": "challenge-compare-visible",
+          "pass": true,
+          "detail": "{\"box\":{\"x\":29,\"y\":355.23,\"width\":262,\"height\":310.08,\"top\":355.23,\"right\":291,\"bottom\":665.31,\"left\":29},\"text\":\"负你204842026-12-18 07:13朋友20481002026-12-18 10:00\"}"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "{\"page\":0,\"overlay\":0}"
+        },
+        {
+          "name": "fixed-at-narrow-short",
+          "pass": true,
+          "detail": "{\"position\":\"fixed\",\"zIndex\":\"30\",\"overflowY\":\"auto\",\"padding\":\"12px\"}"
+        },
+        {
+          "name": "action-buttons-44px",
+          "pass": true,
+          "detail": "[{\"testid\":\"primary\",\"height\":45.55},{\"testid\":\"report-save-button\",\"height\":45.55},{\"testid\":\"challenge-button\",\"height\":45.55}]"
+        },
+        {
+          "name": "card-top-visible-at-top",
+          "pass": true,
+          "detail": "{\"cardBox\":{\"x\":12,\"y\":12,\"width\":296,\"height\":674.31,\"top\":12,\"right\":308,\"bottom\":686.31,\"left\":12},\"clip\":{\"top\":0,\"left\":0,\"right\":320,\"bottom\":640}}"
+        },
+        {
+          "name": "card-scroll-reveals-bottom",
+          "pass": true,
+          "detail": "{\"cardBottom\":628.31,\"clip\":{\"top\":0,\"left\":0,\"right\":320,\"bottom\":640},\"scrollTop\":58,\"scrollHeight\":698,\"clientHeight\":640}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"2048\":10,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":0}"
+        }
+      ],
+      "top": {
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 698,
+          "clientHeight": 640,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 12,
+          "y": 12,
+          "width": 296,
+          "height": 674.31,
+          "top": 12,
+          "right": 308,
+          "bottom": 686.31,
+          "left": 12
+        },
+        "stageBox": {
+          "x": 12,
+          "y": 253.83,
+          "width": 296,
+          "height": 296,
+          "top": 253.83,
+          "right": 308,
+          "bottom": 549.83,
+          "left": 12
+        },
+        "allActionsInTopFrame": true,
+        "sidebarRestartHit": {
+          "testid": null,
+          "tag": null,
+          "insideRestart": false
+        }
+      },
+      "bottom": {
+        "overlayScroll": {
+          "scrollTop": 58,
+          "scrollHeight": 698,
+          "clientHeight": 640,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "cardBox": {
+          "x": 12,
+          "y": -46,
+          "width": 296,
+          "height": 674.31,
+          "top": -46,
+          "right": 308,
+          "bottom": 628.31,
+          "left": 12
+        },
+        "compareBox": {
+          "x": 29,
+          "y": 297.23,
+          "width": 262,
+          "height": 310.08,
+          "top": 297.23,
+          "right": 291,
+          "bottom": 607.31,
+          "left": 29
+        }
+      }
+    }
+  ],
+  "rows": [
+    {
+      "file": "before-2048-gameover-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "viewportSize": {
+        "width": 1440,
+        "height": 1000
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 381742,
+      "sha256": "8cd18243444c1d2c9e4433efa4dab09386614452ec13b0bdb5ac478138c420b4",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "1440x1000",
+        "viewportSize": {
+          "width": 1440,
+          "height": 1000
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "visible",
+          "display": "grid",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 321,
+          "y": 192.14,
+          "width": 480,
+          "height": 480,
+          "top": 192.14,
+          "right": 801,
+          "bottom": 672.14,
+          "left": 321
+        },
+        "overlayBox": {
+          "x": 322,
+          "y": 193.14,
+          "width": 478,
+          "height": 478,
+          "top": 193.14,
+          "right": 800,
+          "bottom": 671.14,
+          "left": 322
+        },
+        "cardBox": {
+          "x": 401,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 721,
+          "bottom": 825.31,
+          "left": 401
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 1440,
+          "clientWidth": 1440,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 1000
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 478,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 424,
+            "y": 563.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 563.5,
+            "right": 698,
+            "bottom": 798.31,
+            "left": 424
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 424,
+            "y": 442.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 442.8,
+            "right": 698,
+            "bottom": 497.95,
+            "left": 424
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 880,
+            "y": 617.08,
+            "width": 258,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 1138,
+            "bottom": 662.63,
+            "left": 880
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 424,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 557,
+              "bottom": 434.8,
+              "left": 424
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 565,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 698,
+              "bottom": 434.8,
+              "left": 565
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 424,
+              "y": 505.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 505.95,
+              "right": 698,
+              "bottom": 551.5,
+              "left": 424
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-1280x720.png",
+      "phase": "before",
+      "viewport": "1280x720",
+      "viewportSize": {
+        "width": 1280,
+        "height": 720
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 355051,
+      "sha256": "da8998bb761580ab7a4077e2d038d46d566552ab8ca204e251db743f2a1788a5",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "1280x720",
+        "viewportSize": {
+          "width": 1280,
+          "height": 720
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 293.8,
+          "y": 192.14,
+          "width": 374.39,
+          "height": 374.39,
+          "top": 192.14,
+          "right": 668.19,
+          "bottom": 566.53,
+          "left": 293.8
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "top": 0,
+          "right": 1280,
+          "bottom": 720,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 480,
+          "y": 51.92,
+          "width": 320,
+          "height": 616.17,
+          "top": 51.92,
+          "right": 800,
+          "bottom": 668.09,
+          "left": 480
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 720
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 503,
+            "y": 406.28,
+            "width": 274,
+            "height": 234.81,
+            "top": 406.28,
+            "right": 777,
+            "bottom": 641.09,
+            "left": 503
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 503,
+            "y": 285.58,
+            "width": 274,
+            "height": 55.16,
+            "top": 285.58,
+            "right": 777,
+            "bottom": 340.73,
+            "left": 503
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 800,
+            "y": 617.08,
+            "width": 258,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 1058,
+            "bottom": 662.63,
+            "left": 800
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "overlay",
+            "tag": "DIV",
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 503,
+              "y": 232.03,
+              "width": 133,
+              "height": 45.55,
+              "top": 232.03,
+              "right": 636,
+              "bottom": 277.58,
+              "left": 503
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 644,
+              "y": 232.03,
+              "width": 133,
+              "height": 45.55,
+              "top": 232.03,
+              "right": 777,
+              "bottom": 277.58,
+              "left": 644
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 503,
+              "y": 348.73,
+              "width": 274,
+              "height": 45.55,
+              "top": 348.73,
+              "right": 777,
+              "bottom": 394.28,
+              "left": 503
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-1024x768.png",
+      "phase": "before",
+      "viewport": "1024x768",
+      "viewportSize": {
+        "width": 1024,
+        "height": 768
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 262293,
+      "sha256": "457c2736550f034331e044cb49731420131ceefa14bee6ebf367cab870641f64",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "1024x768",
+        "viewportSize": {
+          "width": 1024,
+          "height": 768
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "visible",
+          "display": "grid",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 159.31,
+          "y": 192.14,
+          "width": 399.36,
+          "height": 399.36,
+          "top": 192.14,
+          "right": 558.67,
+          "bottom": 591.5,
+          "left": 159.31
+        },
+        "overlayBox": {
+          "x": 160.31,
+          "y": 193.14,
+          "width": 397.36,
+          "height": 397.36,
+          "top": 193.14,
+          "right": 557.67,
+          "bottom": 590.5,
+          "left": 160.31
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 518.98,
+          "bottom": 825.31,
+          "left": 198.98
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 1024,
+          "clientWidth": 1024,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 768
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 221.98,
+            "y": 563.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 563.5,
+            "right": 495.98,
+            "bottom": 798.31,
+            "left": 221.98
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 221.98,
+            "y": 442.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 442.8,
+            "right": 495.98,
+            "bottom": 497.95,
+            "left": 221.98
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 733,
+            "y": 617.08,
+            "width": 246,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 979,
+            "bottom": 662.63,
+            "left": 733
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 221.98,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 354.98,
+              "bottom": 434.8,
+              "left": 221.98
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 362.98,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 495.98,
+              "bottom": 434.8,
+              "left": 362.98
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 221.98,
+              "y": 505.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 505.95,
+              "right": 495.98,
+              "bottom": 551.5,
+              "left": 221.98
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-861x800.png",
+      "phase": "before",
+      "viewport": "861x800",
+      "viewportSize": {
+        "width": 861,
+        "height": 800
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 256281,
+      "sha256": "3108e23a6c315acb70b26ef4f825a77e112e1e3d6439de8c1bc672dcf8bb56c9",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "861x800",
+        "viewportSize": {
+          "width": 861,
+          "height": 800
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "visible",
+          "display": "grid",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 69.5,
+          "y": 192.14,
+          "width": 416,
+          "height": 416,
+          "top": 192.14,
+          "right": 485.5,
+          "bottom": 608.14,
+          "left": 69.5
+        },
+        "overlayBox": {
+          "x": 70.5,
+          "y": 193.14,
+          "width": 414,
+          "height": 414,
+          "top": 193.14,
+          "right": 484.5,
+          "bottom": 607.14,
+          "left": 70.5
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 437.5,
+          "bottom": 825.31,
+          "left": 117.5
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 861,
+          "clientWidth": 861,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 800
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 632,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 140.5,
+            "y": 563.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 563.5,
+            "right": 414.5,
+            "bottom": 798.31,
+            "left": 140.5
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 140.5,
+            "y": 442.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 442.8,
+            "right": 414.5,
+            "bottom": 497.95,
+            "left": 140.5
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 570,
+            "y": 617.08,
+            "width": 246,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 816,
+            "bottom": 662.63,
+            "left": 570
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 140.5,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 273.5,
+              "bottom": 434.8,
+              "left": 140.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 281.5,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 414.5,
+              "bottom": 434.8,
+              "left": 281.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 140.5,
+              "y": 505.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 505.95,
+              "right": 414.5,
+              "bottom": 551.5,
+              "left": 140.5
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-844x390.png",
+      "phase": "before",
+      "viewport": "844x390",
+      "viewportSize": {
+        "width": 844,
+        "height": 390
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 159637,
+      "sha256": "9bda5a0b13add1a9a29748ecdd653a7b9ac1f90d58c0a9102180176b3d2e7103",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "844x390",
+        "viewportSize": {
+          "width": 844,
+          "height": 390
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 292,
+          "y": -32.41,
+          "width": 260,
+          "height": 260,
+          "top": -32.41,
+          "right": 552,
+          "bottom": 227.59,
+          "left": 292
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390,
+          "top": 0,
+          "right": 844,
+          "bottom": 390,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 262,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 582,
+          "bottom": 628.17,
+          "left": 262
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 844,
+          "clientWidth": 844,
+          "overflowX": 0,
+          "height": 1252,
+          "clientHeight": 390
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 390,
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 285,
+            "y": 366.36,
+            "width": 274,
+            "height": 234.81,
+            "top": 366.36,
+            "right": 559,
+            "bottom": 601.17,
+            "left": 285
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 285,
+            "y": 245.66,
+            "width": 274,
+            "height": 55.16,
+            "top": 245.66,
+            "right": 559,
+            "bottom": 300.81,
+            "left": 285
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 449,
+            "y": 417.63,
+            "width": 358,
+            "height": 45.55,
+            "top": 417.63,
+            "right": 807,
+            "bottom": 463.17,
+            "left": 449
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 285,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 418,
+              "bottom": 237.66,
+              "left": 285
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 426,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 559,
+              "bottom": 237.66,
+              "left": 426
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 285,
+              "y": 308.81,
+              "width": 274,
+              "height": 45.55,
+              "top": 308.81,
+              "right": 559,
+              "bottom": 354.36,
+              "left": 285
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-768x640.png",
+      "phase": "before",
+      "viewport": "768x640",
+      "viewportSize": {
+        "width": 768,
+        "height": 640
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 223106,
+      "sha256": "b642cffa34c506093429075ebf435bba735d5e71695d3b92134a80780eb0edc1",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "768x640",
+        "viewportSize": {
+          "width": 768,
+          "height": 640
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 224,
+          "y": 255.59,
+          "width": 320,
+          "height": 320,
+          "top": 255.59,
+          "right": 544,
+          "bottom": 575.59,
+          "left": 224
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 640,
+          "top": 0,
+          "right": 768,
+          "bottom": 640,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 224,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 544,
+          "bottom": 628.17,
+          "left": 224
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 768,
+          "clientWidth": 768,
+          "overflowX": 0,
+          "height": 1312,
+          "clientHeight": 640
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 247,
+            "y": 366.36,
+            "width": 274,
+            "height": 234.81,
+            "top": 366.36,
+            "right": 521,
+            "bottom": 601.17,
+            "left": 247
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 247,
+            "y": 245.66,
+            "width": 274,
+            "height": 55.16,
+            "top": 245.66,
+            "right": 521,
+            "bottom": 300.81,
+            "left": 247
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 411,
+            "y": 765.63,
+            "width": 320,
+            "height": 45.55,
+            "top": 765.63,
+            "right": 731,
+            "bottom": 811.17,
+            "left": 411
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 247,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 380,
+              "bottom": 237.66,
+              "left": 247
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 388,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 521,
+              "bottom": 237.66,
+              "left": 388
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 247,
+              "y": 308.81,
+              "width": 274,
+              "height": 45.55,
+              "top": 308.81,
+              "right": 521,
+              "bottom": 354.36,
+              "left": 247
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-667x375.png",
+      "phase": "before",
+      "viewport": "667x375",
+      "viewportSize": {
+        "width": 667,
+        "height": 375
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 137014,
+      "sha256": "ee5536ecdeb952f4a33fd3348c2036caa3af66e813d9ac920efbaf0de084bf7d",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "667x375",
+        "viewportSize": {
+          "width": 667,
+          "height": 375
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 203.5,
+          "y": -40.41,
+          "width": 260,
+          "height": 260,
+          "top": -40.41,
+          "right": 463.5,
+          "bottom": 219.59,
+          "left": 203.5
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 667,
+          "height": 375,
+          "top": 0,
+          "right": 667,
+          "bottom": 375,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 173.5,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 493.5,
+          "bottom": 628.17,
+          "left": 173.5
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 667,
+          "clientWidth": 667,
+          "overflowX": 0,
+          "height": 1252,
+          "clientHeight": 375
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 375,
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 196.5,
+            "y": 366.36,
+            "width": 274,
+            "height": 234.81,
+            "top": 366.36,
+            "right": 470.5,
+            "bottom": 601.17,
+            "left": 196.5
+          },
+          "text": "负你204842026-12-18 07:12朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 196.5,
+            "y": 245.66,
+            "width": 274,
+            "height": 55.16,
+            "top": 245.66,
+            "right": 470.5,
+            "bottom": 300.81,
+            "left": 196.5
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 360.5,
+            "y": 409.63,
+            "width": 269.5,
+            "height": 45.55,
+            "top": 409.63,
+            "right": 630,
+            "bottom": 455.17,
+            "left": 360.5
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 196.5,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 329.5,
+              "bottom": 237.66,
+              "left": 196.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 337.5,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 470.5,
+              "bottom": 237.66,
+              "left": 337.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 196.5,
+              "y": 308.81,
+              "width": 274,
+              "height": 45.55,
+              "top": 308.81,
+              "right": 470.5,
+              "bottom": 354.36,
+              "left": 196.5
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "before-2048-gameover-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "viewportSize": {
+        "width": 320,
+        "height": 640
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 98810,
+      "sha256": "af046b45da67f3b930c5257e4739ef7495e1a65e5bf3e64363ba762f96cc1291",
+      "probe": {
+        "phase": "before",
+        "scrolled": false,
+        "viewport": "320x640",
+        "viewportSize": {
+          "width": 320,
+          "height": 640
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 12,
+          "y": 253.83,
+          "width": 296,
+          "height": 296,
+          "top": 253.83,
+          "right": 308,
+          "bottom": 549.83,
+          "left": 12
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "top": 0,
+          "right": 320,
+          "bottom": 640,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 12,
+          "y": 12,
+          "width": 296,
+          "height": 674.31,
+          "top": 12,
+          "right": 308,
+          "bottom": 686.31,
+          "left": 12
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 320,
+          "clientWidth": 320,
+          "overflowX": 0,
+          "height": 1544,
+          "clientHeight": 640
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 698,
+          "clientHeight": 640,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 29,
+            "y": 355.23,
+            "width": 262,
+            "height": 310.08,
+            "top": 355.23,
+            "right": 291,
+            "bottom": 665.31,
+            "left": 29
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 29,
+            "y": 234.53,
+            "width": 262,
+            "height": 55.16,
+            "top": 234.53,
+            "right": 291,
+            "bottom": 289.69,
+            "left": 29
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 31,
+            "y": 1018.73,
+            "width": 258,
+            "height": 45.55,
+            "top": 1018.73,
+            "right": 289,
+            "bottom": 1064.28,
+            "left": 31
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 180.98,
+              "width": 127,
+              "height": 45.55,
+              "top": 180.98,
+              "right": 156,
+              "bottom": 226.53,
+              "left": 29
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 180.98,
+              "width": 127,
+              "height": 45.55,
+              "top": 180.98,
+              "right": 291,
+              "bottom": 226.53,
+              "left": 164
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 297.69,
+              "width": 262,
+              "height": 45.55,
+              "top": 297.69,
+              "right": 291,
+              "bottom": 343.23,
+              "left": 29
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "viewportSize": {
+        "width": 1440,
+        "height": 1000
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 381744,
+      "sha256": "89cd91ab31c990bcb5fd1528887bd885294a19c31f25dec6c3415b863fadd171",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "1440x1000",
+        "viewportSize": {
+          "width": 1440,
+          "height": 1000
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 321,
+          "y": 192.14,
+          "width": 480,
+          "height": 480,
+          "top": 192.14,
+          "right": 801,
+          "bottom": 672.14,
+          "left": 321
+        },
+        "overlayBox": {
+          "x": 322,
+          "y": 193.14,
+          "width": 478,
+          "height": 478,
+          "top": 193.14,
+          "right": 800,
+          "bottom": 671.14,
+          "left": 322
+        },
+        "cardBox": {
+          "x": 401,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 721,
+          "bottom": 825.31,
+          "left": 401
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 1440,
+          "clientWidth": 1440,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 1000
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 648,
+          "clientHeight": 478,
+          "scrollWidth": 478,
+          "clientWidth": 478,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 424,
+            "y": 563.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 563.5,
+            "right": 698,
+            "bottom": 798.31,
+            "left": 424
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 424,
+            "y": 442.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 442.8,
+            "right": 698,
+            "bottom": 497.95,
+            "left": 424
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 880,
+            "y": 617.08,
+            "width": 258,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 1138,
+            "bottom": 662.63,
+            "left": 880
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 424,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 557,
+              "bottom": 434.8,
+              "left": 424
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 565,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 698,
+              "bottom": 434.8,
+              "left": 565
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 424,
+              "y": 505.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 505.95,
+              "right": 698,
+              "bottom": 551.5,
+              "left": 424
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-1280x720.png",
+      "phase": "after",
+      "viewport": "1280x720",
+      "viewportSize": {
+        "width": 1280,
+        "height": 720
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 1280,
+        "height": 720
+      },
+      "bytes": 355109,
+      "sha256": "f253f25b8c9dd4926ea0c194023619c783bba26b25be2d2b7326795c20c9b92d",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "1280x720",
+        "viewportSize": {
+          "width": 1280,
+          "height": 720
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 293.8,
+          "y": 192.14,
+          "width": 374.39,
+          "height": 374.39,
+          "top": 192.14,
+          "right": 668.19,
+          "bottom": 566.53,
+          "left": 293.8
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "top": 0,
+          "right": 1280,
+          "bottom": 720,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 480,
+          "y": 51.92,
+          "width": 320,
+          "height": 616.17,
+          "top": 51.92,
+          "right": 800,
+          "bottom": 668.09,
+          "left": 480
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 720
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 720,
+          "clientHeight": 720,
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 503,
+            "y": 406.28,
+            "width": 274,
+            "height": 234.81,
+            "top": 406.28,
+            "right": 777,
+            "bottom": 641.09,
+            "left": 503
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 503,
+            "y": 285.58,
+            "width": 274,
+            "height": 55.16,
+            "top": 285.58,
+            "right": 777,
+            "bottom": 340.73,
+            "left": 503
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 800,
+            "y": 617.08,
+            "width": 258,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 1058,
+            "bottom": 662.63,
+            "left": 800
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "overlay",
+            "tag": "DIV",
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 503,
+              "y": 232.03,
+              "width": 133,
+              "height": 45.55,
+              "top": 232.03,
+              "right": 636,
+              "bottom": 277.58,
+              "left": 503
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 644,
+              "y": 232.03,
+              "width": 133,
+              "height": 45.55,
+              "top": 232.03,
+              "right": 777,
+              "bottom": 277.58,
+              "left": 644
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 503,
+              "y": 348.73,
+              "width": 274,
+              "height": 45.55,
+              "top": 348.73,
+              "right": 777,
+              "bottom": 394.28,
+              "left": 503
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-1024x768.png",
+      "phase": "after",
+      "viewport": "1024x768",
+      "viewportSize": {
+        "width": 1024,
+        "height": 768
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 262293,
+      "sha256": "457c2736550f034331e044cb49731420131ceefa14bee6ebf367cab870641f64",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "1024x768",
+        "viewportSize": {
+          "width": 1024,
+          "height": 768
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 159.31,
+          "y": 192.14,
+          "width": 399.36,
+          "height": 399.36,
+          "top": 192.14,
+          "right": 558.67,
+          "bottom": 591.5,
+          "left": 159.31
+        },
+        "overlayBox": {
+          "x": 160.31,
+          "y": 193.14,
+          "width": 397.36,
+          "height": 397.36,
+          "top": 193.14,
+          "right": 557.67,
+          "bottom": 590.5,
+          "left": 160.31
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 518.98,
+          "bottom": 825.31,
+          "left": 198.98
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 1024,
+          "clientWidth": 1024,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 768
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 648,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 221.98,
+            "y": 563.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 563.5,
+            "right": 495.98,
+            "bottom": 798.31,
+            "left": 221.98
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 221.98,
+            "y": 442.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 442.8,
+            "right": 495.98,
+            "bottom": 497.95,
+            "left": 221.98
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 733,
+            "y": 617.08,
+            "width": 246,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 979,
+            "bottom": 662.63,
+            "left": 733
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 221.98,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 354.98,
+              "bottom": 434.8,
+              "left": 221.98
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 362.98,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 495.98,
+              "bottom": 434.8,
+              "left": 362.98
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 221.98,
+              "y": 505.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 505.95,
+              "right": 495.98,
+              "bottom": 551.5,
+              "left": 221.98
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-1024x768-scrolled-bottom.png",
+      "phase": "after",
+      "viewport": "1024x768",
+      "viewportSize": {
+        "width": 1024,
+        "height": 768
+      },
+      "state": "gameover scrolled to overlay bottom",
+      "png": {
+        "width": 1024,
+        "height": 768
+      },
+      "bytes": 227927,
+      "sha256": "c093c075b364ffbbb5cd5f47e94a0ef1b39cef45b59cfd9fbdef6426dade0c05",
+      "probe": {
+        "phase": "after",
+        "scrolled": true,
+        "viewport": "1024x768",
+        "viewportSize": {
+          "width": 1024,
+          "height": 768
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 159.31,
+          "y": 192.14,
+          "width": 399.36,
+          "height": 399.36,
+          "top": 192.14,
+          "right": 558.67,
+          "bottom": 591.5,
+          "left": 159.31
+        },
+        "overlayBox": {
+          "x": 160.31,
+          "y": 193.14,
+          "width": 397.36,
+          "height": 397.36,
+          "top": 193.14,
+          "right": 557.67,
+          "bottom": 590.5,
+          "left": 160.31
+        },
+        "cardBox": {
+          "x": 198.98,
+          "y": -41.86,
+          "width": 320,
+          "height": 616.17,
+          "top": -41.86,
+          "right": 518.98,
+          "bottom": 574.31,
+          "left": 198.98
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 1024,
+          "clientWidth": 1024,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 768
+        },
+        "overlayScroll": {
+          "scrollTop": 251,
+          "scrollHeight": 648,
+          "clientHeight": 397,
+          "scrollWidth": 397,
+          "clientWidth": 397,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 221.98,
+            "y": 312.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 312.5,
+            "right": 495.98,
+            "bottom": 547.31,
+            "left": 221.98
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 221.98,
+            "y": 191.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 191.8,
+            "right": 495.98,
+            "bottom": 246.95,
+            "left": 221.98
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 733,
+            "y": 617.08,
+            "width": 246,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 979,
+            "bottom": 662.63,
+            "left": 733
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 221.98,
+              "y": 138.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 138.25,
+              "right": 354.98,
+              "bottom": 183.8,
+              "left": 221.98
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 362.98,
+              "y": 138.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 138.25,
+              "right": 495.98,
+              "bottom": 183.8,
+              "left": 362.98
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 221.98,
+              "y": 254.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 254.95,
+              "right": 495.98,
+              "bottom": 300.5,
+              "left": 221.98
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-861x800.png",
+      "phase": "after",
+      "viewport": "861x800",
+      "viewportSize": {
+        "width": 861,
+        "height": 800
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 256137,
+      "sha256": "ecf444907c650846d256d27f9bbd0ca22201dd2495c45f6cc0380e3b3f6042b2",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "861x800",
+        "viewportSize": {
+          "width": 861,
+          "height": 800
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 69.5,
+          "y": 192.14,
+          "width": 416,
+          "height": 416,
+          "top": 192.14,
+          "right": 485.5,
+          "bottom": 608.14,
+          "left": 69.5
+        },
+        "overlayBox": {
+          "x": 70.5,
+          "y": 193.14,
+          "width": 414,
+          "height": 414,
+          "top": 193.14,
+          "right": 484.5,
+          "bottom": 607.14,
+          "left": 70.5
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": 209.14,
+          "width": 320,
+          "height": 616.17,
+          "top": 209.14,
+          "right": 437.5,
+          "bottom": 825.31,
+          "left": 117.5
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 861,
+          "clientWidth": 861,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 800
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 648,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 140.5,
+            "y": 563.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 563.5,
+            "right": 414.5,
+            "bottom": 798.31,
+            "left": 140.5
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 140.5,
+            "y": 442.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 442.8,
+            "right": 414.5,
+            "bottom": 497.95,
+            "left": 140.5
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 570,
+            "y": 617.08,
+            "width": 246,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 816,
+            "bottom": 662.63,
+            "left": 570
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 140.5,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 273.5,
+              "bottom": 434.8,
+              "left": 140.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 281.5,
+              "y": 389.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 389.25,
+              "right": 414.5,
+              "bottom": 434.8,
+              "left": 281.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 140.5,
+              "y": 505.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 505.95,
+              "right": 414.5,
+              "bottom": 551.5,
+              "left": 140.5
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-861x800-scrolled-bottom.png",
+      "phase": "after",
+      "viewport": "861x800",
+      "viewportSize": {
+        "width": 861,
+        "height": 800
+      },
+      "state": "gameover scrolled to overlay bottom",
+      "png": {
+        "width": 861,
+        "height": 800
+      },
+      "bytes": 224147,
+      "sha256": "a2c8dcd3c39df623c55d93b2f9386f345f7537962dbe22402206806c9efe18e9",
+      "probe": {
+        "phase": "after",
+        "scrolled": true,
+        "viewport": "861x800",
+        "viewportSize": {
+          "width": 861,
+          "height": 800
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "absolute",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "16px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 69.5,
+          "y": 192.14,
+          "width": 416,
+          "height": 416,
+          "top": 192.14,
+          "right": 485.5,
+          "bottom": 608.14,
+          "left": 69.5
+        },
+        "overlayBox": {
+          "x": 70.5,
+          "y": 193.14,
+          "width": 414,
+          "height": 414,
+          "top": 193.14,
+          "right": 484.5,
+          "bottom": 607.14,
+          "left": 70.5
+        },
+        "cardBox": {
+          "x": 117.5,
+          "y": -24.86,
+          "width": 320,
+          "height": 616.17,
+          "top": -24.86,
+          "right": 437.5,
+          "bottom": 591.31,
+          "left": 117.5
+        },
+        "stageZIndex": "auto",
+        "pageScroll": {
+          "width": 861,
+          "clientWidth": 861,
+          "overflowX": 0,
+          "height": 1084,
+          "clientHeight": 800
+        },
+        "overlayScroll": {
+          "scrollTop": 234,
+          "scrollHeight": 648,
+          "clientHeight": 414,
+          "scrollWidth": 414,
+          "clientWidth": 414,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 140.5,
+            "y": 329.5,
+            "width": 274,
+            "height": 234.81,
+            "top": 329.5,
+            "right": 414.5,
+            "bottom": 564.31,
+            "left": 140.5
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 140.5,
+            "y": 208.8,
+            "width": 274,
+            "height": 55.16,
+            "top": 208.8,
+            "right": 414.5,
+            "bottom": 263.95,
+            "left": 140.5
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 570,
+            "y": 617.08,
+            "width": 246,
+            "height": 45.55,
+            "top": 617.08,
+            "right": 816,
+            "bottom": 662.63,
+            "left": 570
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": "restart-button",
+            "tag": "BUTTON",
+            "insideRestart": true
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 140.5,
+              "y": 155.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 155.25,
+              "right": 273.5,
+              "bottom": 200.8,
+              "left": 140.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 281.5,
+              "y": 155.25,
+              "width": 133,
+              "height": 45.55,
+              "top": 155.25,
+              "right": 414.5,
+              "bottom": 200.8,
+              "left": 281.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 140.5,
+              "y": 271.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 271.95,
+              "right": 414.5,
+              "bottom": 317.5,
+              "left": 140.5
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-844x390.png",
+      "phase": "after",
+      "viewport": "844x390",
+      "viewportSize": {
+        "width": 844,
+        "height": 390
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 844,
+        "height": 390
+      },
+      "bytes": 159637,
+      "sha256": "9bda5a0b13add1a9a29748ecdd653a7b9ac1f90d58c0a9102180176b3d2e7103",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "844x390",
+        "viewportSize": {
+          "width": 844,
+          "height": 390
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 292,
+          "y": -32.41,
+          "width": 260,
+          "height": 260,
+          "top": -32.41,
+          "right": 552,
+          "bottom": 227.59,
+          "left": 292
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 844,
+          "height": 390,
+          "top": 0,
+          "right": 844,
+          "bottom": 390,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 262,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 582,
+          "bottom": 628.17,
+          "left": 262
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 844,
+          "clientWidth": 844,
+          "overflowX": 0,
+          "height": 1252,
+          "clientHeight": 390
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 390,
+          "scrollWidth": 844,
+          "clientWidth": 844,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 285,
+            "y": 366.36,
+            "width": 274,
+            "height": 234.81,
+            "top": 366.36,
+            "right": 559,
+            "bottom": 601.17,
+            "left": 285
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 285,
+            "y": 245.66,
+            "width": 274,
+            "height": 55.16,
+            "top": 245.66,
+            "right": 559,
+            "bottom": 300.81,
+            "left": 285
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 449,
+            "y": 417.63,
+            "width": 358,
+            "height": 45.55,
+            "top": 417.63,
+            "right": 807,
+            "bottom": 463.17,
+            "left": 449
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 285,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 418,
+              "bottom": 237.66,
+              "left": 285
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 426,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 559,
+              "bottom": 237.66,
+              "left": 426
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 285,
+              "y": 308.81,
+              "width": 274,
+              "height": 45.55,
+              "top": 308.81,
+              "right": 559,
+              "bottom": 354.36,
+              "left": 285
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-768x640.png",
+      "phase": "after",
+      "viewport": "768x640",
+      "viewportSize": {
+        "width": 768,
+        "height": 640
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 768,
+        "height": 640
+      },
+      "bytes": 223143,
+      "sha256": "b5362a2e178990aa559fefe5c8164438eb4f88f0599128b8e237f68ef3519d55",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "768x640",
+        "viewportSize": {
+          "width": 768,
+          "height": 640
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 224,
+          "y": 255.59,
+          "width": 320,
+          "height": 320,
+          "top": 255.59,
+          "right": 544,
+          "bottom": 575.59,
+          "left": 224
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 640,
+          "top": 0,
+          "right": 768,
+          "bottom": 640,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 224,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 544,
+          "bottom": 628.17,
+          "left": 224
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 768,
+          "clientWidth": 768,
+          "overflowX": 0,
+          "height": 1312,
+          "clientHeight": 640
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 247,
+            "y": 366.36,
+            "width": 274,
+            "height": 234.81,
+            "top": 366.36,
+            "right": 521,
+            "bottom": 601.17,
+            "left": 247
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 247,
+            "y": 245.66,
+            "width": 274,
+            "height": 55.16,
+            "top": 245.66,
+            "right": 521,
+            "bottom": 300.81,
+            "left": 247
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 411,
+            "y": 765.63,
+            "width": 320,
+            "height": 45.55,
+            "top": 765.63,
+            "right": 731,
+            "bottom": 811.17,
+            "left": 411
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 247,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 380,
+              "bottom": 237.66,
+              "left": 247
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 388,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 521,
+              "bottom": 237.66,
+              "left": 388
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 247,
+              "y": 308.81,
+              "width": 274,
+              "height": 45.55,
+              "top": 308.81,
+              "right": 521,
+              "bottom": 354.36,
+              "left": 247
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-667x375.png",
+      "phase": "after",
+      "viewport": "667x375",
+      "viewportSize": {
+        "width": 667,
+        "height": 375
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 667,
+        "height": 375
+      },
+      "bytes": 137014,
+      "sha256": "ee5536ecdeb952f4a33fd3348c2036caa3af66e813d9ac920efbaf0de084bf7d",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "667x375",
+        "viewportSize": {
+          "width": 667,
+          "height": 375
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 203.5,
+          "y": -40.41,
+          "width": 260,
+          "height": 260,
+          "top": -40.41,
+          "right": 463.5,
+          "bottom": 219.59,
+          "left": 203.5
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 667,
+          "height": 375,
+          "top": 0,
+          "right": 667,
+          "bottom": 375,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 173.5,
+          "y": 12,
+          "width": 320,
+          "height": 616.17,
+          "top": 12,
+          "right": 493.5,
+          "bottom": 628.17,
+          "left": 173.5
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 667,
+          "clientWidth": 667,
+          "overflowX": 0,
+          "height": 1252,
+          "clientHeight": 375
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 375,
+          "scrollWidth": 667,
+          "clientWidth": 667,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 196.5,
+            "y": 366.36,
+            "width": 274,
+            "height": 234.81,
+            "top": 366.36,
+            "right": 470.5,
+            "bottom": 601.17,
+            "left": 196.5
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 196.5,
+            "y": 245.66,
+            "width": 274,
+            "height": 55.16,
+            "top": 245.66,
+            "right": 470.5,
+            "bottom": 300.81,
+            "left": 196.5
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 360.5,
+            "y": 409.63,
+            "width": 269.5,
+            "height": 45.55,
+            "top": 409.63,
+            "right": 630,
+            "bottom": 455.17,
+            "left": 360.5
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 196.5,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 329.5,
+              "bottom": 237.66,
+              "left": 196.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 337.5,
+              "y": 192.11,
+              "width": 133,
+              "height": 45.55,
+              "top": 192.11,
+              "right": 470.5,
+              "bottom": 237.66,
+              "left": 337.5
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 196.5,
+              "y": 308.81,
+              "width": 274,
+              "height": 45.55,
+              "top": 308.81,
+              "right": 470.5,
+              "bottom": 354.36,
+              "left": 196.5
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    },
+    {
+      "file": "after-2048-gameover-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "viewportSize": {
+        "width": 320,
+        "height": 640
+      },
+      "state": "gameover top (scrollTop 0)",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 98810,
+      "sha256": "af046b45da67f3b930c5257e4739ef7495e1a65e5bf3e64363ba762f96cc1291",
+      "probe": {
+        "phase": "after",
+        "scrolled": false,
+        "viewport": "320x640",
+        "viewportSize": {
+          "width": 320,
+          "height": 640
+        },
+        "status": "gameover",
+        "debugStatus": "gameover",
+        "hash": "#/games/2048?debug=1&seed=135&board=2%2C2%2C16%2C8%2F8%2C4%2C2%2C16%2F4%2C8%2C16%2C2%2F16%2C2%2C4%2C8&challenge=eyJ2ZXJzaW9uIjoxLCJnYW1lSWQiOiIyMDQ4Iiwic2VlZCI6MTM1LCJjb25maWciOnsiZGlmZmljdWx0eSI6Im5vcm1hbCJ9LCJjYXJkIjp7ImdhbWVJZCI6IjIwNDgiLCJnYW1lVGl0bGUiOiIyMDQ4IiwicmVzdWx0IjoiZW5kZWQiLCJwcmltYXJ5TnVtYmVyIjoxMDAsInNlY29uZGFyeU51bWJlcnMiOlsyNTYsMTZdLCJ0aW1lTGFiZWwiOiIyMDI2LTEyLTE4IDEwOjAwIiwiYWNjZW50IjoiI2ZiYmYyNCJ9fQ",
+        "overlayTitle": "新纪录！",
+        "overlayBody": "这局刷新了你的最高分。",
+        "overlayScore": "本局 4 分 · 最高 4 分 · 最大方块 16",
+        "overlayStyle": {
+          "position": "fixed",
+          "overflowY": "auto",
+          "display": "flex",
+          "padding": "12px",
+          "touchAction": "auto"
+        },
+        "stageBox": {
+          "x": 12,
+          "y": 253.83,
+          "width": 296,
+          "height": 296,
+          "top": 253.83,
+          "right": 308,
+          "bottom": 549.83,
+          "left": 12
+        },
+        "overlayBox": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 640,
+          "top": 0,
+          "right": 320,
+          "bottom": 640,
+          "left": 0
+        },
+        "cardBox": {
+          "x": 12,
+          "y": 12,
+          "width": 296,
+          "height": 674.31,
+          "top": 12,
+          "right": 308,
+          "bottom": 686.31,
+          "left": 12
+        },
+        "stageZIndex": "30",
+        "pageScroll": {
+          "width": 320,
+          "clientWidth": 320,
+          "overflowX": 0,
+          "height": 1544,
+          "clientHeight": 640
+        },
+        "overlayScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 698,
+          "clientHeight": 640,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0
+        },
+        "challengeCompare": {
+          "box": {
+            "x": 29,
+            "y": 355.23,
+            "width": 262,
+            "height": 310.08,
+            "top": 355.23,
+            "right": 291,
+            "bottom": 665.31,
+            "left": 29
+          },
+          "text": "负你204842026-12-18 07:13朋友20481002026-12-18 10:00"
+        },
+        "feedback": {
+          "count": 1,
+          "visible": true,
+          "box": {
+            "x": 29,
+            "y": 234.53,
+            "width": 262,
+            "height": 55.16,
+            "top": 234.53,
+            "right": 291,
+            "bottom": 289.69,
+            "left": 29
+          },
+          "nextText": "下一枚：贪食蛇·首局，还差 1 局",
+          "unlockedIds": [
+            "2048.ten",
+            "plays-10"
+          ],
+          "unlockedTexts": [
+            "新解锁：2048·十局",
+            "新解锁：十局成就"
+          ]
+        },
+        "restartButton": {
+          "box": {
+            "x": 31,
+            "y": 1018.73,
+            "width": 258,
+            "height": 45.55,
+            "top": 1018.73,
+            "right": 289,
+            "bottom": 1064.28,
+            "left": 31
+          },
+          "disabled": false,
+          "ariaLabel": "",
+          "hitAtCenter": {
+            "testid": null,
+            "tag": null,
+            "insideRestart": false
+          }
+        },
+        "actionButtons": [
+          {
+            "testid": "primary",
+            "text": "再来一局",
+            "box": {
+              "x": 29,
+              "y": 180.98,
+              "width": 127,
+              "height": 45.55,
+              "top": 180.98,
+              "right": 156,
+              "bottom": 226.53,
+              "left": 29
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 164,
+              "y": 180.98,
+              "width": 127,
+              "height": 45.55,
+              "top": 180.98,
+              "right": 291,
+              "bottom": 226.53,
+              "left": 164
+            },
+            "height": 45.55
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 29,
+              "y": 297.69,
+              "width": 262,
+              "height": 45.55,
+              "top": 297.69,
+              "right": 291,
+              "bottom": 343.23,
+              "left": 29
+            },
+            "height": 45.55
+          }
+        ]
+      }
+    }
+  ]
+}
