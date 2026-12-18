@@ -1474,8 +1474,9 @@ describe('tetris settlement achievement feedback', () => {
   it('hides feedback without misreporting unlocks when only the before snapshot read fails', async () => {
     const store = new FailingAchievementReadsStore();
     store.failReads = false;
-    // The first progress read is the settlement's before snapshot; the later
-    // write helper read and after snapshot both succeed.
+    // The first progress read is the settlement's before snapshot. The later
+    // write helper read succeeds; the after snapshot is skipped because the
+    // before snapshot is unavailable.
     store.failOnReadNumbers = new Set([1]);
     seedAchievementProgress(store, { tetris: 9, snake: 2 }, 1);
     const view = await mountView(fullBoardHash(), store);
