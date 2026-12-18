@@ -163,21 +163,36 @@ const TETRIS_CSS = readFileSync(
   'utf8',
 );
 
-/** Body of the `@media (max-width: 560px)` block that contains `needle`. */
-function narrowMediaBlock(needle: string): string {
+interface Viewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+interface MediaBlock {
+  readonly query: string;
+  readonly body: string;
+}
+
+/** Every `@media <query>` block in source order. */
+function mediaBlocks(css: string): MediaBlock[] {
+  const blocks: MediaBlock[] = [];
   let cursor = 0;
-  while (cursor < TETRIS_CSS.length) {
-    const start = TETRIS_CSS.indexOf('@media (max-width: 560px)', cursor);
+  while (cursor < css.length) {
+    const start = css.indexOf('@media', cursor);
     if (start < 0) {
-      throw new Error(`tetris.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+      break;
     }
-    const open = TETRIS_CSS.indexOf('{', start);
+    const open = css.indexOf('{', start);
+    if (open < 0) {
+      throw new Error('tetris.css 的 @media 缺少左花括号');
+    }
+    const query = css.slice(start + '@media'.length, open).trim();
     let depth = 0;
     let end = -1;
-    for (let index = open; index < TETRIS_CSS.length; index += 1) {
-      if (TETRIS_CSS[index] === '{') {
+    for (let index = open; index < css.length; index += 1) {
+      if (css[index] === '{') {
         depth += 1;
-      } else if (TETRIS_CSS[index] === '}') {
+      } else if (css[index] === '}') {
         depth -= 1;
         if (depth === 0) {
           end = index;
@@ -186,15 +201,58 @@ function narrowMediaBlock(needle: string): string {
       }
     }
     if (end < 0) {
-      throw new Error('tetris.css 的 max-width: 560px 媒体块没有闭合');
+      throw new Error(`tetris.css 的 @media ${query} 媒体块没有闭合`);
     }
-    const body = TETRIS_CSS.slice(open + 1, end);
-    if (body.includes(needle)) {
-      return body;
-    }
+    blocks.push({ query, body: css.slice(open + 1, end) });
     cursor = end + 1;
   }
-  throw new Error(`tetris.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+  return blocks;
+}
+
+const TETRIS_MEDIA_BLOCKS = mediaBlocks(TETRIS_CSS);
+
+/**
+ * Evaluate the width / height features a media query uses against a viewport.
+ * Unknown features (hover, pointer, orientation...) never match, so only the
+ * width/height gating the settlement overlay is asserted here.
+ */
+function viewportMatchesMediaQuery(query: string, viewport: Viewport): boolean {
+  return query.split(',').some((alternative) => {
+    const features: string[] = [];
+    for (const match of alternative.matchAll(/\(([^)]+)\)/g)) {
+      const feature = match[1];
+      if (feature !== undefined) {
+        features.push(feature.trim());
+      }
+    }
+    if (features.length === 0) {
+      return false;
+    }
+    return features.every((feature) => {
+      const parsed = /^(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px$/.exec(
+        feature,
+      );
+      if (!parsed) {
+        return false;
+      }
+      const [, bound, axis, rawValue] = parsed;
+      if (bound === undefined || axis === undefined || rawValue === undefined) {
+        return false;
+      }
+      const actual = axis === 'width' ? viewport.width : viewport.height;
+      const limit = Number(rawValue);
+      return bound === 'max' ? actual <= limit : actual >= limit;
+    });
+  });
+}
+
+/** CSS from every media block whose width / height features match the viewport. */
+function activeMediaCss(viewport: Viewport): string {
+  return TETRIS_MEDIA_BLOCKS.filter((block) =>
+    viewportMatchesMediaQuery(block.query, viewport),
+  )
+    .map((block) => block.body)
+    .join('\n');
 }
 
 /** A ready-with-full-board debug URL: every spawn collides, so the round is over. */
@@ -1449,22 +1507,42 @@ describe('tetris settlement achievement feedback', () => {
     );
   });
 
-  it('releases the narrow game-over overlay from the clipped stage', () => {
-    const block = narrowMediaBlock(
-      '.tetris-game[data-status="gameover"] .tetris-overlay',
-    );
-    expect(block).toMatch(
-      /\.tetris-game\[data-status="gameover"\] \.tetris-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/,
-    );
-    expect(block).toMatch(
-      /\.tetris-game\[data-status="gameover"\] \.tetris-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
-    );
-    expect(block).toMatch(
-      /\.tetris-game\[data-status="gameover"\] \.tetris-stage\s*\{[^}]*z-index:\s*30;/,
-    );
+  it('releases the game-over overlay from the clipped stage at 768x640, 667x375 and 1280x720', () => {
+    const viewports: readonly Viewport[] = [
+      { width: 768, height: 640 },
+      { width: 667, height: 375 },
+      { width: 1280, height: 720 },
+    ];
+    for (const viewport of viewports) {
+      const label = `${viewport.width}x${viewport.height}`;
+      const activeCss = activeMediaCss(viewport);
+      expect(activeCss, `${label} 应命中终局遮罩的固定定位规则`).toMatch(
+        /\.tetris-game\[data-status="gameover"\] \.tetris-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/,
+      );
+      expect(activeCss, `${label} 应让结算卡片垂直居中`).toMatch(
+        /\.tetris-game\[data-status="gameover"\] \.tetris-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
+      );
+      expect(activeCss, `${label} 应提升终局舞台层级`).toMatch(
+        /\.tetris-game\[data-status="gameover"\] \.tetris-stage\s*\{[^}]*z-index:\s*30;/,
+      );
+    }
     // READY / playing / paused keep the in-stage absolutely positioned overlay.
     expect(TETRIS_CSS).not.toMatch(/^\s*\.tetris-overlay\s*\{[^}]*position:\s*fixed/m);
     expect(TETRIS_CSS).not.toMatch(/^\s*\.tetris-stage\s*\{[^}]*z-index:\s*30/m);
+  });
+
+  it('keeps the other 560px narrow-screen rules out of the wider settlement query', () => {
+    // 768x640 matches both the combined settlement query and the existing
+    // max-width: 860px layout query, but not the 560px narrow-screen block.
+    const wideCss = activeMediaCss({ width: 768, height: 640 });
+    expect(wideCss).toContain(
+      '.tetris-game[data-status="gameover"] .tetris-overlay',
+    );
+    expect(wideCss).not.toMatch(/\.tetris-hud\s*\{[^}]*display:\s*grid/);
+    expect(wideCss).not.toMatch(/\.tetris-touch-grid\s*\{[^}]*52px/);
+    expect(wideCss).not.toMatch(
+      /\.tetris-overlay-card\s*\{[^}]*padding:\s*20px 16px/,
+    );
   });
 });
 
