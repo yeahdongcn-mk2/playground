@@ -12,6 +12,7 @@ import {
   TETRIS_HEIGHT,
   TETRIS_WIDTH,
 } from './tetris-helpers';
+import { defineTetrisSettlementAchievementCases } from './settlement-achievement-cases';
 
 test.describe('tetris gameplay', () => {
   test('hub card opens the game and the back link returns to the hub', async ({ page }) => {
@@ -284,3 +285,5 @@ test.describe('tetris gameplay', () => {
     await expectNoHorizontalOverflow(page);
   });
 });
+
+defineTetrisSettlementAchievementCases();

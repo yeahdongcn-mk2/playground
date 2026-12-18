@@ -1329,8 +1329,10 @@ describe('2048 settlement achievement feedback', () => {
     expect(achievementFeedback(root)).toHaveLength(0);
   });
 
-  it('silently hides feedback when the achievement store read fails without blocking the other writes', async () => {
+  it('silently hides feedback when every achievement read fails without overwriting stored progress', async () => {
     const store = new MemoryStore();
+    seedAchievementProgress(store, { '2048': 1, snake: 2 }, 1);
+    const seededRaw = store.values.get(ACHIEVEMENT_KEY);
     const originalGet = store.getItem.bind(store);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
       if (key === ACHIEVEMENT_KEY) {
@@ -1344,6 +1346,10 @@ describe('2048 settlement achievement feedback', () => {
     await flushBestScoreWrites();
 
     expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    // Every read failed, so both achievement write paths must skip their
+    // update and leave the stored progress exactly as it was seeded.
+    expect(store.values.get(ACHIEVEMENT_KEY)).toBe(seededRaw);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
     expect(history()).toHaveLength(1);
@@ -1371,7 +1377,65 @@ describe('2048 settlement achievement feedback', () => {
 
     // The after snapshot still records the second play, but without a valid
     // before snapshot the already-unlocked 2048·首局 must not reappear as new.
+    expect(achievementReads).toBe(3);
     expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(2);
+    expect(store.getItem(BEST_TIER_KEYS.normal)).toBe('4');
+  });
+
+  it('hides feedback when only the before read fails even if the after state looks like a fresh write', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('only the before achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+
+    // The after snapshot holds exactly this round's write, but a failed before
+    // read still hides the feedback instead of reporting a new unlock.
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(storedAchievementProgress(store).plays['2048']).toBe(1);
+  });
+
+  it('silently hides feedback when only the after achievement read fails', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store, { '2048': 1 });
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 3) {
+          throw new Error('only the after achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(STUCK_BOARD, store);
+
+    finishStuckRun(root);
+    await flushBestScoreWrites();
+
+    // before read, recordReportCard read and write, then the after read fails:
+    // the round is recorded, but no feedback may claim a new unlock.
+    expect(achievementReads).toBe(3);
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
     expect(history()).toHaveLength(1);

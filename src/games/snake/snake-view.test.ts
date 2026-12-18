@@ -3046,7 +3046,85 @@ describe('snake settlement achievement feedback', () => {
     expect(challengeActions(root)).toHaveLength(0);
   });
 
-  it('silently hides feedback when progress reads fail without blocking settlement writes', async () => {
+  it('hides feedback when only the before snapshot read fails and keeps progress', async () => {
+    seedAchievementProgress({ snake: 4, tetris: 2 }, 1);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('achievement storage read failed before writes');
+        }
+      }
+      return originalGet(key);
+    });
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(overlayActions(root)?.textContent).not.toContain('新解锁');
+    // The settlement's own write still reads and advances the existing
+    // progress instead of replacing it with empty counts.
+    const progress = storedAchievementProgress();
+    expect(progress.plays.snake).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(overlayActions(root)?.children).toHaveLength(3);
+    expect(history()).toHaveLength(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+
+  it('hides feedback when only the after snapshot read fails and keeps progress', async () => {
+    seedAchievementProgress({ snake: 4, tetris: 2 }, 1);
+    let achievementWritten = false;
+    const originalGet = store.getItem.bind(store);
+    const originalSet = store.setItem.bind(store);
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      originalSet(key, value);
+      if (key === ACHIEVEMENT_KEY) {
+        achievementWritten = true;
+      }
+    });
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY && achievementWritten) {
+        throw new Error('achievement storage read failed after writes');
+      }
+      return originalGet(key);
+    });
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=11,10&seed=7',
+    );
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    dieAgainstTopWall(scene);
+
+    expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(overlayActions(root)?.textContent).not.toContain('新解锁');
+    const progress = storedAchievementProgress();
+    expect(progress.plays.snake).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(overlayActions(root)?.children).toHaveLength(3);
+    expect(history()).toHaveLength(1);
+    expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
+  });
+
+  it('hides feedback and preserves existing progress when every progress read fails', async () => {
+    seedAchievementProgress({ snake: 4, tetris: 2 }, 1);
+    const originalStored = store.values.get(ACHIEVEMENT_KEY);
     const originalGet = store.getItem.bind(store);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
       if (key === ACHIEVEMENT_KEY) {
@@ -3063,6 +3141,14 @@ describe('snake settlement achievement feedback', () => {
     dieAgainstTopWall(scene);
 
     expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(overlayActions(root)?.textContent).not.toContain('新解锁');
+    // A failed read must skip the achievement write, so the previous counts
+    // stay untouched instead of being overwritten with empty progress.
+    expect(store.values.get(ACHIEVEMENT_KEY)).toBe(originalStored);
+    expect(storedAchievementProgress().plays.snake).toBe(4);
+    expect(storedAchievementProgress().plays.tetris).toBe(2);
+    expect(storedAchievementProgress().dailyDays).toBe(1);
     // Existing save, challenge, history and best-score writes still happen.
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
@@ -3072,6 +3158,8 @@ describe('snake settlement achievement feedback', () => {
   });
 
   it('silently hides feedback when progress reads fail without blocking a daily check-in', async () => {
+    seedAchievementProgress({ snake: 1 }, 0);
+    const originalStored = store.values.get(ACHIEVEMENT_KEY);
     const originalGet = store.getItem.bind(store);
     vi.spyOn(store, 'getItem').mockImplementation((key) => {
       if (key === ACHIEVEMENT_KEY) {
@@ -3088,6 +3176,8 @@ describe('snake settlement achievement feedback', () => {
     dieAgainstTopWall(scene);
 
     expect(achievementFeedbacks(root)).toHaveLength(0);
+    expect(unlockedAchievementIds(root)).toEqual([]);
+    expect(store.values.get(ACHIEVEMENT_KEY)).toBe(originalStored);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
     expect(history()).toHaveLength(1);
@@ -3096,15 +3186,26 @@ describe('snake settlement achievement feedback', () => {
   });
 });
 
-/** Body of the `@media (max-width: 560px)` block that contains `needle`. */
-function narrowMediaBlock(needle: string): string {
-  let cursor = 0;
-  while (cursor < SNAKE_CSS.length) {
-    const start = SNAKE_CSS.indexOf('@media (max-width: 560px)', cursor);
-    if (start < 0) {
-      throw new Error(`snake.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+interface CssMediaBlock {
+  readonly condition: string;
+  readonly body: string;
+}
+
+interface CssViewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Every top-level `@media` block in snake.css, with its full condition. */
+function snakeMediaBlocks(): CssMediaBlock[] {
+  const blocks: CssMediaBlock[] = [];
+  const media = /@media\s+([^{]+)\{/g;
+  for (let match = media.exec(SNAKE_CSS); match; match = media.exec(SNAKE_CSS)) {
+    const condition = match[1];
+    if (condition === undefined) {
+      continue;
     }
-    const open = SNAKE_CSS.indexOf('{', start);
+    const open = match.index + match[0].length - 1;
     let depth = 0;
     let end = -1;
     for (let index = open; index < SNAKE_CSS.length; index += 1) {
@@ -3119,15 +3220,60 @@ function narrowMediaBlock(needle: string): string {
       }
     }
     if (end < 0) {
-      throw new Error('snake.css 的 max-width: 560px 媒体块没有闭合');
+      throw new Error(`snake.css 的媒体块没有闭合: ${condition.trim()}`);
     }
-    const body = SNAKE_CSS.slice(open + 1, end);
-    if (body.includes(needle)) {
-      return body;
-    }
-    cursor = end + 1;
+    blocks.push({
+      condition: condition.trim(),
+      body: SNAKE_CSS.slice(open + 1, end),
+    });
+    media.lastIndex = end + 1;
   }
-  throw new Error(`snake.css 缺少包含 ${needle} 的 max-width: 560px 媒体块`);
+  return blocks;
+}
+
+/**
+ * Evaluate snake.css's viewport media conditions against a concrete viewport.
+ * Dynamic features such as hover/pointer do not describe viewport geometry, so
+ * blocks guarded only by them are skipped; an unknown condition throws rather
+ * than silently matching.
+ */
+function mediaMatchesViewport(
+  condition: string,
+  viewport: CssViewport,
+): boolean {
+  return condition.split(',').some((query) => {
+    let sawGeometry = false;
+    for (const part of query.split(/\s+and\s+/i)) {
+      const clause = part.trim();
+      const dimension =
+        /^\(\s*(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px\s*\)$/.exec(
+          clause,
+        );
+      if (dimension) {
+        const bound = dimension[1];
+        const axis = dimension[2];
+        const limit = Number(dimension[3]);
+        const actual = axis === 'width' ? viewport.width : viewport.height;
+        if (!(bound === 'max' ? actual <= limit : actual >= limit)) {
+          return false;
+        }
+        sawGeometry = true;
+      } else if (/^\(\s*(hover|pointer)\s*:\s*[^)]+\)$/.test(clause)) {
+        continue;
+      } else {
+        throw new Error(`不支持的 snake.css 媒体条件: ${clause}`);
+      }
+    }
+    return sawGeometry;
+  });
+}
+
+/** CSS bodies of every media block that applies at the given viewport. */
+function snakeMediaCssAt(viewport: CssViewport): string {
+  return snakeMediaBlocks()
+    .filter((block) => mediaMatchesViewport(block.condition, viewport))
+    .map((block) => block.body)
+    .join('\n');
 }
 
 describe('snake terminal overlay CSS contract', () => {
@@ -3168,37 +3314,69 @@ describe('snake terminal overlay CSS contract', () => {
     );
   });
 
-  it('pulls the terminal overlay out of the clipped square stage on narrow screens', () => {
-    const block = narrowMediaBlock(
-      '.snake-game[data-status="gameover"] .snake-overlay',
+  it.each([
+    { label: '768×640', width: 768, height: 640 },
+    { label: '667×375', width: 667, height: 375 },
+    { label: '1280×720', width: 1280, height: 720 },
+  ])(
+    'pulls the terminal overlay out of the clipped square stage at $label',
+    ({ width, height }) => {
+      const css = snakeMediaCssAt({ width, height });
+      // Only the terminal statuses get the fixed, scrollable full-viewport
+      // overlay; the same rule must also cover a filled-board win.
+      expect(css).toMatch(
+        /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*overflow-y:\s*auto;/,
+      );
+      expect(css).toMatch(
+        /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;/,
+      );
+      expect(css).toMatch(
+        /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*overscroll-behavior:\s*contain;/,
+      );
+      expect(css).toMatch(
+        /\.snake-game\[data-status="gameover"\] \.snake-overlay-card,\s*\.snake-game\[data-status="won"\] \.snake-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
+      );
+      // `isolation: isolate` already forms a stacking context, so the stage
+      // itself must outrank the sticky header (z-index 20) for the fixed
+      // overlay to paint above it.
+      expect(css).toMatch(
+        /\.snake-game\[data-status="gameover"\] \.snake-stage,\s*\.snake-game\[data-status="won"\] \.snake-stage\s*\{[^}]*z-index:\s*30;/,
+      );
+      expect(css).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index/m);
+    },
+  );
+
+  it('limits the terminal fixed layer to narrow widths or short heights', () => {
+    const fixedOverlay =
+      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*position:\s*fixed;/;
+    expect(snakeMediaCssAt({ width: 860, height: 900 })).toMatch(fixedOverlay);
+    expect(snakeMediaCssAt({ width: 900, height: 720 })).toMatch(fixedOverlay);
+    expect(snakeMediaCssAt({ width: 861, height: 721 })).not.toMatch(
+      fixedOverlay,
     );
-    // Only the terminal statuses get the fixed, scrollable full-viewport
-    // overlay; the same rule must also cover a filled-board win.
-    expect(block).toMatch(
-      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*40;[^}]*overflow-y:\s*auto;/,
-    );
-    expect(block).toMatch(
-      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow-x:\s*hidden;/,
-    );
-    expect(block).toMatch(
-      /\.snake-game\[data-status="gameover"\] \.snake-overlay,\s*\.snake-game\[data-status="won"\] \.snake-overlay\s*\{[^}]*overscroll-behavior:\s*contain;/,
-    );
-    expect(block).toMatch(
-      /\.snake-game\[data-status="gameover"\] \.snake-overlay-card,\s*\.snake-game\[data-status="won"\] \.snake-overlay-card\s*\{[^}]*margin-block:\s*auto;/,
+    expect(snakeMediaCssAt({ width: 1280, height: 900 })).not.toMatch(
+      fixedOverlay,
     );
   });
 
-  it('raises the terminal stage above the sticky header in the same narrow block', () => {
-    const block = narrowMediaBlock(
-      '.snake-game[data-status="gameover"] .snake-overlay',
-    );
-    // `isolation: isolate` already forms a stacking context, so the stage
-    // itself must outrank the sticky header (z-index 20) for the fixed overlay
-    // to paint above it.
-    expect(block).toMatch(
-      /\.snake-game\[data-status="gameover"\] \.snake-stage,\s*\.snake-game\[data-status="won"\] \.snake-stage\s*\{[^}]*z-index:\s*30;/,
-    );
-    expect(block).not.toMatch(/^\s*\.snake-stage\s*\{[^}]*z-index/m);
+  it('keeps the other 560px phone rules at the narrow breakpoint only', () => {
+    const narrowRules = [
+      /\.snake-hud\s*\{[^}]*gap:\s*6px;/,
+      /\.snake-stat\s*\{[^}]*padding:\s*7px 10px;/,
+      /\.snake-overlay-card\s*\{[^}]*padding:\s*20px 16px;/,
+      /\.snake-overlay-card h2\s*\{[^}]*font-size:\s*1\.35rem;/,
+      /\.snake-overlay-actions\s*\{[^}]*gap:\s*8px;/,
+      /\.snake-dpad\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*52px\);/,
+      /\.snake-panel\s*\{[^}]*grid-template-columns:\s*1fr;/,
+    ];
+    const phone = snakeMediaCssAt({ width: 320, height: 640 });
+    const wide = snakeMediaCssAt({ width: 768, height: 640 });
+    const landscape = snakeMediaCssAt({ width: 667, height: 375 });
+    for (const rule of narrowRules) {
+      expect(phone).toMatch(rule);
+      expect(wide).not.toMatch(rule);
+      expect(landscape).not.toMatch(rule);
+    }
   });
 
   it('never makes the live overlays fixed', () => {
