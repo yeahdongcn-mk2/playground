@@ -284,9 +284,10 @@ test.describe('2048 gameplay', () => {
   test('keeps the desktop side-panel restart reachable over the finished settlement', async ({
     page,
   }) => {
-    // The desktop project runs at 1440x1000, where the finished card fits in
-    // the stage. The settlement must stay in-stage there: a viewport-fixed
-    // overlay covers the side panel and intercepts its restart button.
+    // The desktop project runs at 1440x1000, where the finished card can be
+    // taller than the square stage. The settlement must still stay in-stage
+    // and scroll there: a viewport-fixed overlay covers the side panel and
+    // intercepts its restart button.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await open2048(page, { board: NEAR_STUCK_BOARD });
     await startGame(page);
