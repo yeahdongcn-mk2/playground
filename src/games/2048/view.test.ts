@@ -1046,54 +1046,190 @@ describe('2048 terminal overlay CSS contract', () => {
     '.game-2048[data-status="gameover"] .game-2048-stage';
   const LIVE_OVERLAY = '.game-2048-overlay';
 
-  const VIEWPORTS = [
+  // Every viewport the task names, plus narrow-mobile and landscape-phone
+  // regressions. One authoritative list drives both the per-viewport contract
+  // and the fixed / in-stage split below.
+  const REQUIRED_VIEWPORTS = [
+    { label: '320x640', width: 320, height: 640 },
     { label: '768x640', width: 768, height: 640 },
     { label: '667x375', width: 667, height: 375 },
+    { label: '844x390', width: 844, height: 390 },
     { label: '1280x720', width: 1280, height: 720 },
+    { label: '1024x768', width: 1024, height: 768 },
+    { label: '861x800', width: 861, height: 800 },
   ] as const;
 
+  const EXTRA_VIEWPORTS = [
+    // Boundary viewports that satisfy only the width or only the height half
+    // of the promotion query; neither clause can silently disappear.
+    { label: '768x900 (width only)', width: 768, height: 900 },
+    { label: '900x720 (height only)', width: 900, height: 720 },
+    // Wider and taller than the promotion query: the stage keeps the overlay
+    // inside itself so the desktop side panel (and its restart action) stays
+    // clickable.
+    { label: '1440x1000', width: 1440, height: 1000 },
+  ] as const;
+
+  const VIEWPORTS = [...REQUIRED_VIEWPORTS, ...EXTRA_VIEWPORTS] as const;
+  const isFixedViewport = ({
+    width,
+    height,
+  }: {
+    width: number;
+    height: number;
+  }) => width <= 860 || height <= 860;
+  const FIXED_VIEWPORTS = VIEWPORTS.filter(isFixedViewport);
+  const IN_STAGE_VIEWPORTS = VIEWPORTS.filter(
+    (viewport) => !isFixedViewport(viewport),
+  );
+  const WIDE_VIEWPORTS = VIEWPORTS.filter((viewport) => viewport.width > 560);
+
   it.each(VIEWPORTS)(
-    'keeps the fixed scrollable settlement layer at $label',
+    'keeps the finished card reachable without stage clipping at $label',
     ({ width, height }) => {
       const viewport = { width, height };
-      const overlay = declarationsAt(
-        OVERLAY_CSS,
-        GAMEOVER_OVERLAY,
-        viewport,
-      );
-      expect(overlay.get('position')).toBe('fixed');
-      expect(overlay.get('inset')).toBe('0');
-      expect(overlay.get('z-index')).toBe('40');
+      const overlay = declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, viewport);
+      // Every viewport gets its own scroll container: either the
+      // viewport-fixed layer or the in-stage scroller. This is the rule that
+      // the old 560px-only and 860/720-only breakpoints both fail on 1024x768
+      // and 861x800.
       expect(overlay.get('display')).toBe('flex');
       expect(overlay.get('flex-direction')).toBe('column');
+      expect(overlay.get('align-items')).toBe('center');
+      expect(overlay.get('justify-content')).toBe('flex-start');
       expect(overlay.get('overflow-x')).toBe('hidden');
       expect(overlay.get('overflow-y')).toBe('auto');
       expect(overlay.get('overscroll-behavior')).toBe('contain');
-
-      // Short cards centre and scroll from the top when they outgrow the view.
+      // Short cards centre, and a taller card starts at the top and scrolls.
       expect(
         declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, viewport).get('margin-block'),
       ).toBe('auto');
-      // The stage stays a stacking context; it must outrank the sticky header.
+      // The stage lifts its `touch-action: none` so the card can scroll.
       expect(
-        declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
-      ).toBe('30');
-      // Ready / playing keep the in-stage overlay.
-      expect(
-        declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport).get('position'),
-      ).toBe('absolute');
+        declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get(
+          'touch-action',
+        ),
+      ).toBe('pan-y');
+
+      // Ready / playing keep the in-stage overlay unchanged.
+      const live = declarationsAt(OVERLAY_CSS, LIVE_OVERLAY, viewport);
+      expect(live.get('position')).toBe('absolute');
+      expect(live.get('inset')).toBe('0');
+      expect(live.get('display')).toBe('grid');
+      expect(live.get('place-items')).toBe('center');
+      expect(live.get('z-index')).toBe('3');
+
+      if (isFixedViewport(viewport)) {
+        // Narrow or short views promote the layer to a fixed viewport scroller
+        // and lift the isolated stage above the sticky site header.
+        expect(overlay.get('position')).toBe('fixed');
+        expect(overlay.get('inset')).toBe('0');
+        expect(overlay.get('z-index')).toBe('40');
+        expect(overlay.get('padding')).toBe('12px');
+        expect(
+          declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
+        ).toBe('30');
+      } else {
+        // Roomy desktop keeps the base absolute in-stage overlay and its
+        // position / inset / z-index so the sidebar stays uncovered and the
+        // desktop e2e can still click its restart button while gameover shows.
+        expect(overlay.get('position')).toBeUndefined();
+        expect(overlay.get('inset')).toBeUndefined();
+        expect(overlay.get('z-index')).toBeUndefined();
+        expect(
+          declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, viewport).get('z-index'),
+        ).toBeUndefined();
+        expect(
+          declarationsAt(OVERLAY_CSS, '.game-2048-stage', viewport).get(
+            'z-index',
+          ),
+        ).toBeUndefined();
+      }
     },
   );
 
-  it('still matches the old 560px single-breakpoint viewports', () => {
-    const viewport = { width: 320, height: 640 };
+  it('declares the scroller top level and gates only the fixed promotion', () => {
+    const rules = parseCssRules(OVERLAY_CSS);
+    // Restoring the old top-level CSS (no scrollable gameover overlay) or the
+    // old 560px-only / 860x720-only media rule must fail here.
+    const topLevelGameover = rules.filter(
+      (rule) => rule.media === null && rule.selectors.includes(GAMEOVER_OVERLAY),
+    );
     expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, viewport).get('position'),
-    ).toBe('fixed');
+      topLevelGameover.some(
+        (rule) =>
+          /\bdisplay:\s*flex\b/.test(rule.body) &&
+          /\boverflow-y:\s*auto\b/.test(rule.body),
+      ),
+    ).toBe(true);
+    expect(
+      topLevelGameover.some((rule) => /\bposition:\s*fixed\b/.test(rule.body)),
+    ).toBe(false);
+    expect(
+      rules.some(
+        (rule) =>
+          rule.media === null &&
+          rule.selectors.includes(GAMEOVER_CARD) &&
+          /\bmargin-block:\s*auto\b/.test(rule.body),
+      ),
+    ).toBe(true);
+    expect(
+      rules.some(
+        (rule) =>
+          rule.media === null &&
+          rule.selectors.includes(GAMEOVER_STAGE) &&
+          /\btouch-action:\s*pan-y\b/.test(rule.body),
+      ),
+    ).toBe(true);
+
+    // The new scroller declarations on the overlay / card / stage must stay
+    // scoped to gameover; an unscoped rule would turn the ready / playing
+    // overlay into a flex scroller without failing the literal-selector
+    // assertions above.
+    const scrollerDeclaration =
+      /\b(?:display:\s*flex|overflow-y:\s*auto|margin-block:\s*auto|touch-action:\s*pan-y)\b/;
+    const gameoverTarget =
+      /\.game-2048-(?:overlay-card|overlay|stage)(?![-a-z0-9_])/;
+    const scrollerRules = rules.filter(
+      (rule) =>
+        scrollerDeclaration.test(rule.body) &&
+        rule.selectors.some((selector) => gameoverTarget.test(selector)),
+    );
+    expect(scrollerRules.length).toBeGreaterThan(0);
+    for (const rule of scrollerRules) {
+      for (const selector of rule.selectors) {
+        if (!gameoverTarget.test(selector)) {
+          continue;
+        }
+        expect(selector).toContain('[data-status="gameover"]');
+      }
+    }
+
+    const fixedGameoverRules = rules.filter(
+      (rule) =>
+        rule.selectors.includes(GAMEOVER_OVERLAY) &&
+        /\bposition:\s*fixed\b/.test(rule.body),
+    );
+    expect(fixedGameoverRules.length).toBeGreaterThan(0);
+    for (const rule of fixedGameoverRules) {
+      expect(rule.media).not.toBeNull();
+      for (const viewport of FIXED_VIEWPORTS) {
+        expect(
+          cssMediaMatches(rule.media as string, viewport),
+          `${viewport.label} must receive the fixed viewport layer`,
+        ).toBe(true);
+      }
+      for (const viewport of IN_STAGE_VIEWPORTS) {
+        expect(
+          cssMediaMatches(rule.media as string, viewport),
+          `${viewport.label} must not receive the fixed viewport layer`,
+        ).toBe(false);
+      }
+    }
   });
 
   it('keeps other narrow-screen rules inside the 560px query', () => {
-    for (const viewport of VIEWPORTS) {
+    for (const viewport of WIDE_VIEWPORTS) {
       const stat = declarationsAt(OVERLAY_CSS, '.game-2048-stat', viewport);
       expect(stat.get('min-width')).toBe('78px');
       expect(stat.get('padding')).toBe('8px 13px');
@@ -1122,17 +1258,17 @@ describe('2048 terminal overlay CSS contract', () => {
     ).toBe('20px 16px');
   });
 
-  it('does not pull the fixed layer out on a roomy viewport', () => {
-    const roomy = { width: 861, height: 800 };
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_OVERLAY, roomy).get('position'),
-    ).toBeUndefined();
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_CARD, roomy).get('margin-block'),
-    ).toBeUndefined();
-    expect(
-      declarationsAt(OVERLAY_CSS, GAMEOVER_STAGE, roomy).get('z-index'),
-    ).toBeUndefined();
+  it('keeps every overlay action at the shared 44px touch target', () => {
+    // The plain, save, challenge and report-link actions all ride on `.button`
+    // or their own shared class; the 2048 settlement must not override height.
+    const APP_CSS = readFileSync(
+      join(process.cwd(), 'src', 'styles', 'app.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(APP_CSS).toMatch(/\.button\s*\{[^}]*min-height:\s*44px/);
+    expect(OVERLAY_CSS).not.toMatch(
+      /\.game-2048-overlay-actions\s+[^{]*button[^{]*\{[^}]*min-height/,
+    );
   });
 });
 
