@@ -37,6 +37,7 @@ import {
   ZhenShaEngine,
 } from './engine';
 import { createGhostSession } from './ghost-session';
+import { ALL_ACHIEVEMENTS_UNLOCKED_TEXT } from '../achievement-settlement';
 import { zhenShaGame } from './index';
 import {
   mountZhenSha,
@@ -1716,11 +1717,12 @@ describe('zhen-sha challenge action layout', () => {
       join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
       'utf8',
     );
-    // The challenge row plus the recorded-duel ghost share row push the
-    // 320x640 / 375x667 first screens over with the full-size seal; short
-    // phones must cap the canvas instead of scrolling the result.
+    // The challenge row, the recorded-duel ghost share row and the shared
+    // achievement feedback each take a full-width row and push the 320x640 /
+    // 375x667 first screens over with the full-size seal; short phones must
+    // cap the canvas at 150px instead of scrolling the result.
     expect(css).toMatch(
-      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*200px/,
+      /@media \(max-width: 560px\) and \(max-height: 680px\) \{\s*\.zhen-sha-settlement-canvas\s*\{[^}]*max-width:\s*150px/,
     );
   });
 });
@@ -3572,5 +3574,556 @@ describe('zhen-sha ghost race wiring', () => {
       expect(payload.entries).toHaveLength(1);
       expect(createReportHistory(services.storage).list()).toHaveLength(1);
     });
+  });
+});
+
+describe('zhen-sha settlement achievement feedback', () => {
+  const ACHIEVEMENT_KEY = `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`;
+  // 1970-01-06 is the sixth day of the rotation, so it selects Zhen Sha and
+  // keeps this suite independent of the current local date.
+  const DAILY_DATE = '1970-01-06';
+
+  interface StoredAchievementProgress {
+    version: number;
+    plays: Record<string, number>;
+    dailyDays: number;
+  }
+
+  function seedAchievementProgress(
+    store: MemoryStore,
+    plays: Partial<Record<string, number>> = {},
+    dailyDays = 0,
+  ): void {
+    store.setItem(
+      ACHIEVEMENT_KEY,
+      JSON.stringify({ version: 1, plays, dailyDays }),
+    );
+  }
+
+  function storedAchievementProgress(
+    store: MemoryStore,
+  ): StoredAchievementProgress {
+    const raw = store.getItem(ACHIEVEMENT_KEY);
+    if (raw === null) {
+      throw new Error('expected stored achievement progress');
+    }
+    return JSON.parse(raw) as StoredAchievementProgress;
+  }
+
+  function dailyStart(): GameStart {
+    const seed = dailySeed(DAILY_DATE, 'zhen-sha');
+    if (typeof seed !== 'number') {
+      throw new Error(`Expected ${DAILY_DATE} to rotate to zhen-sha`);
+    }
+    return { seed, config: { difficulty: 'normal' }, daily: DAILY_DATE };
+  }
+
+  /** A winning deterministic ghost run replayed through the public start. */
+  function ghostReplayStart(): GameStart {
+    const opening = FIRST_TELEGRAPH_TICKS;
+    const inputs: readonly { action: GhostAction; tick: number }[] = [
+      { action: 'block', tick: opening },
+      { action: 'block', tick: opening + TELEGRAPH_TICKS + RECOVERY_TICKS },
+      {
+        action: 'block',
+        tick: opening + 2 * (TELEGRAPH_TICKS + RECOVERY_TICKS),
+      },
+      {
+        action: 'charge',
+        tick: opening + 2 * (TELEGRAPH_TICKS + RECOVERY_TICKS) + 1,
+      },
+      {
+        action: 'strike',
+        tick: opening + 2 * (TELEGRAPH_TICKS + RECOVERY_TICKS) + 2,
+      },
+    ];
+    const session = createGhostSession({ firstTelegraphTicks: opening });
+    const engine = new ZhenShaEngine(undefined, { firstTelegraphTicks: opening });
+    for (const input of inputs) {
+      engine.input(input.action, input.tick);
+      session.recordInput(input.action, input.tick);
+    }
+    while (engine.currentStatus === 'playing') {
+      engine.step();
+    }
+    const snapshot = engine.snapshot();
+    if (snapshot.status === 'playing') {
+      throw new Error('ghost engine did not settle');
+    }
+    const run = session.finishLocal({
+      status: snapshot.status,
+      elapsedMs: snapshot.elapsedMs,
+      perfects: snapshot.perfects,
+    });
+    return { seed: 7, config: { difficulty: 'normal' }, ghost: run };
+  }
+
+  function achievementFeedbacks(root: HTMLElement): HTMLElement[] {
+    return [
+      ...root.querySelectorAll<HTMLElement>(
+        '[data-testid="achievement-feedback"]',
+      ),
+    ];
+  }
+
+  function unlockedAchievementIds(root: HTMLElement): string[] {
+    return [
+      ...root.querySelectorAll<HTMLElement>(
+        '[data-testid^="achievement-unlocked-"]',
+      ),
+    ].map(
+      (item) =>
+        item.dataset.testid?.slice('achievement-unlocked-'.length) ?? '',
+    );
+  }
+
+  function achievementNextText(root: HTMLElement): string {
+    return (
+      root.querySelector<HTMLElement>('[data-testid="achievement-next"]')
+        ?.textContent ?? ''
+    );
+  }
+
+  function settlementActionElements(root: HTMLElement) {
+    return {
+      save: root.querySelectorAll('[data-testid="overlay-save-seal"]').length,
+      challenge: root.querySelectorAll('[data-testid="challenge-action"]').length,
+      ghost: root.querySelectorAll('[data-testid="ghost-action"]').length,
+    };
+  }
+
+  /** Record the achievement storage reads and writes in invocation order. */
+  function trackAchievementStorage(store: MemoryStore): string[] {
+    const events: string[] = [];
+    const originalGet = store.getItem.bind(store);
+    const originalSet = store.setItem.bind(store);
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      const value = originalGet(key);
+      if (key === ACHIEVEMENT_KEY) {
+        const parsed =
+          value === null
+            ? null
+            : (JSON.parse(value) as StoredAchievementProgress);
+        events.push(
+          `get:${parsed?.plays['zhen-sha'] ?? 'absent'}:${parsed?.dailyDays ?? 'absent'}`,
+        );
+      }
+      return value;
+    });
+    vi.spyOn(store, 'setItem').mockImplementation((key, value) => {
+      if (key === ACHIEVEMENT_KEY) {
+        const parsed = JSON.parse(String(value)) as StoredAchievementProgress;
+        events.push(`set:${parsed.plays['zhen-sha']}:${parsed.dailyDays}`);
+      }
+      originalSet(key, value);
+    });
+    return events;
+  }
+
+  function requiredApi(): ZhenShaDebugApiWithSettlement {
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    return api;
+  }
+
+  it('shows the badge unlocked by an ordinary settlement and the next badge', () => {
+    const services = createServices();
+    const view = mountDebugView(undefined, services);
+    playWin(requiredApi());
+
+    expect(overlay().hidden).toBe(false);
+    const feedbacks = achievementFeedbacks(view.root);
+    expect(feedbacks).toHaveLength(1);
+    expect(
+      required(view.root, '.zhen-sha-overlay-actions').contains(feedbacks[0] ?? null),
+    ).toBe(true);
+    expect(unlockedAchievementIds(view.root)).toEqual(['zhen-sha.first']);
+    expect(feedbacks[0]?.textContent).toContain('新解锁：镇煞·首局');
+    expect(feedbacks[0]?.dataset.compact).toBe('true');
+    expect(achievementNextText(view.root)).toMatch(
+      /^下一枚：.+，还差 \d+ (局|天|款)$/,
+    );
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(1);
+    // Existing settlement actions remain beside the feedback.
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+  });
+
+  it('still shows the next badge line when the settlement unlocks nothing', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 1 });
+    const view = mountDebugView(undefined, services);
+    playWin(requiredApi());
+
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(unlockedAchievementIds(view.root)).toEqual([]);
+    expect(achievementNextText(view.root)).toBe(
+      '下一枚：贪食蛇·首局，还差 1 局',
+    );
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(2);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+  });
+
+  it('shows the all-unlocked copy once every badge is unlocked', () => {
+    const services = createServices();
+    seedAchievementProgress(
+      services.store,
+      {
+        snake: 10,
+        tetris: 10,
+        '2048': 10,
+        breakout: 10,
+        minesweeper: 10,
+        'zhen-sha': 10,
+      },
+      30,
+    );
+    const view = mountDebugView(undefined, services);
+    playWin(requiredApi());
+
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(unlockedAchievementIds(view.root)).toEqual([]);
+    const next = required<HTMLElement>(
+      view.root,
+      '[data-testid="achievement-next"]',
+    );
+    expect(next.dataset.state).toBe('complete');
+    expect(next.textContent).toBe(ALL_ACHIEVEMENTS_UNLOCKED_TEXT);
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(11);
+  });
+
+  it('keeps one feedback node and does not advance progress on repeated syncs', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 9 });
+    const view = mountDebugView(undefined, services);
+    const api = requiredApi();
+    playWin(api);
+
+    const firstFeedback = achievementFeedbacks(view.root)[0];
+    expect(firstFeedback).toBeDefined();
+    expect(unlockedAchievementIds(view.root)).toEqual([
+      'zhen-sha.ten',
+      'plays-10',
+    ]);
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(10);
+    const setItem = vi.spyOn(services.store, 'setItem');
+
+    api.step(12);
+    api.step(12);
+    api.step(12);
+
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(achievementFeedbacks(view.root)[0]).toBe(firstFeedback);
+    expect(unlockedAchievementIds(view.root)).toEqual([
+      'zhen-sha.ten',
+      'plays-10',
+    ]);
+    expect(
+      setItem.mock.calls.filter(([key]) => key === ACHIEVEMENT_KEY),
+    ).toHaveLength(0);
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(10);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('clears the feedback on restart and builds a fresh node for the next duel', () => {
+    const services = createServices();
+    const view = mountDebugView(undefined, services);
+    const api = requiredApi();
+    playWin(api);
+    const firstFeedback = achievementFeedbacks(view.root)[0];
+    expect(firstFeedback).toBeDefined();
+    expect(unlockedAchievementIds(view.root)).toEqual(['zhen-sha.first']);
+
+    required<HTMLButtonElement>(
+      view.root,
+      '[data-testid="overlay-restart"]',
+    ).click();
+    expect(api.getState().status).toBe('playing');
+    expect(achievementFeedbacks(view.root)).toHaveLength(0);
+    expect(firstFeedback?.isConnected).toBe(false);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 0,
+      ghost: 0,
+    });
+
+    playWin(api);
+    const secondFeedback = achievementFeedbacks(view.root)[0];
+    expect(secondFeedback).toBeDefined();
+    expect(secondFeedback).not.toBe(firstFeedback);
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(unlockedAchievementIds(view.root)).toEqual([]);
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(2);
+  });
+
+  it('clears the feedback on destroy', () => {
+    const view = mountDebugView();
+    playWin(requiredApi());
+    const feedback = achievementFeedbacks(view.root)[0];
+    expect(feedback).toBeDefined();
+
+    view.handle.destroy();
+
+    expect(feedback?.isConnected).toBe(false);
+    expect(achievementFeedbacks(view.root)).toHaveLength(0);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 0,
+      ghost: 0,
+    });
+  });
+
+  it('clears the feedback when the route unmounts the view', () => {
+    window.location.hash = '#/games/zhen-sha?debug=1&seed=7';
+    const controller = new AbortController();
+    const view = mountView(controller.signal);
+    playWin(requiredApi());
+    const feedback = achievementFeedbacks(view.root)[0];
+    expect(feedback).toBeDefined();
+
+    controller.abort();
+
+    expect(feedback?.isConnected).toBe(false);
+    expect(achievementFeedbacks(view.root)).toHaveLength(0);
+  });
+
+  it('reads progress around every write and includes a daily check-in unlock', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 0 }, 2);
+    const events = trackAchievementStorage(services.store);
+    const view = mountDebugView(undefined, services, dailyStart());
+    playWin(requiredApi());
+
+    expect(events[0]).toBe('get:0:2');
+    expect(events.at(-1)).toBe('get:1:3');
+    expect(events.indexOf('set:1:2')).toBeGreaterThan(0);
+    expect(events.indexOf('set:1:3')).toBeGreaterThan(
+      events.indexOf('set:1:2'),
+    );
+    expect(events.indexOf('set:1:3')).toBeLessThan(events.length - 1);
+    expect(unlockedAchievementIds(view.root)).toEqual([
+      'zhen-sha.first',
+      'daily-3',
+    ]);
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+  });
+
+  it('counts a ghost replay settlement and keeps its existing actions', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 9 });
+    const view = mountDebugView(undefined, services, ghostReplayStart());
+    const api = requiredApi();
+    expect(api.getState().ghost.mode).toBe('replay');
+    playWin(api);
+
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(unlockedAchievementIds(view.root)).toEqual([
+      'zhen-sha.ten',
+      'plays-10',
+    ]);
+    expect(storedAchievementProgress(services.store).plays['zhen-sha']).toBe(10);
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    // A replay never records a local run, so only the challenge action and
+    // the fixed save entry remain beside the feedback.
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 0,
+    });
+  });
+
+  it('shows feedback with a challenge-linked settlement and keeps the challenge action', () => {
+    const friendCard: ReportCard = {
+      gameId: 'zhen-sha',
+      gameTitle: '镇煞',
+      result: 'lost',
+      primaryNumber: 0,
+      secondaryNumbers: [2.1, 1, 4],
+      timeLabel: '2026-12-05 20:00',
+      accent: '#f6c453',
+    };
+    const services = createServices();
+    const start: GameStart = {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+      challenge: { card: friendCard },
+    };
+    const view = mountDebugView(undefined, services, start);
+    playWin(requiredApi());
+
+    expect(achievementFeedbacks(view.root)).toHaveLength(1);
+    expect(unlockedAchievementIds(view.root)).toEqual(['zhen-sha.first']);
+    expect(
+      view.root.querySelector('[data-testid="challenge-compare"]'),
+    ).not.toBeNull();
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+  });
+
+  it('hides feedback when only the before read fails and keeps every existing action', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 4, tetris: 2 }, 1);
+    const originalGet = services.store.getItem.bind(services.store);
+    let achievementReads = 0;
+    vi.spyOn(services.store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('achievement storage read failed before writes');
+        }
+      }
+      return originalGet(key);
+    });
+    const view = mountDebugView(undefined, services);
+    playWin(requiredApi());
+
+    expect(achievementReads).toBe(2);
+    expect(achievementFeedbacks(view.root)).toHaveLength(0);
+    expect(
+      required(view.root, '.zhen-sha-overlay-actions').textContent,
+    ).not.toContain('新解锁');
+    const progress = storedAchievementProgress(services.store);
+    expect(progress.plays['zhen-sha']).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('hides feedback when only the after read fails and keeps every existing action', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 4, tetris: 2 }, 1);
+    const originalGet = services.store.getItem.bind(services.store);
+    let achievementReads = 0;
+    vi.spyOn(services.store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 3) {
+          throw new Error('achievement storage read failed after writes');
+        }
+      }
+      return originalGet(key);
+    });
+    const view = mountDebugView(undefined, services);
+    playWin(requiredApi());
+
+    expect(achievementReads).toBe(3);
+    expect(achievementFeedbacks(view.root)).toHaveLength(0);
+    expect(
+      required(view.root, '.zhen-sha-overlay-actions').textContent,
+    ).not.toContain('新解锁');
+    const progress = storedAchievementProgress(services.store);
+    expect(progress.plays['zhen-sha']).toBe(5);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+  });
+
+  it('hides feedback on failed reads without blocking a daily check-in or overwriting progress', () => {
+    const services = createServices();
+    seedAchievementProgress(services.store, { 'zhen-sha': 4, tetris: 2 }, 1);
+    const originalStored = services.store.getItem(ACHIEVEMENT_KEY);
+    const originalGet = services.store.getItem.bind(services.store);
+    vi.spyOn(services.store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        throw new Error('achievement storage read failed');
+      }
+      return originalGet(key);
+    });
+    const view = mountDebugView(undefined, services, dailyStart());
+    playWin(requiredApi());
+
+    expect(achievementFeedbacks(view.root)).toHaveLength(0);
+    expect(originalGet(ACHIEVEMENT_KEY)).toBe(originalStored);
+    const progress = JSON.parse(
+      originalGet(ACHIEVEMENT_KEY) ?? '{}',
+    ) as StoredAchievementProgress;
+    expect(progress.plays['zhen-sha']).toBe(4);
+    expect(progress.plays.tetris).toBe(2);
+    expect(progress.dailyDays).toBe(1);
+    expect(settlementActionElements(view.root)).toEqual({
+      save: 1,
+      challenge: 1,
+      ghost: 1,
+    });
+    expect(createReportHistory(services.storage).list()).toHaveLength(1);
+    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
+  });
+
+  it('keeps the achievement feedback in flow and shrinks the seal on short phones', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /\.zhen-sha-overlay-actions \.achievement-settlement\s*\{[^}]*flex:\s*1 1 100%[^}]*min-width:\s*0[^}]*max-width:\s*100%/,
+    );
+    expect(css).not.toMatch(
+      /\.achievement-settlement\s*\{[^}]*position:\s*(?:absolute|fixed)/,
+    );
+    // The short-phone seal rule must sit inside the (max-width: 560px) and
+    // (max-height: 680px) block and apply to `.zhen-sha-settlement-canvas`
+    // directly: a rule that depends on a class added at settlement time can
+    // be applied a frame late in WebKit, letting 375x667 overflow. The seal
+    // must stay above the 320x640 e2e minimum (120px) and small enough to
+    // leave room for the feedback row (150px).
+    const mediaOpen = '@media (max-width: 560px) and (max-height: 680px) {';
+    const start = css.indexOf(mediaOpen);
+    expect(start).toBeGreaterThanOrEqual(0);
+    let depth = 0;
+    let end = -1;
+    for (let index = start + mediaOpen.length - 1; index < css.length; index += 1) {
+      if (css[index] === '{') {
+        depth += 1;
+      } else if (css[index] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = index;
+          break;
+        }
+      }
+    }
+    expect(end).toBeGreaterThan(start);
+    const mediaBlock = css.slice(start, end + 1).replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+    const sealRule = /[{}]\s*\.zhen-sha-settlement-canvas\s*\{([^}]*)\}/.exec(
+      mediaBlock,
+    );
+    expect(sealRule).not.toBeNull();
+    const maxWidth = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(sealRule?.[1] ?? '');
+    expect(maxWidth).not.toBeNull();
+    const limit = Number(maxWidth?.[1]);
+    expect(limit).toBeGreaterThan(120);
+    expect(limit).toBeLessThanOrEqual(150);
   });
 });
