@@ -33,6 +33,8 @@ const CSS = readFileSync(
   'utf8',
 );
 
+const CSS_CODE = stripSourceComments(CSS);
+
 /** Strip comments so prose in a source file cannot satisfy or break a check. */
 function stripSourceComments(source: string): string {
   return source
@@ -80,8 +82,13 @@ function definitionOf(id: string) {
 function mount(
   before: AchievementProgress,
   after: AchievementProgress,
+  compact = false,
 ): HTMLElement {
-  const element = createAchievementSettlement(before, after);
+  const element = createAchievementSettlement(
+    before,
+    after,
+    compact ? { compact: true } : {},
+  );
   document.body.append(element);
   return element;
 }
@@ -423,6 +430,96 @@ describe('malformed and boundary progress', () => {
   });
 });
 
+describe('compact layout', () => {
+  it('opts into the fixed compact class and data attribute only when compact is true', () => {
+    const progress = progressWith({ snake: 1 });
+    const regular = mount(progress, progress);
+    const compact = mount(progress, progress, true);
+
+    expect(regular.className).toBe('achievement-settlement');
+    expect(regular.dataset.compact).toBeUndefined();
+    expect(compact.className).toBe(
+      'achievement-settlement achievement-settlement--compact',
+    );
+    expect(compact.dataset.compact).toBe('true');
+    expect(compact.dataset.testid).toBe('achievement-feedback');
+    expect(compact.getAttribute('aria-label')).toBe('成就反馈');
+    expect(
+      compact.querySelector('[data-testid="achievement-feedback"]'),
+    ).toBeNull();
+  });
+
+  it('keeps newly unlocked badges and the next-badge row in compact mode', () => {
+    const element = mount(progressWith(), progressWith({ snake: 1 }), true);
+    const items = unlockedItems(element);
+
+    expect(items).toHaveLength(1);
+    const item = items[0];
+    if (item === undefined) throw new Error('expected one unlocked badge');
+    expect(item.dataset.testid).toBe('achievement-unlocked-snake.first');
+    expect(item.textContent).toBe('新解锁：贪食蛇·首局');
+    expect(required(element, 'achievement-next').textContent).toBe(
+      '下一枚：俄罗斯方块·首局，还差 1 局',
+    );
+  });
+
+  it('still shows the next-badge row in compact mode when nothing unlocks', () => {
+    const element = mount(progressWith(), progressWith(), true);
+
+    expect(unlockedItems(element)).toHaveLength(0);
+    const next = required(element, 'achievement-next');
+    expect(next.dataset.state).toBeUndefined();
+    expect(next.textContent).toBe('下一枚：贪食蛇·首局，还差 1 局');
+  });
+
+  it('keeps the full unlocked list and all-unlocked copy in compact mode', () => {
+    const transition = mount(progressWith(), allUnlocked(), true);
+    expect(unlockedItems(transition)).toHaveLength(ACHIEVEMENT_TOTAL);
+    for (const definition of ACHIEVEMENT_CATALOG) {
+      expect(
+        required(transition, `achievement-unlocked-${definition.id}`)
+          .textContent,
+      ).toContain(definition.title);
+    }
+    const complete = required(transition, 'achievement-next');
+    expect(complete.dataset.state).toBe('complete');
+    expect(complete.textContent).toBe(ALL_ACHIEVEMENTS_UNLOCKED_TEXT);
+
+    const alreadyComplete = mount(allUnlocked(), allUnlocked(), true);
+    expect(unlockedItems(alreadyComplete)).toHaveLength(0);
+    const completedNext = required(alreadyComplete, 'achievement-next');
+    expect(completedNext.dataset.state).toBe('complete');
+    expect(completedNext.textContent).toBe(ALL_ACHIEVEMENTS_UNLOCKED_TEXT);
+    expect(completedNext.textContent).not.toContain('还差');
+  });
+
+  it('does not drop or rewrite any information compared with the default layout', () => {
+    const scenarios: readonly [AchievementProgress, AchievementProgress][] = [
+      [progressWith(), progressWith({ snake: 1 })],
+      [progressWith(), progressWith()],
+      [progressWith({ snake: 9 }), progressWith({ snake: 10 })],
+      [progressWith(), allUnlocked()],
+      [allUnlocked(), allUnlocked()],
+    ];
+
+    for (const [before, after] of scenarios) {
+      const regular = mount(before, after);
+      const compact = mount(before, after, true);
+      expect(compact.textContent).toBe(regular.textContent);
+      expect(
+        compact.querySelectorAll('[data-testid^="achievement-unlocked-"]')
+          .length,
+      ).toBe(
+        regular.querySelectorAll('[data-testid^="achievement-unlocked-"]')
+          .length,
+      );
+      expect(required(compact, 'achievement-next').textContent).toBe(
+        required(regular, 'achievement-next').textContent,
+      );
+    }
+  });
+});
+
 describe('purity and module contract', () => {
   it('imports only the shared feedback contract, its progress type and its CSS', () => {
     const specifiers = [...SOURCE_CODE.matchAll(
@@ -598,5 +695,59 @@ describe('achievement settlement styles', () => {
     expect(CSS).toContain('var(--border-strong)');
     expect(CSS).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(CSS).not.toMatch(/\b(?:rgb|hsl)a?\(/i);
+  });
+
+  it('tightens only spacing and type sizes in compact mode', () => {
+    const compactRules = [...CSS_CODE.matchAll(
+      /([^{}]*\.achievement-settlement--compact[^{}]*)\{([^}]*)\}/g,
+    )].map((match) => ({
+      selector: match[1]?.trim() ?? '',
+      declarations: (match[2] ?? '')
+        .split(';')
+        .map((declaration) => declaration.trim())
+        .filter((declaration) => declaration.length > 0),
+    }));
+
+    expect(compactRules.map((rule) => rule.selector)).toEqual([
+      '.achievement-settlement--compact',
+      '.achievement-settlement--compact .achievement-settlement__unlocked',
+      '.achievement-settlement--compact .achievement-settlement__unlocked-item',
+      '.achievement-settlement--compact .achievement-settlement__next',
+    ]);
+    const allowedProperties = new Set([
+      'gap',
+      'padding',
+      'border-radius',
+      'font-size',
+      'line-height',
+    ]);
+    for (const rule of compactRules) {
+      for (const declaration of rule.declarations) {
+        const property = declaration.split(':')[0]?.trim();
+        expect(property).toBeDefined();
+        expect(allowedProperties.has(property ?? '')).toBe(true);
+      }
+    }
+    expect(CSS_CODE).toMatch(
+      /\.achievement-settlement--compact\s*\{[^}]*gap:\s*4px/s,
+    );
+    expect(CSS_CODE).toMatch(
+      /\.achievement-settlement--compact\s+\.achievement-settlement__unlocked-item\s*\{[^}]*font-size:\s*0\.7rem/s,
+    );
+    expect(CSS_CODE).toMatch(
+      /\.achievement-settlement--compact\s+\.achievement-settlement__next\s*\{[^}]*font-size:\s*0\.74rem/s,
+    );
+  });
+
+  it('keeps the base wrap and shrink rules in force for compact content', () => {
+    expect(CSS_CODE).not.toMatch(
+      /\.achievement-settlement--compact[^{}]*\{[^}]*(?:^|[;{])\s*(?:white-space|overflow|width|height|display|visibility)\s*:/s,
+    );
+    expect(CSS_CODE.split('.achievement-settlement--compact')[0]).toMatch(
+      /\.achievement-settlement__unlocked-item\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%[^}]*overflow-wrap:\s*anywhere/s,
+    );
+    expect(CSS_CODE.split('.achievement-settlement--compact')[0]).toMatch(
+      /\.achievement-settlement__next\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%[^}]*overflow-wrap:\s*anywhere/s,
+    );
   });
 });

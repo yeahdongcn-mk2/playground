@@ -33,6 +33,12 @@ export const ALL_ACHIEVEMENTS_UNLOCKED_TEXT = '18 枚徽章已全部解锁';
 export interface AchievementSettlementDependencies {
   /** Document that owns the created elements. Defaults to the global one. */
   readonly document?: Document;
+  /**
+   * Tighten spacing and type sizes for narrow settlement overlays. Compact mode
+   * only adds the `achievement-settlement--compact` class; it never removes
+   * unlocked badges, the next-badge line or the all-unlocked copy.
+   */
+  readonly compact?: boolean;
 }
 
 /** The document the feedback block uses when none is injected. */
@@ -93,8 +99,13 @@ export function createAchievementSettlement(
 ): HTMLElement {
   const document = requireDocument(dependencies.document);
   const element = document.createElement('section');
-  element.className = 'achievement-settlement';
+  element.className = dependencies.compact
+    ? 'achievement-settlement achievement-settlement--compact'
+    : 'achievement-settlement';
   element.dataset.testid = 'achievement-feedback';
+  if (dependencies.compact) {
+    element.dataset.compact = 'true';
+  }
   element.setAttribute('aria-label', '成就反馈');
 
   const unlocked = newlyUnlockedAchievements(before, after);
