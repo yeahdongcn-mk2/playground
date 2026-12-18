@@ -285,42 +285,49 @@
 }
 
 /*
- * Narrow-screen settlement: the phone stage is a ~296px square with
- * `overflow: hidden`, while a cleared level or finished run card is taller
- * once the shared achievement feedback and the challenge action are present.
- * On levelclear / gameover the overlay leaves the stage, becomes a fixed
- * viewport layer and scrolls vertically if it ever outgrows the screen. The
- * stage needs an explicit z-index because `isolation: isolate` makes it a
- * stacking context: without it the sticky site header (z-index 20) paints over
- * the fixed layer. Ready / running keep the in-stage overlay unchanged.
+ * Terminal settlement (Issues #814, #1446): the stage is a clipped 2:3 box
+ * (`overflow: hidden`, ~296px wide on a 320px phone and ~218px on 768x640),
+ * while a cleared-level or finished-run card carrying the save action,
+ * challenge block and shared achievement feedback is taller than it at any
+ * viewport size — narrow phones, 561-860px layouts, landscape/short windows,
+ * and roomier edge viewports such as 1024x768 and 861x800. A fixed breakpoint
+ * cannot know when the card stops fitting, so every levelclear / gameover
+ * overlay leaves the stage entirely and becomes a viewport-level fixed layer
+ * that scrolls vertically when the card outgrows the screen. The stage needs an
+ * explicit z-index because `isolation: isolate` makes it a stacking context
+ * and the sticky site header (z-index 20) would otherwise paint over the fixed
+ * layer. The terminal layer is guarded by `:not([hidden])`, so the base
+ * `.breakout-overlay[hidden]` rule still wins if a settled overlay is hidden.
+ * Ready / running / paused keep the in-stage overlay unchanged, and the narrow
+ * HUD / card rules below keep their own width-only breakpoint.
  */
+.breakout-game[data-status="levelclear"] .breakout-overlay:not([hidden]),
+.breakout-game[data-status="gameover"] .breakout-overlay:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Short cards centre; a taller card starts at the top and scrolls. */
+.breakout-game[data-status="levelclear"] .breakout-overlay-card,
+.breakout-game[data-status="gameover"] .breakout-overlay-card {
+  margin-block: auto;
+}
+
+.breakout-game[data-status="levelclear"] .breakout-stage,
+.breakout-game[data-status="gameover"] .breakout-stage {
+  z-index: 30;
+}
+
 @media (max-width: 560px) {
-  .breakout-game[data-status="levelclear"] .breakout-overlay:not([hidden]),
-  .breakout-game[data-status="gameover"] .breakout-overlay:not([hidden]) {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 12px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  /* Short cards centre; a taller card starts at the top and scrolls. */
-  .breakout-game[data-status="levelclear"] .breakout-overlay-card,
-  .breakout-game[data-status="gameover"] .breakout-overlay-card {
-    margin-block: auto;
-  }
-
-  .breakout-game[data-status="levelclear"] .breakout-stage,
-  .breakout-game[data-status="gameover"] .breakout-stage {
-    z-index: 30;
-  }
-
   .breakout-hud {
     gap: 6px;
   }
