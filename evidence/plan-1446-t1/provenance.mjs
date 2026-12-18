@@ -349,4 +349,3 @@ const invokedDirectly =
 if (invokedDirectly) {
   process.exitCode = main(process.argv.slice(2));
 }
-

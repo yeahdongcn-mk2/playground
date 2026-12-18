@@ -498,6 +498,14 @@ describe('evidence/plan-1446-t1 committed files and PNG bytes', () => {
     ).toEqual(SHOTS.map((shot) => shot.file).sort());
   });
 
+  it('keeps provenance sources ending with a single newline', () => {
+    for (const file of ['provenance.mjs', 'provenance.d.mts']) {
+      const text = readFileSync(join(EVIDENCE_DIR, file), 'utf8');
+      expect(text.endsWith('\n'), `${file} has trailing newline`).toBe(true);
+      expect(text.endsWith('\n\n'), `${file} has no extra blank line`).toBe(false);
+    }
+  });
+
   it('pins every PNG signature, IHDR size, byte length and sha256', () => {
     for (const shot of SHOTS) {
       const bytes = readFileSync(join(EVIDENCE_DIR, shot.file));
