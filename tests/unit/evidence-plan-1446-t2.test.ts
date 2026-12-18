@@ -1,0 +1,193 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Structural guard for the 2048 terminal settlement overlay Before / After
+ * evidence (Issue #1446 t2). The evidence must be reproducible on any current
+ * main working tree: capture validates only the two pinned git-archive trees
+ * (Before c4b081cd, After ef01db10) and never hashes or compares the current
+ * working tree product files.
+ */
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const EVIDENCE_RELATIVE = 'evidence/plan-1446-t2';
+const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
+const README_PATH = join(EVIDENCE_DIR, 'README.md');
+const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
+const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
+const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
+
+const BEFORE_COMMIT = 'c4b081cd85b10b1905ab2ecf950f925f6f528328';
+const BEFORE_SHORT = 'c4b081cd';
+const AFTER_COMMIT = 'ef01db10c42287115844dfe3753440baaac58c34';
+const AFTER_SHORT = 'ef01db10';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '3e3397c521221c969f2cbc05cdb806c2260b7d9ae730b97d9492f0794d274455';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '04f1fbabb20dd0039661ad95fb3555a371463624ac29f218ad0e35598acdb0f2';
+const BEFORE_PRODUCT_FILE_COUNT = 161;
+const AFTER_PRODUCT_FILE_COUNT = 161;
+const CAPTURE_COMMAND =
+  `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${AFTER_COMMIT}`;
+
+interface PinnedProvenance {
+  readonly commit: string;
+  readonly root: string;
+  readonly productTreeSha256: string;
+  readonly fileCount: number;
+}
+
+interface CaptureReport {
+  readonly script: string;
+  readonly issue: number;
+  readonly subtask: string;
+  readonly captureCommand: string;
+  readonly baselineCommit: string;
+  readonly baselineShort: string;
+  readonly afterCommit: string;
+  readonly afterShort: string;
+  readonly provenance: {
+    readonly before: PinnedProvenance;
+    readonly after: PinnedProvenance;
+  };
+}
+
+const PINNED_PROVENANCE = {
+  before: {
+    commit: BEFORE_COMMIT,
+    root: '.plan/plan-1446-t2-before',
+    productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+    fileCount: BEFORE_PRODUCT_FILE_COUNT,
+  },
+  after: {
+    commit: AFTER_COMMIT,
+    root: '.plan/plan-1446-t2-after',
+    productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+    fileCount: AFTER_PRODUCT_FILE_COUNT,
+  },
+} as const;
+
+const reportText = readFileSync(REPORT_PATH, 'utf8');
+const report = JSON.parse(reportText) as CaptureReport;
+const readme = readFileSync(README_PATH, 'utf8');
+const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
+
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+describe('plan-1446-t2 fixed archive provenance', () => {
+  it('records only the two pinned archive trees in the capture report', () => {
+    expect(report.script).toBe(SCRIPT_NAME);
+    expect(report.issue).toBe(1446);
+    expect(report.subtask).toBe('t2');
+    expect(report.captureCommand).toBe(CAPTURE_COMMAND);
+    expect(report.baselineCommit).toBe(BEFORE_COMMIT);
+    expect(report.baselineShort).toBe(BEFORE_SHORT);
+    expect(report.afterCommit).toBe(AFTER_COMMIT);
+    expect(report.afterShort).toBe(AFTER_SHORT);
+    expect(report.provenance).toEqual(PINNED_PROVENANCE);
+    expect(Object.keys(report.provenance).sort()).toEqual(['after', 'before']);
+    expect(reportText).not.toContain('workingTree');
+  });
+
+  it('pins both archive digests, file counts and fixed commits in capture.mjs', () => {
+    const code = stripComments(captureSource);
+    for (const expected of [
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+      BEFORE_PRODUCT_TREE_SHA256,
+      AFTER_PRODUCT_TREE_SHA256,
+      `BEFORE_PRODUCT_FILE_COUNT = ${String(BEFORE_PRODUCT_FILE_COUNT)}`,
+      `AFTER_PRODUCT_FILE_COUNT = ${String(AFTER_PRODUCT_FILE_COUNT)}`,
+    ]) {
+      expect(code, expected).toContain(expected);
+    }
+  });
+
+  it('never hashes or compares the current working tree product digest', () => {
+    const code = stripComments(captureSource);
+    expect(code).not.toContain('workingTree');
+    expect(code).not.toMatch(
+      /computeProductTreeDigest\(\s*(?:CAPTURE_REPO_ROOT|REPO_ROOT|process\.cwd\(\))/,
+    );
+    expect(code).not.toMatch(/afterTree\.productTreeSha256\s*===/);
+    // `computeProductTreeDigest` is only called for the fixed archive root
+    // passed into prepareRoot, never for the repository checkout.
+    const digestArguments = [
+      ...code.matchAll(/computeProductTreeDigest\(\s*([^,)]+)/g),
+    ].map((match) => match[1]?.trim());
+    expect(digestArguments).toEqual(['root']);
+  });
+
+  it('documents the pinned archive provenance and arbitrary-worktree recapture in the README', () => {
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    for (const expected of [
+      BEFORE_COMMIT,
+      AFTER_COMMIT,
+      BEFORE_PRODUCT_TREE_SHA256,
+      AFTER_PRODUCT_TREE_SHA256,
+      '.plan/plan-1446-t2-before',
+      '.plan/plan-1446-t2-after',
+      `git archive ${BEFORE_SHORT} | tar -x -C .plan/plan-1446-t2-before`,
+      `git archive ${AFTER_SHORT} | tar -x -C .plan/plan-1446-t2-after`,
+      CAPTURE_COMMAND,
+    ]) {
+      expect(flatReadme, expected).toContain(expected);
+    }
+    expect(flatReadme).toContain('两棵固定归档树');
+    expect(flatReadme).toContain('不是当前工作树');
+    expect(flatReadme).toContain('不计算也不比较当前工作树');
+    expect(flatReadme).toContain('任意当前 `main` 工作树');
+    expect(flatReadme).toContain('产品树可与 `ef01db10` 不同');
+
+    // Stale claims that recapture requires the current worktree to equal After.
+    expect(flatReadme).not.toContain('与当前工作树产品树一致');
+    expect(flatReadme).not.toMatch(/当前工作树[^。]{0,60}?(?:一致|相同|等于)/);
+    expect(flatReadme).not.toMatch(/After[^。]{0,40}?与当前工作树/);
+  });
+});
+
+describe('plan-1446-t2 capture command contract', () => {
+  it('declares only the fixed desktop target and preview port', () => {
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT_PATH, '--print-capture-targets'],
+      { encoding: 'utf8', timeout: 60_000 },
+    );
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual({
+      script: SCRIPT_NAME,
+      targets: ['desktop'],
+      previewPort: 4646,
+    });
+  });
+
+  it('keeps --after-commit required and rejects commits other than the pinned After archive', () => {
+    const missing = spawnSync(process.execPath, [SCRIPT_PATH], {
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    expect(missing.status).not.toBe(0);
+    expect(missing.stderr).toContain(
+      `Pass --after-commit ${AFTER_COMMIT} naming the pinned After archive commit (${AFTER_SHORT})`,
+    );
+
+    const otherCommit = '1'.repeat(40);
+    const other = spawnSync(
+      process.execPath,
+      [SCRIPT_PATH, '--after-commit', otherCommit],
+      { encoding: 'utf8', timeout: 60_000 },
+    );
+    expect(other.status).not.toBe(0);
+    expect(other.stderr).toContain(
+      `--after-commit ${otherCommit} does not match the pinned After archive commit ${AFTER_COMMIT}`,
+    );
+    expect(other.stderr).toContain(`git archive ${AFTER_SHORT}`);
+  });
+});
