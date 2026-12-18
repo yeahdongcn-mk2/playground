@@ -26,9 +26,9 @@
  * `--after-commit` must equal the pinned After archive commit; the flag is
  * validated before any tree is built. Both archive trees have pinned
  * product-tree digests and file counts and are validated before building; the
- * current working tree is never compared. Both
- * trees are built with vite + PWA generation, served by vite preview and
- * rendered by real Chromium at seven viewports (1440x1000, 1280x720, 1024x768,
+ * current working tree is never compared. Both trees are built with vite + PWA
+ * generation, served by vite preview and rendered by real Chromium at seven
+ * viewports (1440x1000, 1280x720, 1024x768,
  * 861x800, 768x640, 667x375, 320x640). The scene is the deterministic 2048
  * stuck board with seeded achievement progress: gameover with the shared
  * achievement feedback (two unlocks + next badge), save action, challenge
@@ -68,7 +68,7 @@ import {
   AFTER_COMMIT,
   BASELINE_COMMIT,
   archivePinForPhase,
-  assertPinnedArchiveTree,
+  preparePinnedArchiveTree,
   resolveAfterCommitFlag,
 } from '../../scripts/lib/plan-1472-evidence.mjs';
 import {
@@ -198,16 +198,13 @@ function linkSharedDependencies(root) {
 }
 
 function prepareRoot(root, phase) {
-  const pin = archivePinForPhase(phase);
-  const prepare =
-    `mkdir -p ${displayRoot(root)} && git archive ${pin.commit.slice(0, 8)} | ` +
-    `tar -x -C ${displayRoot(root)}`;
-  check(
-    existsSync(join(root, 'package.json')),
-    `Missing ${phase} product tree at ${displayRoot(root)}. Prepare it on the host with:\n  ${prepare}`,
-  );
-  const digest = computeProductTreeDigest(root, { prepareCommand: prepare });
-  return assertPinnedArchiveTree(phase, digest, { root: displayRoot(root) });
+  return preparePinnedArchiveTree({
+    phase,
+    root,
+    displayRoot,
+    exists: existsSync,
+    computeDigest: computeProductTreeDigest,
+  });
 }
 
 function buildTree(root, label) {

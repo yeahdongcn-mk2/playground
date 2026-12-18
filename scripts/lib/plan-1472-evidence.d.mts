@@ -17,14 +17,12 @@ export const AFTER_PRODUCT_TREE_SHA256: string;
 export const AFTER_PRODUCT_FILE_COUNT: number;
 /** Option name the capture script accepts for the pinned After archive. */
 export const AFTER_COMMIT_FLAG: string;
-/** Before and After archive phases, in evidence order. */
-export const ARCHIVE_PHASES: readonly ['before', 'after'];
 
 /** Before / After archive phase name. */
-export type ArchivePhase = 'before' | 'after';
+export type Plan1472ArchivePhase = 'before' | 'after';
 
 /** Pinned provenance for one fixed archive tree. */
-export interface ArchivePin {
+export interface Plan1472ArchivePin {
   readonly commit: string;
   readonly root: string;
   readonly productTreeSha256: string;
@@ -32,13 +30,17 @@ export interface ArchivePin {
 }
 
 /** Product-tree digest returned by `computeProductTreeDigest`. */
-export interface ArchiveTreeDigest {
+export interface Plan1472ArchiveTreeDigest {
   readonly sha256: string;
   readonly files: Readonly<Record<string, string>>;
 }
 
+export class Plan1472EvidenceError extends Error {}
+
 /** Return the pinned commit, archive root, digest and file count for one phase. */
-export function archivePinForPhase(phase: ArchivePhase): ArchivePin;
+export function archivePinForPhase(
+  phase: Plan1472ArchivePhase,
+): Plan1472ArchivePin;
 
 /**
  * Validate one prepared archive tree against its phase pin and return the
@@ -46,10 +48,34 @@ export function archivePinForPhase(phase: ArchivePhase): ArchivePin;
  * aggregate sha256 or the file count differs from the pin.
  */
 export function assertPinnedArchiveTree(
-  phase: ArchivePhase,
-  digest: ArchiveTreeDigest,
+  phase: Plan1472ArchivePhase,
+  digest: unknown,
   options?: { readonly root?: string },
-): ArchivePin;
+): Plan1472ArchivePin;
+
+/** Options for preparing and validating one fixed archive tree. */
+export interface Plan1472PreparePinnedArchiveTreeOptions {
+  readonly phase: Plan1472ArchivePhase;
+  /** Host path of the extracted fixed archive tree. */
+  readonly root: string;
+  /** Repository-relative label recorded in provenance and error messages. */
+  readonly displayRoot: (root: string) => string;
+  /** Probe for the tree's `package.json`; normally `existsSync`. */
+  readonly exists: (path: string) => boolean;
+  /** Product-tree digest; normally `computeProductTreeDigest`. */
+  readonly computeDigest: (
+    root: string,
+    options: { readonly prepareCommand: string },
+  ) => Plan1472ArchiveTreeDigest;
+}
+
+/**
+ * Prepare and validate one fixed archive tree through the production flow,
+ * returning its pinned provenance record.
+ */
+export function preparePinnedArchiveTree(
+  options: Plan1472PreparePinnedArchiveTreeOptions,
+): Plan1472ArchivePin;
 
 /**
  * Parse `--after-commit` and require it to equal the pinned After archive
