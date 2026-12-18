@@ -3450,6 +3450,21 @@ describe('snake terminal overlay CSS contract', () => {
     },
   );
 
+  it('keeps the terminal viewport layer unconditional at the top level', () => {
+    // Issue #1473: the fallback to a max-width/max-height media query clipped
+    // the card at roomy edge viewports; the fixed layer must not be nested in
+    // any @media block.
+    const terminalOverlayRules = parseSnakeCssRules(SNAKE_CSS).filter((rule) =>
+      rule.selectors.some(
+        (selector) => selector === GAMEOVER_OVERLAY || selector === WON_OVERLAY,
+      ),
+    );
+    expect(terminalOverlayRules.length).toBeGreaterThan(0);
+    for (const rule of terminalOverlayRules) {
+      expect(rule.media, rule.selectors.join(', ')).toBeNull();
+    }
+  });
+
   it('keeps the other 560px phone rules at the narrow breakpoint only', () => {
     const phone = { width: 320, height: 640 };
     const wide = { width: 768, height: 640 };
