@@ -285,16 +285,19 @@
 }
 
 /*
- * Narrow-screen settlement (same pattern as Snake / Minesweeper #814): the
- * phone stage is a ~296px square with `overflow: hidden`, while the finished
- * card is taller once the shared achievement feedback and the challenge action
- * are present. On gameover the overlay leaves the stage, becomes a fixed
- * viewport layer and scrolls vertically if it ever outgrows the screen. The
- * stage needs an explicit z-index because `isolation: isolate` makes it a
- * stacking context: without it the sticky site header (z-index 20) paints over
- * the fixed layer. Ready / playing keep the in-stage overlay unchanged.
+ * Viewport-level settlement (same pattern as Snake / Minesweeper #814): the
+ * square stage has `overflow: hidden`, while the finished card is taller once
+ * the shared achievement feedback and the challenge action are present. On
+ * gameover the overlay leaves the stage, becomes a fixed viewport layer and
+ * scrolls vertically if it ever outgrows the screen. The combined width /
+ * height query pulls that layer out whenever the stage is too small: narrow
+ * screens, 561-860px layouts, landscape phones and short desktop windows
+ * (<=720px tall) all share it. The stage needs an explicit z-index because
+ * `isolation: isolate` makes it a stacking context: without it the sticky site
+ * header (z-index 20) paints over the fixed layer. Ready / playing keep the
+ * in-stage overlay unchanged.
  */
-@media (max-width: 560px) {
+@media (max-width: 860px), (max-height: 720px) {
   .game-2048[data-status="gameover"] .game-2048-overlay:not([hidden]) {
     position: fixed;
     inset: 0;
@@ -317,7 +320,10 @@
   .game-2048[data-status="gameover"] .game-2048-stage {
     z-index: 30;
   }
+}
 
+/* Narrow-screen HUD, panel and card sizing; the settlement layer is separate. */
+@media (max-width: 560px) {
   .game-2048-panel {
     min-width: 0;
   }
