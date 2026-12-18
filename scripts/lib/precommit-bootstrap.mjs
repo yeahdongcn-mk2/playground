@@ -28,7 +28,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   dirname,
   isAbsolute,
@@ -271,13 +271,51 @@ export function readPreCommitManifest({
 }
 
 /**
+ * Recursively list every file under `sourceDir` as a clean POSIX relative
+ * path. Directories are traversed; symlinks and other leaf entries are treated
+ * as files so an unexpected entry cannot hide from verification.
+ *
+ * @param {string} sourceDir
+ * @param {string} manifestPath
+ * @returns {string[]}
+ */
+function listSourceFiles(sourceDir, manifestPath) {
+  const files = [];
+  const walk = (absoluteDir, relativeDir) => {
+    let entries;
+    try {
+      entries = readdirSync(absoluteDir, { withFileTypes: true });
+    } catch (error) {
+      throw new PreCommitBootstrapError(
+        `Cannot read pre-commit source directory ${absoluteDir} while ` +
+          `checking ${manifestPath}: ${errorMessage(error)}. ${SOURCE_CONFIG_HINT}`,
+      );
+    }
+    for (const entry of entries) {
+      const relativePath =
+        relativeDir === '' ? entry.name : `${relativeDir}/${entry.name}`;
+      const absolutePath = join(absoluteDir, entry.name);
+      if (entry.isDirectory()) {
+        walk(absolutePath, relativePath);
+      } else {
+        files.push(relativePath);
+      }
+    }
+  };
+  walk(sourceDir, '');
+  return files.sort();
+}
+
+/**
  * Verify one offline source directory end to end.
  *
  * The manifest must pin {@link PRE_COMMIT_VERSION}, list `get-pip.py` and at
  * least one `wheelhouse/*.whl` file, and every listed file must exist with the
- * exact sha256 recorded in the manifest. A mismatch or missing file names the
- * relative path and how to point `CI_PRE_COMMIT_SOURCE_DIR` at a verified
- * local source.
+ * exact sha256 recorded in the manifest. The source directory may contain only
+ * the manifest itself plus the files it lists; any extra file (including an
+ * unlisted wheel or a file in a nested directory) is rejected. Mismatches,
+ * missing files and extra files name the relative path and how to point
+ * `CI_PRE_COMMIT_SOURCE_DIR` at a verified local source.
  *
  * @param {{
  *   sourceDir?: string,
@@ -315,6 +353,23 @@ export function verifyPreCommitSource({
     throw new PreCommitBootstrapError(
       `Pre-commit manifest ${manifestPath} does not list any .whl file under ` +
         `${WHEELHOUSE_DIRNAME}/. ${SOURCE_CONFIG_HINT}`,
+    );
+  }
+
+  const allowedPaths = new Set([
+    PRE_COMMIT_MANIFEST_FILENAME,
+    ...manifest.files.map((file) => file.path),
+  ]);
+  const extraPaths = listSourceFiles(sourceDir, manifestPath).filter(
+    (filePath) => !allowedPaths.has(filePath),
+  );
+  if (extraPaths.length > 0) {
+    throw new PreCommitBootstrapError(
+      `Pre-commit source directory ${sourceDir} contains files not listed in ` +
+        `manifest ${manifestPath}: ${extraPaths
+          .map((filePath) => `"${filePath}"`)
+          .join(', ')}. Remove the extra files or list them in ` +
+        `${PRE_COMMIT_MANIFEST_FILENAME}. ${SOURCE_CONFIG_HINT}`,
     );
   }
 

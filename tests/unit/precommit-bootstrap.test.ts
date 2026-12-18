@@ -302,6 +302,42 @@ describe('offline pre-commit source verification', () => {
     expect(missingWheel.message).toContain(CI_PRE_COMMIT_SOURCE_DIR);
   });
 
+  it('rejects an unlisted wheel in the wheelhouse', () => {
+    const fixture = createSourceFixture();
+    const extraWheel = 'wheelhouse/unlisted-1.0.0-py3-none-any.whl';
+    writeFileSync(join(fixture.dir, ...extraWheel.split('/')), 'extra wheel\n');
+    const error = capturedError(() =>
+      verifyPreCommitSource({ sourceDir: fixture.dir }),
+    );
+
+    expect(error.message).toContain(extraWheel);
+    expect(error.message).toContain('not listed');
+    expect(error.message).toContain(CI_PRE_COMMIT_SOURCE_DIR);
+  });
+
+  it('rejects unlisted files anywhere in the source directory tree', () => {
+    const fixture = createSourceFixture();
+    writeFileSync(join(fixture.dir, 'extra.py'), 'extra file\n');
+    const nestedPath = join(fixture.dir, 'wheelhouse', 'nested', 'notes.txt');
+    mkdirSync(dirname(nestedPath), { recursive: true });
+    writeFileSync(nestedPath, 'nested extra file\n');
+    const error = capturedError(() =>
+      verifyPreCommitSource({ sourceDir: fixture.dir }),
+    );
+
+    expect(error.message).toContain('"extra.py"');
+    expect(error.message).toContain('"wheelhouse/nested/notes.txt"');
+    expect(error.message).toContain(CI_PRE_COMMIT_SOURCE_DIR);
+  });
+
+  it('verifies the repository default scripts/precommit source', () => {
+    const verified = verifyPreCommitSource();
+
+    expect(verified.sourceDir.endsWith(PRE_COMMIT_ASSET_DIR)).toBe(true);
+    expect(verified.manifest.preCommitVersion).toBe(PRE_COMMIT_VERSION);
+    expect(verified.files.length).toBe(verified.manifest.files.length);
+  });
+
   it('rejects a version mismatch in the source manifest', () => {
     const fixture = createSourceFixture({ version: '4.6.0' });
     const error = capturedError(() =>
