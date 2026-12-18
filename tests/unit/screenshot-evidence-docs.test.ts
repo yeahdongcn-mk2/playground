@@ -434,7 +434,7 @@ describe('#1480 snake settlement overlay Before/After evidence source index', ()
     '1440×1000',
   ] as const;
 
-  it('links evidence/plan-1480/README.md with the pinned revisions, viewports and 14 captures', () => {
+  it('links evidence/plan-1480/README.md with the pinned revisions, viewports, 14 captures and PR evidence link convention', () => {
     expect(SECTION).toContain(
       '[`evidence/plan-1480/`](../../evidence/plan-1480/README.md)',
     );
@@ -459,6 +459,29 @@ describe('#1480 snake settlement overlay Before/After evidence source index', ()
     expect(SECTION).toContain('同一成就进度');
     expect(SECTION).toContain('固定 Playwright 容器');
     expect(SECTION).toContain(CAPTURE_COMMAND);
+
+    const convention = section(SCREENSHOTS_README, '## PR 描述证据链接固定约定（强制）');
+    expect(convention).toContain(
+      'PR 描述中的 Before/After 证据链接必须固定到 commit SHA 或 `main`',
+    );
+    expect(convention).toContain('`blob` / `raw`');
+    expect(convention).toContain('禁止 `blob/agent/...` 等分支链接');
+    expect(convention).toContain('分支清理');
+    expect(convention).toContain('返回 200');
+    expect(convention).toContain('fc29ca9285d1a0e784bc3ef6ec2329410aac50d6');
+    expect(SCREENSHOTS_README).not.toMatch(/github\.com\/[^)\s]+\/(?:blob|raw)\/agent\//);
+    const linkedRefs = [
+      ...SCREENSHOTS_README.matchAll(
+        /https:\/\/github\.com\/[^)\s]+\/(?:blob|raw)\/([^/)\s]+)/g,
+      ),
+    ];
+    for (const match of linkedRefs) {
+      const ref = match[1] ?? '';
+      expect(
+        ref === 'main' || /^[0-9a-f]{7,40}$/.test(ref),
+        `evidence link ref must be main or a commit SHA: ${ref}`,
+      ).toBe(true);
+    }
   });
 
   it('points to an existing evidence README that records the same revisions, viewports, scene and command', () => {

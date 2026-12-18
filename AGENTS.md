@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本文件面向在**生成工作树**（`~/dsh-3090/work/<节点目录>/`，目录名形如 `plan-<issue>-<阶段>-<序号>-<12 位 hex>`）里干活的 agent。生成工作树是流水线自动创建的临时 checkout，不是主仓库；下面四条是**强制规则**，不是建议。
+本文件面向在**生成工作树**（`~/dsh-3090/work/<节点目录>/`，目录名形如 `plan-<issue>-<阶段>-<序号>-<12 位 hex>`）里干活的 agent。生成工作树是流水线自动创建的临时 checkout，不是主仓库；下面五条是**强制规则**，不是建议。
 
 ## 1. 构建、测试与截图必须走容器入口（强制）
 
@@ -28,6 +28,11 @@
 - `with-change` 产物涉及：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`docs/snake-design.md` 的 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
 - 触及 `tests/e2e/` 或 `playwright.config.ts` 的任务命中 `e2e-test-counts`（`scopeCoverage='self'`），必须在自身 `scope` 显式列出全部 e2e 计数路径：`README.md`、`docs/framework.md`、`docs/snake-design.md`、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`；不能只由下游收尾任务代缴。
 - `commit=never` 的单测计数（`README.md` / `docs/framework.md` / `docs/snake-design.md` / `docs/score-baseline.json` 的计数片段）属于「CI 生成、PR 不提交」：由 CI 的 Generate doc test counts 生成，合并后由 doc-counts-sync 提交；只有 `docs/snake-design.md` 的单测计数行属于明确豁免，其 e2e 计数必须按 `commit=with-change` 的 `e2e-test-counts` 随清单同步。
+
+## 5. PR 描述证据链接固定到 commit SHA 或 main（强制）
+
+- PR 描述中的 Before/After 证据链接必须固定到 commit SHA 或 `main` 的 `blob` / `raw` 链接（例如 `https://github.com/yeahdongcn-mk2/playground/blob/fc29ca9285d1a0e784bc3ef6ec2329410aac50d6/evidence/plan-1480/README.md` 或 `https://github.com/yeahdongcn-mk2/playground/blob/main/...`）；合并后 ticket 分支会被清理，只有不可变 revision 才能继续解析。
+- 禁止 `blob/agent/...` 等分支链接作为 PR 描述中的 Before/After 证据链接；提交 PR 前逐条验证证据 URL 返回 200，已合并 PR 描述中的失效证据链接也按本约定改写到固定 commit SHA 或 `main` 并重新验证。
 
 ## 根因
 

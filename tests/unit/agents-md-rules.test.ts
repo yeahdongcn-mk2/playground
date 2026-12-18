@@ -6,10 +6,11 @@ import { GENERATED_ARTIFACTS } from '../../scripts/lib/generated-artifacts.mjs';
 
 /**
  * `AGENTS.md` is the instruction file an agent reads while working inside a
- * generated pipeline worktree (Issue #520). The four mandatory rules there
- * keep container output removable, keep the disk from growing with every task
- * and keep generated artifacts inside a decomposable scope, so the commands
- * and the "why / where it stops" sentences must not silently disappear.
+ * generated pipeline worktree (Issue #520). The five mandatory rules there
+ * keep container output removable, keep the disk from growing with every task,
+ * keep generated artifacts inside a decomposable scope and keep PR evidence
+ * links pinned to immutable revisions, so the commands and the "why / where it
+ * stops" sentences must not silently disappear.
  *
  * The cases read `AGENTS.md` and the generated-artifact registry only, never
  * `node_modules`, so they keep working on a fresh checkout before `npm ci`.
@@ -19,6 +20,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const AGENTS_PATH = join(ROOT, 'AGENTS.md');
 const AGENTS = readFileSync(AGENTS_PATH, 'utf8');
 const GENERATED_ARTIFACTS_HEADING = '## 4. 生成产物与拆解范围（强制）';
+const PR_EVIDENCE_LINKS_HEADING = '## 5. PR 描述证据链接固定到 commit SHA 或 main（强制）';
 
 /** The text of a level-2 section, up to the next level-2 heading. */
 function section(heading: string): string {
@@ -43,14 +45,24 @@ function artifactPaths(commit: 'never' | 'with-change'): string[] {
 }
 
 describe('AGENTS.md worktree rules', () => {
-  it('marks the four mandatory rules as such', () => {
+  it('marks the five mandatory rules as such and pins PR evidence links to immutable refs', () => {
     const headings = AGENTS.split('\n').filter((line) => /^## [1-9]\./.test(line));
 
-    expect(headings).toHaveLength(4);
+    expect(headings).toHaveLength(5);
     expect(headings).toContain(GENERATED_ARTIFACTS_HEADING);
+    expect(headings).toContain(PR_EVIDENCE_LINKS_HEADING);
     for (const heading of headings) {
       expect(heading).toContain('强制');
     }
+
+    const rules = section(PR_EVIDENCE_LINKS_HEADING);
+    expect(rules).toContain('PR 描述中的 Before/After 证据链接必须固定到 commit SHA 或 `main`');
+    expect(rules).toContain('`blob` / `raw`');
+    expect(rules).toContain('禁止 `blob/agent/...` 等分支链接');
+    expect(rules).toContain('返回 200');
+    expect(rules).toContain('已合并 PR 描述');
+    expect(rules).toContain('fc29ca9285d1a0e784bc3ef6ec2329410aac50d6');
+    expect(AGENTS).not.toMatch(/github\.com\/[^)\s]+\/(?:blob|raw)\/agent\//);
   });
 
   it('routes build, test and screenshots through the container entries', () => {
