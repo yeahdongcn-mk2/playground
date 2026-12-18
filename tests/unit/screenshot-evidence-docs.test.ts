@@ -495,7 +495,8 @@ describe('#1480 snake settlement overlay Before/After evidence source index', ()
   it('keeps #1480 evidence out of docs/screenshots tables and PNG copies', () => {
     expect(SECTION).not.toMatch(/^\|/m);
     for (const phase of ['before', 'after']) {
-      for (const size of ['768x640', '667x375', '1280x720', '860x900', '861x721']) {
+      for (const viewport of VIEWPORTS) {
+        const size = viewport.replace('×', 'x');
         expect(
           existsSync(
             join(
