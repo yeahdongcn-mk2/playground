@@ -23,8 +23,10 @@
  *   npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs \
  *     --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6
  *
- * Both archive trees have pinned product-tree digests and file counts and are
- * validated before building; the current working tree is never compared. Both
+ * `--after-commit` must equal the pinned After archive commit; the flag is
+ * validated before any tree is built. Both archive trees have pinned
+ * product-tree digests and file counts and are validated before building; the
+ * current working tree is never compared. Both
  * trees are built with vite + PWA generation, served by vite preview and
  * rendered by real Chromium at seven viewports (1440x1000, 1280x720, 1024x768,
  * 861x800, 768x640, 667x375, 320x640). The scene is the deterministic 2048
@@ -49,7 +51,6 @@ import {
 } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
-import { parseCommitFlagValue } from '../../scripts/lib/capture-flags.mjs';
 import {
   assertAllDeclaredCaptureTargets,
   captureScreenshot,
@@ -64,6 +65,13 @@ import {
   printCaptureTargets,
 } from '../../scripts/lib/capture-targets.mjs';
 import {
+  AFTER_COMMIT,
+  BASELINE_COMMIT,
+  archivePinForPhase,
+  assertPinnedArchiveTree,
+  resolveAfterCommitFlag,
+} from '../../scripts/lib/plan-1472-evidence.mjs';
+import {
   assertPortAvailable,
   parsePreviewPort,
 } from '../../scripts/lib/preview-port.mjs';
@@ -74,15 +82,8 @@ const SCRIPT_NAME = 'evidence/plan-1472-t1/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1472-t1';
 const REPORT_NAME = 'capture-report.json';
 const TEMP_DIR = '.plan/plan-1472-t1-captures';
-const BEFORE_ROOT = '.plan/plan-1472-t1-before';
-const AFTER_ROOT = '.plan/plan-1472-t1-after';
-const BASELINE_COMMIT = 'df15daf31bccac31b871c3d913b68b01f1eba09e';
-const BEFORE_PRODUCT_TREE_SHA256 =
-  'f50d23fb958e3ea1389fb82d5709df407368b1b4bc1fd88e2517b447c6022d5e';
-const BEFORE_PRODUCT_FILE_COUNT = 161;
-const AFTER_PRODUCT_TREE_SHA256 =
-  '3bcc212d9f06c08c36e17e7d139239ffa067b971817314aea41e5fea8794d411';
-const AFTER_PRODUCT_FILE_COUNT = 161;
+const BEFORE_ROOT = archivePinForPhase('before').root;
+const AFTER_ROOT = archivePinForPhase('after').root;
 const DEFAULT_PREVIEW_PORT = 4636;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -149,15 +150,7 @@ if (isPrintCaptureTargetsRequested(process.argv.slice(2))) {
   printCaptureTargets(SCRIPT_NAME, DECLARED_TARGETS, DEFAULT_PREVIEW_PORT);
 }
 
-const AFTER_COMMIT = parseCommitFlagValue(process.argv.slice(2));
-if (AFTER_COMMIT === null) {
-  throw new Error(
-    'Pass --after-commit <40-hex sha> naming the product commit built as After.',
-  );
-}
-if (AFTER_COMMIT === BASELINE_COMMIT) {
-  throw new Error('The After commit must differ from the Before baseline commit.');
-}
+resolveAfterCommitFlag(process.argv.slice(2));
 
 const NODE_MODULES = join(CAPTURE_REPO_ROOT, 'node_modules');
 const VITE_ENTRY = join(NODE_MODULES, 'vite', 'bin', 'vite.js');
@@ -205,37 +198,16 @@ function linkSharedDependencies(root) {
 }
 
 function prepareRoot(root, phase) {
-  const commit = phase === 'before' ? BASELINE_COMMIT : AFTER_COMMIT;
-  const expectedSha256 =
-    phase === 'before'
-      ? BEFORE_PRODUCT_TREE_SHA256
-      : AFTER_PRODUCT_TREE_SHA256;
-  const expectedFileCount =
-    phase === 'before'
-      ? BEFORE_PRODUCT_FILE_COUNT
-      : AFTER_PRODUCT_FILE_COUNT;
+  const pin = archivePinForPhase(phase);
   const prepare =
-    `mkdir -p ${displayRoot(root)} && git archive ${commit.slice(0, 8)} | ` +
+    `mkdir -p ${displayRoot(root)} && git archive ${pin.commit.slice(0, 8)} | ` +
     `tar -x -C ${displayRoot(root)}`;
   check(
     existsSync(join(root, 'package.json')),
     `Missing ${phase} product tree at ${displayRoot(root)}. Prepare it on the host with:\n  ${prepare}`,
   );
   const digest = computeProductTreeDigest(root, { prepareCommand: prepare });
-  const fileCount = Object.keys(digest.files).length;
-  check(
-    digest.sha256 === expectedSha256 && fileCount === expectedFileCount,
-    `${phase}: product tree at ${displayRoot(root)} has sha256 ${digest.sha256} ` +
-      `(${String(fileCount)} files), expected the pinned ${commit.slice(0, 8)} ` +
-      `tree ${expectedSha256} (${String(expectedFileCount)} files). ` +
-      `Re-extract git archive ${commit.slice(0, 8)}.`,
-  );
-  return {
-    commit,
-    root: displayRoot(root),
-    productTreeSha256: digest.sha256,
-    fileCount,
-  };
+  return assertPinnedArchiveTree(phase, digest, { root: displayRoot(root) });
 }
 
 function buildTree(root, label) {
