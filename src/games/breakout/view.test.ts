@@ -1026,8 +1026,45 @@ describe('breakout settlement achievement feedback', () => {
     expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
   });
 
-  it('hides feedback when only the before read fails even if the after state looks like a fresh write', async () => {
+  it('silently hides feedback when only the before achievement read fails', async () => {
     const store = new MemoryStore();
+    seedAchievementProgress(store, { breakout: 2, snake: 1 }, 1);
+    const originalGet = store.getItem.bind(store);
+    let achievementReads = 0;
+    vi.spyOn(store, 'getItem').mockImplementation((key) => {
+      if (key === ACHIEVEMENT_KEY) {
+        achievementReads += 1;
+        if (achievementReads === 1) {
+          throw new Error('only the before achievement read failed');
+        }
+      }
+      return originalGet(key);
+    });
+    const root = await mount(SCORE_GAMEOVER_HASH, store);
+
+    advanceUntil('gameover');
+    await flushBestScoreWrites();
+
+    // Read 1 is the failed before snapshot; recordReportCard then reads and
+    // writes one breakout play. The seeded snake count and dailyDays survive
+    // instead of being replaced by this round's write, and no feedback may
+    // claim a new unlock.
+    expect(achievementReads).toBe(2);
+    expect(achievementFeedback(root)).toHaveLength(0);
+    expect(unlockedAchievementItems(root)).toHaveLength(0);
+    expect(saveButtons(root)).toHaveLength(1);
+    expect(challengeActions(root)).toHaveLength(1);
+    expect(history()).toHaveLength(1);
+    const progress = storedAchievementProgress(store);
+    expect(progress.plays.breakout).toBe(3);
+    expect(progress.plays.snake).toBe(1);
+    expect(progress.dailyDays).toBe(1);
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('10');
+  });
+
+  it('hides feedback when only the before read fails even if the persisted progress looks like a fresh write', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
     const originalGet = store.getItem.bind(store);
     let achievementReads = 0;
     vi.spyOn(store, 'getItem').mockImplementation((key) => {

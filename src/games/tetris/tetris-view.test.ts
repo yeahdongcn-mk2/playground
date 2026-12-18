@@ -508,6 +508,10 @@ class FailingAchievementReadsStore extends MemoryStore {
   failOnReadNumbers: ReadonlySet<number> | null = null;
   private achievementReads = 0;
 
+  get achievementReadCount(): number {
+    return this.achievementReads;
+  }
+
   override getItem(key: string): string | null {
     if (key === ACHIEVEMENT_KEY) {
       this.achievementReads += 1;
@@ -1474,12 +1478,14 @@ describe('tetris settlement achievement feedback', () => {
   it('hides feedback without misreporting unlocks when only the before snapshot read fails', async () => {
     const store = new FailingAchievementReadsStore();
     store.failReads = false;
-    // The first progress read is the settlement's before snapshot; the later
-    // write helper read and after snapshot both succeed.
+    // The first progress read is the settlement's before snapshot.
+    // recordAchievementPlay's read before its write succeeds; the view skips
+    // the after snapshot because the before snapshot is unavailable.
     store.failOnReadNumbers = new Set([1]);
     seedAchievementProgress(store, { tetris: 9, snake: 2 }, 1);
     const view = await mountView(fullBoardHash(), store);
 
+    expect(store.achievementReadCount).toBe(2);
     expect(feedbackBlocks(view.root)).toHaveLength(0);
     expect(unlockedBadges(view.root)).toHaveLength(0);
     // The failed snapshot does not block the other settlement actions or
