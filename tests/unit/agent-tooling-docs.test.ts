@@ -86,6 +86,11 @@ const PRE_COMMIT_OFFLINE_TERMS = [
   '只读挂载',
 ] as const;
 
+/** Exclusive in-repo-only wording that contradicts the external source override. */
+const EXCLUSIVE_PRE_COMMIT_SOURCE_PATTERNS = [
+  /(?:只|仅)(?:能|可)?(?:从|使用|用|在)?仓库内/,
+] as const;
+
 /** Root cause: the container writes as root, and every tree copies node_modules. */
 const ROOT_CAUSE_TERMS = ['容器', 'root', '每棵', 'node_modules', '线性增长'] as const;
 /** Boundary: prepare runs outside this repo and nothing here calls the commands. */
@@ -301,5 +306,49 @@ describe('agent tooling documentation', () => {
 
   it('explains the root cause and boundary in docs/framework.md section 13', () => {
     expectRootCauseAndBoundary('docs/framework.md', frameworkNote);
+  });
+
+  it('documents the in-repo default pre-commit source and external read-only override', () => {
+    const readmeCiLine = lineWithCommand(commandSection, 'ci:container');
+    const scopes = [
+      ['README.md ci:container command', readmeCiLine],
+      ['README.md local pre-commit section', readmeLocalPreCommit],
+      ['docs/framework.md section 13', frameworkSection],
+    ] as const;
+    for (const [scopeName, scope] of scopes) {
+      expect(scope, `${scopeName} should document the in-repo offline source`).toContain(
+        'scripts/precommit/',
+      );
+      expect(scope, `${scopeName} should document the repository-local source`).toContain('仓库内');
+      expect(scope, `${scopeName} should document the external source override`).toContain(
+        'CI_PRE_COMMIT_SOURCE_DIR',
+      );
+      expect(scope, `${scopeName} should document the external source location`).toContain(
+        '仓库外',
+      );
+      expect(scope, `${scopeName} should document the read-only mount`).toContain('只读挂载');
+    }
+    expect(
+      readmeLocalPreCommit,
+      'README.md local pre-commit section should call the in-repo source the default',
+    ).toContain('默认从仓库内');
+    expect(
+      frameworkSection,
+      'docs/framework.md section 13 should call the in-repo source the default',
+    ).toContain('默认从仓库内');
+  });
+
+  it('rejects exclusive in-repo-only pre-commit source wording in both documents', () => {
+    for (const [docName, text] of [
+      ['README.md', README],
+      ['docs/framework.md', FRAMEWORK],
+    ] as const) {
+      for (const pattern of EXCLUSIVE_PRE_COMMIT_SOURCE_PATTERNS) {
+        expect(
+          text,
+          `${docName} should not claim the pre-commit source is in-repo only`,
+        ).not.toMatch(pattern);
+      }
+    }
   });
 });
