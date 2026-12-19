@@ -206,9 +206,21 @@ describe('run-save contract constants and keys', () => {
     expect(SAVE_FILE_MAX_KEYS).toBe(200);
   });
 
-  it('has no runtime imports and no new dependency surface', () => {
+  it('imports only the shared date-key validator and keeps no duplicate date-key logic', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
-    expect(source).not.toMatch(/^\s*import\s/m);
+    const runtimeImports = [
+      ...source.matchAll(
+        /^\s*import\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm,
+      ),
+    ].map((match) => match[1]);
+    expect(runtimeImports).toEqual(['./date-key']);
+    expect(source).toMatch(
+      /^\s*import\s+\{\s*isCalendarDateKey\s*\}\s+from\s+['"]\.\/date-key['"];?\s*$/m,
+    );
+    expect(source).not.toMatch(/DATE_KEY_PATTERN\b/);
+    expect(source).not.toMatch(/\bfunction\s+isCalendarDateKey\b/);
+    expect(source).not.toMatch(/\\d\{4\}/);
+    expect(source).not.toMatch(/\bDate\.UTC\b/);
   });
 });
 
