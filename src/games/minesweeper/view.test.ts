@@ -3688,7 +3688,7 @@ describe('minesweeper run resume', () => {
     expect(continued.state.engine.cells[0]?.flagged).toBe(true);
   });
 
-  it('clears the snapshot on restart, difficulty switch, settlement and pagehide', async () => {
+  it('clears the snapshot on restart, difficulty switch and settlement', async () => {
     const { services, store } = createServices();
     let root = await mount(services);
     clickCell(root, 1, 1);
@@ -3719,13 +3719,22 @@ describe('minesweeper run resume', () => {
       expect(statusOf(root)).toBe('won');
       expect(store.getItem(RUN_KEY)).toBeNull();
     }
+  });
 
-    // pagehide and a hidden page flush the active round and stop the timer.
-    unmountCurrent();
-    root = await mount(services);
+  it('flushes on hidden/pagehide outside a tick boundary and detaches listeners on destroy', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services);
     clickCell(root, 1, 1);
     expect(statusOf(root)).toBe('playing');
-    vi.advanceTimersByTime(500);
+    const initial = runEnvelope(store.getItem(RUN_KEY) ?? '{}');
+    expect(initial.savedAt).toBe(Date.now());
+
+    // Stay strictly inside the 250ms tick window: nothing else may write the
+    // snapshot, so a refreshed savedAt can only come from the listener itself.
+    vi.advanceTimersByTime(100);
+    expect(gameState().elapsedMs).toBe(0);
+    expect(runEnvelope(store.getItem(RUN_KEY) ?? '{}').savedAt).toBe(initial.savedAt);
+
     const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
     let hidden = true;
     Object.defineProperty(document, 'hidden', {
@@ -3736,6 +3745,12 @@ describe('minesweeper run resume', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       const hiddenRaw = store.getItem(RUN_KEY);
       expect(hiddenRaw).not.toBeNull();
+      const hiddenRecord = runEnvelope(hiddenRaw ?? '{}');
+      expect(hiddenRecord.savedAt).toBe(Date.now());
+      expect(hiddenRecord.savedAt).toBeGreaterThan(initial.savedAt);
+      expect(hiddenRecord.state.engine.status).toBe('playing');
+      expect(hiddenRecord.state.engine.cells[1 * COLS + 1]?.revealed).toBe(true);
+
       const hiddenElapsed = gameState().elapsedMs;
       vi.advanceTimersByTime(2_000);
       expect(gameState().elapsedMs).toBe(hiddenElapsed);
@@ -3743,11 +3758,22 @@ describe('minesweeper run resume', () => {
 
       hidden = false;
       document.dispatchEvent(new Event('visibilitychange'));
-      vi.advanceTimersByTime(500);
-      expect(gameState().elapsedMs).toBeGreaterThan(hiddenElapsed);
-      const pageHideRaw = store.getItem(RUN_KEY);
+      vi.advanceTimersByTime(100);
+      const beforePageHide = runEnvelope(store.getItem(RUN_KEY) ?? '{}');
+      expect(beforePageHide.savedAt).toBe(hiddenRecord.savedAt);
+      expect(gameState().elapsedMs).toBe(hiddenElapsed);
+
+      // Pagehide also lands before the restarted clock's next 250ms tick, so
+      // only its own listener can refresh savedAt and the saved state.
       window.dispatchEvent(new Event('pagehide'));
-      expect(store.getItem(RUN_KEY)).toBe(pageHideRaw);
+      const pageHiddenRaw = store.getItem(RUN_KEY);
+      expect(pageHiddenRaw).not.toBeNull();
+      const pageHidden = runEnvelope(pageHiddenRaw ?? '{}');
+      expect(pageHidden.savedAt).toBe(Date.now());
+      expect(pageHidden.savedAt).toBeGreaterThan(beforePageHide.savedAt);
+      expect(pageHidden.state.engine.status).toBe('playing');
+      expect(pageHidden.state.engine.elapsedMs).toBe(gameState().elapsedMs);
+      expect(pageHidden.state.engine.cells[1 * COLS + 1]?.revealed).toBe(true);
     } finally {
       if (hiddenDescriptor) {
         Object.defineProperty(document, 'hidden', hiddenDescriptor);
@@ -3756,13 +3782,28 @@ describe('minesweeper run resume', () => {
       }
     }
 
+    // Destroyed views must detach both global listeners: after the key is
+    // cleared, late events from the old view cannot recreate its snapshot.
     unmountCurrent();
-    const remounted = await mount(services);
-    expect(remounted.querySelector('[data-testid="run-resume"]')).not.toBeNull();
-    // Listeners were removed with the view: a late pagehide cannot rewrite a
-    // key the player just cleared.
-    requiredButton(remounted, 'run-discard').click();
+    store.removeItem(RUN_KEY);
     expect(store.getItem(RUN_KEY)).toBeNull();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    hidden = true;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(store.getItem(RUN_KEY)).toBeNull();
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        delete (document as unknown as { hidden?: boolean }).hidden;
+      }
+    }
   });
 
   it('never reads, writes or clears the key for challenge and ghost starts', async () => {
