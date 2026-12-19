@@ -18,7 +18,7 @@
 
 - Before 是指定起点 main `9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`）：此时共享 `src/games/achievement-settlement.ts` 与 `src/share/achievement-feedback.ts` 尚不存在，扫雷与镇煞的结算遮罩只有既有结算动作，没有成就反馈块。
 - After 是 PR #1543 产品提交 `1c837f49b62012c56ff1ab2b60bd44a00593ebff`（`1c837f49`），其历史同时包含 #1493 扫雷接入（`ea4c326c`）与 #1543 镇煞接入（`1c837f49`）：两款游戏结算都在既有写入前后读取成就进度，并追加共享成就反馈块。
-- 本次证据 / 文档 / 测试提交不改产品源码；证据来自两棵固定归档树（Before `9a4d61d5`、After `1c837f49`），不是当前工作树。当前分支 `0530369b` 的产品树摘要恰好也是 `1d4e8659…`（After 之后只有文档、生成计数与测试提交），但复采与 provenance 校验一律以按固定 commit 展开的归档树为准，不构建当前 checkout。
+- 本次证据 / 文档 / 测试提交不改产品源码；证据来自两棵固定归档树（Before `9a4d61d5`、After `1c837f49`），不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准，不构建当前 checkout。PR 基线（main）`0530369b` 与原始证据提交 `4df213ed` 之间没有受控产品树文件改动，两者产品树摘要均为 `1d4e8659…`。
 - 共享产品树摘要覆盖 `index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public/`、`src/` 与受控构建脚本；测试文件不参与构建也不计入摘要。
 - 两棵树都在 `vite build` 之前由 `capture.mjs` 调用 `provenance.mjs` 校验固定 manifest、聚合 digest 与阶段源码标记：Before 不存在共享组件与契约，扫雷 / 镇煞视图不含 `createAchievementSettlement` / `readAchievementProgressSnapshot` / `hasRecordedAchievementProgress` / `achievementSettlement`；After 必须存在共享组件与契约，两款游戏视图都接入这四个标记。任一漂移都会在构建前失败，不覆盖现有 PNG 与报告。
 

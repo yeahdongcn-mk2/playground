@@ -713,6 +713,8 @@ describe('evidence/plan-1413 provenance manifests', () => {
         `${lane.phase} manifest excludes test sources`,
       ).toBe(false);
     }
+    // Evidence provenance is pinned to the two fixed archived trees, not to
+    // whatever product files the current main/worktree happens to contain.
     expect(REPORT.provenance.workingTree).toEqual({
       productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
       fileCount: AFTER_FILE_COUNT,
@@ -1004,6 +1006,15 @@ describe('evidence/plan-1413 README and docs source index', () => {
     expect(readme).toContain('](./after-product-tree.json)');
     expect(readme).toContain('](./provenance.mjs)');
     expect(readme).toContain('](./provenance.d.mts)');
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    expect(flatReadme, 'fixed archived trees provenance statement').toContain(
+      '证据来自两棵固定归档树（Before `9a4d61d5`、After `1c837f49`），不是当前工作树：' +
+        '当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准',
+    );
+    expect(readme).toContain('PR 基线（main）`0530369b` 与原始证据提交 `4df213ed`');
+    expect(readme, 'stale current-branch product-tree equality claim removed').not.toContain(
+      '当前分支 `0530369b`',
+    );
 
     const rows = readme.split('\n');
     for (const shot of SHOTS) {
