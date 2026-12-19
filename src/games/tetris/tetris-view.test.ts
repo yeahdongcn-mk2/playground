@@ -3867,6 +3867,70 @@ describe('tetris run save resume', () => {
     expect(readRun(store)?.state.engine.status).toBe('running');
   });
 
+  it('continues the stored round when gameplay input is dispatched on the resumable ready overlay', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(SCORE_HASH, store);
+    primary(first.root).click();
+    for (let step = 0; step < 4; step += 1) {
+      sceneState.callbacks?.onAction('right');
+    }
+    sceneState.callbacks?.onAction('hardDrop');
+    const saved = readRun(store)!;
+    expect(saved.state.engine.score).toBe(100);
+    expect(saved.state.engine.lines).toBe(1);
+    closeMounted();
+
+    // A direction action on the resumable ready overlay continues the saved
+    // round and still applies the movement, instead of clearing tetris.run.
+    const keyboard = await mountView(READY_HASH, store);
+    expect(resumeButton(keyboard.root)).not.toBeNull();
+    sceneState.callbacks?.onAction('left');
+    expect(textOf(keyboard.root, 'status')).toBe('进行中');
+    expect(textOf(keyboard.root, 'score')).toBe('100');
+    expect(resumeButton(keyboard.root)).toBeNull();
+    expect(discardButton(keyboard.root)).toBeNull();
+    const moved = readRun(store)!;
+    expect(moved.state.roundSeed).toBe(saved.state.roundSeed);
+    expect(moved.state.engine.score).toBe(100);
+    expect(moved.state.engine.lines).toBe(1);
+    expect(moved.state.engine.active?.x).toBe(saved.state.engine.active!.x - 1);
+    closeMounted();
+
+    // Space (hardDrop) resumes the round without slamming the restored piece
+    // down and without replacing the save with a fresh round.
+    const space = await mountView(READY_HASH, store);
+    expect(resumeButton(space.root)).not.toBeNull();
+    const beforeSpace = readRun(store)!;
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(textOf(space.root, 'status')).toBe('进行中');
+    expect(textOf(space.root, 'score')).toBe('100');
+    expect(textOf(space.root, 'lines')).toBe('1');
+    const afterSpace = readRun(store)!;
+    expect(afterSpace.state.roundSeed).toBe(beforeSpace.state.roundSeed);
+    expect(afterSpace.state.engine).toEqual(beforeSpace.state.engine);
+    expect((sceneState.engine as TetrisEngine).snapshot()).toEqual(
+      beforeSpace.state.engine,
+    );
+    closeMounted();
+
+    // A touch control button follows the same resume path.
+    const touch = await mountView(READY_HASH, store);
+    expect(resumeButton(touch.root)).not.toBeNull();
+    const beforeTouch = readRun(store)!;
+    touch.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="touch-controls"] button[data-action="rotate"]',
+      )!
+      .click();
+    expect(textOf(touch.root, 'status')).toBe('进行中');
+    expect(textOf(touch.root, 'score')).toBe('100');
+    const afterTouch = readRun(store)!;
+    expect(afterTouch.state.roundSeed).toBe(beforeTouch.state.roundSeed);
+    expect(afterTouch.state.engine).toEqual(
+      (sceneState.engine as TetrisEngine).snapshot(),
+    );
+  });
+
   it('discards the stored round and immediately opens a fresh one without touching other keys', async () => {
     const store = new MemoryStore();
     const first = await mountView(SCORE_HASH, store);
