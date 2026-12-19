@@ -193,8 +193,6 @@ export interface SeededRng {
   (): number;
   /** Current mulberry32 state, enough to resume the exact next draw. */
   getState(): number;
-  /** Restore one previously read state; keeps the generator deterministic. */
-  setState(state: number): void;
 }
 
 export interface InitialBall {
@@ -267,9 +265,6 @@ export function createSeededRng(seed: number): SeededRng {
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   }) as SeededRng;
   rng.getState = (): number => state;
-  rng.setState = (next: number): void => {
-    state = next >>> 0;
-  };
   return rng;
 }
 

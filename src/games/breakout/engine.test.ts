@@ -1092,6 +1092,33 @@ describe('Breakout run state snapshot and restore', () => {
     expect(inPlace.snapshotRunState()).toEqual(original.snapshotRunState());
   });
 
+  it('resumes RNG progress after a served ball so the next serve matches', () => {
+    const original = new BreakoutEngine({ rng: createSeededRng(42) });
+    expect(original.start()).toBe(true);
+    const snapshot = original.snapshotRunState();
+    expect(snapshot.rngState).not.toBe(42);
+
+    const parsed = parseBreakoutRunState(JSON.parse(JSON.stringify(snapshot)));
+    expect(parsed).toEqual(snapshot);
+    if (parsed === null) {
+      throw new Error('Expected the snapshot JSON to validate');
+    }
+    const restored = BreakoutEngine.fromRunState(parsed);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshotRunState()).toEqual(snapshot);
+
+    // restart() keeps the current RNG stream; the next serve consumes its
+    // second draw. Returning the initial seed from getState would make the
+    // restored engine reuse the first draw and serve the opposite direction.
+    original.restart();
+    restored.restart();
+    expect(original.start()).toBe(true);
+    expect(restored.start()).toBe(true);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.state.ball.vx).toBeLessThan(0);
+    expect(restored.snapshotRunState()).toEqual(original.snapshotRunState());
+  });
+
   it('restores a ready round so both engines serve the same deterministic ball', () => {
     const original = new BreakoutEngine({ rng: createSeededRng(42) });
     const snapshot = original.snapshotRunState();
