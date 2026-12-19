@@ -435,11 +435,13 @@ describe('daily date-key boundaries', () => {
     expect(process.env.TZ).toBe(before);
   });
 
-  it('accepts real leap days and rejects normalised fake ones', () => {
+  it('accepts real leap days and rejects normalised or malformed fake ones', () => {
     expect(expectGameId('2024-02-29')).toBe('snake');
     expect(expectGameId('2000-02-29')).toBe('snake');
     expect(dailyGameId('2023-02-29')).toBe(DAILY_INVALID_DATE);
+    expect(dailyGameId('2025-02-29')).toBe(DAILY_INVALID_DATE);
     expect(dailyGameId('1900-02-29')).toBe(DAILY_INVALID_DATE);
+    expect(dailyGameId('2026-1-1')).toBe(DAILY_INVALID_DATE);
     expect(expectGameId('1900-02-28')).toBe('breakout');
   });
 
@@ -566,18 +568,35 @@ describe('daily module purity', () => {
     expect(code).not.toMatch(/\bMath\s*\.\s*random\b/);
   });
 
-  it('imports only the report-summary order and the challenge start type', () => {
+  it('imports only the challenge start type, shared date-key and report-summary order', () => {
     const imports = [
       ...source.matchAll(
         /^\s*import\s+[\s\S]*?from\s+['"]([^'"]+)['"]/gm,
       ),
     ].map((match) => match[1]);
 
-    expect(imports).toEqual(['./challenge-link', './report-summary']);
+    expect(imports).toEqual([
+      './challenge-link',
+      './date-key',
+      './report-summary',
+    ]);
   });
 
-  it('keeps the epoch and the Date.UTC derivation in the module', () => {
-    expect(source).toContain(DAILY_EPOCH_DATE_KEY);
-    expect(source).toContain('Date.UTC');
+  it('reuses the shared date-key parser without duplicating its logic', () => {
+    expect(code).toContain(DAILY_EPOCH_DATE_KEY);
+    expect(code).toMatch(
+      /import\s*\{\s*parseDateKey\s*\}\s*from\s*'\.\/date-key';/,
+    );
+    expect(code).not.toMatch(/\b(?:function|const)\s+parseDateKey\b/);
+    for (const token of [
+      'GREGORIAN_400_YEAR_DAYS',
+      'DATE_KEY_PATTERN',
+      'ParsedDateKey',
+      'Date.UTC',
+      '146_097',
+      '146097',
+    ]) {
+      expect(code, `must not duplicate ${token}`).not.toContain(token);
+    }
   });
 });
