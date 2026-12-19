@@ -367,6 +367,138 @@ describe('fixed stepping and soft drop', () => {
   });
 });
 
+describe('timing snapshot and restore', () => {
+  it('continues the same gravity rhythm after restoring engine and scene snapshots', () => {
+    const originalEngine = makeEngine({
+      rng: createSeededRng(11),
+      initialPiece: 'T',
+    });
+    const original = createHarness(originalEngine);
+
+    // Three capped frames total 600ms, just short of the 800ms gravity tick.
+    original.scene.update(250, 250);
+    original.scene.update(500, 250);
+    original.scene.update(600, 100);
+    expect(originalEngine.state.active?.y).toBe(0);
+    expect(original.scene.getTimingSnapshot()).toEqual({
+      gravityClock: 600,
+      softDropClock: 0,
+    });
+
+    const saved = JSON.parse(
+      JSON.stringify({
+        engine: originalEngine.snapshot(),
+        timing: original.scene.getTimingSnapshot(),
+      }),
+    ) as { engine: unknown; timing: unknown };
+
+    const restoredEngine = TetrisEngine.fromSnapshot(saved.engine);
+    expect(restoredEngine.state).toEqual(originalEngine.state);
+    const restored = createHarness(restoredEngine);
+    restored.scene.restoreTimingSnapshot(saved.timing);
+    expect(restored.scene.getTimingSnapshot()).toEqual(
+      original.scene.getTimingSnapshot(),
+    );
+
+    original.callbacks.onStep.mockClear();
+    restored.callbacks.onStep.mockClear();
+    const frames: readonly (readonly [number, number])[] = [
+      [800, 200],
+      [1000, 200],
+      [1250, 250],
+      [1500, 250],
+      [1750, 250],
+      [2000, 250],
+      [2250, 250],
+    ];
+    for (const [time, delta] of frames) {
+      original.scene.update(time, delta);
+      restored.scene.update(time, delta);
+      expect(restoredEngine.state).toEqual(originalEngine.state);
+      expect(restored.scene.getTimingSnapshot()).toEqual(
+        original.scene.getTimingSnapshot(),
+      );
+      expect(restored.callbacks.onStep.mock.calls).toEqual(
+        original.callbacks.onStep.mock.calls,
+      );
+    }
+    expect(original.callbacks.onStep.mock.calls.length).toBeGreaterThan(0);
+    expect(originalEngine.state.active?.y).toBe(2);
+  });
+
+  it('restores an in-flight soft-drop clock so the next held frame drops on time', () => {
+    const originalEngine = makeEngine({ initialPiece: 'T' });
+    const original = createHarness(originalEngine);
+    original.scene.keyDown(keyEvent('keydown', 'ArrowDown'));
+    original.scene.update(100, 40);
+    expect(originalEngine.state.active?.y).toBe(0);
+    expect(original.scene.getTimingSnapshot()).toEqual({
+      gravityClock: 40,
+      softDropClock: 40,
+    });
+
+    const saved = JSON.parse(
+      JSON.stringify({
+        engine: originalEngine.snapshot(),
+        timing: original.scene.getTimingSnapshot(),
+      }),
+    ) as { engine: unknown; timing: unknown };
+
+    const restoredEngine = TetrisEngine.fromSnapshot(saved.engine);
+    const restored = createHarness(restoredEngine);
+    restored.scene.restoreTimingSnapshot(saved.timing);
+    restored.scene.keyDown(keyEvent('keydown', 'ArrowDown'));
+
+    original.scene.update(105, 5);
+    restored.scene.update(105, 5);
+
+    expect(originalEngine.state.active?.y).toBe(1);
+    expect(restoredEngine.state).toEqual(originalEngine.state);
+    expect(restored.scene.getTimingSnapshot()).toEqual(
+      original.scene.getTimingSnapshot(),
+    );
+    expect(restored.callbacks.onStep.mock.calls).toEqual(
+      original.callbacks.onStep.mock.calls,
+    );
+    expect(restored.callbacks.onStep).toHaveBeenCalledWith('moved');
+  });
+
+  it('rejects invalid timing snapshots and resets clocks with the run state', () => {
+    const engine = makeEngine({ initialPiece: 'T' });
+    const harness = createHarness(engine);
+    harness.scene.update(100, 100);
+    expect(harness.scene.getTimingSnapshot()).toEqual({
+      gravityClock: 100,
+      softDropClock: 0,
+    });
+
+    for (const invalid of [
+      null,
+      undefined,
+      [],
+      {},
+      { gravityClock: -1, softDropClock: 0 },
+      { gravityClock: 0, softDropClock: Number.NaN },
+      { gravityClock: Number.POSITIVE_INFINITY, softDropClock: 0 },
+      { gravityClock: '5', softDropClock: 0 },
+    ]) {
+      expect(() => harness.scene.restoreTimingSnapshot(invalid)).toThrow(
+        /Invalid Tetris scene timing snapshot/,
+      );
+    }
+    expect(harness.scene.getTimingSnapshot()).toEqual({
+      gravityClock: 100,
+      softDropClock: 0,
+    });
+
+    harness.scene.resetRunState();
+    expect(harness.scene.getTimingSnapshot()).toEqual({
+      gravityClock: 0,
+      softDropClock: 0,
+    });
+  });
+});
+
 describe('keyboard input', () => {
   it('maps movement, rotation, drop, pause and restart with preventDefault', () => {
     const engine = makeEngine({ initialPiece: 'T' });

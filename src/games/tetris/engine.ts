@@ -91,6 +91,34 @@ export const DEFAULT_TETRIS_CONFIG: Readonly<TetrisConfig> = {
   minGravityMs: 80,
 };
 
+/**
+ * Complete resumable engine state: everything needed to recreate a round and
+ * keep advancing it exactly as if the engine had never been interrupted.
+ *
+ * `rngState` is the internal uint32 of a resumable RNG (such as
+ * `createSeededRng(seed)`); it is `null` only when the engine was built with a
+ * non-resumable source like `Math.random`, in which case restoring reuses
+ * `options.rng` or a fresh random source. `gravityMs` is stored verbatim so
+ * custom difficulty parameters restore without recomputing them.
+ */
+export interface TetrisEngineSnapshot {
+  readonly config: TetrisConfig;
+  readonly initialBoard: Board;
+  readonly initialPiece: PieceState | null;
+  readonly initialQueue: readonly TetrominoType[];
+  readonly board: Board;
+  readonly active: PieceState | null;
+  readonly next: TetrominoType;
+  readonly queue: readonly TetrominoType[];
+  readonly bag: readonly TetrominoType[];
+  readonly rngState: number | null;
+  readonly status: TetrisStatus;
+  readonly score: number;
+  readonly lines: number;
+  readonly level: number;
+  readonly gravityMs: number;
+}
+
 /** Base score for 0-4 cleared lines, before the level multiplier. */
 export const LINE_CLEAR_SCORES: readonly number[] = [0, 100, 300, 500, 800];
 
@@ -379,16 +407,58 @@ export function gravityMsForLevel(
   return Math.max(config.minGravityMs, gravity);
 }
 
+/**
+ * Deterministic PRNG that can also expose and restore its internal state.
+ *
+ * The callable shape stays identical to `() => number`, so callers that only
+ * invoke it keep working; snapshot/restore uses the extra methods to persist
+ * exactly where the next 7-bag draw will resume.
+ */
+export interface ResumableRng {
+  (): number;
+  /** Current internal 32-bit state. */
+  getState(): number;
+  /** Reset the internal state to a uint32 previously returned by getState(). */
+  setState(state: number): void;
+}
+
 /** Small, fast, deterministic PRNG (mulberry32). */
-export function createSeededRng(seed: number): () => number {
+export function createSeededRng(seed: number): ResumableRng {
   let state = seed >>> 0;
-  return () => {
+  const rng = (() => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  }) as ResumableRng;
+
+  rng.getState = () => state;
+  rng.setState = (nextState: number) => {
+    if (
+      !Number.isInteger(nextState) ||
+      nextState < 0 ||
+      nextState > 0xffff_ffff
+    ) {
+      throw new Error('Seeded RNG state must be a uint32 integer.');
+    }
+    state = nextState >>> 0;
   };
+  return rng;
+}
+
+function isResumableRng(rng: () => number): rng is ResumableRng {
+  const candidate = rng as Partial<ResumableRng>;
+  return (
+    typeof candidate.getState === 'function' &&
+    typeof candidate.setState === 'function'
+  );
+}
+
+function rngFromState(state: number): ResumableRng {
+  const rng = createSeededRng(0);
+  rng.setState(state);
+  return rng;
 }
 
 export class TetrisEngine {
@@ -466,6 +536,74 @@ export class TetrisEngine {
       level: this.level,
       gravityMs: this.gravityMs,
     };
+  }
+
+  /**
+   * Complete defensive snapshot of the live round, including the active
+   * piece, next piece, remaining queue and bag, RNG progress, difficulty
+   * configuration and status. Safe to JSON-serialize and hand to
+   * {@link TetrisEngine.fromSnapshot}.
+   */
+  snapshot(): TetrisEngineSnapshot {
+    return {
+      config: { ...this.config },
+      initialBoard: cloneBoard(this.initialBoard),
+      initialPiece: this.initialPiece ? clonePiece(this.initialPiece) : null,
+      initialQueue: [...this.initialQueue],
+      board: cloneBoard(this.board),
+      active: this.active ? clonePiece(this.active) : null,
+      next: this.nextType,
+      queue: [...this.queue],
+      bag: [...this.bag],
+      rngState: isResumableRng(this.rng) ? this.rng.getState() : null,
+      status: this.status,
+      score: this.score,
+      lines: this.lines,
+      level: this.level,
+      gravityMs: this.gravityMs,
+    };
+  }
+
+  /**
+   * Build a fresh engine from a snapshot taken by {@link snapshot}. The
+   * restored engine continues the same board, piece sequence, RNG stream and
+   * scoring state; `restart()` also restores the original starting options.
+   *
+   * A snapshot with `rngState: null` (a non-resumable source was injected)
+   * cannot record the old source's progress, so it uses `options.rng` when
+   * supplied or a fresh `Math.random` source.
+   */
+  static fromSnapshot(
+    snapshot: unknown,
+    options: { readonly rng?: () => number } = {},
+  ): TetrisEngine {
+    const normalized = validateTetrisEngineSnapshot(snapshot);
+    if (!normalized) {
+      throw new Error('Invalid Tetris engine snapshot.');
+    }
+
+    const engine = new TetrisEngine({
+      ...normalized.config,
+      rng: createSeededRng(0),
+      initialBoard: normalized.initialBoard,
+      initialPiece: normalized.initialPiece ?? undefined,
+      nextQueue: normalized.initialQueue,
+    });
+    engine.rng =
+      normalized.rngState !== null
+        ? rngFromState(normalized.rngState)
+        : (options.rng ?? Math.random);
+    engine.board = cloneBoard(normalized.board);
+    engine.queue = [...normalized.queue];
+    engine.bag = [...normalized.bag];
+    engine.active = normalized.active ? clonePiece(normalized.active) : null;
+    engine.nextType = normalized.next;
+    engine.status = normalized.status;
+    engine.score = normalized.score;
+    engine.lines = normalized.lines;
+    engine.level = normalized.level;
+    engine.gravityMs = normalized.gravityMs;
+    return engine;
   }
 
   get currentStatus(): TetrisStatus {
@@ -748,6 +886,257 @@ export class TetrisEngine {
     }
     this.bag = bag;
   }
+}
+
+/**
+ * Validate untrusted persisted data as a complete engine snapshot, returning
+ * a defensive plain-data copy or `null` when any field is malformed.
+ */
+export function validateTetrisEngineSnapshot(
+  value: unknown,
+): TetrisEngineSnapshot | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const config = cloneValidatedConfig(value.config);
+  if (!config) {
+    return null;
+  }
+  const initialBoard = cloneValidatedBoard(value.initialBoard, config);
+  if (!initialBoard) {
+    return null;
+  }
+  const initialPiece = cloneValidatedPiece(value.initialPiece);
+  if (initialPiece === undefined) {
+    return null;
+  }
+  const initialQueue = cloneValidatedTypes(value.initialQueue);
+  if (!initialQueue) {
+    return null;
+  }
+  const board = cloneValidatedBoard(value.board, config);
+  if (!board) {
+    return null;
+  }
+  const active = cloneValidatedPiece(value.active);
+  if (active === undefined) {
+    return null;
+  }
+  const queue = cloneValidatedTypes(value.queue, { minLength: 1 });
+  if (!queue) {
+    return null;
+  }
+  const next = value.next;
+  if (!isTetrominoType(next) || queue[0] !== next) {
+    return null;
+  }
+  const bag = cloneValidatedTypes(value.bag, {
+    maxLength: TETROMINO_TYPES.length,
+    unique: true,
+  });
+  if (!bag) {
+    return null;
+  }
+  const rngState = value.rngState;
+  if (
+    rngState !== null &&
+    (typeof rngState !== 'number' ||
+      !Number.isInteger(rngState) ||
+      rngState < 0 ||
+      rngState > 0xffff_ffff)
+  ) {
+    return null;
+  }
+  const status = value.status;
+  if (!isTetrisStatus(status)) {
+    return null;
+  }
+  if (status === 'gameover' && active !== null) {
+    return null;
+  }
+  const score = value.score;
+  if (typeof score !== 'number' || !Number.isInteger(score) || score < 0) {
+    return null;
+  }
+  const lines = value.lines;
+  if (typeof lines !== 'number' || !Number.isInteger(lines) || lines < 0) {
+    return null;
+  }
+  const level = value.level;
+  if (typeof level !== 'number' || !Number.isInteger(level) || level < 1) {
+    return null;
+  }
+  const gravityMs = value.gravityMs;
+  if (
+    typeof gravityMs !== 'number' ||
+    !Number.isFinite(gravityMs) ||
+    gravityMs <= 0
+  ) {
+    return null;
+  }
+
+  return {
+    config,
+    initialBoard,
+    initialPiece,
+    initialQueue,
+    board,
+    active,
+    next,
+    queue,
+    bag,
+    rngState,
+    status,
+    score,
+    lines,
+    level,
+    gravityMs,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isTetrominoType(value: unknown): value is TetrominoType {
+  return (
+    typeof value === 'string' &&
+    TETROMINO_TYPES.includes(value as TetrominoType)
+  );
+}
+
+function isTetrisStatus(value: unknown): value is TetrisStatus {
+  return (
+    value === 'ready' ||
+    value === 'running' ||
+    value === 'paused' ||
+    value === 'gameover'
+  );
+}
+
+function cloneValidatedConfig(value: unknown): TetrisConfig | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const {
+    width,
+    height,
+    linesPerLevel,
+    initialGravityMs,
+    gravityStepMs,
+    minGravityMs,
+  } = value;
+  if (
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    typeof linesPerLevel !== 'number' ||
+    typeof initialGravityMs !== 'number' ||
+    typeof gravityStepMs !== 'number' ||
+    typeof minGravityMs !== 'number'
+  ) {
+    return null;
+  }
+  const config: TetrisConfig = {
+    width,
+    height,
+    linesPerLevel,
+    initialGravityMs,
+    gravityStepMs,
+    minGravityMs,
+  };
+  try {
+    validateConfig(config);
+  } catch {
+    return null;
+  }
+  return config;
+}
+
+function cloneValidatedBoard(
+  value: unknown,
+  config: TetrisConfig,
+): BoardCell[][] | null {
+  if (!Array.isArray(value) || value.length !== config.height) {
+    return null;
+  }
+  const board: BoardCell[][] = [];
+  for (const row of value) {
+    if (!Array.isArray(row) || row.length !== config.width) {
+      return null;
+    }
+    const clonedRow: BoardCell[] = [];
+    for (const cell of row) {
+      if (cell !== null && !isTetrominoType(cell)) {
+        return null;
+      }
+      clonedRow.push(cell);
+    }
+    board.push(clonedRow);
+  }
+  return board;
+}
+
+function cloneValidatedPiece(
+  value: unknown,
+): PieceState | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { type, rotation, x, y } = value;
+  if (!isTetrominoType(type)) {
+    return undefined;
+  }
+  if (
+    typeof rotation !== 'number' ||
+    !ROTATIONS.includes(rotation as Rotation)
+  ) {
+    return undefined;
+  }
+  if (typeof x !== 'number' || !Number.isInteger(x)) {
+    return undefined;
+  }
+  if (typeof y !== 'number' || !Number.isInteger(y)) {
+    return undefined;
+  }
+  return { type, rotation: rotation as Rotation, x, y };
+}
+
+function cloneValidatedTypes(
+  value: unknown,
+  options: {
+    readonly minLength?: number;
+    readonly maxLength?: number;
+    readonly unique?: boolean;
+  } = {},
+): TetrominoType[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  if (value.length < (options.minLength ?? 0)) {
+    return null;
+  }
+  if (
+    options.maxLength !== undefined &&
+    value.length > options.maxLength
+  ) {
+    return null;
+  }
+  const types: TetrominoType[] = [];
+  const seen = new Set<TetrominoType>();
+  for (const item of value) {
+    if (!isTetrominoType(item)) {
+      return null;
+    }
+    if (options.unique && seen.has(item)) {
+      return null;
+    }
+    seen.add(item);
+    types.push(item);
+  }
+  return types;
 }
 
 function resolveConfig(options: TetrisEngineOptions): TetrisConfig {

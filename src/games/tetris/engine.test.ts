@@ -8,12 +8,14 @@ import {
   TETROMINO_TYPES,
   TetrisEngine,
   tetrominoCells,
+  validateTetrisEngineSnapshot,
   type ActivePieceSnapshot,
   type BoardCell,
   type Cell,
   type Rotation,
   type TetrominoType,
   type TetrisEngineOptions,
+  type TetrisEngineSnapshot,
 } from './engine';
 
 const WIDTH = 10;
@@ -872,5 +874,201 @@ describe('TetrisEngine piece sequence', () => {
     expect(
       () => new TetrisEngine({ initialPiece: { type: 'T', x: 1.5 } }),
     ).toThrow(/integers/);
+  });
+});
+
+describe('TetrisEngine snapshot and restore', () => {
+  function jsonRoundTrip<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value)) as T;
+  }
+
+  it('restores a seeded round and continues exactly like the uninterrupted engine', () => {
+    const original = makeEngine({
+      rng: createSeededRng(91),
+      initialBoard: boardWithFilledRows([19], [4, 5]),
+      initialPiece: 'O',
+      linesPerLevel: 1,
+      initialGravityMs: 500,
+      gravityStepMs: 40,
+      minGravityMs: 60,
+    });
+    original.start();
+
+    // Clear one line so score, lines, level and gravityMs are non-default,
+    // then play a few pieces so the 7-bag is partially consumed and the
+    // active piece is off its spawn position.
+    expect(original.hardDrop()?.clearedLines).toBe(1);
+    expect(original.state.score).toBe(100);
+    expect(original.state.level).toBe(2);
+    expect(original.state.gravityMs).toBe(460);
+    expect(original.hardDrop()).not.toBeNull();
+    expect(original.hardDrop()).not.toBeNull();
+    expect(original.moveLeft()).toBe(true);
+    expect(original.rotate('cw')).toBe(true);
+    expect(original.softDrop()).toBe(true);
+
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.rngState).toEqual(expect.any(Number));
+    expect(saved.bag.length).toBeGreaterThan(0);
+    expect(saved.queue.length).toBeGreaterThanOrEqual(1);
+    expect(saved.active).not.toBeNull();
+    expect(saved.config).toMatchObject({
+      linesPerLevel: 1,
+      initialGravityMs: 500,
+      gravityStepMs: 40,
+      minGravityMs: 60,
+    });
+
+    const restored = TetrisEngine.fromSnapshot(saved);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+
+    for (let i = 0; i < 12; i += 1) {
+      expect(restored.moveLeft()).toBe(original.moveLeft());
+      expect(restored.state).toEqual(original.state);
+
+      expect(restored.rotate('cw')).toBe(original.rotate('cw'));
+      expect(restored.state).toEqual(original.state);
+
+      expect(restored.softDrop()).toBe(original.softDrop());
+      expect(restored.state).toEqual(original.state);
+
+      const originalDrop = original.hardDrop();
+      const restoredDrop = restored.hardDrop();
+      expect(restoredDrop).toEqual(originalDrop);
+      expect(restored.state).toEqual(original.state);
+      expect(restored.snapshot()).toEqual(original.snapshot());
+    }
+  });
+
+  it('preserves paused status, injected starting state, queue and restart output', () => {
+    const initialBoard = boardWithFilledRows([19], [5]);
+    const original = new TetrisEngine({
+      rng: createSeededRng(7),
+      initialBoard,
+      initialPiece: { type: 'T', rotation: 2, x: 3, y: 4 },
+      nextQueue: ['T', 'O', 'S'],
+    });
+    original.start();
+    original.softDrop();
+    original.pause();
+
+    const restored = TetrisEngine.fromSnapshot(
+      jsonRoundTrip(original.snapshot()),
+    );
+    expect(restored.state).toEqual(original.state);
+    expect(restored.state.status).toBe('paused');
+    expect(restored.step()).toBe('idle');
+    expect(restored.state).toEqual(original.state);
+
+    original.resume();
+    restored.resume();
+    expect(restored.hardDrop()).toEqual(original.hardDrop());
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+
+    original.restart();
+    restored.restart();
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.state.active).toMatchObject({
+      type: 'T',
+      rotation: 2,
+      x: 3,
+      y: 4,
+    });
+    expect(restored.state.next).toBe('T');
+    expect(restored.state.board).toEqual(initialBoard);
+  });
+
+  it('preserves a game-over snapshot without spawning anything', () => {
+    const board = emptyBoard();
+    board[0]![4] = 'I';
+    board[1]![3] = 'I';
+    board[1]![4] = 'I';
+    board[1]![5] = 'I';
+    const original = makeEngine({ initialBoard: board, initialPiece: 'T' });
+    expect(original.state.status).toBe('gameover');
+
+    const restored = TetrisEngine.fromSnapshot(
+      jsonRoundTrip(original.snapshot()),
+    );
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.step()).toBe('idle');
+    expect(restored.hardDrop()).toBeNull();
+  });
+
+  it('exposes and restores seeded RNG progress', () => {
+    const rng = createSeededRng(123);
+    rng();
+    const savedState = rng.getState();
+    const expected = [rng(), rng(), rng()];
+
+    const copy = createSeededRng(0);
+    copy.setState(savedState);
+    expect([copy(), copy(), copy()]).toEqual(expected);
+    expect(copy.getState()).toBe(rng.getState());
+    expect(() => rng.setState(-1)).toThrow(/uint32/);
+    expect(() => rng.setState(0x1_0000_0000)).toThrow(/uint32/);
+    expect(() => rng.setState(1.5)).toThrow(/uint32/);
+  });
+
+  it('returns defensive snapshots and restores from defensive copies', () => {
+    const original = makeEngine();
+    original.start();
+    original.hardDrop();
+    const clean = jsonRoundTrip(original.snapshot());
+    const saved = original.snapshot();
+    const restored = TetrisEngine.fromSnapshot(saved);
+
+    const board = saved.board as BoardCell[][];
+    board[0]![0] = 'I';
+    const queue = saved.queue as TetrominoType[];
+    queue[0] = 'I';
+    const bag = saved.bag as TetrominoType[];
+    bag.length = 0;
+
+    expect(original.snapshot()).toEqual(clean);
+    expect(restored.snapshot()).toEqual(clean);
+
+    restored.moveLeft();
+    expect(original.snapshot()).toEqual(clean);
+  });
+
+  it('validates snapshots and rejects corrupt persisted data', () => {
+    const snapshot = makeEngine().snapshot();
+    expect(validateTetrisEngineSnapshot(snapshot)).toEqual(snapshot);
+
+    const badBoard = emptyBoard();
+    badBoard[0]![0] = 'X' as unknown as BoardCell;
+    const corruptions: unknown[] = [
+      null,
+      { ...snapshot, config: { ...snapshot.config, width: 3 } },
+      { ...snapshot, board: badBoard },
+      { ...snapshot, next: 'I', queue: ['T'] },
+      { ...snapshot, rngState: -1 },
+      { ...snapshot, rngState: 0x1_0000_0000 },
+      { ...snapshot, status: 'won' },
+      { ...snapshot, score: -1 },
+      { ...snapshot, lines: 1.5 },
+      { ...snapshot, level: 0 },
+      { ...snapshot, gravityMs: 0 },
+      { ...snapshot, bag: ['I', 'I'] },
+      { ...snapshot, active: { ...snapshot.active, type: 'X' } },
+      { ...snapshot, initialPiece: 'not-a-piece' },
+    ];
+
+    for (const corrupt of corruptions) {
+      expect(validateTetrisEngineSnapshot(corrupt)).toBeNull();
+      expect(() => TetrisEngine.fromSnapshot(corrupt)).toThrow(
+        /Invalid Tetris engine snapshot/,
+      );
+    }
+  });
+
+  it('serializes a full snapshot as plain JSON data', () => {
+    const snapshot: TetrisEngineSnapshot = makeEngine().snapshot();
+    expect(jsonRoundTrip(snapshot)).toEqual(snapshot);
   });
 });

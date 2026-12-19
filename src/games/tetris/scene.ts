@@ -25,6 +25,42 @@ export interface TetrisSceneCallbacks {
   onReady?(): void;
 }
 
+/**
+ * Accumulated tick clocks owned by the scene, persisted alongside the engine
+ * snapshot so a resumed round orders its next gravity or soft-drop tick at the
+ * same moment as the uninterrupted round.
+ */
+export interface TetrisSceneTimingSnapshot {
+  readonly gravityClock: number;
+  readonly softDropClock: number;
+}
+
+/**
+ * Validate untrusted persisted timing data, returning a defensive copy or
+ * `null` when either clock is missing, negative, non-finite or not a number.
+ */
+export function validateTetrisSceneTimingSnapshot(
+  value: unknown,
+): TetrisSceneTimingSnapshot | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const candidate = value as Record<string, unknown>;
+  const gravityClock = candidate.gravityClock;
+  const softDropClock = candidate.softDropClock;
+  if (
+    typeof gravityClock !== 'number' ||
+    !Number.isFinite(gravityClock) ||
+    gravityClock < 0 ||
+    typeof softDropClock !== 'number' ||
+    !Number.isFinite(softDropClock) ||
+    softDropClock < 0
+  ) {
+    return null;
+  }
+  return { gravityClock, softDropClock };
+}
+
 interface BoardMetrics {
   readonly width: number;
   readonly height: number;
@@ -132,6 +168,32 @@ export class TetrisScene {
     this.softDropClock = 0;
     this.softDropHeld = false;
     this.clearedFlashUntil = 0;
+  }
+
+  /**
+   * Readable timing snapshot for persisting a round. The clocks are outside
+   * the engine, so the view saves them alongside the engine snapshot.
+   */
+  getTimingSnapshot(): TetrisSceneTimingSnapshot {
+    return {
+      gravityClock: this.gravityClock,
+      softDropClock: this.softDropClock,
+    };
+  }
+
+  /**
+   * Restore clocks previously read from {@link getTimingSnapshot}. A fresh
+   * scene starts from zero; restoring the accumulated time lets the resumed
+   * round cross its next gravity or soft-drop threshold on the same frame as
+   * the uninterrupted round. Key hold state is not part of the snapshot.
+   */
+  restoreTimingSnapshot(snapshot: unknown): void {
+    const normalized = validateTetrisSceneTimingSnapshot(snapshot);
+    if (!normalized) {
+      throw new Error('Invalid Tetris scene timing snapshot.');
+    }
+    this.gravityClock = normalized.gravityClock;
+    this.softDropClock = normalized.softDropClock;
   }
 
   /** A short, motion-safe flash for satisfying line clears and hard drops. */
