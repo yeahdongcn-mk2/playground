@@ -18,6 +18,7 @@ import {
   WIN_CLICK,
   WIN_MINES,
 } from './minesweeper-helpers';
+import { defineMinesweeperResumeCases } from './minesweeper-resume-cases';
 import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 import {
   expect,
@@ -534,3 +535,5 @@ test.describe('minesweeper gameplay', () => {
 
 // The settlement achievement feedback runs on all three browser entries.
 defineMinesweeperSettlementAchievementCases();
+// The resume-save cases run on all three browser entries too.
+defineMinesweeperResumeCases();

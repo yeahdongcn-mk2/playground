@@ -690,12 +690,33 @@ describe('daily-record source guard', () => {
     }
   });
 
-  it('keeps core/storage as its only runtime import', () => {
-    // The #833 source guard is a runtime-import guard: core/storage is the only
-    // runtime dependency, while share/daily.ts and share/report-card.ts are
-    // imported with `import type` and erased from the build.
-    expect(valueImports).toEqual(['../core/storage']);
+  it('keeps core/storage and ./date-key as its only runtime imports', () => {
+    // The #833 source guard is a runtime-import guard: core/storage and the
+    // shared ./date-key parser are the only runtime dependencies, while
+    // share/daily.ts and share/report-card.ts are imported with `import type`
+    // and erased from the build.
+    expect(valueImports).toEqual(['../core/storage', './date-key']);
     expect(typeImports).toEqual(['./daily', './report-card']);
+  });
+
+  it('reuses the shared date-key parser instead of duplicating it', () => {
+    expect(source).toMatch(
+      /import\s*\{\s*parseDateKey\s*\}\s*from\s*'\.\/date-key';/,
+    );
+    for (const token of [
+      'DATE_KEY_PATTERN',
+      'GREGORIAN_400_YEAR_DAYS',
+      'MS_PER_DAY',
+      'parseDayNumber',
+      '146_097',
+      '146097',
+      'Date.UTC',
+      '\\d{4}',
+    ]) {
+      expect(code, `must not duplicate ${token}`).not.toContain(token);
+    }
+    expect(code).not.toMatch(/\bfunction\s+parseDateKey\b/);
+    expect(code).toContain('parseDateKey(');
   });
 
   it('pins the report-card game id copy to the real contract', () => {

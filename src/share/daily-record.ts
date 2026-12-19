@@ -17,8 +17,10 @@
  * and every public method stays quiet when storage is missing, full or
  * throwing.
  *
- * The only runtime import is `core/storage`; `DailyGameId` and `ReportCard` are
- * type-only imports. The six daily game ids are repeated in
+ * The runtime imports are `core/storage` and `./date-key`; `DailyGameId` and
+ * `ReportCard` are type-only imports. Strict date-key parsing comes from the
+ * shared `./date-key` module so this file does not repeat the date pattern or
+ * the low-year correction. The six daily game ids are repeated in
  * {@link DAILY_GAME_IDS} and the report-card game ids in
  * {@link REPORT_CARD_GAME_IDS} because importing those values would add a
  * runtime dependency the guard forbids; the unit tests pin both copies to the
@@ -26,6 +28,7 @@
  */
 
 import { createBrowserStorage, type StorageService } from '../core/storage';
+import { parseDateKey } from './date-key';
 import type { DailyGameId } from './daily';
 import type { ReportCard } from './report-card';
 
@@ -37,14 +40,6 @@ export const DAILY_RECORD_VERSION = 1;
 
 /** Maximum number of days kept; adding beyond this drops the oldest. */
 export const DAILY_RECORD_LIMIT = 180;
-
-const MS_PER_DAY = 86_400_000;
-
-/** Whole days in one 400-year Gregorian cycle, used for years 0000-0099. */
-const GREGORIAN_400_YEAR_DAYS = 146_097;
-
-/** Exactly four digits for the year, two for the month and two for the day. */
-const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Non-JSON sentinel so a stored empty string is treated as corrupt, not absent. */
 const ABSENT_VALUE = '\u0000absent';
@@ -116,44 +111,6 @@ function hasDenseNumbers(values: readonly number[]): boolean {
   return true;
 }
 
-/**
- * Parse a strict `YYYY-MM-DD` date key into its day number.
- *
- * `Date.UTC` maps years 0000-0099 to 1900-1999, so a year below 100 is shifted
- * by 400 years and the same 146097-day cycle is subtracted again. Rebuilding
- * the instant and comparing the UTC components rejects normalising inputs such
- * as 2026-02-30 or 2026-13-01. The result is a calendar ordinal, so stepping
- * one day is timezone- and daylight-saving-independent.
- */
-function parseDayNumber(value: unknown): number | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const match = DATE_KEY_PATTERN.exec(value);
-  if (match === null) {
-    return null;
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const utcYear = year < 100 ? year + 400 : year;
-  const utcMs = Date.UTC(utcYear, month - 1, day);
-  const probe = new Date(utcMs);
-  if (
-    probe.getUTCFullYear() !== utcYear ||
-    probe.getUTCMonth() !== month - 1 ||
-    probe.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  return (
-    Math.floor(utcMs / MS_PER_DAY) -
-    (year < 100 ? GREGORIAN_400_YEAR_DAYS : 0)
-  );
-}
-
 /** True when `value` is one of the six daily games. */
 function isDailyGameIdValue(value: unknown): value is DailyGameId {
   return (
@@ -174,10 +131,11 @@ function isReportCardGameIdValue(value: unknown): boolean {
  * Check that a stored card still satisfies the shared report-card shape.
  *
  * This is a structural check only: the module keeps its runtime imports to
- * `core/storage`, so it cannot call the report-card validators. The game id is
- * checked against the pinned {@link REPORT_CARD_GAME_IDS} list rather than only
- * for being a non-empty string, so a hand-edited payload with an unknown id is
- * treated as corrupt record data, which discards the whole stored list.
+ * `core/storage` and `./date-key`, so it cannot call the report-card
+ * validators. The game id is checked against the pinned
+ * {@link REPORT_CARD_GAME_IDS} list rather than only for being a non-empty
+ * string, so a hand-edited payload with an unknown id is treated as corrupt
+ * record data, which discards the whole stored list.
  */
 function isReportCardValue(value: unknown): value is ReportCard {
   if (!isPlainObject(value)) {
@@ -262,10 +220,11 @@ function decodeEntries(raw: string): DailyRecordEntry[] | null {
     if (!isPlainObject(rawEntry)) {
       return null;
     }
-    const date = rawEntry.date;
-    if (typeof date !== 'string' || parseDayNumber(date) === null) {
+    const parsedDate = parseDateKey(rawEntry.date);
+    if (parsedDate === null) {
       return null;
     }
+    const date = parsedDate.date;
     const game = rawEntry.game;
     if (!isDailyGameIdValue(game)) {
       return null;
@@ -309,7 +268,7 @@ export class DailyRecords {
    * ignored. Returns true when the date was newly accepted.
    */
   add(date: string, game: DailyGameId, card: ReportCard): boolean {
-    if (parseDayNumber(date) === null) {
+    if (parseDateKey(date) === null) {
       return false;
     }
     if (!isDailyGameIdValue(game)) {
@@ -337,7 +296,7 @@ export class DailyRecords {
 
   /** The record saved for one date, or `null` when that day has none. */
   find(date: string): DailyRecordEntry | null {
-    if (parseDayNumber(date) === null) {
+    if (parseDateKey(date) === null) {
       return null;
     }
     return this.read().find((entry) => entry.date === date) ?? null;
@@ -357,16 +316,17 @@ export class DailyRecords {
    * returns 0 instead of throwing.
    */
   streak(today: string): number {
-    const todayNumber = parseDayNumber(today);
-    if (todayNumber === null) {
+    const parsedToday = parseDateKey(today);
+    if (parsedToday === null) {
       return 0;
     }
+    const todayNumber = parsedToday.dayNumber;
 
     const days = new Set<number>();
     for (const entry of this.read()) {
-      const dayNumber = parseDayNumber(entry.date);
-      if (dayNumber !== null && dayNumber <= todayNumber) {
-        days.add(dayNumber);
+      const parsedEntry = parseDateKey(entry.date);
+      if (parsedEntry !== null && parsedEntry.dayNumber <= todayNumber) {
+        days.add(parsedEntry.dayNumber);
       }
     }
 

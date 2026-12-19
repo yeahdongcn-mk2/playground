@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { defineZhenShaResumeCases } from './zhen-sha-resume-cases';
 import { defineZhenShaSettlementAchievementCases } from './settlement-achievement-cases';
 import {
   expectSettlementNotOccluded,
@@ -492,3 +493,5 @@ test('traps focus in the settlement dialog and restores the page shell on restar
 
 // The settlement achievement feedback runs on all three browser entries.
 defineZhenShaSettlementAchievementCases();
+// The resume-save cases run on all three browser entries too.
+defineZhenShaResumeCases();

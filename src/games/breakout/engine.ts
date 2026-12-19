@@ -168,6 +168,42 @@ export interface InitialBall {
   readonly vy: number;
 }
 
+export interface BreakoutBallState {
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly attached: boolean;
+}
+
+/**
+ * Complete, JSON-serializable state of one Breakout round.
+ *
+ * Unlike `state`, this also captures the difficulty/configuration parameters,
+ * the injected starting options, the paddle direction and the fixed-step
+ * accumulator and internal RNG progress, which is what a fresh engine needs to
+ * continue the exact same round without diverging.
+ */
+export interface BreakoutEngineSnapshot {
+  readonly config: BreakoutConfig;
+  readonly initialLevel: number;
+  readonly initialBricks: readonly BrickSpec[] | null;
+  readonly initialBall: InitialBall | null;
+  readonly paddleX: number;
+  readonly paddleDirection: PaddleDirection;
+  readonly ball: BreakoutBallState;
+  readonly bricks: readonly Brick[];
+  readonly score: number;
+  readonly lives: number;
+  readonly level: number;
+  readonly ballSpeed: number;
+  readonly status: BreakoutStatus;
+  /** Unprocessed fixed-step remainder carried into the next `update()`. */
+  readonly accumulatorMs: number;
+  /** Current uint32 state of the seeded RNG. */
+  readonly rngState: number;
+}
+
 export interface BreakoutEngineOptions extends Partial<BreakoutConfig> {
   /** Source of randomness in the range [0, 1). Injectable for deterministic tests. */
   readonly rng?: () => number;
@@ -220,16 +256,54 @@ interface StepAccumulator {
   gameOver: boolean;
 }
 
+/**
+ * Callable RNG that also exposes and restores the uint32 state of its
+ * deterministic stream, so a round can be saved and continued in a fresh
+ * engine. The callable shape stays identical to `() => number`.
+ */
+export interface BreakoutRng {
+  (): number;
+  /** Current internal uint32 state; reading it does not advance the stream. */
+  getState(): number;
+  /** Restore a uint32 state previously read with `getState()`. */
+  setState(state: number): void;
+}
+
 /** Small, fast, deterministic PRNG (mulberry32). */
-export function createSeededRng(seed: number): () => number {
+export function createSeededRng(seed: number): BreakoutRng {
   let state = seed >>> 0;
-  return () => {
+  const rng = (() => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  }) as BreakoutRng;
+  rng.getState = () => state;
+  rng.setState = (next: number) => {
+    state = normalizeRngState(next);
   };
+  return rng;
+}
+
+function isBreakoutRng(rng: () => number): rng is BreakoutRng {
+  const candidate = rng as Partial<BreakoutRng>;
+  return (
+    typeof candidate.getState === 'function' &&
+    typeof candidate.setState === 'function'
+  );
+}
+
+function normalizeRngState(value: unknown, label = 'Breakout RNG state'): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > 0xffff_ffff
+  ) {
+    throw new Error(`${label} must be a uint32.`);
+  }
+  return value;
 }
 
 /** Clamp one numeric value into an inclusive range. */
@@ -573,6 +647,73 @@ export class BreakoutEngine {
       ballSpeed: this.ballSpeed,
       status: this.status,
     };
+  }
+
+  /**
+   * Capture every field needed to continue this round in a fresh engine.
+   *
+   * The result is plain JSON data; {@link BreakoutEngine.fromSnapshot}
+   * restores it. Engines built with an opaque `() => number` RNG cannot expose
+   * deterministic progress, so their snapshot is rejected instead of silently
+   * diverging.
+   */
+  snapshot(): BreakoutEngineSnapshot {
+    if (!isBreakoutRng(this.rng)) {
+      throw new Error('Breakout snapshots require a seeded RNG (use createSeededRng).');
+    }
+    return {
+      config: { ...this.config },
+      initialLevel: this.initialLevel,
+      initialBricks: this.initialBricks
+        ? this.initialBricks.map((spec) => ({ ...spec }))
+        : null,
+      initialBall: this.initialBall
+        ? {
+            x: this.initialBall.x,
+            y: this.initialBall.y,
+            vx: this.initialBall.vx,
+            vy: this.initialBall.vy,
+          }
+        : null,
+      paddleX: this.paddleX,
+      paddleDirection: this.paddleDirection,
+      ball: { ...this.ball },
+      bricks: this.bricks.map(copyBrick),
+      score: this.score,
+      lives: this.lives,
+      level: this.level,
+      ballSpeed: this.ballSpeed,
+      status: this.status,
+      accumulatorMs: this.accumulatorMs,
+      rngState: this.rng.getState(),
+    };
+  }
+
+  /** Restore a snapshot taken by {@link snapshot} into a fresh engine. */
+  static fromSnapshot(snapshot: unknown): BreakoutEngine {
+    const parsed = parseBreakoutSnapshot(snapshot);
+    const rng = createSeededRng(0);
+    rng.setState(parsed.rngState);
+    const engine = new BreakoutEngine({
+      ...parsed.config,
+      rng,
+      initialLevel: parsed.initialLevel,
+      ...(parsed.initialBricks === null
+        ? {}
+        : { initialBricks: parsed.initialBricks }),
+      ...(parsed.initialBall === null ? {} : { initialBall: parsed.initialBall }),
+    });
+    engine.bricks = parsed.bricks.map(copyBrick);
+    engine.ball = { ...parsed.ball };
+    engine.paddleX = parsed.paddleX;
+    engine.paddleDirection = parsed.paddleDirection;
+    engine.ballSpeed = parsed.ballSpeed;
+    engine.score = parsed.score;
+    engine.lives = parsed.lives;
+    engine.level = parsed.level;
+    engine.status = parsed.status;
+    engine.accumulatorMs = parsed.accumulatorMs;
+    return engine;
   }
 
   get currentStatus(): BreakoutStatus {
@@ -1001,5 +1142,343 @@ export class BreakoutEngine {
       return 0.5;
     }
     return clamp(value, 0, 1 - Number.EPSILON);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function invalidSnapshot(message: string): Error {
+  return new Error(`Invalid Breakout engine snapshot: ${message}`);
+}
+
+function snapshotFinite(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw invalidSnapshot(`${label} must be a finite number.`);
+  }
+  return value;
+}
+
+function snapshotInteger(value: unknown, label: string, minimum = 0): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum) {
+    throw invalidSnapshot(`${label} must be an integer of at least ${minimum}.`);
+  }
+  return value;
+}
+
+function readSnapshotConfig(value: unknown): BreakoutConfig {
+  if (!isRecord(value)) {
+    throw invalidSnapshot('config must be an object.');
+  }
+  const config: BreakoutConfig = {
+    width: snapshotFinite(value.width, 'config.width'),
+    height: snapshotFinite(value.height, 'config.height'),
+    paddleWidth: snapshotFinite(value.paddleWidth, 'config.paddleWidth'),
+    paddleHeight: snapshotFinite(value.paddleHeight, 'config.paddleHeight'),
+    paddleSpeed: snapshotFinite(value.paddleSpeed, 'config.paddleSpeed'),
+    paddleBottomMargin: snapshotFinite(
+      value.paddleBottomMargin,
+      'config.paddleBottomMargin',
+    ),
+    ballRadius: snapshotFinite(value.ballRadius, 'config.ballRadius'),
+    ballSpeed: snapshotFinite(value.ballSpeed, 'config.ballSpeed'),
+    ballSpeedGain: snapshotFinite(value.ballSpeedGain, 'config.ballSpeedGain'),
+    maxBallSpeed: snapshotFinite(value.maxBallSpeed, 'config.maxBallSpeed'),
+    lives: snapshotFinite(value.lives, 'config.lives'),
+    brickColumns: snapshotFinite(value.brickColumns, 'config.brickColumns'),
+    brickRows: snapshotFinite(value.brickRows, 'config.brickRows'),
+    brickMaxRows: snapshotFinite(value.brickMaxRows, 'config.brickMaxRows'),
+    brickRowsPerLevel: snapshotFinite(
+      value.brickRowsPerLevel,
+      'config.brickRowsPerLevel',
+    ),
+    brickTop: snapshotFinite(value.brickTop, 'config.brickTop'),
+    brickSideMargin: snapshotFinite(value.brickSideMargin, 'config.brickSideMargin'),
+    brickGap: snapshotFinite(value.brickGap, 'config.brickGap'),
+    brickHeight: snapshotFinite(value.brickHeight, 'config.brickHeight'),
+    scorePerBrick: snapshotFinite(value.scorePerBrick, 'config.scorePerBrick'),
+    serveAngleDegrees: snapshotFinite(
+      value.serveAngleDegrees,
+      'config.serveAngleDegrees',
+    ),
+    maxBounceAngleDegrees: snapshotFinite(
+      value.maxBounceAngleDegrees,
+      'config.maxBounceAngleDegrees',
+    ),
+  };
+  try {
+    validateConfig(config);
+  } catch (error) {
+    throw invalidSnapshot(error instanceof Error ? error.message : 'config is invalid.');
+  }
+  return config;
+}
+
+function readSnapshotBrick(
+  value: unknown,
+  index: number,
+  config: BreakoutConfig,
+): Brick {
+  const label = `bricks[${index}]`;
+  if (!isRecord(value)) {
+    throw invalidSnapshot(`${label} must be an object.`);
+  }
+  const id = snapshotInteger(value.id, `${label}.id`);
+  const row = snapshotInteger(value.row, `${label}.row`);
+  const col = snapshotInteger(value.col, `${label}.col`);
+  if (row >= config.brickMaxRows) {
+    throw invalidSnapshot(`${label}.row is out of range.`);
+  }
+  if (col >= config.brickColumns) {
+    throw invalidSnapshot(`${label}.col is out of range.`);
+  }
+  const x = snapshotFinite(value.x, `${label}.x`);
+  const y = snapshotFinite(value.y, `${label}.y`);
+  const width = snapshotFinite(value.width, `${label}.width`);
+  const height = snapshotFinite(value.height, `${label}.height`);
+  const expectedWidth = brickWidthFor(config);
+  const expectedX =
+    config.brickSideMargin + col * (expectedWidth + config.brickGap);
+  const expectedY =
+    config.brickTop + row * (config.brickHeight + config.brickGap);
+  if (width !== expectedWidth || height !== config.brickHeight) {
+    throw invalidSnapshot(`${label} has mismatched dimensions.`);
+  }
+  if (x !== expectedX || y !== expectedY) {
+    throw invalidSnapshot(`${label} has mismatched coordinates.`);
+  }
+  const colorTier = snapshotInteger(value.colorTier, `${label}.colorTier`);
+  if (colorTier >= BRICK_COLOR_TIERS) {
+    throw invalidSnapshot(`${label}.colorTier is out of range.`);
+  }
+  const points = snapshotFinite(value.points, `${label}.points`);
+  if (points < 0) {
+    throw invalidSnapshot(`${label}.points must not be negative.`);
+  }
+  return { id, row, col, x, y, width, height, colorTier, points };
+}
+
+function readSnapshotBricks(
+  value: unknown,
+  config: BreakoutConfig,
+): Brick[] {
+  if (!Array.isArray(value)) {
+    throw invalidSnapshot('bricks must be an array.');
+  }
+  const bricks = value.map((item, index) =>
+    readSnapshotBrick(item, index, config),
+  );
+  const ids = new Set<number>();
+  for (const brick of bricks) {
+    if (ids.has(brick.id)) {
+      throw invalidSnapshot('bricks must have unique ids.');
+    }
+    ids.add(brick.id);
+  }
+  return bricks;
+}
+
+function readSnapshotInitialBricks(
+  value: unknown,
+  config: BreakoutConfig,
+): BrickSpec[] | null {
+  if (value === undefined) {
+    throw invalidSnapshot('initialBricks must be an array or null.');
+  }
+  if (value === null) {
+    return null;
+  }
+  if (!Array.isArray(value)) {
+    throw invalidSnapshot('initialBricks must be an array or null.');
+  }
+  const specs = value.map((item, index): BrickSpec => {
+    const label = `initialBricks[${index}]`;
+    if (!isRecord(item)) {
+      throw invalidSnapshot(`${label} must be an object.`);
+    }
+    const row = snapshotInteger(item.row, `${label}.row`);
+    const col = snapshotInteger(item.col, `${label}.col`);
+    const colorTier =
+      item.colorTier === undefined
+        ? undefined
+        : snapshotInteger(item.colorTier, `${label}.colorTier`);
+    const points =
+      item.points === undefined
+        ? undefined
+        : snapshotFinite(item.points, `${label}.points`);
+    return {
+      row,
+      col,
+      ...(colorTier === undefined ? {} : { colorTier }),
+      ...(points === undefined ? {} : { points }),
+    };
+  });
+  try {
+    validateBrickSpecs(specs, config);
+  } catch (error) {
+    throw invalidSnapshot(
+      error instanceof Error ? error.message : 'initialBricks is invalid.',
+    );
+  }
+  return specs;
+}
+
+function readSnapshotInitialBall(value: unknown): InitialBall | null {
+  if (value === undefined) {
+    throw invalidSnapshot('initialBall must be an object or null.');
+  }
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    throw invalidSnapshot('initialBall must be an object or null.');
+  }
+  const ball: InitialBall = {
+    x: snapshotFinite(value.x, 'initialBall.x'),
+    y: snapshotFinite(value.y, 'initialBall.y'),
+    vx: snapshotFinite(value.vx, 'initialBall.vx'),
+    vy: snapshotFinite(value.vy, 'initialBall.vy'),
+  };
+  return ball;
+}
+
+function readSnapshotBall(value: unknown): BreakoutBallState {
+  if (!isRecord(value)) {
+    throw invalidSnapshot('ball must be an object.');
+  }
+  if (typeof value.attached !== 'boolean') {
+    throw invalidSnapshot('ball.attached must be a boolean.');
+  }
+  return {
+    x: snapshotFinite(value.x, 'ball.x'),
+    y: snapshotFinite(value.y, 'ball.y'),
+    vx: snapshotFinite(value.vx, 'ball.vx'),
+    vy: snapshotFinite(value.vy, 'ball.vy'),
+    attached: value.attached,
+  };
+}
+
+function parseBreakoutSnapshot(value: unknown): BreakoutEngineSnapshot {
+  if (!isRecord(value)) {
+    throw invalidSnapshot('expected an object.');
+  }
+  const config = readSnapshotConfig(value.config);
+  const initialLevel = snapshotInteger(value.initialLevel, 'initialLevel', 1);
+  const initialBricks = readSnapshotInitialBricks(value.initialBricks, config);
+  const initialBall = readSnapshotInitialBall(value.initialBall);
+  const paddleX = snapshotFinite(value.paddleX, 'paddleX');
+  const paddleHalf = config.paddleWidth / 2;
+  if (paddleX < paddleHalf || paddleX > config.width - paddleHalf) {
+    throw invalidSnapshot('paddleX is outside the court.');
+  }
+  const rawDirection = value.paddleDirection;
+  if (rawDirection !== -1 && rawDirection !== 0 && rawDirection !== 1) {
+    throw invalidSnapshot('paddleDirection must be -1, 0 or 1.');
+  }
+  const paddleDirection: PaddleDirection = rawDirection;
+  const ball = readSnapshotBall(value.ball);
+  const bricks = readSnapshotBricks(value.bricks, config);
+  const score = snapshotFinite(value.score, 'score');
+  if (score < 0) {
+    throw invalidSnapshot('score must not be negative.');
+  }
+  const lives = snapshotInteger(value.lives, 'lives');
+  if (lives > config.lives) {
+    throw invalidSnapshot('lives exceeds the configured lives.');
+  }
+  const level = snapshotInteger(value.level, 'level', 1);
+  if (level < initialLevel) {
+    throw invalidSnapshot('level must not be below initialLevel.');
+  }
+  const ballSpeed = snapshotFinite(value.ballSpeed, 'ballSpeed');
+  if (ballSpeed !== ballSpeedForLevel(level, config)) {
+    throw invalidSnapshot('ballSpeed does not match the level and config.');
+  }
+  const status = value.status;
+  if (
+    status !== 'ready' &&
+    status !== 'running' &&
+    status !== 'levelclear' &&
+    status !== 'gameover'
+  ) {
+    throw invalidSnapshot('status is not a valid Breakout status.');
+  }
+  const accumulatorMs = snapshotFinite(value.accumulatorMs, 'accumulatorMs');
+  if (accumulatorMs < 0 || accumulatorMs >= FIXED_STEP_MS) {
+    throw invalidSnapshot('accumulatorMs is outside the fixed-step range.');
+  }
+  if (
+    typeof value.rngState !== 'number' ||
+    !Number.isInteger(value.rngState) ||
+    value.rngState < 0 ||
+    value.rngState > 0xffff_ffff
+  ) {
+    throw invalidSnapshot('rngState must be a uint32.');
+  }
+  const rngState = value.rngState;
+
+  const shouldBeAttached = status === 'ready' || status === 'gameover';
+  if (ball.attached !== shouldBeAttached) {
+    throw invalidSnapshot('ball.attached does not match status.');
+  }
+  if (ball.attached) {
+    const paddleTop =
+      config.height - config.paddleBottomMargin - config.paddleHeight;
+    if (ball.vx !== 0 || ball.vy !== 0) {
+      throw invalidSnapshot('attached ball must have zero velocity.');
+    }
+    if (ball.x !== paddleX || ball.y !== paddleTop - config.ballRadius) {
+      throw invalidSnapshot('attached ball must rest on the paddle.');
+    }
+  }
+  if (status === 'gameover') {
+    if (lives !== 0) {
+      throw invalidSnapshot('gameover must have zero lives.');
+    }
+  } else if (lives === 0) {
+    throw invalidSnapshot('only gameover may have zero lives.');
+  }
+  if (status === 'levelclear') {
+    if (bricks.length !== 0) {
+      throw invalidSnapshot('levelclear must have no bricks left.');
+    }
+    if (ball.vx !== 0 || ball.vy !== 0) {
+      throw invalidSnapshot('levelclear ball must be still.');
+    }
+  } else if (bricks.length === 0) {
+    throw invalidSnapshot('only levelclear may have no bricks left.');
+  }
+
+  return {
+    config,
+    initialLevel,
+    initialBricks,
+    initialBall,
+    paddleX,
+    paddleDirection,
+    ball,
+    bricks,
+    score,
+    lives,
+    level,
+    ballSpeed,
+    status,
+    accumulatorMs,
+    rngState,
+  };
+}
+
+/**
+ * Validate untrusted persisted data as a complete Breakout snapshot, returning
+ * a defensive plain-data copy or `null` when any field is malformed.
+ */
+export function validateBreakoutEngineSnapshot(
+  value: unknown,
+): BreakoutEngineSnapshot | null {
+  try {
+    return parseBreakoutSnapshot(value);
+  } catch {
+    return null;
   }
 }

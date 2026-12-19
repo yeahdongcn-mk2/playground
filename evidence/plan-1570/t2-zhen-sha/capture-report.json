@@ -1,0 +1,687 @@
+{
+  "script": "evidence/plan-1570/t2-zhen-sha/capture.mjs",
+  "issue": 1570,
+  "subtask": "t2",
+  "title": "补镇煞续玩开局前 Before/After 真实视觉证据与守卫单测",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1570/t2-zhen-sha/capture.mjs",
+  "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+  "baselineShort": "2cbf6dae",
+  "afterCommit": "bcd7b903f6bd6410578ae674ddbe3f7e601eca49",
+  "afterShort": "bcd7b903",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1570-t2-before",
+      "commit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+      "short": "2cbf6dae",
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161
+    },
+    "after": {
+      "root": ".plan/plan-1570-t2-after",
+      "commit": "bcd7b903f6bd6410578ae674ddbe3f7e601eca49",
+      "short": "bcd7b903",
+      "productTreeSha256": "acc0e52b83a85ed52c51b1d4330b5eb265ebfcdc51e9dedda5b8dc48044b5012",
+      "fileCount": 165
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenario": {
+    "url": "#/games/zhen-sha?debug=1",
+    "steps": [
+      "load the ordinary debug duel (#/games/zhen-sha?debug=1)",
+      "perfect parries at ticks 180, 360 and 540, then advance to tick 561 (4 seconds, 势 3 / 3, guard broken)",
+      "reload the page",
+      "wait for the opening screen and capture it before choosing resume or discard"
+    ],
+    "saveKey": "playground:v1:zhen-sha.run",
+    "viewports": [
+      "1440x1000",
+      "320x640"
+    ]
+  },
+  "captures": [
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1570/t2-zhen-sha/after-zhen-sha-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 316927,
+      "sha256": "8a8d684d5abf86a07ce981a611293a1dfee1f43a95fb996fdc3f2ecb905ff48e",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": true
+      },
+      "probe": {
+        "status": "playing",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "score": "0",
+        "statusText": "进行中",
+        "judgement": "杀招将至 · 看准再点",
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局已进行 4 秒，势 3 / 3。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 450.45,
+              "y": 546.38,
+              "width": 106.53,
+              "height": 44,
+              "right": 556.98,
+              "bottom": 590.38
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 564.98,
+              "y": 546.38,
+              "width": 106.55,
+              "height": 44,
+              "right": 671.53,
+              "bottom": 590.38
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "zhen-sha",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797696620141,
+          "state": {
+            "engine": {
+              "status": "playing",
+              "stepIndex": 561,
+              "elapsedMs": 4675,
+              "bossIndex": 0,
+              "phaseIndex": 0,
+              "moveIndex": 0,
+              "attack": null,
+              "nextAttackAtStep": 432,
+              "charging": false,
+              "momentum": 3,
+              "perfects": 3,
+              "hits": 0,
+              "score": 900,
+              "breakUntilStep": 780,
+              "lastJudgement": "perfect",
+              "chartBosses": 1,
+              "pendingInputs": 0
+            },
+            "events": 4,
+            "eventTypes": [
+              "perfect",
+              "break"
+            ],
+            "lastEvent": {
+              "type": "break",
+              "step": 540
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "debug": {
+          "step": 0,
+          "elapsedMs": 0,
+          "status": "playing",
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "score": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1159,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ]
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1570/t2-zhen-sha/after-zhen-sha-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 70464,
+      "sha256": "232dc8361000bc41dce62b42ebb11684a99efba176a981fc30ef8bbb406d73e1",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": true
+      },
+      "probe": {
+        "status": "playing",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "score": "0",
+        "statusText": "进行中",
+        "judgement": "杀招将至 · 看准再点",
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局已进行 4 秒，势 3 / 3。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 49.45,
+              "y": 347.58,
+              "width": 107.53,
+              "height": 44,
+              "right": 156.98,
+              "bottom": 391.58
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 162.98,
+              "y": 347.58,
+              "width": 107.55,
+              "height": 44,
+              "right": 270.53,
+              "bottom": 391.58
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "zhen-sha",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797696622845,
+          "state": {
+            "engine": {
+              "status": "playing",
+              "stepIndex": 561,
+              "elapsedMs": 4675,
+              "bossIndex": 0,
+              "phaseIndex": 0,
+              "moveIndex": 0,
+              "attack": null,
+              "nextAttackAtStep": 432,
+              "charging": false,
+              "momentum": 3,
+              "perfects": 3,
+              "hits": 0,
+              "score": 900,
+              "breakUntilStep": 780,
+              "lastJudgement": "perfect",
+              "chartBosses": 1,
+              "pendingInputs": 0
+            },
+            "events": 4,
+            "eventTypes": [
+              "perfect",
+              "break"
+            ],
+            "lastEvent": {
+              "type": "break",
+              "step": 540
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "debug": {
+          "step": 0,
+          "elapsedMs": 0,
+          "status": "playing",
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "score": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1684,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1570/t2-zhen-sha/before-zhen-sha-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 531927,
+      "sha256": "c7c2b3ba75fa3e18e5b65fb51173959375008602cfa7ada425a8d7ef45c8e863",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": false
+      },
+      "probe": {
+        "status": "playing",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "score": "0",
+        "statusText": "进行中",
+        "judgement": "杀招将至 · 看准再点",
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "debug": {
+          "step": 0,
+          "elapsedMs": 0,
+          "status": "playing",
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "score": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1159,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1570/t2-zhen-sha/before-zhen-sha-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 169408,
+      "sha256": "6e58b537f739877fea97cc5e607bcd1c344893fe7dbd18b68cf4e2e5d637fcb7",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": false
+      },
+      "probe": {
+        "status": "playing",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "score": "0",
+        "statusText": "进行中",
+        "judgement": "杀招将至 · 看准再点",
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "debug": {
+          "step": 0,
+          "elapsedMs": 0,
+          "status": "playing",
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "score": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1684,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    }
+  ],
+  "assertions": {
+    "before": {
+      "before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    "after": {
+      "after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ],
+      "after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ]
+    }
+  }
+}
