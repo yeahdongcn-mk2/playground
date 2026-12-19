@@ -36,7 +36,8 @@
   `page.reload()` 重载，等待真实 `ready` 态与 `[data-testid="2048-board"] canvas`
   稳定后截图，**不点击**任一续玩按钮。
 - 存档状态：Before 没有 `2048.run`；After 重载后 `playground:v1:2048.run`
-  仍保留普通模式（`mode: "normal"`、`daily: null`）的未完成局：难度 `normal`、
+  仍保留普通模式（`mode: "normal"`，普通模式不含 `daily` 字段；
+  `capture-report.json` 探针把缺省值归一化成 `null` 输出）的未完成局：难度 `normal`、
   `seed: 135`、引擎状态 `playing`、分数 60、最大方块 32、`rngState` 进度与
   合并后的棋盘均随快照保存。截图前不会触发续玩，因此画面是开始前入口本身。
 - 两棵树分别由固定归档展开后 `vite build` + PWA 生成，再由 `vite preview` 提供；
