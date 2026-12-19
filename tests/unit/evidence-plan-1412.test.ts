@@ -886,140 +886,195 @@ describe('evidence/plan-1412 stage-marker and provenance guards', () => {
     );
   });
 
-  it('exits non-zero from the provenance CLI for a missing tree', () => {
-    const missing = join(tempDir('plan-1412-missing-'), 'not-there');
-    const result = spawnSync(
-      process.execPath,
-      [PROVENANCE_PATH, missing, '--lane', 'before'],
-      { encoding: 'utf8' },
-    );
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('evidence/plan-1412/provenance.mjs');
-    expect(result.stderr).toContain(BEFORE_PRODUCT_SHORT);
-    expect(result.stderr).toContain('missing');
-  });
+  it(
+    'exits non-zero from the provenance CLI for a missing tree',
+    () => {
+      const missing = join(tempDir('plan-1412-missing-'), 'not-there');
+      const result = spawnSync(
+        process.execPath,
+        [PROVENANCE_PATH, missing, '--lane', 'before'],
+        { encoding: 'utf8' },
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('evidence/plan-1412/provenance.mjs');
+      expect(result.stderr).toContain(BEFORE_PRODUCT_SHORT);
+      expect(result.stderr).toContain('missing');
+    },
+    15_000,
+  );
 });
 
-function callCaptureModule(
-  functionName: string,
-  args: readonly unknown[],
-): { readonly ok: boolean; readonly result?: unknown; readonly error?: string } {
+interface CaptureModuleCall {
+  readonly functionName: string;
+  readonly args: readonly unknown[];
+}
+
+interface CaptureModuleOutcome {
+  readonly ok: boolean;
+  readonly result?: unknown;
+  readonly error?: string;
+}
+
+function callCaptureModuleBatch(
+  calls: readonly CaptureModuleCall[],
+): readonly CaptureModuleOutcome[] {
   const script = [
     "const { pathToFileURL } = await import('node:url');",
     'const mod = await import(pathToFileURL(process.env.PLAN_1412_CAPTURE_PATH).href);',
-    'const args = JSON.parse(process.env.PLAN_1412_ARGS);',
-    'try {',
-    '  const result = mod[process.env.PLAN_1412_FUNCTION](...args);',
-    '  process.stdout.write(JSON.stringify({ ok: true, result }));',
-    '} catch (error) {',
-    "  process.stdout.write(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));",
-    '  process.exitCode = 1;',
-    '}',
+    'const calls = JSON.parse(process.env.PLAN_1412_CALLS);',
+    'const outcomes = calls.map(({ functionName, args }) => {',
+    '  try {',
+    '    const result = mod[functionName](...args);',
+    '    return { ok: true, result };',
+    '  } catch (error) {',
+    "    return { ok: false, error: error instanceof Error ? error.message : String(error) };",
+    '  }',
+    '});',
+    'process.stdout.write(JSON.stringify(outcomes));',
   ].join('\n');
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     encoding: 'utf8',
     env: {
       ...process.env,
       PLAN_1412_CAPTURE_PATH: SCRIPT_PATH,
-      PLAN_1412_FUNCTION: functionName,
-      PLAN_1412_ARGS: JSON.stringify(args),
+      PLAN_1412_CALLS: JSON.stringify(calls),
     },
   });
-  expect(result.stderr, `${functionName} stderr`).toBe('');
-  expect(result.stdout, `${functionName} stdout`).not.toBe('');
-  return JSON.parse(result.stdout) as {
-    ok: boolean;
-    result?: unknown;
-    error?: string;
-  };
+  expect(result.stderr, 'capture module batch stderr').toBe('');
+  expect(result.stdout, 'capture module batch stdout').not.toBe('');
+  const outcomes = JSON.parse(result.stdout) as CaptureModuleOutcome[];
+  expect(outcomes).toHaveLength(calls.length);
+  return outcomes;
 }
 
 describe('evidence/plan-1412 fixed-archive provenance guards', () => {
-  it('validates both pinned archive lanes with sha256, file count and manifest assertions', () => {
-    const lanes = [
-      {
-        phase: 'before',
-        tree: BEFORE_PRODUCT_TREE,
-        commit: BEFORE_PRODUCT_COMMIT,
-        fileCount: BEFORE_FILE_COUNT,
-      },
-      {
-        phase: 'after',
-        tree: AFTER_PRODUCT_TREE,
-        commit: AFTER_PRODUCT_COMMIT,
-        fileCount: AFTER_FILE_COUNT,
-      },
-    ] as const;
-    for (const lane of lanes) {
-      const matching = { sha256: lane.tree.sha256, files: { ...lane.tree.files } };
-      const accepted = callCaptureModule('assertPinnedArchiveTree', [
-        '/tmp/plan-1412-unused',
-        lane.phase,
-        matching,
-      ]);
-      expect(accepted.ok, accepted.error ?? '').toBe(true);
-      expect(accepted.result).toEqual({
-        commit: lane.commit,
-        productTreeSha256: lane.tree.sha256,
-        fileCount: lane.fileCount,
-      });
+  it(
+    'validates both pinned archive lanes with sha256, file count and manifest assertions',
+    () => {
+      const lanes = [
+        {
+          phase: 'before',
+          tree: BEFORE_PRODUCT_TREE,
+          commit: BEFORE_PRODUCT_COMMIT,
+          fileCount: BEFORE_FILE_COUNT,
+        },
+        {
+          phase: 'after',
+          tree: AFTER_PRODUCT_TREE,
+          commit: AFTER_PRODUCT_COMMIT,
+          fileCount: AFTER_FILE_COUNT,
+        },
+      ] as const;
+      for (const lane of lanes) {
+        const matching = { sha256: lane.tree.sha256, files: { ...lane.tree.files } };
+        const wrongSha = '0'.repeat(64);
+        const extraFiles = { ...matching.files, 'src/__extra-product-file.ts': '0'.repeat(64) };
 
-      const wrongSha = '0'.repeat(64);
-      const shaMismatch = callCaptureModule('assertPinnedArchiveTree', [
-        '/tmp/plan-1412-unused',
-        lane.phase,
-        { sha256: wrongSha, files: matching.files },
-      ]);
-      expect(shaMismatch.ok).toBe(false);
-      expect(shaMismatch.error).toContain(
-        `has sha256 ${wrongSha}, expected the pinned ${lane.commit} tree ${lane.tree.sha256}`,
+        // Same aggregate sha256 and file count, different per-file manifest:
+        // only the lane's provenance tree assertion can reject this drift.
+        const keys = Object.keys(matching.files);
+        const firstKey = keys[0];
+        expect(firstKey).toBeDefined();
+        if (firstKey === undefined) throw new Error('expected a manifest file');
+        let driftKey = 'src/__manifest-drift__.ts';
+        while (Object.hasOwn(matching.files, driftKey)) driftKey += '_';
+        const driftedFiles: Record<string, string> = { ...matching.files };
+        const firstHash = driftedFiles[firstKey] ?? '0'.repeat(64);
+        delete driftedFiles[firstKey];
+        driftedFiles[driftKey] = firstHash;
+
+        // One Node import per lane serves all four guard calls, so the
+        // capture module's Playwright import is paid once instead of four times.
+        const [accepted, shaMismatch, countMismatch, manifestDrift] = callCaptureModuleBatch([
+          {
+            functionName: 'assertPinnedArchiveTree',
+            args: ['/tmp/plan-1412-unused', lane.phase, matching],
+          },
+          {
+            functionName: 'assertPinnedArchiveTree',
+            args: [
+              '/tmp/plan-1412-unused',
+              lane.phase,
+              { sha256: wrongSha, files: matching.files },
+            ],
+          },
+          {
+            functionName: 'assertPinnedArchiveTree',
+            args: [
+              '/tmp/plan-1412-unused',
+              lane.phase,
+              { sha256: lane.tree.sha256, files: extraFiles },
+            ],
+          },
+          {
+            functionName: 'assertPinnedArchiveTree',
+            args: [
+              '/tmp/plan-1412-unused',
+              lane.phase,
+              { sha256: lane.tree.sha256, files: driftedFiles },
+            ],
+          },
+        ]);
+        if (
+          accepted === undefined ||
+          shaMismatch === undefined ||
+          countMismatch === undefined ||
+          manifestDrift === undefined
+        ) {
+          throw new Error(`expected four capture module outcomes for ${lane.phase}`);
+        }
+
+        expect(accepted.ok, accepted.error ?? '').toBe(true);
+        expect(accepted.result).toEqual({
+          commit: lane.commit,
+          productTreeSha256: lane.tree.sha256,
+          fileCount: lane.fileCount,
+        });
+
+        expect(shaMismatch.ok).toBe(false);
+        expect(shaMismatch.error).toContain(
+          `has sha256 ${wrongSha}, expected the pinned ${lane.commit} tree ${lane.tree.sha256}`,
+        );
+
+        expect(countMismatch.ok).toBe(false);
+        expect(countMismatch.error).toContain(
+          `has ${String(lane.fileCount + 1)} product files, expected the pinned ${lane.commit} tree ${String(lane.fileCount)} files`,
+        );
+
+        expect(manifestDrift.ok).toBe(false);
+        expect(manifestDrift.error).toContain('does not match');
+      }
+    },
+    15_000,
+  );
+
+  it(
+    'fails prepareRoot for a missing fixed archive of either phase before building',
+    () => {
+      const missingRoot = join(tempDir('plan-1412-missing-archive-'), 'archive');
+      const expectations = [
+        { phase: 'before', short: BEFORE_PRODUCT_SHORT },
+        { phase: 'after', short: AFTER_PRODUCT_SHORT },
+      ] as const;
+      const outcomes = callCaptureModuleBatch(
+        expectations.map(({ phase }) => ({
+          functionName: 'prepareRoot',
+          args: [missingRoot, phase],
+        })),
       );
-
-      const extraFiles = { ...matching.files, 'src/__extra-product-file.ts': '0'.repeat(64) };
-      const countMismatch = callCaptureModule('assertPinnedArchiveTree', [
-        '/tmp/plan-1412-unused',
-        lane.phase,
-        { sha256: lane.tree.sha256, files: extraFiles },
-      ]);
-      expect(countMismatch.ok).toBe(false);
-      expect(countMismatch.error).toContain(
-        `has ${String(lane.fileCount + 1)} product files, expected the pinned ${lane.commit} tree ${String(lane.fileCount)} files`,
-      );
-
-      // Same aggregate sha256 and file count, different per-file manifest:
-      // only the lane's provenance tree assertion can reject this drift.
-      const keys = Object.keys(matching.files);
-      const firstKey = keys[0];
-      expect(firstKey).toBeDefined();
-      if (firstKey === undefined) throw new Error('expected a manifest file');
-      let driftKey = 'src/__manifest-drift__.ts';
-      while (Object.hasOwn(matching.files, driftKey)) driftKey += '_';
-      const driftedFiles: Record<string, string> = { ...matching.files };
-      const firstHash = driftedFiles[firstKey] ?? '0'.repeat(64);
-      delete driftedFiles[firstKey];
-      driftedFiles[driftKey] = firstHash;
-      const manifestDrift = callCaptureModule('assertPinnedArchiveTree', [
-        '/tmp/plan-1412-unused',
-        lane.phase,
-        { sha256: lane.tree.sha256, files: driftedFiles },
-      ]);
-      expect(manifestDrift.ok).toBe(false);
-      expect(manifestDrift.error).toContain('does not match');
-    }
-  });
-
-  it('fails prepareRoot for a missing fixed archive of either phase before building', () => {
-    const missingRoot = join(tempDir('plan-1412-missing-archive-'), 'archive');
-    for (const [phase, short] of [
-      ['before', BEFORE_PRODUCT_SHORT],
-      ['after', AFTER_PRODUCT_SHORT],
-    ] as const) {
-      const result = callCaptureModule('prepareRoot', [missingRoot, phase]);
-      expect(result.ok).toBe(false);
-      expect(result.error).toContain(`Missing ${phase} product tree`);
-      expect(result.error).toContain(`git archive ${short} | tar -x -C`);
-    }
-  });
+      for (const [index, { phase, short }] of expectations.entries()) {
+        const result = outcomes[index];
+        expect(result, `${phase} prepareRoot outcome`).toBeDefined();
+        if (result === undefined) {
+          throw new Error(`missing prepareRoot outcome for ${phase}`);
+        }
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain(`Missing ${phase} product tree`);
+        expect(result.error).toContain(`git archive ${short} | tar -x -C`);
+      }
+    },
+    15_000,
+  );
 
   it('validates both fixed archive lanes only and never hashes or compares the current worktree', () => {
     const source = readFileSync(SCRIPT_PATH, 'utf8');
@@ -1074,17 +1129,21 @@ describe('evidence/plan-1412 fixed-archive provenance guards', () => {
 });
 
 describe('evidence/plan-1412 capture script guards', () => {
-  it('declares only the desktop target and the fixed preview port', () => {
-    const result = spawnSync(process.execPath, [SCRIPT_PATH, '--print-capture-targets'], {
-      encoding: 'utf8',
-    });
-    expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout.trim())).toEqual({
-      script: SCRIPT_NAME,
-      targets: ['desktop'],
-      previewPort: 4612,
-    });
-  });
+  it(
+    'declares only the desktop target and the fixed preview port',
+    () => {
+      const result = spawnSync(process.execPath, [SCRIPT_PATH, '--print-capture-targets'], {
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout.trim())).toEqual({
+        script: SCRIPT_NAME,
+        targets: ['desktop'],
+        previewPort: 4612,
+      });
+    },
+    15_000,
+  );
 
   it('uses real fixed builds and provenance preflight without mocking the page', () => {
     const source = readFileSync(SCRIPT_PATH, 'utf8');
