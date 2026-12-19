@@ -1,0 +1,2553 @@
+{
+  "script": "evidence/plan-1413/capture.mjs",
+  "issue": 1413,
+  "subtask": "t2",
+  "title": "Minesweeper and Zhen Sha settlement achievement feedback Before / After evidence (Issue #1413 / t2)",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1413/capture.mjs",
+  "baselineCommit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+  "baselineShort": "9a4d61d5",
+  "afterCommit": "1c837f49b62012c56ff1ab2b60bd44a00593ebff",
+  "afterShort": "1c837f49",
+  "provenance": {
+    "before": {
+      "commit": "9a4d61d5416d86e600fb17d0a9665491eb2cb27c",
+      "root": ".plan/plan-1413-before",
+      "productTreeSha256": "b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57",
+      "fileCount": 158,
+      "manifest": "evidence/plan-1413/before-product-tree.json"
+    },
+    "after": {
+      "commit": "1c837f49b62012c56ff1ab2b60bd44a00593ebff",
+      "root": ".plan/plan-1413-after",
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161,
+      "manifest": "evidence/plan-1413/after-product-tree.json"
+    },
+    "workingTree": {
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161
+    }
+  },
+  "scenario": {
+    "state": "won settlement after a real round in Minesweeper or Zhen Sha; both target games end at a real game-over overlay",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1,
+    "engine": "chromium",
+    "screenshot": "viewport screenshot (1440x1000 and 320x640), dark theme, seeded achievement progress",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "progressStorageKey": "playground:v1:achievement.progress",
+    "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+    "expectedProgressCount": 10,
+    "games": [
+      {
+        "id": "minesweeper",
+        "title": "扫雷",
+        "route": "#/games/minesweeper",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "state": "won settlement after clicking the fixed winning cell on the planted debug board",
+        "overlayTitle": "扫雷成功",
+        "seededProgress": {
+          "version": 1,
+          "plays": {
+            "2048": 0,
+            "snake": 0,
+            "tetris": 0,
+            "breakout": 0,
+            "minesweeper": 9,
+            "zhen-sha": 0
+          },
+          "dailyDays": 2
+        },
+        "expectedUnlocks": [
+          "minesweeper.ten",
+          "plays-10"
+        ],
+        "expectedUnlockTexts": [
+          "新解锁：扫雷·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+        "expectedProgressCount": 10,
+        "actionGroupSelector": "[data-testid=\"overlay-actions\"]",
+        "actionGroupLabel": "overlay-actions",
+        "expectedActionsBefore": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "expectedActionsAfter": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "expectedActionButtonIds": [
+          "overlay-primary",
+          "report-save-button",
+          "challenge-button"
+        ],
+        "expectedCompact": false,
+        "debug": {
+          "debug": "1",
+          "mines": "0,0;0,1;0,2;1,0;1,1;1,2;2,0;2,1;2,2;0,3",
+          "click": "cell-8-8"
+        },
+        "expectedDocumentTitle": "扫雷 · Playground Arcade"
+      },
+      {
+        "id": "zhen-sha",
+        "title": "镇煞",
+        "route": "#/games/zhen-sha",
+        "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+        "documentTitle": "镇煞 · Playground Arcade",
+        "state": "won settlement after a deterministic Zhen Sha duel driven by the fixed debug input schedule",
+        "overlayTitle": "一棍定魂",
+        "seededProgress": {
+          "version": 1,
+          "plays": {
+            "2048": 0,
+            "snake": 0,
+            "tetris": 0,
+            "breakout": 0,
+            "minesweeper": 0,
+            "zhen-sha": 9
+          },
+          "dailyDays": 2
+        },
+        "expectedUnlocks": [
+          "zhen-sha.ten",
+          "plays-10"
+        ],
+        "expectedUnlockTexts": [
+          "新解锁：镇煞·十局",
+          "新解锁：十局成就"
+        ],
+        "expectedNextText": "下一枚：贪食蛇·首局，还差 1 局",
+        "expectedProgressCount": 10,
+        "actionGroupSelector": ".zhen-sha-overlay-actions",
+        "actionGroupLabel": "zhen-sha-overlay-actions",
+        "expectedActionsBefore": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-action",
+          "ghost-action"
+        ],
+        "expectedActionsAfter": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-action",
+          "ghost-action",
+          "achievement-feedback"
+        ],
+        "expectedActionButtonIds": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-button",
+          "ghost-replay",
+          "ghost-button"
+        ],
+        "expectedCompact": true,
+        "debug": {
+          "debug": "1",
+          "seed": "7",
+          "inputs": "block@180,block@360,block@540,charge@541,strike@542",
+          "stepTicks": 543,
+          "expectedPerfects": 3,
+          "expectedScore": 1900,
+          "expectedStep": 543
+        },
+        "expectedDocumentTitle": "镇煞 · Playground Arcade"
+      }
+    ]
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "engine": "chromium"
+  },
+  "rows": [
+    {
+      "file": "before-minesweeper-settlement-1440x1000.png",
+      "phase": "before",
+      "game": "minesweeper",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 442726,
+      "sha256": "0bf7d757e173b47906e8cb6e1a3c776d5c93603bb48bd98d65d8e5c9c228995c",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "扫雷 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "minesweeper",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": null,
+          "score": null,
+          "hits": null,
+          "step": null,
+          "elapsedMs": 0
+        },
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1598,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 1000,
+            "top": 0,
+            "right": 1440,
+            "bottom": 1000,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowX": 0,
+          "scrollTop": 0,
+          "scrollHeight": 1000,
+          "clientHeight": 1000
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "feedbackParentClass": "",
+        "feedbackCompact": false,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 583,
+              "y": 479.44,
+              "width": 274,
+              "height": 45.55,
+              "top": 479.44,
+              "right": 857,
+              "bottom": 524.98,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 583,
+              "y": 534.98,
+              "width": 274,
+              "height": 45.55,
+              "top": 534.98,
+              "right": 857,
+              "bottom": 580.53,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 583,
+              "y": 590.53,
+              "width": 274,
+              "height": 45.55,
+              "top": 590.53,
+              "right": 857,
+              "bottom": 636.08,
+              "left": 583
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f472b6\"},\"at\":1797637817057}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797637816501",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-minesweeper-settlement-320x640.png",
+      "phase": "before",
+      "game": "minesweeper",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 118021,
+      "sha256": "3ac93040df1e52d850c93135d57c4e644188300f4f6f5ca5af122d15058414c5",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "扫雷 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "minesweeper",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": null,
+          "score": null,
+          "hits": null,
+          "step": null,
+          "elapsedMs": 0
+        },
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 2022,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0,
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "feedbackParentClass": "",
+        "feedbackCompact": false,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 17,
+              "y": 288.77,
+              "width": 286,
+              "height": 45.55,
+              "top": 288.77,
+              "right": 303,
+              "bottom": 334.31,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 17,
+              "y": 339.31,
+              "width": 286,
+              "height": 45.55,
+              "top": 339.31,
+              "right": 303,
+              "bottom": 384.86,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 17,
+              "y": 389.86,
+              "width": 286,
+              "height": 45.55,
+              "top": 389.86,
+              "right": 303,
+              "bottom": 435.41,
+              "left": 17
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f472b6\"},\"at\":1797637819488}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797637818944",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-zhen-sha-settlement-1440x1000.png",
+      "phase": "before",
+      "game": "zhen-sha",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/zhen-sha",
+      "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 318196,
+      "sha256": "e1884764199ca60b50a4872fd3fca7f81d79401e823ef73f74deda3ad0920660",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "一棍定魂"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "镇煞 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-action\",\"ghost-action\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-button\",\"ghost-replay\",\"ghost-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "zhen-sha-fixed-debug-result",
+          "pass": true,
+          "detail": "{\"status\":\"won\",\"perfects\":3,\"score\":1900,\"hits\":0,\"step\":543,\"elapsedMs\":4525}"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "zhen-sha",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": 3,
+          "score": 1900,
+          "hits": 0,
+          "step": 543,
+          "elapsedMs": 4525
+        },
+        "overlayTitle": "一棍定魂",
+        "overlayBody": "",
+        "documentTitle": "镇煞 · Playground Arcade",
+        "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+        "route": "#/games/zhen-sha",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1159,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 352,
+            "y": 193.14,
+            "width": 418,
+            "height": 651.33,
+            "top": 193.14,
+            "right": 770,
+            "bottom": 844.47,
+            "left": 352
+          },
+          "hidden": false,
+          "scrollWidth": 418,
+          "clientWidth": 418,
+          "overflowX": 0,
+          "scrollTop": 87,
+          "scrollHeight": 738,
+          "clientHeight": 651
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "feedbackParentClass": "",
+        "feedbackCompact": false,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-action",
+          "ghost-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-restart",
+            "text": "再来一局",
+            "box": {
+              "x": 404,
+              "y": 669.03,
+              "width": 99.33,
+              "height": 44,
+              "top": 669.03,
+              "right": 503.33,
+              "bottom": 713.03,
+              "left": 404
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-save-seal",
+            "text": "保存战绩符",
+            "box": {
+              "x": 511.33,
+              "y": 669.03,
+              "width": 99.34,
+              "height": 44,
+              "top": 669.03,
+              "right": 610.67,
+              "bottom": 713.03,
+              "left": 511.33
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-lobby",
+            "text": "返回大厅",
+            "box": {
+              "x": 618.67,
+              "y": 669.03,
+              "width": 99.33,
+              "height": 44,
+              "top": 669.03,
+              "right": 718,
+              "bottom": 713.03,
+              "left": 618.67
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 404,
+              "y": 721.03,
+              "width": 314,
+              "height": 44,
+              "top": 721.03,
+              "right": 718,
+              "bottom": 765.03,
+              "left": 404
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-replay",
+            "text": "再打这个影子",
+            "box": {
+              "x": 404,
+              "y": 773.03,
+              "width": 153,
+              "height": 44,
+              "top": 773.03,
+              "right": 557,
+              "bottom": 817.03,
+              "left": 404
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-button",
+            "text": "复制幽灵链接",
+            "box": {
+              "x": 565,
+              "y": 773.03,
+              "width": 153,
+              "height": 44,
+              "top": 773.03,
+              "right": 718,
+              "bottom": 817.03,
+              "left": 565
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:ghost.history": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797637821182,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"zhen-sha\",\"gameTitle\":\"镇煞\",\"result\":\"won\",\"primaryNumber\":3,\"secondaryNumbers\":[4.5,1,6],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f6c453\"},\"at\":1797637821182}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}",
+          "playground:v1:zhen-sha.lastPlayed": "1797637820656"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "before-zhen-sha-settlement-320x640.png",
+      "phase": "before",
+      "game": "zhen-sha",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/zhen-sha",
+      "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 58882,
+      "sha256": "d176782f5345b4b1e2cbcbcd2e87817b5fc4c15ac0f6b9d26e11c3c39cee79f1",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "一棍定魂"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "镇煞 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-action\",\"ghost-action\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-button\",\"ghost-replay\",\"ghost-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "zhen-sha-fixed-debug-result",
+          "pass": true,
+          "detail": "{\"status\":\"won\",\"perfects\":3,\"score\":1900,\"hits\":0,\"step\":543,\"elapsedMs\":4525}"
+        },
+        {
+          "name": "no-achievement-feedback",
+          "pass": true,
+          "detail": "{\"feedbackCount\":0,\"unlocked\":[],\"next\":\"\"}"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "before",
+        "game": "zhen-sha",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": 3,
+          "score": 1900,
+          "hits": 0,
+          "step": 543,
+          "elapsedMs": 4525
+        },
+        "overlayTitle": "一棍定魂",
+        "overlayBody": "",
+        "documentTitle": "镇煞 · Playground Arcade",
+        "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+        "route": "#/games/zhen-sha",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1684,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0,
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640
+        },
+        "feedbackCount": 0,
+        "feedbackBox": null,
+        "feedbackInFrame": false,
+        "feedbackVisible": false,
+        "feedbackPlacement": false,
+        "feedbackParentTestId": null,
+        "feedbackParentClass": "",
+        "feedbackCompact": false,
+        "unlocked": [],
+        "unlockedIds": [],
+        "unlockedTexts": [],
+        "next": {
+          "text": "",
+          "state": null,
+          "box": null,
+          "inFrame": false
+        },
+        "overlayActionsChildren": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-action",
+          "ghost-action"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-restart",
+            "text": "再来一局",
+            "box": {
+              "x": 21,
+              "y": 471.95,
+              "width": 88.66,
+              "height": 44,
+              "top": 471.95,
+              "right": 109.66,
+              "bottom": 515.95,
+              "left": 21
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-save-seal",
+            "text": "保存战绩符",
+            "box": {
+              "x": 115.66,
+              "y": 471.95,
+              "width": 88.67,
+              "height": 44,
+              "top": 471.95,
+              "right": 204.33,
+              "bottom": 515.95,
+              "left": 115.66
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-lobby",
+            "text": "返回大厅",
+            "box": {
+              "x": 210.33,
+              "y": 471.95,
+              "width": 88.67,
+              "height": 44,
+              "top": 471.95,
+              "right": 299,
+              "bottom": 515.95,
+              "left": 210.33
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 21,
+              "y": 521.95,
+              "width": 278,
+              "height": 44,
+              "top": 521.95,
+              "right": 299,
+              "bottom": 565.95,
+              "left": 21
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-replay",
+            "text": "再打这个影子",
+            "box": {
+              "x": 21,
+              "y": 571.95,
+              "width": 135,
+              "height": 44,
+              "top": 571.95,
+              "right": 156,
+              "bottom": 615.95,
+              "left": 21
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-button",
+            "text": "复制幽灵链接",
+            "box": {
+              "x": 164,
+              "y": 571.95,
+              "width": 135,
+              "height": 44,
+              "top": 571.95,
+              "right": 299,
+              "bottom": 615.95,
+              "left": 164
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:ghost.history": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797637823085,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"zhen-sha\",\"gameTitle\":\"镇煞\",\"result\":\"won\",\"primaryNumber\":3,\"secondaryNumbers\":[4.5,1,6],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f6c453\"},\"at\":1797637823085}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}",
+          "playground:v1:zhen-sha.lastPlayed": "1797637822554"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-minesweeper-settlement-1440x1000.png",
+      "phase": "after",
+      "game": "minesweeper",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 454101,
+      "sha256": "4a66e2fb3c36eac203a1c5c2fb271132455cc85e0f4ee24cd3c07c407e7fa518",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "扫雷 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parentTestId\":\"overlay-actions\",\"parentClass\":\"minesweeper-overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":583,\"y\":613.5,\"width\":274,\"height\":55.16,\"top\":613.5,\"right\":857,\"bottom\":668.66,\"left\":583}"
+        },
+        {
+          "name": "feedback-compact",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"minesweeper.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：扫雷·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":583,\"y\":613.5,\"width\":274,\"height\":55.16,\"top\":613.5,\"right\":857,\"bottom\":668.66,\"left\":583}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":583,\"y\":648.97,\"width\":274,\"height\":19.69,\"top\":648.97,\"right\":857,\"bottom\":668.66,\"left\":583}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "unlocked-badges-in-frame",
+          "pass": true,
+          "detail": "[{\"x\":583,\"y\":613.5,\"width\":120.73,\"height\":27.47,\"top\":613.5,\"right\":703.73,\"bottom\":640.97,\"left\":583},{\"x\":709.73,\"y\":613.5,\"width\":117.75,\"height\":27.47,\"top\":613.5,\"right\":827.48,\"bottom\":640.97,\"left\":709.73}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "minesweeper",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": null,
+          "score": null,
+          "hits": null,
+          "step": null,
+          "elapsedMs": 0
+        },
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1598,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 1000,
+            "top": 0,
+            "right": 1440,
+            "bottom": 1000,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "overflowX": 0,
+          "scrollTop": 0,
+          "scrollHeight": 1000,
+          "clientHeight": 1000
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 583,
+          "y": 613.5,
+          "width": 274,
+          "height": 55.16,
+          "top": 613.5,
+          "right": 857,
+          "bottom": 668.66,
+          "left": 583
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "feedbackParentClass": "minesweeper-overlay-actions",
+        "feedbackCompact": false,
+        "unlocked": [
+          {
+            "id": "minesweeper.ten",
+            "text": "新解锁：扫雷·十局",
+            "box": {
+              "x": 583,
+              "y": 613.5,
+              "width": 120.73,
+              "height": 27.47,
+              "top": 613.5,
+              "right": 703.73,
+              "bottom": 640.97,
+              "left": 583
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 709.73,
+              "y": 613.5,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 613.5,
+              "right": 827.48,
+              "bottom": 640.97,
+              "left": 709.73
+            }
+          }
+        ],
+        "unlockedIds": [
+          "minesweeper.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：扫雷·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 583,
+            "y": 648.97,
+            "width": 274,
+            "height": 19.69,
+            "top": 648.97,
+            "right": 857,
+            "bottom": 668.66,
+            "left": 583
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 583,
+              "y": 446.86,
+              "width": 274,
+              "height": 45.55,
+              "top": 446.86,
+              "right": 857,
+              "bottom": 492.41,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 583,
+              "y": 502.41,
+              "width": 274,
+              "height": 45.55,
+              "top": 502.41,
+              "right": 857,
+              "bottom": 547.95,
+              "left": 583
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 583,
+              "y": 557.95,
+              "width": 274,
+              "height": 45.55,
+              "top": 557.95,
+              "right": 857,
+              "bottom": 603.5,
+              "left": 583
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f472b6\"},\"at\":1797637825023}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797637824486",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-minesweeper-settlement-320x640.png",
+      "phase": "after",
+      "game": "minesweeper",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/minesweeper",
+      "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 123715,
+      "sha256": "c3a4d38b2d9c80f5cfbece8ab8d3d4df057a1ca4bc0f9df78d19d54644d3a7e4",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "扫雷成功"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "扫雷 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-action\",\"challenge-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-primary\",\"report-save-button\",\"challenge-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parentTestId\":\"overlay-actions\",\"parentClass\":\"minesweeper-overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":17,\"y\":410.33,\"width\":286,\"height\":55.16,\"top\":410.33,\"right\":303,\"bottom\":465.48,\"left\":17}"
+        },
+        {
+          "name": "feedback-compact",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"minesweeper.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：扫雷·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":17,\"y\":410.33,\"width\":286,\"height\":55.16,\"top\":410.33,\"right\":303,\"bottom\":465.48,\"left\":17}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":17,\"y\":445.8,\"width\":286,\"height\":19.69,\"top\":445.8,\"right\":303,\"bottom\":465.48,\"left\":17}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "unlocked-badges-in-frame",
+          "pass": true,
+          "detail": "[{\"x\":17,\"y\":410.33,\"width\":120.73,\"height\":27.47,\"top\":410.33,\"right\":137.73,\"bottom\":437.8,\"left\":17},{\"x\":143.73,\"y\":410.33,\"width\":117.75,\"height\":27.47,\"top\":410.33,\"right\":261.48,\"bottom\":437.8,\"left\":143.73}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "minesweeper",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": null,
+          "score": null,
+          "hits": null,
+          "step": null,
+          "elapsedMs": 0
+        },
+        "overlayTitle": "扫雷成功",
+        "overlayBody": "全部安全格已翻开，用时 0:00。",
+        "documentTitle": "扫雷 · Playground Arcade",
+        "hash": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+        "route": "#/games/minesweeper",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 2022,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0,
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 17,
+          "y": 410.33,
+          "width": 286,
+          "height": 55.16,
+          "top": 410.33,
+          "right": 303,
+          "bottom": 465.48,
+          "left": 17
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": "overlay-actions",
+        "feedbackParentClass": "minesweeper-overlay-actions",
+        "feedbackCompact": false,
+        "unlocked": [
+          {
+            "id": "minesweeper.ten",
+            "text": "新解锁：扫雷·十局",
+            "box": {
+              "x": 17,
+              "y": 410.33,
+              "width": 120.73,
+              "height": 27.47,
+              "top": 410.33,
+              "right": 137.73,
+              "bottom": 437.8,
+              "left": 17
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 143.73,
+              "y": 410.33,
+              "width": 117.75,
+              "height": 27.47,
+              "top": 410.33,
+              "right": 261.48,
+              "bottom": 437.8,
+              "left": 143.73
+            }
+          }
+        ],
+        "unlockedIds": [
+          "minesweeper.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：扫雷·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 17,
+            "y": 445.8,
+            "width": 286,
+            "height": 19.69,
+            "top": 445.8,
+            "right": 303,
+            "bottom": 465.48,
+            "left": 17
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "overlay-primary",
+          "report-save-action",
+          "challenge-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-primary",
+            "text": "再来一局",
+            "box": {
+              "x": 17,
+              "y": 258.69,
+              "width": 286,
+              "height": 45.55,
+              "top": 258.69,
+              "right": 303,
+              "bottom": 304.23,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "report-save-button",
+            "text": "保存战报",
+            "box": {
+              "x": 17,
+              "y": 309.23,
+              "width": 286,
+              "height": 45.55,
+              "top": 309.23,
+              "right": 303,
+              "bottom": 354.78,
+              "left": 17
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 17,
+              "y": 359.78,
+              "width": 286,
+              "height": 45.55,
+              "top": 359.78,
+              "right": 303,
+              "bottom": 405.33,
+              "left": 17
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"minesweeper\",\"gameTitle\":\"扫雷\",\"result\":\"won\",\"primaryNumber\":0,\"secondaryNumbers\":[10,81,10],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f472b6\"},\"at\":1797637827488}]}",
+          "playground:v1:minesweeper.lastPlayed": "1797637826956",
+          "playground:v1:minesweeper.scores": "{\"version\":1,\"records\":{\"beginner\":0}}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":10,\"zhen-sha\":0},\"dailyDays\":2}"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-zhen-sha-settlement-1440x1000.png",
+      "phase": "after",
+      "game": "zhen-sha",
+      "viewport": "1440x1000",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/zhen-sha",
+      "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 324089,
+      "sha256": "b694701d79e54e1d2088753704b83121a0c25058f865be7749f72e26c8660d09",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "一棍定魂"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "镇煞 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-action\",\"ghost-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-button\",\"ghost-replay\",\"ghost-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "zhen-sha-fixed-debug-result",
+          "pass": true,
+          "detail": "{\"status\":\"won\",\"perfects\":3,\"score\":1900,\"hits\":0,\"step\":543,\"elapsedMs\":4525}"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parentTestId\":null,\"parentClass\":\"zhen-sha-overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":404,\"y\":777.03,\"width\":314,\"height\":40.55,\"top\":777.03,\"right\":718,\"bottom\":817.58,\"left\":404}"
+        },
+        {
+          "name": "feedback-compact",
+          "pass": true,
+          "detail": "true"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"zhen-sha.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：镇煞·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":404,\"y\":777.03,\"width\":314,\"height\":40.55,\"top\":777.03,\"right\":718,\"bottom\":817.58,\"left\":404}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":404,\"y\":801.59,\"width\":314,\"height\":15.98,\"top\":801.59,\"right\":718,\"bottom\":817.58,\"left\":404}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "unlocked-badges-in-frame",
+          "pass": true,
+          "detail": "[{\"x\":404,\"y\":777.03,\"width\":106.19,\"height\":20.56,\"top\":777.03,\"right\":510.19,\"bottom\":797.59,\"left\":404},{\"x\":514.19,\"y\":777.03,\"width\":103.5,\"height\":20.56,\"top\":777.03,\"right\":617.69,\"bottom\":797.59,\"left\":514.19}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "1440x1000"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "zhen-sha",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": 3,
+          "score": 1900,
+          "hits": 0,
+          "step": 543,
+          "elapsedMs": 4525
+        },
+        "overlayTitle": "一棍定魂",
+        "overlayBody": "",
+        "documentTitle": "镇煞 · Playground Arcade",
+        "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+        "route": "#/games/zhen-sha",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 1440,
+          "clientWidth": 1440,
+          "documentHeight": 1159,
+          "clientHeight": 1000,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 352,
+            "y": 193.14,
+            "width": 418,
+            "height": 651.33,
+            "top": 193.14,
+            "right": 770,
+            "bottom": 844.47,
+            "left": 352
+          },
+          "hidden": false,
+          "scrollWidth": 418,
+          "clientWidth": 418,
+          "overflowX": 0,
+          "scrollTop": 135,
+          "scrollHeight": 786,
+          "clientHeight": 651
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 404,
+          "y": 777.03,
+          "width": 314,
+          "height": 40.55,
+          "top": 777.03,
+          "right": 718,
+          "bottom": 817.58,
+          "left": 404
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": null,
+        "feedbackParentClass": "zhen-sha-overlay-actions",
+        "feedbackCompact": true,
+        "unlocked": [
+          {
+            "id": "zhen-sha.ten",
+            "text": "新解锁：镇煞·十局",
+            "box": {
+              "x": 404,
+              "y": 777.03,
+              "width": 106.19,
+              "height": 20.56,
+              "top": 777.03,
+              "right": 510.19,
+              "bottom": 797.59,
+              "left": 404
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 514.19,
+              "y": 777.03,
+              "width": 103.5,
+              "height": 20.56,
+              "top": 777.03,
+              "right": 617.69,
+              "bottom": 797.59,
+              "left": 514.19
+            }
+          }
+        ],
+        "unlockedIds": [
+          "zhen-sha.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：镇煞·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 404,
+            "y": 801.59,
+            "width": 314,
+            "height": 15.98,
+            "top": 801.59,
+            "right": 718,
+            "bottom": 817.58,
+            "left": 404
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-action",
+          "ghost-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-restart",
+            "text": "再来一局",
+            "box": {
+              "x": 404,
+              "y": 621.03,
+              "width": 99.33,
+              "height": 44,
+              "top": 621.03,
+              "right": 503.33,
+              "bottom": 665.03,
+              "left": 404
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-save-seal",
+            "text": "保存战绩符",
+            "box": {
+              "x": 511.33,
+              "y": 621.03,
+              "width": 99.34,
+              "height": 44,
+              "top": 621.03,
+              "right": 610.67,
+              "bottom": 665.03,
+              "left": 511.33
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-lobby",
+            "text": "返回大厅",
+            "box": {
+              "x": 618.67,
+              "y": 621.03,
+              "width": 99.33,
+              "height": 44,
+              "top": 621.03,
+              "right": 718,
+              "bottom": 665.03,
+              "left": 618.67
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 404,
+              "y": 673.03,
+              "width": 314,
+              "height": 44,
+              "top": 673.03,
+              "right": 718,
+              "bottom": 717.03,
+              "left": 404
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-replay",
+            "text": "再打这个影子",
+            "box": {
+              "x": 404,
+              "y": 725.03,
+              "width": 153,
+              "height": 44,
+              "top": 725.03,
+              "right": 557,
+              "bottom": 769.03,
+              "left": 404
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-button",
+            "text": "复制幽灵链接",
+            "box": {
+              "x": 565,
+              "y": 725.03,
+              "width": 153,
+              "height": 44,
+              "top": 725.03,
+              "right": 718,
+              "bottom": 769.03,
+              "left": 565
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:ghost.history": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797637829202,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"zhen-sha\",\"gameTitle\":\"镇煞\",\"result\":\"won\",\"primaryNumber\":3,\"secondaryNumbers\":[4.5,1,6],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f6c453\"},\"at\":1797637829202}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}",
+          "playground:v1:zhen-sha.lastPlayed": "1797637828674"
+        },
+        "allActionsInFrame": true
+      }
+    },
+    {
+      "file": "after-zhen-sha-settlement-320x640.png",
+      "phase": "after",
+      "game": "zhen-sha",
+      "viewport": "320x640",
+      "fullPage": false,
+      "deviceScaleFactor": 1,
+      "engine": "chromium",
+      "route": "#/games/zhen-sha",
+      "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 63927,
+      "sha256": "549346de2634ddaf0b2db8c2eefa7a4f3db8bc43cb89c46de2db1c02f82b9b16",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "game-won",
+          "pass": true,
+          "detail": "dataset=won debug=won"
+        },
+        {
+          "name": "overlay-visible",
+          "pass": true,
+          "detail": "false"
+        },
+        {
+          "name": "overlay-title",
+          "pass": true,
+          "detail": "一棍定魂"
+        },
+        {
+          "name": "document-title",
+          "pass": true,
+          "detail": "镇煞 · Playground Arcade"
+        },
+        {
+          "name": "route-hash",
+          "pass": true,
+          "detail": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542"
+        },
+        {
+          "name": "no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-no-horizontal-overflow",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "overlay-action-structure",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-action\",\"ghost-action\",\"achievement-feedback\"]"
+        },
+        {
+          "name": "action-button-ids",
+          "pass": true,
+          "detail": "[\"overlay-restart\",\"overlay-save-seal\",\"overlay-lobby\",\"challenge-button\",\"ghost-replay\",\"ghost-button\"]"
+        },
+        {
+          "name": "action-buttons-in-frame",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "zhen-sha-fixed-debug-result",
+          "pass": true,
+          "detail": "{\"status\":\"won\",\"perfects\":3,\"score\":1900,\"hits\":0,\"step\":543,\"elapsedMs\":4525}"
+        },
+        {
+          "name": "single-achievement-feedback",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "feedback-placement",
+          "pass": true,
+          "detail": "{\"parentTestId\":null,\"parentClass\":\"zhen-sha-overlay-actions\"}"
+        },
+        {
+          "name": "feedback-visible",
+          "pass": true,
+          "detail": "{\"x\":21,\"y\":565.34,\"width\":278,\"height\":40.55,\"top\":565.34,\"right\":299,\"bottom\":605.89,\"left\":21}"
+        },
+        {
+          "name": "feedback-compact",
+          "pass": true,
+          "detail": "true"
+        },
+        {
+          "name": "unlocked-badges",
+          "pass": true,
+          "detail": "[\"zhen-sha.ten\",\"plays-10\"]"
+        },
+        {
+          "name": "unlocked-texts",
+          "pass": true,
+          "detail": "[\"新解锁：镇煞·十局\",\"新解锁：十局成就\"]"
+        },
+        {
+          "name": "next-badge-text",
+          "pass": true,
+          "detail": "下一枚：贪食蛇·首局，还差 1 局"
+        },
+        {
+          "name": "feedback-in-frame",
+          "pass": true,
+          "detail": "{\"x\":21,\"y\":565.34,\"width\":278,\"height\":40.55,\"top\":565.34,\"right\":299,\"bottom\":605.89,\"left\":21}"
+        },
+        {
+          "name": "next-in-frame",
+          "pass": true,
+          "detail": "{\"x\":21,\"y\":589.91,\"width\":278,\"height\":15.98,\"top\":589.91,\"right\":299,\"bottom\":605.89,\"left\":21}"
+        },
+        {
+          "name": "feedback-no-overlap",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "unlocked-badges-in-frame",
+          "pass": true,
+          "detail": "[{\"x\":21,\"y\":565.34,\"width\":106.19,\"height\":20.56,\"top\":565.34,\"right\":127.19,\"bottom\":585.91,\"left\":21},{\"x\":131.19,\"y\":565.34,\"width\":103.5,\"height\":20.56,\"top\":565.34,\"right\":234.69,\"bottom\":585.91,\"left\":131.19}]"
+        },
+        {
+          "name": "progress-saved",
+          "pass": true,
+          "detail": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}"
+        },
+        {
+          "name": "png-matches-viewport",
+          "pass": true,
+          "detail": "320x640"
+        }
+      ],
+      "probe": {
+        "phase": "after",
+        "game": "zhen-sha",
+        "status": "won",
+        "debugStatus": "won",
+        "debugState": {
+          "status": "won",
+          "perfects": 3,
+          "score": 1900,
+          "hits": 0,
+          "step": 543,
+          "elapsedMs": 4525
+        },
+        "overlayTitle": "一棍定魂",
+        "overlayBody": "",
+        "documentTitle": "镇煞 · Playground Arcade",
+        "hash": "#/games/zhen-sha?debug=1&seed=7&inputs=block%40180%2Cblock%40360%2Cblock%40540%2Ccharge%40541%2Cstrike%40542",
+        "route": "#/games/zhen-sha",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scroll": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "documentWidth": 320,
+          "clientWidth": 320,
+          "documentHeight": 1684,
+          "clientHeight": 640,
+          "overflowX": 0
+        },
+        "overlay": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 320,
+            "height": 640,
+            "top": 0,
+            "right": 320,
+            "bottom": 640,
+            "left": 0
+          },
+          "hidden": false,
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "overflowX": 0,
+          "scrollTop": 0,
+          "scrollHeight": 640,
+          "clientHeight": 640
+        },
+        "feedbackCount": 1,
+        "feedbackBox": {
+          "x": 21,
+          "y": 565.34,
+          "width": 278,
+          "height": 40.55,
+          "top": 565.34,
+          "right": 299,
+          "bottom": 605.89,
+          "left": 21
+        },
+        "feedbackInFrame": true,
+        "feedbackVisible": true,
+        "feedbackPlacement": true,
+        "feedbackParentTestId": null,
+        "feedbackParentClass": "zhen-sha-overlay-actions",
+        "feedbackCompact": true,
+        "unlocked": [
+          {
+            "id": "zhen-sha.ten",
+            "text": "新解锁：镇煞·十局",
+            "box": {
+              "x": 21,
+              "y": 565.34,
+              "width": 106.19,
+              "height": 20.56,
+              "top": 565.34,
+              "right": 127.19,
+              "bottom": 585.91,
+              "left": 21
+            }
+          },
+          {
+            "id": "plays-10",
+            "text": "新解锁：十局成就",
+            "box": {
+              "x": 131.19,
+              "y": 565.34,
+              "width": 103.5,
+              "height": 20.56,
+              "top": 565.34,
+              "right": 234.69,
+              "bottom": 585.91,
+              "left": 131.19
+            }
+          }
+        ],
+        "unlockedIds": [
+          "zhen-sha.ten",
+          "plays-10"
+        ],
+        "unlockedTexts": [
+          "新解锁：镇煞·十局",
+          "新解锁：十局成就"
+        ],
+        "next": {
+          "text": "下一枚：贪食蛇·首局，还差 1 局",
+          "state": null,
+          "box": {
+            "x": 21,
+            "y": 589.91,
+            "width": 278,
+            "height": 15.98,
+            "top": 589.91,
+            "right": 299,
+            "bottom": 605.89,
+            "left": 21
+          },
+          "inFrame": true
+        },
+        "overlayActionsChildren": [
+          "overlay-restart",
+          "overlay-save-seal",
+          "overlay-lobby",
+          "challenge-action",
+          "ghost-action",
+          "achievement-feedback"
+        ],
+        "actionButtons": [
+          {
+            "testid": "overlay-restart",
+            "text": "再来一局",
+            "box": {
+              "x": 21,
+              "y": 415.34,
+              "width": 88.66,
+              "height": 44,
+              "top": 415.34,
+              "right": 109.66,
+              "bottom": 459.34,
+              "left": 21
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-save-seal",
+            "text": "保存战绩符",
+            "box": {
+              "x": 115.66,
+              "y": 415.34,
+              "width": 88.67,
+              "height": 44,
+              "top": 415.34,
+              "right": 204.33,
+              "bottom": 459.34,
+              "left": 115.66
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "overlay-lobby",
+            "text": "返回大厅",
+            "box": {
+              "x": 210.33,
+              "y": 415.34,
+              "width": 88.67,
+              "height": 44,
+              "top": 415.34,
+              "right": 299,
+              "bottom": 459.34,
+              "left": 210.33
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "challenge-button",
+            "text": "发起挑战",
+            "box": {
+              "x": 21,
+              "y": 465.34,
+              "width": 278,
+              "height": 44,
+              "top": 465.34,
+              "right": 299,
+              "bottom": 509.34,
+              "left": 21
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-replay",
+            "text": "再打这个影子",
+            "box": {
+              "x": 21,
+              "y": 515.34,
+              "width": 135,
+              "height": 44,
+              "top": 515.34,
+              "right": 156,
+              "bottom": 559.34,
+              "left": 21
+            },
+            "inFrame": true
+          },
+          {
+            "testid": "ghost-button",
+            "text": "复制幽灵链接",
+            "box": {
+              "x": 164,
+              "y": 515.34,
+              "width": 135,
+              "height": 44,
+              "top": 515.34,
+              "right": 299,
+              "bottom": 559.34,
+              "left": 164
+            },
+            "inFrame": true
+          }
+        ],
+        "overlaps": [],
+        "storage": {
+          "playground:v1:ghost.history": "{\"version\":1,\"entries\":[{\"game\":\"zhen-sha\",\"at\":1797637831071,\"run\":{\"version\":1,\"seed\":1,\"firstTelegraphTicks\":180,\"inputs\":[{\"action\":\"block\",\"tick\":180},{\"action\":\"block\",\"tick\":360},{\"action\":\"block\",\"tick\":540},{\"action\":\"charge\",\"tick\":541},{\"action\":\"strike\",\"tick\":542}],\"result\":{\"status\":\"won\",\"elapsedMs\":4525,\"perfects\":3}}}]}",
+          "playground:v1:report.history": "{\"version\":1,\"entries\":[{\"card\":{\"gameId\":\"zhen-sha\",\"gameTitle\":\"镇煞\",\"result\":\"won\",\"primaryNumber\":3,\"secondaryNumbers\":[4.5,1,6],\"timeLabel\":\"2026-12-18 23:50\",\"accent\":\"#f6c453\"},\"at\":1797637831071}]}",
+          "playground:v1:achievement.progress": "{\"version\":1,\"plays\":{\"2048\":0,\"snake\":0,\"tetris\":0,\"breakout\":0,\"minesweeper\":0,\"zhen-sha\":10},\"dailyDays\":2}",
+          "playground:v1:zhen-sha.lastPlayed": "1797637830542"
+        },
+        "allActionsInFrame": true
+      }
+    }
+  ]
+}

@@ -1384,3 +1384,24 @@ npm run screenshots:container -- screenshots
 - **证据**：7 个视口（1440×1000、1280×720、1024×768、861×800、768×640、667×375、320×640）的真实 Chromium Before/After 共 16 张 PNG，附 1024×768 与 861×800 滚到底部的 After 证据；固定 Playwright 容器内由两棵固定产品树真实构建并截图，断言数据见 `evidence/plan-1472-t1/capture-report.json`。
 - **复采命令**：`npm run screenshots:container -- evidence/plan-1472-t1/capture.mjs --after-commit 955d01c70a7ad571dc8bcbd1e6a35bc2cd5743c6`（Before / After 归档准备见证据 README）。
 - **结构守卫**：`tests/unit/evidence-plan-1472-t1.test.ts` 校验 PNG 清单 / 尺寸 / 字节 / sha256、README 相对链接与复采命令、两份产品树 provenance、报告断言（Before 裁切不可滚、After 舞台内滚动可到底、宽屏侧栏命中重开按钮）与本节索引。
+
+## 扫雷与镇煞结算成就反馈 Before/After 来源（Issue #1413 / 子任务 t2）
+
+本节只索引 [`evidence/plan-1413/`](../../evidence/plan-1413/README.md)，不复制 PNG 进本目录、不新增本目录截图表格行，也不改 `capture-sha256-manifest*.json` 或历史 PNG。
+
+- **Before 基线**：`9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`，Issue 起点 main，尚无共享成就结算组件；扫雷与镇煞结算遮罩只有既有动作，无成就反馈块）。
+- **After 产品提交**：`1c837f49b62012c56ff1ab2b60bd44a00593ebff`（`1c837f49`，PR #1543 产品提交，历史同时包含 #1493 扫雷接入与 #1543 镇煞接入；本次证据 / 文档 / 测试提交不改产品树）。
+- **证据**：扫雷与镇煞两款游戏 × Before / After × 1440×1000 / 320×640 共 8 张真实 Chromium 截图。固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内由两棵固定归档树真实构建并截图，**不是 mockup**，不是当前工作树混采；场景预置目标游戏 9 局成就进度与 2 天打卡，结算后解锁该游戏「十局」与全局「十局成就」，After 显示下一枚（贪食蛇·首局，还差 1 局）。断言数据见 [`capture-report.json`](../../evidence/plan-1413/capture-report.json)，该证据仍可从两棵固定归档重采，不是冻结快照。
+- **产品树 provenance**：Before 清单 [`before-product-tree.json`](../../evidence/plan-1413/before-product-tree.json) 的 digest 为 `b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57`（158 个文件）；After 清单 [`after-product-tree.json`](../../evidence/plan-1413/after-product-tree.json) 的 digest 为 `1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480`（161 个文件）。构建前校验两份清单、聚合 digest 与阶段源码标记，漂移在 `vite build` 前失败。
+- **固定归档展开与复采**：`mkdir -p .plan/plan-1413-before .plan/plan-1413-after`、`git archive 9a4d61d5 | tar -x -C .plan/plan-1413-before`、`git archive 1c837f49 | tar -x -C .plan/plan-1413-after`，然后 `npm run deps:worktree` 与 `npm run screenshots:container -- evidence/plan-1413/capture.mjs`；只校验固定树时使用 `node evidence/plan-1413/provenance.mjs <archive-root> --lane <before|after> --manifest`。
+- **文件与 sha256**（文件均在 `evidence/plan-1413/`）：
+  - `before-minesweeper-settlement-1440x1000.png` — `0bf7d757e173b47906e8cb6e1a3c776d5c93603bb48bd98d65d8e5c9c228995c`
+  - `before-minesweeper-settlement-320x640.png` — `3ac93040df1e52d850c93135d57c4e644188300f4f6f5ca5af122d15058414c5`
+  - `before-zhen-sha-settlement-1440x1000.png` — `e1884764199ca60b50a4872fd3fca7f81d79401e823ef73f74deda3ad0920660`
+  - `before-zhen-sha-settlement-320x640.png` — `d176782f5345b4b1e2cbcbcd2e87817b5fc4c15ac0f6b9d26e11c3c39cee79f1`
+  - `after-minesweeper-settlement-1440x1000.png` — `4a66e2fb3c36eac203a1c5c2fb271132455cc85e0f4ee24cd3c07c407e7fa518`
+  - `after-minesweeper-settlement-320x640.png` — `c3a4d38b2d9c80f5cfbece8ab8d3d4df057a1ca4bc0f9df78d19d54644d3a7e4`
+  - `after-zhen-sha-settlement-1440x1000.png` — `b694701d79e54e1d2088753704b83121a0c25058f865be7749f72e26c8660d09`
+  - `after-zhen-sha-settlement-320x640.png` — `549346de2634ddaf0b2db8c2eefa7a4f3db8bc43cb89c46de2db1c02f82b9b16`
+
+结构守卫是 `tests/unit/evidence-plan-1413.test.ts`：它只读校验 8 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、扫雷与镇煞 Before 无反馈块 / After 反馈块文案与几何、两棵产品树的固定提交与 digest、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
