@@ -9,8 +9,10 @@ import {
   MINE_COUNT,
   MIN_ROWS,
   MinesweeperEngine,
+  parseMinesweeperSavedState,
   ROWS,
   validateConfig,
+  MINESWEEPER_STATE_VERSION,
   type Cell,
   type MinesweeperBoard,
   type MinesweeperCell,
@@ -1243,5 +1245,191 @@ describe('config validation', () => {
           initialMines: [...fullLayout.slice(0, 39), { row: 16, col: 0 }],
         }),
     ).toThrow(/out of bounds/);
+  });
+});
+
+
+describe('engine state snapshot and restore', () => {
+  it('round-trips a mid-game state and continues bit-for-bit', () => {
+    const config: MinesweeperConfig = {
+      rows: 9,
+      cols: 9,
+      mines: 10,
+      firstClickSafe: true,
+    };
+    const original = new MinesweeperEngine({
+      config,
+      rng: createSeededRng(20261219),
+    });
+    original.reveal(4, 4);
+    expect(original.state.status).toBe('playing');
+    original.tick(1234);
+    const flaggedTarget = original.state.board
+      .flat()
+      .find((cell) => !cell.mine && !cell.revealed && !cell.flagged);
+    expect(flaggedTarget).toBeDefined();
+    if (flaggedTarget) {
+      original.toggleFlag(flaggedTarget.row, flaggedTarget.col);
+    }
+    original.tick(321);
+
+    const saved = original.exportState();
+    expect(saved.version).toBe(MINESWEEPER_STATE_VERSION);
+    expect(saved.config).toEqual(config);
+    expect(saved.status).toBe('playing');
+    expect(saved.elapsedMs).toBe(1555);
+    expect(saved.placed).toBe(true);
+    expect(saved.exploded).toBeNull();
+    expect(typeof saved.rngState).toBe('number');
+    expect(saved.cells).toHaveLength(81);
+    expect(saved.initialMineIndexes).toBeNull();
+
+    // The snapshot must survive the JSON envelope's serialize/parse path and
+    // reject nothing in the strict validator.
+    const wire = JSON.parse(JSON.stringify(saved)) as unknown;
+    const parsed = parseMinesweeperSavedState(wire);
+    expect(parsed).toEqual(saved);
+    const restored = MinesweeperEngine.restore(wire);
+    expect(restored).not.toBeNull();
+    if (restored === null) {
+      return;
+    }
+    expect(restored.state).toEqual(original.state);
+    expect(restored.exportState()).toEqual(saved);
+
+    // Continue both engines with the same actions: reveal a hidden safe cell,
+    // toggle another flag and advance the clock.
+    const hiddenSafe = original.state.board
+      .flat()
+      .find(
+        (cell) =>
+          !cell.mine && !cell.revealed && !cell.flagged,
+      );
+    expect(hiddenSafe).toBeDefined();
+    if (hiddenSafe) {
+      original.reveal(hiddenSafe.row, hiddenSafe.col);
+      restored.reveal(hiddenSafe.row, hiddenSafe.col);
+    }
+    const flagTarget = original.state.board
+      .flat()
+      .find((cell) => !cell.mine && !cell.revealed && !cell.flagged);
+    if (flagTarget) {
+      original.toggleFlag(flagTarget.row, flagTarget.col);
+      restored.toggleFlag(flagTarget.row, flagTarget.col);
+    }
+    original.tick(900);
+    restored.tick(900);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.exportState()).toEqual(original.exportState());
+
+    // RNG progress matters after a restart: both engines replay the next
+    // seeded mine layout identically instead of restarting the stream at seed.
+    original.restart();
+    restored.restart();
+    original.reveal(0, 0);
+    restored.reveal(0, 0);
+    expect(restored.state).toEqual(original.state);
+    expect(mineKeys(restored)).toEqual(mineKeys(original));
+  });
+
+  it('preserves the exploded mine and injected opening layout', () => {
+    const config: MinesweeperConfig = {
+      rows: 5,
+      cols: 5,
+      mines: 3,
+      firstClickSafe: false,
+    };
+    const layout: readonly Cell[] = [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+    ];
+    const engine = new MinesweeperEngine({
+      config,
+      rng: createSeededRng(7),
+      initialMines: layout,
+    });
+    const result = engine.reveal(0, 1);
+    expect(result.hitMine).toBe(true);
+    expect(engine.state.status).toBe('lost');
+    const saved = engine.exportState();
+    expect(saved.exploded).toEqual({ row: 0, col: 1 });
+    expect(saved.initialMineIndexes).toEqual([0, 1, 2]);
+    const restored = MinesweeperEngine.restore(
+      JSON.parse(JSON.stringify(saved)) as unknown,
+    );
+    expect(restored?.state).toEqual(engine.state);
+    expect(restored?.exportState()).toEqual(saved);
+  });
+
+  it('restores a pre-placement board before its first reveal', () => {
+    const config: MinesweeperConfig = {
+      rows: 5,
+      cols: 5,
+      mines: 3,
+      firstClickSafe: false,
+    };
+    const layout: readonly Cell[] = [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+    ];
+    const engine = new MinesweeperEngine({
+      config,
+      rng: createSeededRng(11),
+      initialMines: layout,
+    });
+    engine.toggleFlag(4, 4);
+    expect(engine.state.status).toBe('ready');
+    const restored = MinesweeperEngine.restore(engine.exportState());
+    expect(restored?.state).toEqual(engine.state);
+    restored?.reveal(0, 1);
+    engine.reveal(0, 1);
+    expect(restored?.state).toEqual(engine.state);
+  });
+
+  it('rejects malformed or contradictory snapshots without throwing', () => {
+    const engine = makeEngine({ initialMines: RING_MINES });
+    engine.reveal(0, 0);
+    engine.tick(250);
+    const saved = engine.exportState();
+    const clone = (): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
+
+    expect(parseMinesweeperSavedState(null)).toBeNull();
+    expect(parseMinesweeperSavedState('bad')).toBeNull();
+    expect(MinesweeperEngine.restore(saved)).not.toBeNull();
+
+    const wrongVersion = clone();
+    wrongVersion.version = 2;
+    expect(parseMinesweeperSavedState(wrongVersion)).toBeNull();
+
+    const truncated = clone();
+    (truncated.cells as unknown[]).pop();
+    expect(parseMinesweeperSavedState(truncated)).toBeNull();
+
+    const wrongFlagged = clone();
+    wrongFlagged.flagged = 1;
+    expect(parseMinesweeperSavedState(wrongFlagged)).toBeNull();
+
+    const wrongAdjacent = clone();
+    const cells = wrongAdjacent.cells as { adjacent: number }[];
+    const firstCell = cells[0];
+    if (firstCell) {
+      firstCell.adjacent = (firstCell.adjacent + 1) % 9;
+    }
+    expect(parseMinesweeperSavedState(wrongAdjacent)).toBeNull();
+
+    const badRng = clone();
+    badRng.rngState = 1.5;
+    expect(parseMinesweeperSavedState(badRng)).toBeNull();
+
+    const badExploded = clone();
+    badExploded.exploded = { row: 99, col: 99 };
+    expect(parseMinesweeperSavedState(badExploded)).toBeNull();
+
+    const badStatus = clone();
+    badStatus.status = 'lost';
+    expect(parseMinesweeperSavedState(badStatus)).toBeNull();
   });
 });
