@@ -592,6 +592,53 @@ npm run screenshots:container -- evidence/plan-836/capture.mjs --phase after
 
 结构守卫是 `tests/unit/evidence-plan-1414.test.ts`：它校验 8 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、Before 无区块 / After 区块文案与几何、18 枚徽章状态、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
 
+## 六款游戏结算成就与成就墙「下一枚徽章」收口 Before/After 来源（Issue #1415 / 子任务 t1）
+
+本节只索引 [`evidence/plan-1415/`](../../evidence/plan-1415/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
+
+- 构建：Before 为 Issue #1415 本程起点 main `9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`，六款游戏结算都没有共享成就反馈块，成就墙也没有「下一枚徽章」区块）；After 为 `405b4cc647cc8df331622864ad167699a5181589`（`405b4cc6`，本收口开始时的最终 head：共享成就反馈已接入贪食蛇 / 俄罗斯方块 / 2048 / 打砖块 / 扫雷 / 镇煞六款游戏结算，成就墙在摘要与分组之间渲染 `data-testid="achievement-next"`；本收口只改证据 / 文档 / 测试，保持同一产品树）。两版分别从 `git archive 9a4d61d5` / `git archive 405b4cc6` 展开的固定产品树构建，不构建当前 checkout；六款游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷、镇煞）× 两阶段 × 两视口（1440×1000、320×640）= 24 张结算 PNG，加上成就墙两种进度（部分进度 / 全解锁）× 两阶段 × 两视口 = 8 张 PNG，共 32 张，全部来自固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless `156.0.8078.80`，DPR 1、深色主题、`reducedMotion: reduce`、`zh-CN`、UTC，由两棵固定归档分别 `vite build` 后用 `vite preview` 提供，不是 mockup，没有裁切或拼接。
+- 场景：结算图每张只预置 `playground:v1:achievement.progress`：`version: 1`、`dailyDays: 2`，目标游戏 `plays[game] = 9`、其余五款为 `0`；六款游戏分别用固定调试参数真实开局到结算（贪食蛇撞顶墙「撞上了」、俄罗斯方块「堆到顶了」、2048「新纪录！」、打砖块「生命用完了」、扫雷「扫雷成功」、镇煞「一棍定魂」），结算后目标游戏进度写为 `10`，解锁该游戏「十局」徽章与全局「十局成就」，并显示下一枚文案。成就墙直接打开 `#/achievements`：部分进度（贪食蛇 9 局、俄罗斯方块 1 局、每日 2 天）摘要「已解锁 3 / 18」，After 显示「下一枚徽章 · 贪食蛇·十局 · 还差 1 局」（`data-state="in-progress"`）；全解锁（六款各 10 局、每日 30 天）摘要「已解锁 18 / 18」，After 显示「18 枚徽章已全部解锁」（`data-state="complete"`）。完整调试 hash、预置进度与逐项断言见 [`evidence/plan-1415/capture-report.json`](../../evidence/plan-1415/capture-report.json)。
+- Before / After：Before 六款游戏在 1440×1000 与 320×640 都没有 `[data-testid="achievement-feedback"]`、没有新解锁徽章、也没有 `[data-testid="achievement-next"]`；成就墙两种进度在两个视口都没有 `[data-testid="achievement-next"]`、`.achievements-page__next` 或「下一枚徽章」区块文本。After 六款游戏都只有 1 个 `achievement-feedback`，位于各自结算动作组内（贪食蛇 / 俄罗斯方块 / 打砖块 / 扫雷 / 镇煞追加在既有动作之后，2048 位于挑战动作之前），显示两条新解锁文案与下一枚文案，反馈块、下一枚行与全部结算动作按钮完整位于截图视口内，反馈块不遮挡动作按钮，页面与结算遮罩无横向滚动（`overflowX <= 1`）；成就墙的 `[data-testid="achievement-next"]` 位于摘要之后、`.achievements-page__groups` 之前，两种进度在两个视口都完整入镜，并断言 18 枚徽章状态、零存储写入与零网络调用。
+- 产品树 provenance：Before 清单 [before-product-tree.json](../../evidence/plan-1415/before-product-tree.json) 的 digest 为 `b4eb1bd707394196b94fffd3b84494ae6d62ec00b8faba8e6e7881aa28337e57`（158 个文件）；After 清单 [after-product-tree.json](../../evidence/plan-1415/after-product-tree.json) 的 digest 为 `1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480`（161 个文件）。`capture-report.json` 的 `provenance` / `afterBuildTree` 区分产品提交与实际构建树；构建前校验两份清单、聚合 digest 与阶段源码标记（Before 无共享成就反馈文件、六款游戏视图无接入标记且成就墙无下一枚标记，After 六款游戏视图都接入成就反馈、成就墙含 `achievement-next` 与 `nextAchievement` 契约），漂移在 `vite build` 前失败；该 lane **仍可从两棵固定归档重采，不是冻结**。
+- 固定归档展开与复核（只读，不会覆盖 PNG）：`mkdir -p .plan/plan-1415-before .plan/plan-1415-after`、`git archive 9a4d61d5416d86e600fb17d0a9665491eb2cb27c | tar -x -C .plan/plan-1415-before`、`git archive 405b4cc647cc8df331622864ad167699a5181589 | tar -x -C .plan/plan-1415-after`，然后 `npm run deps:worktree`，再用 `node evidence/plan-1415/provenance.mjs <archive-root> --lane <before|after>` 复核两棵产品树；归档漂移时命令以非 0 退出并列出 added / removed / modified。
+- 采集命令（固定归档）：`npm run screenshots:container -- evidence/plan-1415/capture.mjs`
+- 复采命令（先准备依赖与两棵固定归档）：`npm run deps:worktree`、`git archive 9a4d61d5416d86e600fb17d0a9665491eb2cb27c | tar -x -C .plan/plan-1415-before`、`git archive 405b4cc647cc8df331622864ad167699a5181589 | tar -x -C .plan/plan-1415-after`、`npm run screenshots:container -- evidence/plan-1415/capture.mjs`
+- 文件与 sha256（文件均在 `evidence/plan-1415/`）：
+  - `before-snake-settlement-1440x1000.png` — `24fb2593ef6110b3409ff12291ceb0a47d92c1fb9a9aae15b15c51cf276b00d9`
+  - `before-snake-settlement-320x640.png` — `1ba7eef9268ed0d97bafb54c322e64a18b939b3b9b95bd615877d4c63ed16adb`
+  - `before-tetris-settlement-1440x1000.png` — `b4196d554bf75e7286b7ee7f4153ef286b221114994a56ef54b06c0d73a1d745`
+  - `before-tetris-settlement-320x640.png` — `5c5eea99da49c37617278aaacd069180c0ecf54ed75777399494abf319cd5911`
+  - `before-2048-settlement-1440x1000.png` — `17aeefb779146b6f908a8a1a7a22d096329ddabf65f4cfec68c868d15f09c3ba`
+  - `before-2048-settlement-320x640.png` — `7db9a383678b685e651cbd4e1c528b3c85092001c14273b72f10fea2349419d4`
+  - `before-breakout-settlement-1440x1000.png` — `099bdf16da7e49d1c743adf27e25cd7475cbaacb5fa51fc9b361809a7918a363`
+  - `before-breakout-settlement-320x640.png` — `56e94dfe47db01d8f849023e843ec1157121b0b5d68d4dea31db604b9481e8c3`
+  - `before-minesweeper-settlement-1440x1000.png` — `0bf7d757e173b47906e8cb6e1a3c776d5c93603bb48bd98d65d8e5c9c228995c`
+  - `before-minesweeper-settlement-320x640.png` — `3ac93040df1e52d850c93135d57c4e644188300f4f6f5ca5af122d15058414c5`
+  - `before-zhen-sha-settlement-1440x1000.png` — `e1884764199ca60b50a4872fd3fca7f81d79401e823ef73f74deda3ad0920660`
+  - `before-zhen-sha-settlement-320x640.png` — `d176782f5345b4b1e2cbcbcd2e87817b5fc4c15ac0f6b9d26e11c3c39cee79f1`
+  - `before-achievements-partial-1440x1000.png` — `12925f5d4bbb4762243f3407787d225b9efd410e14834330df1b44e9ed3b740f`
+  - `before-achievements-partial-320x640.png` — `9a6f3d2417437309178a92193730f31066e1603e33bb4d7d98dd6c48e1f1c9da`
+  - `before-achievements-complete-1440x1000.png` — `5832f77838f605271e394d8179ccb54171a8e36ddeec686a4eaba3a3f0870540`
+  - `before-achievements-complete-320x640.png` — `608472ed92e7b28485758c81df107f1c7782ca65176f037998bd0d45e051dc83`
+  - `after-snake-settlement-1440x1000.png` — `63bbce9777f5324b5e75bceeba783e29f87cec40eb0b47325e3a88d88bbe9fd5`
+  - `after-snake-settlement-320x640.png` — `6bff936afdb6c4486896cbc703e5a113270a6ad1b602243fbe2d84a65488d881`
+  - `after-tetris-settlement-1440x1000.png` — `1a4fd01fe9f56cabe35ccb62fabad066a5591b7d51f6c00b0ffab99fdd9dc7b7`
+  - `after-tetris-settlement-320x640.png` — `f7ec5a1226679fe3f98bc212019c3f64d8900a9d48defe5f972e24362c0d7a70`
+  - `after-2048-settlement-1440x1000.png` — `e344b131ce17b0b2d23d790d25662925b273ab0480ec81ba5d98b9ca0cf72480`
+  - `after-2048-settlement-320x640.png` — `e2a1ea5cb09566606aad8b5307d48b8f92196cd78bb8cee11253435c4a19ca43`
+  - `after-breakout-settlement-1440x1000.png` — `e6eebff97f7c95e79d268a9b1188350d0d122ab4b8dc7d16694d97311b693e66`
+  - `after-breakout-settlement-320x640.png` — `6bf7cd41f834a301c9c3bda8d785248b963c97bf6467dd20aa5292ac6019696a`
+  - `after-minesweeper-settlement-1440x1000.png` — `4a66e2fb3c36eac203a1c5c2fb271132455cc85e0f4ee24cd3c07c407e7fa518`
+  - `after-minesweeper-settlement-320x640.png` — `c3a4d38b2d9c80f5cfbece8ab8d3d4df057a1ca4bc0f9df78d19d54644d3a7e4`
+  - `after-zhen-sha-settlement-1440x1000.png` — `b694701d79e54e1d2088753704b83121a0c25058f865be7749f72e26c8660d09`
+  - `after-zhen-sha-settlement-320x640.png` — `549346de2634ddaf0b2db8c2eefa7a4f3db8bc43cb89c46de2db1c02f82b9b16`
+  - `after-achievements-partial-1440x1000.png` — `0fcefd03f37a57e80a0033f185c855d27e3a3d08362512356b2bbbdb1ddc79e2`
+  - `after-achievements-partial-320x640.png` — `c44d38d40d3e85326c1470deabee70b66394ebaf53becbaade5fa719837dd3a8`
+  - `after-achievements-complete-1440x1000.png` — `e12821efc3857a29d19fc35b4cc38d65ecc9fe47272713917b0c9aac7dd47164`
+  - `after-achievements-complete-320x640.png` — `3b4cade2157a4ca5fe7d1152c800f5987f6777e7651361be3b6e539f376197dd`
+
+结构守卫是 `tests/unit/evidence-plan-1415.test.ts`：它只读校验 32 张 PNG 的清单、尺寸、字节数与 sha256、证据 README 的相对链接与「不是 mockup」声明、两份 provenance 清单与阶段源码标记、报告字段、六款游戏 Before 无反馈 / After 有新解锁与下一枚文案及几何、成就墙 Before 无区块 / After 区块文案与几何、18 枚徽章状态、本节目录索引与复采命令，并确认本目录没有新增 PNG、清单没有登记这些文件。
+
 ## 四款游戏结算成就 Before/After 来源（Issue #1412 / 子任务 2）
 
 本节只索引 [`evidence/plan-1412/`](../../evidence/plan-1412/README.md) 下的证据，不复制 PNG 进本目录、不新增本目录的截图表格行，也不改 `capture-sha256-manifest*.json` 或既有 PNG。
