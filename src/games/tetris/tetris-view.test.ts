@@ -4222,6 +4222,21 @@ describe('tetris run save resume', () => {
     }
   });
 
+  it('keeps the resume and discard actions stacked, full-width and 44px tall at 320px', () => {
+    // The ready action group is a single-column grid with a gap, and both
+    // buttons fill their row and keep a 44px touch target, so on the
+    // narrowest 320px screen the two resume choices cannot overlap.
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-actions\s*\{[^}]*display:\s*grid[^}]*gap:\s*10px/s,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-card \.tetris-overlay-actions \.tetris-overlay-discard\s*\{[^}]*width:\s*100%[^}]*min-height:\s*44px/s,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-card \.tetris-overlay-actions \.button\s*\{[^}]*width:\s*100%/s,
+    );
+  });
+
   it('removes the pagehide listener on destroy', async () => {
     const windowAdd = vi.spyOn(window, 'addEventListener');
     const windowRemove = vi.spyOn(window, 'removeEventListener');
