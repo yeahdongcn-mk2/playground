@@ -73,7 +73,7 @@ interface ShakeOffset {
  * container size on every draw instead of a fixed logical size.
  */
 export class SnakeScene {
-  private engine: SnakeEngine;
+  private readonly engine: SnakeEngine;
   private readonly callbacks: SnakeSceneCallbacks;
   private readonly reduceMotion: boolean;
   /**
@@ -124,23 +124,6 @@ export class SnakeScene {
     this.winFlashUntil = 0;
     this.frozen = false;
     this.pointerOrigin = null;
-  }
-
-  /**
-   * Swap in another engine for the same board (used when the view accepts a
-   * saved round behind the ready resume prompt). Transient presentation state
-   * is cleared so the restored round paints from its own snapshot; callers
-   * restore its saved tick timing with `restoreTiming`.
-   */
-  replaceEngine(engine: SnakeEngine): void {
-    if (this.disposed) {
-      return;
-    }
-    this.engine = engine;
-    this.resetRunState();
-    if (this.runtime !== null) {
-      this.drawGame(this.engine.state, this.lastTime);
-    }
   }
 
   /** Read the elapsed tick timing to persist alongside the engine snapshot. */

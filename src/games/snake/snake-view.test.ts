@@ -83,15 +83,10 @@ vi.mock('./scene', () => ({
     readonly notifyReady = vi.fn((): void => {
       this.callbacks.onReady?.();
     });
-    readonly replaceEngine: ReturnType<typeof vi.fn>;
 
     constructor(engine: unknown, callbacks: SnakeSceneCallbacks) {
       this.callbacks = callbacks;
-      const captured = { engine, callbacks, scene: this };
-      this.replaceEngine = vi.fn((nextEngine: unknown): void => {
-        captured.engine = nextEngine;
-      });
-      harness.scenes.push(captured);
+      harness.scenes.push({ engine, callbacks, scene: this });
     }
   },
 }));
@@ -168,7 +163,6 @@ interface SceneSpies {
   readonly resetRunState: ReturnType<typeof vi.fn>;
   readonly readTiming: ReturnType<typeof vi.fn>;
   readonly restoreTiming: ReturnType<typeof vi.fn>;
-  readonly replaceEngine: ReturnType<typeof vi.fn>;
   readonly requestFixedTicks: ReturnType<typeof vi.fn>;
   readonly destroy: ReturnType<typeof vi.fn>;
   readonly notifyReady: ReturnType<typeof vi.fn>;
@@ -3512,7 +3506,6 @@ describe('snake run save resume', () => {
         .querySelector('[data-testid="snake-game"]')
         ?.getAttribute('data-status'),
     ).toBe('ready');
-    expect(second.scene.scene.replaceEngine).not.toHaveBeenCalled();
 
     const resume = button(second.root, '[data-testid="run-resume"]');
     const discard = button(second.root, '[data-testid="run-discard"]');
@@ -3531,21 +3524,15 @@ describe('snake run save resume', () => {
     ).toBe(false);
 
     press(resume);
-    expect(second.scene.scene.replaceEngine).toHaveBeenCalledTimes(1);
-    expect(second.scene.scene.replaceEngine).toHaveBeenCalledWith(
-      second.scene.engine,
-    );
-    expect(second.scene.scene.restoreTiming).toHaveBeenCalledWith({
+    const resumed = sceneState();
+    expect(resumed).not.toBe(second.scene);
+    expect(second.scene.scene.destroy).toHaveBeenCalledTimes(1);
+    expect(resumed.scene.restoreTiming).toHaveBeenCalledWith({
       accumulator: 123,
     });
-    const replaceOrder =
-      second.scene.scene.replaceEngine.mock.invocationCallOrder[0] ?? 0;
-    const timingOrder =
-      second.scene.scene.restoreTiming.mock.invocationCallOrder[0] ?? 0;
-    expect(replaceOrder).toBeLessThan(timingOrder);
-    expect(second.scene.engine.currentStatus).toBe('running');
-    expect(second.scene.engine.snapshot()).toEqual(beforeSnapshot);
-    expect(second.scene.engine.state).toEqual(beforeState);
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(resumed.engine.snapshot()).toEqual(beforeSnapshot);
+    expect(resumed.engine.state).toEqual(beforeState);
     expect(
       second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
     ).toBe(true);
@@ -3556,15 +3543,15 @@ describe('snake run save resume', () => {
     );
     expect(textOf(second.root, 'score')).toBe('10');
 
-    const beforeStep = second.scene.engine.state;
-    stepOnce(second.scene);
-    expect(second.scene.engine.state.snake).not.toEqual(beforeStep.snake);
-    expect(second.scene.engine.state.score).toBe(10);
+    const beforeStep = resumed.engine.state;
+    stepOnce(resumed);
+    expect(resumed.engine.state.snake).not.toEqual(beforeStep.snake);
+    expect(resumed.engine.state.score).toBe(10);
     await flushBestScoreWrites();
     expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('10');
 
-    dieAgainstTopWall(second.scene);
-    expect(second.scene.engine.currentStatus).toBe('gameover');
+    dieAgainstTopWall(resumed);
+    expect(resumed.engine.currentStatus).toBe('gameover');
     expect(overlayTitle(second.root)).toBe('新纪录！');
     expect(history()).toHaveLength(1);
     expect(rawRunSave()).toBeNull();
@@ -3601,7 +3588,8 @@ describe('snake run save resume', () => {
     ).toBe('继续上一局');
     expect(second.scene.engine.currentStatus).toBe('ready');
     press(button(second.root, '[data-testid="run-resume"]'));
-    expect(second.scene.engine.currentStatus).toBe('paused');
+    const resumed = sceneState();
+    expect(resumed.engine.currentStatus).toBe('paused');
     expect(textOf(second.root, 'overlay-title')).toBe('已暂停');
     expect(textOf(second.root, 'overlay-kicker')).toBe('PAUSED');
     const primary = button(
@@ -3614,8 +3602,8 @@ describe('snake run save resume', () => {
     expect(storedRun()?.state.engine.status).toBe('paused');
 
     press(primary);
-    expect(second.scene.engine.currentStatus).toBe('running');
-    expect(second.scene.engine.state.score).toBe(pausedScore);
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(resumed.engine.state.score).toBe(pausedScore);
     expect(storedRun()?.state.engine.status).toBe('running');
   });
 
@@ -3756,13 +3744,14 @@ describe('snake run save resume', () => {
     expect(resume.textContent?.trim()).toBe('继续上一局');
     expect(view.scene.engine.currentStatus).toBe('ready');
     press(resume);
-    expect(view.scene.engine.currentStatus).toBe('running');
+    const resumed = sceneState();
+    expect(resumed.engine.currentStatus).toBe('running');
     expect(rawRunSave()).not.toBeNull();
     store.removes.length = 0;
 
-    const result = view.scene.engine.step();
+    const result = resumed.engine.step();
     expect(result).toBe('won');
-    view.scene.callbacks.onStep(result);
+    resumed.callbacks.onStep(result);
 
     expect(rawRunSave()).toBeNull();
     expect(store.removes).toContain(RUN_SAVE_KEY);
@@ -3898,6 +3887,69 @@ describe('snake run save resume', () => {
     expect(
       button(second.root, '[data-testid="dpad-center"]').getAttribute('aria-label'),
     ).toBe('继续上一局');
+  });
+
+  it('ignores direction input while the resume prompt waits', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+    const promptRaw = rawRunSave();
+    expect(promptRaw).not.toBeNull();
+
+    const second = await mount(TEST_HASH);
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    const readySnapshot = second.scene.engine.snapshot();
+    store.sets.length = 0;
+    store.removes.length = 0;
+
+    // Keyboard / swipe directions arrive through the scene callback while the
+    // D-pad buttons call handleDirection directly; neither may start the fresh
+    // ready engine or overwrite the saved round behind the prompt.
+    second.scene.callbacks.onDirection('up');
+    press(button(second.root, '[data-direction="up"]'));
+
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(second.scene.engine.snapshot()).toEqual(readySnapshot);
+    expect(
+      (
+        window as unknown as { __playground?: { getState(): SnakeSnapshot } }
+      ).__playground?.getState().status,
+    ).toBe('ready');
+    expect(rawRunSave()).toBe(promptRaw);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    expect(second.root.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    expect(second.root.querySelector('[data-testid="run-discard"]')).not.toBeNull();
+    expect(
+      second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
+    ).toBe(false);
+  });
+
+  it('arms debug fixed ticks when resuming a round', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+
+    const second = await mount(`${TEST_HASH}&ticks=4`);
+    expect(second.scene.scene.requestFixedTicks).not.toHaveBeenCalled();
+    expect(runtimeState.resume).not.toHaveBeenCalled();
+
+    press(button(second.root, '[data-testid="run-resume"]'));
+    const resumed = sceneState();
+    expect(resumed.scene.requestFixedTicks).toHaveBeenCalledWith(4);
+    expect(runtimeState.resume).toHaveBeenCalledTimes(1);
+    // Fixed-tick rounds freeze after the capture sequence; a blur must not
+    // pause the resumed round before those ticks are advanced.
+    window.dispatchEvent(new Event('blur'));
+    expect(resumed.engine.currentStatus).toBe('running');
+
+    resumed.callbacks.onFixedTicks?.(4);
+    expect(
+      second.root.querySelector<HTMLElement>('[data-testid="snake-game"]')?.dataset
+        .debugTicks,
+    ).toBe('4');
   });
 
   it('persists the latest scene timing and clock when the view is destroyed', async () => {
@@ -4065,8 +4117,9 @@ describe('snake run save resume', () => {
     expect(resume.textContent?.trim()).toBe('继续上一局');
     expect(sameDay.scene.engine.currentStatus).toBe('ready');
     press(resume);
-    expect(sameDay.scene.engine.currentStatus).toBe('running');
-    expect(sameDay.scene.engine.state.score).toBe(10);
+    const resumed = sceneState();
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(resumed.engine.state.score).toBe(10);
     expect(storedRun()?.mode).toBe('daily');
     expect(storedRun()?.daily).toBe(DAILY_DATE);
   });

@@ -31,7 +31,7 @@ import {
 } from './engine';
 import { snakeConfigForDifficulty } from './difficulty';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
-import type { SnakeScene } from './scene';
+import type { SnakeScene, SnakeSceneCallbacks } from './scene';
 import {
   captureSnakeRunState,
   parseSnakeRunState,
@@ -456,14 +456,22 @@ export async function mountSnake(
     runStartBest = best;
     runRaisedBest = false;
     runRecordedBest = 0;
-    scene?.replaceEngine(engine);
+    // Swap the scene to the restored engine through the scene's public
+    // constructor instead of reaching into it: the previous ready scene is
+    // torn down and the new one attaches to the same canvas runtime, whose
+    // callbacks forward frames and input through the view's current scene.
+    const previousScene = scene;
+    const nextScene = createScene(engine);
+    scene = nextScene;
+    previousScene?.destroy();
     try {
-      scene?.restoreTiming(restored.timing);
+      nextScene.restoreTiming(restored.timing);
     } catch {
       // The timing was validated on load; keep the round playable anyway.
     }
     services.audio.unlock();
     services.audio.play('start');
+    armDebugFixedTicks();
     sync();
   }
 
@@ -912,6 +920,16 @@ export async function mountSnake(
     }
     services.audio.unlock();
     services.audio.play('start');
+    armDebugFixedTicks();
+    sync();
+  }
+
+  /**
+   * Arm the debug fixed-tick seam on the current scene. A `?debug=1&ticks=N`
+   * round freezes after N ticks; both the fresh-start path and the resume path
+   * use this so the seam behaves the same for a continued round.
+   */
+  function armDebugFixedTicks(): void {
     if (fixedTickCount !== undefined) {
       debugTicksPaused = true;
       // The loop may be paused after a visibility change; resume it so the next
@@ -919,7 +937,6 @@ export async function mountSnake(
       runtime?.resume();
       scene?.requestFixedTicks(fixedTickCount);
     }
-    sync();
   }
 
   function startRun(): void {
@@ -1019,6 +1036,37 @@ export async function mountSnake(
   let ready: Promise<void> | null = null;
   let scene: SnakeScene | null = null;
   let runtime: Canvas2DRuntime | null = null;
+  const sceneCallbacks: SnakeSceneCallbacks = {
+    onStep(result) {
+      sync(result);
+    },
+    onDirection: handleDirection,
+    onPrimaryAction: primaryAction,
+    onPauseToggle: pauseToggle,
+    onRestart: restartRun,
+    onReady() {
+      window.clearTimeout(readyTimer);
+      resolveReady?.();
+    },
+    onFixedTicks(ticks) {
+      sync();
+      // The capture script waits for this marker, so it can never snapshot
+      // a half-advanced fixed-tick sequence.
+      gameRoot.dataset.debugTicks = String(ticks);
+    },
+  };
+  /** Build a scene for one engine and attach it to the live runtime, if any. */
+  const createScene = (target: SnakeEngine): SnakeScene => {
+    const next = new SnakeSceneClass(
+      target,
+      sceneCallbacks,
+      services.reduceMotion,
+    );
+    if (runtime !== null) {
+      next.attach(runtime);
+    }
+    return next;
+  };
   try {
     // Start the boot timeout only after the chunks have arrived: a slow network
     // must not reject a promise that has no handler yet.
@@ -1033,45 +1081,26 @@ export async function mountSnake(
 
     scene = new SnakeSceneClass(
       engine,
-      {
-        onStep(result) {
-          sync(result);
-        },
-        onDirection: handleDirection,
-        onPrimaryAction: primaryAction,
-        onPauseToggle: pauseToggle,
-        onRestart: restartRun,
-        onReady() {
-          window.clearTimeout(readyTimer);
-          resolveReady?.();
-        },
-        onFixedTicks(ticks) {
-          sync();
-          // The capture script waits for this marker, so it can never snapshot
-          // a half-advanced fixed-tick sequence.
-          gameRoot.dataset.debugTicks = String(ticks);
-        },
-      },
+      sceneCallbacks,
       services.reduceMotion,
     );
 
-    const activeScene = scene;
     // The runtime's initial onResize fires synchronously inside the
     // constructor, so the scene exists (with its size) before the first frame.
     runtime = createCanvas2D({
       parent: boardElement,
       ariaLabel: '贪食蛇棋盘',
-      onUpdate: (time, delta) => activeScene.update(time, delta),
-      onResize: (size) => activeScene.resize(size),
-      onKeyDown: (event) => activeScene.keyDown(event),
-      onKeyUp: (event) => activeScene.keyUp(event),
-      onPointerDown: (point, event) => activeScene.pointerDown(point, event),
-      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
-      onPointerUp: (point, event) => activeScene.pointerUp(point, event),
-      onPointerLeave: (point, event) => activeScene.pointerLeave(point, event),
-      onReady: () => activeScene.notifyReady(),
+      onUpdate: (time, delta) => scene?.update(time, delta),
+      onResize: (size) => scene?.resize(size),
+      onKeyDown: (event) => scene?.keyDown(event),
+      onKeyUp: (event) => scene?.keyUp(event),
+      onPointerDown: (point, event) => scene?.pointerDown(point, event),
+      onPointerMove: (point, event) => scene?.pointerMove(point, event),
+      onPointerUp: (point, event) => scene?.pointerUp(point, event),
+      onPointerLeave: (point, event) => scene?.pointerLeave(point, event),
+      onReady: () => scene?.notifyReady(),
     });
-    activeScene.attach(runtime);
+    scene.attach(runtime);
 
     await waitForReady(readyPromise, mountSignal);
     if (mountSignal.aborted) {
@@ -1090,7 +1119,6 @@ export async function mountSnake(
     runtime?.destroy();
     throw new Error('The Snake 2D runtime failed to initialize.');
   }
-  const activeScene = scene;
   const activeRuntime = runtime;
 
   primaryButton.addEventListener('click', primaryAction, { signal: listenerSignal });
@@ -1200,7 +1228,7 @@ export async function mountSnake(
       if (window.__playground?.gameId === 'snake') {
         delete window.__playground;
       }
-      activeScene.destroy();
+      scene?.destroy();
       activeRuntime.destroy();
     },
   };
