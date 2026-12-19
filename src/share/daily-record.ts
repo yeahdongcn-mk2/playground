@@ -131,8 +131,9 @@ function isReportCardGameIdValue(value: unknown): boolean {
  * Check that a stored card still satisfies the shared report-card shape.
  *
  * This is a structural check only: the module keeps its runtime imports to
- * `core/storage`, so it cannot call the report-card validators. The game id is
- * checked against the pinned {@link REPORT_CARD_GAME_IDS} list rather than only
+ * `core/storage` and `./date-key`, so it cannot call the report-card
+ * validators. The game id is checked against the pinned
+ * {@link REPORT_CARD_GAME_IDS} list rather than only
  * for being a non-empty string, so a hand-edited payload with an unknown id is
  * treated as corrupt record data, which discards the whole stored list.
  */
