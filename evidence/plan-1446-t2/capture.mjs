@@ -36,6 +36,11 @@
  * action and restart row — the tallest settlement card. The After capture also
  * scrolls the 1024x768 and 861x800 in-stage overlay to the bottom to prove the
  * lower actions are reachable.
+ *
+ * Both trees share one fixed browser clock (`FIXED_CLOCK`) installed before
+ * the first navigation, so the settlement report and challenge compare block
+ * never read the current time and recapturing the same pinned archive trees
+ * on any date is byte-reproducible.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -89,6 +94,7 @@ const DEFAULT_PREVIEW_PORT = 4646;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
 const TIMEZONE = 'UTC';
+const FIXED_CLOCK = '2026-12-18T12:00:00Z';
 const ACHIEVEMENT_KEY = 'playground:v1:achievement.progress';
 /**
  * A fixed friend card carried by `?challenge=` so the settlement also shows
@@ -304,6 +310,10 @@ async function waitForStatus(page, status, timeout = 10_000) {
 }
 
 async function playToSettlement(page, origin) {
+  // Freeze the browser clock before the first navigation so both archive
+  // trees render the settlement report and challenge compare time identically.
+  await page.clock.install({ time: new Date(FIXED_CLOCK) });
+  await page.clock.setFixedTime(new Date(FIXED_CLOCK));
   await page.goto(`${origin}/${GAME_HASH}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="2048-board"] canvas');
   await waitForStatus(page, 'playing');
@@ -883,6 +893,7 @@ try {
       reducedMotion: 'reduce',
       locale: LOCALE,
       timezone: TIMEZONE,
+      fixedClock: FIXED_CLOCK,
       deviceScaleFactor: 1,
       engine: 'chromium',
       screenshot: 'viewport screenshot at every viewport',
