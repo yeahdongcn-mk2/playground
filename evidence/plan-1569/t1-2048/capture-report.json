@@ -1,0 +1,841 @@
+{
+  "script": "evidence/plan-1569/t1-2048/capture.mjs",
+  "issue": 1569,
+  "subtask": "t1",
+  "title": "2048 续玩：引擎快照、run-save 接入、开始前续玩入口与真实 Before/After 证据",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1569/t1-2048/capture.mjs",
+  "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+  "baselineShort": "2cbf6dae",
+  "afterCommit": "90a5aa616285127dde0f0b454deef9d1685fcd50",
+  "afterShort": "90a5aa61",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1569-t1-before",
+      "commit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+      "short": "2cbf6dae",
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161
+    },
+    "after": {
+      "root": ".plan/plan-1569-t1-after",
+      "commit": "90a5aa616285127dde0f0b454deef9d1685fcd50",
+      "short": "90a5aa61",
+      "productTreeSha256": "ea3ce780e1a33ce27a6d40ddc16983b0143b5ad40d59e33602e31db20dbc78d9",
+      "fileCount": 165
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenario": {
+    "url": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135",
+    "steps": [
+      "load the debug ordinary round (MERGE_BOARD, seed 135) in ready status",
+      "press ArrowLeft once to merge 60 points and save the round",
+      "reload the page",
+      "wait for the opening screen and capture it before resuming or restarting"
+    ],
+    "saveKey": "playground:v1:2048.run",
+    "viewports": [
+      "1440x1000",
+      "320x640"
+    ]
+  },
+  "captures": [
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1569/t1-2048/after-2048-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 378787,
+      "sha256": "6301ec243acb365222d19004038485befd0eb87c4b362d6846b537cfb574712d",
+      "probe": {
+        "status": "ready",
+        "runSave": "resume",
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "score": "0",
+        "best": "60",
+        "maxTile": "16",
+        "difficulty": "normal",
+        "actionGroupPresent": true,
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局",
+          "className": "button button--primary",
+          "hidden": false,
+          "disabled": false,
+          "rect": {
+            "x": 424,
+            "y": 478.47,
+            "width": 133,
+            "height": 45.55,
+            "right": 557,
+            "bottom": 524.02
+          },
+          "minHeight": "44px",
+          "minWidth": "44px",
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "discard": {
+          "testid": "run-discard",
+          "action": "run-discard",
+          "text": "重新开始",
+          "className": "button button--ghost",
+          "hidden": false,
+          "disabled": false,
+          "rect": {
+            "x": 565,
+            "y": 478.47,
+            "width": 133,
+            "height": 45.55,
+            "right": 698,
+            "bottom": 524.02
+          },
+          "minHeight": "44px",
+          "minWidth": "44px",
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "action": "primary",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 478.47,
+              "width": 133,
+              "height": 45.55,
+              "right": 557,
+              "bottom": 524.02
+            },
+            "minHeight": "44px",
+            "minWidth": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "action": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 565,
+              "y": 478.47,
+              "width": 133,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 524.02
+            },
+            "minHeight": "44px",
+            "minWidth": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "2048",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797696562182,
+          "state": {
+            "version": 1,
+            "difficulty": "normal",
+            "seed": 135,
+            "engine": {
+              "version": 1,
+              "board": [
+                [
+                  4,
+                  8,
+                  null,
+                  2
+                ],
+                [
+                  16,
+                  32,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "score": 60,
+              "status": "playing",
+              "fourChance": 0.1,
+              "initialTiles": 2,
+              "initialBoard": [
+                [
+                  2,
+                  2,
+                  4,
+                  4
+                ],
+                [
+                  8,
+                  8,
+                  16,
+                  16
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "rngState": 3663131761
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1084,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "run-resume-present",
+        "run-resume-label",
+        "run-resume-keeps-primary-action",
+        "run-discard-present",
+        "run-discard-label",
+        "run-save-attribute",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1569/t1-2048/after-2048-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 135591,
+      "sha256": "39c4e8bea28d13110599fdc9107c52c2728978f73b3a12ba8a942d3fdf956c3f",
+      "probe": {
+        "status": "ready",
+        "runSave": "resume",
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "score": "0",
+        "best": "60",
+        "maxTile": "16",
+        "difficulty": "normal",
+        "actionGroupPresent": true,
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局",
+          "className": "button button--primary",
+          "hidden": false,
+          "disabled": false,
+          "rect": {
+            "x": 46,
+            "y": 446.38,
+            "width": 110,
+            "height": 44,
+            "right": 156,
+            "bottom": 490.38
+          },
+          "minHeight": "44px",
+          "minWidth": "44px",
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "discard": {
+          "testid": "run-discard",
+          "action": "run-discard",
+          "text": "重新开始",
+          "className": "button button--ghost",
+          "hidden": false,
+          "disabled": false,
+          "rect": {
+            "x": 164,
+            "y": 446.38,
+            "width": 110,
+            "height": 44,
+            "right": 274,
+            "bottom": 490.38
+          },
+          "minHeight": "44px",
+          "minWidth": "44px",
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "action": "primary",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46,
+              "y": 446.38,
+              "width": 110,
+              "height": 44,
+              "right": 156,
+              "bottom": 490.38
+            },
+            "minHeight": "44px",
+            "minWidth": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "action": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 164,
+              "y": 446.38,
+              "width": 110,
+              "height": 44,
+              "right": 274,
+              "bottom": 490.38
+            },
+            "minHeight": "44px",
+            "minWidth": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "2048",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797696564423,
+          "state": {
+            "version": 1,
+            "difficulty": "normal",
+            "seed": 135,
+            "engine": {
+              "version": 1,
+              "board": [
+                [
+                  4,
+                  8,
+                  null,
+                  2
+                ],
+                [
+                  16,
+                  32,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "score": 60,
+              "status": "playing",
+              "fourChance": 0.1,
+              "initialTiles": 2,
+              "initialBoard": [
+                [
+                  2,
+                  2,
+                  4,
+                  4
+                ],
+                [
+                  8,
+                  8,
+                  16,
+                  16
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "rngState": 3663131761
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1544,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "run-resume-present",
+        "run-resume-label",
+        "run-resume-keeps-primary-action",
+        "run-discard-present",
+        "run-discard-label",
+        "run-save-attribute",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1569/t1-2048/before-2048-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 377444,
+      "sha256": "4d76719b2617ea36756c6dd4691c61f3288837221fae9473bb1e9dce377a03ec",
+      "probe": {
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "score": "0",
+        "best": "60",
+        "maxTile": "16",
+        "difficulty": "normal",
+        "actionGroupPresent": true,
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏",
+          "className": "button button--primary",
+          "hidden": false,
+          "disabled": false,
+          "rect": {
+            "x": 424,
+            "y": 478.47,
+            "width": 274,
+            "height": 45.55,
+            "right": 698,
+            "bottom": 524.02
+          },
+          "minHeight": "44px",
+          "minWidth": "auto",
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "discard": null,
+        "buttons": [
+          {
+            "testid": "",
+            "action": "primary",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 478.47,
+              "width": 274,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 524.02
+            },
+            "minHeight": "44px",
+            "minWidth": "auto",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1084,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-start-label",
+        "primary-start-action",
+        "no-resume-entry",
+        "no-run-save-attribute",
+        "no-run-save"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1569/t1-2048/before-2048-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 135601,
+      "sha256": "12c1364dddc16176a9ea74b938867cd57ba084de4b390e5cf569fb2a245e20de",
+      "probe": {
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "score": "0",
+        "best": "60",
+        "maxTile": "16",
+        "difficulty": "normal",
+        "actionGroupPresent": true,
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏",
+          "className": "button button--primary",
+          "hidden": false,
+          "disabled": false,
+          "rect": {
+            "x": 46,
+            "y": 445.59,
+            "width": 228,
+            "height": 45.55,
+            "right": 274,
+            "bottom": 491.14
+          },
+          "minHeight": "44px",
+          "minWidth": "auto",
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "discard": null,
+        "buttons": [
+          {
+            "testid": "",
+            "action": "primary",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46,
+              "y": 445.59,
+              "width": 228,
+              "height": 45.55,
+              "right": 274,
+              "bottom": 491.14
+            },
+            "minHeight": "44px",
+            "minWidth": "auto",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1544,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-start-label",
+        "primary-start-action",
+        "no-resume-entry",
+        "no-run-save-attribute",
+        "no-run-save"
+      ]
+    }
+  ],
+  "assertions": {
+    "before": {
+      "before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-start-label",
+        "primary-start-action",
+        "no-resume-entry",
+        "no-run-save-attribute",
+        "no-run-save"
+      ],
+      "before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-start-label",
+        "primary-start-action",
+        "no-resume-entry",
+        "no-run-save-attribute",
+        "no-run-save"
+      ]
+    },
+    "after": {
+      "after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "run-resume-present",
+        "run-resume-label",
+        "run-resume-keeps-primary-action",
+        "run-discard-present",
+        "run-discard-label",
+        "run-save-attribute",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ],
+      "after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-overlay-visible",
+        "ready-overlay-title",
+        "ready-status-label",
+        "ready-kicker",
+        "normal-difficulty",
+        "overlay-actions-structure",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "run-resume-present",
+        "run-resume-label",
+        "run-resume-keeps-primary-action",
+        "run-discard-present",
+        "run-discard-label",
+        "run-save-attribute",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    }
+  }
+}

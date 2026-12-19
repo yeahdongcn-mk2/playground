@@ -156,8 +156,21 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Ready with a resumable run keeps the same two-column row for 继续上一局 and
+ * 重新开始; without a saved round the discard button is hidden and the single
+ * full-width primary button is unchanged. */
+.game-2048[data-status="ready"][data-run-save="resume"] .game-2048-overlay-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.game-2048-overlay-actions [hidden] {
+  display: none;
+}
+
 .game-2048-overlay-actions .button {
   width: 100%;
+  min-width: 44px;
+  min-height: 44px;
   margin-top: 0;
   white-space: nowrap;
 }
@@ -367,6 +380,11 @@
 
   .game-2048-overlay-card h2 {
     font-size: 1.3rem;
+  }
+
+  .game-2048[data-status="ready"][data-run-save="resume"] .game-2048-overlay-actions .button {
+    padding-inline: 8px;
+    font-size: 0.84rem;
   }
 
   .game-2048-panel {
