@@ -21,6 +21,7 @@ import {
   createDailyRecords,
   DAILY_RECORD_STORAGE_KEY,
 } from '../../share/daily-record';
+import { GHOST_RUN_VERSION, type GhostRun } from '../../share/ghost-contract';
 import {
   BEST_SCORE_LOCK_NAME,
   getBestScoreLockStatus,
@@ -35,6 +36,7 @@ import {
 import {
   BreakoutEngine,
   createSeededRng,
+  type BreakoutRunState,
   type BreakoutSnapshot,
   type BreakoutStatus,
   type BreakoutUpdate,
@@ -2380,7 +2382,10 @@ describe('breakout per-difficulty best score', () => {
     expect(store.getItem(bestKey('hard'))).toBe('90');
     expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
 
-    // A refresh keeps the record for the same tier.
+    // A refresh keeps the record for the same tier. Discard the debug round's
+    // resume snapshot so this test keeps exercising a fresh auto-running debug
+    // opening instead of the ready-screen resume flow.
+    store.removeItem('playground:v1:breakout.run');
     root = await remount(LIVE_HASH, store);
     expect(bestText(root)).toBe('10');
     expect(store.getItem(bestKey('normal'))).toBe('10');
@@ -3499,5 +3504,719 @@ describe('breakout terminal overlay CSS contract', () => {
         'grid-template-columns',
       ),
     ).toBe('1fr');
+  });
+});
+
+
+describe('Breakout resume save', () => {
+  const RUN_KEY = 'playground:v1:breakout.run';
+  const OTHER_RUN_KEY = 'playground:v1:2048.run';
+  const DIFFICULTY_KEY = 'playground:v1:breakout.difficulty';
+  const READY_HASH = '#/games/breakout?debug=1&seed=99';
+  const LIVE_HASH =
+    '#/games/breakout?debug=1&seed=99&bricks=0,0;0,1&ball=44,130,0,-600';
+  const FRIEND_CARD = {
+    gameId: 'breakout',
+    gameTitle: '打砖块',
+    result: 'won',
+    primaryNumber: 100,
+    secondaryNumbers: [3, 2],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#22d3ee',
+  } as const;
+  const GHOST_RUN: GhostRun = {
+    version: GHOST_RUN_VERSION,
+    seed: 1,
+    firstTelegraphTicks: 180,
+    inputs: [],
+    result: { status: 'lost', elapsedMs: 0, perfects: 0 },
+  };
+  interface StoredEnvelope {
+    version: number;
+    gameId: string;
+    mode: string;
+    daily?: string;
+    savedAt: number;
+    state: {
+      version: number;
+      difficulty: string;
+      seed: number;
+      engine: BreakoutRunState;
+    };
+  }
+
+  function readEnvelope(store: MemoryStore): StoredEnvelope {
+    const raw = store.getItem(RUN_KEY);
+    if (raw === null) {
+      throw new Error('Expected a stored Breakout run save');
+    }
+    return JSON.parse(raw) as StoredEnvelope;
+  }
+
+  function tick(delta: number, notify = true): BreakoutUpdate {
+    const result = requireEngine().update(delta);
+    if (notify) {
+      sceneState.callbacks?.onStep(result);
+    }
+    return result;
+  }
+
+  function advanceScore(target: number): void {
+    const engine = requireEngine();
+    for (let step = 0; step < 2_000; step += 1) {
+      if (engine.state.score >= target) {
+        return;
+      }
+      tick(1000 / 120);
+    }
+    throw new Error(`Breakout did not reach a score of ${target}`);
+  }
+
+  function difficultyButton(
+    root: HTMLElement,
+    tier: 'easy' | 'normal' | 'hard',
+  ): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  function closeMount(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  async function remount(
+    hash: string,
+    store: MemoryStore,
+    start?: GameStart,
+  ): Promise<HTMLElement> {
+    closeMount();
+    return mount(hash, store, start);
+  }
+
+  it('saves after serve, updates on engine ticks and restores the exact round on reload', async () => {
+    const store = new MemoryStore();
+    const root = await mount(READY_HASH, store);
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(root).dataset.testid).toBeUndefined();
+    expect(
+      root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')?.hidden,
+    ).toBe(true);
+
+    primaryButton(root).click();
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    const served = readEnvelope(store);
+    expect(served.version).toBe(1);
+    expect(served.gameId).toBe('breakout');
+    expect(served.mode).toBe('normal');
+    expect(served.daily).toBeUndefined();
+    expect(served.state.difficulty).toBe('normal');
+    expect(served.state.engine.status).toBe('running');
+
+    // A plain engine tick is persisted through the runtime onUpdate wrapper,
+    // even when handleStep did not run for that frame.
+    requireEngine().setPaddleDirection(1);
+    requireEngine().update(16.7);
+    runtimeState.configs.at(-1)?.onUpdate?.(123, 16.7);
+    const afterTick = readEnvelope(store);
+    expect(afterTick.state.engine.ball).toEqual(debugState().ball);
+    expect(afterTick.state.engine.paddle).toEqual(debugState().paddle);
+    expect(afterTick.state.engine.accumulatorMs).toBe(
+      requireEngine().snapshotRunState().accumulatorMs,
+    );
+    const captured = debugState();
+
+    const reloaded = await remount(READY_HASH, store);
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(false);
+    expect(primaryButton(reloaded).textContent?.trim()).toBe('继续上一局');
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    expect(primaryButton(reloaded).dataset.action).toBe('primary');
+    const discard = reloaded.querySelector<HTMLButtonElement>(
+      '[data-testid="run-discard"]',
+    );
+    expect(discard?.hidden).toBe(false);
+    expect(discard?.textContent?.trim()).toBe('重新开始');
+    expect(discard?.dataset.testid).toBe('run-discard');
+    expect(gameRoot(reloaded).dataset.status).toBe('ready');
+    expect(gameRoot(reloaded).dataset.runSave).toBe('resume');
+
+    primaryButton(reloaded).click();
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    expect(debugState()).toEqual(captured);
+    expect(
+      reloaded.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.hidden,
+    ).toBe(true);
+
+    tick(16.7);
+    const continued = readEnvelope(store);
+    expect(continued.state.engine.ball).toEqual(debugState().ball);
+    expect(continued.state.engine.status).toBe('running');
+    expect(debugState().ball).not.toEqual(captured.ball);
+  });
+
+  it('offers the resume choice over a debug running opening and restores it without double-playing', async () => {
+    const store = new MemoryStore();
+    const root = await mount(LIVE_HASH, store);
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    const captured = debugState();
+    expect(debugState().status).toBe('running');
+    expect(root).toBeDefined();
+
+    const reloaded = await remount(LIVE_HASH, store);
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(false);
+    expect(primaryButton(reloaded).textContent?.trim()).toBe('继续上一局');
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    expect(gameRoot(reloaded).dataset.status).toBe('ready');
+    expect(runtimeState.runtimes.at(-1)?.pause).toHaveBeenCalled();
+
+    primaryButton(reloaded).click();
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(debugState()).toEqual(captured);
+    expect(runtimeState.runtimes.at(-1)?.resume).toHaveBeenCalled();
+    expect(readEnvelope(store).state.engine.ball).toEqual(captured.ball);
+  });
+
+  it('restores a ready (missed-ball) round, shows the life-lost overlay and serves again', async () => {
+    const store = new MemoryStore();
+    await mount(LIVE_HASH, store);
+    advanceScore(10);
+    // Move the paddle away so the ball falls past the bottom after the brick
+    // hit, leaving a saved ready round with a lost life and a shifted paddle.
+    const engine = requireEngine();
+    engine.movePaddleTo(400);
+    let missTicks = 0;
+    while (engine.state.status === 'running' && missTicks < 500) {
+      tick(1000 / 120);
+      missTicks += 1;
+    }
+    expect(engine.state.status).toBe('ready');
+    expect(engine.state.lives).toBe(2);
+    expect(engine.state.score).toBe(10);
+    expect(engine.state.ball.attached).toBe(true);
+
+    const saved = readEnvelope(store);
+    expect(saved.state.engine.status).toBe('ready');
+    expect(saved.state.engine.lives).toBe(2);
+    expect(saved.state.engine.score).toBe(10);
+    expect(saved.state.engine.paddle.x).toBe(400);
+    const savedAt = saved.savedAt;
+
+    const reloaded = await remount(READY_HASH, store);
+    expect(primaryButton(reloaded).textContent?.trim()).toBe('继续上一局');
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    primaryButton(reloaded).click();
+
+    expect(overlayTitle(reloaded)).toBe('漏球了');
+    expect(primaryButton(reloaded).textContent?.trim()).toBe('继续发球');
+    expect(gameRoot(reloaded).dataset.status).toBe('ready');
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(false);
+    const restored = debugState();
+    expect(restored.status).toBe('ready');
+    expect(restored.lives).toBe(saved.state.engine.lives);
+    expect(restored.score).toBe(saved.state.engine.score);
+    expect(restored.paddle).toEqual(saved.state.engine.paddle);
+    expect(restored.ball).toEqual(saved.state.engine.ball);
+
+    // The restored ready round can serve again and writes the running state.
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 6, 40));
+    primaryButton(reloaded).click();
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    expect(debugState().status).toBe('running');
+    expect(debugState().ball.attached).toBe(false);
+    const continued = readEnvelope(store);
+    expect(continued.state.engine.status).toBe('running');
+    expect(continued.state.engine.ball).toEqual(debugState().ball);
+    expect(continued.savedAt).toBeGreaterThan(savedAt);
+  });
+
+  it('releases the resume pause when switching difficulty', async () => {
+    const store = new MemoryStore();
+    await mount(LIVE_HASH, store);
+    const reloaded = await remount(LIVE_HASH, store);
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected createCanvas2D to be called');
+    }
+    expect(runtime.pause).toHaveBeenCalled();
+    expect(runtime.resume).not.toHaveBeenCalled();
+
+    difficultyButton(reloaded, 'hard').click();
+    expect(runtime.resume).toHaveBeenCalledTimes(1);
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    expect(primaryButton(reloaded).dataset.testid).toBeUndefined();
+    expect(requireEngine().currentStatus).toBe('running');
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+
+    // The pending-resume pause is gone, so a later focus wakes the runtime.
+    window.dispatchEvent(new Event('focus'));
+    expect(runtime.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases the resume pause when R restarts the round', async () => {
+    const store = new MemoryStore();
+    await mount(LIVE_HASH, store);
+    const reloaded = await remount(LIVE_HASH, store);
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected createCanvas2D to be called');
+    }
+    expect(runtime.pause).toHaveBeenCalled();
+    expect(runtime.resume).not.toHaveBeenCalled();
+
+    sceneState.callbacks?.onRestart?.();
+    expect(runtime.resume).toHaveBeenCalledTimes(1);
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    expect(primaryButton(reloaded).dataset.testid).toBeUndefined();
+    expect(gameRoot(reloaded).dataset.runSave).toBeUndefined();
+    expect(debugState().score).toBe(0);
+    expect(readEnvelope(store).state.engine.status).toBe('running');
+
+    window.dispatchEvent(new Event('focus'));
+    expect(runtime.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds the resume pause across focus and visibility changes until the player chooses', async () => {
+    const store = new MemoryStore();
+    await mount(LIVE_HASH, store);
+    const reloaded = await remount(LIVE_HASH, store);
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected createCanvas2D to be called');
+    }
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    try {
+      expect(runtime.pause).toHaveBeenCalled();
+      expect(runtime.resume).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event('focus'));
+      expect(runtime.resume).not.toHaveBeenCalled();
+
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.resume).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      expect(runtime.resume).not.toHaveBeenCalled();
+
+      primaryButton(reloaded).click();
+      expect(runtime.resume).toHaveBeenCalledTimes(1);
+      expect(primaryButton(reloaded).dataset.testid).toBeUndefined();
+      expect(gameRoot(reloaded).dataset.status).toBe('running');
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+  });
+
+  it('discards only the target key and starts a fresh round', async () => {
+    const store = new RecordingStore();
+    await mount(LIVE_HASH, store);
+    advanceScore(10);
+    const oldEnvelope = readEnvelope(store);
+    expect(oldEnvelope.state.engine.score).toBe(10);
+    closeMount();
+
+    store.setItem(OTHER_RUN_KEY, 'other-game-run');
+    store.setItem('playground:v1:breakout.best.normal', '42');
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const reloaded = await mount(LIVE_HASH, store);
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected createCanvas2D to be called');
+    }
+    expect(runtime.pause).toHaveBeenCalled();
+    expect(runtime.resume).not.toHaveBeenCalled();
+    store.ops.length = 0;
+
+    reloaded
+      .querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+      ?.click();
+    // Discarding abandons the pending resume choice and releases its pause.
+    expect(runtime.resume).toHaveBeenCalledTimes(1);
+    const writeOps = store.ops.filter(
+      (op) => op.startsWith('set:') || op.startsWith('remove:'),
+    );
+    expect(writeOps).toEqual([`remove:${RUN_KEY}`, `set:${RUN_KEY}`]);
+    expect(
+      store.ops
+        .filter((op) => op.startsWith('remove:'))
+        .every((op) => op === `remove:${RUN_KEY}`),
+    ).toBe(true);
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('other-game-run');
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('42');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    const fresh = readEnvelope(store);
+    expect(fresh.state.engine.score).toBe(0);
+    expect(fresh.state.engine.status).toBe('running');
+    expect(fresh.state.engine.ball).not.toEqual(oldEnvelope.state.engine.ball);
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+  });
+
+  it('self-heals corrupt snapshots without touching other keys and stays playable', async () => {
+    const corruptValues = [
+      '{not-json',
+      JSON.stringify({
+        version: 1,
+        gameId: 'breakout',
+        mode: 'normal',
+        savedAt: 1,
+        state: {
+          version: 1,
+          difficulty: 'normal',
+          seed: 1,
+          engine: { version: 1 },
+        },
+      }),
+    ];
+    for (const corrupt of corruptValues) {
+      const store = new RecordingStore();
+      store.setItem(RUN_KEY, corrupt);
+      store.setItem(OTHER_RUN_KEY, 'keep-other');
+      store.setItem('playground:v1:breakout.best.normal', '77');
+      store.setItem(DIFFICULTY_KEY, 'hard');
+      store.ops.length = 0;
+      const root = await mount(READY_HASH, store);
+      const writeOps = store.ops.filter(
+        (op) => op.startsWith('set:') || op.startsWith('remove:'),
+      );
+      expect(writeOps).toEqual([`remove:${RUN_KEY}`]);
+      expect(store.getItem(RUN_KEY)).toBeNull();
+      expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+      expect(store.getItem('playground:v1:breakout.best.normal')).toBe('77');
+      expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+      expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+      expect(primaryButton(root).dataset.testid).toBeUndefined();
+      expect(
+        root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+          ?.hidden,
+      ).toBe(true);
+
+      primaryButton(root).click();
+      expect(store.getItem(RUN_KEY)).not.toBeNull();
+      expect(readEnvelope(store).state.engine.status).toBe('running');
+      closeMount();
+    }
+  });
+
+  it('rejects saved runs whose tier config disagrees on lives or ball speed', async () => {
+    const baselineStore = new MemoryStore();
+    const baselineRoot = await mount(READY_HASH, baselineStore);
+    primaryButton(baselineRoot).click();
+    const baseline = readEnvelope(baselineStore);
+    expect(baseline.state.difficulty).toBe('normal');
+    expect(baseline.state.engine.config.lives).toBe(3);
+    expect(baseline.state.engine.config.ballSpeed).toBe(320);
+    closeMount();
+
+    const tampered: StoredEnvelope[] = [
+      {
+        ...baseline,
+        state: {
+          ...baseline.state,
+          engine: {
+            ...baseline.state.engine,
+            config: { ...baseline.state.engine.config, lives: 5 },
+          },
+        },
+      },
+      {
+        ...baseline,
+        state: {
+          ...baseline.state,
+          engine: {
+            ...baseline.state.engine,
+            config: { ...baseline.state.engine.config, ballSpeed: 280 },
+          },
+        },
+      },
+    ];
+
+    for (const envelope of tampered) {
+      const store = new MemoryStore();
+      store.setItem(RUN_KEY, JSON.stringify(envelope));
+      store.setItem(OTHER_RUN_KEY, 'keep-other');
+      const root = await mount(READY_HASH, store);
+      expect(store.getItem(RUN_KEY)).toBeNull();
+      expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+      expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+      expect(primaryButton(root).dataset.testid).toBeUndefined();
+      closeMount();
+    }
+  });
+
+  it('returns to the ready screen without deleting on mode or daily-date mismatch, and resumes only the matching day', async () => {
+    const store = new MemoryStore();
+    const dailyA: GameStart = {
+      seed: 12_345,
+      config: { difficulty: 'normal' },
+      daily: '2026-12-18',
+    };
+    const dailyB: GameStart = { ...dailyA, daily: '2026-12-19' };
+    const root = await mount(READY_HASH, store, dailyA);
+    primaryButton(root).click();
+    const envelope = readEnvelope(store);
+    expect(envelope.mode).toBe('daily');
+    expect(envelope.daily).toBe('2026-12-18');
+    const raw = store.getItem(RUN_KEY);
+    const savedDebug = debugState();
+    closeMount();
+
+    const wrongDay = await remount(READY_HASH, store, dailyB);
+    expect(primaryButton(wrongDay).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(wrongDay).dataset.testid).toBeUndefined();
+    expect(
+      wrongDay.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.hidden,
+    ).toBe(true);
+    expect(store.getItem(RUN_KEY)).toBe(raw);
+
+    const normal = await remount(READY_HASH, store);
+    expect(primaryButton(normal).textContent?.trim()).toBe('开始游戏');
+    expect(store.getItem(RUN_KEY)).toBe(raw);
+
+    const matching = await remount(READY_HASH, store, dailyA);
+    expect(primaryButton(matching).textContent?.trim()).toBe('继续上一局');
+    expect(primaryButton(matching).dataset.testid).toBe('run-resume');
+    primaryButton(matching).click();
+    expect(debugState()).toEqual(savedDebug);
+  });
+
+  it('never reads, writes or clears the run key during challenge and ghost rounds', async () => {
+    const starts: readonly { readonly label: string; readonly start: GameStart }[] = [
+      {
+        label: 'challenge',
+        start: {
+          seed: 7_777_001,
+          config: { difficulty: 'hard' },
+          challenge: { card: FRIEND_CARD },
+        },
+      },
+      {
+        label: 'ghost',
+        start: {
+          seed: 7_777_002,
+          config: { difficulty: 'normal' },
+          ghost: GHOST_RUN,
+        },
+      },
+    ];
+    for (const { label, start } of starts) {
+      const store = new RecordingStore();
+      store.setItem(RUN_KEY, `${label}-sentinel`);
+      store.ops.length = 0;
+      const runOps = (): string[] =>
+        store.ops.filter((op) => op.endsWith(`:${RUN_KEY}`));
+      const root = await mount(GAMEOVER_HASH, store, start);
+      expect(runOps(), label).toEqual([]);
+      // A non-resumable round never shows the resume entry.
+      expect(
+        root.querySelector<HTMLElement>('[data-testid="run-resume"]'),
+        label,
+      ).toBeNull();
+
+      advanceUntil('gameover');
+      expect(runOps(), label).toEqual([]);
+
+      primaryButton(root).click();
+      expect(runOps(), label).toEqual([]);
+
+      difficultyButton(root, 'easy').click();
+      expect(runOps(), label).toEqual([]);
+
+      root
+        .querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.click();
+      expect(runOps(), label).toEqual([]);
+      expect(store.getItem(RUN_KEY), label).toBe(`${label}-sentinel`);
+      closeMount();
+    }
+  });
+
+  it('clears the saved round on settlement and difficulty switch', async () => {
+    const gameoverStore = new MemoryStore();
+    const gameoverRoot = await mount(GAMEOVER_HASH, gameoverStore);
+    expect(gameoverStore.getItem(RUN_KEY)).not.toBeNull();
+    advanceUntil('gameover');
+    expect(gameoverStore.getItem(RUN_KEY)).toBeNull();
+    primaryButton(gameoverRoot).click();
+    const restarted = readEnvelope(gameoverStore);
+    expect(restarted.state.engine.status).toBe('running');
+    expect(restarted.state.engine.score).toBe(0);
+    closeMount();
+
+    const levelStore = new MemoryStore();
+    const levelRoot = await mount(LEVELCLEAR_HASH, levelStore);
+    expect(levelStore.getItem(RUN_KEY)).not.toBeNull();
+    advanceUntil('levelclear');
+    expect(levelStore.getItem(RUN_KEY)).toBeNull();
+    primaryButton(levelRoot).click();
+    const nextLevel = readEnvelope(levelStore);
+    expect(nextLevel.state.engine.status).toBe('running');
+    expect(nextLevel.state.engine.level).toBe(2);
+    closeMount();
+
+    const difficultyStore = new MemoryStore();
+    const difficultyRoot = await mount(READY_HASH, difficultyStore);
+    primaryButton(difficultyRoot).click();
+    expect(difficultyStore.getItem(RUN_KEY)).not.toBeNull();
+    difficultyButton(difficultyRoot, 'hard').click();
+    expect(difficultyStore.getItem(RUN_KEY)).toBeNull();
+    expect(gameRoot(difficultyRoot).dataset.status).toBe('ready');
+    expect(primaryButton(difficultyRoot).textContent?.trim()).toBe('开始游戏');
+    closeMount();
+
+    const readyStore = new MemoryStore();
+    const readyRoot = await mount(READY_HASH, readyStore);
+    primaryButton(readyRoot).click();
+    closeMount();
+    const reloaded = await mount(READY_HASH, readyStore);
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    difficultyButton(reloaded, 'easy').click();
+    expect(readyStore.getItem(RUN_KEY)).toBeNull();
+    expect(primaryButton(reloaded).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(reloaded).dataset.testid).toBeUndefined();
+    expect(
+      reloaded.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.hidden,
+    ).toBe(true);
+  });
+
+  it('clears the old run on restart before saving the fresh round', async () => {
+    const store = new RecordingStore();
+    const root = await mount(LIVE_HASH, store);
+    advanceScore(10);
+    expect(readEnvelope(store).state.engine.score).toBe(10);
+    store.ops.length = 0;
+
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    const writeOps = store.ops.filter(
+      (op) => op.startsWith('set:') || op.startsWith('remove:'),
+    );
+    expect(writeOps).toEqual([`remove:${RUN_KEY}`, `set:${RUN_KEY}`]);
+    const fresh = readEnvelope(store);
+    expect(fresh.state.engine.score).toBe(0);
+    expect(fresh.state.engine.status).toBe('running');
+  });
+
+  it('refreshes savedAt on pagehide, blur and page visibility without changing the round', async () => {
+    const store = new MemoryStore();
+    const root = await mount(READY_HASH, store);
+    primaryButton(root).click();
+    const before = readEnvelope(store);
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 40));
+    window.dispatchEvent(new Event('pagehide'));
+    const afterHide = readEnvelope(store);
+    expect(afterHide.savedAt).toBeGreaterThan(before.savedAt);
+    expect(afterHide.state.engine.ball).toEqual(before.state.engine.ball);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 50));
+    window.dispatchEvent(new Event('blur'));
+    const afterBlur = readEnvelope(store);
+    expect(afterBlur.savedAt).toBeGreaterThan(afterHide.savedAt);
+    expect(afterBlur.state.engine.ball).toEqual(before.state.engine.ball);
+    expect(runtimeState.runtimes.at(-1)?.pause).toHaveBeenCalled();
+
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 60));
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    const afterHidden = readEnvelope(store);
+    expect(afterHidden.savedAt).toBeGreaterThan(afterBlur.savedAt);
+    expect(afterHidden.state.engine.ball).toEqual(before.state.engine.ball);
+  });
+
+  it('keeps the ready overlay structure, resume test ids and 44px CSS layout contract', async () => {
+    const store = new MemoryStore();
+    const root = await mount(READY_HASH, store);
+    const readyActions = root.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    const readyButtons = [
+      ...(readyActions?.querySelectorAll<HTMLButtonElement>('button') ?? []),
+    ];
+    expect(readyButtons.map((button) => button.dataset.action)).toEqual([
+      'primary',
+      'run-discard',
+    ]);
+    expect(readyButtons[0]?.textContent?.trim()).toBe('开始游戏');
+    expect(readyButtons[0]?.dataset.testid).toBeUndefined();
+    expect(readyButtons[1]?.hidden).toBe(true);
+    expect(readyButtons[1]?.dataset.testid).toBe('run-discard');
+    expect(readyButtons[1]?.textContent?.trim()).toBe('重新开始');
+
+    primaryButton(root).click();
+    closeMount();
+    const reloaded = await mount(READY_HASH, store);
+    const actions = reloaded.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    const resumeButtons = [
+      ...(actions?.querySelectorAll<HTMLButtonElement>('button') ?? []),
+    ];
+    expect(resumeButtons).toHaveLength(2);
+    expect(resumeButtons.map((button) => button.dataset.testid)).toEqual([
+      'run-resume',
+      'run-discard',
+    ]);
+    expect(resumeButtons.map((button) => button.textContent?.trim())).toEqual([
+      '继续上一局',
+      '重新开始',
+    ]);
+    expect(resumeButtons[0]?.dataset.action).toBe('primary');
+    expect(resumeButtons[0]?.type).toBe('button');
+    expect(resumeButtons[1]?.dataset.action).toBe('run-discard');
+    expect(resumeButtons[1]?.type).toBe('button');
+    expect(resumeButtons[1]?.hidden).toBe(false);
+    expect(resumeButtons[0]?.nextElementSibling).toBe(resumeButtons[1]);
+    expect(gameRoot(reloaded).dataset.status).toBe('ready');
+    expect(gameRoot(reloaded).dataset.runSave).toBe('resume');
+
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions\s+\[hidden\]\s*\{[^}]*display:\s*none/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-card\s+\.breakout-overlay-actions\s+\.button\s*\{[^}]*width:\s*100%[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
+    );
   });
 });
