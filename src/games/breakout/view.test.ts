@@ -35,6 +35,7 @@ import {
 import {
   BreakoutEngine,
   createSeededRng,
+  type BreakoutEngineSnapshot,
   type BreakoutSnapshot,
   type BreakoutStatus,
   type BreakoutUpdate,
@@ -2380,7 +2381,10 @@ describe('breakout per-difficulty best score', () => {
     expect(store.getItem(bestKey('hard'))).toBe('90');
     expect(bestWriteKeys(store)).toEqual([bestKey('normal')]);
 
-    // A refresh keeps the record for the same tier.
+    // A refresh keeps the record for the same tier. Discard the debug round's
+    // resume snapshot so this test keeps exercising a fresh auto-running debug
+    // opening instead of the ready-screen resume flow.
+    store.removeItem('playground:v1:breakout.run');
     root = await remount(LIVE_HASH, store);
     expect(bestText(root)).toBe('10');
     expect(store.getItem(bestKey('normal'))).toBe('10');
@@ -3499,5 +3503,604 @@ describe('breakout terminal overlay CSS contract', () => {
         'grid-template-columns',
       ),
     ).toBe('1fr');
+  });
+});
+
+
+describe('breakout resume save', () => {
+  const RUN_KEY = 'playground:v1:breakout.run';
+  const OTHER_RUN_KEY = 'playground:v1:2048.run';
+  const DIFFICULTY_KEY = 'playground:v1:breakout.difficulty';
+  const READY_HASH = '#/games/breakout?debug=1&seed=99';
+  const LIVE_HASH =
+    '#/games/breakout?debug=1&seed=99&bricks=0,0;0,1&ball=44,130,0,-600';
+  const DAILY_A: GameStart = {
+    seed: 12_345,
+    config: { difficulty: 'normal' },
+    daily: '2026-12-18',
+  };
+  const DAILY_B: GameStart = { ...DAILY_A, daily: '2026-12-19' };
+  const CHALLENGE_CARD = {
+    gameId: 'breakout',
+    gameTitle: '打砖块',
+    result: 'won',
+    primaryNumber: 100,
+    secondaryNumbers: [3, 2],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#22d3ee',
+  } as const;
+  const CHALLENGE_START: GameStart = {
+    seed: 99,
+    config: { difficulty: 'normal' },
+    challenge: { card: CHALLENGE_CARD },
+  };
+
+  interface StoredEnvelope {
+    version: number;
+    gameId: string;
+    mode: string;
+    daily?: string;
+    savedAt: number;
+    state: {
+      version: number;
+      difficulty: string;
+      seed: number;
+      engine: BreakoutEngineSnapshot;
+    };
+  }
+
+  function readEnvelope(store: MemoryStore): StoredEnvelope {
+    const raw = store.getItem(RUN_KEY);
+    if (raw === null) {
+      throw new Error('Expected a stored Breakout run save');
+    }
+    return JSON.parse(raw) as StoredEnvelope;
+  }
+
+  function closeMount(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  async function remount(
+    hash: string,
+    store: MemoryStore,
+    start?: GameStart,
+  ): Promise<HTMLElement> {
+    closeMount();
+    return mount(hash, store, start);
+  }
+
+  function tick(delta: number): BreakoutUpdate {
+    const result = requireEngine().update(delta);
+    sceneState.callbacks?.onStep(result);
+    return result;
+  }
+
+  function advanceScore(target: number): void {
+    const engine = requireEngine();
+    for (let step = 0; step < 2_000; step += 1) {
+      if (engine.state.score >= target) {
+        return;
+      }
+      tick(1000 / 120);
+    }
+    throw new Error(`Breakout did not reach a score of ${target}`);
+  }
+
+  function difficultyButton(
+    root: HTMLElement,
+    tier: 'easy' | 'normal' | 'hard',
+  ): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  function runKeyOps(store: RecordingStore): string[] {
+    return store.ops.filter(
+      (op) => op.slice(op.indexOf(':') + 1) === RUN_KEY,
+    );
+  }
+
+  it('writes after serve, refreshes on tick/pause/hide/pagehide, and resumes the exact round', async () => {
+    const store = new RecordingStore();
+    store.setItem(OTHER_RUN_KEY, 'keep-other');
+    const root = await mount(READY_HASH, store);
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(root).dataset.testid).toBeUndefined();
+    expect(
+      root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')?.hidden,
+    ).toBe(true);
+
+    const t0 = Date.now();
+    primaryButton(root).click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    const first = readEnvelope(store);
+    expect(first).toMatchObject({
+      version: 1,
+      gameId: 'breakout',
+      mode: 'normal',
+      savedAt: t0,
+    });
+    expect(first.daily).toBeUndefined();
+    expect(first.state).toMatchObject({
+      version: 1,
+      difficulty: 'normal',
+      seed: 99,
+    });
+    expect(first.state.engine.status).toBe('running');
+    expect(first.state.engine.accumulatorMs).toBe(0);
+
+    // A partial tick changes the accumulator and ball position and persists
+    // the exact engine snapshot on the state-change sync.
+    tick(5);
+    const afterTick = readEnvelope(store);
+    expect(afterTick.state.engine.accumulatorMs).toBe(5);
+    expect(requireEngine().snapshot()).toEqual(afterTick.state.engine);
+
+    // Pausing, hiding and pagehide each force a fresh savedAt even when the
+    // visible state did not change.
+    vi.setSystemTime(t0 + 1000);
+    window.dispatchEvent(new Event('blur'));
+    const afterBlur = readEnvelope(store);
+    expect(afterBlur.savedAt).toBe(t0 + 1000);
+    expect(afterBlur.state.engine).toEqual(afterTick.state.engine);
+
+    vi.setSystemTime(t0 + 2000);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(readEnvelope(store).savedAt).toBe(t0 + 2000);
+
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    try {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      vi.setSystemTime(t0 + 3000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(readEnvelope(store).savedAt).toBe(t0 + 3000);
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+
+    const expected = requireEngine().snapshot();
+    closeMount();
+    const reloaded = await remount(READY_HASH, store);
+    expect(gameRoot(reloaded).dataset.status).toBe('ready');
+    expect(gameRoot(reloaded).dataset.runSave).toBe('resume');
+    expect(overlayTitle(reloaded)).toBe('击碎整面砖墙');
+    const resume = primaryButton(reloaded);
+    expect(resume.textContent?.trim()).toBe('继续上一局');
+    expect(resume.dataset.testid).toBe('run-resume');
+    expect(resume.dataset.action).toBe('primary');
+    expect(resume.type).toBe('button');
+    const discard = reloaded.querySelector<HTMLButtonElement>(
+      '[data-testid="run-discard"]',
+    );
+    expect(discard?.textContent?.trim()).toBe('重新开始');
+    expect(discard?.hidden).toBe(false);
+    expect(discard?.type).toBe('button');
+    expect(resume.nextElementSibling).toBe(discard);
+    const actions = reloaded.querySelector<HTMLElement>(
+      '[data-testid="overlay-actions"]',
+    );
+    expect(actions?.contains(resume)).toBe(true);
+    expect(actions?.contains(discard ?? null)).toBe(true);
+    expect(
+      reloaded.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')
+        ?.disabled,
+    ).toBe(true);
+
+    // Focus and visibility wake-ups cannot bypass the resume choice.
+    const resumedRuntime = runtimeState.runtimes.at(-1);
+    expect(resumedRuntime?.resume).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(resumedRuntime?.resume).not.toHaveBeenCalled();
+
+    resume.click();
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    expect(overlayTitle(reloaded)).toBe('击碎整面砖墙');
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(requireEngine().snapshot()).toEqual(expected);
+    expect(requireEngine().currentStatus).toBe('running');
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    // The restored round remains playable and keeps persisting its progress.
+    const before = requireEngine().snapshot();
+    tick(1000 / 120);
+    expect(requireEngine().snapshot()).not.toEqual(before);
+    expect(readEnvelope(store).state.engine).toEqual(requireEngine().snapshot());
+  });
+
+  it('restores a ready life-lost round, its score, tier and paused state', async () => {
+    const store = new RecordingStore();
+    store.setItem(OTHER_RUN_KEY, 'keep-other');
+    const hardStart: GameStart = {
+      seed: 99,
+      config: { difficulty: 'hard' },
+    };
+    // A downward debug ball misses the centre paddle and loses one life.
+    const READY_LOSS_HASH =
+      '#/games/breakout?debug=1&seed=99&ball=44,20,0,600';
+    // First verify a score/brick round produced by LIVE_HASH under hard tier.
+    const liveRoot = await mount(LIVE_HASH, store, hardStart);
+    expect(difficultyButton(liveRoot, 'hard').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    advanceScore(10);
+    const expectedLive = requireEngine().snapshot();
+    expect(expectedLive.score).toBeGreaterThanOrEqual(10);
+    expect(expectedLive.lives).toBe(2);
+    expect(expectedLive.config.paddleWidth).toBe(72);
+    expect(expectedLive.config.ballSpeed).toBe(380);
+    closeMount();
+
+    const liveReload = await remount(LIVE_HASH, store, hardStart);
+    expect(difficultyButton(liveReload, 'hard').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(primaryButton(liveReload).textContent?.trim()).toBe('继续上一局');
+    primaryButton(liveReload).click();
+    expect(requireEngine().snapshot()).toEqual(expectedLive);
+    expect(difficultyButton(liveReload, 'hard').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    // Continue through the settlement path after resuming.
+    const ball = requireEngine();
+    for (let step = 0; step < 6_000; step += 1) {
+      tick(1000 / 120);
+      if (ball.currentStatus === 'levelclear' || ball.currentStatus === 'gameover') {
+        break;
+      }
+      if (ball.currentStatus === 'ready') {
+        primaryButton(liveReload).click();
+      }
+    }
+    expect(['levelclear', 'gameover']).toContain(ball.currentStatus);
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    closeMount();
+
+    // A saved ready state (life lost) resumes back to that state and serves
+    // again through the existing primary action.
+    const readyStore = new MemoryStore();
+    await mount(READY_LOSS_HASH, readyStore);
+    advanceUntil('ready');
+    expect(requireEngine().currentStatus).toBe('ready');
+    const readySnapshot = requireEngine().snapshot();
+    expect(readySnapshot.lives).toBe(2);
+    expect(readEnvelope(readyStore).state.engine.status).toBe('ready');
+    closeMount();
+
+    const readyReload = await remount(READY_LOSS_HASH, readyStore);
+    expect(primaryButton(readyReload).textContent?.trim()).toBe('继续上一局');
+    primaryButton(readyReload).click();
+    expect(gameRoot(readyReload).dataset.status).toBe('ready');
+    expect(overlayTitle(readyReload)).toBe('漏球了');
+    expect(primaryButton(readyReload).textContent?.trim()).toBe('继续发球');
+    expect(requireEngine().snapshot()).toEqual(readySnapshot);
+    primaryButton(readyReload).click();
+    expect(gameRoot(readyReload).dataset.status).toBe('running');
+    expect(readEnvelope(readyStore).state.engine.status).toBe('running');
+    expect(difficultyButton(readyReload, 'normal').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('discards only breakout.run and starts a fresh round', async () => {
+    const store = new RecordingStore();
+    store.setItem(OTHER_RUN_KEY, 'keep-other');
+    store.setItem('playground:v1:breakout.best.normal', '42');
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    await mount(LIVE_HASH, store);
+    advanceScore(10);
+    const oldEnvelope = readEnvelope(store);
+    expect(oldEnvelope.state.engine.score).toBeGreaterThanOrEqual(10);
+    closeMount();
+
+    const reloaded = await remount(LIVE_HASH, store);
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    expect(store.ops.filter((op) => op === `remove:${RUN_KEY}`)).toHaveLength(0);
+    store.ops.length = 0;
+
+    reloaded.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')?.click();
+    const writeOps = store.ops.filter(
+      (op) => op.startsWith('set:') || op.startsWith('remove:'),
+    );
+    expect(writeOps).toEqual([`remove:${RUN_KEY}`, `set:${RUN_KEY}`]);
+    expect(
+      store.ops
+        .filter((op) => op.startsWith('remove:'))
+        .every((op) => op === `remove:${RUN_KEY}`),
+    ).toBe(true);
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    expect(store.getItem('playground:v1:breakout.best.normal')).toBe('42');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
+
+    const fresh = readEnvelope(store);
+    expect(fresh.state.difficulty).toBe('easy');
+    expect(fresh.state.engine.score).toBe(0);
+    expect(fresh.state.engine.status).toBe('running');
+    expect(fresh.state.engine.ball).not.toEqual(oldEnvelope.state.engine.ball);
+    expect(
+      reloaded.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+  });
+
+  it('self-heals corrupt snapshots without touching other keys and stays playable', async () => {
+    const baselineStore = new MemoryStore();
+    const baselineRoot = await mount(READY_HASH, baselineStore);
+    primaryButton(baselineRoot).click();
+    const baseline = readEnvelope(baselineStore);
+    closeMount();
+
+    const corruptValues = [
+      '{not-json',
+      JSON.stringify({
+        version: 1,
+        gameId: 'breakout',
+        mode: 'normal',
+        savedAt: 1,
+        state: { version: 1, difficulty: 'normal', seed: 1, engine: {} },
+      }),
+      JSON.stringify({ ...baseline, version: 2 }),
+      JSON.stringify({
+        ...baseline,
+        state: {
+          ...baseline.state,
+          engine: {
+            ...baseline.state.engine,
+            config: { ...baseline.state.engine.config, lives: 5 },
+          },
+        },
+      }),
+      JSON.stringify({
+        ...baseline,
+        state: {
+          ...baseline.state,
+          engine: {
+            ...baseline.state.engine,
+            config: { ...baseline.state.engine.config, paddleWidth: 120 },
+          },
+        },
+      }),
+    ];
+    for (const corrupt of corruptValues) {
+      const store = new RecordingStore();
+      store.setItem(RUN_KEY, corrupt);
+      store.setItem(OTHER_RUN_KEY, 'keep-other');
+      store.setItem('playground:v1:breakout.best.normal', '77');
+      store.setItem(DIFFICULTY_KEY, 'hard');
+      store.ops.length = 0;
+      const root = await mount(READY_HASH, store);
+      const writeOps = store.ops.filter(
+        (op) => op.startsWith('set:') || op.startsWith('remove:'),
+      );
+      expect(writeOps).toEqual([`remove:${RUN_KEY}`]);
+      expect(store.getItem(RUN_KEY)).toBeNull();
+      expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+      expect(store.getItem('playground:v1:breakout.best.normal')).toBe('77');
+      expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+      expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+      expect(primaryButton(root).dataset.testid).toBeUndefined();
+      expect(
+        root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')?.hidden,
+      ).toBe(true);
+
+      primaryButton(root).click();
+      expect(store.getItem(RUN_KEY)).not.toBeNull();
+      expect(readEnvelope(store).state.engine.status).toBe('running');
+      closeMount();
+    }
+  });
+
+  it('does not resume or delete on mode or daily-date mismatch and resumes only the matching day', async () => {
+    // Daily round saved for DAILY_A.
+    const dailyStore = new RecordingStore();
+    const dailyRoot = await mount(READY_HASH, dailyStore, DAILY_A);
+    primaryButton(dailyRoot).click();
+    const dailyEnvelopeRaw = dailyStore.getItem(RUN_KEY);
+    const dailyEnvelope = readEnvelope(dailyStore);
+    expect(dailyEnvelope.mode).toBe('daily');
+    expect(dailyEnvelope.daily).toBe(DAILY_A.daily);
+    expect(dailyEnvelope.state.difficulty).toBe('normal');
+    closeMount();
+
+    const wrongDay = await remount(READY_HASH, dailyStore, DAILY_B);
+    expect(dailyStore.getItem(RUN_KEY)).toBe(dailyEnvelopeRaw);
+    expect(primaryButton(wrongDay).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(wrongDay).dataset.testid).toBeUndefined();
+    expect(
+      wrongDay.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.hidden,
+    ).toBe(true);
+    expect(gameRoot(wrongDay).dataset.status).toBe('ready');
+    closeMount();
+
+    const sameDay = await remount(READY_HASH, dailyStore, DAILY_A);
+    expect(primaryButton(sameDay).textContent?.trim()).toBe('继续上一局');
+    expect(primaryButton(sameDay).dataset.testid).toBe('run-resume');
+    expect(primaryButton(sameDay).dataset.action).toBe('primary');
+    closeMount();
+
+    // A normal run never resumes as daily and a daily run never resumes as
+    // normal; both mismatches leave the stored key untouched for its owner.
+    const normalStore = new RecordingStore();
+    const normalRoot = await mount(READY_HASH, normalStore);
+    primaryButton(normalRoot).click();
+    const normalRaw = normalStore.getItem(RUN_KEY);
+    expect(readEnvelope(normalStore).mode).toBe('normal');
+    closeMount();
+
+    const normalAsDaily = await remount(READY_HASH, normalStore, DAILY_A);
+    expect(normalStore.getItem(RUN_KEY)).toBe(normalRaw);
+    expect(primaryButton(normalAsDaily).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(normalAsDaily).dataset.testid).toBeUndefined();
+    closeMount();
+
+    const dailyAsNormal = await remount(READY_HASH, dailyStore);
+    expect(dailyStore.getItem(RUN_KEY)).toBe(dailyEnvelopeRaw);
+    expect(primaryButton(dailyAsNormal).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(dailyAsNormal).dataset.testid).toBeUndefined();
+    expect(
+      dailyAsNormal.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.hidden,
+    ).toBe(true);
+  });
+
+  it('never reads, writes or clears breakout.run in a challenge round', async () => {
+    const store = new RecordingStore();
+    store.setItem(RUN_KEY, 'keep-challenge-run');
+    store.setItem(OTHER_RUN_KEY, 'keep-other');
+    store.ops.length = 0;
+    const root = await mount(GAMEOVER_HASH, store, CHALLENGE_START);
+    expect(runKeyOps(store)).toEqual([]);
+    expect(store.getItem(RUN_KEY)).toBe('keep-challenge-run');
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    store.ops.length = 0;
+
+    advanceUntil('gameover');
+    expect(requireEngine().currentStatus).toBe('gameover');
+    expect(runKeyOps(store)).toEqual([]);
+    expect(store.getItem(RUN_KEY)).toBe('keep-challenge-run');
+    store.ops.length = 0;
+
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('pagehide'));
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    try {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+    expect(runKeyOps(store)).toEqual([]);
+    expect(store.getItem(RUN_KEY)).toBe('keep-challenge-run');
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    expect(
+      root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')?.hidden,
+    ).toBe(true);
+    expect(primaryButton(root).dataset.testid).toBeUndefined();
+  });
+
+  it('clears breakout.run on settlement, restart and difficulty switch', async () => {
+    // Game over clears the key, and the next round writes a fresh running save.
+    const gameoverStore = new RecordingStore();
+    gameoverStore.setItem(OTHER_RUN_KEY, 'keep-other');
+    const gameoverRoot = await mount(GAMEOVER_HASH, gameoverStore);
+    expect(gameoverStore.getItem(RUN_KEY)).not.toBeNull();
+    advanceUntil('gameover');
+    expect(primaryButton(gameoverRoot).textContent?.trim()).toBe('再来一局');
+    expect(gameoverStore.getItem(RUN_KEY)).toBeNull();
+    expect(gameoverStore.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    gameoverStore.ops.length = 0;
+    primaryButton(gameoverRoot).click();
+    expect(gameoverStore.getItem(RUN_KEY)).not.toBeNull();
+    expect(readEnvelope(gameoverStore).state.engine.status).toBe('running');
+    expect(gameoverStore.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    expect(
+      gameoverStore.ops.filter((op) => op.startsWith('remove:')),
+    ).toEqual([`remove:${RUN_KEY}`]);
+    closeMount();
+
+    // Level clear clears the key, and entering the next level writes a new
+    // running save without touching other keys.
+    const levelStore = new RecordingStore();
+    levelStore.setItem(OTHER_RUN_KEY, 'keep-other');
+    const levelRoot = await mount(LEVELCLEAR_HASH, levelStore);
+    advanceUntil('levelclear');
+    expect(levelStore.getItem(RUN_KEY)).toBeNull();
+    expect(levelStore.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    primaryButton(levelRoot).click();
+    expect(levelStore.getItem(RUN_KEY)).not.toBeNull();
+    expect(readEnvelope(levelStore).state.engine.status).toBe('running');
+    expect(levelStore.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    closeMount();
+
+    // An explicit restart clears then writes the fresh round.
+    const restartStore = new RecordingStore();
+    restartStore.setItem(OTHER_RUN_KEY, 'keep-other');
+    const restartRoot = await mount(LIVE_HASH, restartStore);
+    advanceScore(10);
+    expect(readEnvelope(restartStore).state.engine.score).toBeGreaterThanOrEqual(10);
+    restartStore.ops.length = 0;
+    restartRoot
+      .querySelector<HTMLButtonElement>('[data-testid="restart-button"]')
+      ?.click();
+    expect(restartStore.getItem(RUN_KEY)).not.toBeNull();
+    expect(readEnvelope(restartStore).state.engine.score).toBe(0);
+    expect(
+      restartStore.ops.filter(
+        (op) => op.startsWith('set:') || op.startsWith('remove:'),
+      ),
+    ).toEqual([`remove:${RUN_KEY}`, `set:${RUN_KEY}`]);
+    expect(restartStore.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    closeMount();
+
+    // Switching difficulty resets to a fresh ready round and drops the key.
+    const difficultyStore = new RecordingStore();
+    difficultyStore.setItem(OTHER_RUN_KEY, 'keep-other');
+    const difficultyRoot = await mount(READY_HASH, difficultyStore);
+    primaryButton(difficultyRoot).click();
+    expect(difficultyStore.getItem(RUN_KEY)).not.toBeNull();
+    difficultyButton(difficultyRoot, 'easy').click();
+    expect(difficultyStore.getItem(RUN_KEY)).toBeNull();
+    expect(primaryButton(difficultyRoot).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(difficultyRoot).dataset.testid).toBeUndefined();
+    expect(difficultyButton(difficultyRoot, 'easy').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(difficultyStore.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+    closeMount();
+
+    // A pending resume choice is also abandoned by a difficulty switch.
+    const pendingStore = new RecordingStore();
+    const pendingRoot = await mount(READY_HASH, pendingStore);
+    primaryButton(pendingRoot).click();
+    closeMount();
+    const pendingReload = await remount(READY_HASH, pendingStore);
+    expect(primaryButton(pendingReload).textContent?.trim()).toBe('继续上一局');
+    difficultyButton(pendingReload, 'hard').click();
+    expect(pendingStore.getItem(RUN_KEY)).toBeNull();
+    expect(primaryButton(pendingReload).textContent?.trim()).toBe('开始游戏');
+    expect(primaryButton(pendingReload).dataset.testid).toBeUndefined();
+    expect(
+      pendingReload.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+        ?.hidden,
+    ).toBe(true);
+  });
+
+  it('publishes the resume action layout and 44px touch target contract', () => {
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-actions\s+\[hidden\]\s*\{[^}]*display:\s*none/,
+    );
+    expect(BREAKOUT_CSS).toMatch(
+      /\.breakout-overlay-card\s+\.breakout-overlay-actions\s+\.button\s*\{[^}]*width:\s*100%[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
+    );
   });
 });
