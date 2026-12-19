@@ -1,4 +1,5 @@
 import { defineMinesweeperMobileTouchCases } from './minesweeper-mobile-touch-cases';
+import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
  * The `mobile-webkit` entry point for the shared minesweeper touch gestures.
@@ -7,3 +8,4 @@ import { defineMinesweeperMobileTouchCases } from './minesweeper-mobile-touch-ca
  * `minesweeper.narrow.webkit.spec.ts`.
  */
 defineMinesweeperMobileTouchCases();
+defineMinesweeperSettlementAchievementCases();

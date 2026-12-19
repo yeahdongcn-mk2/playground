@@ -15,6 +15,12 @@ import {
 } from './breakout-helpers';
 import { expect, test } from './fixtures';
 import {
+  cellLocator,
+  openMinesweeper,
+  WIN_CLICK,
+  WIN_MINES,
+} from './minesweeper-helpers';
+import {
   NEAR_STUCK_BOARD,
   open2048,
   readState as read2048State,
@@ -37,13 +43,17 @@ import {
   readStoredBestScore as readStoredTetrisBestScore,
   startGame as startTetris,
 } from './tetris-helpers';
+import {
+  openDebugGame,
+  playFixedWin,
+} from './zhen-sha-helpers';
 
 const ACHIEVEMENT_STORAGE_KEY = 'playground:v1:achievement.progress';
 const ACHIEVEMENT_SEED_MARKER_PREFIX = 'playground:e2e:settlement-achievement-seeded:';
 
 type SettlementAchievementGameId = Extract<
   AchievementGameId,
-  'snake' | 'tetris' | '2048' | 'breakout'
+  'snake' | 'tetris' | '2048' | 'breakout' | 'minesweeper' | 'zhen-sha'
 >;
 
 /**
@@ -73,6 +83,14 @@ const EXPECTED_NEXT_BADGE_TEXT: Readonly<
     1: '下一枚：贪食蛇·首局，还差 1 局',
     2: '下一枚：贪食蛇·首局，还差 1 局',
   },
+  minesweeper: {
+    1: '下一枚：贪食蛇·首局，还差 1 局',
+    2: '下一枚：贪食蛇·首局，还差 1 局',
+  },
+  'zhen-sha': {
+    1: '下一枚：贪食蛇·首局，还差 1 局',
+    2: '下一枚：贪食蛇·首局，还差 1 局',
+  },
 };
 
 interface StoredAchievementProgress {
@@ -95,10 +113,24 @@ interface GameSettlementAdapter {
   readonly gameId: SettlementAchievementGameId;
   readonly firstBadgeTitle: string;
   readonly restartControl: (page: Page) => Locator;
+  /** Selector for every settlement action control inside the overlay. */
+  readonly actionButtonSelector?: string;
+  /** Count fetch / XHR / WebSocket calls for the whole case. */
+  readonly assertZeroNetwork?: boolean;
   completeRound(page: Page, options?: CompleteRoundOptions): Promise<void>;
   expectReloadedReady(page: Page): Promise<void>;
-  readScore(page: Page): Promise<number>;
-  readStoredBest(page: Page): Promise<string | null>;
+  /** Classic games persist an async best score through these readers. */
+  readScore?(page: Page): Promise<number>;
+  readStoredBest?(page: Page): Promise<string | null>;
+  /**
+   * Extra sync / redraw pass after the settlement rendered, proving repeated
+   * rendering never appends a second feedback node or counts again.
+   */
+  resyncSettlement?(page: Page): Promise<void>;
+  /** Game-specific settlement actions; defaults to the classic four-game set. */
+  expectSettlementActions?(page: Page): Promise<void>;
+  /** Game-specific first-screen contract beyond the shared 320x640 layout. */
+  expectFirstScreen?(page: Page): Promise<void>;
 }
 
 interface SettlementLayoutMeasurement {
@@ -185,16 +217,101 @@ async function waitForAsyncSync(page: Page): Promise<void> {
   );
 }
 
+interface NetworkProbeCounters {
+  fetch: number;
+  xhr: number;
+  websocket: number;
+  urls: string[];
+}
+
+interface NetworkProbeWindow extends Window {
+  __settlementNetworkProbe?: NetworkProbeCounters;
+}
+
+/** Count every network entry point before the app boots, like the ghosts e2e. */
+async function installNetworkProbe(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const network: NetworkProbeCounters = {
+      fetch: 0,
+      xhr: 0,
+      websocket: 0,
+      urls: [],
+    };
+    (window as NetworkProbeWindow).__settlementNetworkProbe = network;
+
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      network.fetch += 1;
+      network.urls.push(String(input));
+      return originalFetch(input, init);
+    };
+
+    const originalOpen = XMLHttpRequest.prototype.open as (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async?: boolean,
+      username?: string | null,
+      password?: string | null,
+    ) => void;
+    XMLHttpRequest.prototype.open = function (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async = true,
+      username?: string | null,
+      password?: string | null,
+    ): void {
+      network.xhr += 1;
+      network.urls.push(String(url));
+      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
+    } as typeof XMLHttpRequest.prototype.open;
+
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = new Proxy(NativeWebSocket, {
+      construct(target, args) {
+        network.websocket += 1;
+        network.urls.push(String(args[0]));
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+}
+
+async function expectZeroNetwork(page: Page, label: string): Promise<void> {
+  const network = await page.evaluate(() => {
+    const probe = (window as NetworkProbeWindow).__settlementNetworkProbe;
+    if (probe === undefined) {
+      throw new Error('the settlement network probe is not installed');
+    }
+    return {
+      fetch: probe.fetch,
+      xhr: probe.xhr,
+      websocket: probe.websocket,
+      urls: [...probe.urls],
+    };
+  });
+  const detail = network.urls.length > 0 ? ` (${network.urls.join(', ')})` : '';
+  expect(network.fetch, `${label} must not call fetch${detail}`).toBe(0);
+  expect(network.xhr, `${label} must not open an XMLHttpRequest${detail}`).toBe(0);
+  expect(network.websocket, `${label} must not open a WebSocket${detail}`).toBe(0);
+}
+
 async function expectBestPersisted(
   page: Page,
   adapter: GameSettlementAdapter,
 ): Promise<void> {
-  const score = await adapter.readScore(page);
+  const readScore = adapter.readScore;
+  const readStoredBest = adapter.readStoredBest;
+  if (readScore === undefined || readStoredBest === undefined) {
+    throw new Error(`${adapter.gameId} does not expose best-score readers`);
+  }
+  const score = await readScore(page);
   expect(
     score,
     'the settlement score must be positive so the async best-score sync runs',
   ).toBeGreaterThan(0);
-  await expect.poll(() => adapter.readStoredBest(page)).toBe(String(score));
+  await expect.poll(() => readStoredBest(page)).toBe(String(score));
 }
 
 async function expectFeedback(
@@ -221,14 +338,19 @@ async function expectFeedback(
   await expect(next).toHaveText(expectedNextBadgeText(gameId, plays));
 }
 
-async function expectSettlementActions(
+const CLASSIC_SETTLEMENT_ACTION_BUTTON_SELECTOR =
+  '[data-testid="overlay-actions"] button';
+
+async function expectClassicSettlementActions(
   page: Page,
   adapter: GameSettlementAdapter,
 ): Promise<void> {
   const save = page.getByTestId('report-save-button');
+  await expect(save).toHaveCount(1);
   await expect(save).toBeVisible();
   await expect(save).toHaveText('保存战报');
   const challenge = page.getByTestId('challenge-button');
+  await expect(challenge).toHaveCount(1);
   await expect(challenge).toBeVisible();
   await expect(challenge).toHaveText('发起挑战');
   await expect(
@@ -241,15 +363,24 @@ async function expectSettlementActions(
   await expect(restart).toContainText('重开');
 }
 
+interface SettlementLayoutOptions {
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly buttonSelector: string;
+  readonly label: string;
+}
+
 /**
- * Assert the shared settlement layout at the minimum 320x640 viewport: no
- * horizontal scroll, the feedback block does not cover any action button, the
- * feedback rows and buttons are fully visible, and button height stays >=44px.
+ * Assert the shared settlement layout at a narrow viewport: no horizontal
+ * scroll, the feedback block does not cover any action button, the feedback
+ * rows and buttons are fully visible, and button height stays >=44px.
  */
-async function expectSettlementLayoutAt320(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 320, height: 640 });
+async function expectSettlementLayout(
+  page: Page,
+  options: SettlementLayoutOptions,
+): Promise<void> {
+  await page.setViewportSize(options.viewport);
   await expectNoHorizontalOverflow(page);
-  const measurement = await page.evaluate(() => {
+  const measurement = await page.evaluate((buttonSelector) => {
     const overlay = document.querySelector<HTMLElement>(
       '[data-testid="overlay"]',
     );
@@ -283,9 +414,7 @@ async function expectSettlementLayoutAt320(page: Page): Promise<void> {
       throw new Error('settlement achievement next-badge row is missing');
     }
     targets.push({ label: 'achievement-next', element: next, isButton: false });
-    const buttons = overlay.querySelectorAll<HTMLElement>(
-      '[data-testid="overlay-actions"] button',
-    );
+    const buttons = overlay.querySelectorAll<HTMLElement>(buttonSelector);
     if (buttons.length === 0) {
       throw new Error('settlement action buttons are missing');
     }
@@ -351,11 +480,11 @@ async function expectSettlementLayoutAt320(page: Page): Promise<void> {
       documentHorizontalOverflow:
         document.documentElement.scrollWidth - window.innerWidth,
     };
-  });
+  }, options.buttonSelector);
 
   expect(
     measurement.documentHorizontalOverflow,
-    'the page must not scroll horizontally at 320x640',
+    `the page must not scroll horizontally at ${options.label}`,
   ).toBeLessThanOrEqual(1);
   expect(
     measurement.overlayHorizontalOverflow,
@@ -369,7 +498,7 @@ async function expectSettlementLayoutAt320(page: Page): Promise<void> {
     expect(item.height, `${item.label} height`).toBeGreaterThan(0);
     expect(
       item.visibleHeight,
-      `${item.label} must be fully visible at 320x640`,
+      `${item.label} must be fully visible at ${options.label}`,
     ).toBeGreaterThanOrEqual(item.height - 1);
     if (item.isButton) {
       expect(
@@ -578,60 +707,265 @@ const breakoutAdapter: GameSettlementAdapter = {
   },
 };
 
+const minesweeperAdapter: GameSettlementAdapter = {
+  gameId: 'minesweeper',
+  firstBadgeTitle: '扫雷·首局',
+  restartControl: (page) => page.getByTestId('restart-button'),
+  actionButtonSelector: '[data-testid="overlay-actions"] button',
+  assertZeroNetwork: true,
+  async completeRound(page) {
+    await openMinesweeper(page, { mines: WIN_MINES });
+    await expect(page.getByTestId('status')).toHaveText('待开始');
+    await expect(page.getByTestId('overlay')).toBeHidden();
+    await cellLocator(page, WIN_CLICK.row, WIN_CLICK.col).click();
+    await expect(page.getByTestId('status')).toHaveText('胜利');
+    await expect(page.getByTestId('overlay')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('扫雷成功');
+    await expect(page.getByTestId('overlay-primary')).toHaveText('再来一局');
+  },
+  async expectReloadedReady(page) {
+    await expect(page.getByTestId('minesweeper-game')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __playground?: { gameId?: string } })
+              .__playground?.gameId ?? null,
+        ),
+      )
+      .toBe('minesweeper');
+    await expect(page.getByTestId('minesweeper-board')).toBeVisible();
+    await expect(page.locator('[data-cell]')).toHaveCount(81);
+    await expect(page.getByTestId('status')).toHaveText('待开始');
+    await expect(page.getByTestId('overlay')).toBeHidden();
+  },
+  async resyncSettlement(page) {
+    await page.evaluate(() => {
+      const api = (
+        window as unknown as {
+          __playground?: { gameId?: string; sync?: () => void };
+        }
+      ).__playground;
+      if (api?.gameId !== 'minesweeper' || api.sync === undefined) {
+        throw new Error('minesweeper debug sync seam is not available');
+      }
+      api.sync();
+      api.sync();
+      api.sync();
+    });
+    await expect(page.getByTestId('status')).toHaveText('胜利');
+  },
+  async expectSettlementActions(page) {
+    const primary = page.getByTestId('overlay-primary');
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toBeVisible();
+    await expect(primary).toHaveText('再来一局');
+    const save = page.getByTestId('report-save-button');
+    await expect(save).toHaveCount(1);
+    await expect(save).toBeVisible();
+    await expect(save).toHaveText('保存战报');
+    const challenge = page.getByTestId('challenge-button');
+    await expect(challenge).toHaveCount(1);
+    await expect(challenge).toBeVisible();
+    await expect(challenge).toHaveText('发起挑战');
+    await expect(page.getByRole('link', { name: /返回大厅/ })).toBeVisible();
+    const restart = page.getByTestId('restart-button');
+    await expect(restart).toBeVisible();
+    await expect(restart).toBeEnabled();
+    await expect(restart).toContainText('重开');
+  },
+};
+
+const zhenShaAdapter: GameSettlementAdapter = {
+  gameId: 'zhen-sha',
+  firstBadgeTitle: '镇煞·首局',
+  restartControl: (page) => page.getByTestId('restart-button'),
+  actionButtonSelector:
+    '.zhen-sha-overlay-actions button, .zhen-sha-overlay-actions a.button',
+  assertZeroNetwork: true,
+  async completeRound(page) {
+    await openDebugGame(page);
+    const state = await playFixedWin(page);
+    expect(state.status).toBe('won');
+    await expect(page.getByTestId('overlay')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('一棍定魂');
+    await expect(page.getByTestId('settlement')).toBeVisible();
+  },
+  async expectReloadedReady(page) {
+    await expect(page.getByTestId('zhen-sha-game')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __playground?: { gameId?: string } })
+              .__playground?.gameId ?? null,
+        ),
+      )
+      .toBe('zhen-sha');
+    await expect(page.getByTestId('status')).toHaveText('进行中');
+    await expect(page.getByTestId('overlay')).toBeHidden();
+  },
+  async resyncSettlement(page) {
+    await page.evaluate(() => {
+      const api = (
+        window as unknown as {
+          __playground?: { gameId?: string; step?: (ticks: number) => void };
+        }
+      ).__playground;
+      if (api?.gameId !== 'zhen-sha' || api.step === undefined) {
+        throw new Error('zhen-sha debug step seam is not available');
+      }
+      api.step(20);
+      api.step(20);
+      api.step(20);
+    });
+    await expect(page.getByTestId('overlay')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('一棍定魂');
+  },
+  async expectSettlementActions(page) {
+    const restart = page.getByTestId('overlay-restart');
+    await expect(restart).toHaveCount(1);
+    await expect(restart).toBeVisible();
+    await expect(restart).toHaveText('再来一局');
+    const save = page.getByTestId('overlay-save-seal');
+    await expect(save).toHaveCount(1);
+    await expect(save).toBeVisible();
+    await expect(save).toHaveText('保存战绩符');
+    const lobby = page.getByTestId('overlay-lobby');
+    await expect(lobby).toHaveCount(1);
+    await expect(lobby).toBeVisible();
+    await expect(lobby).toHaveText('返回大厅');
+    const challenge = page.getByTestId('challenge-button');
+    await expect(challenge).toHaveCount(1);
+    await expect(challenge).toBeVisible();
+    await expect(challenge).toHaveText('发起挑战');
+    // Zhen Sha saves through the seal canvas, not the classic report button.
+    await expect(page.getByTestId('report-save-button')).toHaveCount(0);
+    const restartControl = page.getByTestId('restart-button');
+    await expect(restartControl).toBeVisible();
+    await expect(restartControl).toBeEnabled();
+    await expect(restartControl).toContainText('重开');
+  },
+  async expectFirstScreen(page) {
+    await expectSettlementLayout(page, {
+      viewport: { width: 375, height: 667 },
+      buttonSelector:
+        '.zhen-sha-overlay-actions > button, .zhen-sha-overlay-actions > a.button',
+      label: '375x667',
+    });
+  },
+};
+
 function defineSettlementAchievementCases(
   adapter: GameSettlementAdapter,
 ): void {
   test.describe(`${adapter.gameId} settlement achievement feedback`, () => {
+    async function seedAndProbe(page: Page, plays: number): Promise<void> {
+      if (adapter.assertZeroNetwork === true) {
+        await installNetworkProbe(page);
+      }
+      await seedAchievementPlays(page, adapter.gameId, plays);
+    }
+
+    async function settleRound(
+      page: Page,
+      options: { requireBestScore: boolean },
+    ): Promise<void> {
+      // The settlement renders once when the round ends, then classic games
+      // run an async best-score write and their post-write render/sync pass.
+      // Newer games expose their own repeated sync/redraw seam below. After
+      // those real second passes the settlement must still own exactly one
+      // feedback node.
+      if (
+        options.requireBestScore &&
+        adapter.readScore !== undefined &&
+        adapter.readStoredBest !== undefined
+      ) {
+        await expectBestPersisted(page, adapter);
+      }
+      await waitForAsyncSync(page);
+      if (adapter.resyncSettlement !== undefined) {
+        await adapter.resyncSettlement(page);
+        await waitForAsyncSync(page);
+      }
+    }
+
+    async function checkActions(page: Page): Promise<void> {
+      if (adapter.expectSettlementActions !== undefined) {
+        await adapter.expectSettlementActions(page);
+      } else {
+        await expectClassicSettlementActions(page, adapter);
+      }
+    }
+
+    async function checkLayout(page: Page): Promise<void> {
+      await expectSettlementLayout(page, {
+        viewport: { width: 320, height: 640 },
+        buttonSelector:
+          adapter.actionButtonSelector ??
+          CLASSIC_SETTLEMENT_ACTION_BUTTON_SELECTOR,
+        label: '320x640',
+      });
+      if (adapter.expectFirstScreen !== undefined) {
+        await adapter.expectFirstScreen(page);
+      }
+    }
+
+    async function checkZeroNetwork(
+      page: Page,
+      label: string,
+    ): Promise<void> {
+      if (adapter.assertZeroNetwork === true) {
+        await expectZeroNetwork(page, label);
+      }
+    }
+
     test('unlocks the first badge, shows the next badge and renders one feedback node after resync', async ({
       page,
     }) => {
-      await seedAchievementPlays(page, adapter.gameId, 0);
+      await seedAndProbe(page, 0);
       await adapter.completeRound(page);
-      // The settlement renders once when the round ends, then the async
-      // best-score write settles and runs its post-write render/sync pass,
-      // re-rendering the settlement. After that real second pass it must still
-      // own exactly one feedback node and one of each action control.
-      await expectBestPersisted(page, adapter);
-      await waitForAsyncSync(page);
+      await settleRound(page, { requireBestScore: true });
       await expectFeedback(page, adapter.gameId, 1, [
         {
           id: `${adapter.gameId}.first`,
           title: adapter.firstBadgeTitle,
         },
       ]);
-      await expectSettlementActions(page, adapter);
+      await checkActions(page);
       await expect(
         page.locator('[data-testid^="achievement-unlocked-"]'),
       ).toHaveCount(1);
       await expect(page.getByTestId('achievement-next')).toHaveCount(1);
-      await expect(page.getByTestId('report-save-button')).toHaveCount(1);
-      await expect(page.getByTestId('challenge-button')).toHaveCount(1);
+      await expect(page.getByTestId('achievement-feedback')).toHaveCount(1);
       await expectStoredPlays(page, adapter.gameId, 1);
-      await expectSettlementLayoutAt320(page);
+      await checkLayout(page);
+      await checkZeroNetwork(page, `${adapter.gameId} first settlement`);
     });
 
     test('shows only the next badge when a finished round unlocks nothing new', async ({
       page,
     }) => {
-      await seedAchievementPlays(page, adapter.gameId, 1);
+      await seedAndProbe(page, 1);
       await adapter.completeRound(page);
-      await expectBestPersisted(page, adapter);
-      await waitForAsyncSync(page);
+      await settleRound(page, { requireBestScore: true });
       await expectFeedback(page, adapter.gameId, 2, []);
       await expect(
         page.locator('[data-testid^="achievement-unlocked-"]'),
       ).toHaveCount(0);
-      await expectSettlementActions(page, adapter);
+      await expect(page.getByTestId('achievement-feedback')).toHaveCount(1);
+      await checkActions(page);
       await expectStoredPlays(page, adapter.gameId, 2);
-      await expectSettlementLayoutAt320(page);
+      await checkLayout(page);
+      await checkZeroNetwork(page, `${adapter.gameId} no-unlock settlement`);
     });
 
     test('keeps progress across reload without counting a round twice', async ({
       page,
     }) => {
-      await seedAchievementPlays(page, adapter.gameId, 0);
+      await seedAndProbe(page, 0);
       await adapter.completeRound(page, { readyStart: true });
-      await waitForAsyncSync(page);
+      await settleRound(page, { requireBestScore: false });
       await expectFeedback(page, adapter.gameId, 1, [
         {
           id: `${adapter.gameId}.first`,
@@ -639,11 +973,14 @@ function defineSettlementAchievementCases(
         },
       ]);
       await expectStoredPlays(page, adapter.gameId, 1);
+      await expect(page.getByTestId('achievement-feedback')).toHaveCount(1);
+      await checkZeroNetwork(page, `${adapter.gameId} before reload`);
 
       await page.reload();
       await adapter.expectReloadedReady(page);
       await expectStoredPlays(page, adapter.gameId, 1);
       await expect(page.getByTestId('achievement-feedback')).toHaveCount(0);
+      await checkZeroNetwork(page, `${adapter.gameId} after reload`);
     });
   });
 }
@@ -662,4 +999,12 @@ export function define2048SettlementAchievementCases(): void {
 
 export function defineBreakoutSettlementAchievementCases(): void {
   defineSettlementAchievementCases(breakoutAdapter);
+}
+
+export function defineMinesweeperSettlementAchievementCases(): void {
+  defineSettlementAchievementCases(minesweeperAdapter);
+}
+
+export function defineZhenShaSettlementAchievementCases(): void {
+  defineSettlementAchievementCases(zhenShaAdapter);
 }

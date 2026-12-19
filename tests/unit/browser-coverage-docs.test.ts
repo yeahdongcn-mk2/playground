@@ -241,6 +241,31 @@ const SHARED_MOBILE_ENTRIES = [
     shared: 'tests/e2e/settlement-achievement-cases.ts',
     define: 'defineBreakoutSettlementAchievementCases',
   },
+  {
+    name: 'minesweeper settlement achievement cases',
+    chromium: 'tests/e2e/minesweeper.mobile.spec.ts',
+    webkit: 'tests/e2e/minesweeper.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/minesweeper.spec.ts',
+    // The desktop entry keeps its gameplay matrix and the Chromium phone
+    // entry keeps its 8-viewport matrix; both only add the shared settlement
+    // wiring, while the WebKit entry is a pure wiring point.
+    desktopKeepsOwnTests: true,
+    shared: 'tests/e2e/settlement-achievement-cases.ts',
+    define: 'defineMinesweeperSettlementAchievementCases',
+  },
+  {
+    name: 'zhen-sha settlement achievement cases',
+    chromium: 'tests/e2e/zhen-sha.mobile.spec.ts',
+    webkit: 'tests/e2e/zhen-sha.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/zhen-sha.spec.ts',
+    // The Chromium phone entry is new and pure wiring; the desktop and
+    // WebKit entries keep their own gameplay / save / first-screen cases.
+    desktopKeepsOwnTests: true,
+    webkitKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/settlement-achievement-cases.ts',
+    define: 'defineZhenShaSettlementAchievementCases',
+  },
 ] as const;
 
 /** The basename of a repository-relative path. */
@@ -636,14 +661,15 @@ describe('browser coverage documentation', () => {
       expect(shared, `${entry.shared} should export ${entry.define}`).toContain(
         `export function ${entry.define}(`,
       );
-      // Entries that must stay pure wiring points: the WebKit one, the desktop
-      // one when named unless it keeps its own tests (`desktopKeepsOwnTests`),
-      // and the Chromium one for entries that opt in with `chromiumWiring`.
-      // Other Chromium entries stay the home of their engine-specific layout
+      // Entries that must stay pure wiring points: the WebKit one unless it
+      // keeps its own tests (`webkitKeepsOwnTests`), the desktop one when
+      // named unless it keeps its own tests (`desktopKeepsOwnTests`), and the
+      // Chromium one for entries that opt in with `chromiumWiring`. Other
+      // Chromium entries stay the home of their engine-specific layout
       // matrices, so they are not included by default.
       const wiringEntries = [
         ...('chromiumWiring' in entry ? [entry.chromium] : []),
-        entry.webkit,
+        ...('webkitKeepsOwnTests' in entry ? [] : [entry.webkit]),
         ...('desktop' in entry && !('desktopKeepsOwnTests' in entry)
           ? [entry.desktop]
           : []),
@@ -651,6 +677,7 @@ describe('browser coverage documentation', () => {
       const allEntries = [
         ...new Set([
           entry.chromium,
+          entry.webkit,
           ...('desktop' in entry ? [entry.desktop] : []),
           ...wiringEntries,
         ]),
@@ -1095,10 +1122,10 @@ describe('browser coverage documentation', () => {
     // no-moves variants) / deep links / 320x640 layout, the records page /
     // record-settlement cases, the achievements wall cases, the save-transfer
     // export / import cases, the PWA offline shell cases, the 2048 READY
-    // two-run byte guard, the ghost wall / lobby ghost entry cases, the four
+    // two-run byte guard, the ghost wall / lobby ghost entry cases, the six
     // shared settlement achievement cases and the zhen-sha settlement /
     // first-screen / seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(114);
+    expect(webkit).toBe(120);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

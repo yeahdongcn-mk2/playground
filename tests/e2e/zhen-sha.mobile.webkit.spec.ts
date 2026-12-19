@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { defineZhenShaSettlementAchievementCases } from './settlement-achievement-cases';
 import {
   expectSettlementNotOccluded,
   openDebugGame,
@@ -184,3 +185,6 @@ test.describe('touch save', () => {
       .toBeGreaterThanOrEqual(1);
   });
 });
+
+// The settlement achievement feedback runs on all three browser entries.
+defineZhenShaSettlementAchievementCases();
