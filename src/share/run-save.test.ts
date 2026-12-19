@@ -208,12 +208,12 @@ describe('run-save contract constants and keys', () => {
 
   it('imports only the shared date-key validator and keeps no duplicate date-key logic', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
-    const runtimeImports = [
+    const allImports = [
       ...source.matchAll(
         /^\s*import\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm,
       ),
     ].map((match) => match[1]);
-    expect(runtimeImports).toEqual(['./date-key']);
+    expect(allImports).toEqual(['./date-key']);
     expect(source).toMatch(
       /^\s*import\s+\{\s*isCalendarDateKey\s*\}\s+from\s+['"]\.\/date-key['"];?\s*$/m,
     );
