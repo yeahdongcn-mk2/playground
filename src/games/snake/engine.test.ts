@@ -554,6 +554,343 @@ describe('SnakeEngine.setConfig', () => {
   });
 });
 
+describe('SnakeEngine snapshot and restore', () => {
+  function clone<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value)) as T;
+  }
+
+  function midRunEngine(): SnakeEngine {
+    const engine = new SnakeEngine({
+      width: 20,
+      height: 20,
+      initialLength: 3,
+      initialStepMs: 120,
+      minStepMs: 50,
+      speedUpMs: 10,
+      scorePerFood: 25,
+      initialSnake: [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 },
+      ],
+      initialDirection: 'right',
+      initialFood: { x: 11, y: 10 },
+      rng: createSeededRng(2024),
+    });
+    engine.start();
+    expect(engine.step()).toBe('ate');
+    expect(engine.turn('up')).toBe(true);
+    expect(engine.turn('left')).toBe(true);
+    return engine;
+  }
+
+  it('continues a running round in a fresh engine field for field', () => {
+    const engine = midRunEngine();
+    const saved = clone(engine.snapshot());
+    const restored = SnakeEngine.fromSnapshot(saved);
+
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    expect(restored.snapshot()).toMatchObject({
+      status: 'running',
+      score: 25,
+      stepMs: 110,
+      direction: 'right',
+      turnQueue: ['up', 'left'],
+      config: {
+        width: 20,
+        height: 20,
+        initialLength: 3,
+        initialStepMs: 120,
+        minStepMs: 50,
+        speedUpMs: 10,
+        scorePerFood: 25,
+      },
+    });
+
+    const results: string[] = [];
+    for (let index = 0; index < 2; index += 1) {
+      const expected = engine.step();
+      const actual = restored.step();
+      expect(actual).toBe(expected);
+      results.push(actual);
+      expect(restored.state).toEqual(engine.state);
+      expect(restored.snapshot()).toEqual(engine.snapshot());
+    }
+    expect(results).toEqual(['moved', 'moved']);
+    expect(engine.turn('up')).toBe(true);
+    expect(restored.turn('up')).toBe(true);
+    for (let index = 0; index < 9; index += 1) {
+      const expected = engine.step();
+      const actual = restored.step();
+      expect(actual).toBe(expected);
+      expect(restored.state).toEqual(engine.state);
+      expect(restored.snapshot()).toEqual(engine.snapshot());
+    }
+    expect(restored.state.status).toBe('running');
+
+    // Restored engines also restart from the same initial layout and RNG.
+    engine.restart();
+    restored.restart();
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+  });
+
+  it('restores paused status, queued turns and a switched difficulty config', () => {
+    const engine = new SnakeEngine({
+      width: 10,
+      height: 10,
+      initialFood: { x: 6, y: 5 },
+      rng: createSeededRng(1),
+    });
+    engine.setConfig(
+      {
+        ...DEFAULT_SNAKE_CONFIG,
+        width: 10,
+        height: 10,
+        initialLength: 3,
+        initialStepMs: 90,
+        minStepMs: 40,
+        speedUpMs: 5,
+        scorePerFood: 20,
+      },
+      2025,
+    );
+    engine.start();
+    expect(engine.step()).toBe('ate');
+    expect(engine.turn('up')).toBe(true);
+    engine.pause();
+
+    const restored = SnakeEngine.fromSnapshot(clone(engine.snapshot()));
+    expect(restored.state).toMatchObject({
+      status: 'paused',
+      score: 20,
+      stepMs: 85,
+      baseStepMs: 90,
+    });
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    expect(restored.snapshot().turnQueue).toEqual(['up']);
+
+    expect(restored.step()).toBe('idle');
+    expect(engine.step()).toBe('idle');
+    engine.resume();
+    restored.resume();
+    expect(restored.step()).toBe(engine.step());
+    expect(restored.state).toEqual(engine.state);
+
+    engine.restart(2025);
+    restored.restart(2025);
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.state.stepMs).toBe(90);
+    expect(restored.state.baseStepMs).toBe(90);
+    expect(restored.state.food).toEqual({ x: 6, y: 5 });
+  });
+
+  it('restores default-layout rounds and their opening food roll', () => {
+    const engine = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(7) });
+    const twin = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(7) });
+    expect(engine.state).toEqual(twin.state);
+    engine.start();
+    engine.step();
+
+    const restored = SnakeEngine.fromSnapshot(clone(engine.snapshot()));
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    expect(restored.snapshot().initialSnake).toBeNull();
+    expect(restored.snapshot().initialFood).toBeNull();
+
+    engine.restart();
+    restored.restart();
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+
+    engine.restart(0);
+    restored.restart(0);
+    expect(restored.state).toEqual(engine.state);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+  });
+
+  it('captures seeded RNG progress so the next food spawn matches', () => {
+    const engine = new SnakeEngine({
+      width: 20,
+      height: 20,
+      initialFood: { x: 11, y: 10 },
+      rng: createSeededRng(7),
+    });
+    engine.start();
+    const beforeEat = SnakeEngine.fromSnapshot(clone(engine.snapshot()));
+
+    expect(engine.step()).toBe('ate');
+    expect(beforeEat.step()).toBe('ate');
+    expect(engine.state.food).toEqual({ x: 4, y: 0 });
+    expect(beforeEat.state.food).toEqual(engine.state.food);
+    expect(beforeEat.state).toEqual(engine.state);
+    expect(beforeEat.snapshot()).toEqual(engine.snapshot());
+
+    const rng = createSeededRng(2024);
+    for (let index = 0; index < 3; index += 1) {
+      rng();
+    }
+    const savedState = rng.getState();
+    const expected = [rng(), rng(), rng()];
+    const resumed = createSeededRng(0);
+    resumed.setState(savedState);
+    expect([resumed(), resumed(), resumed()]).toEqual(expected);
+  });
+
+  it('validates ready-state fields against a fresh reset', () => {
+    const engine = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(11) });
+    const saved = clone(engine.snapshot());
+    const restored = SnakeEngine.fromSnapshot(saved);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    engine.start();
+    restored.start();
+    expect(restored.step()).toBe(engine.step());
+    expect(restored.state).toEqual(engine.state);
+
+    const readyBase = saved as unknown as Record<string, unknown>;
+    const expectReadyRejected = (
+      mutate: (copy: Record<string, unknown>) => void,
+    ): void => {
+      const copy = clone(readyBase);
+      mutate(copy);
+      expect(() => SnakeEngine.fromSnapshot(copy)).toThrow(/ready state/);
+    };
+    expectReadyRejected((copy) => {
+      copy.score = 10;
+    });
+    expectReadyRejected((copy) => {
+      copy.stepMs = 144;
+    });
+    expectReadyRejected((copy) => {
+      copy.turnQueue = ['up'];
+    });
+  });
+
+  it('rejects malformed snapshots and opaque RNGs', () => {
+    const engine = new SnakeEngine({
+      width: 20,
+      height: 20,
+      initialFood: { x: 11, y: 10 },
+      rng: createSeededRng(7),
+    });
+    engine.start();
+    expect(engine.step()).toBe('ate');
+    const base = clone(engine.snapshot()) as unknown as Record<string, unknown>;
+
+    const expectRejected = (mutate: (copy: Record<string, unknown>) => void): void => {
+      const copy = clone(base);
+      mutate(copy);
+      expect(() => SnakeEngine.fromSnapshot(copy)).toThrow();
+    };
+
+    expect(() => SnakeEngine.fromSnapshot(null)).toThrow(/must be an object/);
+    expect(() => SnakeEngine.fromSnapshot([])).toThrow(/must be an object/);
+    expect(() => SnakeEngine.fromSnapshot({ ...base, initialSnake: undefined })).toThrow();
+    expect(() => SnakeEngine.fromSnapshot({ ...base, initialFood: undefined })).toThrow();
+    expect(() => SnakeEngine.fromSnapshot({ ...base, food: undefined })).toThrow();
+    expectRejected((copy) => {
+      copy.config = 'nope';
+    });
+    expectRejected((copy) => {
+      copy.config = { ...(copy.config as object), width: 3 };
+    });
+    expectRejected((copy) => {
+      copy.config = { ...(copy.config as object), minStepMs: 1_000 };
+    });
+    expectRejected((copy) => {
+      copy.snake = [{ x: 99, y: 0 }, { x: 98, y: 0 }];
+    });
+    expectRejected((copy) => {
+      copy.snake = [{ x: 1, y: 1 }, { x: 1, y: 1 }];
+    });
+    expectRejected((copy) => {
+      copy.snake = [{ x: 3, y: 3 }, { x: 1, y: 1 }];
+    });
+    expectRejected((copy) => {
+      copy.snake = [{ x: 1, y: 1 }];
+    });
+    expectRejected((copy) => {
+      copy.food = null;
+    });
+    expectRejected((copy) => {
+      copy.food = { x: 10, y: 10 };
+    });
+    expectRejected((copy) => {
+      copy.food = { x: 20, y: 20 };
+    });
+    expectRejected((copy) => {
+      copy.direction = 'north';
+    });
+    expectRejected((copy) => {
+      copy.status = 'frozen';
+    });
+    expectRejected((copy) => {
+      copy.turnQueue = ['up', 'left', 'down'];
+    });
+    expectRejected((copy) => {
+      copy.turnQueue = ['left'];
+    });
+    expectRejected((copy) => {
+      copy.turnQueue = ['up', 'up'];
+    });
+    expectRejected((copy) => {
+      copy.rngState = -1;
+    });
+    expectRejected((copy) => {
+      copy.rngState = 1.5;
+    });
+    expectRejected((copy) => {
+      copy.rngState = '7';
+    });
+    expectRejected((copy) => {
+      copy.score = -1;
+    });
+    expectRejected((copy) => {
+      copy.stepMs = 0;
+    });
+    expectRejected((copy) => {
+      copy.stepMs = 1;
+    });
+    expectRejected((copy) => {
+      copy.stepMs = 1_000;
+    });
+    expectRejected((copy) => {
+      copy.initialSnake = [{ x: 20, y: 0 }, { x: 19, y: 0 }];
+    });
+    expectRejected((copy) => {
+      copy.initialFood = { x: 20, y: 20 };
+    });
+    expectRejected((copy) => {
+      copy.initialDirection = 'sideways';
+    });
+    expectRejected((copy) => {
+      copy.snake = 'nope';
+    });
+
+    const opaque = new SnakeEngine({ width: 10, height: 10, rng: () => 0 });
+    expect(() => opaque.snapshot()).toThrow(/seeded RNG/);
+
+    const mutable = clone(engine.snapshot()) as unknown as {
+      snake: Array<{ x: number; y: number }>;
+      config: { width: number };
+    };
+    const restored = SnakeEngine.fromSnapshot(mutable);
+    mutable.snake[0]!.x = 99;
+    mutable.config.width = 99;
+    expect(restored.state.snake[0]).toEqual({ x: 11, y: 10 });
+    expect(restored.state.width).toBe(20);
+
+    const defensive = engine.snapshot();
+    const head = defensive.snake[0] as { x: number; y: number };
+    head.x = 99;
+    (defensive.config as unknown as { width: number }).width = 99;
+    expect(engine.state.snake[0]).toEqual({ x: 11, y: 10 });
+    expect(engine.state.width).toBe(20);
+  });
+});
+
 /**
  * The snake capture script pins seed 7, the first fruit at (11,10) and three
  * fixed ticks. These values are what `after-snake-playing.png` draws; changing
