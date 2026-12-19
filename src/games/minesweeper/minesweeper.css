@@ -325,6 +325,16 @@
   margin-top: 18px;
 }
 
+/* The opening resume prompt reuses the stage overlay card. Both choices are
+   full-width touch targets and must stay at least 44px tall on narrow phones. */
+.minesweeper-resume-card {
+  max-width: 300px;
+}
+
+.minesweeper-resume-actions .button {
+  min-height: 44px;
+}
+
 /* Large-board degradation hint (Issue #60). The 36px touch-target promise
    only covers 9×9, so a board with more than nine columns explains its scaled
    cells on narrow screens. It stays out of the layout everywhere else, which

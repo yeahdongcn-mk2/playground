@@ -4,6 +4,7 @@ import {
   abortListenerCount,
   cellLocator,
   destroyDebugGame,
+  discardResumePromptIfPresent,
   expectInsideViewport,
   expectNoDebugSeam,
   expectNoHorizontalOverflow,
@@ -336,6 +337,9 @@ test.describe('minesweeper board configuration', () => {
     // A different seed changes the hash so the router mounts a fresh board;
     // a repeated identical URL would keep the desktop mount alive.
     await openMinesweeper(page, { rows: 16, cols: 30, mineCount: 99, seed: 2 });
+    // The replaced mount flushed its playing 16x30 round, so the new mount
+    // starts on the resume prompt; discard it before playing the new board.
+    await discardResumePromptIfPresent(page);
     await expectNoHorizontalOverflow(page);
     await expectInsideViewport(
       page,

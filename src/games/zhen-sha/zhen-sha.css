@@ -724,6 +724,16 @@
   font-size: 0.84rem;
 }
 
+/* The opening resume prompt reuses the overlay card; its two choices keep a
+   full 44px touch target and wrap at 320px instead of overflowing. */
+.zhen-sha-resume-card {
+  max-width: 300px;
+}
+
+.zhen-sha-resume-actions .button {
+  min-height: 44px;
+}
+
 /*
  * Both ghost actions share the one ghost row. The shared `.button` rule above
  * drops `min-width` to 0 so the three fixed result actions can share their
