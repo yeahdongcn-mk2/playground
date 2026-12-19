@@ -30,6 +30,7 @@ import {
 import {
   createSeededRng,
   SnakeEngine,
+  type SnakeEngineSnapshot,
   type SnakeSnapshot,
   type StepResult,
 } from './engine';
@@ -75,6 +76,8 @@ vi.mock('./scene', () => ({
     readonly pointerUp = vi.fn();
     readonly pointerLeave = vi.fn();
     readonly resetRunState = vi.fn();
+    readonly readTiming = vi.fn(() => ({ accumulator: 0 }));
+    readonly restoreTiming = vi.fn();
     readonly requestFixedTicks = vi.fn();
     readonly destroy = vi.fn();
     readonly notifyReady = vi.fn((): void => {
@@ -158,6 +161,8 @@ interface SceneSpies {
   readonly pointerUp: ReturnType<typeof vi.fn>;
   readonly pointerLeave: ReturnType<typeof vi.fn>;
   readonly resetRunState: ReturnType<typeof vi.fn>;
+  readonly readTiming: ReturnType<typeof vi.fn>;
+  readonly restoreTiming: ReturnType<typeof vi.fn>;
   readonly requestFixedTicks: ReturnType<typeof vi.fn>;
   readonly destroy: ReturnType<typeof vi.fn>;
   readonly notifyReady: ReturnType<typeof vi.fn>;
@@ -178,6 +183,7 @@ interface MountedView {
 class MemoryStore implements KeyValueStore {
   readonly values = new Map<string, string>();
   readonly sets: string[] = [];
+  readonly removes: string[] = [];
 
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
@@ -189,6 +195,7 @@ class MemoryStore implements KeyValueStore {
   }
 
   removeItem(key: string): void {
+    this.removes.push(key);
     this.values.delete(key);
   }
 }
@@ -272,6 +279,12 @@ async function flushBestScoreWrites(): Promise<void> {
 
 const NOW = new Date(2026, 11, 4, 10, 0, 0).getTime();
 const HIGH_SCORE_KEY = 'playground:v1:snake.highscore';
+const RUN_SAVE_KEY = 'playground:v1:snake.run';
+
+/** Storage writes other than the new resume save, preserving old assertions. */
+function nonRunSaveWrites(): string[] {
+  return store.sets.filter((key) => key !== RUN_SAVE_KEY);
+}
 const BEST_SCORE_KEYS = {
   easy: 'playground:v1:snake.best.easy',
   normal: 'playground:v1:snake.best.normal',
@@ -2362,7 +2375,10 @@ describe('snake per-difficulty best scores', () => {
       expect(stepOnce(first.scene)).toBe('ate');
 
       // A second tab on the same shared storage reaches a higher score while
-      // the first tab's lock request is still queued.
+      // the first tab's lock request is still queued. Drop the first tab's
+      // unfinished-round save so the second tab opens a fresh round instead of
+      // the resume prompt; this test is about the cross-tab best-score lock.
+      store.values.delete(RUN_SAVE_KEY);
       second = await mount('#/games/snake?debug=1&food=11,10&seed=7');
       const secondState: SnakeSnapshot = {
         ...second.scene.engine.state,
@@ -2470,12 +2486,12 @@ describe('snake per-difficulty best scores', () => {
     await locks.releaseNext();
     await flushBestScoreWrites();
     expect(locks.requestedNames).toHaveLength(1);
-    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(nonRunSaveWrites()).toEqual([BEST_SCORE_KEYS.normal]);
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
 
     scene.callbacks.onStep('ate');
     expect(locks.requestedNames).toHaveLength(1);
-    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(nonRunSaveWrites()).toEqual([BEST_SCORE_KEYS.normal]);
     expect(textOf(root, 'best')).toBe('10');
   });
 
@@ -2511,7 +2527,7 @@ describe('snake per-difficulty best scores', () => {
     await locks.releaseNext();
     await flushBestScoreWrites();
     expect(locks.requestedNames).toHaveLength(1);
-    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(nonRunSaveWrites()).toEqual([BEST_SCORE_KEYS.normal]);
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
 
     // The new round started at 5 and raised the record to 10 through the
@@ -2544,7 +2560,7 @@ describe('snake per-difficulty best scores', () => {
     await flushBestScoreWrites();
     // The old tier's achieved score still persists there, but the settled
     // callback must not overwrite the newly selected tier's HUD or flags.
-    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(nonRunSaveWrites()).toEqual([BEST_SCORE_KEYS.normal]);
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
     expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('50');
     expect(textOf(root, 'best')).toBe('50');
@@ -2740,7 +2756,7 @@ describe('snake per-difficulty best scores', () => {
     await locks.releaseNext();
     await flushBestScoreWrites();
 
-    expect(store.sets).toEqual([BEST_SCORE_KEYS.hard]);
+    expect(nonRunSaveWrites()).toEqual([BEST_SCORE_KEYS.hard]);
     expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('10');
     expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('30');
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('20');
@@ -2782,7 +2798,7 @@ describe('snake per-difficulty best scores', () => {
     await locks.releaseNext();
     await flushBestScoreWrites();
 
-    expect(store.sets).toEqual([BEST_SCORE_KEYS.normal]);
+    expect(nonRunSaveWrites()).toEqual([BEST_SCORE_KEYS.normal]);
     expect(store.values.get(BEST_SCORE_KEYS.normal)).toBe('10');
     expect(store.values.get(BEST_SCORE_KEYS.easy)).toBe('30');
     expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('40');
@@ -3317,6 +3333,867 @@ function snakeDeclarationsAt(
   return declarations;
 }
 
+describe('snake run save resume', () => {
+  const TEST_HASH = '#/games/snake?debug=1&food=11,10&seed=7';
+  const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'snake',
+    gameTitle: '贪食蛇',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [3, 150],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#a3e635',
+  };
+
+  interface StoredRunEnvelope {
+    version: number;
+    gameId: string;
+    mode: 'normal' | 'daily';
+    daily?: string;
+    savedAt: number;
+    state: {
+      engine: SnakeEngineSnapshot;
+      timing: { accumulator: number };
+      difficulty: string;
+      roundSeed: number;
+    };
+  }
+
+  function rawRunSave(): string | null {
+    return store.values.get(RUN_SAVE_KEY) ?? null;
+  }
+
+  function storedRun(): StoredRunEnvelope | null {
+    const raw = rawRunSave();
+    return raw === null ? null : (JSON.parse(raw) as StoredRunEnvelope);
+  }
+
+  function pressedTier(root: HTMLElement): string[] {
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[aria-pressed="true"]',
+      ),
+    ).map((element) => element.dataset.difficulty ?? '');
+  }
+
+  function difficultyButton(root: HTMLElement, tier: string): HTMLButtonElement {
+    return button(root, `[data-testid="difficulty-selector"] [data-difficulty="${tier}"]`);
+  }
+
+  function overlayActionChildren(root: HTMLElement): Element[] {
+    return Array.from(overlayActions(root)?.children ?? []);
+  }
+
+  async function unmount(view: MountedView): Promise<void> {
+    view.handle.destroy();
+    view.root.remove();
+    if (mounted === view) {
+      mounted = null;
+    }
+    await flushBestScoreWrites();
+  }
+
+  it('writes snake.run on the first valid direction that starts a round', async () => {
+    const { scene } = await mount(TEST_HASH);
+    expect(rawRunSave()).toBeNull();
+
+    // The opening snake faces right, so a left turn is rejected without
+    // starting the round or touching storage.
+    scene.callbacks.onDirection('left');
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(rawRunSave()).toBeNull();
+
+    scene.callbacks.onDirection('up');
+    expect(scene.engine.currentStatus).toBe('running');
+    const saved = storedRun();
+    expect(saved?.mode).toBe('normal');
+    expect(saved?.state.engine.status).toBe('running');
+    expect(saved?.state.engine.turnQueue).toEqual(['up']);
+  });
+
+  it('updates snake.run on tick, input, pause, visibilitychange and pagehide', async () => {
+    const { root, scene } = await mount(TEST_HASH);
+    expect(rawRunSave()).toBeNull();
+    scene.scene.readTiming.mockReturnValue({ accumulator: 37 });
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    let saved = storedRun();
+    expect(saved).not.toBeNull();
+    expect(saved?.version).toBe(1);
+    expect(saved?.gameId).toBe('snake');
+    expect(saved?.mode).toBe('normal');
+    expect(saved?.daily).toBeUndefined();
+    expect(saved?.savedAt).toBe(NOW);
+    expect(saved?.state.engine.status).toBe('running');
+    expect(saved?.state.engine.score).toBe(0);
+    expect(saved?.state.timing).toEqual({ accumulator: 37 });
+    expect(saved?.state.difficulty).toBe('normal');
+    expect(saved?.state.roundSeed).toBe(7);
+
+    expect(stepOnce(scene)).toBe('ate');
+    saved = storedRun();
+    expect(saved?.state.engine.score).toBe(10);
+    expect(saved?.state.engine.snake).toEqual(scene.engine.state.snake);
+
+    scene.callbacks.onDirection('up');
+    expect(storedRun()?.state.engine.turnQueue).toEqual(['up']);
+
+    vi.setSystemTime(NOW + 5_000);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(storedRun()?.savedAt).toBe(NOW + 5_000);
+    expect(storedRun()?.state.engine.turnQueue).toEqual(['up']);
+
+    press(button(root, '[data-action="pause"]'));
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(storedRun()?.state.engine.status).toBe('paused');
+
+    vi.setSystemTime(NOW + 6_000);
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(storedRun()?.savedAt).toBe(NOW + 6_000);
+  });
+
+  it('shows the resume prompt after reload and continues the exact round through settlement', async () => {
+    const first = await mount(TEST_HASH);
+    press(difficultyButton(first.root, 'hard'));
+    expect(pressedTier(first.root)).toEqual(['hard']);
+    first.scene.scene.readTiming.mockReturnValue({ accumulator: 123 });
+    press(
+      button(first.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(stepOnce(first.scene)).toBe('ate');
+    const beforeState = first.scene.engine.state;
+    const beforeSnapshot = first.scene.engine.snapshot();
+    const savedRoundSeed = storedRun()?.state.roundSeed;
+    expect(typeof savedRoundSeed).toBe('number');
+    await flushBestScoreWrites();
+    // Simulate a round whose live best-score write was lost while its run
+    // snapshot survived, so resuming must still raise and persist the record.
+    store.setItem(BEST_SCORE_KEYS.hard, '5');
+    await unmount(first);
+
+    // A different local preference must not replace the saved round's tier,
+    // and merely restoring the prompt must not overwrite that preference.
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const second = await mount(TEST_HASH);
+    expect(pressedTier(second.root)).toEqual(['hard']);
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+    // The ready prompt keeps a fresh ready engine and HUD so the existing
+    // first-screen readiness contract and debug seam stay untouched until the
+    // player chooses to continue.
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(second.scene.engine.state.score).toBe(0);
+    expect(second.scene.engine.state.snake).toHaveLength(3);
+    expect(
+      (
+        window as unknown as { __playground?: { getState(): SnakeSnapshot } }
+      ).__playground?.getState().status,
+    ).toBe('ready');
+    expect(textOf(second.root, 'score')).toBe('0');
+    expect(textOf(second.root, 'length')).toBe('3');
+    expect(textOf(second.root, 'best')).toBe('5');
+    expect(
+      second.root
+        .querySelector('[data-testid="snake-game"]')
+        ?.getAttribute('data-status'),
+    ).toBe('ready');
+
+    const resume = button(second.root, '[data-testid="run-resume"]');
+    const discard = button(second.root, '[data-testid="run-discard"]');
+    expect(resume.textContent?.trim()).toBe('继续上一局');
+    expect(resume.getAttribute('data-action')).toBe('primary');
+    expect(resume).toBe(
+      button(second.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(discard.textContent?.trim()).toBe('重新开始');
+    expect(overlayActions(second.root)?.classList.contains('snake-overlay-actions--resume')).toBe(
+      true,
+    );
+    expect(overlayActionChildren(second.root)).toEqual([resume, discard]);
+    expect(
+      second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
+    ).toBe(false);
+
+    press(resume);
+    const resumed = sceneState();
+    expect(resumed).not.toBe(second.scene);
+    expect(second.scene.scene.destroy).toHaveBeenCalledTimes(1);
+    expect(resumed.scene.restoreTiming).toHaveBeenCalledWith({
+      accumulator: 123,
+    });
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(resumed.engine.snapshot()).toEqual(beforeSnapshot);
+    expect(resumed.engine.state).toEqual(beforeState);
+    expect(
+      second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
+    ).toBe(true);
+    expect(second.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(second.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(overlayActions(second.root)?.classList.contains('snake-overlay-actions--resume')).toBe(
+      false,
+    );
+    expect(textOf(second.root, 'score')).toBe('10');
+
+    const beforeStep = resumed.engine.state;
+    stepOnce(resumed);
+    expect(resumed.engine.state.snake).not.toEqual(beforeStep.snake);
+    expect(resumed.engine.state.score).toBe(10);
+    await flushBestScoreWrites();
+    expect(store.values.get(BEST_SCORE_KEYS.hard)).toBe('10');
+
+    dieAgainstTopWall(resumed);
+    expect(resumed.engine.currentStatus).toBe('gameover');
+    expect(overlayTitle(second.root)).toBe('新纪录！');
+    expect(history()).toHaveLength(1);
+    expect(rawRunSave()).toBeNull();
+    expect(storedAchievementProgress().plays.snake).toBe(1);
+    expect(decodeSettlementAction(second.root).seed).toBe(savedRoundSeed);
+    expect(decodeSettlementAction(second.root).config).toEqual({
+      difficulty: 'hard',
+    });
+  });
+
+  it('restores an auto-paused round to the paused overlay and lets the player continue', async () => {
+    const first = await mount(TEST_HASH);
+    press(
+      button(first.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(stepOnce(first.scene)).toBe('ate');
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+    expect(first.scene.engine.currentStatus).toBe('paused');
+    expect(storedRun()?.state.engine.status).toBe('paused');
+    const pausedScore = first.scene.engine.state.score;
+    await unmount(first);
+
+    const second = await mount(TEST_HASH);
+    expect(
+      button(second.root, '[data-testid="run-resume"]').textContent?.trim(),
+    ).toBe('继续上一局');
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    press(button(second.root, '[data-testid="run-resume"]'));
+    const resumed = sceneState();
+    expect(resumed.engine.currentStatus).toBe('paused');
+    expect(textOf(second.root, 'overlay-title')).toBe('已暂停');
+    expect(textOf(second.root, 'overlay-kicker')).toBe('PAUSED');
+    const primary = button(
+      second.root,
+      '[data-testid="overlay"] [data-action="primary"]',
+    );
+    expect(primary.textContent?.trim()).toBe('继续游戏');
+    expect(primary.getAttribute('data-testid')).toBeNull();
+    expect(textOf(second.root, 'score')).toBe(String(pausedScore));
+    expect(storedRun()?.state.engine.status).toBe('paused');
+
+    press(primary);
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(resumed.engine.state.score).toBe(pausedScore);
+    expect(storedRun()?.state.engine.status).toBe('running');
+  });
+
+  it('restarts a fresh round from the resume prompt, deleting only snake.run', async () => {
+    const first = await mount(TEST_HASH);
+    press(
+      button(first.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(stepOnce(first.scene)).toBe('ate');
+    const oldRaw = rawRunSave();
+    await unmount(first);
+    store.setItem('playground:v1:snake.unrelated', 'keep');
+    store.setItem('playground:v1:tetris.run', '{"keep":true}');
+    store.removes.length = 0;
+
+    const second = await mount(TEST_HASH);
+    const discard = button(second.root, '[data-testid="run-discard"]');
+    expect(discard.textContent?.trim()).toBe('重新开始');
+    press(discard);
+
+    expect(store.removes).toContain(RUN_SAVE_KEY);
+    expect(second.scene.engine.currentStatus).toBe('running');
+    expect(second.scene.engine.state.score).toBe(0);
+    expect(second.scene.engine.state.snake).toHaveLength(3);
+    expect(textOf(second.root, 'score')).toBe('0');
+    expect(rawRunSave()).not.toBe(oldRaw);
+    const fresh = storedRun();
+    expect(fresh?.state.engine.status).toBe('running');
+    expect(fresh?.state.engine.score).toBe(0);
+    expect(fresh?.state.engine.snake).toHaveLength(3);
+    expect(store.values.get('playground:v1:snake.unrelated')).toBe('keep');
+    expect(store.values.get('playground:v1:tetris.run')).toBe('{"keep":true}');
+    expect(second.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(second.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(overlayActions(second.root)?.classList.contains('snake-overlay-actions--resume')).toBe(
+      false,
+    );
+  });
+
+  it('clears snake.run on settlement', async () => {
+    const { root, scene } = await mount(TEST_HASH);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(rawRunSave()).not.toBeNull();
+    store.removes.length = 0;
+
+    dieAgainstTopWall(scene);
+    expect(rawRunSave()).toBeNull();
+    expect(store.removes).toContain(RUN_SAVE_KEY);
+    expect(root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(root.querySelector('[data-testid="run-discard"]')).toBeNull();
+  });
+
+  it('clears the old round and saves the fresh one on restart', async () => {
+    const { root, scene } = await mount(TEST_HASH);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    const oldRaw = rawRunSave();
+    store.removes.length = 0;
+
+    press(button(root, '[data-action="restart"]'));
+    expect(store.removes).toContain(RUN_SAVE_KEY);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(scene.engine.state.score).toBe(0);
+    expect(scene.engine.state.snake).toHaveLength(3);
+    expect(rawRunSave()).not.toBe(oldRaw);
+    const fresh = storedRun();
+    expect(fresh?.state.engine.status).toBe('running');
+    expect(fresh?.state.engine.score).toBe(0);
+  });
+
+  it('clears snake.run when switching difficulty', async () => {
+    const { root, scene } = await mount(TEST_HASH);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).toBe('ate');
+    expect(rawRunSave()).not.toBeNull();
+    store.removes.length = 0;
+
+    press(difficultyButton(root, 'hard'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(rawRunSave()).toBeNull();
+    expect(store.removes).toContain(RUN_SAVE_KEY);
+    expect(root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(
+      button(root, '[data-testid="overlay"] [data-action="primary"]').textContent?.trim(),
+    ).toBe('开始游戏');
+    expect(overlayActionChildren(root)).toHaveLength(1);
+  });
+
+  it('clears snake.run when a round settles as won', async () => {
+    // Build a legal Hamiltonian-path round one food away from filling the
+    // board, so stepping once wins through the real engine.
+    const path: Array<{ x: number; y: number }> = [];
+    for (let y = 0; y < 20; y += 1) {
+      for (let offset = 0; offset < 20; offset += 1) {
+        path.push({ x: y % 2 === 0 ? offset : 19 - offset, y });
+      }
+    }
+    const food = path[0];
+    const head = path[1];
+    if (!food || !head) {
+      throw new Error('expected a 400-cell path');
+    }
+    const body = path.slice(2);
+    const config = snakeConfigForDifficulty('normal');
+    const winningEngine = SnakeEngine.fromSnapshot({
+      config,
+      initialSnake: null,
+      initialDirection: 'left',
+      initialFood: null,
+      snake: [head, ...body],
+      food,
+      direction: 'left',
+      turnQueue: [],
+      status: 'running',
+      score: 0,
+      stepMs: config.initialStepMs,
+      rngState: 1,
+    });
+    store.setItem(
+      RUN_SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        gameId: 'snake',
+        mode: 'normal',
+        savedAt: NOW,
+        state: {
+          engine: winningEngine.snapshot(),
+          timing: { accumulator: 0 },
+          difficulty: 'normal',
+          roundSeed: 7,
+        },
+      }),
+    );
+    const view = await mount(TEST_HASH);
+    const resume = button(view.root, '[data-testid="run-resume"]');
+    expect(resume.textContent?.trim()).toBe('继续上一局');
+    expect(view.scene.engine.currentStatus).toBe('ready');
+    press(resume);
+    const resumed = sceneState();
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(rawRunSave()).not.toBeNull();
+    store.removes.length = 0;
+
+    const result = resumed.engine.step();
+    expect(result).toBe('won');
+    resumed.callbacks.onStep(result);
+
+    expect(rawRunSave()).toBeNull();
+    expect(store.removes).toContain(RUN_SAVE_KEY);
+    expect(overlayTitle(view.root)).toBe('全盘制胜');
+    expect(view.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(view.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(
+      button(view.root, '[data-testid="overlay"] [data-action="primary"]').textContent?.trim(),
+    ).toBe('再来一局');
+  });
+
+  it('keeps snake.run byte-for-byte untouched while the resume prompt waits', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+    const promptRaw = rawRunSave();
+    expect(promptRaw).not.toBeNull();
+    store.setItem('playground:v1:snake.unrelated', 'keep');
+    store.setItem('playground:v1:tetris.run', '{"keep":true}');
+    store.setItem(DIFFICULTY_KEY, 'easy');
+
+    const second = await mount(TEST_HASH);
+    expect(
+      button(second.root, '[data-testid="run-resume"]').textContent?.trim(),
+    ).toBe('继续上一局');
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(rawRunSave()).toBe(promptRaw);
+    store.sets.length = 0;
+    store.removes.length = 0;
+
+    vi.setSystemTime(NOW + 2_000);
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+    vi.setSystemTime(NOW + 3_000);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(rawRunSave()).toBe(promptRaw);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    vi.setSystemTime(NOW + 4_000);
+    second.handle.destroy();
+    expect(rawRunSave()).toBe(promptRaw);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(second.root.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    expect(
+      second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
+    ).toBe(false);
+    expect(store.values.get('playground:v1:snake.unrelated')).toBe('keep');
+    expect(store.values.get('playground:v1:tetris.run')).toBe('{"keep":true}');
+    expect(store.values.get(DIFFICULTY_KEY)).toBe('easy');
+    second.root.remove();
+    mounted = null;
+  });
+
+  it('resets the resume prompt state when switching difficulty', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+    store.removes.length = 0;
+
+    const second = await mount(TEST_HASH);
+    expect(
+      button(second.root, '[data-testid="run-resume"]').textContent?.trim(),
+    ).toBe('继续上一局');
+    expect(second.scene.engine.currentStatus).toBe('ready');
+
+    press(difficultyButton(second.root, 'hard'));
+
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(rawRunSave()).toBeNull();
+    expect(store.removes).toContain(RUN_SAVE_KEY);
+    expect(second.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(second.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(overlayActionChildren(second.root)).toHaveLength(1);
+    expect(
+      overlayActions(second.root)?.classList.contains('snake-overlay-actions--resume'),
+    ).toBe(false);
+    expect(
+      button(second.root, '[data-testid="overlay"] [data-action="primary"]').textContent?.trim(),
+    ).toBe('开始游戏');
+    expect(
+      second.root.querySelector('[data-testid="snake-game"]')?.getAttribute('data-status'),
+    ).toBe('ready');
+    expect(
+      button(second.root, '[data-testid="dpad-center"]').getAttribute('aria-label'),
+    ).toBe('开始游戏');
+
+    // The cleared round must not be revived when the start button is pressed.
+    press(button(second.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(second.scene.engine.currentStatus).toBe('running');
+    expect(second.scene.engine.state.score).toBe(0);
+    expect(second.scene.engine.state.snake).toHaveLength(3);
+  });
+
+  it('ignores pause toggles while the resume prompt waits', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+    const promptRaw = rawRunSave();
+    expect(promptRaw).not.toBeNull();
+
+    const second = await mount(TEST_HASH);
+    expect(storedRun()?.state.engine.status).toBe('running');
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(second.scene.engine.state.status).toBe('ready');
+    store.sets.length = 0;
+    store.removes.length = 0;
+    vi.setSystemTime(NOW + 1_000);
+
+    second.scene.callbacks.onPauseToggle();
+
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(second.scene.engine.state.status).toBe('ready');
+    expect(rawRunSave()).toBe(promptRaw);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    expect(second.root.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    expect(second.root.querySelector('[data-testid="run-discard"]')).not.toBeNull();
+    expect(
+      second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
+    ).toBe(false);
+    expect(
+      button(second.root, '[data-testid="dpad-center"]').getAttribute('aria-label'),
+    ).toBe('继续上一局');
+  });
+
+  it('ignores direction input while the resume prompt waits', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+    const promptRaw = rawRunSave();
+    expect(promptRaw).not.toBeNull();
+
+    const second = await mount(TEST_HASH);
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    const readySnapshot = second.scene.engine.snapshot();
+    store.sets.length = 0;
+    store.removes.length = 0;
+
+    // Keyboard / swipe directions arrive through the scene callback while the
+    // D-pad buttons call handleDirection directly; neither may start the fresh
+    // ready engine or overwrite the saved round behind the prompt.
+    second.scene.callbacks.onDirection('up');
+    press(button(second.root, '[data-direction="up"]'));
+
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    expect(second.scene.engine.snapshot()).toEqual(readySnapshot);
+    expect(
+      (
+        window as unknown as { __playground?: { getState(): SnakeSnapshot } }
+      ).__playground?.getState().status,
+    ).toBe('ready');
+    expect(rawRunSave()).toBe(promptRaw);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    expect(second.root.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    expect(second.root.querySelector('[data-testid="run-discard"]')).not.toBeNull();
+    expect(
+      second.root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'),
+    ).toBe(false);
+  });
+
+  it('arms debug fixed ticks when resuming a round', async () => {
+    const first = await mount(TEST_HASH);
+    press(button(first.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(first.scene)).toBe('ate');
+    await unmount(first);
+
+    const second = await mount(`${TEST_HASH}&ticks=4`);
+    expect(second.scene.scene.requestFixedTicks).not.toHaveBeenCalled();
+    expect(runtimeState.resume).not.toHaveBeenCalled();
+
+    press(button(second.root, '[data-testid="run-resume"]'));
+    const resumed = sceneState();
+    expect(resumed.scene.requestFixedTicks).toHaveBeenCalledWith(4);
+    expect(runtimeState.resume).toHaveBeenCalledTimes(1);
+    // Fixed-tick rounds freeze after the capture sequence; a blur must not
+    // pause the resumed round before those ticks are advanced.
+    window.dispatchEvent(new Event('blur'));
+    expect(resumed.engine.currentStatus).toBe('running');
+
+    resumed.callbacks.onFixedTicks?.(4);
+    expect(
+      second.root.querySelector<HTMLElement>('[data-testid="snake-game"]')?.dataset
+        .debugTicks,
+    ).toBe('4');
+  });
+
+  it('persists the latest scene timing and clock when the view is destroyed', async () => {
+    const { root, scene, handle } = await mount(TEST_HASH);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    const initial = storedRun();
+    expect(initial?.state.timing).toEqual({ accumulator: 0 });
+    expect(initial?.savedAt).toBe(NOW);
+
+    scene.scene.readTiming.mockReturnValue({ accumulator: 77 });
+    vi.setSystemTime(NOW + 4_000);
+    handle.destroy();
+
+    const after = storedRun();
+    expect(after?.state.timing).toEqual({ accumulator: 77 });
+    expect(after?.savedAt).toBe(NOW + 4_000);
+    expect(after?.state.engine.status).toBe('running');
+    expect(after?.state.engine.snake).toEqual(scene.engine.state.snake);
+    root.remove();
+    mounted = null;
+  });
+
+  it('self-heals corrupted snake.run payloads without touching other keys', async () => {
+    const running = new SnakeEngine({ rng: createSeededRng(7) });
+    running.start();
+    const runningSnapshot = running.snapshot();
+    const ready = new SnakeEngine({ rng: createSeededRng(7) });
+    const envelope = (state: Record<string, unknown>): string =>
+      JSON.stringify({
+        version: 1,
+        gameId: 'snake',
+        mode: 'normal',
+        savedAt: 123,
+        state,
+      });
+    const validState = {
+      engine: runningSnapshot,
+      timing: { accumulator: 0 },
+      difficulty: 'normal',
+      roundSeed: 7,
+    };
+    const payloads = [
+      '{not valid json',
+      envelope({
+        engine: {},
+        timing: { accumulator: 0 },
+        difficulty: 'normal',
+        roundSeed: 7,
+      }),
+      envelope({ ...validState, timing: { accumulator: -5 } }),
+      // Difficulty tier not in the selectable set.
+      envelope({ ...validState, difficulty: 'insane' }),
+      // roundSeed must be an integer in the uint32 range.
+      envelope({ ...validState, roundSeed: '7' }),
+      envelope({ ...validState, roundSeed: 1.5 }),
+      envelope({ ...validState, roundSeed: -1 }),
+      envelope({ ...validState, roundSeed: 0x1_0000_0000 }),
+      // Scene timing must be a plain object with a non-negative finite number.
+      envelope({ ...validState, timing: null }),
+      envelope({ ...validState, timing: '0' }),
+      // The pre-contract shape keyed scene timing as `scene` is not accepted.
+      envelope({
+        difficulty: 'normal',
+        roundSeed: 7,
+        engine: runningSnapshot,
+        scene: { accumulator: 0 },
+      }),
+      envelope({ ...validState, timing: { accumulator: '0' } }),
+      envelope({ ...validState, timing: { accumulator: null } }),
+      envelope({ ...validState, timing: { accumulator: '__INF__' } }).replace(
+        '"__INF__"',
+        '1e999',
+      ),
+      // Finished and idle engine snapshots are not resumable.
+      envelope({ ...validState, engine: ready.snapshot() }),
+      envelope({
+        ...validState,
+        engine: { ...runningSnapshot, status: 'gameover' },
+      }),
+      envelope({
+        ...validState,
+        engine: { ...runningSnapshot, status: 'won', food: null },
+      }),
+      // Stored tier disagrees with the snapshot's engine config.
+      envelope({ ...validState, difficulty: 'hard' }),
+    ];
+    const preserved: Record<string, string> = {
+      [DIFFICULTY_KEY]: 'normal',
+      [BEST_SCORE_KEYS.normal]: '12',
+      [HIGH_SCORE_KEY]: '7',
+      'playground:v1:tetris.run': '{"keep":true}',
+      'playground:v1:snake.unrelated': 'keep',
+    };
+    for (const [key, value] of Object.entries(preserved)) {
+      store.setItem(key, value);
+    }
+
+    for (const payload of payloads) {
+      store.setItem(RUN_SAVE_KEY, payload);
+      store.removes.length = 0;
+      const view = await mount(TEST_HASH);
+      expect(rawRunSave()).toBeNull();
+      expect(store.removes).toContain(RUN_SAVE_KEY);
+      expect(
+        button(view.root, '[data-testid="overlay"] [data-action="primary"]').textContent?.trim(),
+      ).toBe('开始游戏');
+      expect(view.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+      expect(view.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+      expect(overlayActionChildren(view.root)).toHaveLength(1);
+      expect(
+        overlayActions(view.root)?.classList.contains('snake-overlay-actions--resume'),
+      ).toBe(false);
+      for (const [key, value] of Object.entries(preserved)) {
+        expect(store.values.get(key)).toBe(value);
+      }
+      await unmount(view);
+    }
+  });
+
+  it('offers no resume on daily date or mode mismatch and keeps the saved round untouched', async () => {
+    const first = await mount(TEST_HASH, dailyStart());
+    press(
+      button(first.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(stepOnce(first.scene)).toBe('ate');
+    expect(storedRun()?.mode).toBe('daily');
+    expect(storedRun()?.daily).toBe(DAILY_DATE);
+    await unmount(first);
+    const dailyRaw = rawRunSave();
+    expect(dailyRaw).not.toBeNull();
+
+    // A normal start expects a normal envelope; the stored daily round stays.
+    store.removes.length = 0;
+    const normalView = await mount(TEST_HASH);
+    expect(rawRunSave()).toBe(dailyRaw);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    expect(
+      button(normalView.root, '[data-testid="overlay"] [data-action="primary"]')
+        .textContent?.trim(),
+    ).toBe('开始游戏');
+    expect(normalView.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(normalView.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(overlayActionChildren(normalView.root)).toHaveLength(1);
+    await unmount(normalView);
+
+    // A daily start on another day must not resume or delete the old day.
+    const otherDay: GameStart = { ...dailyStart(), daily: '1970-01-02' };
+    store.removes.length = 0;
+    const otherView = await mount(TEST_HASH, otherDay);
+    expect(rawRunSave()).toBe(dailyRaw);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+    expect(otherView.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(otherView.root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(
+      button(otherView.root, '[data-testid="overlay"] [data-action="primary"]')
+        .textContent?.trim(),
+    ).toBe('开始游戏');
+    expect(overlayActionChildren(otherView.root)).toHaveLength(1);
+    await unmount(otherView);
+
+    // The matching day shows the prompt and continues the daily round.
+    const sameDay = await mount(TEST_HASH, dailyStart());
+    const resume = button(sameDay.root, '[data-testid="run-resume"]');
+    expect(resume.textContent?.trim()).toBe('继续上一局');
+    expect(sameDay.scene.engine.currentStatus).toBe('ready');
+    press(resume);
+    const resumed = sceneState();
+    expect(resumed.engine.currentStatus).toBe('running');
+    expect(resumed.engine.state.score).toBe(10);
+    expect(storedRun()?.mode).toBe('daily');
+    expect(storedRun()?.daily).toBe(DAILY_DATE);
+  });
+
+  it.each([
+    [
+      'challenge',
+      {
+        seed: 7,
+        config: { difficulty: 'normal' },
+        challenge: { card: CHALLENGE_CARD },
+      } satisfies GameStart,
+    ],
+    [
+      'ghost',
+      {
+        seed: 7,
+        config: { difficulty: 'normal' },
+        ghost: {} as NonNullable<GameStart['ghost']>,
+      } satisfies GameStart,
+    ],
+  ])('never reads, writes or clears snake.run for a %s start', async (_label, start) => {
+    const seeded = await mount(TEST_HASH);
+    press(button(seeded.root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(seeded.scene)).toBe('ate');
+    await unmount(seeded);
+    // Corrupt JSON would be self-healed by any read, so it staying byte-for-byte
+    // intact proves the challenge/ghost mount never touched the key.
+    store.setItem(RUN_SAVE_KEY, '{broken');
+    const rawBefore = rawRunSave();
+    store.sets.length = 0;
+    store.removes.length = 0;
+
+    const { root, scene } = await mount(
+      '#/games/snake?debug=1&food=0,0&seed=7',
+      start,
+    );
+    expect(root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(root.querySelector('[data-testid="run-discard"]')).toBeNull();
+    expect(overlayActionChildren(root)).toHaveLength(1);
+
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(stepOnce(scene)).not.toBe('idle');
+    scene.callbacks.onDirection('up');
+    press(button(root, '[data-action="pause"]'));
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+    window.dispatchEvent(new Event('pagehide'));
+    expect(rawRunSave()).toBe(rawBefore);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+
+    // Resume, finish the round, restart and switch difficulty: none of them
+    // may write or clear the key.
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    dieAgainstTopWall(scene);
+    expect(rawRunSave()).toBe(rawBefore);
+    press(button(root, '[data-testid="overlay"] [data-action="primary"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    press(difficultyButton(root, 'hard'));
+    expect(scene.engine.currentStatus).toBe('ready');
+    expect(rawRunSave()).toBe(rawBefore);
+    expect(store.sets).not.toContain(RUN_SAVE_KEY);
+    expect(store.removes).not.toContain(RUN_SAVE_KEY);
+  });
+});
+
 describe('snake terminal overlay CSS contract', () => {
   const GAMEOVER_OVERLAY =
     '.snake-game[data-status="gameover"] .snake-overlay';
@@ -3358,6 +4235,18 @@ describe('snake terminal overlay CSS contract', () => {
     );
     expect(SNAKE_CSS).toMatch(
       /\.snake-overlay-actions--split\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    );
+  });
+
+  it('keeps the ready resume actions in two shrinkable 44px columns at 320px', () => {
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-overlay-actions--resume\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    );
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-overlay-actions--resume \.button\s*\{[^}]*min-width:\s*0[^}]*min-height:\s*44px/,
+    );
+    expect(SNAKE_CSS).toMatch(
+      /\.snake-overlay-actions--resume \.button\s*\{[^}]*padding-inline:\s*12px[^}]*font-size:\s*0\.86rem/,
     );
   });
 

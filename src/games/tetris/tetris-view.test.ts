@@ -25,7 +25,7 @@ import {
 } from '../../share/daily-record';
 import { exportReportCardPng } from '../../share/report-card-renderer';
 import type { ReportCard } from '../../share/report-card';
-import { TetrisEngine, createSeededRng } from './engine';
+import { TetrisEngine, createSeededRng, type TetrisEngineSnapshot } from './engine';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -59,9 +59,12 @@ const sceneState = vi.hoisted(() => ({
     pointerLeave: Mock;
     notifyReady: Mock;
     resetRunState: Mock;
+    getTimingSnapshot: Mock;
+    restoreTimingSnapshot: Mock;
     flashClear: Mock;
     destroy: Mock;
   },
+  timing: { gravityClock: 0, softDropClock: 0 },
   config: null as null | {
     parent: HTMLElement;
     maxDelta?: number;
@@ -85,34 +88,44 @@ const sceneState = vi.hoisted(() => ({
   autoReady: true,
 }));
 
-vi.mock('./scene', () => ({
-  TetrisScene: class {
-    attach = vi.fn();
-    update = vi.fn();
-    resize = vi.fn();
-    keyDown = vi.fn();
-    keyUp = vi.fn();
-    pointerDown = vi.fn();
-    pointerMove = vi.fn();
-    pointerUp = vi.fn();
-    pointerLeave = vi.fn();
-    notifyReady = vi.fn(() => {
-      sceneState.callbacks?.onReady?.();
-    });
-    resetRunState = vi.fn();
-    flashClear = vi.fn();
-    destroy = vi.fn();
+vi.mock('./scene', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./scene')>();
+  return {
+    ...actual,
+    TetrisScene: class {
+      attach = vi.fn();
+      update = vi.fn();
+      resize = vi.fn();
+      keyDown = vi.fn();
+      keyUp = vi.fn();
+      pointerDown = vi.fn();
+      pointerMove = vi.fn();
+      pointerUp = vi.fn();
+      pointerLeave = vi.fn();
+      notifyReady = vi.fn(() => {
+        sceneState.callbacks?.onReady?.();
+      });
+      resetRunState = vi.fn();
+      getTimingSnapshot = vi.fn(() => ({ ...sceneState.timing }));
+      restoreTimingSnapshot = vi.fn(
+        (snapshot: { gravityClock: number; softDropClock: number }) => {
+          sceneState.timing = { ...snapshot };
+        },
+      );
+      flashClear = vi.fn();
+      destroy = vi.fn();
 
-    constructor(
-      engine: unknown,
-      callbacks: NonNullable<typeof sceneState.callbacks>,
-    ) {
-      sceneState.engine = engine;
-      sceneState.callbacks = callbacks;
-      sceneState.scene = this as unknown as NonNullable<typeof sceneState.scene>;
-    }
-  },
-}));
+      constructor(
+        engine: unknown,
+        callbacks: NonNullable<typeof sceneState.callbacks>,
+      ) {
+        sceneState.engine = engine;
+        sceneState.callbacks = callbacks;
+        sceneState.scene = this as unknown as NonNullable<typeof sceneState.scene>;
+      }
+    },
+  };
+});
 
 vi.mock('../../engine/canvas2d', () => ({
   createCanvas2D: (config: NonNullable<typeof sceneState.config>) => {
@@ -833,6 +846,7 @@ afterEach(() => {
   sceneState.scene = null;
   sceneState.config = null;
   sceneState.runtime = null;
+  sceneState.timing = { gravityClock: 0, softDropClock: 0 };
   sceneState.autoReady = true;
   if (originalCreateObjectURL) {
     Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
@@ -3557,3 +3571,689 @@ describe('tetris per-difficulty best score', () => {
     );
   });
 });
+
+describe('tetris run save resume', () => {
+  const RUN_KEY = 'playground:v1:tetris.run';
+  const OTHER_RUN_KEY = 'playground:v1:snake.run';
+  const BEST_KEY = 'playground:v1:tetris.best.normal';
+  const DIFFICULTY_KEY = 'playground:v1:tetris.difficulty';
+
+  interface StoredRun {
+    readonly version: number;
+    readonly gameId: string;
+    readonly mode: 'normal' | 'daily';
+    readonly daily?: string;
+    readonly savedAt: number;
+    readonly state: {
+      readonly difficulty: string;
+      readonly roundSeed: number;
+      readonly engine: TetrisEngineSnapshot;
+      readonly timing: { readonly gravityClock: number; readonly softDropClock: number };
+    };
+  }
+
+  function bottomGapBoard(): string {
+    const emptyRow = '.'.repeat(WIDTH);
+    const bottom = `${'I'.repeat(WIDTH - 2)}..`;
+    return [
+      ...Array.from({ length: HEIGHT - 1 }, () => emptyRow),
+      bottom,
+    ].join('/');
+  }
+
+  /** Debug URL with an O piece that clears the bottom line for 100 points. */
+  const SCORE_HASH = `${READY_HASH}&piece=O&board=${bottomGapBoard()}`;
+
+  const FRIEND_CARD: ReportCard = {
+    gameId: 'tetris',
+    gameTitle: '俄罗斯方块',
+    result: 'lost',
+    primaryNumber: 0,
+    secondaryNumbers: [0, 1],
+    timeLabel: '2026-12-05 20:00',
+    accent: '#c084fc',
+  };
+
+  function readRun(store: MemoryStore): StoredRun | null {
+    const raw = store.getItem(RUN_KEY);
+    return raw === null ? null : (JSON.parse(raw) as StoredRun);
+  }
+
+  function primary(root: HTMLElement): HTMLButtonElement {
+    return root.querySelector<HTMLButtonElement>(
+      '[data-testid="overlay"] [data-action="primary"]',
+    )!;
+  }
+
+  function resumeButton(root: HTMLElement): HTMLButtonElement | null {
+    return root.querySelector<HTMLButtonElement>('[data-testid="run-resume"]');
+  }
+
+  function discardButton(root: HTMLElement): HTMLButtonElement | null {
+    return root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]');
+  }
+
+  function closeMounted(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  it('writes immediately on start and refreshes on ticks, input, pause, visibilitychange and pagehide', async () => {
+    const store = new MemoryStore();
+    const view = await mountView(READY_HASH, store);
+
+    expect(readRun(store)).toBeNull();
+    primary(view.root).click();
+    let saved = readRun(store);
+    expect(saved).not.toBeNull();
+    expect(saved?.version).toBe(1);
+    expect(saved?.gameId).toBe('tetris');
+    expect(saved?.mode).toBe('normal');
+    expect(saved?.daily).toBeUndefined();
+    expect(saved?.state.engine.status).toBe('running');
+    expect(saved?.state.difficulty).toBe('normal');
+    expect(saved?.state.timing).toEqual({ gravityClock: 0, softDropClock: 0 });
+
+    // A tick refreshes the scene clocks and the save timestamp.
+    vi.setSystemTime(new Date('2026-12-04T02:10:00.000Z'));
+    sceneState.timing = { gravityClock: 250, softDropClock: 40 };
+    sceneState.callbacks?.onStep('idle');
+    saved = readRun(store);
+    expect(saved?.savedAt).toBe(new Date('2026-12-04T02:10:00.000Z').getTime());
+    expect(saved?.state.timing).toEqual({ gravityClock: 250, softDropClock: 40 });
+
+    // An input writes the moved active piece exactly as the live engine sees it.
+    const beforeMove = (sceneState.engine as TetrisEngine).state.active!.x;
+    sceneState.callbacks?.onAction('left');
+    saved = readRun(store);
+    const live = sceneState.engine as TetrisEngine;
+    expect(saved?.state.engine).toEqual(live.snapshot());
+    expect(saved?.state.engine.active?.x).toBe(beforeMove - 1);
+
+    // Pause persists the paused status so a reload restores the paused mask.
+    sceneState.callbacks?.onAction('pause');
+    expect(readRun(store)?.state.engine.status).toBe('paused');
+    sceneState.callbacks?.onAction('pause');
+    expect(readRun(store)?.state.engine.status).toBe('running');
+
+    // pagehide refreshes the snapshot even without a state change.
+    sceneState.timing = { gravityClock: 999, softDropClock: 5 };
+    vi.setSystemTime(new Date('2026-12-04T02:11:00.000Z'));
+    window.dispatchEvent(new Event('pagehide'));
+    saved = readRun(store);
+    expect(saved?.savedAt).toBe(new Date('2026-12-04T02:11:00.000Z').getTime());
+    expect(saved?.state.timing).toEqual({ gravityClock: 999, softDropClock: 5 });
+
+    // Hiding a running tab auto-pauses it and persists the paused state.
+    sceneState.timing = { gravityClock: 1000, softDropClock: 0 };
+    vi.setSystemTime(new Date('2026-12-04T02:12:00.000Z'));
+    setHidden(true);
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    saved = readRun(store);
+    expect(saved?.savedAt).toBe(new Date('2026-12-04T02:12:00.000Z').getTime());
+    expect(saved?.state.engine.status).toBe('paused');
+    expect(saved?.state.timing).toEqual({ gravityClock: 1000, softDropClock: 0 });
+    setHidden(false);
+  });
+
+  it('refreshes savedAt and timing on hide while paused without resuming the round', async () => {
+    const store = new MemoryStore();
+    const view = await mountView(READY_HASH, store);
+    primary(view.root).click();
+    sceneState.timing = { gravityClock: 400, softDropClock: 20 };
+    sceneState.callbacks?.onAction('pause');
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    const before = readRun(store)!;
+    expect(before.savedAt).toBe(new Date('2026-12-04T02:09:00.000Z').getTime());
+    expect(before.state.engine.status).toBe('paused');
+
+    sceneState.timing = { gravityClock: 777, softDropClock: 33 };
+    vi.setSystemTime(new Date('2026-12-04T02:20:00.000Z'));
+    setHidden(true);
+
+    const hidden = readRun(store)!;
+    expect(hidden.savedAt).toBe(new Date('2026-12-04T02:20:00.000Z').getTime());
+    expect(hidden.state.timing).toEqual({ gravityClock: 777, softDropClock: 33 });
+    expect(hidden.state.engine.status).toBe('paused');
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    setHidden(false);
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    expect(readRun(store)?.savedAt).toBe(new Date('2026-12-04T02:20:00.000Z').getTime());
+  });
+
+  it('does not overwrite a resumable save when a ready page is hidden', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(READY_HASH, store);
+    primary(first.root).click();
+    sceneState.timing = { gravityClock: 250, softDropClock: 10 };
+    sceneState.callbacks?.onStep('idle');
+    const preserved = store.getItem(RUN_KEY)!;
+    closeMounted();
+
+    const second = await mountView(READY_HASH, store);
+    expect(resumeButton(second.root)).not.toBeNull();
+    sceneState.timing = { gravityClock: 999, softDropClock: 99 };
+    vi.setSystemTime(new Date('2026-12-04T02:30:00.000Z'));
+    setHidden(true);
+
+    expect(textOf(second.root, 'status')).toBe('待开始');
+    expect(resumeButton(second.root)).not.toBeNull();
+    expect(discardButton(second.root)).not.toBeNull();
+    expect(store.getItem(RUN_KEY)).toBe(preserved);
+    setHidden(false);
+    expect(store.getItem(RUN_KEY)).toBe(preserved);
+  });
+
+  it('does not write a save when a finished game is hidden', async () => {
+    const store = new MemoryStore();
+    const view = await mountView(SCORE_HASH, store);
+    primary(view.root).click();
+    playUntilGameOver(view);
+    expect(textOf(view.root, 'overlay-kicker')).toBe('GAME OVER');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+
+    sceneState.timing = { gravityClock: 888, softDropClock: 44 };
+    vi.setSystemTime(new Date('2026-12-04T02:40:00.000Z'));
+    setHidden(true);
+
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(textOf(view.root, 'status')).toBe('已结束');
+    setHidden(false);
+    expect(store.getItem(RUN_KEY)).toBeNull();
+  });
+
+  it('offers continue and restart on ready and restores the complete running round', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(SCORE_HASH, store);
+    primary(first.root).click();
+    for (let step = 0; step < 4; step += 1) {
+      sceneState.callbacks?.onAction('right');
+    }
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(textOf(first.root, 'score')).toBe('100');
+    expect(textOf(first.root, 'lines')).toBe('1');
+    sceneState.timing = { gravityClock: 321, softDropClock: 12 };
+    sceneState.callbacks?.onStep('idle');
+    const stored = readRun(store)!;
+    expect(stored.state.engine.score).toBe(100);
+    expect(stored.state.engine.lines).toBe(1);
+    expect(stored.state.timing).toEqual({ gravityClock: 321, softDropClock: 12 });
+    const seed = stored.state.roundSeed;
+    closeMounted();
+
+    const second = await mountView(READY_HASH, store);
+    const actions = second.root.querySelector('[data-testid="overlay-actions"]');
+    expect(actions).not.toBeNull();
+    const resume = resumeButton(second.root);
+    expect(resume).not.toBeNull();
+    expect(resume?.getAttribute('data-action')).toBe('primary');
+    expect(resume?.textContent?.trim()).toBe('继续上一局');
+    expect(resume?.parentElement).toBe(actions);
+    expect(second.root.querySelectorAll('[data-action="primary"]')).toHaveLength(1);
+    const discard = discardButton(second.root);
+    expect(discard).not.toBeNull();
+    expect(discard?.getAttribute('data-action')).toBe('discard');
+    expect(discard?.textContent?.trim()).toBe('重新开始');
+    expect(discard?.parentElement).toBe(actions);
+    expect(discard?.classList.contains('button--ghost')).toBe(true);
+    expect(textOf(second.root, 'status')).toBe('待开始');
+    // The engine stays in its fresh ready state until continue is clicked.
+    expect((sceneState.engine as TetrisEngine).state.score).toBe(0);
+
+    resume!.click();
+    expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(textOf(second.root, 'score')).toBe('100');
+    expect(textOf(second.root, 'lines')).toBe('1');
+    expect(textOf(second.root, 'level')).toBe('1');
+    const game = second.root.querySelector<HTMLElement>('[data-testid="tetris-game"]')!;
+    expect(game.dataset.status).toBe('running');
+    expect(second.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden).toBe(true);
+    expect(resumeButton(second.root)).toBeNull();
+    expect(discardButton(second.root)).toBeNull();
+    expect(sceneState.scene?.restoreTimingSnapshot).toHaveBeenCalledWith({
+      gravityClock: 321,
+      softDropClock: 12,
+    });
+    expect(sceneState.timing).toEqual({ gravityClock: 321, softDropClock: 12 });
+    const restored = sceneState.engine as TetrisEngine;
+    expect(restored.snapshot()).toEqual(stored.state.engine);
+    expect(readRun(store)?.state.roundSeed).toBe(seed);
+
+    // The restored round keeps taking input and updating the save. The next
+    // piece is drawn at random, so compare against the restored position
+    // instead of a fixed spawn column (O spawns one column further right).
+    const beforeLeft = restored.state.active!.x;
+    sceneState.callbacks?.onAction('left');
+    const moved = readRun(store)!.state.engine;
+    expect(moved.active?.x).toBe(beforeLeft - 1);
+    expect(restored.snapshot()).toEqual(moved);
+
+    // It can settle normally, writing best score, achievements and report.
+    playUntilGameOver(second);
+    await flushBestScoreWrites();
+    expect(readRun(store)).toBeNull();
+    expect(store.getItem(BEST_KEY)).toBe('100');
+    expect(achievementProgress(second).plays.tetris).toBeGreaterThanOrEqual(1);
+    expect(saveButtons(second.root)).toHaveLength(1);
+  });
+
+  it('restores a paused round as the paused overlay with its scene clocks', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(READY_HASH, store);
+    primary(first.root).click();
+    sceneState.timing = { gravityClock: 500, softDropClock: 30 };
+    sceneState.callbacks?.onAction('pause');
+    expect(textOf(first.root, 'status')).toBe('已暂停');
+    const stored = readRun(store)!;
+    expect(stored.state.engine.status).toBe('paused');
+    expect(stored.state.timing).toEqual({ gravityClock: 500, softDropClock: 30 });
+    closeMounted();
+
+    const second = await mountView(READY_HASH, store);
+    expect(resumeButton(second.root)?.textContent?.trim()).toBe('继续上一局');
+    resumeButton(second.root)!.click();
+    expect(textOf(second.root, 'status')).toBe('已暂停');
+    expect(textOf(second.root, 'overlay-title')).toBe('已暂停');
+    expect(second.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden).toBe(false);
+    expect(resumeButton(second.root)).toBeNull();
+    expect(discardButton(second.root)).toBeNull();
+    expect(primary(second.root).textContent?.trim()).toBe('继续游戏');
+    expect(sceneState.timing).toEqual({ gravityClock: 500, softDropClock: 30 });
+    expect((sceneState.engine as TetrisEngine).state.status).toBe('paused');
+
+    primary(second.root).click();
+    expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(readRun(store)?.state.engine.status).toBe('running');
+  });
+
+  it('continues the stored round when gameplay input is dispatched on the resumable ready overlay', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(SCORE_HASH, store);
+    primary(first.root).click();
+    for (let step = 0; step < 4; step += 1) {
+      sceneState.callbacks?.onAction('right');
+    }
+    sceneState.callbacks?.onAction('hardDrop');
+    const saved = readRun(store)!;
+    expect(saved.state.engine.score).toBe(100);
+    expect(saved.state.engine.lines).toBe(1);
+    closeMounted();
+
+    // A direction action on the resumable ready overlay continues the saved
+    // round and still applies the movement, instead of clearing tetris.run.
+    const keyboard = await mountView(READY_HASH, store);
+    expect(resumeButton(keyboard.root)).not.toBeNull();
+    sceneState.callbacks?.onAction('left');
+    expect(textOf(keyboard.root, 'status')).toBe('进行中');
+    expect(textOf(keyboard.root, 'score')).toBe('100');
+    expect(resumeButton(keyboard.root)).toBeNull();
+    expect(discardButton(keyboard.root)).toBeNull();
+    const moved = readRun(store)!;
+    expect(moved.state.roundSeed).toBe(saved.state.roundSeed);
+    expect(moved.state.engine.score).toBe(100);
+    expect(moved.state.engine.lines).toBe(1);
+    expect(moved.state.engine.active?.x).toBe(saved.state.engine.active!.x - 1);
+    closeMounted();
+
+    // Space (hardDrop) resumes the round without slamming the restored piece
+    // down and without replacing the save with a fresh round.
+    const space = await mountView(READY_HASH, store);
+    expect(resumeButton(space.root)).not.toBeNull();
+    const beforeSpace = readRun(store)!;
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(textOf(space.root, 'status')).toBe('进行中');
+    expect(textOf(space.root, 'score')).toBe('100');
+    expect(textOf(space.root, 'lines')).toBe('1');
+    const afterSpace = readRun(store)!;
+    expect(afterSpace.state.roundSeed).toBe(beforeSpace.state.roundSeed);
+    expect(afterSpace.state.engine).toEqual(beforeSpace.state.engine);
+    expect((sceneState.engine as TetrisEngine).snapshot()).toEqual(
+      beforeSpace.state.engine,
+    );
+    closeMounted();
+
+    // A touch control button follows the same resume path.
+    const touch = await mountView(READY_HASH, store);
+    expect(resumeButton(touch.root)).not.toBeNull();
+    const beforeTouch = readRun(store)!;
+    touch.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="touch-controls"] button[data-action="rotate"]',
+      )!
+      .click();
+    expect(textOf(touch.root, 'status')).toBe('进行中');
+    expect(textOf(touch.root, 'score')).toBe('100');
+    const afterTouch = readRun(store)!;
+    expect(afterTouch.state.roundSeed).toBe(beforeTouch.state.roundSeed);
+    expect(afterTouch.state.engine).toEqual(
+      (sceneState.engine as TetrisEngine).snapshot(),
+    );
+  });
+
+  it('discards the stored round and immediately opens a fresh one without touching other keys', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(SCORE_HASH, store);
+    primary(first.root).click();
+    for (let step = 0; step < 4; step += 1) {
+      sceneState.callbacks?.onAction('right');
+    }
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(readRun(store)?.state.engine.score).toBe(100);
+    closeMounted();
+
+    store.setItem(OTHER_RUN_KEY, 'keep-other-run');
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    const bestBefore = store.getItem(BEST_KEY);
+    const second = await mountView(READY_HASH, store);
+    discardButton(second.root)!.click();
+
+    expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(textOf(second.root, 'score')).toBe('0');
+    expect(textOf(second.root, 'lines')).toBe('0');
+    expect(resumeButton(second.root)).toBeNull();
+    expect(discardButton(second.root)).toBeNull();
+    const replacement = readRun(store);
+    expect(replacement).not.toBeNull();
+    expect(replacement?.state.engine.status).toBe('running');
+    expect(replacement?.state.engine.score).toBe(0);
+    expect(replacement?.state.engine.lines).toBe(0);
+    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other-run');
+    expect(store.getItem(BEST_KEY)).toBe(bestBefore);
+  });
+
+  it('self-heals a corrupt stored round and leaves every other key untouched', async () => {
+    const running = new TetrisEngine({ rng: createSeededRng(11) });
+    running.start();
+    const runningSnapshot = running.snapshot();
+    const corruptState = (overrides: Record<string, unknown> = {}) => ({
+      engine: runningSnapshot,
+      timing: { gravityClock: 0, softDropClock: 0 },
+      difficulty: 'normal',
+      roundSeed: 11,
+      ...overrides,
+    });
+    const corruptEnvelope = (state: Record<string, unknown>) => ({
+      version: 1,
+      gameId: 'tetris',
+      mode: 'normal',
+      savedAt: 1,
+      state,
+    });
+    const corruptStates: unknown[] = [
+      '{not-json',
+      corruptEnvelope(corruptState({ timing: { gravityClock: -5, softDropClock: 0 } })),
+      corruptEnvelope(
+        corruptState({
+          engine: new TetrisEngine({ rng: createSeededRng(11) }).snapshot(),
+        }),
+      ),
+      // Structurally invalid running engine snapshots: status, config, timing,
+      // difficulty and seed all pass, so only validateTetrisEngineSnapshot can
+      // reject these. Break the board shape and supply an invalid next piece.
+      corruptEnvelope(
+        corruptState({
+          engine: { ...runningSnapshot, board: runningSnapshot.board.slice(1) },
+        }),
+      ),
+      corruptEnvelope(
+        corruptState({
+          engine: { ...runningSnapshot, next: 'X' },
+        }),
+      ),
+      // A null or missing RNG progress cannot be resumed exactly.
+      corruptEnvelope(
+        corruptState({
+          engine: { ...runningSnapshot, rngState: null },
+        }),
+      ),
+      corruptEnvelope(
+        corruptState({
+          engine: { ...runningSnapshot, rngState: undefined },
+        }),
+      ),
+      // Invalid timing: non-object, non-number and negative clocks.
+      corruptEnvelope(corruptState({ timing: null })),
+      corruptEnvelope(corruptState({ timing: [] })),
+      corruptEnvelope(corruptState({ timing: { gravityClock: '0', softDropClock: 0 } })),
+      corruptEnvelope(corruptState({ timing: { gravityClock: 0, softDropClock: -5 } })),
+      corruptEnvelope(corruptState({ timing: { gravityClock: 0, softDropClock: '0' } })),
+      // Invalid difficulty tier: wrong type and unknown tier.
+      corruptEnvelope(corruptState({ difficulty: 42 })),
+      corruptEnvelope(corruptState({ difficulty: 'insane' })),
+      // Difficulty tier disagrees with the stored engine configuration.
+      corruptEnvelope(corruptState({ difficulty: 'hard' })),
+      corruptEnvelope(corruptState({ difficulty: 'easy' })),
+      // Invalid round seed: non-number, fractional, negative and above uint32.
+      corruptEnvelope(corruptState({ roundSeed: '11' })),
+      corruptEnvelope(corruptState({ roundSeed: 11.5 })),
+      corruptEnvelope(corruptState({ roundSeed: -1 })),
+      corruptEnvelope(corruptState({ roundSeed: 0x1_0000_0000 })),
+    ];
+
+    for (const corrupt of corruptStates) {
+      const store = new MemoryStore();
+      store.setItem(
+        RUN_KEY,
+        typeof corrupt === 'string' ? corrupt : JSON.stringify(corrupt),
+      );
+      store.setItem(OTHER_RUN_KEY, 'keep-snake');
+      store.setItem(BEST_KEY, '77');
+      store.setItem(DIFFICULTY_KEY, 'normal');
+      const view = await mountView(READY_HASH, store);
+
+      expect(store.getItem(RUN_KEY)).toBeNull();
+      expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-snake');
+      expect(store.getItem(BEST_KEY)).toBe('77');
+      expect(store.getItem(DIFFICULTY_KEY)).toBe('normal');
+      expect(resumeButton(view.root)).toBeNull();
+      expect(discardButton(view.root)).toBeNull();
+      expect(primary(view.root).textContent?.trim()).toBe('开始游戏');
+      primary(view.root).click();
+      expect(textOf(view.root, 'status')).toBe('进行中');
+      expect(readRun(store)?.state.engine.status).toBe('running');
+      closeMounted();
+    }
+  });
+
+  it('does not offer a daily save on another day or under the other mode and preserves the key', async () => {
+    const dailyStore = new MemoryStore();
+    const first = await mountView(SCORE_HASH, dailyStore, dailyStart());
+    primary(first.root).click();
+    sceneState.callbacks?.onAction('right');
+    expect(readRun(dailyStore)?.mode).toBe('daily');
+    expect(readRun(dailyStore)?.daily).toBe(DAILY_DATE);
+    closeMounted();
+
+    // Same daily mode and date offers the resume entry and restores the round.
+    const sameDay = await mountView(READY_HASH, dailyStore, dailyStart());
+    expect(resumeButton(sameDay.root)?.textContent?.trim()).toBe('继续上一局');
+    resumeButton(sameDay.root)!.click();
+    expect(textOf(sameDay.root, 'status')).toBe('进行中');
+    expect(readRun(dailyStore)?.mode).toBe('daily');
+    expect(readRun(dailyStore)?.daily).toBe(DAILY_DATE);
+    closeMounted();
+
+    const preservedDaily = dailyStore.getItem(RUN_KEY)!;
+    const otherDay = await mountView(READY_HASH, dailyStore, {
+      ...dailyStart(),
+      daily: '1970-01-03',
+    });
+    expect(resumeButton(otherDay.root)).toBeNull();
+    expect(discardButton(otherDay.root)).toBeNull();
+    expect(primary(otherDay.root).textContent?.trim()).toBe('开始游戏');
+    expect(dailyStore.getItem(RUN_KEY)).toBe(preservedDaily);
+    closeMounted();
+
+    // Opening the game normally does not resume or delete the daily round.
+    const normal = await mountView(READY_HASH, dailyStore);
+    expect(resumeButton(normal.root)).toBeNull();
+    expect(discardButton(normal.root)).toBeNull();
+    expect(primary(normal.root).textContent?.trim()).toBe('开始游戏');
+    expect(dailyStore.getItem(RUN_KEY)).toBe(preservedDaily);
+    closeMounted();
+
+    // A normal save is likewise not resumed by a daily opening.
+    const normalStore = new MemoryStore();
+    const normalFirst = await mountView(READY_HASH, normalStore);
+    primary(normalFirst.root).click();
+    const normalRaw = normalStore.getItem(RUN_KEY)!;
+    expect(readRun(normalStore)?.mode).toBe('normal');
+    closeMounted();
+
+    const dailyMismatch = await mountView(READY_HASH, normalStore, dailyStart());
+    expect(resumeButton(dailyMismatch.root)).toBeNull();
+    expect(discardButton(dailyMismatch.root)).toBeNull();
+    expect(primary(dailyMismatch.root).textContent?.trim()).toBe('开始游戏');
+    expect(normalStore.getItem(RUN_KEY)).toBe(normalRaw);
+  });
+
+  it('restores the stored difficulty tier and its best score when continuing', async () => {
+    const store = new MemoryStore();
+    const HARD_BEST_KEY = 'playground:v1:tetris.best.hard';
+    store.setItem(DIFFICULTY_KEY, 'hard');
+    store.setItem(HARD_BEST_KEY, '321');
+    const first = await mountView(READY_HASH, store);
+    expect(primary(first.root).textContent?.trim()).toBe('开始游戏');
+    primary(first.root).click();
+    expect(readRun(store)?.state.difficulty).toBe('hard');
+    closeMounted();
+
+    // The preference changes after the save; resuming must restore the round's tier.
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    const second = await mountView(READY_HASH, store);
+    expect(primary(second.root).textContent?.trim()).toBe('继续上一局');
+    resumeButton(second.root)!.click();
+    expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(textOf(second.root, 'best')).toBe('321');
+    expect(
+      second.root.querySelector<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty="hard"]',
+      )?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(readRun(store)?.state.difficulty).toBe('hard');
+
+    // A settled hard round writes the hard tier's best score, not the preference's.
+    playUntilGameOver(second);
+    await flushBestScoreWrites();
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(Number(store.getItem(HARD_BEST_KEY))).toBeGreaterThanOrEqual(321);
+  });
+
+  it('clears tetris.run when switching difficulty and replaces it on an in-game restart', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(SCORE_HASH, store);
+    primary(first.root).click();
+    for (let step = 0; step < 4; step += 1) {
+      sceneState.callbacks?.onAction('right');
+    }
+    sceneState.callbacks?.onAction('hardDrop');
+    expect(readRun(store)?.state.engine.score).toBe(100);
+
+    // Restarting the live round clears the old score and writes the fresh round.
+    sceneState.callbacks?.onAction('restart');
+    expect(textOf(first.root, 'status')).toBe('进行中');
+    expect(textOf(first.root, 'score')).toBe('0');
+    expect(readRun(store)?.state.engine.score).toBe(0);
+    expect(readRun(store)?.state.engine.status).toBe('running');
+
+    // Switching tier drops the stored round and shows the plain ready entry again.
+    difficultyButtonClick(first.root, 'hard');
+    expect(textOf(first.root, 'status')).toBe('待开始');
+    expect(readRun(store)).toBeNull();
+    expect(resumeButton(first.root)).toBeNull();
+    expect(discardButton(first.root)).toBeNull();
+    expect(primary(first.root).textContent?.trim()).toBe('开始游戏');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('hard');
+
+    primary(first.root).click();
+    expect(readRun(store)?.state.difficulty).toBe('hard');
+    expect(textOf(first.root, 'status')).toBe('进行中');
+  });
+
+  it('never reads, writes or clears tetris.run for challenge and ghost rounds', async () => {
+    const starts: ReadonlyArray<readonly [string, GameStart]> = [
+      [
+        'challenge',
+        {
+          seed: 7_777_001,
+          config: { difficulty: 'normal' },
+          challenge: { card: FRIEND_CARD },
+        },
+      ],
+      [
+        'ghost',
+        {
+          seed: 7_777_001,
+          config: { difficulty: 'normal' },
+          ghost: {} as NonNullable<GameStart['ghost']>,
+        },
+      ],
+    ];
+
+    for (const [label, start] of starts) {
+      const store = new MemoryStore();
+      store.setItem(RUN_KEY, `sentinel-${label}-save`);
+      const view = await mountView(READY_HASH, store, start);
+      expect(store.getItem(RUN_KEY), `${label} mount`).toBe(
+        `sentinel-${label}-save`,
+      );
+      expect(resumeButton(view.root)).toBeNull();
+      expect(discardButton(view.root)).toBeNull();
+
+      primary(view.root).click();
+      sceneState.callbacks?.onAction('right');
+      sceneState.callbacks?.onAction('pause');
+      sceneState.callbacks?.onAction('pause');
+      sceneState.callbacks?.onAction('restart');
+      difficultyButtonClick(view.root, 'hard');
+      expect(store.getItem(RUN_KEY), `${label} actions`).toBe(
+        `sentinel-${label}-save`,
+      );
+      closeMounted();
+
+      // A gameover settlement must not clear the key either.
+      const finished = await mountView(fullBoardHash(), store, start);
+      expect(textOf(finished.root, 'overlay-kicker')).toBe('GAME OVER');
+      expect(store.getItem(RUN_KEY), `${label} gameover`).toBe(
+        `sentinel-${label}-save`,
+      );
+      closeMounted();
+    }
+  });
+
+  it('keeps the resume and discard actions stacked, full-width and 44px tall at 320px', () => {
+    // The ready action group is a single-column grid with a gap, and both
+    // buttons fill their row and keep a 44px touch target, so on the
+    // narrowest 320px screen the two resume choices cannot overlap.
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-actions\s*\{[^}]*display:\s*grid[^}]*gap:\s*10px/s,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-card \.tetris-overlay-actions \.tetris-overlay-discard\s*\{[^}]*width:\s*100%[^}]*min-height:\s*44px/s,
+    );
+    expect(TETRIS_CSS).toMatch(
+      /\.tetris-overlay-card \.tetris-overlay-actions \.button\s*\{[^}]*width:\s*100%/s,
+    );
+  });
+
+  it('removes the pagehide listener on destroy', async () => {
+    const windowAdd = vi.spyOn(window, 'addEventListener');
+    const windowRemove = vi.spyOn(window, 'removeEventListener');
+    const baseline = listenerCount(windowAdd, windowRemove, 'pagehide');
+    const view = await mountView(READY_HASH);
+    expect(listenerCount(windowAdd, windowRemove, 'pagehide') - baseline).toBe(1);
+    view.handle.destroy();
+    expect(listenerCount(windowAdd, windowRemove, 'pagehide')).toBe(baseline);
+    view.root.remove();
+    mounted = null;
+  });
+});
+
+function difficultyButtonClick(root: HTMLElement, tier: 'easy' | 'normal' | 'hard'): void {
+  root
+    .querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    )!
+    .click();
+}
