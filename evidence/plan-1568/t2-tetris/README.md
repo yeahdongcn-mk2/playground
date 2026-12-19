@@ -14,16 +14,16 @@ Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mock
   `[data-testid="overlay-actions"]` 与唯一的 `[data-action="primary"]`，主按钮
   显示「继续上一局」并带 `data-testid="run-resume"`，旁边出现可点的
   `data-testid="run-discard"`「重新开始」。
-- **证据提交 revision**：`EVIDENCE_COMMIT_PLACEHOLDER`（本目录提交的固定 revision，下面是该 revision 的固定链接）。
+- **证据提交 revision**：`40bca176db3b660a7cac3a4bfe5ea6f0bab044fc`（本目录提交的固定 revision，下面是该 revision 的固定链接）。
 
 ## 固定 revision 证据链接
 
-- [Before 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/EVIDENCE_COMMIT_PLACEHOLDER/evidence/plan-1568/t2-tetris/before-tetris-resume-1440x1000.png)
-- [Before 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/EVIDENCE_COMMIT_PLACEHOLDER/evidence/plan-1568/t2-tetris/before-tetris-resume-320x640.png)
-- [After 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/EVIDENCE_COMMIT_PLACEHOLDER/evidence/plan-1568/t2-tetris/after-tetris-resume-1440x1000.png)
-- [After 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/EVIDENCE_COMMIT_PLACEHOLDER/evidence/plan-1568/t2-tetris/after-tetris-resume-320x640.png)
-- [采集报告 capture-report.json](https://github.com/yeahdongcn-mk2/playground/blob/EVIDENCE_COMMIT_PLACEHOLDER/evidence/plan-1568/t2-tetris/capture-report.json)
-- [采集脚本 capture.mjs](https://github.com/yeahdongcn-mk2/playground/blob/EVIDENCE_COMMIT_PLACEHOLDER/evidence/plan-1568/t2-tetris/capture.mjs)
+- [Before 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/before-tetris-resume-1440x1000.png)
+- [Before 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/before-tetris-resume-320x640.png)
+- [After 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/after-tetris-resume-1440x1000.png)
+- [After 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/after-tetris-resume-320x640.png)
+- [采集报告 capture-report.json](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/capture-report.json)
+- [采集脚本 capture.mjs](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/capture.mjs)
 - 源码固定 revision：[Before `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/tetris/tetris-view.ts) · [After `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4228f60c5d1fdadc22dd5454e47792fdcebac82f/src/games/tetris/tetris-view.ts)
 
 ## 同一场景与采集环境
