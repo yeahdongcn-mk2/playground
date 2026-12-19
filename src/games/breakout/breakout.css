@@ -139,12 +139,19 @@
  * and both buttons comfortably tappable at the 320px minimum. */
 .breakout-overlay-actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 18px;
 }
 
+.breakout-overlay-actions [hidden] {
+  display: none;
+}
+
 .breakout-overlay-card .breakout-overlay-actions .button {
   width: 100%;
+  min-width: 44px;
+  min-height: 44px;
   margin-top: 0;
 }
 
