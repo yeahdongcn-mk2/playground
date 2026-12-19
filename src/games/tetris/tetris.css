@@ -147,6 +147,14 @@
   margin-top: 0;
 }
 
+/* The resumable-ready discard action shares the full-width row and the 44px
+ * touch target of the primary action, so on the narrowest 320px screen the
+ * two buttons stack with the grid gap and never cover each other. */
+.tetris-overlay-card .tetris-overlay-actions .tetris-overlay-discard {
+  width: 100%;
+  min-height: 44px;
+}
+
 .tetris-overlay-card .tetris-overlay-actions .report-save-action {
   display: grid;
   width: 100%;

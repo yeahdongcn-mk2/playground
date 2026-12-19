@@ -1,0 +1,544 @@
+{
+  "script": "evidence/plan-1568/t2-tetris/capture.mjs",
+  "issue": 1568,
+  "subtask": "t2",
+  "title": "俄罗斯方块视图接入续玩存档与开始前续玩/重开入口",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1568/t2-tetris/capture.mjs",
+  "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+  "baselineShort": "2cbf6dae",
+  "afterCommit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
+  "afterShort": "80b9fd3a",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1568-t2-before",
+      "commit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+      "short": "2cbf6dae",
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161
+    },
+    "after": {
+      "root": ".plan/plan-1568-t2-after",
+      "commit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
+      "short": "80b9fd3a",
+      "productTreeSha256": "96e05722a6bd42afc6d4e06a9ef1785226c6a0acd82568ead18b143069688674",
+      "fileCount": 165
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenario": {
+    "url": "#/games/tetris?debug=1&seed=424242&piece=T",
+    "steps": [
+      "load the debug ordinary round in ready status",
+      "click the primary action to start",
+      "press ArrowLeft, ArrowRight, ArrowDown and Space (hard drop)",
+      "reload the page",
+      "wait for the ready overlay and capture it before resuming"
+    ],
+    "saveKey": "playground:v1:tetris.run",
+    "viewports": [
+      "1440x1000",
+      "320x640"
+    ]
+  },
+  "captures": [
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1568/t2-tetris/after-tetris-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 320223,
+      "sha256": "04031664c21966c97ef48ec4cbcbf056648fdae247754585549be9986e49b242",
+      "probe": {
+        "status": "ready",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "overlayActionsPresent": true,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "text": "继续上一局"
+        },
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "action": "primary",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 426,
+              "y": 560.7,
+              "width": 270,
+              "height": 45.55,
+              "right": 696,
+              "bottom": 606.25
+            },
+            "minHeight": "44px",
+            "color": "rgb(4, 18, 26)",
+            "background": "rgba(0, 0, 0, 0)"
+          },
+          {
+            "testid": "run-discard",
+            "action": "discard",
+            "text": "重新开始",
+            "className": "button button--ghost tetris-overlay-discard",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 426,
+              "y": 616.25,
+              "width": 270,
+              "height": 45.55,
+              "right": 696,
+              "bottom": 661.8
+            },
+            "minHeight": "44px",
+            "color": "rgb(226, 232, 240)",
+            "background": "rgba(15, 26, 44, 0.5)"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "tetris",
+          "mode": "normal",
+          "daily": null,
+          "state": {
+            "status": "running",
+            "score": 0,
+            "boardLocked": 4,
+            "difficulty": "normal",
+            "timing": {
+              "gravityClock": 83.39999999999998,
+              "softDropClock": 0
+            },
+            "roundSeed": 424242
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "discard-label",
+        "resume-label",
+        "touch-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1568/t2-tetris/after-tetris-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 132727,
+      "sha256": "571731710ccde432069e7cd967f64d3db75cedd0e6c9d401c28be9754f94d91b",
+      "probe": {
+        "status": "ready",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "overlayActionsPresent": true,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "text": "继续上一局"
+        },
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "action": "primary",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 85.2,
+              "y": 497.23,
+              "width": 149.59,
+              "height": 45.55,
+              "right": 234.8,
+              "bottom": 542.78
+            },
+            "minHeight": "44px",
+            "color": "rgb(4, 18, 26)",
+            "background": "rgba(0, 0, 0, 0)"
+          },
+          {
+            "testid": "run-discard",
+            "action": "discard",
+            "text": "重新开始",
+            "className": "button button--ghost tetris-overlay-discard",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 85.2,
+              "y": 552.78,
+              "width": 149.59,
+              "height": 45.55,
+              "right": 234.8,
+              "bottom": 598.33
+            },
+            "minHeight": "44px",
+            "color": "rgb(226, 232, 240)",
+            "background": "rgba(15, 26, 44, 0.5)"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "tetris",
+          "mode": "normal",
+          "daily": null,
+          "state": {
+            "status": "running",
+            "score": 0,
+            "boardLocked": 4,
+            "difficulty": "normal",
+            "timing": {
+              "gravityClock": 0,
+              "softDropClock": 0
+            },
+            "roundSeed": 424242
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "discard-label",
+        "resume-label",
+        "touch-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1568/t2-tetris/before-tetris-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 318315,
+      "sha256": "c51b2525dd06ae9d596aafc206925c3464648adcff7494e7a2e2c49f6fad427e",
+      "probe": {
+        "status": "ready",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "overlayActionsPresent": true,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "text": "开始游戏"
+        },
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "action": "primary",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 426,
+              "y": 588.47,
+              "width": 270,
+              "height": 45.55,
+              "right": 696,
+              "bottom": 634.02
+            },
+            "minHeight": "44px",
+            "color": "rgb(4, 18, 26)",
+            "background": "rgba(0, 0, 0, 0)"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-start",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1568/t2-tetris/before-tetris-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 130622,
+      "sha256": "88ee87ce65439ab27145535d833425568360914150539a298055720849f09ed7",
+      "probe": {
+        "status": "ready",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "overlayActionsPresent": true,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "text": "开始游戏"
+        },
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "action": "primary",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 85.2,
+              "y": 525.02,
+              "width": 149.59,
+              "height": 45.55,
+              "right": 234.8,
+              "bottom": 570.56
+            },
+            "minHeight": "44px",
+            "color": "rgb(4, 18, 26)",
+            "background": "rgba(0, 0, 0, 0)"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-start",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    }
+  ],
+  "assertions": {
+    "before": {
+      "before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-start",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-start",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    "after": {
+      "after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "discard-label",
+        "resume-label",
+        "touch-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ],
+      "after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-title",
+        "overlay-actions-present",
+        "single-primary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "discard-label",
+        "resume-label",
+        "touch-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    }
+  }
+}
