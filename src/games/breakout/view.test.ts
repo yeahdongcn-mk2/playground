@@ -3920,6 +3920,52 @@ describe('Breakout resume save', () => {
     }
   });
 
+  it('rejects saved runs whose tier config disagrees on lives or ball speed', async () => {
+    const baselineStore = new MemoryStore();
+    const baselineRoot = await mount(READY_HASH, baselineStore);
+    primaryButton(baselineRoot).click();
+    const baseline = readEnvelope(baselineStore);
+    expect(baseline.state.difficulty).toBe('normal');
+    expect(baseline.state.engine.config.lives).toBe(3);
+    expect(baseline.state.engine.config.ballSpeed).toBe(320);
+    closeMount();
+
+    const tampered: StoredEnvelope[] = [
+      {
+        ...baseline,
+        state: {
+          ...baseline.state,
+          engine: {
+            ...baseline.state.engine,
+            config: { ...baseline.state.engine.config, lives: 5 },
+          },
+        },
+      },
+      {
+        ...baseline,
+        state: {
+          ...baseline.state,
+          engine: {
+            ...baseline.state.engine,
+            config: { ...baseline.state.engine.config, ballSpeed: 280 },
+          },
+        },
+      },
+    ];
+
+    for (const envelope of tampered) {
+      const store = new MemoryStore();
+      store.setItem(RUN_KEY, JSON.stringify(envelope));
+      store.setItem(OTHER_RUN_KEY, 'keep-other');
+      const root = await mount(READY_HASH, store);
+      expect(store.getItem(RUN_KEY)).toBeNull();
+      expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
+      expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+      expect(primaryButton(root).dataset.testid).toBeUndefined();
+      closeMount();
+    }
+  });
+
   it('returns to the ready screen without deleting on mode or daily-date mismatch, and resumes only the matching day', async () => {
     const store = new MemoryStore();
     const dailyA: GameStart = {

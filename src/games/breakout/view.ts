@@ -464,7 +464,9 @@ function validateBreakoutStoredRunState(
   if (
     engine.config.width !== DEFAULT_BREAKOUT_CONFIG.width ||
     engine.config.height !== DEFAULT_BREAKOUT_CONFIG.height ||
+    engine.config.lives !== tier.lives ||
     engine.config.paddleWidth !== tier.paddleWidth ||
+    engine.config.ballSpeed !== tier.ballSpeed ||
     engine.config.ballSpeedGain !== tier.ballSpeedGain ||
     engine.config.maxBallSpeed !== tier.maxBallSpeed
   ) {
