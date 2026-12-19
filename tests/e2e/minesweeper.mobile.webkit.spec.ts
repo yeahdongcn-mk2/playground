@@ -1,4 +1,5 @@
 import { defineMinesweeperMobileTouchCases } from './minesweeper-mobile-touch-cases';
+import { defineMinesweeperResumeCases } from './minesweeper-resume-cases';
 import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
@@ -9,3 +10,4 @@ import { defineMinesweeperSettlementAchievementCases } from './settlement-achiev
  */
 defineMinesweeperMobileTouchCases();
 defineMinesweeperSettlementAchievementCases();
+defineMinesweeperResumeCases();
