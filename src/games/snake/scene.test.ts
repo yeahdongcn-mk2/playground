@@ -626,6 +626,40 @@ describe('snake scene timing snapshot', () => {
     expect(restoredLog).toContain('step:ate');
   });
 
+  it('swaps in a restored engine, clears transient timing and draws it', () => {
+    const original = new SnakeEngine({ rng: createSeededRng(7) });
+    original.start();
+    const source = new SnakeEngine({
+      rng: createSeededRng(7),
+      initialFood: { x: 11, y: 10 },
+    });
+    source.start();
+    expect(source.step()).toBe('ate');
+    const restored = SnakeEngine.fromSnapshot(source.snapshot());
+    const log: string[] = [];
+    const runtime = createRecordingRuntime();
+    const scene = new SnakeScene(
+      original,
+      createCallbacks(log).callbacks,
+    );
+    scene.attach(runtime.api);
+    scene.restoreTiming({ accumulator: 100 });
+    runtime.runtime.clear.length = 0;
+
+    scene.replaceEngine(restored);
+
+    expect(scene.readTiming()).toEqual({ accumulator: 0 });
+    expect(runtime.runtime.clear.length).toBeGreaterThan(0);
+    expect(restored.state.score).toBe(10);
+    expect(original.state.score).toBe(0);
+
+    scene.restoreTiming({ accumulator: 149 });
+    scene.update(1000, 1);
+    expect(restored.state.score).toBe(10);
+    expect(log.some((entry) => entry.startsWith('step:'))).toBe(true);
+    expect(original.state.score).toBe(0);
+  });
+
   it('validates restored timing and returns defensive copies', () => {
     const scene = new SnakeScene(new SnakeEngine(), createCallbacks().callbacks);
     const timing = scene.readTiming();
