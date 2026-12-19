@@ -311,6 +311,9 @@ describe('writeRunSave', () => {
   });
 
   it('rejects every invalid field without touching existing data', () => {
+    class Snapshot {
+      score = 1;
+    }
     const invalidEntries: readonly unknown[] = [
       null,
       undefined,
@@ -318,6 +321,8 @@ describe('writeRunSave', () => {
       { mode: 'challenge', savedAt: NOW, state: {} },
       { mode: 'daily', savedAt: NOW, state: {} },
       { mode: 'daily', daily: '2026-02-30', savedAt: NOW, state: {} },
+      { mode: 'daily', daily: '2025-02-29', savedAt: NOW, state: {} },
+      { mode: 'daily', daily: '2026-02-29', savedAt: NOW, state: {} },
       { mode: 'daily', daily: '2026-13-01', savedAt: NOW, state: {} },
       { mode: 'daily', daily: '2026-1-1', savedAt: NOW, state: {} },
       { mode: 'daily', daily: '', savedAt: NOW, state: {} },
@@ -328,6 +333,9 @@ describe('writeRunSave', () => {
       { mode: 'normal', savedAt: '123', state: {} },
       { mode: 'normal', savedAt: NOW, state: null },
       { mode: 'normal', savedAt: NOW, state: [] },
+      { mode: 'normal', savedAt: NOW, state: new Date(0) },
+      { mode: 'normal', savedAt: NOW, state: new Map([['score', 7]]) },
+      { mode: 'normal', savedAt: NOW, state: new Snapshot() },
       { mode: 'normal', savedAt: NOW, state: 'state' },
       { mode: 'normal', savedAt: NOW, state: 1 },
     ];
@@ -341,6 +349,51 @@ describe('writeRunSave', () => {
       expect(snapshot(store)).toEqual(before);
       expect(store.writes).toEqual([]);
     }
+  });
+
+  it('accepts strict calendar day boundaries on write and read', () => {
+    for (const daily of ['0099-12-31', '0000-01-01', '2024-02-29']) {
+      const { store, storage } = newStorage();
+      expect(
+        writeRunSave(storage, 'snake', {
+          mode: 'daily',
+          daily,
+          savedAt: NOW,
+          state: { score: 1 },
+        }),
+      ).toBe(true);
+      expect(
+        readRunSave(storage, 'snake', isRecordObject, {
+          mode: 'daily',
+          daily,
+        }),
+      ).toEqual({
+        version: 1,
+        gameId: 'snake',
+        mode: 'daily',
+        daily,
+        savedAt: NOW,
+        state: { score: 1 },
+      });
+      expect(store.values.has(SNAKE_RUN_KEY)).toBe(true);
+      expect(store.removes).toEqual([]);
+    }
+  });
+
+  it('accepts a null-prototype plain state object', () => {
+    const { storage } = newStorage();
+    const state: Record<string, unknown> = Object.assign(
+      Object.create(null) as Record<string, unknown>,
+      { score: 7 },
+    );
+    expect(
+      writeRunSave(storage, 'snake', {
+        mode: 'normal',
+        savedAt: NOW,
+        state,
+      }),
+    ).toBe(true);
+    expect(readAny(storage, 'snake')?.state).toEqual({ score: 7 });
   });
 
   it('rejects an unknown game id without touching storage', () => {
@@ -550,6 +603,70 @@ describe('readRunSave', () => {
     });
   });
 
+  it('returns a normal envelope when the normal mode expectation matches', () => {
+    const { store, storage } = newStorage();
+    expect(
+      writeRunSave(storage, 'snake', {
+        mode: 'normal',
+        savedAt: NOW,
+        state: { score: 7 },
+      }),
+    ).toBe(true);
+
+    expect(
+      readRunSave(storage, 'snake', isRecordObject, { mode: 'normal' }),
+    ).toEqual({
+      version: 1,
+      gameId: 'snake',
+      mode: 'normal',
+      savedAt: NOW,
+      state: { score: 7 },
+    });
+    expect(store.values.has(SNAKE_RUN_KEY)).toBe(true);
+    expect(store.removes).toEqual([]);
+  });
+
+  it('matches a normal envelope optional daily only when it equals the expected day', () => {
+    const hit = newStorage();
+    hit.store.seed(OTHER_KEYS);
+    hit.store.setRaw(SNAKE_RUN_KEY, storedEnvelope({ daily: DAILY }));
+    const hitBefore = snapshot(hit.store);
+
+    expect(
+      readRunSave(hit.storage, 'snake', isRecordObject, {
+        mode: 'normal',
+        daily: DAILY,
+      }),
+    ).toEqual({
+      version: 1,
+      gameId: 'snake',
+      mode: 'normal',
+      daily: DAILY,
+      savedAt: NOW,
+      state: { score: 7 },
+    });
+    expect(snapshot(hit.store)).toEqual(hitBefore);
+    expect(hit.store.removes).toEqual([]);
+
+    for (const raw of [
+      storedEnvelope(),
+      storedEnvelope({ daily: '2026-12-20' }),
+    ]) {
+      const { store, storage } = newStorage();
+      store.seed(OTHER_KEYS);
+      store.setRaw(SNAKE_RUN_KEY, raw);
+      const before = snapshot(store);
+      expect(
+        readRunSave(storage, 'snake', isRecordObject, {
+          mode: 'normal',
+          daily: DAILY,
+        }),
+      ).toBeNull();
+      expect(snapshot(store)).toEqual(before);
+      expect(store.removes).toEqual([]);
+    }
+  });
+
   it('returns null without deleting when expected mode or day mismatches', () => {
     const { store, storage } = newStorage();
     store.seed(OTHER_KEYS);
@@ -605,6 +722,8 @@ describe('readRunSave', () => {
       storedEnvelope({ mode: 'challenge' }),
       storedEnvelope({ mode: 'daily' }),
       storedEnvelope({ mode: 'daily', daily: '2026-02-30' }),
+      storedEnvelope({ mode: 'daily', daily: '2025-02-29' }),
+      storedEnvelope({ mode: 'daily', daily: '2026-02-29' }),
       storedEnvelope({ mode: 'daily', daily: '2026-13-01' }),
       storedEnvelope({ mode: 'daily', daily: '2026-1-1' }),
       storedEnvelope({ mode: 'normal', daily: 'bad' }),
