@@ -13,6 +13,7 @@ import {
   type BoardCell,
   type Cell,
   type Rotation,
+  type ResumableRng,
   type TetrominoType,
   type TetrisEngineOptions,
   type TetrisEngineSnapshot,
@@ -1014,6 +1015,103 @@ describe('TetrisEngine snapshot and restore', () => {
     expect(() => rng.setState(1.5)).toThrow(/uint32/);
   });
 
+  it('restores a non-resumable snapshot with the supplied rng for later bags', () => {
+    const original = new TetrisEngine({ initialPiece: 'I' });
+    original.start();
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.rngState).toBeNull();
+
+    const backing = createSeededRng(42);
+    let draws = 0;
+    const supplied: ResumableRng = Object.assign(
+      (): number => {
+        draws += 1;
+        return backing();
+      },
+      {
+        getState: (): number => backing.getState(),
+        setState: (state: number): void => {
+          backing.setState(state);
+        },
+      },
+    );
+
+    const restored = TetrisEngine.fromSnapshot(saved, { rng: supplied });
+    expect(restored.state).toEqual(original.state);
+
+    // While the saved bag still has pieces, no randomness is drawn: the queue
+    // and board must continue exactly as the original round.
+    for (let i = 0; i < 3; i += 1) {
+      expect(restored.hardDrop()).toEqual(original.hardDrop());
+      expect(restored.state).toEqual(original.state);
+    }
+    expect(draws).toBe(0);
+
+    // Exhausting the saved bag draws from the supplied rng; the sequence must
+    // match a mulberry32 stream initialized with the same state.
+    const reference = TetrisEngine.fromSnapshot(restored.snapshot());
+    for (let i = 0; i < 8; i += 1) {
+      expect(restored.hardDrop()).toEqual(reference.hardDrop());
+      expect(restored.state).toEqual(reference.state);
+      expect(restored.snapshot()).toEqual(reference.snapshot());
+    }
+    expect(draws).toBeGreaterThan(0);
+  });
+
+  it('keeps a custom resumable rng sequence and ignores plain rng callbacks', () => {
+    const createCustomRng = (seed: number): ResumableRng => {
+      let state = seed >>> 0;
+      const rng = (() => {
+        state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+        return state / 4_294_967_296;
+      }) as ResumableRng;
+      rng.getState = () => state;
+      rng.setState = (nextState: number) => {
+        state = nextState >>> 0;
+      };
+      return rng;
+    };
+
+    const original = new TetrisEngine({
+      rng: createCustomRng(9),
+      initialPiece: 'I',
+    });
+    original.start();
+    original.hardDrop();
+    original.hardDrop();
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.rngState).toEqual(expect.any(Number));
+
+    // Supplying the same custom implementation restores its state instead of
+    // silently rebuilding mulberry32 from the numeric rngState.
+    const restored = TetrisEngine.fromSnapshot(saved, {
+      rng: createCustomRng(0),
+    });
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    for (let i = 0; i < 12; i += 1) {
+      expect(restored.hardDrop()).toEqual(original.hardDrop());
+      expect(restored.state).toEqual(original.state);
+      expect(restored.snapshot()).toEqual(original.snapshot());
+    }
+
+    // Without a resumable rng the engine falls back to mulberry32; a plain
+    // callback is ignored when rngState is recorded.
+    const fallback = TetrisEngine.fromSnapshot(saved);
+    let plainCalls = 0;
+    const ignored = TetrisEngine.fromSnapshot(saved, {
+      rng: () => {
+        plainCalls += 1;
+        return 0.5;
+      },
+    });
+    expect(ignored.snapshot()).toEqual(fallback.snapshot());
+    for (let i = 0; i < 12; i += 1) {
+      expect(ignored.hardDrop()).toEqual(fallback.hardDrop());
+      expect(ignored.snapshot()).toEqual(fallback.snapshot());
+    }
+    expect(plainCalls).toBe(0);
+  });
+
   it('returns defensive snapshots and restores from defensive copies', () => {
     const original = makeEngine();
     original.start();
@@ -1042,6 +1140,18 @@ describe('TetrisEngine snapshot and restore', () => {
 
     const badBoard = emptyBoard();
     badBoard[0]![0] = 'X' as unknown as BoardCell;
+    const active = snapshot.active;
+    if (!active) {
+      throw new Error('Expected the default snapshot to have an active piece.');
+    }
+    const activeCell = tetrominoCells(active.type, active.rotation)[0];
+    if (!activeCell) {
+      throw new Error('Expected the active piece to occupy cells.');
+    }
+    const overlappingBoard = emptyBoard();
+    overlappingBoard[active.y + activeCell.y]![
+      active.x + activeCell.x
+    ] = active.type;
     const corruptions: unknown[] = [
       null,
       { ...snapshot, config: { ...snapshot.config, width: 3 } },
@@ -1056,6 +1166,13 @@ describe('TetrisEngine snapshot and restore', () => {
       { ...snapshot, gravityMs: 0 },
       { ...snapshot, bag: ['I', 'I'] },
       { ...snapshot, active: { ...snapshot.active, type: 'X' } },
+      { ...snapshot, active: null },
+      { ...snapshot, status: 'running', active: null },
+      { ...snapshot, status: 'paused', active: null },
+      { ...snapshot, status: 'gameover' },
+      { ...snapshot, active: { ...active, x: WIDTH } },
+      { ...snapshot, active: { ...active, y: -100 } },
+      { ...snapshot, board: overlappingBoard },
       { ...snapshot, initialPiece: 'not-a-piece' },
     ];
 
@@ -1065,6 +1182,22 @@ describe('TetrisEngine snapshot and restore', () => {
         /Invalid Tetris engine snapshot/,
       );
     }
+  });
+
+  it('accepts legal active placements and paused snapshots', () => {
+    const hugging = makeEngine({
+      initialPiece: { type: 'I', rotation: 1, x: -2, y: 5 },
+    });
+    expect(validateTetrisEngineSnapshot(hugging.snapshot())).toEqual(
+      hugging.snapshot(),
+    );
+
+    const paused = makeEngine();
+    paused.start();
+    paused.pause();
+    const snapshot = paused.snapshot();
+    expect(snapshot.status).toBe('paused');
+    expect(validateTetrisEngineSnapshot(snapshot)).toEqual(snapshot);
   });
 
   it('serializes a full snapshot as plain JSON data', () => {

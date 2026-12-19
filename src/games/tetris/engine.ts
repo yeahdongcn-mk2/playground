@@ -96,10 +96,12 @@ export const DEFAULT_TETRIS_CONFIG: Readonly<TetrisConfig> = {
  * keep advancing it exactly as if the engine had never been interrupted.
  *
  * `rngState` is the internal uint32 of a resumable RNG (such as
- * `createSeededRng(seed)`); it is `null` only when the engine was built with a
- * non-resumable source like `Math.random`, in which case restoring reuses
- * `options.rng` or a fresh random source. `gravityMs` is stored verbatim so
- * custom difficulty parameters restore without recomputing them.
+ * `createSeededRng(seed)`), or `null` when the engine was built with a
+ * non-resumable source like `Math.random`. When restoring a non-null state,
+ * pass the original resumable RNG as `options.rng` if it is not mulberry32;
+ * otherwise a mulberry32 stream is rebuilt from `rngState`. A `null` state
+ * reuses `options.rng` or a fresh random source. `gravityMs` is stored verbatim
+ * so custom difficulty parameters restore without recomputing them.
  */
 export interface TetrisEngineSnapshot {
   readonly config: TetrisConfig;
@@ -416,7 +418,7 @@ export function gravityMsForLevel(
  */
 export interface ResumableRng {
   (): number;
-  /** Current internal 32-bit state. */
+  /** Current internal state as a uint32 (0 .. 0xffff_ffff). */
   getState(): number;
   /** Reset the internal state to a uint32 previously returned by getState(). */
   setState(state: number): void;
@@ -447,7 +449,12 @@ export function createSeededRng(seed: number): ResumableRng {
   return rng;
 }
 
-function isResumableRng(rng: () => number): rng is ResumableRng {
+function isResumableRng(
+  rng: (() => number) | undefined,
+): rng is ResumableRng {
+  if (!rng) {
+    return false;
+  }
   const candidate = rng as Partial<ResumableRng>;
   return (
     typeof candidate.getState === 'function' &&
@@ -569,9 +576,13 @@ export class TetrisEngine {
    * restored engine continues the same board, piece sequence, RNG stream and
    * scoring state; `restart()` also restores the original starting options.
    *
-   * A snapshot with `rngState: null` (a non-resumable source was injected)
-   * cannot record the old source's progress, so it uses `options.rng` when
-   * supplied or a fresh `Math.random` source.
+   * When `rngState` is non-null, a resumable `options.rng` (one exposing
+   * `getState`/`setState`) is adopted and reset to that state so a custom PRNG
+   * keeps its own sequence; otherwise a mulberry32 stream (`createSeededRng`)
+   * is rebuilt from `rngState`. A non-resumable `options.rng` is ignored in
+   * that case. A snapshot with `rngState: null` cannot record the old source's
+   * progress, so it uses `options.rng` when supplied or a fresh `Math.random`
+   * source.
    */
   static fromSnapshot(
     snapshot: unknown,
@@ -589,10 +600,17 @@ export class TetrisEngine {
       initialPiece: normalized.initialPiece ?? undefined,
       nextQueue: normalized.initialQueue,
     });
-    engine.rng =
-      normalized.rngState !== null
-        ? rngFromState(normalized.rngState)
-        : (options.rng ?? Math.random);
+    const providedRng = options.rng;
+    if (normalized.rngState !== null) {
+      if (isResumableRng(providedRng)) {
+        providedRng.setState(normalized.rngState);
+        engine.rng = providedRng;
+      } else {
+        engine.rng = rngFromState(normalized.rngState);
+      }
+    } else {
+      engine.rng = providedRng ?? Math.random;
+    }
     engine.board = cloneBoard(normalized.board);
     engine.queue = [...normalized.queue];
     engine.bag = [...normalized.bag];
@@ -951,7 +969,10 @@ export function validateTetrisEngineSnapshot(
   if (!isTetrisStatus(status)) {
     return null;
   }
-  if (status === 'gameover' && active !== null) {
+  if ((status === 'gameover') !== (active === null)) {
+    return null;
+  }
+  if (active !== null && !isActivePlacementValid(active, board, config)) {
     return null;
   }
   const score = value.score;
@@ -996,6 +1017,24 @@ export function validateTetrisEngineSnapshot(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isActivePlacementValid(
+  active: PieceState,
+  board: Board,
+  config: TetrisConfig,
+): boolean {
+  for (const cell of PIECE_CELLS[active.type][active.rotation]) {
+    const x = active.x + cell.x;
+    const y = active.y + cell.y;
+    if (x < 0 || x >= config.width || y < 0 || y >= config.height) {
+      return false;
+    }
+    if (board[y]?.[x] !== null) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isTetrominoType(value: unknown): value is TetrominoType {
