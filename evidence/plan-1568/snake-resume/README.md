@@ -3,7 +3,7 @@
 本目录是 Issue #1568 任务 t1 的真实浏览器 Before / After 视觉证据：贪食蛇普通局走几步后刷新页面时，开始前 READY 遮罩从旧版只有「开始游戏」变为可续玩的「继续上一局」与「重新开始」双入口，同时 `snake.run` 中保存的上一局保持原样，点击「继续上一局」后才恢复同一局。所有截图均由固定 Playwright 容器内的真实 Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mockup，没有裁切或拼接。
 
 - **Before 基线**：`2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71`（`2cbf6dae`，main 基线）— 旧 [`snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/snake/snake-view.ts) / [`snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/snake/snake.css)。该基线没有共享续玩存档 `src/share/run-save.ts`，也没有贪食蛇引擎的 `snapshot/fromSnapshot` 与场景时序快照；刷新后只显示旧的「开始游戏」入口，HUD 为 0 分、长度 3，且不会写入 `snake.run`。
-- **After 产品提交**：`0b0d0a468bb56decffdbedd844f52d8e841f04af`（`0b0d0a46`，本任务产品提交，含测试与 `scene.ts` 的引擎替换接口；后续只提交证据文件与本 README，不改变产品源码）— 新 [`snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake-view.ts)、[`snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake.css)、[`scene.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/scene.ts) 与 [`snake-view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake-view.test.ts)。续玩读写接入共享 `run-save` 与贪食蛇 `run-state` 契约，校验入口为 `parseSnakeRunState`。刷新后开始前界面仍是 `ready` 状态和 0/3 的新局 HUD，保存的 `snake.run` 不被覆盖；READY 遮罩保留 `[data-testid="overlay-actions"]` 与单个 `[data-action="primary"]`，主按钮改为带 `data-testid="run-resume"` 的「继续上一局」，旁边是 `data-testid="run-discard"` 的「重新开始」。点击继续后恢复引擎状态、分数、难度档、暂停 / 运行状态与场景计时；点击重新开始只删除 `snake.run` 并新开一局。
+- **After 产品提交**：`0b0d0a468bb56decffdbedd844f52d8e841f04af`（`0b0d0a46`，本任务产品提交，含测试与 `scene.ts` 的引擎替换接口；后续只提交证据文件与本 README，不改变产品源码）— 新 [`snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake-view.ts)、[`snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake.css)、[`scene.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/scene.ts) 与 [`snake-view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake-view.test.ts)。续玩读写接入共享 `run-save` 与贪食蛇 `run-state` 契约，校验入口为 `parseSnakeRunState`。刷新后开始前界面仍是 `ready` 状态和 0/3 的新局 HUD，保存的 `snake.run` 不被覆盖；READY 遮罩保留 `[data-testid="overlay-actions"]` 与单个 `[data-action="primary"]`，主按钮改为带 `data-testid="run-resume"` 的「继续上一局」，旁边是 `data-testid="run-discard"` 的「重新开始」。点击继续后恢复引擎状态、分数、难度档、暂停 / 运行状态与场景计时；点击重新开始会清除旧存档并立刻开始新一局（新局运行时再写入新的 `snake.run`，测试断言旧进度被替换）。
 - 采集脚本：[`capture.mjs`](./capture.mjs)
 - 采集报告（逐项断言、几何、存档摘要、PNG 尺寸 / 字节 / sha256）：[`capture-report.json`](./capture-report.json)
 
@@ -33,13 +33,13 @@ After 截图由 `0b0d0a468bb56decffdbedd844f52d8e841f04af` 的完整产品树构
 
 - **采集环境**：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内真实 Chromium headless `156.0.8078.80`；`source=container`、`target=desktop`、`engine=chromium`、DPR 1、`theme=dark`、`reducedMotion: reduce`、`zh-CN`、UTC；视口截图（`fullPage: false`）。
 - **同一场景**：两阶段都在相同视口（1440×1000 与 320×640）、相同主题与 locale 下打开 `#/games/snake?debug=1&food=11,10&seed=7&ticks=3`，按空格开始普通局，固定推进 3 tick（得分 10、长度 4、normal 最高分 10 已落盘），然后 `reload()` 回到开始前 READY 遮罩再截图；两棵树除各自产品代码外使用同一采集脚本与参数。
-- **存档状态**：Before 基线不写 `snake.run`（报告中断言 `before-no-run-save`）；After 在刷新前写入完整的 `snake.run` envelope（version 1、mode normal、引擎状态 running、score 10、长度 4），刷新后等待玩家选择期间逐字节不修改（报告断言其仍为运行态、score 10、长度 4）。
+- **存档状态**：Before 基线不写 `snake.run`（报告中断言 `before-no-run-save`）；After 在刷新前写入完整的 `snake.run` envelope（version 1、mode normal、引擎状态 running、score 10、长度 4），刷新后等待玩家选择期间不写入或覆盖 `snake.run`：报告断言其摘要字段仍为运行态、score 10、长度 4 等，`snake-view.test.ts` 另有断言确认等待期间该存储值逐字节不变。
 
 ## 断言与结果摘要
 
 - Before 桌面 / 手机：READY 遮罩只有「开始游戏」主按钮，无 `run-resume` / `run-discard`，无 `snake-overlay-actions--resume`，HUD 0 分 / 长度 3 / 最高分 10，无横向滚动；320×640 主按钮高度 45.55px。
-- After 桌面 / 手机：READY 遮罩主按钮文案为「继续上一局」（`data-testid="run-resume"`，仍是唯一 `[data-action="primary"]`），旁边新增「重新开始」（`data-testid="run-discard"`）；`overlay-actions` 保留原 testid 并附加 `snake-overlay-actions--resume`；HUD 保持新局 0 分 / 长度 3 / 最高分 10，调试接缝状态仍为 `ready`；`snake.run` 原样保留。
-- 320×640 下两按钮同一行并排、互不遮挡、不超出卡片与视口：续玩按钮 106×44.02px，重新开始按钮 106×44.02px，均 ≥44px；页面无横向滚动。桌面两按钮各 150×45.55px。
+- After 桌面 / 手机：READY 遮罩主按钮文案为「继续上一局」（`data-testid="run-resume"`，仍是唯一 `[data-action="primary"]`），旁边新增「重新开始」（`data-testid="run-discard"`）；`overlay-actions` 保留原 testid 并附加 `snake-overlay-actions--resume`；HUD 保持新局 0 分 / 长度 3 / 最高分 10，调试接缝状态仍为 `ready`；`snake.run` 摘要字段保持原样（逐字节不变由单元测试断言）。
+- 320×640 下两按钮同一行并排、互不遮挡、不超出卡片与视口：续玩按钮 106×44.02px，重新开始按钮 106×44.02px，均 ≥44px；页面无横向滚动。桌面两按钮各 150×45.55px。这些真实几何来自本采集报告；CI 单测静态断言 CSS 的网格与 44px 规则，当前没有自动化的贪食蛇续玩 e2e 布局断言。
 
 | 文件 | 阶段 | 视口 | PNG 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
