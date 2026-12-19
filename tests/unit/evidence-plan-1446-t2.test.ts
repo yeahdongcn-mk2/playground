@@ -41,6 +41,7 @@ const BEFORE_PRODUCT_FILE_COUNT = 161;
 const AFTER_PRODUCT_FILE_COUNT = 161;
 const CAPTURE_COMMAND =
   `npm run screenshots:container -- ${SCRIPT_NAME} --after-commit ${AFTER_COMMIT}`;
+const FIXED_CLOCK = '2026-12-18T12:00:00Z';
 
 interface PinnedProvenance {
   readonly commit: string;
@@ -117,6 +118,26 @@ function functionBody(source: string, name: string): string {
     }
   }
   throw new Error(`unterminated function: ${name}`);
+}
+
+/** The brace-matched body of the object literal assigned to `name:`. */
+function propertyObjectBody(source: string, name: string): string {
+  const match = new RegExp(`\\b${name}\\s*:\\s*\\{`).exec(source);
+  if (!match) {
+    throw new Error(`missing object property: ${name}`);
+  }
+  const open = match.index + match[0].length - 1;
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1;
+    if (source[index] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(open, index + 1);
+      }
+    }
+  }
+  throw new Error(`unterminated object property: ${name}`);
 }
 
 function productDigest(
@@ -437,6 +458,68 @@ describe('plan-1446-t2 fixed archive provenance', () => {
     expect(flatReadme).not.toContain('与当前工作树产品树一致');
     expect(flatReadme).not.toMatch(/当前工作树[^。]{0,60}?(?:一致|相同|等于)/);
     expect(flatReadme).not.toMatch(/After[^。]{0,40}?与当前工作树/);
+  });
+});
+
+describe('plan-1446-t2 fixed browser clock', () => {
+  it('pins one shared FIXED_CLOCK before the first navigation and records it in the scenario', () => {
+    const code = stripComments(captureSource);
+    expect(code).toContain(`const FIXED_CLOCK = '${FIXED_CLOCK}';`);
+    expect(code).toContain(
+      'await page.clock.install({ time: new Date(FIXED_CLOCK) });',
+    );
+    expect(code).toContain(
+      'await page.clock.setFixedTime(new Date(FIXED_CLOCK));',
+    );
+
+    const installIndex = code.indexOf(
+      'await page.clock.install({ time: new Date(FIXED_CLOCK) });',
+    );
+    const setFixedIndex = code.indexOf(
+      'await page.clock.setFixedTime(new Date(FIXED_CLOCK));',
+    );
+    const firstGotoIndex = code.indexOf('page.goto(');
+    expect(installIndex).toBeGreaterThanOrEqual(0);
+    expect(setFixedIndex).toBeGreaterThanOrEqual(0);
+    expect(firstGotoIndex).toBeGreaterThanOrEqual(0);
+    expect(installIndex).toBeLessThan(firstGotoIndex);
+    expect(setFixedIndex).toBeLessThan(firstGotoIndex);
+
+    // The clock is installed inside the capture flow that performs the
+    // navigation, so no other navigation can start before it is pinned.
+    const playBody = functionBody(code, 'playToSettlement');
+    expect(playBody.indexOf('page.clock.install({ time: new Date(FIXED_CLOCK) })')).toBeGreaterThanOrEqual(0);
+    expect(playBody.indexOf('page.clock.setFixedTime(new Date(FIXED_CLOCK))')).toBeGreaterThanOrEqual(0);
+    expect(playBody.indexOf('page.goto(')).toBeGreaterThan(
+      playBody.indexOf('page.clock.install({ time: new Date(FIXED_CLOCK) })'),
+    );
+    expect(playBody.indexOf('page.goto(')).toBeGreaterThan(
+      playBody.indexOf('page.clock.setFixedTime(new Date(FIXED_CLOCK))'),
+    );
+
+    // Both archive phases share the one fixed clock, and the report scenario
+    // records that exact constant rather than a copied literal or current time.
+    // Brace matching bounds the assertion to the scenario object itself, so a
+    // fixedClock moved into a later object (such as environment) cannot pass.
+    const scenarioBody = propertyObjectBody(code, 'scenario');
+    expect(scenarioBody).toMatch(/\bfixedClock:\s*FIXED_CLOCK\s*,/);
+    expect(scenarioBody.match(/\bfixedClock:/g)).toHaveLength(1);
+    expect(code.match(/\bfixedClock:\s*FIXED_CLOCK\b/g)).toHaveLength(1);
+    expect(code).not.toContain('Date.now()');
+  });
+
+  it('documents the fixed clock value and date-independent recapture in the README', () => {
+    const flatReadme = readme.replace(/\s+/g, ' ');
+    expect(flatReadme).toContain(FIXED_CLOCK);
+    expect(flatReadme).toContain('FIXED_CLOCK');
+    expect(flatReadme).toContain(
+      'page.clock.install({ time: new Date(FIXED_CLOCK) })',
+    );
+    expect(flatReadme).toContain(
+      'page.clock.setFixedTime(new Date(FIXED_CLOCK))',
+    );
+    expect(flatReadme).toContain('Before/After 共用同一固定时钟');
+    expect(flatReadme).toContain('同一固定归档树在任意日期复采应字节可复现');
   });
 });
 
