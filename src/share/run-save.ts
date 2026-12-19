@@ -34,10 +34,12 @@
  *
  * Storage failures are silent: a throwing or unavailable store makes a read
  * return `null`, a write return `false` and a clear a no-op. The module never
- * reads a clock, DOM, network or randomness and has no runtime imports or
- * runtime dependencies: `savedAt` is caller-injected and browser storage is
- * always passed in.
+ * reads a clock, DOM, network or randomness, and its only runtime import is
+ * the shared strict date-key validator from `./date-key`: `savedAt` is
+ * caller-injected and browser storage is always passed in.
  */
+
+import { isCalendarDateKey } from './date-key';
 
 /** Schema version written to and accepted from every run save. */
 export const RUN_SAVE_VERSION = 1;
@@ -152,9 +154,6 @@ const ABSENT_VALUE = '\u0000absent';
 /** Namespace prefix applied when a raw localStorage-like object is passed. */
 const RAW_STORAGE_PREFIX = 'playground:v1:';
 
-/** Exactly four digits for the year, two for the month and two for the day. */
-const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 /** True only for plain objects with an `Object.prototype` or `null` prototype. */
 function isPlainObject(
   value: unknown,
@@ -175,35 +174,6 @@ function isRunSaveGameId(value: unknown): value is RunSaveGameId {
   return (
     typeof value === 'string' &&
     (RUN_SAVE_GAME_IDS as readonly string[]).includes(value)
-  );
-}
-
-/**
- * True when `value` is a real calendar day in `YYYY-MM-DD` form.
- *
- * The same strict check as the daily-round contract: years below 100 are
- * shifted by the 400-year Gregorian cycle because `Date.UTC` maps them to
- * 1900-1999, and rebuilding the instant rejects normalising inputs such as
- * `2026-02-30` or `2026-13-01`.
- */
-function isCalendarDateKey(value: unknown): value is string {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  const match = DATE_KEY_PATTERN.exec(value);
-  if (match === null) {
-    return false;
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const utcYear = year < 100 ? year + 400 : year;
-  const probe = new Date(Date.UTC(utcYear, month - 1, day));
-  return (
-    probe.getUTCFullYear() === utcYear &&
-    probe.getUTCMonth() === month - 1 &&
-    probe.getUTCDate() === day
   );
 }
 

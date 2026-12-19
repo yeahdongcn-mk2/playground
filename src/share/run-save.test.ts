@@ -206,9 +206,34 @@ describe('run-save contract constants and keys', () => {
     expect(SAVE_FILE_MAX_KEYS).toBe(200);
   });
 
-  it('has no runtime imports and no new dependency surface', () => {
+  it('imports only the shared date-key validator and keeps no duplicate date-key logic', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
-    expect(source).not.toMatch(/^\s*import\s/m);
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    const allImports = [
+      ...source.matchAll(
+        /^\s*import\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm,
+      ),
+    ].map((match) => match[1]);
+    expect(allImports).toEqual(['./date-key']);
+    expect(source).toMatch(
+      /^\s*import\s+\{\s*isCalendarDateKey\s*\}\s+from\s+['"]\.\/date-key['"];?\s*$/m,
+    );
+    for (const token of [
+      'DATE_KEY_PATTERN',
+      '146_097',
+      '146097',
+      'Date.UTC',
+      '\\d{4}',
+    ]) {
+      expect(code, `must not duplicate ${token}`).not.toContain(token);
+    }
+    expect(code).not.toMatch(/\bfunction\s+isCalendarDateKey\b/);
+    expect(code).not.toMatch(/\blet\s+isCalendarDateKey\b|\bconst\s+isCalendarDateKey\b/);
+    expect(code).not.toMatch(/year\s*<\s*100/);
+    expect(code).not.toMatch(/year\s*\+\s*400/);
+    expect(code).toContain('isCalendarDateKey(');
   });
 });
 

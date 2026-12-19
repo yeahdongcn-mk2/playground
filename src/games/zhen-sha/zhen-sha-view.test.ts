@@ -15,6 +15,7 @@ import {
 } from '../../share/ghost-contract';
 import { decodeGhostLink } from '../../share/ghost-link';
 import { createGhostLedger, GHOST_LEDGER_STORAGE_KEY } from '../../share/ghost-ledger';
+import { RUN_SAVE_MAX_BYTES } from '../../share/run-save';
 import { dailyGameId, dailySeed } from '../../share/daily';
 import {
   createDailyRecords,
@@ -40,6 +41,7 @@ import { createGhostSession } from './ghost-session';
 import { ALL_ACHIEVEMENTS_UNLOCKED_TEXT } from '../achievement-settlement';
 import { zhenShaGame } from './index';
 import {
+  MAX_PERSISTED_DUEL_EVENTS,
   mountZhenSha,
   type ZhenShaDebugApiWithSettlement,
   type ZhenShaDebugStateWithSettlement,
@@ -2344,6 +2346,16 @@ describe('first-visit tutorial', () => {
     expect(services.store.getItem('playground:v1:zhen-sha.tutorial')).toBeNull();
 
     const remounted = remount(services);
+    // The previous unfinished duel is offered for resume on the remount; pick
+    // a fresh start to reach the tutorial's stretched opening again.
+    const discard = remounted.root.querySelector<HTMLButtonElement>(
+      '[data-testid="run-discard"]',
+    );
+    expect(discard).not.toBeNull();
+    discard?.click();
+    // The discard started a fresh wall-clock loop; prime its zero-delta frame
+    // exactly as the remount helper does before advancing ticks.
+    primeLoop();
     const tutorial = hint(remounted.root);
     expect(tutorial.hidden).toBe(false);
     expect(note(remounted.root, 'gesture-note').hidden).toBe(true);
@@ -4125,5 +4137,593 @@ describe('zhen-sha settlement achievement feedback', () => {
     const limit = Number(maxWidth?.[1]);
     expect(limit).toBeGreaterThan(120);
     expect(limit).toBeLessThanOrEqual(150);
+  });
+});
+
+
+type SavedZhenShaRun = {
+  mode: 'normal' | 'daily';
+  daily?: string;
+  state: {
+    engine: {
+      version: number;
+      stepIndex: number;
+      momentum: number;
+      perfects: number;
+      score: number;
+      status: string;
+    };
+    events: readonly { type: string; step: number }[];
+  };
+};
+
+describe('zhen-sha run resume', () => {
+  const RUN_KEY = 'playground:v1:zhen-sha.run';
+  const DAILY_DATE = '1970-01-06';
+  const OTHER_DATE = '1970-01-13';
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'zhen-sha',
+    gameTitle: '镇煞',
+    result: 'won',
+    primaryNumber: 1900,
+    secondaryNumbers: [3],
+    timeLabel: '2026-12-04 08:05',
+    accent: '#b33a2b',
+  };
+
+  function unmountCurrent(view: MountedView): void {
+    unmountView(view);
+    mounted = null;
+  }
+
+  function mountDebugWith(
+    services: GameServices,
+    start?: GameStart,
+    hash = '#/games/zhen-sha?debug=1',
+  ): { view: MountedView; api: ZhenShaDebugApiWithSettlement } {
+    window.location.hash = hash;
+    const view = mountView(undefined, services, start);
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('expected the debug seam');
+    }
+    return { view, api };
+  }
+
+  /** Mount the ordinary production route with no debug seam. */
+  function mountProductionWith(services: GameServices): MountedView {
+    window.location.hash = '#/games/zhen-sha';
+    return mountView(undefined, services);
+  }
+
+  function button(root: ParentNode, testId: string): HTMLButtonElement {
+    return required<HTMLButtonElement>(root, `[data-testid="${testId}"]`);
+  }
+
+  function firstPerfect(api: ZhenShaDebugApiWithSettlement): void {
+    api.step(FIRST_TELEGRAPH_TICKS);
+    api.input('block');
+    api.step(1);
+  }
+
+  function finishWin(api: ZhenShaDebugApiWithSettlement): ZhenShaDebugStateWithSettlement {
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    api.input('block');
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    api.input('block');
+    api.step(1);
+    api.input('charge');
+    api.step(1);
+    api.input('strike');
+    api.step(1);
+    return api.getState();
+  }
+
+  function dailyStart(date: string): GameStart {
+    const seed = dailySeed(date, 'zhen-sha');
+    if (typeof seed !== 'number') {
+      throw new Error(`Expected ${date} to rotate to zhen-sha`);
+    }
+    return { seed, config: { difficulty: 'normal' }, daily: date };
+  }
+
+  function runEnvelope(raw: string): SavedZhenShaRun {
+    return JSON.parse(raw) as SavedZhenShaRun;
+  }
+
+  function makeGhostRun(): GhostRun {
+    const session = createGhostSession({
+      firstTelegraphTicks: FIRST_TELEGRAPH_TICKS,
+    });
+    const engine = new ZhenShaEngine();
+    const inputs: readonly { action: GhostAction; tick: number }[] = [
+      { action: 'block', tick: 180 },
+      { action: 'block', tick: 360 },
+      { action: 'block', tick: 540 },
+      { action: 'charge', tick: 541 },
+      { action: 'strike', tick: 542 },
+    ];
+    for (const input of inputs) {
+      engine.input(input.action, input.tick);
+      session.recordInput(input.action, input.tick);
+    }
+    while (engine.currentStatus === 'playing') {
+      engine.step();
+    }
+    const snapshot = engine.snapshot();
+    if (snapshot.status === 'playing') {
+      throw new Error('ghost engine did not settle');
+    }
+    return session.finishLocal({
+      status: snapshot.status,
+      elapsedMs: snapshot.elapsedMs,
+      perfects: snapshot.perfects,
+    });
+  }
+
+  afterEach(() => {
+    if (mounted !== null) {
+      unmountView(mounted);
+    }
+    window.location.hash = '';
+  });
+
+  it('saves after the first tick, freezes behind the prompt and resumes the full duel', () => {
+    const services = createServices();
+    const { view, api } = mountDebugWith(services);
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+
+    // One tick is enough to create the snapshot; the first perfect parry adds
+    // momentum, score and an event to the saved state.
+    api.step(FIRST_TELEGRAPH_TICKS);
+    expect(services.store.getItem(RUN_KEY)).not.toBeNull();
+    api.input('block');
+    api.step(1);
+    const before = api.getState();
+    expect(before.step).toBe(181);
+    expect(before.momentum).toBe(1);
+    expect(before.perfects).toBe(1);
+
+    unmountCurrent(view);
+    const savedRaw = services.store.getItem(RUN_KEY);
+    expect(savedRaw).not.toBeNull();
+    const saved = runEnvelope(savedRaw ?? '{}');
+    expect(saved.mode).toBe('normal');
+    expect(saved.state.engine.status).toBe('playing');
+    expect(saved.state.engine.stepIndex).toBe(181);
+    expect(saved.state.engine.momentum).toBe(1);
+    expect(saved.state.engine.perfects).toBe(1);
+    expect(saved.state.events.length).toBeGreaterThan(0);
+    expect(pendingFrames.size).toBe(0);
+
+    const remounted = mountDebugWith(services);
+    expect(
+      remounted.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    expect(button(remounted.view.root, 'run-resume').textContent?.trim()).toBe(
+      '继续上一局',
+    );
+    expect(button(remounted.view.root, 'run-discard').textContent?.trim()).toBe(
+      '重新开始',
+    );
+    expect(remounted.api.getState().step).toBe(0);
+    expect(remounted.api.getState().perfects).toBe(0);
+    // No tick, input or snapshot write happens before the player chooses.
+    remounted.api.step(50);
+    remounted.api.input('block');
+    expect(remounted.api.getState().step).toBe(0);
+    expect(remounted.api.getState().perfects).toBe(0);
+    expect(services.store.getItem(RUN_KEY)).toBe(savedRaw);
+
+    button(remounted.view.root, 'run-resume').click();
+    expect(
+      remounted.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    const resumed = remounted.api.getState();
+    expect(resumed.status).toBe('playing');
+    expect(resumed.step).toBe(181);
+    expect(resumed.momentum).toBe(1);
+    expect(resumed.perfects).toBe(1);
+    expect(resumed.score).toBe(before.score);
+    expect(momentum().dataset.filled).toBe('1');
+
+    const won = finishWin(remounted.api);
+    expect(won.status).toBe('won');
+    expect(won.perfects).toBe(3);
+    expect(won.score).toBe(1900);
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    // The full event trail from before the reload still shapes the seal.
+    expect(won.settlement?.slashes.map((slash) => slash.step)).toEqual([
+      ...WIN_EVENT_STEPS,
+    ]);
+    expect(required<HTMLElement>(remounted.view.root, '[data-testid="overlay"]').hidden).toBe(
+      false,
+    );
+    const achievementRaw = services.store.getItem(
+      `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`,
+    );
+    expect(achievementRaw).not.toBeNull();
+    const progress = JSON.parse(achievementRaw ?? '{}') as {
+      plays: Record<string, number>;
+    };
+    expect(progress.plays['zhen-sha']).toBe(1);
+
+    // A resumed duel never records a shareable ghost: the inputs before the
+    // refresh are unknowable, so it must neither freeze a truncated run nor
+    // write the local ghost ledger. Fresh rounds keep their recording and
+    // replay semantics unchanged.
+    expect(
+      remounted.view.root.querySelector('[data-testid="ghost-action"]'),
+    ).toBeNull();
+    expect(remounted.view.root.querySelector('.ghost-link-action')).toBeNull();
+    const ledgerKey = `playground:v1:${GHOST_LEDGER_STORAGE_KEY}`;
+    expect(services.store.getItem(ledgerKey)).toBeNull();
+    expect(services.store.writes.filter((key) => key === ledgerKey)).toEqual([]);
+
+    unmountCurrent(remounted.view);
+    const fresh = mountDebugWith(services);
+    expect(
+      fresh.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(fresh.api.getState().step).toBe(0);
+    expect(fresh.api.getState().status).toBe('playing');
+  });
+
+  it('bounds the persisted event trail so long duels keep saving progress', () => {
+    const services = createServices();
+    const { view, api } = mountDebugWith(services);
+    // Normal (non-perfect) parries keep the duel alive and emit one `normal`
+    // event per exchange, so the trail grows well past the persistence cap.
+    // The first impact is at tick 180; every later one follows 190 ticks after
+    // the previous normal tap (72 recovery + 108 telegraph + 10 offset).
+    api.step(190);
+    const exchanges = MAX_PERSISTED_DUEL_EVENTS + 5;
+    for (let index = 0; index < exchanges; index += 1) {
+      api.input('block');
+      api.step(1);
+      if (index < exchanges - 1) {
+        api.step(189);
+      }
+    }
+    const live = api.getState();
+    expect(live.status).toBe('playing');
+    expect(live.step).toBe(190 + (exchanges - 1) * 190 + 1);
+
+    const raw = services.store.getItem(RUN_KEY);
+    expect(raw).not.toBeNull();
+    const saved = runEnvelope(raw ?? '{}');
+    // The snapshot keeps updating (newest step) and its trail is bounded to
+    // the newest slice, so the whole state stays inside the shared byte cap.
+    expect(saved.state.engine.stepIndex).toBe(live.step);
+    expect(saved.state.events).toHaveLength(MAX_PERSISTED_DUEL_EVENTS);
+    expect(saved.state.events[0]?.step).toBe(
+      190 + (exchanges - MAX_PERSISTED_DUEL_EVENTS) * 190,
+    );
+    expect(saved.state.events.at(-1)?.step).toBe(live.step - 1);
+    expect(
+      new TextEncoder().encode(JSON.stringify(saved.state)).length,
+    ).toBeLessThanOrEqual(RUN_SAVE_MAX_BYTES);
+
+    // The bounded snapshot is still valid and resumes the same duel.
+    unmountCurrent(view);
+    const remounted = mountDebugWith(services);
+    expect(
+      remounted.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    button(remounted.view.root, 'run-resume').click();
+    expect(remounted.api.getState().step).toBe(live.step);
+    expect(remounted.api.getState().status).toBe('playing');
+  });
+
+  it('holds the production frame loop and restart controls behind the resume prompt', () => {
+    const services = createServices();
+    const seeded = mountDebugWith(services);
+    firstPerfect(seeded.api);
+    unmountCurrent(seeded.view);
+    const savedRaw = services.store.getItem(RUN_KEY);
+    expect(savedRaw).not.toBeNull();
+    const writesBefore = services.store.writes.filter((key) => key === RUN_KEY).length;
+
+    let highestStep = 0;
+    const originalUpdate = ZhenShaEngine.prototype.update;
+    const updateSpy = vi
+      .spyOn(ZhenShaEngine.prototype, 'update')
+      .mockImplementation(function (this: ZhenShaEngine, deltaMs: number) {
+        originalUpdate.call(this, deltaMs);
+        highestStep = Math.max(highestStep, this.snapshot().step);
+      });
+
+    const view = mountProductionWith(services);
+    expect(
+      view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    // Without the resume guard in startLoop the RAF loop would already be
+    // queued and advance the engine behind the prompt.
+    expect(pendingFrames.size).toBe(0);
+    advanceMs(2_000);
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(highestStep).toBe(0);
+    expect(services.store.getItem(RUN_KEY)).toBe(savedRaw);
+    expect(services.store.writes.filter((key) => key === RUN_KEY)).toHaveLength(
+      writesBefore,
+    );
+    expect(
+      view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+
+    // Flush hooks (visibilitychange / pagehide) must also stay inert behind
+    // the prompt: they must neither overwrite the saved duel with the fresh
+    // untouched engine nor clear it, and becoming visible must not start the
+    // frame loop either.
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('pagehide'));
+      expect(pendingFrames.size).toBe(0);
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(services.store.getItem(RUN_KEY)).toBe(savedRaw);
+      expect(services.store.writes.filter((key) => key === RUN_KEY)).toHaveLength(
+        writesBefore,
+      );
+      expect(
+        view.root.querySelector('[data-testid="run-resume-prompt"]'),
+      ).not.toBeNull();
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        delete (document as unknown as { hidden?: boolean }).hidden;
+      }
+    }
+    expect(pendingFrames.size).toBe(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Restart controls and the restart() guard must also be inert while the
+    // prompt is waiting for the player's choice.
+    required<HTMLButtonElement>(view.root, '[data-testid="overlay-restart"]').click();
+    required<HTMLButtonElement>(view.root, '[data-testid="restart-button"]').click();
+    expect(
+      view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    expect(pendingFrames.size).toBe(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(services.store.getItem(RUN_KEY)).toBe(savedRaw);
+    expect(services.store.writes.filter((key) => key === RUN_KEY)).toHaveLength(
+      writesBefore,
+    );
+
+    // Choosing resume lifts the guard and the production loop advances again.
+    button(view.root, 'run-resume').click();
+    expect(
+      view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(pendingFrames.size).toBeGreaterThan(0);
+    // The first frame only records the timestamp; the second advances ticks.
+    advanceMs(500);
+    expect(updateSpy).toHaveBeenCalled();
+    expect(highestStep).toBeGreaterThan(181);
+  });
+
+  it('discards only the saved duel and starts a fresh run', () => {
+    const services = createServices();
+    const { view, api } = mountDebugWith(services);
+    firstPerfect(api);
+    unmountCurrent(view);
+    const savedRaw = services.store.getItem(RUN_KEY);
+    expect(savedRaw).not.toBeNull();
+
+    const remounted = mountDebugWith(services);
+    expect(
+      remounted.view.root.querySelector('[data-testid="run-resume"]'),
+    ).not.toBeNull();
+    remounted.api.step(10);
+    expect(remounted.api.getState().step).toBe(0);
+    expect(services.store.getItem(RUN_KEY)).toBe(savedRaw);
+
+    button(remounted.view.root, 'run-discard').click();
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    expect(
+      remounted.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    const fresh = remounted.api.getState();
+    expect(fresh.status).toBe('playing');
+    expect(fresh.step).toBe(0);
+    expect(fresh.perfects).toBe(0);
+    expect(fresh.momentum).toBe(0);
+    expect(required<HTMLElement>(remounted.view.root, '[data-testid="overlay"]').hidden).toBe(
+      true,
+    );
+
+    remounted.api.step(20);
+    const newRaw = services.store.getItem(RUN_KEY);
+    expect(newRaw).not.toBeNull();
+    const parsed = runEnvelope(newRaw ?? '{}');
+    expect(parsed.state.engine.stepIndex).toBe(20);
+    expect(parsed.state.engine.perfects).toBe(0);
+  });
+
+  it('self-heals corrupt or invalid state without touching other keys', () => {
+    const services = createServices();
+    services.store.setItem('playground:v1:snake.highscore', '42');
+    services.store.setItem('playground:v1:settings.sound', 'off');
+    services.store.setItem(RUN_KEY, '{broken');
+    const first = mountDebugWith(services);
+    expect(
+      first.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    expect(services.store.getItem('playground:v1:snake.highscore')).toBe('42');
+    expect(services.store.getItem('playground:v1:settings.sound')).toBe('off');
+    first.api.step(10);
+    expect(services.store.getItem(RUN_KEY)).not.toBeNull();
+    expect(services.store.getItem('playground:v1:snake.highscore')).toBe('42');
+    unmountCurrent(first.view);
+
+    services.store.setItem(
+      RUN_KEY,
+      JSON.stringify({ engine: { version: 1 }, events: [] }),
+    );
+    const second = mountDebugWith(services);
+    expect(
+      second.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    expect(services.store.getItem('playground:v1:snake.highscore')).toBe('42');
+    expect(services.store.getItem('playground:v1:settings.sound')).toBe('off');
+    second.api.step(5);
+    expect(services.store.getItem(RUN_KEY)).not.toBeNull();
+    expect(services.store.getItem('playground:v1:snake.highscore')).toBe('42');
+  });
+
+  it('keeps a daily snapshot untouched on a date or mode mismatch', () => {
+    const services = createServices();
+    const normal = mountDebugWith(services);
+    normal.api.step(10);
+    unmountCurrent(normal.view);
+    const normalRaw = services.store.getItem(RUN_KEY);
+    expect(normalRaw).not.toBeNull();
+    const dailyEnvelope = {
+      ...runEnvelope(normalRaw ?? '{}'),
+      mode: 'daily' as const,
+      daily: DAILY_DATE,
+    };
+    services.store.setItem(RUN_KEY, JSON.stringify(dailyEnvelope));
+    const dailyRaw = services.store.getItem(RUN_KEY);
+    expect(dailyRaw).not.toBeNull();
+
+    const otherDay = mountDebugWith(services, dailyStart(OTHER_DATE));
+    expect(
+      otherDay.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(otherDay.api.getState().step).toBe(0);
+    expect(services.store.getItem(RUN_KEY)).toBe(dailyRaw);
+    unmountCurrent(otherDay.view);
+
+    const normalMount = mountDebugWith(services);
+    expect(
+      normalMount.view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(normalMount.api.getState().step).toBe(0);
+    expect(services.store.getItem(RUN_KEY)).toBe(dailyRaw);
+    unmountCurrent(normalMount.view);
+
+    const sameDay = mountDebugWith(services, dailyStart(DAILY_DATE));
+    expect(
+      sameDay.view.root.querySelector('[data-testid="run-resume"]'),
+    ).not.toBeNull();
+    expect(services.store.getItem(RUN_KEY)).toBe(dailyRaw);
+    button(sameDay.view.root, 'run-resume').click();
+    expect(sameDay.api.getState().step).toBe(10);
+    expect(sameDay.api.getState().status).toBe('playing');
+    sameDay.api.step(5);
+    const continued = runEnvelope(services.store.getItem(RUN_KEY) ?? '{}');
+    expect(continued.mode).toBe('daily');
+    expect(continued.daily).toBe(DAILY_DATE);
+    expect(continued.state.engine.stepIndex).toBe(15);
+  });
+
+  it('clears on restart or loss and flushes on hidden/pagehide', () => {
+    const services = createServices();
+    const first = mountDebugWith(services);
+    first.api.step(10);
+    expect(services.store.getItem(RUN_KEY)).not.toBeNull();
+    first.api.restart();
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    expect(first.api.getState().step).toBe(0);
+    first.api.step(10);
+    const before = services.store.getItem(RUN_KEY);
+    expect(before).not.toBeNull();
+
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    try {
+      services.store.removeItem(RUN_KEY);
+      document.dispatchEvent(new Event('visibilitychange'));
+      const flushed = services.store.getItem(RUN_KEY);
+      expect(flushed).not.toBeNull();
+      const flushedState = runEnvelope(flushed ?? '{}');
+      expect(flushedState.state.engine.stepIndex).toBe(10);
+
+      services.store.removeItem(RUN_KEY);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(services.store.getItem(RUN_KEY)).not.toBeNull();
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        delete (document as unknown as { hidden?: boolean }).hidden;
+      }
+    }
+
+    first.api.step(600);
+    expect(first.api.getState().status).toBe('lost');
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    first.api.restart();
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+    first.api.step(10);
+    expect(services.store.getItem(RUN_KEY)).not.toBeNull();
+    unmountCurrent(first.view);
+    // A late pagehide after destroy cannot recreate the cleared key.
+    services.store.removeItem(RUN_KEY);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(services.store.getItem(RUN_KEY)).toBeNull();
+  });
+
+  it('never reads, writes or clears the key for challenge and ghost starts', () => {
+    const starts: GameStart[] = [
+      {
+        seed: 7,
+        config: { difficulty: 'normal' },
+        challenge: { card: CHALLENGE_CARD },
+      },
+      {
+        seed: 7,
+        config: { difficulty: 'normal' },
+        ghost: makeGhostRun(),
+      },
+    ];
+    for (const start of starts) {
+      const services = createServices();
+      services.store.setItem(RUN_KEY, 'sentinel-value');
+      const getSpy = vi.spyOn(services.store, 'getItem');
+      const setSpy = vi.spyOn(services.store, 'setItem');
+      const removeSpy = vi.spyOn(services.store, 'removeItem');
+      const { view, api } = mountDebugWith(services, start);
+      expect(
+        view.root.querySelector('[data-testid="run-resume-prompt"]'),
+      ).toBeNull();
+      api.step(20);
+      api.input('block');
+      api.step(2);
+      api.restart();
+      unmountCurrent(view);
+
+      expect(getSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
+      expect(setSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
+      expect(removeSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
+      expect(services.store.getItem(RUN_KEY)).toBe('sentinel-value');
+    }
+  });
+
+  it('defines 44px resume actions in the stylesheet', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /\.zhen-sha-resume-actions \.button\s*\{[^}]*min-height:\s*44px/,
+    );
   });
 });

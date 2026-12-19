@@ -3,6 +3,7 @@ import {
   cellLocator,
   activeIntervalCount,
   destroyDebugGame,
+  discardResumePromptIfPresent,
   expectCleanBoard,
   expectNoDebugSeam,
   installAbortProbe,
@@ -17,6 +18,7 @@ import {
   WIN_CLICK,
   WIN_MINES,
 } from './minesweeper-helpers';
+import { defineMinesweeperResumeCases } from './minesweeper-resume-cases';
 import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 import {
   expect,
@@ -162,12 +164,15 @@ test.describe('minesweeper gameplay', () => {
     // The bare debug URL deliberately omits `seed`. The first reveal is fixed
     // at (8, 8) so every run plants its board from the same safe zone.
     await openMinesweeper(page);
+    await discardResumePromptIfPresent(page);
     const defaultLayout = await revealFirstCellMines(page);
 
     await openMinesweeper(page, { seed: 1 });
+    await discardResumePromptIfPresent(page);
     const seedOneLayout = await revealFirstCellMines(page);
 
     await openMinesweeper(page, { seed: 0 });
+    await discardResumePromptIfPresent(page);
     const seedZeroLayout = await revealFirstCellMines(page);
 
     // Regression: `Number(null)` is 0, so the old parser silently treated a
@@ -196,6 +201,7 @@ test.describe('minesweeper gameplay', () => {
     const fallbackLayouts: string[] = [];
     for (const layout of malformedLayouts) {
       await openMinesweeper(page, { rawMines: layout, seed: 1 });
+      await discardResumePromptIfPresent(page);
       // The first reveal is always safe, so it plants the fallback layout.
       fallbackLayouts.push(await revealFirstCellMines(page));
     }
@@ -205,6 +211,7 @@ test.describe('minesweeper gameplay', () => {
     // shared fixture; a thrown mount surfaces as an assertion timeout because
     // the app renders its route error instead.
     await openMinesweeper(page, { seed: 1 });
+    await discardResumePromptIfPresent(page);
     const seedOneLayout = await revealFirstCellMines(page);
     expect(fallbackLayouts).toEqual(malformedLayouts.map(() => seedOneLayout));
   });
@@ -506,6 +513,9 @@ test.describe('minesweeper gameplay', () => {
     await page.getByRole('link', { name: /返回大厅/ }).click();
     await expect(page.getByTestId('game-card-minesweeper')).toBeVisible();
     await openMinesweeper(page, { mines: LOSS_MINES });
+    // The destroyed mount flushed its playing round, so this fresh mount shows
+    // the resume prompt first; discard it to start the second clean round.
+    await discardResumePromptIfPresent(page);
     await trackProbeTarget(page, 'board', '[data-testid="minesweeper-board"]');
     expect(await abortListenerCount(page)).toBe(baselineAbort + 1);
     await cellLocator(page, LOSS_SAFE_CLICK.row, LOSS_SAFE_CLICK.col).click();
@@ -525,3 +535,5 @@ test.describe('minesweeper gameplay', () => {
 
 // The settlement achievement feedback runs on all three browser entries.
 defineMinesweeperSettlementAchievementCases();
+// The resume-save cases run on all three browser entries too.
+defineMinesweeperResumeCases();

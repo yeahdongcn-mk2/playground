@@ -382,6 +382,8 @@ const vector = directions.vector(); // 对角线已归一化
 
 **打卡记录**：`src/share/daily-record.ts` 把整份列表存在唯一键 `playground:v1:daily.history`（`DAILY_RECORD_STORAGE_KEY = 'daily.history'` 加 `core/storage.ts` 的前缀），值为 `{ version: 1, entries: [{ date, game, card }] }`。每天一条，重放与刷新不覆盖当天首条：`add(date, game, card)` 在当天已有记录时直接返回 `false`，最多保留 `DAILY_RECORD_LIMIT`（180）天。`streak(today)` 统计以今天（今天未打则从昨天）结尾的连续天数，缺失一天即中断，记录晚于 `today` 也不计入；损坏 JSON、非法版本或非法字段会被视为空列表并删除该键；存储不可用或读取抛错时回退为空列表，写入失败静默跳过。
 
+**共享日期键**：`src/share/date-key.ts` 是严格 `YYYY-MM-DD` 日期键的唯一实现，导出 `parseDateKey(value)`（返回 `{ date, dayNumber }` 或 `null`）与 `isCalendarDateKey(value)`；0000–0099 年的 +400 年 / 146097 天 Gregorian 偏移与 UTC 分量回读校验只在这里维护，`2026-1-1`、`2026-02-30`、`2025-02-29` 等非法输入返回 `null` / `false` 而不抛异常。`src/share/daily.ts`、`src/share/daily-record.ts` 与 `src/share/run-save.ts` 三处调用方都通过 `./date-key` 导入复用 `parseDateKey` / `isCalendarDateKey`，不再各自保留重复正则、年份偏移或本地校验实现；跨模块去重契约由 `tests/unit/date-key-dedup.test.ts` 守卫。
+
 用户视角的入口、三态、连续天数与零网络 / 320×640 / 44px 约定见 [README.md](../README.md) 的「每日一局」小节。
 
 ### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）
@@ -538,7 +540,7 @@ npm run test:e2e     # 先 build，再用 vite preview 跑 Chromium 桌面 / Pix
 npm run test:e2e:webkit # 先 build，只跑 mobile-webkit（iPhone SE (3rd gen)）
 ```
 
-当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 7143 个用例（含 skipped）；`npm run test:e2e` 472 passed（桌面 224 + 手机 128 + WebKit 120）。
+当前提交本地通过：`typecheck`、`lint`、`build`、`check:budget`、`check:budget-docs`、`check:score-baseline` 通过；`npm run test:unit` 7202 个用例（含 skipped）；`npm run test:e2e` 496 passed（桌面 232 + 手机 136 + WebKit 128）。
 
 - 镇煞生产规模分两份契约：`docs/zhen-sha-kill-gate.md` 的历史评估表冻结于 `43c9ab1`（4 个文件 / 1,416 行），不再随引擎 PR 回写；当前生产规模由 `docs/zhen-sha-production-size.json` 滚动跟踪，统计 `src/games/zhen-sha/` 下所有非测试源文件（含仅被测试引用的 `boss-chart-adapter.ts`，因此不等于历史基线口径），漂移时单测失败并提示运行 `npm run sync:zhen-sha-size`。
 
@@ -640,7 +642,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 14. 性能与已知限制
 
 - 大厅首屏不包含任何 2D 引擎；当前所有 2D 游戏都使用自研 Canvas 2D 运行时，旧 Phaser 适配层与依赖已移除，本地构建不再产出 Phaser chunk；扫雷与镇煞等 DOM 游戏不加载任何 2D 引擎。
-- 入口 JS 约 21.63 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 140.37 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 13.88 KB gzip）；当前文件名 `zhen-sha-view-Di6is2pi.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
+- 入口 JS 约 21.38 KB gzip；`check:budget` 断言入口不含引擎标记（Phaser.Game/Scene/AUTO、THREE.）且 ≤50 KB gzip，全部 JS chunk 合计 ≤180 KB gzip（当前约 146.00 KB gzip），并匹配 `dist/assets/zhen-sha-view-*.js` 要求合计 ≤35 KB gzip（当前约 16.10 KB gzip）；当前文件名 `zhen-sha-view-YSf9c3h8.js`：0 个匹配视为失败并提示先 `npm run build`，多个匹配按合计而不是只取第一个；所有 gzip 数字统一由 `node:zlib` 的 `gzipSync` 默认级别测得，Vite build 输出的 gzip 列不是门禁输入。
 - `check:score-baseline` 在构建后把 `docs/score-baseline.json` 的 `entryGzipBytes` / `totalJsGzipBytes` 与 `dist/` 实测逐字节比较（`score` 的 KB 四舍五入会隐藏几字节的基线漂移），不一致时退出 1 并提示 `npm run score -- --update` 重建基线。
 - 3D 尚未实现，Three.js 只在文档与目录层面预留。
 - 空白示例只演示框架能力；`src/games/snake/`、`src/games/tetris/`、`src/games/2048/`、`src/games/breakout/`、`src/games/minesweeper/` 与 `src/games/zhen-sha/`（镇煞）是完整玩法参考（规则引擎、渲染器、响应式视图、测试）。扫雷与镇煞是 2 款纯 DOM 参考，其余四款使用 Canvas 2D 运行时。

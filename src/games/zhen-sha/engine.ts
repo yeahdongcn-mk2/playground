@@ -297,6 +297,412 @@ function resolveFirstTelegraph(
   return Number.isFinite(override) && override >= 1 ? Math.floor(override) : fallback;
 }
 
+/** Version of the serialized engine state. */
+export const ZHEN_SHA_STATE_VERSION = 1;
+
+/** One queued input in a serialized engine state. */
+export interface ZhenShaSavedInput {
+  readonly action: ZhenShaAction;
+  readonly step: number;
+  readonly seq: number;
+}
+
+/** One feedback event in a serialized engine state. */
+export interface ZhenShaSavedEvent {
+  readonly type: ZhenShaEventType;
+  readonly step: number;
+}
+
+/** The current attack without its chart-derived move object. */
+export interface ZhenShaSavedAttack {
+  readonly impactStep: number;
+  readonly doomed: boolean;
+}
+
+/**
+ * Complete, JSON-serializable Zhen Sha engine state.
+ *
+ * It carries the chart, stage position, fixed-tick clock and accumulator,
+ * status, current attack, momentum/score/break/judgement counters, input
+ * sequence, queued inputs and undrained events. Restoring it reproduces every
+ * later tick and settlement field-for-field.
+ */
+export interface ZhenShaSavedState {
+  readonly version: typeof ZHEN_SHA_STATE_VERSION;
+  readonly chart: BossChart;
+  readonly bossIndex: number;
+  readonly phaseIndex: number;
+  readonly moveIndex: number;
+  readonly stepIndex: number;
+  readonly accumulatorMs: number;
+  readonly status: ZhenShaStatus;
+  readonly attack: ZhenShaSavedAttack | null;
+  readonly nextAttackAtStep: number;
+  readonly charging: boolean;
+  readonly momentum: number;
+  readonly perfects: number;
+  readonly hits: number;
+  readonly score: number;
+  readonly breakUntilStep: number | null;
+  readonly lastJudgement: ParryJudgement | null;
+  readonly inputSeq: number;
+  readonly pendingInputs: readonly ZhenShaSavedInput[];
+  readonly events: readonly ZhenShaSavedEvent[];
+}
+
+const ZHEN_SHA_ACTIONS: readonly ZhenShaAction[] = ['block', 'charge', 'strike'];
+const ZHEN_SHA_EVENT_TYPES: readonly ZhenShaEventType[] = [
+  'perfect',
+  'normal',
+  'miss',
+  'hit',
+  'strike',
+  'break',
+  'break-end',
+  'finisher',
+  'win',
+  'lose',
+];
+const PARRY_JUDGEMENTS: readonly ParryJudgement[] = ['perfect', 'normal', 'miss'];
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isSafeCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function cloneBossChart(chart: BossChart): BossChart {
+  return {
+    bosses: chart.bosses.map((boss) => ({
+      name: boss.name,
+      phases: boss.phases.map((phase) => ({
+        id: phase.id,
+        moves: phase.moves.map((move) => ({
+          id: move.id,
+          telegraphMs: move.telegraphMs,
+          activeMs: move.activeMs,
+          parryWindowMs: move.parryWindowMs,
+          damage: move.damage,
+        })),
+      })),
+    })),
+    ...(chart.recoveryMs === undefined ? {} : { recoveryMs: chart.recoveryMs }),
+    ...(chart.firstTelegraphMs === undefined
+      ? {}
+      : { firstTelegraphMs: chart.firstTelegraphMs }),
+  };
+}
+
+function parseChartMove(value: unknown): BossMoveChart | null {
+  if (!isPlainRecord(value)) {
+    return null;
+  }
+  const { id, telegraphMs, activeMs, parryWindowMs, damage } = value;
+  if (
+    typeof id !== 'string' ||
+    typeof telegraphMs !== 'number' ||
+    !Number.isFinite(telegraphMs) ||
+    typeof activeMs !== 'number' ||
+    !Number.isFinite(activeMs) ||
+    typeof parryWindowMs !== 'number' ||
+    !Number.isFinite(parryWindowMs) ||
+    typeof damage !== 'number' ||
+    !Number.isFinite(damage)
+  ) {
+    return null;
+  }
+  return { id, telegraphMs, activeMs, parryWindowMs, damage };
+}
+
+function parseChart(value: unknown): BossChart | null {
+  if (!isPlainRecord(value)) {
+    return null;
+  }
+  const rawBosses = value.bosses;
+  if (!Array.isArray(rawBosses) || rawBosses.length === 0) {
+    return null;
+  }
+  const bosses: BossChartBoss[] = [];
+  for (let bossIndex = 0; bossIndex < rawBosses.length; bossIndex += 1) {
+    const rawBoss: unknown = rawBosses[bossIndex];
+    if (!isPlainRecord(rawBoss)) {
+      return null;
+    }
+    const { name } = rawBoss;
+    const rawPhases = rawBoss.phases;
+    if (
+      typeof name !== 'string' ||
+      !Array.isArray(rawPhases) ||
+      rawPhases.length === 0
+    ) {
+      return null;
+    }
+    const phases: BossPhaseChart[] = [];
+    for (let phaseIndex = 0; phaseIndex < rawPhases.length; phaseIndex += 1) {
+      const rawPhase: unknown = rawPhases[phaseIndex];
+      if (!isPlainRecord(rawPhase)) {
+        return null;
+      }
+      const { id } = rawPhase;
+      const rawMoves = rawPhase.moves;
+      if (
+        typeof id !== 'string' ||
+        !Array.isArray(rawMoves) ||
+        rawMoves.length === 0
+      ) {
+        return null;
+      }
+      const moves: BossMoveChart[] = [];
+      for (let moveIndex = 0; moveIndex < rawMoves.length; moveIndex += 1) {
+        const move = parseChartMove(rawMoves[moveIndex]);
+        if (move === null) {
+          return null;
+        }
+        moves.push(move);
+      }
+      phases.push({ id, moves });
+    }
+    bosses.push({ name, phases });
+  }
+  let recoveryMs: number | undefined;
+  if (value.recoveryMs !== undefined) {
+    if (
+      typeof value.recoveryMs !== 'number' ||
+      !Number.isFinite(value.recoveryMs) ||
+      value.recoveryMs < 0
+    ) {
+      return null;
+    }
+    recoveryMs = value.recoveryMs;
+  }
+  let firstTelegraphMs: number | undefined;
+  if (value.firstTelegraphMs !== undefined) {
+    if (
+      typeof value.firstTelegraphMs !== 'number' ||
+      !Number.isFinite(value.firstTelegraphMs) ||
+      value.firstTelegraphMs <= 0
+    ) {
+      return null;
+    }
+    firstTelegraphMs = value.firstTelegraphMs;
+  }
+  const chart: BossChart = {
+    bosses,
+    ...(recoveryMs === undefined ? {} : { recoveryMs }),
+    ...(firstTelegraphMs === undefined ? {} : { firstTelegraphMs }),
+  };
+  try {
+    normalizeChart(chart);
+  } catch {
+    return null;
+  }
+  return chart;
+}
+
+/**
+ * Validate an untrusted saved engine state without throwing.
+ *
+ * Rejects unknown versions, malformed charts, out-of-range stage indexes,
+ * non-integer counters, unknown actions/events and duplicated or non-monotonic
+ * input sequences, so a damaged snapshot never resumes a contradictory duel.
+ */
+export function parseZhenShaSavedState(
+  value: unknown,
+): ZhenShaSavedState | null {
+  if (!isPlainRecord(value)) {
+    return null;
+  }
+  if (value.version !== ZHEN_SHA_STATE_VERSION) {
+    return null;
+  }
+  const chart = parseChart(value.chart);
+  if (chart === null) {
+    return null;
+  }
+  const timed = normalizeChart(chart);
+  const bossIndex = value.bossIndex;
+  const phaseIndex = value.phaseIndex;
+  const moveIndex = value.moveIndex;
+  if (
+    !isSafeCount(bossIndex) ||
+    !isSafeCount(phaseIndex) ||
+    !isSafeCount(moveIndex)
+  ) {
+    return null;
+  }
+  const boss = timed.bosses[bossIndex];
+  const phase = boss?.phases[phaseIndex];
+  const move = phase?.moves[moveIndex];
+  if (boss === undefined || phase === undefined || move === undefined) {
+    return null;
+  }
+  const stepIndex = value.stepIndex;
+  const accumulatorMs = value.accumulatorMs;
+  const status = value.status;
+  if (
+    !isSafeCount(stepIndex) ||
+    typeof accumulatorMs !== 'number' ||
+    !Number.isFinite(accumulatorMs) ||
+    accumulatorMs < 0 ||
+    accumulatorMs >= FIXED_STEP_MS ||
+    (status !== 'playing' && status !== 'won' && status !== 'lost')
+  ) {
+    return null;
+  }
+
+  let attack: ZhenShaSavedAttack | null = null;
+  if (value.attack !== null) {
+    if (!isPlainRecord(value.attack)) {
+      return null;
+    }
+    const { impactStep, doomed } = value.attack;
+    if (!isSafeCount(impactStep) || typeof doomed !== 'boolean') {
+      return null;
+    }
+    attack = { impactStep, doomed };
+  }
+  const nextAttackAtStep = value.nextAttackAtStep;
+  if (!isSafeCount(nextAttackAtStep)) {
+    return null;
+  }
+  const charging = value.charging;
+  if (typeof charging !== 'boolean') {
+    return null;
+  }
+  const momentum = value.momentum;
+  const perfects = value.perfects;
+  const hits = value.hits;
+  const score = value.score;
+  if (
+    !isSafeCount(momentum) ||
+    momentum > MOMENTUM_FOR_BREAK ||
+    !isSafeCount(perfects) ||
+    !isSafeCount(hits) ||
+    hits > MAX_HITS ||
+    !isSafeCount(score)
+  ) {
+    return null;
+  }
+  let breakUntilStep: number | null = null;
+  if (value.breakUntilStep !== null) {
+    if (!isSafeCount(value.breakUntilStep)) {
+      return null;
+    }
+    breakUntilStep = value.breakUntilStep;
+  }
+  let lastJudgement: ParryJudgement | null = null;
+  if (value.lastJudgement !== null) {
+    if (
+      typeof value.lastJudgement !== 'string' ||
+      !(PARRY_JUDGEMENTS as readonly string[]).includes(value.lastJudgement)
+    ) {
+      return null;
+    }
+    lastJudgement = value.lastJudgement as ParryJudgement;
+  }
+  const inputSeq = value.inputSeq;
+  if (!isSafeCount(inputSeq)) {
+    return null;
+  }
+
+  const rawInputs = value.pendingInputs;
+  if (!Array.isArray(rawInputs)) {
+    return null;
+  }
+  const pendingInputs: ZhenShaSavedInput[] = [];
+  let previousStep = -1;
+  let previousSeq = 0;
+  for (let index = 0; index < rawInputs.length; index += 1) {
+    if (!Object.hasOwn(rawInputs, index)) {
+      return null;
+    }
+    const rawInput: unknown = rawInputs[index];
+    if (!isPlainRecord(rawInput)) {
+      return null;
+    }
+    const { action, step, seq } = rawInput;
+    if (
+      typeof action !== 'string' ||
+      !(ZHEN_SHA_ACTIONS as readonly string[]).includes(action) ||
+      !isSafeCount(step) ||
+      !isSafeCount(seq) ||
+      seq < 1 ||
+      seq > inputSeq
+    ) {
+      return null;
+    }
+    if (step < previousStep || (step === previousStep && seq <= previousSeq)) {
+      return null;
+    }
+    previousStep = step;
+    previousSeq = seq;
+    pendingInputs.push({ action: action as ZhenShaAction, step, seq });
+  }
+
+  const rawEvents = value.events;
+  if (!Array.isArray(rawEvents)) {
+    return null;
+  }
+  const events: ZhenShaSavedEvent[] = [];
+  for (let index = 0; index < rawEvents.length; index += 1) {
+    if (!Object.hasOwn(rawEvents, index)) {
+      return null;
+    }
+    const rawEvent: unknown = rawEvents[index];
+    if (!isPlainRecord(rawEvent)) {
+      return null;
+    }
+    const { type, step } = rawEvent;
+    if (
+      typeof type !== 'string' ||
+      !(ZHEN_SHA_EVENT_TYPES as readonly string[]).includes(type) ||
+      !isSafeCount(step)
+    ) {
+      return null;
+    }
+    events.push({ type: type as ZhenShaEventType, step });
+  }
+
+  if (breakUntilStep !== null && breakUntilStep <= stepIndex) {
+    return null;
+  }
+  if (status !== 'playing' && (attack !== null || charging)) {
+    return null;
+  }
+  if (status === 'lost' && hits !== MAX_HITS) {
+    return null;
+  }
+
+  return {
+    version: ZHEN_SHA_STATE_VERSION,
+    chart,
+    bossIndex,
+    phaseIndex,
+    moveIndex,
+    stepIndex,
+    accumulatorMs,
+    status,
+    attack,
+    nextAttackAtStep,
+    charging,
+    momentum,
+    perfects,
+    hits,
+    score,
+    breakUntilStep,
+    lastJudgement,
+    inputSeq,
+    pendingInputs,
+    events,
+  };
+}
+
 interface AttackState {
   readonly impactStep: number;
   readonly move: TimedMove;
@@ -329,6 +735,7 @@ interface PendingInput {
  */
 export class ZhenShaEngine {
   private readonly chart: TimedChart;
+  private readonly sourceChart: BossChart;
 
   private bossIndex = 0;
   private phaseIndex = 0;
@@ -363,7 +770,84 @@ export class ZhenShaEngine {
     timing: ZhenShaTimingOverride = {},
   ) {
     this.chart = normalizeChart(chart);
+    this.sourceChart = cloneBossChart(chart);
     this.restart(timing);
+  }
+
+  /**
+   * Export the complete internal state for a resume snapshot.
+   *
+   * The returned object is plain JSON data and can be passed to
+   * {@link parseZhenShaSavedState} or {@link ZhenShaEngine.restore}.
+   */
+  exportState(): ZhenShaSavedState {
+    const attack = this.attack;
+    return {
+      version: ZHEN_SHA_STATE_VERSION,
+      chart: cloneBossChart(this.sourceChart),
+      bossIndex: this.bossIndex,
+      phaseIndex: this.phaseIndex,
+      moveIndex: this.moveIndex,
+      stepIndex: this.stepIndex,
+      accumulatorMs: this.accumulatorMs,
+      status: this.status,
+      attack:
+        attack === null
+          ? null
+          : { impactStep: attack.impactStep, doomed: attack.doomed },
+      nextAttackAtStep: this.nextAttackAtStep,
+      charging: this.charging,
+      momentum: this.momentum,
+      perfects: this.perfects,
+      hits: this.hits,
+      score: this.score,
+      breakUntilStep: this.breakUntilStep,
+      lastJudgement: this.lastJudgement,
+      inputSeq: this.inputSeq,
+      pendingInputs: this.pendingInputs.map((input) => ({ ...input })),
+      events: this.events.map((event) => ({ ...event })),
+    };
+  }
+
+  /**
+   * Rebuild an engine from an exported or untrusted state.
+   *
+   * Returns null when the state is malformed or inconsistent. The saved chart
+   * is restored with the state, then every counter, pending input and event is
+   * copied so later steps match an uninterrupted duel.
+   */
+  static restore(state: unknown): ZhenShaEngine | null {
+    const parsed = parseZhenShaSavedState(state);
+    if (parsed === null) {
+      return null;
+    }
+    const engine = new ZhenShaEngine(parsed.chart);
+    engine.bossIndex = parsed.bossIndex;
+    engine.phaseIndex = parsed.phaseIndex;
+    engine.moveIndex = parsed.moveIndex;
+    engine.stepIndex = parsed.stepIndex;
+    engine.accumulatorMs = parsed.accumulatorMs;
+    engine.status = parsed.status;
+    engine.attack =
+      parsed.attack === null
+        ? null
+        : {
+            impactStep: parsed.attack.impactStep,
+            move: engine.currentMove(),
+            doomed: parsed.attack.doomed,
+          };
+    engine.nextAttackAtStep = parsed.nextAttackAtStep;
+    engine.charging = parsed.charging;
+    engine.momentum = parsed.momentum;
+    engine.perfects = parsed.perfects;
+    engine.hits = parsed.hits;
+    engine.score = parsed.score;
+    engine.breakUntilStep = parsed.breakUntilStep;
+    engine.lastJudgement = parsed.lastJudgement;
+    engine.inputSeq = parsed.inputSeq;
+    engine.pendingInputs = parsed.pendingInputs.map((input) => ({ ...input }));
+    engine.events = parsed.events.map((event) => ({ ...event }));
+    return engine;
   }
 
   /**

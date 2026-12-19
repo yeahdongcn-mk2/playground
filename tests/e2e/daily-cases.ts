@@ -327,6 +327,16 @@ async function openDailyDebugGame(page: Page): Promise<void> {
       ),
     )
     .toBe(DAILY_GAME_ID);
+  // The production mount before this debug entry can tick once and flush the
+  // daily round to `playground:v1:zhen-sha.run`; the debug mount then blocks
+  // every input and `step()` behind the resume prompt. Discard that prompt so
+  // the fixed debug driver starts from tick 0 with the same daily seed.
+  const resumePrompt = page.getByTestId('run-resume-prompt');
+  if ((await resumePrompt.count()) > 0) {
+    await expect(resumePrompt).toBeVisible();
+    await page.getByTestId('run-discard').click();
+    await expect(resumePrompt).toHaveCount(0);
+  }
 }
 
 /**
