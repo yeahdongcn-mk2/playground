@@ -39,6 +39,15 @@ export interface SnakeSceneCallbacks {
   onFixedTicks?(ticks: number): void;
 }
 
+/**
+ * Scene-owned timing that travels with an engine snapshot so a remounted scene
+ * continues the same tick cadence.
+ */
+export interface SnakeSceneTiming {
+  /** Milliseconds accumulated toward the next simulation tick. */
+  readonly accumulator: number;
+}
+
 interface BoardMetrics {
   readonly size: number;
   readonly pad: number;
@@ -115,6 +124,30 @@ export class SnakeScene {
     this.winFlashUntil = 0;
     this.frozen = false;
     this.pointerOrigin = null;
+  }
+
+  /** Read the elapsed tick timing to persist alongside the engine snapshot. */
+  readTiming(): SnakeSceneTiming {
+    return { accumulator: this.accumulator };
+  }
+
+  /**
+   * Restore timing saved by `readTiming()` into a fresh scene. Invalid values
+   * are rejected instead of poisoning the tick accumulator.
+   */
+  restoreTiming(timing: unknown): void {
+    if (typeof timing !== 'object' || timing === null || Array.isArray(timing)) {
+      throw new Error('Snake scene timing must be an object.');
+    }
+    const accumulator = (timing as { accumulator?: unknown }).accumulator;
+    if (
+      typeof accumulator !== 'number' ||
+      !Number.isFinite(accumulator) ||
+      accumulator < 0
+    ) {
+      throw new Error('Snake scene timing accumulator must be a non-negative finite number.');
+    }
+    this.accumulator = accumulator;
   }
 
   /**
