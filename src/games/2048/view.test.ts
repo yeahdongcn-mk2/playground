@@ -35,6 +35,7 @@ import {
 import {
   createSeededRng,
   Game2048Engine,
+  parseGame2048RunState,
   type Game2048Snapshot,
 } from './engine';
 import { mount2048 } from './view';
@@ -3527,6 +3528,148 @@ describe('2048 resume save', () => {
     expect(
       unlockedAchievementItems(resumed).map((item) => item.dataset.testid),
     ).toContain('achievement-unlocked-2048.first');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+  });
+
+  it('resumes a saved round from direction keys, swipes and R instead of discarding it', async () => {
+    const tapKey = (code: string, key: string): void => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          code,
+          key,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    const swipeLeft = (root: HTMLElement): void => {
+      const stage = root.querySelector<HTMLElement>('[data-testid="2048-stage"]');
+      if (!stage) {
+        throw new Error('Expected the 2048 stage');
+      }
+      const down = new Event('pointerdown', { bubbles: true });
+      Object.assign(down, {
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 120,
+        clientY: 100,
+      });
+      stage.dispatchEvent(down);
+      const up = new Event('pointerup', { bubbles: true });
+      Object.assign(up, {
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 40,
+        clientY: 100,
+      });
+      stage.dispatchEvent(up);
+    };
+    const triggers: Array<{
+      readonly name: string;
+      readonly move: boolean;
+      readonly act: (root: HTMLElement) => void;
+    }> = [
+      { name: 'direction key', move: true, act: () => press('ArrowLeft') },
+      { name: 'swipe', move: true, act: swipeLeft },
+      { name: 'R key', move: false, act: () => tapKey('KeyR', 'r') },
+    ];
+
+    for (const trigger of triggers) {
+      const store = new MemoryStore();
+      await mount(MERGE_BOARD, store);
+      press('ArrowRight');
+      press('ArrowLeft');
+      const savedEnvelope = readEnvelope(store);
+      const savedDebug = debugState();
+      expect(savedDebug.score, trigger.name).toBeGreaterThan(0);
+      expect(
+        savedEnvelope.state.engine.board,
+        `${trigger.name}: the two-step save must differ from the opening board`,
+      ).toEqual(savedDebug.board);
+      closeMounted();
+
+      const reloaded = await mount(MERGE_BOARD, store);
+      expect(overlays(reloaded).primary.dataset.testid, trigger.name).toBe(
+        'run-resume',
+      );
+      trigger.act(reloaded);
+
+      expect(overlays(reloaded).overlay.hidden, trigger.name).toBe(true);
+      expect(textOf(reloaded, 'status'), trigger.name).toBe('进行中');
+      expect(
+        reloaded.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
+          ?.hidden,
+        trigger.name,
+      ).toBe(true);
+      expect(
+        reloaded.querySelector<HTMLElement>('[data-testid="2048-game"]')?.dataset
+          .runSave,
+        trigger.name,
+      ).toBeUndefined();
+
+      if (trigger.move) {
+        const savedRun = parseGame2048RunState(savedEnvelope.state.engine);
+        if (savedRun === null) {
+          throw new Error(`${trigger.name}: expected a valid saved run`);
+        }
+        const expected = Game2048Engine.fromRunState(savedRun);
+        expected.move('left');
+        expect(debugState().board, trigger.name).toEqual(expected.state.board);
+        expect(debugState().score, trigger.name).toBe(expected.state.score);
+      } else {
+        expect(debugState().board, trigger.name).toEqual(savedDebug.board);
+        expect(debugState().score, trigger.name).toBe(savedDebug.score);
+      }
+      expect(debugState().status, trigger.name).toBe('playing');
+      const continued = readEnvelope(store);
+      expect(continued.state.difficulty, trigger.name).toBe('normal');
+      expect(continued.state.engine.board, trigger.name).toEqual(
+        debugState().board,
+      );
+      expect(continued.state.engine.score, trigger.name).toBe(debugState().score);
+      expect(continued.state.engine.status, trigger.name).toBe('playing');
+      expect(textOf(reloaded, 'score'), trigger.name).toBe(
+        String(debugState().score),
+      );
+      closeMounted();
+    }
+  });
+
+  it('keeps the restored tier on the settlement challenge link when the preference differs', async () => {
+    const store = new MemoryStore();
+    seedAchievementProgress(store);
+    const root = await mount(MERGE_BOARD, store);
+    root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty="hard"]',
+      )
+      ?.click();
+    press('ArrowRight');
+    const envelope = readEnvelope(store);
+    expect(envelope.state.difficulty).toBe('hard');
+    closeMounted();
+
+    // The local preference now disagrees with the saved round's tier.
+    store.setItem(DIFFICULTY_KEY, 'easy');
+    store.setItem(BEST_TIER_KEYS.easy, '5');
+    const reloaded = await mount(MERGE_BOARD, store);
+    expect(overlays(reloaded).primary.dataset.testid).toBe('run-resume');
+    expect(pressedDifficulty(reloaded)).toEqual(['easy']);
+    overlays(reloaded).primary.click();
+    expect(pressedDifficulty(reloaded)).toEqual(['hard']);
+
+    playSeededRunToGameOver(reloaded);
+
+    const finalScore = Number(textOf(reloaded, 'score'));
+    expect(finalScore).toBeGreaterThan(0);
+    expect(textOf(reloaded, 'best')).toBe(String(finalScore));
+    expect(store.getItem(BEST_TIER_KEYS.hard)).toBe(String(finalScore));
+    expect(store.getItem(BEST_TIER_KEYS.easy)).toBe('5');
+    expect(storedAchievementProgress(store).plays['2048']).toBe(1);
+    expect(
+      unlockedAchievementItems(reloaded).map((item) => item.dataset.testid),
+    ).toContain('achievement-unlocked-2048.first');
+    expect(decodeSettlementAction(reloaded).config).toEqual({ difficulty: 'hard' });
     expect(store.getItem(RUN_KEY)).toBeNull();
   });
 

@@ -216,7 +216,7 @@ function cellAt(board: Board, row: number, col: number): BoardCell {
 }
 
 function isPowerOfTwo(value: number): boolean {
-  if (value < 2 || !Number.isInteger(value)) {
+  if (value < 2 || value > Number.MAX_SAFE_INTEGER || !Number.isInteger(value)) {
     return false;
   }
   const exponent = Math.log2(value);

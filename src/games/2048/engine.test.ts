@@ -893,6 +893,7 @@ describe('2048 run state snapshot and restore', () => {
       [],
       { ...valid, version: 2 },
       { ...valid, board: [[1, null, null, null], ...valid.board.slice(1)] },
+      { ...valid, board: [[2 ** 60, null, null, null], ...valid.board.slice(1)] },
       { ...valid, board: createEmptyBoard() },
       { ...valid, score: -1 },
       { ...valid, score: 1.5 },

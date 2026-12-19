@@ -1003,13 +1003,6 @@ export async function mount2048(
   }
 
   function startRun(): void {
-    // Starting a fresh round from the ready screen abandons any pending resume
-    // entry so it can never resurface for the new round.
-    if (pendingResume !== null) {
-      pendingResume = null;
-      clearStoredRunSave();
-    }
-    runSaveActive = false;
     blurActiveElement();
     started = true;
     runToken += 1;
@@ -1088,21 +1081,30 @@ export async function mount2048(
     sync();
   }
 
+  /**
+   * Begin the round from READY: continue a valid saved round when one is
+   * waiting, otherwise start a fresh round. Input and the primary button share
+   * this so a direction key, swipe or R can never discard a pending save.
+   */
+  function resumeOrStart(): void {
+    if (pendingResume !== null && engine.currentStatus === 'playing') {
+      resumeRun();
+    } else {
+      startRun();
+    }
+  }
+
   function primaryAction(): void {
     if (engine.currentStatus === 'gameover') {
       restartRun();
     } else if (!started) {
-      if (pendingResume !== null && engine.currentStatus === 'playing') {
-        resumeRun();
-      } else {
-        startRun();
-      }
+      resumeOrStart();
     }
   }
 
   function performMove(direction: Direction): void {
     if (!started) {
-      startRun();
+      resumeOrStart();
     }
     if (engine.currentStatus !== 'playing') {
       return;
@@ -1167,7 +1169,7 @@ export async function mount2048(
       if (started || engine.currentStatus === 'gameover') {
         restartRun();
       } else {
-        startRun();
+        resumeOrStart();
       }
     }
   };
