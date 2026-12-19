@@ -20,6 +20,7 @@
  */
 
 import type { ChallengeStartConfig } from './challenge-link';
+import { parseDateKey } from './date-key';
 import { REPORT_SUMMARY_GAME_IDS } from './report-summary';
 
 /** The six games a daily round rotates through, in registry order. */
@@ -86,19 +87,6 @@ export interface DailyPlan {
   readonly config: ChallengeStartConfig;
 }
 
-const MS_PER_DAY = 86_400_000;
-
-/** Whole days in one 400-year Gregorian cycle, used for years 0000-0099. */
-const GREGORIAN_400_YEAR_DAYS = 146_097;
-
-/** Exactly four digits for the year, two for the month and two for the day. */
-const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-interface ParsedDateKey {
-  readonly date: string;
-  readonly dayNumber: number;
-}
-
 /** True when `value` is a stable daily-round error. */
 export function isDailyError(value: unknown): value is DailyError {
   return (
@@ -115,43 +103,6 @@ export function isDailyGameId(value: unknown): value is DailyGameId {
     typeof value === 'string' &&
     (DAILY_GAME_IDS as readonly string[]).includes(value)
   );
-}
-
-/**
- * Parse a strict `YYYY-MM-DD` date key into its day number.
- *
- * `Date.UTC` maps years 0000-0099 to 1900-1999, so a year below 100 is shifted
- * by 400 years and the same 146097-day cycle is subtracted from the result.
- * Rebuilding the instant and comparing the UTC components back rejects
- * normalising inputs such as 2026-02-30 or 2026-13-01.
- */
-function parseDateKey(value: unknown): ParsedDateKey | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const match = DATE_KEY_PATTERN.exec(value);
-  if (match === null) {
-    return null;
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const utcYear = year < 100 ? year + 400 : year;
-  const utcMs = Date.UTC(utcYear, month - 1, day);
-  const probe = new Date(utcMs);
-  if (
-    probe.getUTCFullYear() !== utcYear ||
-    probe.getUTCMonth() !== month - 1 ||
-    probe.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  const dayNumber =
-    Math.floor(utcMs / MS_PER_DAY) -
-    (year < 100 ? GREGORIAN_400_YEAR_DAYS : 0);
-  return { date: value, dayNumber };
 }
 
 /** Non-negative rotation index for any day number, including pre-epoch days. */
