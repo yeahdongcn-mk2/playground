@@ -8,6 +8,7 @@ import {
   readState,
 } from './minesweeper-helpers';
 import { defineMinesweeperMobileTouchCases } from './minesweeper-mobile-touch-cases';
+import { defineMinesweeperResumeCases } from './minesweeper-resume-cases';
 import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
@@ -184,3 +185,4 @@ test.describe('minesweeper on a phone viewport', () => {
 // matrix and the short-screen query boundary stay Chromium-only.
 defineMinesweeperMobileTouchCases();
 defineMinesweeperSettlementAchievementCases();
+defineMinesweeperResumeCases();
