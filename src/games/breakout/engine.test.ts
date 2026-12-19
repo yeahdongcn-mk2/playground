@@ -9,6 +9,7 @@ import {
   createSeededRng,
   DEFAULT_BREAKOUT_CONFIG,
   FIXED_STEP_MS,
+  validateBreakoutEngineSnapshot,
   type BreakoutEngineOptions,
   type Brick,
 } from './engine';
@@ -1007,5 +1008,380 @@ describe('BreakoutEngine.setConfig', () => {
       }),
     ).toThrow(RangeError);
     expect(engine.state).toEqual(before);
+  });
+});
+
+describe('BreakoutEngine snapshot and restore', () => {
+  function jsonRoundTrip<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value)) as T;
+  }
+
+  it('continues a running round in a fresh engine field for field', () => {
+    const hard = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'hard');
+    const target = brickAt(createLevelBricks(1));
+    const original = new BreakoutEngine({
+      ...hard,
+      rng: createSeededRng(2024),
+      initialLevel: 2,
+      initialBricks: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+      ],
+      initialBall: ballUnderBrick(target),
+    });
+    original.setPaddleDirection(1);
+    original.update(FIXED_STEP_MS * 3 + 5);
+
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.accumulatorMs).toBeGreaterThan(0);
+    expect(saved.bricks).toHaveLength(1);
+    expect(saved.initialBricks).toEqual([
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+    ]);
+    expect(saved.config).toMatchObject({
+      lives: 2,
+      paddleWidth: 72,
+      ballSpeed: 380,
+      ballSpeedGain: 50,
+      maxBallSpeed: 760,
+    });
+    expect(saved).toMatchObject({
+      initialLevel: 2,
+      score: 10,
+      lives: 2,
+      level: 2,
+      ballSpeed: ballSpeedForLevel(2, hard),
+      status: 'running',
+    });
+
+    const restored = BreakoutEngine.fromSnapshot(saved);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+
+    const frames = [5.5, 16.25, 50, FIXED_STEP_MS + 3.2, 0, Number.NaN];
+    for (const frame of frames) {
+      expect(restored.update(frame)).toEqual(original.update(frame));
+      expect(restored.state).toEqual(original.state);
+      expect(restored.snapshot()).toEqual(original.snapshot());
+      original.setPaddleDirection(-1);
+      restored.setPaddleDirection(-1);
+    }
+
+    original.restart();
+    restored.restart();
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.state.level).toBe(2);
+    expect(restored.state.status).toBe('running');
+
+    original.restart(77);
+    restored.restart(77);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+  });
+
+  it('captures seeded RNG progress so the next serve matches', () => {
+    const rng = createSeededRng(123);
+    rng();
+    const savedState = rng.getState();
+    const expected = [rng(), rng(), rng()];
+    const copy = createSeededRng(0);
+    copy.setState(savedState);
+    expect([copy(), copy(), copy()]).toEqual(expected);
+    expect(copy.getState()).toBe(rng.getState());
+    expect(() => rng.setState(-1)).toThrow(/uint32/);
+    expect(() => rng.setState(0x1_0000_0000)).toThrow(/uint32/);
+    expect(() => rng.setState(1.5)).toThrow(/uint32/);
+
+    const original = makeEngine({ rng: createSeededRng(1) });
+    expect(original.start()).toBe(true);
+    expect(Math.sign(original.state.ball.vx)).toBe(1);
+    const reference = createSeededRng(1);
+    reference();
+    expect(original.snapshot().rngState).toBe(reference.getState());
+
+    const lives = original.state.lives;
+    let elapsed = 0;
+    original.setPaddleDirection(0);
+    while (original.state.lives === lives && elapsed < 60_000) {
+      const ballX = original.state.ball.x;
+      original.movePaddleTo(ballX < WIDTH / 2 ? WIDTH - PADDLE_HALF : PADDLE_HALF);
+      original.update(50);
+      elapsed += 50;
+    }
+    expect(original.state.lives).toBe(lives - 1);
+    expect(original.state.status).toBe('ready');
+
+    const restored = BreakoutEngine.fromSnapshot(
+      jsonRoundTrip(original.snapshot()),
+    );
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.start()).toBe(original.start());
+    expect(Math.sign(original.state.ball.vx)).toBe(-1);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    for (let frame = 0; frame < 4; frame += 1) {
+      expect(restored.update(FIXED_STEP_MS + 2.5)).toEqual(
+        original.update(FIXED_STEP_MS + 2.5),
+      );
+      expect(restored.state).toEqual(original.state);
+      expect(restored.snapshot()).toEqual(original.snapshot());
+    }
+
+    expect(() => new BreakoutEngine().snapshot()).toThrow(/seeded RNG/);
+    expect(() => new BreakoutEngine({ rng: () => 0.5 }).snapshot()).toThrow(
+      /seeded RNG/,
+    );
+  });
+
+  it('preserves levelclear and gameover snapshots', () => {
+    const target = brickAt(createLevelBricks(1));
+    const clearing = makeEngine({
+      initialBricks: [{ row: 0, col: 0 }],
+      initialBall: ballUnderBrick(target),
+    });
+    expect(clearing.update(20).levelCleared).toBe(true);
+    expect(clearing.state.status).toBe('levelclear');
+    const clearSnapshot = jsonRoundTrip(clearing.snapshot());
+    expect(clearSnapshot.status).toBe('levelclear');
+    expect(clearSnapshot.bricks).toEqual([]);
+    const restoredClear = BreakoutEngine.fromSnapshot(clearSnapshot);
+    expect(restoredClear.state).toEqual(clearing.state);
+    expect(restoredClear.snapshot()).toEqual(clearing.snapshot());
+    expect(clearing.nextLevel()).toBe(true);
+    expect(restoredClear.nextLevel()).toBe(true);
+    expect(restoredClear.state).toEqual(clearing.state);
+    expect(restoredClear.snapshot()).toEqual(clearing.snapshot());
+
+    const doomed = makeEngine({
+      lives: 1,
+      initialBall: { x: WIDTH / 2, y: HEIGHT + RADIUS + 10, vx: 0, vy: 120 },
+    });
+    expect(doomed.update(20).gameOver).toBe(true);
+    expect(doomed.state).toMatchObject({ status: 'gameover', lives: 0 });
+    expect(doomed.state.ball.attached).toBe(true);
+    const restoredDoomed = BreakoutEngine.fromSnapshot(
+      jsonRoundTrip(doomed.snapshot()),
+    );
+    expect(restoredDoomed.state).toEqual(doomed.state);
+    expect(restoredDoomed.snapshot()).toEqual(doomed.snapshot());
+    expect(restoredDoomed.update(100)).toEqual(doomed.update(100));
+    expect(restoredDoomed.update(100).steps).toBe(0);
+  });
+
+  it('restores configuration, injected starting options and restart output', () => {
+    const easy = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'easy');
+    const original = new BreakoutEngine({
+      ...easy,
+      rng: createSeededRng(31),
+      initialLevel: 3,
+      initialBricks: [
+        { row: 0, col: 0, points: 25, colorTier: 2 },
+        { row: 1, col: 2, points: 7 },
+      ],
+      initialBall: { x: 120, y: 300, vx: 15, vy: -45 },
+    });
+    original.movePaddleTo(180);
+    original.setPaddleDirection(-1);
+    original.update(FIXED_STEP_MS * 2 + 3);
+
+    const saved = jsonRoundTrip(original.snapshot());
+    expect(saved.config).toMatchObject({
+      lives: 5,
+      paddleWidth: 128,
+      ballSpeed: 280,
+      ballSpeedGain: 30,
+      maxBallSpeed: 600,
+    });
+    expect(saved).toMatchObject({
+      initialLevel: 3,
+      paddleDirection: -1,
+      status: 'running',
+    });
+    expect(saved.initialBricks).toEqual([
+      { row: 0, col: 0, points: 25, colorTier: 2 },
+      { row: 1, col: 2, points: 7 },
+    ]);
+    expect(saved.initialBall).toEqual({ x: 120, y: 300, vx: 15, vy: -45 });
+
+    const restored = BreakoutEngine.fromSnapshot(saved);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+
+    original.restart();
+    restored.restart();
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.state.level).toBe(3);
+    expect(restored.state.bricks.map((brick) => brick.points)).toEqual([25, 7]);
+    expect(restored.state.status).toBe('running');
+
+    const nextConfig = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'hard');
+    original.setConfig(nextConfig, 99);
+    restored.setConfig(nextConfig, 99);
+    expect(restored.state).toEqual(original.state);
+    expect(restored.snapshot()).toEqual(original.snapshot());
+    expect(restored.state.lives).toBe(2);
+    expect(restored.state.ballSpeed).toBe(ballSpeedForLevel(3, nextConfig));
+  });
+
+  it('returns defensive snapshots and restores from defensive copies', () => {
+    const original = new BreakoutEngine({
+      ...applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, 'easy'),
+      rng: createSeededRng(7),
+      initialLevel: 2,
+      initialBricks: [
+        { row: 0, col: 0 },
+        { row: 0, col: 1 },
+      ],
+      initialBall: ballUnderBrick(brickAt(createLevelBricks(1))),
+    });
+    const clean = jsonRoundTrip(original.snapshot());
+    const saved = original.snapshot();
+    const restored = BreakoutEngine.fromSnapshot(saved);
+    expect(validateBreakoutEngineSnapshot(clean)).toEqual(clean);
+
+    const mutable = saved as unknown as {
+      config: { width: number };
+      initialBricks: Array<{ row: number }>;
+      initialBall: { x: number };
+      ball: { x: number };
+      bricks: Array<{ x: number }>;
+    };
+    mutable.config.width = 1;
+    mutable.initialBricks[0]!.row = 4;
+    mutable.initialBall.x = -1;
+    mutable.ball.x = -1;
+    mutable.bricks[0]!.x = -1;
+    expect(original.snapshot()).toEqual(clean);
+    expect(restored.snapshot()).toEqual(clean);
+
+    const defensive = original.snapshot();
+    const defensiveMutable = defensive as unknown as {
+      config: { width: number };
+      initialBricks: Array<{ row: number }>;
+      initialBall: { x: number };
+      ball: { x: number };
+      bricks: Array<{ x: number }>;
+    };
+    defensiveMutable.config.width = 1;
+    defensiveMutable.initialBricks[0]!.row = 4;
+    defensiveMutable.initialBall.x = -1;
+    defensiveMutable.ball.x = -1;
+    defensiveMutable.bricks[0]!.x = -1;
+    expect(original.snapshot()).toEqual(clean);
+  });
+
+  it('rejects malformed and corrupt snapshots', () => {
+    const engine = makeEngine({ rng: createSeededRng(7) });
+    expect(engine.start()).toBe(true);
+    expect(engine.update(40).steps).toBeGreaterThan(0);
+    const snapshot = jsonRoundTrip(engine.snapshot());
+    expect(snapshot.accumulatorMs).toBeGreaterThan(0);
+    expect(validateBreakoutEngineSnapshot(snapshot)).toEqual(snapshot);
+
+    const readySnapshot = jsonRoundTrip(
+      makeEngine({ rng: createSeededRng(9) }).snapshot(),
+    );
+    const base = snapshot as unknown as Record<string, unknown>;
+    const ready = readySnapshot as unknown as Record<string, unknown>;
+    const bricks = base.bricks as Array<Record<string, unknown>>;
+    const firstBrick = bricks[0];
+    if (!firstBrick) {
+      throw new Error('Expected a brick in the snapshot.');
+    }
+    const baseConfig = base.config as Record<string, unknown>;
+    const baseBall = base.ball as Record<string, unknown>;
+    const readyBall = ready.ball as Record<string, unknown>;
+
+    const corruptions: unknown[] = [
+      null,
+      undefined,
+      [],
+      'snapshot',
+      3,
+      {},
+      { ...base, config: undefined },
+      { ...base, config: 'nope' },
+      { ...base, config: { ...baseConfig, width: undefined } },
+      { ...base, config: { ...baseConfig, width: 0 } },
+      { ...base, config: { ...baseConfig, paddleWidth: WIDTH + 1 } },
+      { ...base, config: { ...baseConfig, lives: 1.5 } },
+      { ...base, config: { ...baseConfig, serveAngleDegrees: 90 } },
+      { ...base, initialLevel: 0 },
+      { ...base, initialLevel: 1.5 },
+      { ...base, initialLevel: '1' },
+      { ...base, initialBricks: undefined },
+      { ...base, initialBricks: [] },
+      { ...base, initialBricks: 'nope' },
+      { ...base, initialBricks: [{ row: 99, col: 0 }] },
+      { ...base, initialBricks: [{ row: 0, col: 0, points: -1 }] },
+      { ...base, initialBricks: [{ row: 0, col: 0, colorTier: 1.5 }] },
+      { ...base, initialBall: undefined },
+      { ...base, initialBall: { x: Number.NaN, y: 0, vx: 0, vy: 0 } },
+      { ...base, initialBall: 'nope' },
+      { ...base, paddleX: -1 },
+      { ...base, paddleX: WIDTH + 1 },
+      { ...base, paddleX: '240' },
+      { ...base, paddleDirection: 2 },
+      { ...base, paddleDirection: 0.5 },
+      { ...base, paddleDirection: '1' },
+      { ...base, ball: null },
+      { ...base, ball: { ...baseBall, x: Number.NaN } },
+      { ...base, ball: { ...baseBall, attached: 'no' } },
+      { ...base, ball: { ...baseBall, attached: true } },
+      { ...base, bricks: 'nope' },
+      { ...base, bricks: [{ ...firstBrick, id: -1 }] },
+      { ...base, bricks: [firstBrick, { ...firstBrick }] },
+      { ...base, bricks: [{ ...firstBrick, x: (firstBrick.x as number) + 1 }] },
+      {
+        ...base,
+        bricks: [{ ...firstBrick, width: (firstBrick.width as number) + 1 }],
+      },
+      { ...base, bricks: [{ ...firstBrick, row: 999 }] },
+      { ...base, bricks: [{ ...firstBrick, col: 999 }] },
+      { ...base, bricks: [{ ...firstBrick, colorTier: 99 }] },
+      { ...base, bricks: [{ ...firstBrick, points: -1 }] },
+      { ...base, bricks: [{ ...firstBrick, id: undefined }] },
+      { ...base, bricks: [] },
+      { ...base, status: 'levelclear' },
+      { ...base, status: 'gameover' },
+      { ...base, status: 'paused' },
+      { ...base, status: 1 },
+      { ...base, score: -1 },
+      { ...base, score: '1' },
+      { ...base, lives: -1 },
+      { ...base, lives: 1.5 },
+      { ...base, lives: 99 },
+      { ...base, level: 0 },
+      { ...base, level: 1.5 },
+      { ...base, level: (base.level as number) + 1 },
+      { ...base, ballSpeed: 0 },
+      { ...base, ballSpeed: 1 },
+      { ...base, ballSpeed: '320' },
+      { ...base, accumulatorMs: -1 },
+      { ...base, accumulatorMs: FIXED_STEP_MS },
+      { ...base, accumulatorMs: '0' },
+      { ...base, rngState: -1 },
+      { ...base, rngState: 0x1_0000_0000 },
+      { ...base, rngState: 1.5 },
+      { ...base, rngState: '7' },
+      {
+        ...ready,
+        ball: { ...readyBall, x: (readyBall.x as number) + 1 },
+      },
+      { ...ready, ball: { ...readyBall, vx: 5 } },
+      { ...ready, status: 'running' },
+      { ...ready, lives: 0 },
+    ];
+
+    for (const corrupt of corruptions) {
+      expect(validateBreakoutEngineSnapshot(corrupt)).toBeNull();
+      expect(() => BreakoutEngine.fromSnapshot(corrupt)).toThrow(
+        /Invalid Breakout engine snapshot/,
+      );
+    }
   });
 });
