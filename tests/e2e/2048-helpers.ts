@@ -5,6 +5,9 @@ import type { Game2048Snapshot } from '../../src/games/2048/engine';
 
 export const DIFFICULTY_KEY = 'playground:v1:2048.difficulty';
 
+/** Namespaced localStorage key of an unfinished ordinary/daily 2048 round. */
+export const RUN_SAVE_KEY = 'playground:v1:2048.run';
+
 export type BestScoreTier = 'easy' | 'normal' | 'hard';
 
 const BEST_SCORE_KEY_PREFIX = 'playground:v1:2048.best.';
@@ -172,16 +175,32 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
     // title and status assertions still hold while the hashchange teardown
     // races the next input. Replace the URL without firing hashchange, then
     // reload so this call always mounts a fresh document and instance.
-    await page.evaluate((targetUrl) => {
-      const debug = window as unknown as Open2048DebugWindow;
-      if (debug.__playground) {
-        debug.__playground.__open2048Stale = true;
-      }
-      history.replaceState(null, '', targetUrl);
-      debug.__open2048ReloadedDocument = true;
-    }, url);
+    await page.evaluate(
+      ({ targetUrl, runKey }) => {
+        const debug = window as unknown as Open2048DebugWindow;
+        if (debug.__playground) {
+          debug.__playground.__open2048Stale = true;
+        }
+        // Stop the old view's pagehide listener before dropping its saved
+        // round, so the reload cannot flush the old game back into storage.
+        debug.__playground?.destroy?.();
+        localStorage.removeItem(runKey);
+        history.replaceState(null, '', targetUrl);
+        debug.__open2048ReloadedDocument = true;
+      },
+      { targetUrl: url, runKey: RUN_SAVE_KEY },
+    );
     await page.reload();
   } else {
+    // A debug open is a fresh deterministic fixture. Drop any unfinished
+    // ordinary round left by an earlier mount in this test so the ready screen
+    // does not offer 继续上一局 and hijack the next direction key / R press.
+    const currentUrl = page.url();
+    if (currentUrl !== '' && !currentUrl.startsWith('about:')) {
+      await page.evaluate((runKey) => {
+        localStorage.removeItem(runKey);
+      }, RUN_SAVE_KEY);
+    }
     await markCurrentDebugApiStale(page);
     await page.goto(url);
   }
