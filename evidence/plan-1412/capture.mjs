@@ -94,8 +94,8 @@ const SCRIPT_NAME = 'evidence/plan-1412/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1412';
 const REPORT_NAME = 'capture-report.json';
 const TEMP_DIR = '.plan/plan-1412-captures';
-const BEFORE_ROOT = '.plan/plan-1412-before';
-const AFTER_ROOT = '.plan/plan-1412-after';
+const DEFAULT_BEFORE_ROOT = '.plan/plan-1412-before';
+const DEFAULT_AFTER_ROOT = '.plan/plan-1412-after';
 const DEFAULT_PREVIEW_PORT = 4612;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -858,8 +858,16 @@ async function captureTree(browser, root, port, phase) {
 }
 
 async function main() {
-  const beforeRoot = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
-  const afterRoot = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
+  // `BEFORE_ROOT` / `AFTER_ROOT` let the guard tests point the direct entry at
+  // controlled temporary archives without touching the checkout's `.plan/`.
+  const beforeRoot = resolve(
+    CAPTURE_REPO_ROOT,
+    process.env.BEFORE_ROOT ?? DEFAULT_BEFORE_ROOT,
+  );
+  const afterRoot = resolve(
+    CAPTURE_REPO_ROOT,
+    process.env.AFTER_ROOT ?? DEFAULT_AFTER_ROOT,
+  );
   const beforeTree = prepareRoot(beforeRoot, 'before');
   const afterTree = prepareRoot(afterRoot, 'after');
 
