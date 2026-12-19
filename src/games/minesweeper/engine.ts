@@ -238,16 +238,406 @@ export function validateConfig(config: MinesweeperConfig): Readonly<MinesweeperC
   return Object.freeze({ rows, cols, mines, firstClickSafe });
 }
 
+/** A seeded PRNG whose uint32 progress can be saved and restored. */
+export interface SeededMinesweeperRng {
+  (): number;
+  /** Current uint32 state after the rolls already consumed. */
+  getState(): number;
+  /** Resume from a previously exported uint32 state. */
+  setState(state: number): void;
+}
+
 /** Small, fast, deterministic PRNG (mulberry32). */
-export function createSeededRng(seed: number): () => number {
+export function createSeededRng(seed: number): SeededMinesweeperRng {
   let state = seed >>> 0;
-  return () => {
+  const rng = (() => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  }) as SeededMinesweeperRng;
+  rng.getState = (): number => state >>> 0;
+  rng.setState = (next: number): void => {
+    if (!Number.isInteger(next) || next < 0 || next > 0xffffffff) {
+      throw new RangeError('Seeded RNG state must be a uint32 integer.');
+    }
+    state = next >>> 0;
   };
+  return rng;
+}
+
+/** Version of the serialized engine state. */
+export const MINESWEEPER_STATE_VERSION = 1;
+
+/** One cell in a serialized engine state. */
+export interface MinesweeperSavedCell {
+  readonly mine: boolean;
+  readonly revealed: boolean;
+  readonly flagged: boolean;
+  readonly adjacent: number;
+}
+
+/**
+ * Complete, JSON-serializable Minesweeper engine state.
+ *
+ * It carries everything needed to resume the exact round: configuration,
+ * planted board, revealed/flagged cells, status, clock, exploded mine, the
+ * injected opening layout, whether the safe zone forced that layout to move,
+ * and the seeded RNG progress. `rngState` is null only when the engine was
+ * built with a custom non-seeded source.
+ */
+export interface MinesweeperSavedState {
+  readonly version: typeof MINESWEEPER_STATE_VERSION;
+  readonly config: MinesweeperConfig;
+  readonly cells: readonly MinesweeperSavedCell[];
+  readonly status: MinesweeperStatus;
+  readonly elapsedMs: number;
+  readonly flagged: number;
+  readonly placed: boolean;
+  readonly exploded: Cell | null;
+  readonly rngState: number | null;
+  readonly initialMineIndexes: readonly number[] | null;
+  /** True when a safe first click relocated at least one injected mine. */
+  readonly minesMigrated: boolean;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  return prototype === Object.prototype || prototype === null;
+}
+
+function parseSavedConfig(value: unknown): MinesweeperConfig | null {
+  if (!isPlainObject(value)) {
+    return null;
+  }
+  const { rows, cols, mines, firstClickSafe } = value;
+  if (
+    typeof rows !== 'number' ||
+    typeof cols !== 'number' ||
+    typeof mines !== 'number' ||
+    typeof firstClickSafe !== 'boolean'
+  ) {
+    return null;
+  }
+  try {
+    return { ...validateConfig({ rows, cols, mines, firstClickSafe }) };
+  } catch {
+    return null;
+  }
+}
+
+function parseSavedCell(value: unknown): MinesweeperSavedCell | null {
+  if (!isPlainObject(value)) {
+    return null;
+  }
+  const { mine, revealed, flagged, adjacent } = value;
+  if (
+    typeof mine !== 'boolean' ||
+    typeof revealed !== 'boolean' ||
+    typeof flagged !== 'boolean' ||
+    typeof adjacent !== 'number' ||
+    !Number.isInteger(adjacent) ||
+    adjacent < 0 ||
+    adjacent > 8
+  ) {
+    return null;
+  }
+  return { mine, revealed, flagged, adjacent };
+}
+
+function parseSavedMineIndexes(
+  value: unknown,
+  mineCount: number,
+  cellCount: number,
+): number[] | null {
+  if (value === null) {
+    return null;
+  }
+  if (!Array.isArray(value) || value.length !== mineCount) {
+    return null;
+  }
+  const indexes: number[] = [];
+  const seen = new Set<number>();
+  for (let index = 0; index < value.length; index += 1) {
+    if (!Object.hasOwn(value, index)) {
+      return null;
+    }
+    const entry: unknown = value[index];
+    if (
+      typeof entry !== 'number' ||
+      !Number.isInteger(entry) ||
+      entry < 0 ||
+      entry >= cellCount ||
+      seen.has(entry)
+    ) {
+      return null;
+    }
+    seen.add(entry);
+    indexes.push(entry);
+  }
+  return indexes;
+}
+
+/**
+ * Validate an untrusted saved engine state and rebuild it without extra keys.
+ *
+ * The board, adjacency counts, flag total, placed flag, status/explosion
+ * consistency and RNG state are all checked, so a damaged snapshot is rejected
+ * instead of resuming a contradictory board. Returns null instead of throwing.
+ */
+export function parseMinesweeperSavedState(
+  value: unknown,
+): MinesweeperSavedState | null {
+  if (!isPlainObject(value)) {
+    return null;
+  }
+  if (value.version !== MINESWEEPER_STATE_VERSION) {
+    return null;
+  }
+  const config = parseSavedConfig(value.config);
+  if (config === null) {
+    return null;
+  }
+  const cellCount = config.rows * config.cols;
+  const rawCells = value.cells;
+  if (!Array.isArray(rawCells) || rawCells.length !== cellCount) {
+    return null;
+  }
+  const cells: MinesweeperSavedCell[] = [];
+  for (let index = 0; index < cellCount; index += 1) {
+    if (!Object.hasOwn(rawCells, index)) {
+      return null;
+    }
+    const cell = parseSavedCell(rawCells[index]);
+    if (cell === null) {
+      return null;
+    }
+    cells.push(cell);
+  }
+
+  const status = value.status;
+  if (
+    status !== 'ready' &&
+    status !== 'playing' &&
+    status !== 'won' &&
+    status !== 'lost'
+  ) {
+    return null;
+  }
+  const elapsedMs = value.elapsedMs;
+  if (
+    typeof elapsedMs !== 'number' ||
+    !Number.isFinite(elapsedMs) ||
+    elapsedMs < 0
+  ) {
+    return null;
+  }
+  const flagged = value.flagged;
+  if (
+    typeof flagged !== 'number' ||
+    !Number.isInteger(flagged) ||
+    flagged < 0
+  ) {
+    return null;
+  }
+  const placed = value.placed;
+  if (typeof placed !== 'boolean') {
+    return null;
+  }
+  const rngState = value.rngState;
+  if (
+    rngState !== null &&
+    (typeof rngState !== 'number' ||
+      !Number.isInteger(rngState) ||
+      rngState < 0 ||
+      rngState > 0xffffffff)
+  ) {
+    return null;
+  }
+  const initialMineIndexes = parseSavedMineIndexes(
+    value.initialMineIndexes,
+    config.mines,
+    cellCount,
+  );
+  if (value.initialMineIndexes !== null && initialMineIndexes === null) {
+    return null;
+  }
+  const minesMigrated = value.minesMigrated;
+  if (typeof minesMigrated !== 'boolean') {
+    return null;
+  }
+  if (
+    minesMigrated &&
+    (!placed || initialMineIndexes === null || !config.firstClickSafe)
+  ) {
+    return null;
+  }
+
+  let exploded: Cell | null = null;
+  if (value.exploded !== null) {
+    if (!isPlainObject(value.exploded)) {
+      return null;
+    }
+    const { row, col } = value.exploded;
+    if (
+      typeof row !== 'number' ||
+      typeof col !== 'number' ||
+      !isInside(config.rows, config.cols, row, col)
+    ) {
+      return null;
+    }
+    exploded = { row, col };
+  }
+
+  let flaggedCells = 0;
+  let mineCells = 0;
+  for (let row = 0; row < config.rows; row += 1) {
+    for (let col = 0; col < config.cols; col += 1) {
+      const cell = cells[row * config.cols + col];
+      if (cell === undefined) {
+        return null;
+      }
+      if (cell.flagged) {
+        flaggedCells += 1;
+      }
+      if (cell.mine) {
+        mineCells += 1;
+      }
+      if (cell.revealed && cell.flagged) {
+        return null;
+      }
+      if (cell.mine) {
+        if (cell.adjacent !== 0 || cell.revealed && status !== 'lost') {
+          return null;
+        }
+        continue;
+      }
+      let adjacent = 0;
+      for (const offset of NEIGHBOUR_OFFSETS) {
+        const neighbourRow = row + offset.row;
+        const neighbourCol = col + offset.col;
+        if (!isInside(config.rows, config.cols, neighbourRow, neighbourCol)) {
+          continue;
+        }
+        const neighbour = cells[neighbourRow * config.cols + neighbourCol];
+        if (neighbour?.mine) {
+          adjacent += 1;
+        }
+      }
+      if (cell.adjacent !== adjacent) {
+        return null;
+      }
+    }
+  }
+  if (flaggedCells !== flagged) {
+    return null;
+  }
+  if (initialMineIndexes !== null && placed) {
+    // An injected layout normally survives verbatim. A safe first click may
+    // relocate mines that sat in its 3x3 safe zone, which is the only case
+    // where the planted board is allowed to differ from `initialMineIndexes`.
+    const layoutMines = new Set(initialMineIndexes);
+    let matchesLayout = true;
+    for (let index = 0; index < cellCount; index += 1) {
+      if ((cells[index]?.mine ?? false) !== layoutMines.has(index)) {
+        matchesLayout = false;
+        break;
+      }
+    }
+    if (minesMigrated ? matchesLayout : !matchesLayout) {
+      return null;
+    }
+  }
+  if (exploded !== null) {
+    const explodedCell = cells[exploded.row * config.cols + exploded.col];
+    if (
+      status !== 'lost' ||
+      explodedCell === undefined ||
+      !explodedCell.mine ||
+      !explodedCell.revealed
+    ) {
+      return null;
+    }
+  }
+
+  if (!placed) {
+    if (
+      status !== 'ready' ||
+      mineCells !== 0 ||
+      exploded !== null ||
+      cells.some((cell) => cell.revealed)
+    ) {
+      return null;
+    }
+  } else {
+    if (status === 'ready' || mineCells !== config.mines) {
+      return null;
+    }
+  }
+  if (status === 'playing' && exploded !== null) {
+    return null;
+  }
+  if (status === 'won') {
+    if (exploded !== null) {
+      return null;
+    }
+    for (const cell of cells) {
+      if (!cell.mine && !cell.revealed) {
+        return null;
+      }
+    }
+  }
+  if (status === 'lost') {
+    if (exploded === null) {
+      return null;
+    }
+    // A real loss reveals exactly the exploded mine; any other revealed mine
+    // (or any revealed mine other than the exploded cell) is contradictory.
+    for (let index = 0; index < cellCount; index += 1) {
+      const cell = cells[index];
+      if (
+        cell !== undefined &&
+        cell.mine &&
+        cell.revealed &&
+        index !== exploded.row * config.cols + exploded.col
+      ) {
+        return null;
+      }
+    }
+  }
+
+  return {
+    version: MINESWEEPER_STATE_VERSION,
+    config,
+    cells,
+    status,
+    elapsedMs,
+    flagged,
+    placed,
+    exploded,
+    rngState,
+    initialMineIndexes,
+    minesMigrated,
+  };
+}
+
+function rngStateOf(rng: () => number): number | null {
+  const candidate = rng as Partial<SeededMinesweeperRng>;
+  if (typeof candidate.getState !== 'function') {
+    return null;
+  }
+  try {
+    const state = candidate.getState();
+    return Number.isInteger(state) && state >= 0 && state <= 0xffffffff
+      ? state
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function createCells(rows: number, cols: number): CellState[] {
@@ -270,6 +660,7 @@ export class MinesweeperEngine {
   private flagged = 0;
   private placed = false;
   private exploded: Cell | null = null;
+  private minesMigrated = false;
 
   constructor(options: MinesweeperOptions = {}) {
     this.config = validateConfig(
@@ -280,6 +671,82 @@ export class MinesweeperEngine {
       ? this.validateMines(options.initialMines)
       : null;
     this.reset();
+  }
+
+  /**
+   * Export the complete internal state for a resume snapshot.
+   *
+   * The returned object is plain JSON data and can be passed to
+   * {@link parseMinesweeperSavedState} or {@link MinesweeperEngine.restore}.
+   */
+  exportState(): MinesweeperSavedState {
+    const { rows, cols, mines, firstClickSafe } = this.config;
+    return {
+      version: MINESWEEPER_STATE_VERSION,
+      config: { rows, cols, mines, firstClickSafe },
+      cells: this.cells.map((cell) => ({
+        mine: cell.mine,
+        revealed: cell.revealed,
+        flagged: cell.flagged,
+        adjacent: cell.adjacent,
+      })),
+      status: this.gameStatus,
+      elapsedMs: this.elapsed,
+      flagged: this.flagged,
+      placed: this.placed,
+      exploded: this.exploded ? { ...this.exploded } : null,
+      rngState: rngStateOf(this.rng),
+      initialMineIndexes:
+        this.initialMineIndexes === null ? null : [...this.initialMineIndexes],
+      minesMigrated: this.minesMigrated,
+    };
+  }
+
+  /**
+   * Rebuild an engine from an exported or untrusted state.
+   *
+   * Returns null when the state is malformed or inconsistent. A saved seeded
+   * RNG resumes from its stored progress; a state without a seeded RNG keeps a
+   * fresh random source.
+   */
+  static restore(state: unknown): MinesweeperEngine | null {
+    const parsed = parseMinesweeperSavedState(state);
+    if (parsed === null) {
+      return null;
+    }
+    let rng: () => number;
+    if (parsed.rngState === null) {
+      rng = Math.random;
+    } else {
+      const seeded = createSeededRng(0);
+      seeded.setState(parsed.rngState);
+      rng = seeded;
+    }
+    const initialMines =
+      parsed.initialMineIndexes === null
+        ? undefined
+        : parsed.initialMineIndexes.map((index) => ({
+            row: Math.floor(index / parsed.config.cols),
+            col: index % parsed.config.cols,
+          }));
+    const engine = new MinesweeperEngine({
+      config: parsed.config,
+      rng,
+      ...(initialMines === undefined ? {} : { initialMines }),
+    });
+    engine.cells = parsed.cells.map((cell) => ({
+      mine: cell.mine,
+      revealed: cell.revealed,
+      flagged: cell.flagged,
+      adjacent: cell.adjacent,
+    }));
+    engine.gameStatus = parsed.status;
+    engine.elapsed = parsed.elapsedMs;
+    engine.flagged = parsed.flagged;
+    engine.placed = parsed.placed;
+    engine.exploded = parsed.exploded ? { ...parsed.exploded } : null;
+    engine.minesMigrated = parsed.minesMigrated;
+    return engine;
   }
 
   /** Immutable view of the board, clock and status. */
@@ -408,6 +875,7 @@ export class MinesweeperEngine {
     this.flagged = 0;
     this.placed = false;
     this.exploded = null;
+    this.minesMigrated = false;
   }
 
   private validateMines(mines: readonly Cell[]): number[] {
@@ -462,10 +930,12 @@ export class MinesweeperEngine {
     const safe = firstClickSafe ? this.safeZoneIndexes(safeRow, safeCol) : null;
 
     const mines = new Set<number>(this.initialMineIndexes ?? []);
+    let migrated = false;
     if (safe) {
       for (const index of mines) {
         if (safe.has(index)) {
           mines.delete(index);
+          migrated = true;
         }
       }
     }
@@ -505,6 +975,7 @@ export class MinesweeperEngine {
     }
     this.computeAdjacentCounts();
     this.placed = true;
+    this.minesMigrated = migrated;
     this.gameStatus = 'playing';
   }
 

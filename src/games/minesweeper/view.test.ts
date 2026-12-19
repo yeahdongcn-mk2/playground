@@ -13,6 +13,7 @@ import {
   createDailyRecords,
   DAILY_RECORD_STORAGE_KEY,
 } from '../../share/daily-record';
+import { GHOST_RUN_VERSION, type GhostRun } from '../../share/ghost-contract';
 import type { ReportCard } from '../../share/report-card';
 import {
   createReportHistory,
@@ -3322,6 +3323,569 @@ describe('minesweeper settlement achievement feedback', () => {
     );
     expect(MINESWEEPER_CSS).not.toMatch(
       /\.achievement-settlement\s*\{[^}]*position:\s*(?:absolute|fixed)/,
+    );
+  });
+});
+
+type SavedMinesweeperRun = {
+  version: number;
+  gameId: string;
+  mode: 'normal' | 'daily';
+  daily?: string;
+  savedAt: number;
+  state: {
+    seed: number;
+    engine: {
+      version: number;
+      status: string;
+      elapsedMs: number;
+      config: MinesweeperConfig;
+      cells: readonly { mine: boolean; revealed: boolean; flagged: boolean }[];
+    };
+  };
+};
+
+describe('minesweeper run resume', () => {
+  const RUN_KEY = 'playground:v1:minesweeper.run';
+  const DAILY_DATE = '1970-01-05';
+  const OTHER_DATE = '1970-01-12';
+  const CHALLENGE_CARD: ReportCard = {
+    gameId: 'minesweeper',
+    gameTitle: '扫雷',
+    result: 'won',
+    primaryNumber: 1200,
+    secondaryNumbers: [10],
+    timeLabel: '2026-12-04 08:05',
+    accent: '#5c8d89',
+  };
+  const GHOST_RUN: GhostRun = {
+    version: GHOST_RUN_VERSION,
+    seed: 1,
+    firstTelegraphTicks: 180,
+    inputs: [],
+    result: { status: 'lost', elapsedMs: 0, perfects: 0 },
+  };
+
+  function unmountCurrent(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  function requiredButton(root: ParentNode, testId: string): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="${testId}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected ${testId}`);
+    }
+    return button;
+  }
+
+  function runEnvelope(raw: string): SavedMinesweeperRun {
+    return JSON.parse(raw) as SavedMinesweeperRun;
+  }
+
+  function dailyStart(date: string): GameStart {
+    const seed = dailySeed(date, 'minesweeper');
+    if (typeof seed !== 'number') {
+      throw new Error(`Expected ${date} to rotate to minesweeper`);
+    }
+    return {
+      seed,
+      config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: false } },
+      daily: date,
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'performance',
+        'Date',
+      ],
+    });
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 0, 0));
+  });
+
+  afterEach(() => {
+    unmountCurrent();
+    vi.useRealTimers();
+  });
+
+  it('writes nothing before the first reveal, then resumes elapsed time, flags and board', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services);
+    expect(store.getItem(RUN_KEY)).toBeNull();
+
+    clickCell(root, 1, 1);
+    expect(statusOf(root)).toBe('playing');
+    const afterReveal = store.getItem(RUN_KEY);
+    expect(afterReveal).not.toBeNull();
+    flagCell(root, 3, 3);
+    vi.advanceTimersByTime(2_500);
+    const beforeUnmount = gameState();
+    expect(beforeUnmount.elapsedMs).toBeGreaterThanOrEqual(2_500);
+
+    unmountCurrent();
+    const savedRaw = store.getItem(RUN_KEY);
+    expect(savedRaw).not.toBeNull();
+    const saved = runEnvelope(savedRaw ?? '{}');
+    expect(saved.version).toBe(1);
+    expect(saved.gameId).toBe('minesweeper');
+    expect(saved.mode).toBe('normal');
+    expect(saved.state.engine.status).toBe('playing');
+    expect(saved.state.engine.elapsedMs).toBeGreaterThanOrEqual(2_500);
+    expect(saved.state.engine.cells[1 * COLS + 1]?.revealed).toBe(true);
+    expect(saved.state.engine.cells[3 * COLS + 3]?.flagged).toBe(true);
+
+    const remounted = await mount(services);
+    expect(isHidden(remounted, 'run-resume-prompt')).toBe(false);
+    expect(textOf(remounted, 'run-resume')).toBe('继续上一局');
+    expect(textOf(remounted, 'run-discard')).toBe('重新开始');
+    expect(statusOf(remounted)).toBe('ready');
+    expect(gameState().status).toBe('ready');
+    expect(gameState().elapsedMs).toBe(0);
+    expect(textOf(remounted, 'timer')).toBe('0:00');
+    // Nothing changes before the player picks an option: even the timer and
+    // direct cell clicks are frozen behind the prompt.
+    expect(store.getItem(RUN_KEY)).toBe(savedRaw);
+    vi.advanceTimersByTime(2_000);
+    expect(textOf(remounted, 'timer')).toBe('0:00');
+    expect(store.getItem(RUN_KEY)).toBe(savedRaw);
+    clickCell(remounted, 2, 2);
+    expect(statusOf(remounted)).toBe('ready');
+    expect(store.getItem(RUN_KEY)).toBe(savedRaw);
+
+    requiredButton(remounted, 'run-resume').click();
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(statusOf(remounted)).toBe('playing');
+    expect(gameState().status).toBe('playing');
+    expect(gameState().elapsedMs).toBe(saved.state.engine.elapsedMs);
+    expect(textOf(remounted, 'timer')).toBe(displayTime(gameState().elapsedMs));
+    expect(snapshotCell(1, 1).revealed).toBe(true);
+    expect(snapshotCell(3, 3).flagged).toBe(true);
+    expect(snapshotCell(0, 0).mine).toBe(true);
+
+    const resumedElapsed = gameState().elapsedMs;
+    vi.advanceTimersByTime(1_000);
+    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(resumedElapsed + 1_000);
+    const continued = runEnvelope(store.getItem(RUN_KEY) ?? '{}');
+    expect(continued.state.engine.elapsedMs).toBe(gameState().elapsedMs);
+
+    clickCell(remounted, MINE_ROW, MINE_COL);
+    expect(statusOf(remounted)).toBe('lost');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+
+    unmountCurrent();
+    const fresh = await mount(services);
+    expect(fresh.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+    expect(statusOf(fresh)).toBe('ready');
+    expect(textOf(fresh, 'timer')).toBe('0:00');
+  });
+
+  it('discards only the saved round and starts a clean new board', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services);
+    clickCell(root, 1, 1);
+    flagCell(root, 3, 3);
+    vi.advanceTimersByTime(750);
+    unmountCurrent();
+    const savedRaw = store.getItem(RUN_KEY);
+    expect(savedRaw).not.toBeNull();
+
+    const remounted = await mount(services);
+    expect(remounted.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    await Promise.resolve();
+    requiredButton(remounted, 'run-discard').click();
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(statusOf(remounted)).toBe('ready');
+    expect(gameState().elapsedMs).toBe(0);
+    expect(textOf(remounted, 'timer')).toBe('0:00');
+    expect(snapshotCell(1, 1).revealed).toBe(false);
+    expect(snapshotCell(3, 3).flagged).toBe(false);
+
+    clickCell(remounted, 1, 1);
+    expect(statusOf(remounted)).toBe('playing');
+    const freshRaw = store.getItem(RUN_KEY);
+    expect(freshRaw).not.toBeNull();
+    const fresh = runEnvelope(freshRaw ?? '{}');
+    expect(fresh.state.engine.status).toBe('playing');
+    expect(fresh.state.engine.elapsedMs).toBe(0);
+    expect(fresh.state.engine.cells[3 * COLS + 3]?.flagged).toBe(false);
+  });
+
+  it('resumes a win and records the best time and achievement after reload', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services, PRESET_LOSS_HASH);
+    clickCell(root, PRESET_SAFE_CLICK.row, PRESET_SAFE_CLICK.col);
+    expect(statusOf(root)).toBe('playing');
+    vi.advanceTimersByTime(2_500);
+    const before = gameState();
+    expect(before.elapsedMs).toBeGreaterThanOrEqual(2_500);
+    unmountCurrent();
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+
+    const remounted = await mount(services, PRESET_LOSS_HASH);
+    requiredButton(remounted, 'run-resume').click();
+    expect(statusOf(remounted)).toBe('playing');
+    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(before.elapsedMs);
+    vi.advanceTimersByTime(1_000);
+    const resumed = gameState();
+    winRemainingSafeCells(remounted);
+
+    expect(statusOf(remounted)).toBe('won');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(gameState().status).toBe('won');
+    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(resumed.elapsedMs);
+    expect(
+      createMinesweeperScores(services.storage).best(
+        bucketForConfig(BEGINNER_CONFIG),
+      ),
+    ).toBe(gameState().elapsedMs);
+    const achievementRaw = store.getItem(
+      `playground:v1:${ACHIEVEMENT_PROGRESS_STORAGE_KEY}`,
+    );
+    expect(achievementRaw).not.toBeNull();
+    const progress = JSON.parse(achievementRaw ?? '{}') as {
+      plays: Record<string, number>;
+    };
+    expect(progress.plays.minesweeper).toBe(1);
+  });
+
+  it('rebuilds the saved board config after mounting with the default board', async () => {
+    const { services, store } = createServices();
+    // BOARD_HASH is a 5x5 / 1-mine board, unlike the 9x9 beginner default the
+    // remount uses, just like a player switching difficulty before a refresh.
+    const root = await mount(services);
+    clickCell(root, 1, 1);
+    flagCell(root, 0, 0);
+    vi.advanceTimersByTime(1_750);
+    const before = gameState();
+    expect(before.rows).toBe(5);
+    expect(before.cols).toBe(5);
+    expect(before.mineCount).toBe(1);
+    unmountCurrent();
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+
+    const remounted = await mount(services, '#/games/minesweeper?debug=1');
+    expect(remounted.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
+    expect(gameState().rows).toBe(9);
+    expect(remounted.querySelectorAll('[data-cell]')).toHaveLength(81);
+    requiredButton(remounted, 'run-resume').click();
+
+    const restored = gameState();
+    expect(restored.rows).toBe(5);
+    expect(restored.cols).toBe(5);
+    expect(restored.mineCount).toBe(1);
+    expect(restored.status).toBe('playing');
+    expect(restored.elapsedMs).toBeGreaterThanOrEqual(before.elapsedMs);
+    const stage = remounted.querySelector<HTMLElement>(
+      '[data-testid="minesweeper-stage"]',
+    );
+    expect(stage?.style.getPropertyValue('--rows')).toBe('5');
+    expect(stage?.style.getPropertyValue('--cols')).toBe('5');
+    expect(remounted.querySelectorAll('[data-cell]')).toHaveLength(25);
+    expect(snapshotCell(1, 1).revealed).toBe(true);
+    expect(snapshotCell(0, 0).flagged).toBe(true);
+    expect(textOf(remounted, 'timer')).toBe(displayTime(restored.elapsedMs));
+    expect(textOf(remounted, 'remaining-mines')).toBe('0');
+    expect(textOf(remounted, 'flag-count')).toBe('1');
+    expect(textOf(remounted, 'board-summary')).toBe('5 × 5 · 1 雷');
+  });
+
+  it('self-heals corrupt or invalid state without touching other keys', async () => {
+    const { services, store } = createServices();
+    store.setItem('playground:v1:snake.highscore', '42');
+    store.setItem('playground:v1:settings.sound', 'off');
+    store.setItem(RUN_KEY, '{not json');
+    let root = await mount(services);
+    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
+    expect(store.getItem('playground:v1:settings.sound')).toBe('off');
+    expect(statusOf(root)).toBe('ready');
+
+    unmountCurrent();
+    store.setItem(
+      RUN_KEY,
+      JSON.stringify({
+        version: 1,
+        gameId: 'minesweeper',
+        mode: 'normal',
+        savedAt: 1,
+        state: { seed: 1, engine: { version: 1 } },
+      }),
+    );
+    root = await mount(services);
+    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
+    expect(store.getItem('playground:v1:settings.sound')).toBe('off');
+
+    clickCell(root, 1, 1);
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    expect(store.getItem('playground:v1:snake.highscore')).toBe('42');
+    expect(store.getItem('playground:v1:settings.sound')).toBe('off');
+  });
+
+  it('keeps a daily snapshot untouched on a date or mode mismatch', async () => {
+    const { services, store } = createServices();
+    let root = await mount(services);
+    clickCell(root, 1, 1);
+    unmountCurrent();
+    const normalRaw = store.getItem(RUN_KEY);
+    expect(normalRaw).not.toBeNull();
+    const dailyEnvelope = {
+      ...runEnvelope(normalRaw ?? '{}'),
+      mode: 'daily' as const,
+      daily: DAILY_DATE,
+    };
+    store.setItem(RUN_KEY, JSON.stringify(dailyEnvelope));
+    const dailyRaw = store.getItem(RUN_KEY);
+    expect(dailyRaw).not.toBeNull();
+
+    // A different daily date must keep the initial UI and must not delete the
+    // other day's snapshot (read mismatch self-heals nothing).
+    root = await mount(services, BOARD_HASH, dailyStart(OTHER_DATE));
+    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+    expect(statusOf(root)).toBe('ready');
+    expect(store.getItem(RUN_KEY)).toBe(dailyRaw);
+    unmountCurrent();
+
+    // A normal mount also refuses a daily snapshot and leaves it byte-identical.
+    root = await mount(services);
+    expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+    expect(statusOf(root)).toBe('ready');
+    expect(store.getItem(RUN_KEY)).toBe(dailyRaw);
+    unmountCurrent();
+
+    // The matching day does offer the resume prompt.
+    root = await mount(services, BOARD_HASH, dailyStart(DAILY_DATE));
+    expect(root.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    expect(store.getItem(RUN_KEY)).toBe(dailyRaw);
+    requiredButton(root, 'run-resume').click();
+    expect(statusOf(root)).toBe('playing');
+    // A real action after resuming must keep writing a valid daily envelope,
+    // including the `daily` day key required by `writeRunSave`.
+    flagCell(root, 0, 0);
+    const continuedRaw = store.getItem(RUN_KEY);
+    expect(continuedRaw).not.toBeNull();
+    expect(continuedRaw).not.toBe(dailyRaw);
+    const continued = runEnvelope(continuedRaw ?? '{}');
+    expect(continued.mode).toBe('daily');
+    expect(continued.daily).toBe(DAILY_DATE);
+    expect(continued.state.engine.status).toBe('playing');
+    expect(continued.state.engine.cells[0]?.flagged).toBe(true);
+  });
+
+  it('clears the snapshot on restart, difficulty switch, settlement and pagehide', async () => {
+    const { services, store } = createServices();
+    let root = await mount(services);
+    clickCell(root, 1, 1);
+    flagCell(root, 3, 3);
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+
+    clickRestart(root);
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(statusOf(root)).toBe('ready');
+    expect(textOf(root, 'timer')).toBe('0:00');
+
+    clickCell(root, 1, 1);
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    clickDifficulty(root, 'beginner');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(statusOf(root)).toBe('ready');
+    expect(gameState().rows).toBe(9);
+
+    clickCell(root, 1, 1);
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    const changedConfig = gameState();
+    expect(changedConfig.rows).toBe(9);
+    clickCell(root, MINE_ROW, MINE_COL);
+    if (statusOf(root) === 'lost') {
+      expect(store.getItem(RUN_KEY)).toBeNull();
+    } else {
+      winRemainingSafeCells(root);
+      expect(statusOf(root)).toBe('won');
+      expect(store.getItem(RUN_KEY)).toBeNull();
+    }
+
+    // pagehide and a hidden page flush the active round and stop the timer.
+    unmountCurrent();
+    root = await mount(services);
+    clickCell(root, 1, 1);
+    expect(statusOf(root)).toBe('playing');
+    vi.advanceTimersByTime(500);
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      const hiddenRaw = store.getItem(RUN_KEY);
+      expect(hiddenRaw).not.toBeNull();
+      const hiddenElapsed = gameState().elapsedMs;
+      vi.advanceTimersByTime(2_000);
+      expect(gameState().elapsedMs).toBe(hiddenElapsed);
+      expect(store.getItem(RUN_KEY)).toBe(hiddenRaw);
+
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(500);
+      expect(gameState().elapsedMs).toBeGreaterThan(hiddenElapsed);
+      const pageHideRaw = store.getItem(RUN_KEY);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(store.getItem(RUN_KEY)).toBe(pageHideRaw);
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        delete (document as unknown as { hidden?: boolean }).hidden;
+      }
+    }
+
+    unmountCurrent();
+    const remounted = await mount(services);
+    expect(remounted.querySelector('[data-testid="run-resume"]')).not.toBeNull();
+    // Listeners were removed with the view: a late pagehide cannot rewrite a
+    // key the player just cleared.
+    requiredButton(remounted, 'run-discard').click();
+    expect(store.getItem(RUN_KEY)).toBeNull();
+  });
+
+  it('never reads, writes or clears the key for challenge and ghost starts', async () => {
+    const starts: GameStart[] = [
+      {
+        seed: 0x51ee7,
+        config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
+        challenge: { card: CHALLENGE_CARD },
+      },
+      {
+        seed: 0x51ee7,
+        config: { board: { rows: 5, cols: 5, mines: 1, firstClickSafe: true } },
+        ghost: GHOST_RUN,
+      },
+    ];
+
+    for (const start of starts) {
+      const { services, store } = createServices();
+      store.setItem(RUN_KEY, 'sentinel-value');
+      const getSpy = vi.spyOn(store, 'getItem');
+      const setSpy = vi.spyOn(store, 'setItem');
+      const removeSpy = vi.spyOn(store, 'removeItem');
+      const root = await mount(services, BOARD_HASH, start);
+      expect(root.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+      expect(statusOf(root)).toBe('ready');
+      clickCell(root, 2, 2);
+      clickCell(root, 2, 1);
+      vi.advanceTimersByTime(500);
+      clickRestart(root);
+      unmountCurrent();
+
+      expect(getSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
+      expect(setSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
+      expect(removeSpy.mock.calls.filter(([key]) => key === RUN_KEY)).toEqual([]);
+      expect(store.getItem(RUN_KEY)).toBe('sentinel-value');
+    }
+  });
+
+  it('keeps every restart and difficulty control frozen behind the resume prompt', async () => {
+    const { services, store } = createServices();
+    const root = await mount(services);
+    clickCell(root, 1, 1);
+    flagCell(root, 3, 3);
+    vi.advanceTimersByTime(1_250);
+    unmountCurrent();
+    const savedRaw = store.getItem(RUN_KEY);
+    expect(savedRaw).not.toBeNull();
+
+    const remounted = await mount(services);
+    expect(remounted.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
+    const expectFrozen = (): void => {
+      expect(remounted.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
+      expect(statusOf(remounted)).toBe('ready');
+      expect(gameState().status).toBe('ready');
+      expect(gameState().rows).toBe(5);
+      expect(store.getItem(RUN_KEY)).toBe(savedRaw);
+    };
+
+    // Sidebar, compact and hidden overlay restart controls all funnel through
+    // restart()/the click delegation and must stay inert behind the prompt.
+    clickRestart(remounted);
+    expectFrozen();
+    requiredButton(remounted, 'mobile-restart-button').click();
+    expectFrozen();
+    requiredButton(remounted, 'overlay-primary').click();
+    expectFrozen();
+    // Preset switch, custom form submit and the debug rebuild seam all call
+    // applyConfig() and must keep the snapshot and ready board untouched.
+    clickDifficulty(remounted, 'intermediate');
+    expectFrozen();
+    const rowsInput = remounted.querySelector<HTMLInputElement>(
+      '[data-testid="custom-rows"]',
+    );
+    const colsInput = remounted.querySelector<HTMLInputElement>(
+      '[data-testid="custom-cols"]',
+    );
+    const minesInput = remounted.querySelector<HTMLInputElement>(
+      '[data-testid="custom-mines"]',
+    );
+    const form = remounted.querySelector<HTMLFormElement>(
+      '[data-testid="custom-difficulty-form"]',
+    );
+    if (!rowsInput || !colsInput || !minesInput || !form) {
+      throw new Error('Expected the custom difficulty form');
+    }
+    rowsInput.value = '7';
+    colsInput.value = '7';
+    minesInput.value = '5';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expectFrozen();
+    debugApi()?.setConfig({ rows: 7, cols: 7, mines: 5, firstClickSafe: false });
+    expectFrozen();
+
+    // Continue branch: the prompt closes, the saved round resumes and keeps
+    // saving the clock.
+    requiredButton(remounted, 'run-resume').click();
+    expect(
+      remounted.querySelector('[data-testid="run-resume-prompt"]'),
+    ).toBeNull();
+    expect(statusOf(remounted)).toBe('playing');
+    expect(snapshotCell(1, 1).revealed).toBe(true);
+    expect(snapshotCell(3, 3).flagged).toBe(true);
+    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(1_250);
+    vi.advanceTimersByTime(500);
+    expect(gameState().elapsedMs).toBeGreaterThanOrEqual(1_750);
+    unmountCurrent();
+
+    // Discard branch: the prompt closes, the key is removed and a clean ready
+    // board replaces the saved round.
+    const replay = await mount(services);
+    expect(replay.querySelector('[data-testid="run-resume-prompt"]')).not.toBeNull();
+    requiredButton(replay, 'run-discard').click();
+    expect(replay.querySelector('[data-testid="run-resume-prompt"]')).toBeNull();
+    expect(store.getItem(RUN_KEY)).toBeNull();
+    expect(statusOf(replay)).toBe('ready');
+    expect(gameState().elapsedMs).toBe(0);
+    expect(snapshotCell(1, 1).revealed).toBe(false);
+    expect(snapshotCell(3, 3).flagged).toBe(false);
+  });
+
+  it('defines full-width 44px resume actions in the stylesheet', () => {
+    expect(MINESWEEPER_CSS).toMatch(
+      /\.minesweeper-resume-actions \.button\s*\{[^}]*min-height:\s*44px/,
     );
   });
 });

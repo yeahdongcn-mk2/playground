@@ -19,6 +19,13 @@ import {
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import { abortError } from '../view-runtime';
+import {
+  clearRunSave,
+  readRunSave,
+  runSaveModeForStart,
+  writeRunSave,
+  type RunSaveExpected,
+} from '../../share/run-save';
 import { resolveDebugSeed } from './debug';
 import {
   DIFFICULTY_PRESETS,
@@ -34,11 +41,13 @@ import {
   MIN_COLS,
   MIN_ROWS,
   MinesweeperEngine,
+  parseMinesweeperSavedState,
   validateConfig,
   type Cell,
   type MinesweeperCell,
   type MinesweeperConfig,
   type MinesweeperOptions,
+  type MinesweeperSavedState,
   type MinesweeperSnapshot,
   type MinesweeperStatus,
 } from './engine';
@@ -567,6 +576,42 @@ function cellContent(cell: MinesweeperCell, visual: CellVisual): string {
   }
 }
 
+/**
+ * State stored behind `minesweeper.run`: the restored engine snapshot plus the
+ * opening seed, so a resumed round keeps the challenge link it would have
+ * produced had it never been refreshed.
+ */
+interface MinesweeperRunState {
+  readonly seed: number;
+  readonly engine: MinesweeperSavedState;
+}
+
+/**
+ * Validate an untrusted `minesweeper.run` state. Only an unfinished (playing)
+ * round is resumable; a finished or pre-reveal state self-heals like corrupt
+ * data instead of reopening a stale prompt.
+ */
+function parseMinesweeperRunState(value: unknown): MinesweeperRunState | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  const seed = record.seed;
+  if (
+    typeof seed !== 'number' ||
+    !Number.isInteger(seed) ||
+    seed < 0 ||
+    seed > 0xffffffff
+  ) {
+    return null;
+  }
+  const engine = parseMinesweeperSavedState(record.engine);
+  if (engine === null || engine.status !== 'playing') {
+    return null;
+  }
+  return { seed, engine };
+}
+
 export async function mountMinesweeper(
   root: HTMLElement,
   services: GameServices,
@@ -580,6 +625,19 @@ export async function mountMinesweeper(
   // it once here so a restart or a difficulty switch keeps writing the same
   // date even though the board rebuild drops the round's other start context.
   const dailyDate = start?.daily ?? null;
+  const runMode = runSaveModeForStart(start);
+  const runExpected: RunSaveExpected | undefined =
+    runMode === 'daily'
+      ? { mode: 'daily', daily: dailyDate ?? undefined }
+      : runMode === 'normal'
+        ? { mode: 'normal' }
+        : undefined;
+  // Read once before the first board is built. A challenge or ghost start has
+  // no mode and never touches the run-save key at all.
+  const savedRun =
+    runMode === null || runExpected === undefined
+      ? null
+      : readRunSave(services.storage, 'minesweeper', parseMinesweeperRunState, runExpected);
   // A challenge start outranks the debug query and the default board, so a
   // shared link always opens the round it names.
   const startConfig = start === undefined ? null : resolveStartConfig(start);
@@ -656,6 +714,12 @@ export async function mountMinesweeper(
   let roundConfig: ChallengeStartConfig = challengeStartConfig(initialConfig);
   let engine: MinesweeperEngine;
   let cellButtons: HTMLButtonElement[][] = [];
+  /** Whether the opening resume prompt is blocking every game action. */
+  let resumePending = savedRun !== null;
+  /** Validated snapshot waiting behind the resume prompt. */
+  let pendingResumeState: MinesweeperRunState | null = savedRun?.state ?? null;
+  /** Prompt element while waiting for the player's choice. */
+  let resumePromptElement: HTMLElement | null = null;
   /**
    * The save action for the current finished game. It is created once on the
    * first won / lost sync so the settlement time cannot change, and replaced
@@ -750,7 +814,7 @@ export async function mountMinesweeper(
   }
 
   function startClock(): void {
-    if (clock !== null) {
+    if (clock !== null || resumePending) {
       return;
     }
     lastTickAt = performance.now();
@@ -760,7 +824,130 @@ export async function mountMinesweeper(
       lastTickAt = now;
       engine.tick(delta);
       setText(timerElement, formatTime(engine.elapsedMs));
+      persistRun();
     }, CLOCK_INTERVAL_MS);
+  }
+
+  /** Remove only `minesweeper.run`; challenge and ghost mounts never call it. */
+  function clearResumableRun(): void {
+    if (runMode === null) {
+      return;
+    }
+    clearRunSave(services.storage, 'minesweeper');
+  }
+
+  /**
+   * Save the current unfinished round, never before the player starts it and
+   * never while the resume prompt is waiting for a choice. A settled round is
+   * cleared by {@link syncResumableRun} instead.
+   */
+  function persistRun(): void {
+    if (runMode === null || resumePending) {
+      return;
+    }
+    if (engine.currentStatus !== 'playing') {
+      return;
+    }
+    if (runMode === 'daily' && dailyDate === null) {
+      return;
+    }
+    const state: MinesweeperRunState = {
+      seed: roundSeed >>> 0,
+      engine: engine.exportState(),
+    };
+    writeRunSave(services.storage, 'minesweeper', {
+      mode: runMode,
+      ...(runMode === 'daily' && dailyDate !== null ? { daily: dailyDate } : {}),
+      savedAt: Date.now(),
+      state,
+    });
+  }
+
+  /**
+   * Keep `<gameId>.run` in step with the game status: an active round is
+   * written on every observed change and a settled round is cleared so it can
+   * never reopen the resume prompt. Ready (pre-first-reveal) stays untouched.
+   */
+  function syncResumableRun(status: MinesweeperStatus): void {
+    if (status === 'playing') {
+      persistRun();
+    } else if (status === 'won' || status === 'lost') {
+      clearResumableRun();
+    }
+  }
+
+  function removeResumePrompt(): void {
+    resumePromptElement?.remove();
+    resumePromptElement = null;
+  }
+
+  /**
+   * Show the opening resume prompt over the untouched ready board. Nothing is
+   * timed, planted or written until the player chooses one of its buttons.
+   */
+  function showResumePrompt(saved: MinesweeperRunState): void {
+    const state = saved.engine;
+    const prompt = document.createElement('div');
+    prompt.className = 'minesweeper-overlay minesweeper-resume';
+    prompt.dataset.testid = 'run-resume-prompt';
+    prompt.setAttribute('role', 'dialog');
+    prompt.setAttribute('aria-modal', 'true');
+    prompt.setAttribute('aria-labelledby', 'minesweeper-resume-title');
+    prompt.innerHTML = `
+      <div class="minesweeper-overlay-card minesweeper-resume-card">
+        <p class="panel-kicker">RESUME</p>
+        <h2 id="minesweeper-resume-title">继续上一局？</h2>
+        <p class="minesweeper-overlay-body">上一局 ${
+          state.config.rows
+        } × ${state.config.cols} · ${state.config.mines} 雷，已用时 ${formatTime(
+          state.elapsedMs,
+        )}。</p>
+        <div class="minesweeper-overlay-actions minesweeper-resume-actions">
+          <button class="button button--primary" type="button"
+            data-testid="run-resume">继续上一局</button>
+          <button class="button button--ghost" type="button"
+            data-testid="run-discard">重新开始</button>
+        </div>
+      </div>`;
+    resumePromptElement = prompt;
+    stageElement.append(prompt);
+    prompt
+      .querySelector<HTMLButtonElement>('[data-testid="run-resume"]')
+      ?.focus({ preventScroll: true });
+  }
+
+  function resumeRound(): void {
+    const saved = pendingResumeState;
+    if (!resumePending || saved === null) {
+      return;
+    }
+    const restored = MinesweeperEngine.restore(saved.engine);
+    resumePending = false;
+    pendingResumeState = null;
+    removeResumePrompt();
+    if (restored === null) {
+      clearResumableRun();
+      restart();
+      return;
+    }
+    // Rebuild the board from the saved config without clearing the snapshot,
+    // then keep going from the saved clock and RNG progress.
+    applyConfig(saved.engine.config, saved.seed, true, {
+      engine: restored,
+      clearResumable: false,
+    });
+    announce('已继续上一局');
+  }
+
+  function discardResume(): void {
+    if (!resumePending) {
+      return;
+    }
+    resumePending = false;
+    pendingResumeState = null;
+    removeResumePrompt();
+    clearResumableRun();
+    restart();
   }
 
   function showDifficultyError(message: string): void {
@@ -869,13 +1056,24 @@ export async function mountMinesweeper(
     rawConfig: MinesweeperConfig,
     seed?: number,
     keepChallenge = false,
+    options: {
+      readonly engine?: MinesweeperEngine;
+      readonly clearResumable?: boolean;
+    } = {},
   ): void {
+    // The opening prompt freezes every rebuild except its own resume call.
+    if (resumePending && options.clearResumable !== false) {
+      return;
+    }
     let config: Readonly<MinesweeperConfig>;
     try {
       config = validateConfig(rawConfig);
     } catch {
       // Debug-only callers may pass anything; never leave a half-built board.
       config = DEFAULT_MINESWEEPER_CONFIG;
+    }
+    if (options.clearResumable !== false) {
+      clearResumableRun();
     }
     const focusWasInOverlay = overlay.contains(document.activeElement);
     // A rebuild is a new local round. Only the initial mount still belongs to
@@ -921,8 +1119,10 @@ export async function mountMinesweeper(
     // placement, so the same start and first click replay the same seeded
     // opening instead of depending on the query string or Math.random. Every
     // round now carries its own resolved seed, which is also what the
-    // settlement link records.
-    engine = createRoundEngine(config, roundStart, roundSeed);
+    // settlement link records. A resumed round brings its already-restored
+    // engine instead of building an empty one.
+    engine =
+      options.engine ?? createRoundEngine(config, roundStart, roundSeed);
 
     // Reset every piece of per-game HUD and overlay state before syncing.
     setText(remainingElement, String(config.mines));
@@ -952,7 +1152,10 @@ export async function mountMinesweeper(
     }
   }
 
-  applyConfig(initialConfig, initialSeed, true);
+  applyConfig(initialConfig, initialSeed, true, { clearResumable: false });
+  if (savedRun !== null) {
+    showResumePrompt(savedRun.state);
+  }
 
   function announce(message: string): void {
     setText(announcer, message);
@@ -1025,6 +1228,7 @@ export async function mountMinesweeper(
     } else {
       stopClock();
     }
+    syncResumableRun(state.status);
 
     if (state.status !== lastStatus) {
       // The win chime belongs to entering the won state. A first reveal can
@@ -1179,6 +1383,9 @@ export async function mountMinesweeper(
   }
 
   function reveal(row: number, col: number): void {
+    if (resumePending) {
+      return;
+    }
     const status = engine.currentStatus;
     if (status === 'won' || status === 'lost') {
       return;
@@ -1194,6 +1401,9 @@ export async function mountMinesweeper(
   }
 
   function toggleFlag(row: number, col: number): void {
+    if (resumePending) {
+      return;
+    }
     const status = engine.currentStatus;
     if (status === 'won' || status === 'lost') {
       return;
@@ -1207,6 +1417,10 @@ export async function mountMinesweeper(
   }
 
   function restart(): void {
+    if (resumePending) {
+      return;
+    }
+    clearResumableRun();
     // A restart from another finger must not let a held cell's timer flag the
     // fresh board a moment later. Restart keeps the board layout, but it
     // cancels the gesture while the finger is down, so detach the token: a
@@ -1246,6 +1460,9 @@ export async function mountMinesweeper(
   boardElement.addEventListener(
     'pointerdown',
     (event) => {
+      if (resumePending) {
+        return;
+      }
       // Any new press supersedes a pending touch hold: a second finger, a
       // mouse click after a cancelled hold, or a pen tap.
       cancelTouchGesture();
@@ -1463,6 +1680,9 @@ export async function mountMinesweeper(
       // Keep the browser menu closed so right-click stays a flag toggle and a
       // touch long press never opens the native menu or selects text.
       event.preventDefault();
+      if (resumePending) {
+        return;
+      }
       // Touch long presses are owned by the 500 ms timer; a contextmenu that
       // arrives while the finger is down must not toggle the flag a second
       // time. Mouse right-click keeps its existing behavior.
@@ -1491,10 +1711,27 @@ export async function mountMinesweeper(
       if (!(event.target instanceof Element)) {
         return;
       }
+      const resumeTarget = event.target.closest<HTMLButtonElement>(
+        '[data-testid="run-resume"]',
+      );
+      if (resumeTarget && root.contains(resumeTarget)) {
+        resumeRound();
+        return;
+      }
+      const discardTarget = event.target.closest<HTMLButtonElement>(
+        '[data-testid="run-discard"]',
+      );
+      if (discardTarget && root.contains(discardTarget)) {
+        discardResume();
+        return;
+      }
       const presetButton = event.target.closest<HTMLButtonElement>(
         'button[data-difficulty]',
       );
       if (presetButton && root.contains(presetButton)) {
+        if (resumePending) {
+          return;
+        }
         const preset = DIFFICULTY_PRESETS.find(
           (candidate) => candidate.id === presetButton.dataset.difficulty,
         );
@@ -1507,6 +1744,9 @@ export async function mountMinesweeper(
         'button[data-action="restart"]',
       );
       if (restartTarget && root.contains(restartTarget)) {
+        if (resumePending) {
+          return;
+        }
         restart();
         return;
       }
@@ -1527,6 +1767,9 @@ export async function mountMinesweeper(
       // page or escapes the view. A parse failure only updates the alert; the
       // current board, clock and preset selection stay untouched.
       event.preventDefault();
+      if (resumePending) {
+        return;
+      }
       const result = parseCustomDifficulty(
         rowsInput.value,
         colsInput.value,
@@ -1541,14 +1784,33 @@ export async function mountMinesweeper(
     { signal: listenerSignal },
   );
 
+  const onVisibilityChange = (): void => {
+    if (document.hidden) {
+      persistRun();
+      stopClock();
+    } else if (!resumePending && engine.currentStatus === 'playing') {
+      startClock();
+    }
+  };
+  const onPageHide = (): void => {
+    persistRun();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', onPageHide);
+
   let destroyed = false;
   const destroy = (): void => {
     if (destroyed) {
       return;
     }
     destroyed = true;
+    // Leaving the route flushes the latest elapsed state; settled, ready and
+    // prompt-blocked rounds are no-ops inside persistRun.
+    persistRun();
     // The board and restart listeners are signal-bound; the clock and the
     // mountSignal bridge are not, so both are released explicitly here.
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('pagehide', onPageHide);
     mountSignal.removeEventListener('abort', onMountAbort);
     controller.abort();
     cancelTouchGesture();
