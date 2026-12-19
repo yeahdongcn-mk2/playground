@@ -20,7 +20,7 @@
     },
     {
       "file": "engine.ts",
-      "lines": 712
+      "lines": 1196
     },
     {
       "file": "ghost-session.ts",
@@ -56,12 +56,12 @@
     },
     {
       "file": "zhen-sha-view.ts",
-      "lines": 1559
+      "lines": 1853
     },
     {
       "file": "zhen-sha.css",
-      "lines": 950
+      "lines": 960
     }
   ],
-  "total": 5497
+  "total": 6285
 }
