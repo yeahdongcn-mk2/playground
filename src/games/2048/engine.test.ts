@@ -4,11 +4,14 @@ import {
   createEmptyBoard,
   createSeededRng,
   DIRECTIONS,
+  GAME_2048_RUN_STATE_VERSION,
   Game2048Engine,
+  parseGame2048RunState,
   type Board,
   type BoardCell,
   type Direction,
   type Game2048Options,
+  type Game2048RunState,
   type SpawnedTile,
 } from './engine';
 
@@ -790,5 +793,142 @@ describe('deterministic screenshot scenario', () => {
       [16, 2, 4, 8],
     ]);
     expect(first.score).toBe(4);
+  });
+});
+
+
+describe('2048 run state snapshot and restore', () => {
+  const RUN_BOARD: readonly (readonly BoardCell[])[] = [
+    [2, 2, 4, 4],
+    [8, null, 8, 16],
+    [null, 4, null, 4],
+    [2, null, null, null],
+  ];
+
+  function activeRun(): Game2048Engine {
+    const engine = new Game2048Engine({
+      rng: createSeededRng(135),
+      initialBoard: RUN_BOARD as Board,
+      fourChance: 0.25,
+      initialTiles: 3,
+    });
+    expect(engine.move('left').moved).toBe(true);
+    expect(engine.move('down').moved).toBe(true);
+    return engine;
+  }
+
+  it('round-trips through JSON and continues field-for-field with identical RNG progress', () => {
+    const original = activeRun();
+    const snapshot = original.snapshotRunState();
+    expect(snapshot.version).toBe(GAME_2048_RUN_STATE_VERSION);
+    expect(snapshot.fourChance).toBe(0.25);
+    expect(snapshot.initialTiles).toBe(3);
+    expect(snapshot.initialBoard).toEqual(RUN_BOARD);
+
+    const parsed = parseGame2048RunState(JSON.parse(JSON.stringify(snapshot)));
+    expect(parsed).toEqual(snapshot);
+    if (parsed === null) {
+      throw new Error('Expected the snapshot JSON to validate');
+    }
+
+    const restored = Game2048Engine.fromRunState(parsed);
+    const inPlace = new Game2048Engine({
+      rng: createSeededRng(99),
+      fourChance: 0.05,
+      initialTiles: 2,
+    });
+    inPlace.restoreRunState(snapshot);
+    expect(restored.state).toEqual(original.state);
+    expect(inPlace.state).toEqual(original.state);
+    expect(restored.snapshotRunState()).toEqual(snapshot);
+    expect(inPlace.snapshotRunState()).toEqual(snapshot);
+
+    for (const direction of ['left', 'up', 'right', 'down', 'left'] as const) {
+      const expected = original.move(direction);
+      const restoredResult = restored.move(direction);
+      const inPlaceResult = inPlace.move(direction);
+      expect(restoredResult).toEqual(expected);
+      expect(inPlaceResult).toEqual(expected);
+      expect(restored.state).toEqual(original.state);
+      expect(inPlace.state).toEqual(original.state);
+      expect(restored.snapshotRunState()).toEqual(original.snapshotRunState());
+      expect(inPlace.snapshotRunState()).toEqual(original.snapshotRunState());
+    }
+
+    // Restarting after a restore keeps the saved opening board and tier tuning.
+    original.restart(2024);
+    restored.restart(2024);
+    inPlace.restart(2024);
+    expect(restored.state).toEqual(original.state);
+    expect(inPlace.state).toEqual(original.state);
+    expect(restored.snapshotRunState()).toEqual(original.snapshotRunState());
+    expect(inPlace.snapshotRunState()).toEqual(original.snapshotRunState());
+  });
+
+  it('resumes the exact next RNG draw from a saved generator state', () => {
+    const rng = createSeededRng(42);
+    rng();
+    rng();
+    const savedState = rng.getState();
+    const expected = [rng(), rng(), rng()];
+    const resumed = createSeededRng(0);
+    resumed.setState(savedState);
+    expect(resumed.getState()).toBe(savedState);
+    expect([resumed(), resumed(), resumed()]).toEqual(expected);
+  });
+
+  it('rejects corrupt snapshots and leaves the live engine untouched', () => {
+    const engine = activeRun();
+    const valid = engine.snapshotRunState();
+    expect(parseGame2048RunState(valid)).toEqual(valid);
+
+    const deadBoard: Board = [
+      [2, 4, 2, 4],
+      [4, 2, 4, 2],
+      [2, 4, 2, 4],
+      [4, 2, 4, 2],
+    ];
+    const corrupt: unknown[] = [
+      null,
+      [],
+      { ...valid, version: 2 },
+      { ...valid, board: [[1, null, null, null], ...valid.board.slice(1)] },
+      { ...valid, board: createEmptyBoard() },
+      { ...valid, score: -1 },
+      { ...valid, score: 1.5 },
+      { ...valid, status: 'gameover' },
+      { ...valid, status: 'paused' },
+      {
+        ...valid,
+        board: deadBoard,
+        status: 'playing',
+      },
+      { ...valid, fourChance: 1.1 },
+      { ...valid, initialTiles: 0 },
+      { ...valid, initialBoard: createEmptyBoard() },
+      { ...valid, rngState: -1 },
+      { ...valid, rngState: 1.5 },
+    ];
+    for (const candidate of corrupt) {
+      expect(parseGame2048RunState(candidate), JSON.stringify(candidate)).toBeNull();
+    }
+
+    const before = engine.snapshotRunState();
+    expect(() =>
+      engine.restoreRunState({
+        ...valid,
+        rngState: 1.5,
+      } as unknown as Game2048RunState),
+    ).toThrow(RangeError);
+    expect(engine.snapshotRunState()).toEqual(before);
+    expect(() =>
+      Game2048Engine.fromRunState({
+        ...valid,
+        board: [],
+      } as unknown as Game2048RunState),
+    ).toThrow(RangeError);
+
+    const custom = new Game2048Engine({ rng: () => 0.5 });
+    expect(() => custom.snapshotRunState()).toThrow(TypeError);
   });
 });

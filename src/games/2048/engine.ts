@@ -51,6 +51,37 @@ export interface Game2048Snapshot {
   readonly status: Game2048Status;
 }
 
+/** Version written to and accepted from a persisted 2048 run state. */
+export const GAME_2048_RUN_STATE_VERSION = 1;
+
+/**
+ * Complete resumable state of one 2048 round.
+ *
+ * Unlike {@link Game2048Snapshot}, this includes everything needed to continue
+ * the exact same round in a fresh engine: the opening configuration, restart
+ * board and the deterministic RNG progress. `rngState` is the current
+ * mulberry32 state from {@link createSeededRng}.
+ */
+export interface Game2048RunState {
+  readonly version: typeof GAME_2048_RUN_STATE_VERSION;
+  readonly board: Board;
+  readonly score: number;
+  readonly status: Game2048Status;
+  readonly fourChance: number;
+  readonly initialTiles: number;
+  readonly initialBoard: Board | null;
+  readonly rngState: number;
+}
+
+/** A callable RNG that exposes its deterministic progress for snapshots. */
+export interface SeededRng {
+  (): number;
+  /** Current mulberry32 state, enough to resume the exact next draw. */
+  getState(): number;
+  /** Restore one previously read state; keeps the generator deterministic. */
+  setState(state: number): void;
+}
+
 export interface Game2048Options {
   /** Source of randomness in the range [0, 1). Injectable for deterministic tests. */
   readonly rng?: () => number;
@@ -144,15 +175,40 @@ export function canMove(board: Board): boolean {
 }
 
 /** Small, fast, deterministic PRNG (mulberry32). */
-export function createSeededRng(seed: number): () => number {
+export function createSeededRng(seed: number): SeededRng {
   let state = seed >>> 0;
-  return () => {
+  const rng = (() => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  }) as SeededRng;
+  rng.getState = (): number => state;
+  rng.setState = (next: number): void => {
+    state = next >>> 0;
   };
+  return rng;
+}
+
+/** Read a restorable RNG state, rejecting custom closures with no progress. */
+function readRngState(rng: () => number): number {
+  const candidate = rng as Partial<SeededRng>;
+  if (typeof candidate.getState !== 'function') {
+    throw new TypeError(
+      '2048 run snapshots require an RNG created by createSeededRng.',
+    );
+  }
+  const state = candidate.getState();
+  if (
+    typeof state !== 'number' ||
+    !Number.isInteger(state) ||
+    state < 0 ||
+    state > 0xffff_ffff
+  ) {
+    throw new RangeError('RNG state must be an unsigned 32-bit integer.');
+  }
+  return state;
 }
 
 function cellAt(board: Board, row: number, col: number): BoardCell {
@@ -189,6 +245,121 @@ function validateBoard(board: Board): void {
   if (tiles === 0) {
     throw new RangeError('initialBoard must contain at least one tile.');
   }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isBoardCell(value: unknown): value is BoardCell {
+  return value === null || (typeof value === 'number' && isPowerOfTwo(value));
+}
+
+/** Copy and validate one `4x4` board from untrusted JSON. */
+function parseBoard(value: unknown): BoardCell[][] | null {
+  if (!Array.isArray(value) || value.length !== BOARD_SIZE) {
+    return null;
+  }
+  const board: BoardCell[][] = [];
+  let tiles = 0;
+  for (const rowValue of value) {
+    if (!Array.isArray(rowValue) || rowValue.length !== BOARD_SIZE) {
+      return null;
+    }
+    const row: BoardCell[] = [];
+    for (const cell of rowValue) {
+      if (!isBoardCell(cell)) {
+        return null;
+      }
+      if (cell !== null) {
+        tiles += 1;
+      }
+      row.push(cell);
+    }
+    board.push(row);
+  }
+  return tiles > 0 ? board : null;
+}
+
+/**
+ * Validate and normalize an untrusted persisted 2048 run state.
+ *
+ * Returns `null` for any corrupt value so the shared run-save reader can
+ * self-heal by removing only its own key. The board, score and status must be
+ * mutually consistent: the status is `gameover` exactly when no move remains.
+ */
+export function parseGame2048RunState(state: unknown): Game2048RunState | null {
+  if (!isPlainRecord(state)) {
+    return null;
+  }
+  if (state.version !== GAME_2048_RUN_STATE_VERSION) {
+    return null;
+  }
+  const board = parseBoard(state.board);
+  if (board === null) {
+    return null;
+  }
+  const score = state.score;
+  if (
+    typeof score !== 'number' ||
+    !Number.isInteger(score) ||
+    score < 0 ||
+    !Number.isSafeInteger(score)
+  ) {
+    return null;
+  }
+  const status = state.status;
+  if (status !== 'playing' && status !== 'gameover') {
+    return null;
+  }
+  const expectedStatus = canMove(board) ? 'playing' : 'gameover';
+  if (status !== expectedStatus) {
+    return null;
+  }
+  const fourChance = state.fourChance;
+  if (
+    typeof fourChance !== 'number' ||
+    !Number.isFinite(fourChance) ||
+    fourChance < 0 ||
+    fourChance > 1
+  ) {
+    return null;
+  }
+  const initialTiles = state.initialTiles;
+  if (
+    typeof initialTiles !== 'number' ||
+    !Number.isInteger(initialTiles) ||
+    initialTiles < 1 ||
+    initialTiles > BOARD_SIZE * BOARD_SIZE
+  ) {
+    return null;
+  }
+  let initialBoard: BoardCell[][] | null = null;
+  if (state.initialBoard !== null) {
+    initialBoard = parseBoard(state.initialBoard);
+    if (initialBoard === null) {
+      return null;
+    }
+  }
+  const rngState = state.rngState;
+  if (
+    typeof rngState !== 'number' ||
+    !Number.isInteger(rngState) ||
+    rngState < 0 ||
+    rngState > 0xffff_ffff
+  ) {
+    return null;
+  }
+  return {
+    version: GAME_2048_RUN_STATE_VERSION,
+    board,
+    score,
+    status,
+    fourChance,
+    initialTiles,
+    initialBoard,
+    rngState,
+  };
 }
 
 /**
@@ -230,9 +401,9 @@ export class Game2048Engine {
   readonly size = BOARD_SIZE;
 
   private rng: () => number;
-  private readonly fourChance: number;
-  private readonly initialBoard: Board | null;
-  private readonly initialTiles: number;
+  private fourChance: number;
+  private initialBoard: Board | null;
+  private initialTiles: number;
 
   private tiles: BoardCell[][] = createEmptyBoard();
   private currentScore = 0;
@@ -284,6 +455,61 @@ export class Game2048Engine {
   /** Status shortcut, named to match the snake and tetris engines. */
   get currentStatus(): Game2048Status {
     return this.gameStatus;
+  }
+
+  /**
+   * Capture the complete resumable state of this round, including the exact
+   * RNG progress. A fresh engine restored from it continues field for field
+   * like this one would have. Custom RNG closures without readable progress
+   * cannot be saved and throw a `TypeError`.
+   */
+  snapshotRunState(): Game2048RunState {
+    return {
+      version: GAME_2048_RUN_STATE_VERSION,
+      board: cloneBoard(this.tiles),
+      score: this.currentScore,
+      status: this.gameStatus,
+      fourChance: this.fourChance,
+      initialTiles: this.initialTiles,
+      initialBoard: this.initialBoard ? cloneBoard(this.initialBoard) : null,
+      rngState: readRngState(this.rng),
+    };
+  }
+
+  /**
+   * Replace this engine's round with a validated persisted run state, so an
+   * existing engine (and any scene already holding it) can resume in place.
+   * Throws `RangeError`/`TypeError` without changing anything when the state
+   * is corrupt.
+   */
+  restoreRunState(state: Game2048RunState): void {
+    const parsed = parseGame2048RunState(state);
+    if (parsed === null) {
+      throw new RangeError('Invalid 2048 run state.');
+    }
+    this.fourChance = parsed.fourChance;
+    this.initialTiles = parsed.initialTiles;
+    this.initialBoard = parsed.initialBoard ? cloneBoard(parsed.initialBoard) : null;
+    this.tiles = cloneBoard(parsed.board);
+    this.currentScore = parsed.score;
+    this.gameStatus = parsed.status;
+    this.rng = createSeededRng(parsed.rngState);
+  }
+
+  /** Build a fresh engine that continues exactly from a saved run state. */
+  static fromRunState(state: Game2048RunState): Game2048Engine {
+    const parsed = parseGame2048RunState(state);
+    if (parsed === null) {
+      throw new RangeError('Invalid 2048 run state.');
+    }
+    const engine = new Game2048Engine({
+      rng: createSeededRng(0),
+      fourChance: parsed.fourChance,
+      initialTiles: parsed.initialTiles,
+      ...(parsed.initialBoard ? { initialBoard: parsed.initialBoard } : {}),
+    });
+    engine.restoreRunState(parsed);
+    return engine;
   }
 
   /**

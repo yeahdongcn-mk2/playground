@@ -14,6 +14,12 @@ import {
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
+  clearRunSave,
+  readRunSave,
+  runSaveModeForStart,
+  writeRunSave,
+} from '../../share/run-save';
+import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
   DIFFICULTY_TIERS,
@@ -39,9 +45,11 @@ import { difficultyConfigFor } from './difficulty';
 import {
   createSeededRng,
   Game2048Engine,
+  parseGame2048RunState,
   type Board,
   type Direction,
   type Game2048Options,
+  type Game2048RunState,
   type Game2048Snapshot,
 } from './engine';
 import type { Game2048Scene } from './scene';
@@ -106,6 +114,8 @@ const VIEW_HTML = `
                 <button class="button button--primary" type="button" data-action="primary" disabled>
                   开始游戏
                 </button>
+                <button class="button button--ghost" type="button" data-action="run-discard"
+                  data-testid="run-discard" hidden>重新开始</button>
               </div>
             </div>
           </div>
@@ -389,6 +399,62 @@ function bindSwipe(
   target.addEventListener('lostpointercapture', clearOrigin, { signal: listenerSignal });
 }
 
+const GAME_2048_STORED_RUN_VERSION = 1;
+
+/** Complete persisted round state for 2048, including its tier and seed. */
+interface Game2048StoredRunState {
+  readonly version: typeof GAME_2048_STORED_RUN_VERSION;
+  readonly difficulty: ChallengeDifficulty;
+  readonly seed: number;
+  readonly engine: Game2048RunState;
+}
+
+/** Validate one untrusted `<2048>.run` state; only unfinished rounds resume. */
+function validateGame2048StoredRunState(
+  value: unknown,
+): Game2048StoredRunState | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (record.version !== GAME_2048_STORED_RUN_VERSION) {
+    return null;
+  }
+  const difficulty = record.difficulty;
+  if (
+    typeof difficulty !== 'string' ||
+    !(DIFFICULTY_TIERS as readonly string[]).includes(difficulty)
+  ) {
+    return null;
+  }
+  const seed = record.seed;
+  if (
+    typeof seed !== 'number' ||
+    !Number.isInteger(seed) ||
+    seed < 0 ||
+    seed > 0xffff_ffff
+  ) {
+    return null;
+  }
+  const engine = parseGame2048RunState(record.engine);
+  if (engine === null || engine.status !== 'playing') {
+    return null;
+  }
+  const config = difficultyConfigFor(difficulty as ChallengeDifficulty);
+  if (
+    engine.fourChance !== config.fourChance ||
+    engine.initialTiles !== config.initialTiles
+  ) {
+    return null;
+  }
+  return {
+    version: GAME_2048_STORED_RUN_VERSION,
+    difficulty: difficulty as ChallengeDifficulty,
+    seed,
+    engine,
+  };
+}
+
 export async function mount2048(
   root: HTMLElement,
   services: GameServices,
@@ -413,6 +479,7 @@ export async function mount2048(
     root,
     '[data-testid="overlay"] [data-action="primary"]',
   );
+  const discardButton = query<HTMLButtonElement>(root, '[data-testid="run-discard"]');
   const restartButton = query<HTMLButtonElement>(root, '[data-testid="restart-button"]');
   const scoreElement = query<HTMLElement>(root, '[data-testid="score"]');
   const bestElement = query<HTMLElement>(root, '[data-testid="best"]');
@@ -450,6 +517,32 @@ export async function mount2048(
    * the same day keeps writing to the same daily record.
    */
   const dailyDate = start?.daily ?? null;
+  /**
+   * Resume-save mode for this mount: `normal` / `daily` read and write
+   * `<2048>.run`; a challenge or ghost round returns `null` and never touches
+   * the key. Only an envelope matching this mode and daily date may resume.
+   */
+  const runSaveMode = runSaveModeForStart(start);
+  const runSaveExpected =
+    runSaveMode === 'daily'
+      ? { mode: 'daily' as const, daily: dailyDate ?? undefined }
+      : runSaveMode === 'normal'
+        ? { mode: 'normal' as const }
+        : undefined;
+  let pendingResume: Game2048StoredRunState | null = null;
+  if (runSaveMode !== null) {
+    const saved = readRunSave<Game2048StoredRunState>(
+      services.storage,
+      '2048',
+      validateGame2048StoredRunState,
+      runSaveExpected,
+    );
+    pendingResume = saved ? saved.state : null;
+  }
+  /** Whether this round has really begun and should keep syncing its save. */
+  let runSaveActive = false;
+  /** Last written round fingerprint, so unchanged syncs do not rewrite. */
+  let lastSavedFingerprint: string | null = null;
 
   let started = false;
   let best = readBestScore(services.storage, '2048', currentDifficulty);
@@ -654,6 +747,17 @@ export async function mount2048(
     syncDifficultySelector();
     scene?.render(state);
 
+    const showResume = !started && !settled && pendingResume !== null;
+    if (showResume) {
+      primaryButton.dataset.testid = 'run-resume';
+      discardButton.hidden = false;
+      gameRoot.dataset.runSave = 'resume';
+    } else {
+      delete primaryButton.dataset.testid;
+      discardButton.hidden = true;
+      delete gameRoot.dataset.runSave;
+    }
+
     restartButton.disabled = !started;
     overlay.hidden = started && !settled;
     primaryButton.disabled = false;
@@ -663,7 +767,7 @@ export async function mount2048(
       setText(overlayTitle, '合并出 2048');
       setText(overlayBody, '方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。');
       overlayScore.hidden = true;
-      setText(primaryButton, '开始游戏');
+      setText(primaryButton, showResume ? '继续上一局' : '开始游戏');
     } else if (settled) {
       const isNewRecord =
         state.score > runStartBest &&
@@ -693,6 +797,18 @@ export async function mount2048(
       ensureSettlementActions(state);
     } else {
       clearSettlementActions();
+    }
+
+    if (runSaveMode !== null) {
+      if (settled) {
+        if (runSaveActive || pendingResume !== null) {
+          clearStoredRunSave();
+        }
+        runSaveActive = false;
+        pendingResume = null;
+      } else if (runSaveActive) {
+        writeCurrentRunSave();
+      }
     }
 
     if (state.status !== lastStatus) {
@@ -801,7 +917,99 @@ export async function mount2048(
     challengeSettlement = null;
   }
 
+  /**
+   * Write the current playing round to `<2048>.run`; never for challenge.
+   * With `force` the same state is still rewritten, refreshing `savedAt` on
+   * pause / page hide; ordinary state syncs skip an unchanged snapshot.
+   */
+  function writeCurrentRunSave(force = false): void {
+    if (runSaveMode === null || !runSaveActive) {
+      return;
+    }
+    try {
+      const state = engine.snapshotRunState();
+      if (state.status !== 'playing') {
+        return;
+      }
+      const storedState: Game2048StoredRunState = {
+        version: GAME_2048_STORED_RUN_VERSION,
+        difficulty: currentDifficulty,
+        seed: roundSeed,
+        engine: state,
+      };
+      const fingerprint = JSON.stringify(storedState);
+      if (!force && fingerprint === lastSavedFingerprint) {
+        return;
+      }
+      const written = writeRunSave(services.storage, '2048', {
+        mode: runSaveMode,
+        ...(runSaveMode === 'daily' && dailyDate !== null
+          ? { daily: dailyDate }
+          : {}),
+        savedAt: Date.now(),
+        state: storedState,
+      });
+      if (written) {
+        lastSavedFingerprint = fingerprint;
+      }
+    } catch {
+      // Save persistence is best-effort and never interrupts play.
+    }
+  }
+
+  /** Remove only this game's resume key; challenge rounds never call it. */
+  function clearStoredRunSave(): void {
+    if (runSaveMode !== null) {
+      clearRunSave(services.storage, '2048');
+    }
+    lastSavedFingerprint = null;
+  }
+
+  /** Restore the saved round exactly as it was left and keep playing. */
+  function resumeRun(): void {
+    const saved = pendingResume;
+    if (saved === null || started) {
+      return;
+    }
+    blurActiveElement();
+    pendingResume = null;
+    currentDifficulty = saved.difficulty;
+    roundSeed = saved.seed >>> 0;
+    roundConfig = { difficulty: currentDifficulty };
+    engine = Game2048Engine.fromRunState(saved.engine);
+    best = readBestScore(services.storage, '2048', currentDifficulty);
+    runToken += 1;
+    runStartBest = best;
+    runRaisedBest = false;
+    runRecordedBest = 0;
+    started = true;
+    runSaveActive = true;
+    lastStatus = engine.currentStatus;
+    setText(announcer, '继续上一局');
+    services.audio.unlock();
+    services.audio.play('start');
+    sync();
+  }
+
+  /** Delete the saved round and immediately open a fresh one. */
+  function discardRun(): void {
+    if (pendingResume === null || runSaveMode === null) {
+      return;
+    }
+    pendingResume = null;
+    runSaveActive = false;
+    clearStoredRunSave();
+    startRun();
+  }
+
   function startRun(): void {
+    // Starting a fresh round from the ready screen abandons any pending resume
+    // entry so it can never resurface for the new round.
+    if (pendingResume !== null) {
+      pendingResume = null;
+      clearStoredRunSave();
+    }
+    runSaveActive = false;
     blurActiveElement();
     started = true;
     runToken += 1;
@@ -820,6 +1028,9 @@ export async function mount2048(
     // would otherwise make the post-restart sync keep the old action and its
     // first settlement time.
     clearSettlementActions();
+    pendingResume = null;
+    runSaveActive = false;
+    clearStoredRunSave();
     // Every restart is a new round: draw a fresh uint32 seed and rebuild the
     // engine RNG from it. The settlement link then reproduces the board this
     // restart actually opened instead of continuing the previous RNG stream.
@@ -848,6 +1059,9 @@ export async function mount2048(
     // inside a challenge or daily round. Merely entering or finishing a `start`
     // round never writes the saved choice.
     writeDifficulty(services.storage, '2048', next);
+    pendingResume = null;
+    runSaveActive = false;
+    clearStoredRunSave();
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
     runToken += 1;
@@ -878,7 +1092,11 @@ export async function mount2048(
     if (engine.currentStatus === 'gameover') {
       restartRun();
     } else if (!started) {
-      startRun();
+      if (pendingResume !== null && engine.currentStatus === 'playing') {
+        resumeRun();
+      } else {
+        startRun();
+      }
     }
   }
 
@@ -891,6 +1109,11 @@ export async function mount2048(
     }
     services.audio.unlock();
     const result = engine.move(direction);
+    if (result.moved && runSaveMode !== null) {
+      // The first valid move really starts the round; from here every state
+      // change refreshes the saved snapshot.
+      runSaveActive = true;
+    }
     if (result.moved && result.mergedTiles.length > 0) {
       services.audio.play('blip');
     }
@@ -1018,10 +1241,15 @@ export async function mount2048(
 
   const onVisibilityChange = (): void => {
     if (document.hidden) {
+      writeCurrentRunSave(true);
       activeRuntime.pause();
     } else {
       activeRuntime.resume();
     }
+  };
+
+  const onPageHide = (): void => {
+    writeCurrentRunSave(true);
   };
 
   root.addEventListener(
@@ -1045,6 +1273,8 @@ export async function mount2048(
       const action = target.dataset.action;
       if (action === 'primary') {
         primaryAction();
+      } else if (action === 'run-discard') {
+        discardRun();
       } else if (action === 'restart' && started) {
         restartRun();
       }
@@ -1055,6 +1285,7 @@ export async function mount2048(
   root.addEventListener('keydown', onDifficultyKeyDown, { signal: listenerSignal });
   window.addEventListener('keydown', onKeyDown, { signal: listenerSignal });
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
+  window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
   bindSwipe(stageElement, performMove, listenerSignal);
 
   const destroy = (): void => {
