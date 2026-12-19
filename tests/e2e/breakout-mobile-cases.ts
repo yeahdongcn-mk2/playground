@@ -152,7 +152,9 @@ export function defineBreakoutMobileCases(): void {
 
       // A deterministic 10-point hit strictly beats the hard-tier record of 5:
       // the HUD updates immediately, only hard's key is written, and the new
-      // record survives a reload without the seed overwriting it.
+      // record survives a reload without the seed overwriting it. The restart
+      // above saved a running round, so the reopened debug opening offers the
+      // resume choice first; discard it to start the fresh hard-tier round.
       await openBreakout(page, {
         bricks: [
           { row: 0, col: 0 },
@@ -160,6 +162,10 @@ export function defineBreakoutMobileCases(): void {
         ],
         ball: BALL_UNDER_FIRST_BRICK,
       });
+      await expect(page.getByTestId('overlay-title')).toHaveText('击碎整面砖墙');
+      await expect(page.getByTestId('run-resume')).toHaveText('继续上一局');
+      await page.getByTestId('run-discard').click();
+      await expect(page.getByTestId('overlay')).toBeHidden();
       await expect(page.getByTestId('score')).toHaveText('10');
       await expect(page.getByTestId('best')).toHaveText('10');
       await expect.poll(() => readStoredBestScore(page, 'hard')).toBe('10');
@@ -168,9 +174,20 @@ export function defineBreakoutMobileCases(): void {
       await page.evaluate(() => window.dispatchEvent(new Event('blur')));
       await page.reload();
       await expect(page.locator('[data-testid="breakout-board"] canvas')).toBeVisible();
+      // The unfinished hard-tier round was saved on blur; resume it and check
+      // the restored score, difficulty and pacing instead of the debug opening.
+      await expect(page.getByTestId('overlay-title')).toHaveText('击碎整面砖墙');
+      await expect(page.getByTestId('run-resume')).toHaveText('继续上一局');
+      await expect(page.getByTestId('run-discard')).toHaveText('重新开始');
+      await page.getByTestId('run-resume').click();
+      await expect(page.getByTestId('overlay')).toBeHidden();
+      await expect(page.getByTestId('status')).toHaveText('进行中');
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
       await expect(page.getByTestId('score')).toHaveText('10');
       await expect(page.getByTestId('best')).toHaveText('10');
-      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      const resumed = await readState(page);
+      expect(resumed).toMatchObject({ status: 'running', score: 10, lives: 2, ballSpeed: 380 });
+      expect(resumed.paddle.width).toBe(72);
       await expect(difficultyButton(page, 'hard')).toHaveAttribute('aria-pressed', 'true');
       await expect.poll(() => readStoredBestScore(page, 'hard')).toBe('10');
       expect(await readStoredBestScore(page, 'easy')).toBe('120');

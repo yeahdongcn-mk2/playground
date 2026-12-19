@@ -654,6 +654,9 @@ const breakoutAdapter: GameSettlementAdapter = {
   gameId: 'breakout',
   firstBadgeTitle: '打砖块·首局',
   restartControl: (page) => page.getByTestId('restart-button'),
+  // The resume-only discard button stays in the action group but is hidden on
+  // a settlement; measure only the visible settlement actions.
+  actionButtonSelector: '[data-testid="overlay-actions"] button:not([hidden])',
   async completeRound(page, options = {}) {
     if (options.readyStart === true) {
       await openBreakout(page, { lives: 1, speed: 680, seed: 7 });
