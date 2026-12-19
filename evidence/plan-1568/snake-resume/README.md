@@ -3,7 +3,7 @@
 本目录是 Issue #1568 任务 t1 的真实浏览器 Before / After 视觉证据：贪食蛇普通局走几步后刷新页面时，开始前 READY 遮罩从旧版只有「开始游戏」变为可续玩的「继续上一局」与「重新开始」双入口，同时 `snake.run` 中保存的上一局保持原样，点击「继续上一局」后才恢复同一局。所有截图均由固定 Playwright 容器内的真实 Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mockup，没有裁切或拼接。
 
 - **Before 基线**：`2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71`（`2cbf6dae`，main 基线）— 旧 [`snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/snake/snake-view.ts) / [`snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/snake/snake.css)。该基线没有共享续玩存档 `src/share/run-save.ts`，也没有贪食蛇引擎的 `snapshot/fromSnapshot` 与场景时序快照；刷新后只显示旧的「开始游戏」入口，HUD 为 0 分、长度 3，且不会写入 `snake.run`。
-- **After 产品提交**：`0b0d0a468bb56decffdbedd844f52d8e841f04af`（`0b0d0a46`，本任务 READY 入口产品提交；后续评审修复提交只在 `snake-view.ts` 内调整续玩时的场景切换与调试固定 tick 接线，不改变截图的 READY 首屏与 CSS）— 新 [`snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake-view.ts)、[`snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake.css)、[`scene.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/scene.ts) 与 [`snake-view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/0b0d0a468bb56decffdbedd844f52d8e841f04af/src/games/snake/snake-view.test.ts)。续玩读写接入共享 `run-save` 与贪食蛇 `run-state` 契约，校验入口为 `parseSnakeRunState`。刷新后开始前界面仍是 `ready` 状态和 0/3 的新局 HUD，保存的 `snake.run` 不被覆盖；READY 遮罩保留 `[data-testid="overlay-actions"]` 与单个 `[data-action="primary"]`，主按钮改为带 `data-testid="run-resume"` 的「继续上一局」，旁边是 `data-testid="run-discard"` 的「重新开始」。点击继续后恢复引擎状态、分数、难度档、暂停 / 运行状态与场景计时；点击重新开始会清除旧存档并立刻开始新一局（新局运行时再写入新的 `snake.run`，测试断言旧进度被替换）。
+- **After 产品提交**：`80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687`（`80b9fd3a`，本任务最终产品提交，包含贪食蛇续玩接入与评审修复，以及俄罗斯方块续玩接入和最终预算基线）— 新 [`snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687/src/games/snake/snake-view.ts)、[`snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687/src/games/snake/snake.css)、[`run-state.ts`](https://github.com/yeahdongcn-mk2/playground/blob/80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687/src/games/snake/run-state.ts) 与 [`snake-view.test.ts`](https://github.com/yeahdongcn-mk2/playground/blob/80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687/src/games/snake/snake-view.test.ts)。续玩读写接入共享 `run-save` 与贪食蛇 `run-state` 契约，校验入口为 `parseSnakeRunState`。刷新后开始前界面仍是 `ready` 状态和 0/3 的新局 HUD，保存的 `snake.run` 不被覆盖；READY 遮罩保留 `[data-testid="overlay-actions"]` 与单个 `[data-action="primary"]`，主按钮改为带 `data-testid="run-resume"` 的「继续上一局」，旁边是 `data-testid="run-discard"` 的「重新开始」。点击继续后恢复引擎状态、分数、难度档、暂停 / 运行状态与场景计时；点击重新开始会清除旧存档并立刻开始新一局（新局运行时再写入新的 `snake.run`，测试断言旧进度被替换）。
 - 采集脚本：[`capture.mjs`](./capture.mjs)
 - 采集报告（逐项断言、几何、存档摘要、PNG 尺寸 / 字节 / sha256）：[`capture-report.json`](./capture-report.json)
 
@@ -14,20 +14,20 @@
 | 阶段 | 产品提交 | 简短 | `snake-view.ts` sha256 | `snake.css` sha256 | `engine.ts` sha256 | 共享 `run-save.ts` |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before | `2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71` | `2cbf6dae` | `45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554` | `631123bc19648f2d747bfa412d5b8d728c1758132989f7909e0313717cd0b4da` | `2039cd1296b07f94467fd2ab9e0fc2ebeb621073787ab8a198ae89febe40e6a4` | 不存在 |
-| After | `0b0d0a468bb56decffdbedd844f52d8e841f04af` | `0b0d0a46` | `7b93f5a7e2db4fa6bf0860143c75da8f2d9d03456b7bf4e1f4b8cfc8f097ae8e` | `f7fe2bd0383b0b8ed043351993e658b84457f0c599f3c623ba35c7c24a9a67d4` | `ebcf2e8f4b8554b2a0ab87c21eb239cbbb29e92db3f0573689a248b8877f774d` | 存在 |
+| After | `80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687` | `80b9fd3a` | `fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01` | `f7fe2bd0383b0b8ed043351993e658b84457f0c599f3c623ba35c7c24a9a67d4` | `ebcf2e8f4b8554b2a0ab87c21eb239cbbb29e92db3f0573689a248b8877f774d` | 存在 |
 
-After 截图由 `0b0d0a468bb56decffdbedd844f52d8e841f04af` 的完整产品树构建；本目录后续提交只更新证据说明，不改变截图。评审修复提交移除了不在本子任务 scope 内的 `scene.ts` / `scene.test.ts` 改动（续玩时改为在 `snake-view.ts` 内重建场景并挂到同一运行时），并补齐续玩提示方向输入守卫与调试固定 tick 测试；这些改动不改变截图覆盖的 READY 首屏、按钮几何与 `snake.run` 等待行为，因此 Before / After 对照仍然有效。
+After 截图由 `80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687` 的完整产品树构建；本目录后续提交只更新证据说明，不改变截图。该产品提交包含评审修复：续玩时在 `snake-view.ts` 内用 scene 公开构造器重建场景并挂到同一 Canvas 运行时（不改 `scene.ts`），以及续玩提示下方向输入守卫与调试固定 tick 接线测试；Before / After 已从最终产品提交重新采集，READY 首屏、按钮几何、`snake.run` 等待行为与对照断言全部通过。
 
 ## 固定证据提交链接
 
-证据文件提交 revision：`88f4f55545393bbb31aaa0ff48f44a62682556fa`（`88f4f555`，本目录 PNG / 报告 / 脚本的固定 revision；之后仅可能更新本 README 的链接说明，不改变构建产物与截图）。
+证据文件提交 revision：`339b38735840113b4fa73afa4a179919014ae34b`（`339b3873`，本目录 PNG / 报告 / 脚本的固定 revision；之后仅可能更新本 README 的链接说明，不改变构建产物与截图）。
 
-- [Before 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/88f4f55545393bbb31aaa0ff48f44a62682556fa/evidence/plan-1568/snake-resume/before-snake-resume-1440x1000.png)
-- [Before 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/88f4f55545393bbb31aaa0ff48f44a62682556fa/evidence/plan-1568/snake-resume/before-snake-resume-320x640.png)
-- [After 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/88f4f55545393bbb31aaa0ff48f44a62682556fa/evidence/plan-1568/snake-resume/after-snake-resume-1440x1000.png)
-- [After 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/88f4f55545393bbb31aaa0ff48f44a62682556fa/evidence/plan-1568/snake-resume/after-snake-resume-320x640.png)
-- [采集报告 capture-report.json](https://github.com/yeahdongcn-mk2/playground/blob/88f4f55545393bbb31aaa0ff48f44a62682556fa/evidence/plan-1568/snake-resume/capture-report.json)
-- [采集脚本 capture.mjs](https://github.com/yeahdongcn-mk2/playground/blob/88f4f55545393bbb31aaa0ff48f44a62682556fa/evidence/plan-1568/snake-resume/capture.mjs)
+- [Before 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/snake-resume/before-snake-resume-1440x1000.png)
+- [Before 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/snake-resume/before-snake-resume-320x640.png)
+- [After 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/snake-resume/after-snake-resume-1440x1000.png)
+- [After 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/snake-resume/after-snake-resume-320x640.png)
+- [采集报告 capture-report.json](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/snake-resume/capture-report.json)
+- [采集脚本 capture.mjs](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/snake-resume/capture.mjs)
 
 ## 采集环境与同一场景
 
@@ -56,7 +56,7 @@ After 截图由 `0b0d0a468bb56decffdbedd844f52d8e841f04af` 的完整产品树构
 npm run deps:worktree
 mkdir -p .plan/plan-1568-snake-resume-before .plan/plan-1568-snake-resume-after
 git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1568-snake-resume-before
-git archive 0b0d0a468bb56decffdbedd844f52d8e841f04af | tar -x -C .plan/plan-1568-snake-resume-after
+git archive 80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687 | tar -x -C .plan/plan-1568-snake-resume-after
 npm run screenshots:container -- evidence/plan-1568/snake-resume/capture.mjs
 ```
 

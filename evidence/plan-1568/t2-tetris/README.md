@@ -8,23 +8,23 @@ Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mock
   指定的 main 基线）。该提交尚未接入共享续玩存档：同一普通局走几步后刷新，页面
   回到只有「开始游戏」的准备界面，`localStorage` 中不存在
   `playground:v1:tetris.run`。
-- **After 改动 commit（产品提交）**：`4228f60c5d1fdadc22dd5454e47792fdcebac82f`
-  （`4228f60c`，基于当前 main `bcd7b903` 并接入 #1568/t0 `run-state.ts` 契约重落的本任务产品改动 commit）。普通局开始后立即写入
+- **After 改动 commit（产品提交）**：`80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687`
+  （`80b9fd3a`，本任务最终产品提交；包含接入 #1568/t0 `run-state.ts` 契约的俄罗斯方块续玩改动、可续玩 ready 输入回归修复与最终预算基线）。普通局开始后立即写入
   `playground:v1:tetris.run`，走几步再刷新，开始前遮罩保留
   `[data-testid="overlay-actions"]` 与唯一的 `[data-action="primary"]`，主按钮
   显示「继续上一局」并带 `data-testid="run-resume"`，旁边出现可点的
   `data-testid="run-discard"`「重新开始」。
-- **证据提交 revision**：`40bca176db3b660a7cac3a4bfe5ea6f0bab044fc`（本目录提交的固定 revision，下面是该 revision 的固定链接）。
+- **证据提交 revision**：`339b38735840113b4fa73afa4a179919014ae34b`（本目录提交的固定 revision，下面是该 revision 的固定链接）。
 
 ## 固定 revision 证据链接
 
-- [Before 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/before-tetris-resume-1440x1000.png)
-- [Before 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/before-tetris-resume-320x640.png)
-- [After 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/after-tetris-resume-1440x1000.png)
-- [After 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/after-tetris-resume-320x640.png)
-- [采集报告 capture-report.json](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/capture-report.json)
-- [采集脚本 capture.mjs](https://github.com/yeahdongcn-mk2/playground/blob/40bca176db3b660a7cac3a4bfe5ea6f0bab044fc/evidence/plan-1568/t2-tetris/capture.mjs)
-- 源码固定 revision：[Before `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/tetris/tetris-view.ts) · [After `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/4228f60c5d1fdadc22dd5454e47792fdcebac82f/src/games/tetris/tetris-view.ts)
+- [Before 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/t2-tetris/before-tetris-resume-1440x1000.png)
+- [Before 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/t2-tetris/before-tetris-resume-320x640.png)
+- [After 桌面 1440×1000](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/t2-tetris/after-tetris-resume-1440x1000.png)
+- [After 手机 320×640](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/t2-tetris/after-tetris-resume-320x640.png)
+- [采集报告 capture-report.json](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/t2-tetris/capture-report.json)
+- [采集脚本 capture.mjs](https://github.com/yeahdongcn-mk2/playground/blob/339b38735840113b4fa73afa4a179919014ae34b/evidence/plan-1568/t2-tetris/capture.mjs)
+- 源码固定 revision：[Before `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/tetris/tetris-view.ts) · [After `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687/src/games/tetris/tetris-view.ts)
 
 ## 同一场景与采集环境
 
@@ -49,7 +49,7 @@ Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mock
 | 阶段 | 产品 commit | 产品树 sha256 | 文件数 |
 | --- | --- | --- | --- |
 | Before | `2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71` | `1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480` | 161 |
-| After | `4228f60c5d1fdadc22dd5454e47792fdcebac82f` | `e09cfeba9561348ecee7ab2e7bacbfd32161e22b4a74fb5612ffd5164306bbc9` | 165 |
+| After | `80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687` | `96e05722a6bd42afc6d4e06a9ef1785226c6a0acd82568ead18b143069688674` | 165 |
 
 ## 结果与断言
 
@@ -75,7 +75,7 @@ Chromium headless 对两棵固定产品树构建后的页面拍摄，不是 mock
 npm run deps:worktree
 mkdir -p .plan/plan-1568-t2-before .plan/plan-1568-t2-after
 git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1568-t2-before
-git archive 4228f60c5d1fdadc22dd5454e47792fdcebac82f | tar -x -C .plan/plan-1568-t2-after
+git archive 80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687 | tar -x -C .plan/plan-1568-t2-after
 npm run screenshots:container -- evidence/plan-1568/t2-tetris/capture.mjs
 ```
 
