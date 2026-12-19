@@ -155,10 +155,19 @@ const RAW_STORAGE_PREFIX = 'playground:v1:';
 /** Exactly four digits for the year, two for the month and two for the day. */
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** True only for plain objects with an `Object.prototype` or `null` prototype. */
 function isPlainObject(
   value: unknown,
 ): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
 }
 
 /** True when `value` is one of the six resumable game ids. */
