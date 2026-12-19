@@ -1026,8 +1026,17 @@ export async function mountTetris(
     }
 
     if (engine.currentStatus === 'ready') {
-      startRun();
-      // Start the round with Space without also slamming the first piece down.
+      if (resumeState !== null) {
+        // A saved round is waiting for the player's choice: gameplay input on
+        // the ready overlay must never discard it by starting a fresh round
+        // behind the "继续上一局" / "重新开始" buttons. Resume it instead, so
+        // Space and touch controls agree with the primary action.
+        resumeRun();
+      } else {
+        startRun();
+      }
+      // Start (or resume) the round with Space without also slamming the first
+      // piece down.
       if (action === 'hardDrop') {
         return;
       }
