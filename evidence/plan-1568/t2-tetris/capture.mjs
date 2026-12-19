@@ -5,7 +5,7 @@
  *   before: baseline main 2cbf6dae — no run-save integration; after playing a
  *           few moves and reloading, the ready overlay only offers 开始游戏 and
  *           `playground:v1:tetris.run` does not exist.
- *   after:  product commit 4228f60c (this task's change) — the same ordinary
+ *   after:  product commit 80b9fd3a (this task's final product change) — the same ordinary
  *           round is saved under `playground:v1:tetris.run`, and after reload
  *           the ready overlay offers 继续上一局 / 重新开始.
  *
@@ -15,7 +15,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1568-t2-before .plan/plan-1568-t2-after
  *   git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1568-t2-before
- *   git archive 4228f60c5d1fdadc22dd5454e47792fdcebac82f | tar -x -C .plan/plan-1568-t2-after
+ *   git archive 80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687 | tar -x -C .plan/plan-1568-t2-after
  *   npm run screenshots:container -- evidence/plan-1568/t2-tetris/capture.mjs
  *
  * Both trees are built with vite + PWA generation, served by vite preview and
@@ -70,7 +70,7 @@ const REPORT_NAME = 'capture-report.json';
 const BEFORE_ROOT = '.plan/plan-1568-t2-before';
 const AFTER_ROOT = '.plan/plan-1568-t2-after';
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
-const AFTER_COMMIT = '4228f60c5d1fdadc22dd5454e47792fdcebac82f';
+const AFTER_COMMIT = '80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4682;

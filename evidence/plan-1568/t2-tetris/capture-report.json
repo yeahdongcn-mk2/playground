@@ -6,8 +6,8 @@
   "captureCommand": "npm run screenshots:container -- evidence/plan-1568/t2-tetris/capture.mjs",
   "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
   "baselineShort": "2cbf6dae",
-  "afterCommit": "4228f60c5d1fdadc22dd5454e47792fdcebac82f",
-  "afterShort": "4228f60c",
+  "afterCommit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
+  "afterShort": "80b9fd3a",
   "provenance": {
     "before": {
       "root": ".plan/plan-1568-t2-before",
@@ -18,9 +18,9 @@
     },
     "after": {
       "root": ".plan/plan-1568-t2-after",
-      "commit": "4228f60c5d1fdadc22dd5454e47792fdcebac82f",
-      "short": "4228f60c",
-      "productTreeSha256": "e09cfeba9561348ecee7ab2e7bacbfd32161e22b4a74fb5612ffd5164306bbc9",
+      "commit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
+      "short": "80b9fd3a",
+      "productTreeSha256": "96e05722a6bd42afc6d4e06a9ef1785226c6a0acd82568ead18b143069688674",
       "fileCount": 165
     }
   },
@@ -134,7 +134,7 @@
             "boardLocked": 4,
             "difficulty": "normal",
             "timing": {
-              "gravityClock": 33.40000000000009,
+              "gravityClock": 83.39999999999998,
               "softDropClock": 0
             },
             "roundSeed": 424242
@@ -259,7 +259,7 @@
             "boardLocked": 4,
             "difficulty": "normal",
             "timing": {
-              "gravityClock": 16.700000000000045,
+              "gravityClock": 0,
               "softDropClock": 0
             },
             "roundSeed": 424242
