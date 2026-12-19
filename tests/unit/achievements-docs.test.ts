@@ -165,7 +165,7 @@ describe('README 成就墙小节', () => {
     expectPhrase(section, '逐字节一致', 'README 成就墙');
   });
 
-  it('documents the 320x640 and touch contracts', () => {
+  it('documents the 320x640, touch and achievement feedback contracts', () => {
     const section = sectionBody(
       README,
       README_ACHIEVEMENTS_HEADING,
@@ -174,6 +174,18 @@ describe('README 成就墙小节', () => {
 
     expectPhrase(section, '320×640', 'README 成就墙');
     expectPhrase(section, '44px', 'README 成就墙');
+    // User-visible settlement and wall feedback copy must stay documented.
+    expectPhrase(
+      section,
+      '结算页当场显示本局新解锁徽章与下一枚还差多少',
+      'README 成就墙',
+    );
+    expectPhrase(section, '新解锁：', 'README 成就墙');
+    expectPhrase(section, '下一枚：', 'README 成就墙');
+    expectPhrase(section, '还差 N 局 / 天 / 款', 'README 成就墙');
+    expectPhrase(section, '成就墙顶部显示下一枚徽章', 'README 成就墙');
+    expectPhrase(section, '`下一枚徽章` 区块', 'README 成就墙');
+    expectPhrase(section, '18 枚徽章已全部解锁', 'README 成就墙');
   });
 });
 
@@ -263,7 +275,7 @@ describe('docs/framework.md 成就文档', () => {
     );
   });
 
-  it('documents the read-only achievements page projection', () => {
+  it('documents the read-only achievements page projection and shared feedback contract', () => {
     const section = sectionBody(
       FRAMEWORK,
       FRAMEWORK_SECTION_9,
@@ -285,6 +297,29 @@ describe('docs/framework.md 成就文档', () => {
       'framework 成就进度 不应把已移出大厅的占位卡或占位游戏与成就行关联',
     ).not.toMatch(/占位(?:卡|游戏)[^。\n]{0,20}(?:不出现该行|不显示成就行)/u);
     expectPhrase(achievements, '`blank` 不显示成就行', 'framework 成就进度');
+    // Shared feedback contract facts: diff, next selection and ties, units,
+    // snapshot timing and single counting, plus the shared DOM markers.
+    expectPhrase(achievements, '共享反馈契约', 'framework 成就进度');
+    expectPhrase(achievements, 'newlyUnlockedAchievements', 'framework 成就进度');
+    expectPhrase(achievements, 'nextAchievement', 'framework 成就进度');
+    expectPhrase(achievements, 'achievementUnit', 'framework 成就进度');
+    expectPhrase(achievements, '局 / 天 / 款单位', 'framework 成就进度');
+    expectPhrase(achievements, '本局新解锁差分', 'framework 成就进度');
+    expectPhrase(achievements, 'before → after', 'framework 成就进度');
+    expectPhrase(achievements, '并列时保留目录顺序', 'framework 成就进度');
+    expectPhrase(achievements, '`daily-*` 为「天」', 'framework 成就进度');
+    expectPhrase(achievements, '`all-games` 为「款」', 'framework 成就进度');
+    expectPhrase(achievements, '其余徽章为「局」', 'framework 成就进度');
+    expectPhrase(achievements, '结算快照时点与单次计入', 'framework 成就进度');
+    expectPhrase(achievements, 'achievement-feedback', 'framework 成就进度');
+    expectPhrase(
+      achievements,
+      'achievement-unlocked-<badgeId>',
+      'framework 成就进度',
+    );
+    expectPhrase(achievements, 'achievement-next', 'framework 成就进度');
+    expectPhrase(achievements, '一局只计入一次', 'framework 成就进度');
+    expectPhrase(achievements, '不重复追加反馈块', 'framework 成就进度');
   });
 
   it('documents the save export / import boundary', () => {
