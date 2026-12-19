@@ -21,6 +21,12 @@ import {
   writeDifficulty,
 } from '../../share/difficulty';
 import {
+  clearRunSave,
+  readRunSave,
+  runSaveModeForStart,
+  writeRunSave,
+} from '../../share/run-save';
+import {
   createSeededRng,
   DEFAULT_TETRIS_CONFIG,
   TETROMINO_TYPES,
@@ -48,6 +54,12 @@ import { toReportSummary } from '../report-summary';
 import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { tetrisConfigForDifficulty } from './difficulty';
 import { TETROMINO_COLORS } from './palette';
+import {
+  captureTetrisRunState,
+  parseTetrisRunState,
+  restoreTetrisRunState,
+  type TetrisRunState,
+} from './run-state';
 import type { TetrisAction, TetrisScene } from './scene';
 import './tetris.css';
 
@@ -300,6 +312,8 @@ export async function mountTetris(
       '[data-testid="difficulty-selector"] button[data-difficulty]',
     ),
   );
+  /** The ready-overlay "重新开始" action, present only while a run can resume. */
+  let discardButton: HTMLButtonElement | null = null;
 
   /**
    * Tier used by the current round. An ordinary mount reads the local
@@ -378,6 +392,18 @@ export async function mountTetris(
    * first-write-wins rule keeps that day's first result.
    */
   const dailyDate = start?.daily;
+  /**
+   * Resume-save mode for this mount. Normal and daily rounds read, write and
+   * clear `tetris.run`; challenge links and ghost replays return `null` and
+   * never touch the key at all.
+   */
+  const runSaveMode = runSaveModeForStart(start);
+  /**
+   * Valid stored round waiting for the explicit `继续上一局` action. The live
+   * engine stays in its fresh ready state until the player chooses to resume;
+   * `重新开始` discards this candidate instead.
+   */
+  let resumeState: TetrisRunState | null = null;
 
   let lastStatus: TetrisStatus = engine.currentStatus;
   let renderedNext: TetrominoType | null = null;
@@ -599,6 +625,77 @@ export async function mountTetris(
     );
   }
 
+  /** Create the adjacent discard action while a saved round can be resumed. */
+  function ensureDiscardButton(): void {
+    if (discardButton !== null) {
+      return;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button button--ghost tetris-overlay-discard';
+    button.dataset.action = 'discard';
+    button.dataset.testid = 'run-discard';
+    button.textContent = '重新开始';
+    primaryButton.after(button);
+    discardButton = button;
+  }
+
+  /** Remove the discard action when no resume entry is on screen. */
+  function removeDiscardButton(): void {
+    discardButton?.remove();
+    discardButton = null;
+  }
+
+  /** Remove only `tetris.run`; challenge / ghost rounds never touch the key. */
+  function clearSavedRun(): void {
+    if (runSaveMode === null) {
+      return;
+    }
+    clearRunSave(services.storage, 'tetris');
+  }
+
+  /**
+   * Persist the current live round under `tetris.run`.
+   *
+   * Called after every state change that reaches `sync` (start, tick, input,
+   * pause / resume) and from the visibilitychange / pagehide listeners. Ready
+   * and finished rounds are never written; only running or paused rounds are.
+   * Challenge / ghost mounts return before any storage call.
+   */
+  function persistRun(): void {
+    if (runSaveMode === null) {
+      return;
+    }
+    const state = engine.state;
+    if (state.status !== 'running' && state.status !== 'paused') {
+      return;
+    }
+    const timingSource =
+      scene !== null && typeof scene.getTimingSnapshot === 'function'
+        ? scene
+        : { getTimingSnapshot: () => ({ gravityClock: 0, softDropClock: 0 }) };
+    let savedState: TetrisRunState;
+    try {
+      savedState = captureTetrisRunState(
+        engine,
+        timingSource,
+        currentDifficulty,
+        roundSeed,
+      );
+    } catch {
+      // A round whose engine cannot record RNG progress is not resumable.
+      return;
+    }
+    writeRunSave(services.storage, 'tetris', {
+      mode: runSaveMode,
+      ...(runSaveMode === 'daily' && dailyDate !== undefined
+        ? { daily: dailyDate }
+        : {}),
+      savedAt: Date.now(),
+      state: savedState,
+    });
+  }
+
   function sync(result?: StepResult): void {
     const state = engine.state;
 
@@ -665,6 +762,15 @@ export async function mountTetris(
     pauseButton.disabled = !canPause;
     setText(pauseButton, state.status === 'paused' ? '继续' : '暂停');
 
+    const canResume = state.status === 'ready' && resumeState !== null;
+    if (canResume) {
+      primaryButton.dataset.testid = 'run-resume';
+      ensureDiscardButton();
+    } else {
+      delete primaryButton.dataset.testid;
+      removeDiscardButton();
+    }
+
     overlay.hidden = state.status === 'running';
     if (state.status !== 'running') {
       switch (state.status) {
@@ -673,7 +779,7 @@ export async function mountTetris(
           setText(overlayTitle, '堆出你的最高分');
           setText(overlayBody, '方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。');
           overlayScore.hidden = true;
-          setText(primaryButton, '开始游戏');
+          setText(primaryButton, canResume ? '继续上一局' : '开始游戏');
           break;
         case 'paused':
           setText(overlayKicker, 'PAUSED');
@@ -713,6 +819,15 @@ export async function mountTetris(
       clearSettlementActions();
     }
 
+    // A finished round is never resumable; every running or paused state
+    // change updates the stored snapshot (including ticks, inputs and pause).
+    if (state.status === 'gameover') {
+      clearSavedRun();
+      resumeState = null;
+    } else if (state.status === 'running' || state.status === 'paused') {
+      persistRun();
+    }
+
     if (state.status !== lastStatus) {
       announce(state.status);
       lastStatus = state.status;
@@ -746,6 +861,10 @@ export async function mountTetris(
 
   function startRun(): void {
     blurActiveElement();
+    // A fresh round replaces any stored unfinished round and is written again
+    // immediately by the sync below once the engine enters running.
+    resumeState = null;
+    clearSavedRun();
     scene?.resetRunState();
     engine.start();
     // Every new round gets a fresh epoch, including the first start after a
@@ -758,6 +877,60 @@ export async function mountTetris(
     services.audio.unlock();
     services.audio.play('start');
     sync();
+  }
+
+  /**
+   * Restore the stored round selected by `继续上一局`.
+   *
+   * The complete engine snapshot replaces the fresh ready engine, the scene
+   * timing clocks are restored from the same save, and the stored difficulty
+   * and opening seed are adopted so the HUD, best-score tier and challenge link
+   * all describe the resumed round. A round saved while paused restores to the
+   * paused overlay and can be resumed with the primary button.
+   */
+  function resumeRun(): void {
+    const pending = resumeState;
+    if (pending === null) {
+      startRun();
+      return;
+    }
+    if (engine.currentStatus !== 'ready') {
+      return;
+    }
+    const restored = restoreTetrisRunState(pending);
+    if (restored === null) {
+      resumeState = null;
+      clearSavedRun();
+      sync();
+      return;
+    }
+    blurActiveElement();
+    clearSettlementActions();
+    currentDifficulty = restored.difficulty;
+    bestScore = readBestScore(services.storage, 'tetris', currentDifficulty);
+    runStartBest = bestScore;
+    runRaisedBest = false;
+    runRecordedBest = 0;
+    roundSeed = restored.roundSeed;
+    roundConfig = { difficulty: currentDifficulty };
+    currentEngine = restored.engine;
+    if (typeof scene?.restoreTimingSnapshot === 'function') {
+      scene.restoreTimingSnapshot(restored.timing);
+    }
+    resumeState = null;
+    runEpoch += 1;
+    services.audio.unlock();
+    sync();
+  }
+
+  /** Discard the stored round and immediately open a fresh one. */
+  function discardRun(): void {
+    if (resumeState === null || engine.currentStatus !== 'ready') {
+      return;
+    }
+    resumeState = null;
+    clearSavedRun();
+    startRun();
   }
 
   function restartRun(): void {
@@ -794,6 +967,11 @@ export async function mountTetris(
     runRecordedBest = 0;
     roundConfig = { difficulty: currentDifficulty };
     clearSettlementActions();
+    // Switching tier resets the pending resume entry and removes any stored
+    // round of the previous tier; the new ready round is not written until it
+    // actually starts.
+    resumeState = null;
+    clearSavedRun();
     // Return keyboard focus to the game so Space/Enter start shortcuts keep
     // working after a selector click or key press.
     blurActiveElement();
@@ -818,7 +996,11 @@ export async function mountTetris(
   function primaryAction(): void {
     switch (engine.currentStatus) {
       case 'ready':
-        startRun();
+        if (resumeState !== null) {
+          resumeRun();
+        } else {
+          startRun();
+        }
         break;
       case 'paused':
         engine.resume();
@@ -911,6 +1093,27 @@ export async function mountTetris(
   ]);
   if (mountSignal.aborted) {
     throw abortError();
+  }
+
+  // Read the stored round through the shared contract. A mode or daily
+  // mismatch returns null without deleting the key, and corrupt state
+  // self-heals only `tetris.run` inside readRunSave.
+  if (runSaveMode !== null) {
+    const expected =
+      runSaveMode === 'daily'
+        ? dailyDate !== undefined
+          ? { mode: 'daily' as const, daily: dailyDate }
+          : null
+        : { mode: 'normal' as const };
+    if (expected !== null) {
+      const entry = readRunSave(
+        services.storage,
+        'tetris',
+        parseTetrisRunState,
+        expected,
+      );
+      resumeState = entry?.state ?? null;
+    }
   }
 
   let resolveReady: (() => void) | null = null;
@@ -1006,6 +1209,8 @@ export async function mountTetris(
       const action = target.dataset.action;
       if (action === 'primary') {
         primaryAction();
+      } else if (action === 'discard') {
+        discardRun();
       } else if (isTetrisAction(action)) {
         performAction(action);
       }
@@ -1049,6 +1254,10 @@ export async function mountTetris(
         sync();
         // The tab is hidden; announce once when it becomes visible again.
         setText(announcer, '');
+      } else {
+        // Already paused or not started: still refresh the stored snapshot on
+        // this hide boundary as the contract requires.
+        persistRun();
       }
       activeRuntime.pause();
       return;
@@ -1068,6 +1277,13 @@ export async function mountTetris(
     }
   };
   window.addEventListener('blur', onWindowBlur);
+
+  const onPageHide = (): void => {
+    // last-moment refresh for tab close / navigation; the same snapshot is
+    // written by every tick, input and pause, so this never interrupts play.
+    persistRun();
+  };
+  window.addEventListener('pagehide', onPageHide);
 
   if (debugEnabled()) {
     debugWindow().__playground = {
@@ -1096,6 +1312,7 @@ export async function mountTetris(
       // signal-driven removal bypasses the patched removeEventListener.
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('pagehide', onPageHide);
       controller.abort();
       window.clearTimeout(readyTimer);
       const debug = debugWindow();
