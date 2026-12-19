@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { defineZhenShaSettlementAchievementCases } from './settlement-achievement-cases';
 import {
   expectSettlementNotOccluded,
   openDebugGame,
@@ -488,3 +489,6 @@ test('traps focus in the settlement dialog and restores the page shell on restar
   await page.keyboard.press('Tab');
   await expect(githubLink).toBeFocused();
 });
+
+// The settlement achievement feedback runs on all three browser entries.
+defineZhenShaSettlementAchievementCases();

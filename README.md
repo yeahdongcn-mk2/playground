@@ -385,7 +385,7 @@ npm run demo
 
 成就墙在 320×640 最低支持视口下不横向滚动，摘要与第一个分组完整位于首屏；返回大厅的链接保持 ≥44px 的触控高度，窄屏下铺满整行。页面不读时钟、不写存储、不发起网络请求，也不安装 `window.__playground`。
 
-贪食蛇、俄罗斯方块、2048、打砖块的结算成就反馈由共享 `tests/e2e/settlement-achievement-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，逐款断言预置 0 / 1 局进度完成一局后的新解锁徽章、`achievement-next` 下一枚文案、刷新后进度保留且不重复计数、重复同步不产生第二个反馈节点，以及 320×640 无横向滚动、反馈块不遮挡结算动作、动作按钮触控高度 ≥44px 且保留既有结算动作与首屏断言；2048 既有成就结算断言保留。
+贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈由共享 `tests/e2e/settlement-achievement-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，逐款断言预置 0 / 1 局进度完成一局后的新解锁徽章、`achievement-next` 下一枚文案、刷新后进度保留且不重复计数、重复同步 / 重绘只产生一个 `achievement-feedback` 节点，以及 320×640 无横向滚动、反馈块不遮挡 ≥44px 结算动作、动作按钮触控高度 ≥44px；扫雷保留 320×640 / 44px / 零网络首屏断言，镇煞保留 375×667 三动作首屏断言与既有结算动作，2048 既有成就结算断言保留。
 
 实现契约见 [docs/framework.md](docs/framework.md) 的「成就进度」小节。
 
@@ -592,7 +592,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 454 passed（桌面 218 + 手机 122 + WebKit 114）
+npm run test:e2e     # 472 passed（桌面 224 + 手机 128 + WebKit 120）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -659,7 +659,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/about.mobile.webkit.spec.ts`：`#/about` 闭环（大厅入口 → 关于页 → 返回大厅、入口与返回链接 44px、320×640 无横向滚动、零网络且无 console error），复用 `tests/e2e/about-cases.ts` 的 `defineAboutCases()`；桌面入口为 `tests/e2e/about.spec.ts`，Chromium 手机入口为 `tests/e2e/about.mobile.spec.ts`。
   - `tests/e2e/hub-today.mobile.webkit.spec.ts`：大厅次入口的「今日」进度——固定 2026-12-08 的今天，在应用启动前用 `page.addInitScript` 预置 `playground:v1:daily.history` / `playground:v1:report.history` / `playground:v1:achievement.progress`，分别断言「今日一局 · 未打 / 战绩册 · 0 条 / 成就墙 · 0/18」（只另存别的日期）与「今日一局 · 已打 / 战绩册 · 2 条 / 成就墙 · 7/18」两种状态；三个入口都是普通 `<a>`（`#/daily` / `#/records` / `#/achievements`），320×640 无横向滚动且触控高度 ≥44px，复用 `tests/e2e/hub-today-cases.ts` 的 `defineHubTodayCases()`；桌面入口为 `tests/e2e/hub-today.spec.ts`，Chromium 手机入口为 `tests/e2e/hub-today.mobile.spec.ts`。
   - `tests/e2e/minesweeper.webkit.spec.ts`：WebKit 冒烟，确认默认棋盘可启动且无横向溢出。
-  - `tests/e2e/minesweeper.mobile.webkit.spec.ts`：轻点翻开、长按插旗 / 取消、双指针抑制、取消长按、按住时重开 / destroy、重开后的焦点等触屏手势，以及对长按未插旗 / 已插旗格只切换一次旗标且不翻开的断言，复用 `tests/e2e/minesweeper-mobile-touch-cases.ts`；Chromium 的 8 视口矩阵与短窄查询边界仍只在该 spec 的 Chromium 入口。
+  - `tests/e2e/minesweeper.mobile.webkit.spec.ts`：轻点翻开、长按插旗 / 取消、双指针抑制、取消长按、按住时重开 / destroy、重开后的焦点等触屏手势，以及对长按未插旗 / 已插旗格只切换一次旗标且不翻开的断言，复用 `tests/e2e/minesweeper-mobile-touch-cases.ts`，并接线共享 `tests/e2e/settlement-achievement-cases.ts` 的 `defineMinesweeperSettlementAchievementCases()`；Chromium 的 8 视口矩阵与短窄查询边界仍只在该 spec 的 Chromium 入口。
   - `tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`：触屏难度预设、自定义表单校验与大棋盘提示，复用 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`。
   - `tests/e2e/minesweeper.narrow.webkit.spec.ts`：320×640、360×640、375×667、412×839 视口矩阵。四个视口都断言 81 格最小尺寸、无横向溢出，剩余雷数 / 计时器 / 返回大厅 / touch-hint 与重开入口在首屏内；环境假设用例还记录真实 tap 的 pointerdown / pointerup / click，断言 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入事件与真实形状一致；360×640 / 375×667 的短窄首屏入口由 Chromium 与 WebKit 两套矩阵共同断言，不再单独跟踪。
   - `tests/e2e/snake-pixels.mobile.webkit.spec.ts`：贪食蛇三端共享的 canvas 像素用例——READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片，以及移动后与吃固定果实后的像素签名变化，复用 `tests/e2e/snake-pixels.ts` 的 `defineSnakePixelCases()`；桌面入口为 `tests/e2e/snake-pixels.spec.ts`，Chromium 手机入口为 `tests/e2e/snake-pixels.mobile.spec.ts`，三端只接线不复制断言。
@@ -676,7 +676,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/save-transfer.mobile.webkit.spec.ts`：存档导出 / 导入手机端——上下文 A 预置战绩、每日打卡与最高分后从 `#/records` 导出，全新空上下文导入并读回记录、连续天数与最高分，损坏 / 越界文件被拒绝且 storage 不变、全程零网络；复用 `tests/e2e/save-transfer-cases.ts`；桌面入口为 `tests/e2e/save-transfer.spec.ts`，Chromium 手机入口为 `tests/e2e/save-transfer.mobile.spec.ts`，WebKit 若受下载或文件选择 API 限制可显式 `test.skip` 并写明原因与真实 Safari 需人工验收。
   - `tests/e2e/achievements.mobile.webkit.spec.ts`：成就墙手机端——预置进度渲染摘要与 18 枚徽章、从 `#/records` 进入 `#/achievements`、六张大厅卡的 `成就 n/2`、真实镇煞结算推进成就、导出 / 导入往返保持徽章状态、清空战绩不降进度，复用 `tests/e2e/achievements-cases.ts` 的 `defineAchievementCases()`；桌面入口为 `tests/e2e/achievements.spec.ts`，Chromium 手机入口为 `tests/e2e/achievements.mobile.spec.ts`，三套入口只接线不复制断言。
   - `tests/e2e/ghosts.mobile.webkit.spec.ts`：幽灵墙与大厅「本机幽灵」手机端——预置账本按保存时间最新在前显示日期 / 结果 / 用时、空态说明、点「再打一局」进入 `?ghost=` 并出现 `ghost-row`；大厅空账本不渲染 `hub-ghost`、非空时只显示最近一条并可点击 / 键盘 Enter 回放、二次确认只删除 `playground:v1:ghost.history`、320×640 无横向滚动且目标 ≥44px、全程零 fetch / XHR / WebSocket 且无 console error，复用 `tests/e2e/ghosts-cases.ts` 的 `defineGhostsCases()` 与 `defineHubGhostEntryCases()`；桌面入口为 `tests/e2e/ghosts.spec.ts`，Chromium 手机入口为 `tests/e2e/ghosts.mobile.spec.ts`，三套入口只接线不复制断言。
-  - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放。
+  - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放；并接线共享 `tests/e2e/settlement-achievement-cases.ts` 的 `defineZhenShaSettlementAchievementCases()`。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [docs/screenshots/README.md](docs/screenshots/README.md)，Chromium 模式无回归。
 
 ```bash

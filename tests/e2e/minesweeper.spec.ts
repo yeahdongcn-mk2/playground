@@ -17,6 +17,7 @@ import {
   WIN_CLICK,
   WIN_MINES,
 } from './minesweeper-helpers';
+import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 import {
   expect,
   installListenerProbe,
@@ -521,3 +522,6 @@ test.describe('minesweeper gameplay', () => {
     await expectNoDebugSeam(page);
   });
 });
+
+// The settlement achievement feedback runs on all three browser entries.
+defineMinesweeperSettlementAchievementCases();

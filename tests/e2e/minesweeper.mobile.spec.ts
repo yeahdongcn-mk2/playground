@@ -8,6 +8,7 @@ import {
   readState,
 } from './minesweeper-helpers';
 import { defineMinesweeperMobileTouchCases } from './minesweeper-mobile-touch-cases';
+import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
  * Every supported phone size that the first-screen contract covers. The
@@ -182,3 +183,4 @@ test.describe('minesweeper on a phone viewport', () => {
 // The touch gestures are shared with the `mobile-webkit` entry; the 8-viewport
 // matrix and the short-screen query boundary stay Chromium-only.
 defineMinesweeperMobileTouchCases();
+defineMinesweeperSettlementAchievementCases();
