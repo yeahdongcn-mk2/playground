@@ -734,4 +734,15 @@ function validateSnapshotState(config: SnakeConfig, parsed: ParsedSnakeSnapshot)
   if (stepMs <= 0 || stepMs < config.minStepMs || stepMs > config.initialStepMs) {
     throw new Error('Snapshot step time is out of range.');
   }
+  if (status === 'ready') {
+    if (score !== 0) {
+      throw new Error('Snapshot ready state must have a zero score.');
+    }
+    if (stepMs !== config.initialStepMs) {
+      throw new Error('Snapshot ready state must use the initial step time.');
+    }
+    if (turnQueue.length > 0) {
+      throw new Error('Snapshot ready state must not carry a turn queue.');
+    }
+  }
 }

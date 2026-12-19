@@ -739,6 +739,35 @@ describe('SnakeEngine snapshot and restore', () => {
     expect([resumed(), resumed(), resumed()]).toEqual(expected);
   });
 
+  it('validates ready-state fields against a fresh reset', () => {
+    const engine = new SnakeEngine({ width: 10, height: 10, rng: createSeededRng(11) });
+    const saved = clone(engine.snapshot());
+    const restored = SnakeEngine.fromSnapshot(saved);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    engine.start();
+    restored.start();
+    expect(restored.step()).toBe(engine.step());
+    expect(restored.state).toEqual(engine.state);
+
+    const readyBase = saved as unknown as Record<string, unknown>;
+    const expectReadyRejected = (
+      mutate: (copy: Record<string, unknown>) => void,
+    ): void => {
+      const copy = clone(readyBase);
+      mutate(copy);
+      expect(() => SnakeEngine.fromSnapshot(copy)).toThrow(/ready state/);
+    };
+    expectReadyRejected((copy) => {
+      copy.score = 10;
+    });
+    expectReadyRejected((copy) => {
+      copy.stepMs = 144;
+    });
+    expectReadyRejected((copy) => {
+      copy.turnQueue = ['up'];
+    });
+  });
+
   it('rejects malformed snapshots and opaque RNGs', () => {
     const engine = new SnakeEngine({
       width: 20,
