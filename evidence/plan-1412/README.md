@@ -20,9 +20,10 @@ After 在结算时显示本局新解锁的徽章与「下一枚还差多少」�
 | After | `d5503a2695762dac2131460d3d063ceae70516cf` | `d5503a26` | `0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f` | 161 |
 
 - Before 是指定起点 main `9a4d61d5416d86e600fb17d0a9665491eb2cb27c`（`9a4d61d5`）：四款游戏的结算遮罩已有保存战报与发起挑战动作，但都还没有成就反馈块，也没有共享 `src/games/achievement-settlement.ts` 组件与 `src/share/achievement-feedback.ts` 契约。
-- After 是含四款游戏全部成就反馈接入的固定产品提交 `d5503a2695762dac2131460d3d063ceae70516cf`（`d5503a26`，包含之后合入的 2048 / 俄罗斯方块终局遮罩宽高组合断点修复）：四款游戏结算都在既有写入前后读取成就进度，并追加共享成就反馈块。本次证据 / 文档 / 测试提交不改产品源码；证据来自两棵固定归档树（Before `9a4d61d5`、After `d5503a26`），不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。
+- After 是含四款游戏全部成就反馈接入的固定产品提交 `d5503a2695762dac2131460d3d063ceae70516cf`（`d5503a26`，包含之后合入的 2048 / 俄罗斯方块终局遮罩宽高组合断点修复）：四款游戏结算都在既有写入前后读取成就进度，并追加共享成就反馈块。本次证据 / 文档 / 测试提交不改产品源码；脚本只校验两棵固定归档树（Before `9a4d61d5`、After `d5503a26`），不计算也不比较当前工作树，因此可在产品树不同于 `d5503a26` 的任意当前 main 工作树上复采。
+- 证据来自两棵固定归档树（Before `9a4d61d5`、After `d5503a26`），不是当前工作树：当前 `main` 可能已有后续产品改动，复采与 provenance 校验一律以按固定 commit 展开的归档树为准。
 - 共享产品树摘要覆盖 `index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`public/`、`src/` 与受控构建脚本；测试文件不参与构建也不计入摘要。
-- 两棵树都在 `vite build` 之前由 `capture.mjs` 调用 `provenance.mjs` 校验固定 manifest、聚合 digest 与阶段源码标记：Before 不存在 `src/games/achievement-settlement.ts` / `src/share/achievement-feedback.ts`，四款游戏视图也不含 `createAchievementSettlement` / `readAchievementProgress`；After 必须存在共享组件、契约，四款游戏视图都接入 `createAchievementSettlement` 与 `readAchievementProgress`。任一漂移都会在构建前失败，不覆盖现有 PNG 与报告。
+- 两棵树都在 `vite build` 之前由 `capture.mjs` 的 `prepareRoot` 分别对 Before / After 固定归档校验固定 commit、共享产品树 sha256、文件数与 `provenance.mjs` 的固定 manifest 断言，并校验阶段源码标记：Before 不存在 `src/games/achievement-settlement.ts` / `src/share/achievement-feedback.ts`，四款游戏视图也不含 `createAchievementSettlement` / `readAchievementProgress`；After 必须存在共享组件、契约，四款游戏视图都接入 `createAchievementSettlement` 与 `readAchievementProgress`。任一归档缺失、漂移或校验失败都会在构建前失败，不覆盖现有 PNG 与报告。
 
 复核一棵已展开的固定归档（只读，不启动浏览器）：
 
@@ -97,7 +98,7 @@ git archive d5503a26 | tar -x -C .plan/plan-1412-after
 npm run screenshots:container -- evidence/plan-1412/capture.mjs
 ```
 
-脚本先校验两棵固定归档的 provenance 与阶段标记，再各自构建并用 `vite preview` 提供，逐个游戏、视口真实开局到结算后原子写入 16 张 PNG 与 `capture-report.json`；任何断言失败都不会覆盖现有证据。
+脚本只校验两棵固定归档的固定 commit、产品树 sha256、文件数、manifest 与阶段标记，不计算也不比较当前工作树，再各自构建并用 `vite preview` 提供，逐个游戏、视口真实开局到结算后原子写入 16 张 PNG 与 `capture-report.json`；任何断言失败都不会覆盖现有证据。
 
 ## PNG 尺寸、字节与 sha256
 

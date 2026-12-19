@@ -27,10 +27,12 @@ import {
   AFTER_FILE_COUNT,
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_SHORT,
+  AFTER_PRODUCT_TREE,
   AFTER_PRODUCT_TREE_SHA256,
   BEFORE_FILE_COUNT,
   BEFORE_PRODUCT_COMMIT,
   BEFORE_PRODUCT_SHORT,
+  BEFORE_PRODUCT_TREE,
   BEFORE_PRODUCT_TREE_SHA256,
   SETTLEMENT_GAME_VIEWS,
   assertPhaseMarkers,
@@ -184,10 +186,6 @@ interface CaptureReport {
       readonly fileCount: number;
       readonly manifest: string;
     };
-    readonly workingTree: {
-      readonly productTreeSha256: string;
-      readonly fileCount: number;
-    };
   };
   readonly scenario: {
     readonly state: string;
@@ -336,7 +334,8 @@ const EXPECTED_FILES = [
 const SHOT_MAP = new Map<string, (typeof SHOTS)[number]>(
   SHOTS.map((shot) => [shot.file, shot]),
 );
-const REPORT = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
+const REPORT_TEXT = readFileSync(REPORT_PATH, 'utf8');
+const REPORT = JSON.parse(REPORT_TEXT) as CaptureReport;
 
 function sha256(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex');
@@ -560,10 +559,25 @@ describe('evidence/plan-1412 provenance manifests', () => {
         manifest: `evidence/plan-1412/${lane.file}`,
       });
     }
-    expect(REPORT.provenance.workingTree).toEqual({
-      productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
-      fileCount: AFTER_FILE_COUNT,
+    expect(Object.keys(REPORT.provenance).sort()).toEqual(['after', 'before']);
+    expect(REPORT.provenance).toEqual({
+      before: {
+        commit: BEFORE_PRODUCT_COMMIT,
+        root: '.plan/plan-1412-before',
+        productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+        fileCount: BEFORE_FILE_COUNT,
+        manifest: 'evidence/plan-1412/before-product-tree.json',
+      },
+      after: {
+        commit: AFTER_PRODUCT_COMMIT,
+        root: '.plan/plan-1412-after',
+        productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+        fileCount: AFTER_FILE_COUNT,
+        manifest: 'evidence/plan-1412/after-product-tree.json',
+      },
     });
+    expect(REPORT.provenance).not.toHaveProperty('workingTree');
+    expect(REPORT_TEXT).not.toContain('workingTree');
   });
 });
 
@@ -768,6 +782,18 @@ describe('evidence/plan-1412 README and docs source index', () => {
     expect(flatReadme, 'no plan-1412 current-worktree equality claim').not.toMatch(
       STALE_WORKTREE_EQUALITY,
     );
+    expect(flatReadme, 'README says script validates only fixed archives').toContain(
+      '脚本只校验两棵固定归档树',
+    );
+    expect(flatReadme, 'README says script never hashes or compares current worktree').toContain(
+      '不计算也不比较当前工作树',
+    );
+    expect(flatReadme, 'README says recapture works on any current main tree').toContain(
+      '可在产品树不同于 `d5503a26` 的任意当前 main 工作树上复采',
+    );
+    expect(flatReadme, 'README says prepareRoot checks commit, sha256 and file count').toContain(
+      '对 Before / After 固定归档校验固定 commit、共享产品树 sha256、文件数',
+    );
 
     for (const shot of SHOTS) {
       const imageLink = `](./${shot.file})`;
@@ -871,6 +897,179 @@ describe('evidence/plan-1412 stage-marker and provenance guards', () => {
     expect(result.stderr).toContain('evidence/plan-1412/provenance.mjs');
     expect(result.stderr).toContain(BEFORE_PRODUCT_SHORT);
     expect(result.stderr).toContain('missing');
+  });
+});
+
+function callCaptureModule(
+  functionName: string,
+  args: readonly unknown[],
+): { readonly ok: boolean; readonly result?: unknown; readonly error?: string } {
+  const script = [
+    "const { pathToFileURL } = await import('node:url');",
+    'const mod = await import(pathToFileURL(process.env.PLAN_1412_CAPTURE_PATH).href);',
+    'const args = JSON.parse(process.env.PLAN_1412_ARGS);',
+    'try {',
+    '  const result = mod[process.env.PLAN_1412_FUNCTION](...args);',
+    '  process.stdout.write(JSON.stringify({ ok: true, result }));',
+    '} catch (error) {',
+    "  process.stdout.write(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));",
+    '  process.exitCode = 1;',
+    '}',
+  ].join('\n');
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PLAN_1412_CAPTURE_PATH: SCRIPT_PATH,
+      PLAN_1412_FUNCTION: functionName,
+      PLAN_1412_ARGS: JSON.stringify(args),
+    },
+  });
+  expect(result.stderr, `${functionName} stderr`).toBe('');
+  expect(result.stdout, `${functionName} stdout`).not.toBe('');
+  return JSON.parse(result.stdout) as {
+    ok: boolean;
+    result?: unknown;
+    error?: string;
+  };
+}
+
+describe('evidence/plan-1412 fixed-archive provenance guards', () => {
+  it('validates both pinned archive lanes with sha256, file count and manifest assertions', () => {
+    const lanes = [
+      {
+        phase: 'before',
+        tree: BEFORE_PRODUCT_TREE,
+        commit: BEFORE_PRODUCT_COMMIT,
+        fileCount: BEFORE_FILE_COUNT,
+      },
+      {
+        phase: 'after',
+        tree: AFTER_PRODUCT_TREE,
+        commit: AFTER_PRODUCT_COMMIT,
+        fileCount: AFTER_FILE_COUNT,
+      },
+    ] as const;
+    for (const lane of lanes) {
+      const matching = { sha256: lane.tree.sha256, files: { ...lane.tree.files } };
+      const accepted = callCaptureModule('assertPinnedArchiveTree', [
+        '/tmp/plan-1412-unused',
+        lane.phase,
+        matching,
+      ]);
+      expect(accepted.ok, accepted.error ?? '').toBe(true);
+      expect(accepted.result).toEqual({
+        commit: lane.commit,
+        productTreeSha256: lane.tree.sha256,
+        fileCount: lane.fileCount,
+      });
+
+      const wrongSha = '0'.repeat(64);
+      const shaMismatch = callCaptureModule('assertPinnedArchiveTree', [
+        '/tmp/plan-1412-unused',
+        lane.phase,
+        { sha256: wrongSha, files: matching.files },
+      ]);
+      expect(shaMismatch.ok).toBe(false);
+      expect(shaMismatch.error).toContain(
+        `has sha256 ${wrongSha}, expected the pinned ${lane.commit} tree ${lane.tree.sha256}`,
+      );
+
+      const extraFiles = { ...matching.files, 'src/__extra-product-file.ts': '0'.repeat(64) };
+      const countMismatch = callCaptureModule('assertPinnedArchiveTree', [
+        '/tmp/plan-1412-unused',
+        lane.phase,
+        { sha256: lane.tree.sha256, files: extraFiles },
+      ]);
+      expect(countMismatch.ok).toBe(false);
+      expect(countMismatch.error).toContain(
+        `has ${String(lane.fileCount + 1)} product files, expected the pinned ${lane.commit} tree ${String(lane.fileCount)} files`,
+      );
+
+      // Same aggregate sha256 and file count, different per-file manifest:
+      // only the lane's provenance tree assertion can reject this drift.
+      const keys = Object.keys(matching.files);
+      const firstKey = keys[0];
+      expect(firstKey).toBeDefined();
+      if (firstKey === undefined) throw new Error('expected a manifest file');
+      let driftKey = 'src/__manifest-drift__.ts';
+      while (Object.hasOwn(matching.files, driftKey)) driftKey += '_';
+      const driftedFiles: Record<string, string> = { ...matching.files };
+      const firstHash = driftedFiles[firstKey] ?? '0'.repeat(64);
+      delete driftedFiles[firstKey];
+      driftedFiles[driftKey] = firstHash;
+      const manifestDrift = callCaptureModule('assertPinnedArchiveTree', [
+        '/tmp/plan-1412-unused',
+        lane.phase,
+        { sha256: lane.tree.sha256, files: driftedFiles },
+      ]);
+      expect(manifestDrift.ok).toBe(false);
+      expect(manifestDrift.error).toContain('does not match');
+    }
+  });
+
+  it('fails prepareRoot for a missing fixed archive of either phase before building', () => {
+    const missingRoot = join(tempDir('plan-1412-missing-archive-'), 'archive');
+    for (const [phase, short] of [
+      ['before', BEFORE_PRODUCT_SHORT],
+      ['after', AFTER_PRODUCT_SHORT],
+    ] as const) {
+      const result = callCaptureModule('prepareRoot', [missingRoot, phase]);
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain(`Missing ${phase} product tree`);
+      expect(result.error).toContain(`git archive ${short} | tar -x -C`);
+    }
+  });
+
+  it('validates both fixed archive lanes only and never hashes or compares the current worktree', () => {
+    const source = readFileSync(SCRIPT_PATH, 'utf8');
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/.*$/gm, '$1');
+    expect(code).not.toContain('workingTree');
+    expect(code).not.toMatch(
+      /computeProductTreeDigest\(\s*(?:CAPTURE_REPO_ROOT|REPO_ROOT|process\.cwd\(\))/,
+    );
+    expect(code).not.toMatch(/afterTree\.productTreeSha256\s*===/);
+    const digestArguments = [
+      ...code.matchAll(/computeProductTreeDigest\(([^)]*)\)/g),
+    ].map((match) => (match[1] ?? '').trim());
+    expect(digestArguments).toEqual(['root']);
+
+    const pinBlock =
+      /const PINNED_ARCHIVES = Object\.freeze\(\{([\s\S]*?)\n\}\);/.exec(code)?.[1] ?? '';
+    expect(pinBlock, 'PINNED_ARCHIVES block').not.toBe('');
+    expect(pinBlock).toMatch(
+      /before:\s*Object\.freeze\(\{[\s\S]*?commit:\s*BEFORE_PRODUCT_COMMIT[\s\S]*?tree:\s*BEFORE_PRODUCT_TREE[\s\S]*?sha256:\s*BEFORE_PRODUCT_TREE_SHA256[\s\S]*?fileCount:\s*BEFORE_FILE_COUNT[\s\S]*?assertTree:\s*assertBeforeProductTree[\s\S]*?\}\)/,
+    );
+    expect(pinBlock).toMatch(
+      /after:\s*Object\.freeze\(\{[\s\S]*?commit:\s*AFTER_PRODUCT_COMMIT[\s\S]*?tree:\s*AFTER_PRODUCT_TREE[\s\S]*?sha256:\s*AFTER_PRODUCT_TREE_SHA256[\s\S]*?fileCount:\s*AFTER_FILE_COUNT[\s\S]*?assertTree:\s*assertAfterProductTree[\s\S]*?\}\)/,
+    );
+
+    const assertBody =
+      /export function assertPinnedArchiveTree\(root, phase, digest\) \{([\s\S]*?)\n\}/.exec(
+        code,
+      )?.[1] ?? '';
+    expect(assertBody, 'assertPinnedArchiveTree body').not.toBe('');
+    expect(assertBody).toContain('digest.sha256 === pin.sha256');
+    expect(assertBody).toContain('fileCount === pin.fileCount');
+    expect(assertBody).toMatch(/pin\.assertTree\(root, pin\.tree, \{ actual: digest \}\)/);
+    expect(assertBody).not.toMatch(/if\s*\(\s*phase\s*===/);
+
+    const prepareBody =
+      /export function prepareRoot\(root, phase\) \{([\s\S]*?)\n\}/.exec(code)?.[1] ?? '';
+    expect(prepareBody, 'prepareRoot body').not.toBe('');
+    expect(prepareBody).toMatch(/existsSync\(join\(root, 'package\.json'\)\)/);
+    expect(prepareBody).toContain('assertPhaseMarkers(root, phase)');
+    expect(prepareBody).toContain('const digest = computeProductTreeDigest(root)');
+    expect(prepareBody).toContain('assertPinnedArchiveTree(root, phase, digest)');
+
+    const beforePrepareIndex = source.indexOf("prepareRoot(beforeRoot, 'before')");
+    const afterPrepareIndex = source.indexOf("prepareRoot(afterRoot, 'after')");
+    const firstBuildIndex = source.indexOf('buildTree(beforeRoot');
+    expect(beforePrepareIndex).toBeGreaterThan(-1);
+    expect(afterPrepareIndex).toBeGreaterThan(beforePrepareIndex);
+    expect(firstBuildIndex).toBeGreaterThan(afterPrepareIndex);
   });
 });
 

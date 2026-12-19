@@ -11,6 +11,12 @@
  *           Breakout all append the shared achievement feedback block showing
  *           this round's unlocks and the next badge).
  *
+ * Only these two fixed archive trees are validated; the current working tree
+ * is never hashed or compared, so re-capture works on any current main working
+ * tree whose product tree may differ from the pinned After commit d5503a26.
+ * Both fixed archives are checked in prepareRoot (fixed commit, product-tree
+ * sha256, file count, manifest and phase markers) before either tree is built.
+ *
  * Prepare both trees on the host from git archives (the linked worktree's git
  * dir is not mounted in the capture container):
  *
@@ -47,6 +53,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
 import {
   assertAllDeclaredCaptureTargets,
@@ -68,10 +75,12 @@ import {
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 import { computeProductTreeDigest } from '../../scripts/lib/product-tree-provenance.mjs';
 import {
+  AFTER_FILE_COUNT,
   AFTER_PRODUCT_COMMIT,
   AFTER_PRODUCT_SHORT,
   AFTER_PRODUCT_TREE,
   AFTER_PRODUCT_TREE_SHA256,
+  BEFORE_FILE_COUNT,
   BEFORE_PRODUCT_COMMIT,
   BEFORE_PRODUCT_SHORT,
   BEFORE_PRODUCT_TREE,
@@ -241,35 +250,69 @@ function linkSharedDependencies(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
-function prepareRoot(root, phase) {
-  const commit = phase === 'before' ? BEFORE_PRODUCT_COMMIT : AFTER_PRODUCT_COMMIT;
-  const expectedTree =
-    phase === 'before' ? BEFORE_PRODUCT_TREE : AFTER_PRODUCT_TREE;
-  const expectedSha =
-    phase === 'before' ? BEFORE_PRODUCT_TREE_SHA256 : AFTER_PRODUCT_TREE_SHA256;
-  const prepare = `mkdir -p ${displayRoot(root)} && git archive ${commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}`;
+const PINNED_ARCHIVES = Object.freeze({
+  before: Object.freeze({
+    commit: BEFORE_PRODUCT_COMMIT,
+    tree: BEFORE_PRODUCT_TREE,
+    sha256: BEFORE_PRODUCT_TREE_SHA256,
+    fileCount: BEFORE_FILE_COUNT,
+    assertTree: assertBeforeProductTree,
+  }),
+  after: Object.freeze({
+    commit: AFTER_PRODUCT_COMMIT,
+    tree: AFTER_PRODUCT_TREE,
+    sha256: AFTER_PRODUCT_TREE_SHA256,
+    fileCount: AFTER_FILE_COUNT,
+    assertTree: assertAfterProductTree,
+  }),
+});
+
+export function assertPinnedArchiveTree(root, phase, digest) {
+  const pin = PINNED_ARCHIVES[phase];
+  check(
+    pin !== undefined,
+    `Unknown product-tree provenance phase ${JSON.stringify(phase)}; expected "before" or "after".`,
+  );
+  const fileCount = Object.keys(digest.files).length;
+  check(
+    digest.sha256 === pin.sha256,
+    `${phase}: product tree at ${root} has sha256 ${digest.sha256}, ` +
+      `expected the pinned ${pin.commit} tree ${pin.sha256}. Re-extract git ` +
+      `archive ${pin.commit.slice(0, 8)}.`,
+  );
+  check(
+    fileCount === pin.fileCount,
+    `${phase}: product tree at ${root} has ${String(fileCount)} product files, ` +
+      `expected the pinned ${pin.commit} tree ${String(pin.fileCount)} files. ` +
+      `Re-extract git archive ${pin.commit.slice(0, 8)}.`,
+  );
+  pin.assertTree(root, pin.tree, { actual: digest });
+  return {
+    commit: pin.commit,
+    productTreeSha256: digest.sha256,
+    fileCount,
+  };
+}
+
+export function prepareRoot(root, phase) {
+  const pin = PINNED_ARCHIVES[phase];
+  check(
+    pin !== undefined,
+    `Unknown product-tree provenance phase ${JSON.stringify(phase)}; expected "before" or "after".`,
+  );
+  const prepare = `mkdir -p ${displayRoot(root)} && git archive ${pin.commit.slice(0, 8)} | tar -x -C ${displayRoot(root)}`;
   check(
     existsSync(join(root, 'package.json')),
     `Missing ${phase} product tree at ${displayRoot(root)}. Prepare it on the host with:\n  ${prepare}`,
   );
   assertPhaseMarkers(root, phase);
   const digest = computeProductTreeDigest(root);
-  check(
-    digest.sha256 === expectedSha,
-    `${phase}: product tree at ${displayRoot(root)} has sha256 ${digest.sha256}, ` +
-      `expected the pinned ${phase} tree ${expectedSha}. Re-extract git archive ` +
-      `${commit.slice(0, 8)}.`,
-  );
-  if (phase === 'before') {
-    assertBeforeProductTree(root, expectedTree, { actual: digest });
-  } else {
-    assertAfterProductTree(root, expectedTree, { actual: digest });
-  }
+  const verified = assertPinnedArchiveTree(root, phase, digest);
   return {
-    commit,
+    commit: verified.commit,
     root: displayRoot(root),
-    productTreeSha256: digest.sha256,
-    fileCount: Object.keys(digest.files).length,
+    productTreeSha256: verified.productTreeSha256,
+    fileCount: verified.fileCount,
     manifest: `evidence/plan-1412/${phase}-product-tree.json`,
   };
 }
@@ -814,118 +857,117 @@ async function captureTree(browser, root, port, phase) {
   }
 }
 
-const beforeRoot = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
-const afterRoot = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
-const beforeTree = prepareRoot(beforeRoot, 'before');
-const afterTree = prepareRoot(afterRoot, 'after');
-const workingTree = computeProductTreeDigest(CAPTURE_REPO_ROOT);
-check(
-  afterTree.productTreeSha256 === workingTree.sha256,
-  `After archive product tree ${afterTree.productTreeSha256} differs from the ` +
-    `working tree ${workingTree.sha256}; archive ${AFTER_PRODUCT_COMMIT.slice(0, 8)} ` +
-    'and re-run so the screenshots describe the pinned After product tree.',
-);
+async function main() {
+  const beforeRoot = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
+  const afterRoot = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
+  const beforeTree = prepareRoot(beforeRoot, 'before');
+  const afterTree = prepareRoot(afterRoot, 'after');
 
-buildTree(beforeRoot, `before (${BEFORE_PRODUCT_SHORT})`);
-buildTree(afterRoot, `after (${AFTER_PRODUCT_SHORT})`);
+  buildTree(beforeRoot, `before (${BEFORE_PRODUCT_SHORT})`);
+  buildTree(afterRoot, `after (${AFTER_PRODUCT_SHORT})`);
 
-await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
-await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
+  await assertPortAvailable(BEFORE_PORT, '127.0.0.1', { serverName: 'preview' });
+  await assertPortAvailable(AFTER_PORT, '127.0.0.1', { serverName: 'preview' });
 
-mkdirSync(resolve(CAPTURE_REPO_ROOT, TEMP_DIR), { recursive: true });
-const browser = await launchCaptureBrowser('chromium');
-try {
-  const before = await captureTree(browser, beforeRoot, BEFORE_PORT, 'before');
-  const after = await captureTree(browser, afterRoot, AFTER_PORT, 'after');
-  assertAllDeclaredCaptureTargets(DECLARED_TARGETS, { source: SCRIPT_NAME });
+  mkdirSync(resolve(CAPTURE_REPO_ROOT, TEMP_DIR), { recursive: true });
+  const browser = await launchCaptureBrowser('chromium');
+  try {
+    const before = await captureTree(browser, beforeRoot, BEFORE_PORT, 'before');
+    const after = await captureTree(browser, afterRoot, AFTER_PORT, 'after');
+    assertAllDeclaredCaptureTargets(DECLARED_TARGETS, { source: SCRIPT_NAME });
 
-  const captures = [...before, ...after];
-  const games = GAME_ORDER.map((gameId) => {
-    const game = GAME_SPECS[gameId];
-    return {
-      id: game.id,
-      title: game.title,
-      route: game.route,
-      hash: game.hash,
-      state: game.state,
-      overlayTitle: game.overlayTitle,
-      seededProgress: seededProgress(gameId),
-      expectedUnlocks: game.expectedUnlocks,
-      expectedUnlockTexts: game.expectedUnlockTexts,
-      expectedNextText: game.expectedNextText,
-      expectedProgressCount: game.expectedProgressCount,
+    const captures = [...before, ...after];
+    const games = GAME_ORDER.map((gameId) => {
+      const game = GAME_SPECS[gameId];
+      return {
+        id: game.id,
+        title: game.title,
+        route: game.route,
+        hash: game.hash,
+        state: game.state,
+        overlayTitle: game.overlayTitle,
+        seededProgress: seededProgress(gameId),
+        expectedUnlocks: game.expectedUnlocks,
+        expectedUnlockTexts: game.expectedUnlockTexts,
+        expectedNextText: game.expectedNextText,
+        expectedProgressCount: game.expectedProgressCount,
+      };
+    });
+    const report = {
+      script: SCRIPT_NAME,
+      issue: 1412,
+      subtask: 't2',
+      title:
+        'Four-game settlement achievement feedback Before / After evidence (Issue #1412 / t2)',
+      captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
+      baselineCommit: BEFORE_PRODUCT_COMMIT,
+      baselineShort: BEFORE_PRODUCT_SHORT,
+      afterCommit: AFTER_PRODUCT_COMMIT,
+      afterShort: AFTER_PRODUCT_SHORT,
+      provenance: {
+        before: {
+          commit: BEFORE_PRODUCT_COMMIT,
+          root: beforeTree.root,
+          productTreeSha256: beforeTree.productTreeSha256,
+          fileCount: beforeTree.fileCount,
+          manifest: beforeTree.manifest,
+        },
+        after: {
+          commit: AFTER_PRODUCT_COMMIT,
+          root: afterTree.root,
+          productTreeSha256: afterTree.productTreeSha256,
+          fileCount: afterTree.fileCount,
+          manifest: afterTree.manifest,
+        },
+      },
+      scenario: {
+        state: 'gameover settlement after a real round in each of the four games',
+        theme: SCHEME,
+        reducedMotion: 'reduce',
+        locale: LOCALE,
+        timezone: TIMEZONE,
+        deviceScaleFactor: 1,
+        engine: 'chromium',
+        screenshot: 'viewport screenshot (1440x1000 and 320x640)',
+        viewports: VIEWPORTS,
+        progressStorageKey: ACHIEVEMENT_KEY,
+        games,
+      },
+      environment: {
+        source: process.env.CAPTURE_CONTAINER === '1' ? 'container' : 'host',
+        target: process.env.CAPTURE_TARGET ?? 'desktop',
+        dpr: process.env.CAPTURE_TARGET_DPR ?? '1',
+        platform: process.env.CAPTURE_PLATFORM ?? 'unavailable',
+        imageTag: process.env.CAPTURE_IMAGE_TAG ?? 'unavailable',
+        imageDigest: process.env.CAPTURE_IMAGE_DIGEST ?? 'unavailable',
+        browserVersion: browser.version(),
+        engine: 'chromium',
+      },
+      rows: captures.map((capture) => capture.record),
     };
-  });
-  const report = {
-    script: SCRIPT_NAME,
-    issue: 1412,
-    subtask: 't2',
-    title:
-      'Four-game settlement achievement feedback Before / After evidence (Issue #1412 / t2)',
-    captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
-    baselineCommit: BEFORE_PRODUCT_COMMIT,
-    baselineShort: BEFORE_PRODUCT_SHORT,
-    afterCommit: AFTER_PRODUCT_COMMIT,
-    afterShort: AFTER_PRODUCT_SHORT,
-    provenance: {
-      before: {
-        commit: BEFORE_PRODUCT_COMMIT,
-        root: beforeTree.root,
-        productTreeSha256: beforeTree.productTreeSha256,
-        fileCount: beforeTree.fileCount,
-        manifest: beforeTree.manifest,
-      },
-      after: {
-        commit: AFTER_PRODUCT_COMMIT,
-        root: afterTree.root,
-        productTreeSha256: afterTree.productTreeSha256,
-        fileCount: afterTree.fileCount,
-        manifest: afterTree.manifest,
-      },
-      workingTree: {
-        productTreeSha256: workingTree.sha256,
-        fileCount: Object.keys(workingTree.files).length,
-      },
-    },
-    scenario: {
-      state: 'gameover settlement after a real round in each of the four games',
-      theme: SCHEME,
-      reducedMotion: 'reduce',
-      locale: LOCALE,
-      timezone: TIMEZONE,
-      deviceScaleFactor: 1,
-      engine: 'chromium',
-      screenshot: 'viewport screenshot (1440x1000 and 320x640)',
-      viewports: VIEWPORTS,
-      progressStorageKey: ACHIEVEMENT_KEY,
-      games,
-    },
-    environment: {
-      source: process.env.CAPTURE_CONTAINER === '1' ? 'container' : 'host',
-      target: process.env.CAPTURE_TARGET ?? 'desktop',
-      dpr: process.env.CAPTURE_TARGET_DPR ?? '1',
-      platform: process.env.CAPTURE_PLATFORM ?? 'unavailable',
-      imageTag: process.env.CAPTURE_IMAGE_TAG ?? 'unavailable',
-      imageDigest: process.env.CAPTURE_IMAGE_DIGEST ?? 'unavailable',
-      browserVersion: browser.version(),
-      engine: 'chromium',
-    },
-    rows: captures.map((capture) => capture.record),
-  };
 
-  const evidenceDir = resolve(CAPTURE_REPO_ROOT, EVIDENCE_DIR);
-  mkdirSync(evidenceDir, { recursive: true });
-  for (const capture of captures) {
-    const target = join(evidenceDir, capture.record.file);
-    const temp = `${target}.tmp`;
-    writeFileSync(temp, capture.bytes);
-    renameSync(temp, target);
+    const evidenceDir = resolve(CAPTURE_REPO_ROOT, EVIDENCE_DIR);
+    mkdirSync(evidenceDir, { recursive: true });
+    for (const capture of captures) {
+      const target = join(evidenceDir, capture.record.file);
+      const temp = `${target}.tmp`;
+      writeFileSync(temp, capture.bytes);
+      renameSync(temp, target);
+    }
+    const reportPath = join(evidenceDir, REPORT_NAME);
+    const reportTemp = `${reportPath}.tmp`;
+    writeFileSync(reportTemp, `${JSON.stringify(report, null, 2)}\n`);
+    renameSync(reportTemp, reportPath);
+    console.log(`wrote ${EVIDENCE_DIR}/${REPORT_NAME}`);
+  } finally {
+    await closeCaptureBrowser(browser);
   }
-  const reportPath = join(evidenceDir, REPORT_NAME);
-  const reportTemp = `${reportPath}.tmp`;
-  writeFileSync(reportTemp, `${JSON.stringify(report, null, 2)}\n`);
-  renameSync(reportTemp, reportPath);
-  console.log(`wrote ${EVIDENCE_DIR}/${REPORT_NAME}`);
-} finally {
-  await closeCaptureBrowser(browser);
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+
+if (invokedDirectly) {
+  await main();
 }

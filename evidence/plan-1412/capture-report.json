@@ -22,10 +22,6 @@
       "productTreeSha256": "0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f",
       "fileCount": 161,
       "manifest": "evidence/plan-1412/after-product-tree.json"
-    },
-    "workingTree": {
-      "productTreeSha256": "0c065ab6bf85f8d237524a73fb2a8561043b0e0c07809260faa06bb551b1995f",
-      "fileCount": 161
     }
   },
   "scenario": {
