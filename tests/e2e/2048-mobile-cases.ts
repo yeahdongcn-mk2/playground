@@ -96,8 +96,10 @@ async function expectSettlementLayoutAt320(page: Page): Promise<void> {
       throw new Error('2048 achievement next-badge row is missing');
     }
     targets.push({ label: 'achievement-next', element: next, isButton: false });
+    // Ready-state resume controls share this action row with the settlement
+    // buttons; hidden ones are not part of the visible settlement layout.
     const buttons = overlay.querySelectorAll<HTMLElement>(
-      '[data-testid="overlay-actions"] button',
+      '[data-testid="overlay-actions"] button:not([hidden])',
     );
     if (buttons.length === 0) {
       throw new Error('2048 settlement buttons are missing');

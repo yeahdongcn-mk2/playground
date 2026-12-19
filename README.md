@@ -141,6 +141,7 @@ hero 与游戏大厅之间还有「本机幽灵」区块（`data-testid="hub-gho
 | 结束 | 棋盘填满，且四个方向都没有可移动或可合并的方块 |
 | 重开 | 结束后按 `R` 或点击「再来一局」；重开后得分归零 |
 | 最高分 | 按当前难度档记录在浏览器 `localStorage`，键为 `playground:v1:2048.best.<difficulty>`（`difficulty` 为 `easy` / `normal` / `hard`），刷新后仍在；普通档兼容旧键 `playground:v1:2048.best` 并取新旧较大值，旧键只读不写不删 |
+| 续玩 | 普通与每日一局在第一次有效移动后把未完成的一局保存到 `playground:v1:2048.run`；再次进入时待开始遮罩提供「继续上一局」与「重新开始」；结束、重开或切换难度后清掉旧进度；挑战与幽灵对局不读写该键 |
 
 | 输入 | 行为 |
 | --- | --- |
@@ -586,10 +587,10 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 7214 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.42 KB (21.37 KB gzip)
-# All JS chunks: 148.70 KB gzip (2D game budget 180 KB)
-# CSS: 26.77 KB gzip
-# Zhen Sha view JS: zhen-sha-view-ygAvcDHP.js 16.10 KB gzip (per-game budget 35 KB)
+# Entry JS: 74.43 KB (21.37 KB gzip)
+# All JS chunks: 149.37 KB gzip (2D game budget 180 KB)
+# CSS: 26.83 KB gzip
+# Zhen Sha view JS: zhen-sha-view-BkhzdGVp.js 16.10 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
@@ -726,7 +727,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 - 目前有贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞六款完整游戏；空白画布用于演示框架的输入与渲染能力。
 - 贪食蛇固定 20×20，没有穿墙、障碍物、特殊道具或在线排行榜；最高分只保存在本机浏览器。
 - 俄罗斯方块固定 10×20，没有暂存（hold）、多块预览、T-spin 计分或在线排行榜。
-- 2048 固定 4×4，没有撤销、存档读档或在线排行榜；最高分只保存在本机浏览器。
+- 2048 固定 4×4，没有撤销或在线排行榜；普通与每日一局的未完成进度只保存在本机浏览器（`playground:v1:2048.run`），挑战与幽灵对局不读写它；最高分只保存在本机浏览器。
 - 打砖块固定 480×720 逻辑球场与 10 列砖块，没有道具、多球或在线排行榜；难度由三档难度参数（生命、挡板宽度与球速）以及随关卡增加的砖块行数与球速决定。
 - 扫雷提供初级 / 中级 / 高级三档预设与 5–30 行、5–30 列的自定义棋盘，但没有撤销、问号标记、道具或在线排行榜；最高用时只在本地浏览器保存（不跨设备），手机端轻点翻开、长按插旗 / 取消旗，桌面右键行为保留。
 - 镇煞幽灵同场只属于镇煞：标准开局只接受 180 / 270 tick，非标准开局只显示 `ghost-notice` 并照常按本地开局进行；幽灵链接可以复制分享，但回放只在本机浏览器内有效，不读账号、不上传网络，本机账本也不跨设备同步；回放只比较、不写幽灵账本。单局录制上限为 2048 个输入 / 72000 tick / 600000 ms，编码后的 code 最长 32768 字符；本机账本 `playground:v1:ghost.history` 最多保留 20 条，整份 payload 通常不超过 32768 B，但单条合法录制本身超预算时仍保留最新一条（此时 payload 会超过 32768 B）。Playwright WebKit 是 Linux 上的模拟 WebKit，不等于 iOS Safari（不模拟动态地址栏与安全区），幽灵墙、大厅「本机幽灵」与回放的 iOS 渲染仍需人工验收。

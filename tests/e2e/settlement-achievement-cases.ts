@@ -338,8 +338,10 @@ async function expectFeedback(
   await expect(next).toHaveText(expectedNextBadgeText(gameId, plays));
 }
 
+// Ignore hidden ready-state controls (e.g. 2048's run-discard) that share the
+// action row with the settlement buttons.
 const CLASSIC_SETTLEMENT_ACTION_BUTTON_SELECTOR =
-  '[data-testid="overlay-actions"] button';
+  '[data-testid="overlay-actions"] button:not([hidden])';
 
 async function expectClassicSettlementActions(
   page: Page,
