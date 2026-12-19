@@ -336,6 +336,18 @@ describe('writeRunSave', () => {
       { mode: 'normal', savedAt: NOW, state: new Date(0) },
       { mode: 'normal', savedAt: NOW, state: new Map([['score', 7]]) },
       { mode: 'normal', savedAt: NOW, state: new Snapshot() },
+      {
+        mode: 'normal',
+        savedAt: NOW,
+        state: new Proxy(
+          {},
+          {
+            getPrototypeOf(): never {
+              throw new Error('prototype trap');
+            },
+          },
+        ),
+      },
       { mode: 'normal', savedAt: NOW, state: 'state' },
       { mode: 'normal', savedAt: NOW, state: 1 },
     ];
@@ -624,6 +636,27 @@ describe('readRunSave', () => {
     });
     expect(store.values.has(SNAKE_RUN_KEY)).toBe(true);
     expect(store.removes).toEqual([]);
+
+    // A normal expectation without `daily` imposes no day constraint, even
+    // when the stored normal envelope carries an optional daily key.
+    const withDaily = newStorage();
+    withDaily.store.seed(OTHER_KEYS);
+    withDaily.store.setRaw(SNAKE_RUN_KEY, storedEnvelope({ daily: DAILY }));
+    const withDailyBefore = snapshot(withDaily.store);
+    expect(
+      readRunSave(withDaily.storage, 'snake', isRecordObject, {
+        mode: 'normal',
+      }),
+    ).toEqual({
+      version: 1,
+      gameId: 'snake',
+      mode: 'normal',
+      daily: DAILY,
+      savedAt: NOW,
+      state: { score: 7 },
+    });
+    expect(snapshot(withDaily.store)).toEqual(withDailyBefore);
+    expect(withDaily.store.removes).toEqual([]);
   });
 
   it('matches a normal envelope optional daily only when it equals the expected day', () => {
