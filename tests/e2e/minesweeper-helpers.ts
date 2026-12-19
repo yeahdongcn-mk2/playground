@@ -92,6 +92,33 @@ export async function revealFirstCellMines(page: Page): Promise<string> {
   return mineSignature(state);
 }
 
+/**
+ * Dismiss an opening resume prompt left by an earlier mount on the same page.
+ *
+ * Hash-only navigation destroys the old view after it flushed its playing
+ * round to `playground:v1:minesweeper.run`, so a second `openMinesweeper()`
+ * within one test can land on the resume prompt instead of a fresh board.
+ * Clicking `run-discard` clears that key and restarts the ready board, which
+ * keeps the gameplay tests' original fresh-board semantics. The prompt is
+ * already mounted by the time `openMinesweeper()` observes the new debug API,
+ * so the check cannot race the mount. Returns whether a prompt was dismissed.
+ */
+export async function discardResumePromptIfPresent(
+  page: Page,
+): Promise<boolean> {
+  const prompt = page.getByTestId('run-resume-prompt');
+  if ((await prompt.count()) === 0) {
+    return false;
+  }
+  await expect(prompt).toBeVisible();
+  await page.getByTestId('run-discard').click();
+  await expect(prompt).toHaveCount(0);
+  // Discarding restarts the board and focuses the restart control, which can
+  // scroll a tall phone board down; a fresh open starts at the top of the page.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return true;
+}
+
 export function cellLocator(page: Page, row: number, col: number): Locator {
   return page.getByTestId(`cell-${row}-${col}`);
 }
