@@ -562,6 +562,96 @@ describe('snake scene lifecycle and fixed ticks', () => {
   });
 });
 
+describe('snake scene timing snapshot', () => {
+  it('restores elapsed tick timing and continues like an uninterrupted scene', () => {
+    const makeEngine = (): SnakeEngine => {
+      const engine = new SnakeEngine({
+        rng: createSeededRng(7),
+        initialFood: { x: 11, y: 10 },
+      });
+      engine.start();
+      return engine;
+    };
+    const referenceEngine = makeEngine();
+    const referenceLog: string[] = [];
+    const referenceRuntime = createRecordingRuntime();
+    const referenceScene = new SnakeScene(
+      referenceEngine,
+      createCallbacks(referenceLog).callbacks,
+    );
+    referenceScene.attach(referenceRuntime.api);
+    // 100 ms is below the 150 ms opening step, so the timing is partial.
+    referenceScene.update(1000, 100);
+    expect(referenceScene.readTiming()).toEqual({ accumulator: 100 });
+    expect(referenceLog).toEqual([]);
+
+    const saved = JSON.parse(
+      JSON.stringify({
+        engine: referenceEngine.snapshot(),
+        timing: referenceScene.readTiming(),
+      }),
+    ) as { engine: unknown; timing: unknown };
+
+    const restoredEngine = SnakeEngine.fromSnapshot(saved.engine);
+    const restoredLog: string[] = [];
+    const restoredRuntime = createRecordingRuntime();
+    const restoredScene = new SnakeScene(
+      restoredEngine,
+      createCallbacks(restoredLog).callbacks,
+    );
+    restoredScene.attach(restoredRuntime.api);
+    restoredScene.restoreTiming(saved.timing);
+
+    const frames = [
+      [1016, 60],
+      [1032, 150],
+      [1048, 10],
+      [1064, 500],
+      [1080, 30],
+      [1096, 144],
+    ] as const;
+    referenceRuntime.runtime.clear.length = 0;
+    restoredRuntime.runtime.clear.length = 0;
+    for (const [time, delta] of frames) {
+      referenceScene.update(time, delta);
+      restoredScene.update(time, delta);
+      expect(restoredEngine.state).toEqual(referenceEngine.state);
+      expect(restoredScene.readTiming()).toEqual(referenceScene.readTiming());
+      expect(restoredLog).toEqual(referenceLog);
+      expect(restoredRuntime.runtime.clear.length).toBe(
+        referenceRuntime.runtime.clear.length,
+      );
+    }
+    expect(referenceLog).toContain('step:ate');
+    expect(restoredLog).toContain('step:ate');
+  });
+
+  it('validates restored timing and returns defensive copies', () => {
+    const scene = new SnakeScene(new SnakeEngine(), createCallbacks().callbacks);
+    const timing = scene.readTiming();
+    expect(timing).toEqual({ accumulator: 0 });
+    (timing as { accumulator: number }).accumulator = 99;
+    expect(scene.readTiming()).toEqual({ accumulator: 0 });
+
+    expect(() => scene.restoreTiming(null)).toThrow(/must be an object/);
+    expect(() => scene.restoreTiming([])).toThrow(/must be an object/);
+    expect(() => scene.restoreTiming({ accumulator: -1 })).toThrow(/non-negative/);
+    expect(() => scene.restoreTiming({ accumulator: Number.NaN })).toThrow(
+      /non-negative/,
+    );
+    expect(() =>
+      scene.restoreTiming({ accumulator: Number.POSITIVE_INFINITY }),
+    ).toThrow(/non-negative/);
+    expect(() => scene.restoreTiming({ accumulator: '100' })).toThrow(
+      /non-negative/,
+    );
+    expect(scene.readTiming()).toEqual({ accumulator: 0 });
+
+    scene.restoreTiming({ accumulator: 42 });
+    expect(scene.readTiming()).toEqual({ accumulator: 42 });
+  });
+});
+
 describe('snake Canvas 2D migration source guard', () => {
   const root = join(process.cwd(), 'src', 'games', 'snake');
   const read = (file: string): string =>

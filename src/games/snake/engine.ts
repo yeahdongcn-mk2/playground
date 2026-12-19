@@ -79,6 +79,41 @@ export interface SnakeSnapshot {
   readonly baseStepMs: number;
 }
 
+/**
+ * Callable RNG that also exposes the uint32 state of its deterministic stream,
+ * so a round can be saved and continued in a fresh engine.
+ */
+export interface SnakeRng {
+  (): number;
+  /** Current internal uint32 state; reading it does not advance the stream. */
+  getState(): number;
+  /** Restore a state previously read with `getState()`. */
+  setState(state: number): void;
+}
+
+/**
+ * Complete, JSON-serializable state of one Snake round.
+ *
+ * Unlike `state`, this also captures the pending turn queue, the difficulty
+ * configuration, the initial layout and the seeded RNG progress, which is what
+ * a fresh engine needs to continue the exact same round.
+ */
+export interface SnakeEngineSnapshot {
+  readonly config: SnakeConfig;
+  readonly initialSnake: readonly Cell[] | null;
+  readonly initialDirection: Direction;
+  readonly initialFood: Cell | null;
+  readonly snake: readonly Cell[];
+  readonly food: Cell | null;
+  readonly direction: Direction;
+  readonly turnQueue: readonly Direction[];
+  readonly status: SnakeStatus;
+  readonly score: number;
+  readonly stepMs: number;
+  /** Current uint32 state of the seeded RNG. */
+  readonly rngState: number;
+}
+
 /** Infer a head direction from a custom layout (head first). */
 function directionFromLayout(layout: readonly Cell[]): Direction {
   const head = layout[0];
@@ -104,15 +139,37 @@ function directionFromLayout(layout: readonly Cell[]): Direction {
 }
 
 /** Small, fast, deterministic PRNG (mulberry32). */
-export function createSeededRng(seed: number): () => number {
+export function createSeededRng(seed: number): SnakeRng {
   let state = seed >>> 0;
-  return () => {
+  const rng = (() => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  }) as SnakeRng;
+  rng.getState = () => state;
+  rng.setState = (next: number) => {
+    state = normalizeRngState(next);
   };
+  return rng;
+}
+
+function isStatefulRng(rng: () => number): rng is SnakeRng {
+  const candidate = rng as unknown as { getState?: unknown; setState?: unknown };
+  return typeof candidate.getState === 'function' && typeof candidate.setState === 'function';
+}
+
+function normalizeRngState(value: unknown, label = 'Snake RNG state'): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > 0xffffffff
+  ) {
+    throw new Error(`${label} must be a uint32.`);
+  }
+  return value;
 }
 
 export class SnakeEngine {
@@ -166,6 +223,57 @@ export class SnakeEngine {
 
   get currentStatus(): SnakeStatus {
     return this.status;
+  }
+
+  /**
+   * Capture every field needed to continue this round in a fresh engine.
+   *
+   * The result is plain JSON data; `SnakeEngine.fromSnapshot` restores it.
+   * Engines built with an opaque `() => number` RNG cannot expose deterministic
+   * progress, so their snapshot is rejected instead of silently diverging.
+   */
+  snapshot(): SnakeEngineSnapshot {
+    if (!isStatefulRng(this.rng)) {
+      throw new Error('Snake snapshots require a seeded RNG (use createSeededRng).');
+    }
+    return {
+      config: cloneConfig(this.config),
+      initialSnake: this.initialLayout ? this.initialLayout.map(cloneCell) : null,
+      initialDirection: this.initialDirection,
+      initialFood: this.initialFood ? cloneCell(this.initialFood) : null,
+      snake: this.snake.map(cloneCell),
+      food: this.food ? cloneCell(this.food) : null,
+      direction: this.direction,
+      turnQueue: [...this.turnQueue],
+      status: this.status,
+      score: this.score,
+      stepMs: this.stepMs,
+      rngState: normalizeRngState(this.rng.getState()),
+    };
+  }
+
+  /** Restore a snapshot into a brand-new engine; malformed input throws. */
+  static fromSnapshot(snapshot: unknown): SnakeEngine {
+    const parsed = readSnapshotParts(snapshot);
+    const engine = new SnakeEngine({
+      ...parsed.config,
+      rng: createSeededRng(0),
+      ...(parsed.initialSnake === null ? {} : { initialSnake: parsed.initialSnake }),
+      initialDirection: parsed.initialDirection,
+      ...(parsed.initialFood === null ? {} : { initialFood: parsed.initialFood }),
+    });
+    validateSnapshotState(engine.config, parsed);
+    const rng = createSeededRng(0);
+    rng.setState(parsed.rngState);
+    engine.rng = rng;
+    engine.snake = parsed.snake;
+    engine.food = parsed.food;
+    engine.direction = parsed.direction;
+    engine.turnQueue = parsed.turnQueue;
+    engine.status = parsed.status;
+    engine.score = parsed.score;
+    engine.stepMs = parsed.stepMs;
+    return engine;
   }
 
   /** Begin a round. Only valid from the idle "ready" state. */
@@ -442,4 +550,199 @@ export class SnakeEngine {
 
 function cloneCell(cell: Cell): Cell {
   return { x: cell.x, y: cell.y };
+}
+
+function cloneConfig(config: SnakeConfig): SnakeConfig {
+  return {
+    width: config.width,
+    height: config.height,
+    initialLength: config.initialLength,
+    initialStepMs: config.initialStepMs,
+    minStepMs: config.minStepMs,
+    speedUpMs: config.speedUpMs,
+    scorePerFood: config.scorePerFood,
+  };
+}
+
+interface ParsedSnakeSnapshot {
+  readonly config: SnakeConfig;
+  readonly initialSnake: Cell[] | null;
+  readonly initialDirection: Direction;
+  readonly initialFood: Cell | null;
+  readonly snake: Cell[];
+  readonly food: Cell | null;
+  readonly direction: Direction;
+  readonly turnQueue: Direction[];
+  readonly status: SnakeStatus;
+  readonly score: number;
+  readonly stepMs: number;
+  readonly rngState: number;
+}
+
+const DIRECTION_NAMES = new Set<string>(Object.keys(DIRECTIONS));
+const STATUS_NAMES = new Set<string>(['ready', 'running', 'paused', 'gameover', 'won']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function requireFiniteNumber(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${label} must be a finite number.`);
+  }
+  return value;
+}
+
+function readDirection(value: unknown, label: string): Direction {
+  if (typeof value !== 'string' || !DIRECTION_NAMES.has(value)) {
+    throw new Error(`${label} must be a valid direction.`);
+  }
+  return value as Direction;
+}
+
+function readStatus(value: unknown): SnakeStatus {
+  if (typeof value !== 'string' || !STATUS_NAMES.has(value)) {
+    throw new Error('Snapshot status must be a valid Snake status.');
+  }
+  return value as SnakeStatus;
+}
+
+function readCell(value: unknown, label: string): Cell {
+  if (!isRecord(value)) {
+    throw new Error(`${label} must be an object with integer coordinates.`);
+  }
+  const { x, y } = value;
+  if (typeof x !== 'number' || !Number.isInteger(x)) {
+    throw new Error(`${label} must contain integer coordinates.`);
+  }
+  if (typeof y !== 'number' || !Number.isInteger(y)) {
+    throw new Error(`${label} must contain integer coordinates.`);
+  }
+  return { x, y };
+}
+
+function readCells(value: unknown, label: string): Cell[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} must be an array.`);
+  }
+  return value.map((cell, index) => readCell(cell, `${label}[${index}]`));
+}
+
+function readConfig(value: unknown): SnakeConfig {
+  if (!isRecord(value)) {
+    throw new Error('Snapshot config must be an object.');
+  }
+  return {
+    width: requireFiniteNumber(value.width, 'Snapshot config.width'),
+    height: requireFiniteNumber(value.height, 'Snapshot config.height'),
+    initialLength: requireFiniteNumber(value.initialLength, 'Snapshot config.initialLength'),
+    initialStepMs: requireFiniteNumber(value.initialStepMs, 'Snapshot config.initialStepMs'),
+    minStepMs: requireFiniteNumber(value.minStepMs, 'Snapshot config.minStepMs'),
+    speedUpMs: requireFiniteNumber(value.speedUpMs, 'Snapshot config.speedUpMs'),
+    scorePerFood: requireFiniteNumber(value.scorePerFood, 'Snapshot config.scorePerFood'),
+  };
+}
+
+function readSnapshotParts(snapshot: unknown): ParsedSnakeSnapshot {
+  if (!isRecord(snapshot)) {
+    throw new Error('Snake snapshot must be an object.');
+  }
+  if (snapshot.initialSnake === undefined) {
+    throw new Error('Snapshot initialSnake must be an array or null.');
+  }
+  if (snapshot.initialFood === undefined) {
+    throw new Error('Snapshot initialFood must be a cell or null.');
+  }
+  if (snapshot.food === undefined) {
+    throw new Error('Snapshot food must be a cell or null.');
+  }
+  const initialSnake =
+    snapshot.initialSnake === null
+      ? null
+      : readCells(snapshot.initialSnake, 'Snapshot initialSnake');
+  const initialFood =
+    snapshot.initialFood === null
+      ? null
+      : readCell(snapshot.initialFood, 'Snapshot initialFood');
+  const food = snapshot.food === null ? null : readCell(snapshot.food, 'Snapshot food');
+  if (!Array.isArray(snapshot.turnQueue)) {
+    throw new Error('Snapshot turnQueue must be an array.');
+  }
+  const turnQueue = snapshot.turnQueue.map((direction, index) =>
+    readDirection(direction, `Snapshot turnQueue[${index}]`),
+  );
+  return {
+    config: readConfig(snapshot.config),
+    initialSnake,
+    initialDirection: readDirection(snapshot.initialDirection, 'Snapshot initialDirection'),
+    initialFood,
+    snake: readCells(snapshot.snake, 'Snapshot snake'),
+    food,
+    direction: readDirection(snapshot.direction, 'Snapshot direction'),
+    turnQueue,
+    status: readStatus(snapshot.status),
+    score: requireFiniteNumber(snapshot.score, 'Snapshot score'),
+    stepMs: requireFiniteNumber(snapshot.stepMs, 'Snapshot stepMs'),
+    rngState: normalizeRngState(snapshot.rngState, 'Snapshot rngState'),
+  };
+}
+
+function validateSnapshotState(config: SnakeConfig, parsed: ParsedSnakeSnapshot): void {
+  const { snake, food, direction, turnQueue, status, score, stepMs } = parsed;
+  if (snake.length < 2 || snake.length > config.width * config.height) {
+    throw new Error('Snapshot snake has an invalid length.');
+  }
+  const seen = new Set<string>();
+  for (const [index, cell] of snake.entries()) {
+    if (cell.x < 0 || cell.x >= config.width || cell.y < 0 || cell.y >= config.height) {
+      throw new Error('Snapshot snake is out of bounds.');
+    }
+    const key = `${cell.x},${cell.y}`;
+    if (seen.has(key)) {
+      throw new Error('Snapshot snake contains duplicate cells.');
+    }
+    seen.add(key);
+    const previous = snake[index - 1];
+    if (previous && Math.abs(previous.x - cell.x) + Math.abs(previous.y - cell.y) !== 1) {
+      throw new Error('Snapshot snake must be a contiguous path.');
+    }
+  }
+  if (food !== null) {
+    if (food.x < 0 || food.x >= config.width || food.y < 0 || food.y >= config.height) {
+      throw new Error('Snapshot food is out of bounds.');
+    }
+    if (seen.has(`${food.x},${food.y}`)) {
+      throw new Error('Snapshot food cannot overlap the snake.');
+    }
+  }
+  if ((food === null) !== (status === 'won')) {
+    throw new Error('Snapshot food must be missing exactly when the round is won.');
+  }
+  if (turnQueue.length > 2) {
+    throw new Error('Snapshot turn queue is too long.');
+  }
+  let lastDirection = direction;
+  for (const turn of turnQueue) {
+    if (turn === lastDirection || turn === OPPOSITE[lastDirection]) {
+      throw new Error('Snapshot turn queue contains an invalid turn.');
+    }
+    lastDirection = turn;
+  }
+  if (score < 0) {
+    throw new Error('Snapshot score must be non-negative.');
+  }
+  if (stepMs <= 0 || stepMs < config.minStepMs || stepMs > config.initialStepMs) {
+    throw new Error('Snapshot step time is out of range.');
+  }
+  if (status === 'ready') {
+    if (score !== 0) {
+      throw new Error('Snapshot ready state must have a zero score.');
+    }
+    if (stepMs !== config.initialStepMs) {
+      throw new Error('Snapshot ready state must use the initial step time.');
+    }
+    if (turnQueue.length > 0) {
+      throw new Error('Snapshot ready state must not carry a turn queue.');
+    }
+  }
 }
