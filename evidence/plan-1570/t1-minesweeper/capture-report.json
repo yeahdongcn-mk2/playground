@@ -1,0 +1,519 @@
+{
+  "script": "evidence/plan-1570/t1-minesweeper/capture.mjs",
+  "issue": 1570,
+  "subtask": "t1",
+  "title": "重落并修复扫雷续玩：快照往返、配置恢复与提示守卫",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1570/t1-minesweeper/capture.mjs",
+  "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+  "baselineShort": "2cbf6dae",
+  "afterCommit": "7574ebdbb905ab6147eb35c4d2641fb50612bb0f",
+  "afterShort": "7574ebdb",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1570-t1-before",
+      "commit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+      "short": "2cbf6dae",
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161
+    },
+    "after": {
+      "root": ".plan/plan-1570-t1-after",
+      "commit": "7574ebdbb905ab6147eb35c4d2641fb50612bb0f",
+      "short": "7574ebdb",
+      "productTreeSha256": "a42034573c17738e240c450b1261a6916ee751e89cb705e5bb55ba3ac16b1bf1",
+      "fileCount": 163
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "scenario": {
+    "url": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+    "steps": [
+      "load the debug ordinary round in ready status",
+      "click the safe cell (7, 4) and wait 1.2s for the clock to run",
+      "reload the page",
+      "wait for the opening screen and capture it before resuming"
+    ],
+    "saveKey": "playground:v1:minesweeper.run",
+    "viewports": [
+      "1440x1000",
+      "320x640"
+    ]
+  },
+  "captures": [
+    {
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1570/t1-minesweeper/after-minesweeper-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 370934,
+      "sha256": "578192a1001dc02e1e24c3095993ff850c843f8db76dbbd6295ab72dad354629",
+      "probe": {
+        "status": "ready",
+        "timer": "0:00",
+        "statusText": "待开始",
+        "boardSummary": "9 × 9 · 10 雷",
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局 9 × 9 · 10 雷，已用时 0:01。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 434,
+              "y": 449.34,
+              "width": 254,
+              "height": 45.55,
+              "right": 688,
+              "bottom": 494.89
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 434,
+              "y": 504.89,
+              "width": 254,
+              "height": 45.55,
+              "right": 688,
+              "bottom": 550.44
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "minesweeper",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797678903455,
+          "state": {
+            "seed": 1,
+            "status": "playing",
+            "elapsedMs": 1000.0999994277954,
+            "config": {
+              "rows": 9,
+              "cols": 9,
+              "mines": 10,
+              "firstClickSafe": true
+            },
+            "revealedCells": 36,
+            "flaggedCells": 0,
+            "safeClickRevealed": true
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1529,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1570/t1-minesweeper/after-minesweeper-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 132887,
+      "sha256": "34255accd63f90c388f3b0a2e70fde52a6a4845c7a0be6df18600fa034c6d296",
+      "probe": {
+        "status": "ready",
+        "timer": "0:00",
+        "statusText": "待开始",
+        "boardSummary": "9 × 9 · 10 雷",
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局 9 × 9 · 10 雷，已用时 0:01。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 34,
+              "y": 365.42,
+              "width": 252,
+              "height": 45.55,
+              "right": 286,
+              "bottom": 410.97
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 34,
+              "y": 420.97,
+              "width": 252,
+              "height": 45.55,
+              "right": 286,
+              "bottom": 466.52
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "minesweeper",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797678906951,
+          "state": {
+            "seed": 1,
+            "status": "playing",
+            "elapsedMs": 1000,
+            "config": {
+              "rows": 9,
+              "cols": 9,
+              "mines": 10,
+              "firstClickSafe": true
+            },
+            "revealedCells": 36,
+            "flaggedCells": 0,
+            "safeClickRevealed": true
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1953,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1570/t1-minesweeper/before-minesweeper-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 263212,
+      "sha256": "052c91c5a0533587b33e5d94c6e78cdb42226af17e5f911244c3273f73027196",
+      "probe": {
+        "status": "ready",
+        "timer": "0:00",
+        "statusText": "待开始",
+        "boardSummary": "9 × 9 · 10 雷",
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1529,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1570/t1-minesweeper/before-minesweeper-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 94761,
+      "sha256": "93ca4129dc4251e5d7ee9ec04a726d61ed2b2fae55362471148b242688bf23e0",
+      "probe": {
+        "status": "ready",
+        "timer": "0:00",
+        "statusText": "待开始",
+        "boardSummary": "9 × 9 · 10 雷",
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1953,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    }
+  ],
+  "assertions": {
+    "before": {
+      "before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    "after": {
+      "after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ],
+      "after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    }
+  }
+}
