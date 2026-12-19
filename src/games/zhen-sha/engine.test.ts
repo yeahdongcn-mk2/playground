@@ -22,6 +22,8 @@ import {
   TELEGRAPH_TICKS,
   TICKS_PER_SECOND,
   ZhenShaEngine,
+  parseZhenShaSavedState,
+  ZHEN_SHA_STATE_VERSION,
   type ParryJudgement,
   type ZhenShaAction,
   type ZhenShaEvent,
@@ -2460,5 +2462,189 @@ describe('engine source constraints', () => {
     expect(source).not.toMatch(/\bimport\s*\(/);
     expect(source).not.toMatch(FORBIDDEN_ENGINE_SOURCE);
     expect(source).not.toMatch(ACCEPTANCE_PURITY_GREP);
+  });
+});
+
+
+describe('engine state snapshot and restore', () => {
+  it('round-trips a mid-duel state with pending inputs and continues identically', () => {
+    const engine = new ZhenShaEngine();
+    advance(engine, FIRST_IMPACT - 1);
+    engine.input('block', FIRST_IMPACT);
+    advance(engine, 2);
+    // A partial frame leaves a non-zero accumulator and a future input queued.
+    engine.update(FIXED_STEP_MS * 0.4);
+    const pendingStep = engine.state.step + 20;
+    engine.input('charge', pendingStep);
+    // Leave an undrained event by not consuming engine events yet.
+    const saved = engine.exportState();
+    expect(saved.version).toBe(ZHEN_SHA_STATE_VERSION);
+    expect(saved.status).toBe('playing');
+    expect(saved.momentum).toBe(1);
+    expect(saved.perfects).toBe(1);
+    expect(saved.accumulatorMs).toBeCloseTo(FIXED_STEP_MS * 0.4, 9);
+    expect(saved.pendingInputs).toHaveLength(1);
+    expect(saved.pendingInputs[0]).toMatchObject({
+      action: 'charge',
+      step: pendingStep,
+    });
+    expect(saved.events.length).toBeGreaterThan(0);
+    expect(saved.chart).toEqual(DEFAULT_BOSS_CHART);
+
+    const wire = JSON.parse(JSON.stringify(saved)) as unknown;
+    const parsed = parseZhenShaSavedState(wire);
+    expect(parsed).toEqual(saved);
+    const restored = ZhenShaEngine.restore(wire);
+    expect(restored).not.toBeNull();
+    if (restored === null) {
+      return;
+    }
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    expect(restored.exportState()).toEqual(saved);
+
+    const originalEvents: ZhenShaEvent[] = [];
+    const restoredEvents: ZhenShaEvent[] = [];
+    for (let tick = 0; tick < 80; tick += 1) {
+      if (tick === 10) {
+        engine.input('block', engine.state.step);
+        restored.input('block', restored.state.step);
+      }
+      if (tick === 25) {
+        engine.update(FIXED_STEP_MS * 2);
+        restored.update(FIXED_STEP_MS * 2);
+      } else {
+        engine.update(FIXED_STEP_MS);
+        restored.update(FIXED_STEP_MS);
+      }
+      originalEvents.push(...engine.drainEvents());
+      restoredEvents.push(...restored.drainEvents());
+      if (tick % 10 === 0) {
+        expect(restored.snapshot()).toEqual(engine.snapshot());
+        expect(restored.exportState()).toEqual(engine.exportState());
+      }
+    }
+    expect(restoredEvents).toEqual(originalEvents);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    expect(restored.exportState()).toEqual(engine.exportState());
+  });
+
+  it('restores boss, phase and move indexes on a multi-move chart', () => {
+    const move = (id: string): BossMoveChart => ({
+      id,
+      telegraphMs: 900,
+      activeMs: 300,
+      parryWindowMs: 100,
+      damage: 1,
+    });
+    const chart: BossChart = {
+      recoveryMs: 600,
+      bosses: [
+        {
+          name: '双招',
+          phases: [{ id: 'p1', moves: [move('m1'), move('m2')] }],
+        },
+      ],
+    };
+    const engine = new ZhenShaEngine(chart);
+    // Let the first move miss, then land inside the second move's wind-up.
+    advance(engine, TELEGRAPH_TICKS + 60 + RECOVERY_TICKS + 40);
+    const saved = engine.exportState();
+    expect(saved.bossIndex).toBe(0);
+    expect(saved.phaseIndex).toBe(0);
+    expect(saved.moveIndex).toBe(1);
+    expect(saved.hits).toBe(1);
+    const restored = ZhenShaEngine.restore(
+      JSON.parse(JSON.stringify(saved)) as unknown,
+    );
+    expect(restored?.snapshot()).toEqual(engine.snapshot());
+    expect(restored?.exportState()).toEqual(saved);
+    if (restored === null) {
+      return;
+    }
+    advance(engine, 120);
+    advance(restored, 120);
+    expect(restored.snapshot()).toEqual(engine.snapshot());
+    expect(restored.exportState()).toEqual(engine.exportState());
+  });
+
+  it('restores both won and lost terminal states', () => {
+    const won = perfectThree();
+    won.input('charge', BREAK_START + 60);
+    won.input('strike', BREAK_START + 80);
+    advance(won, BREAK_START + 81);
+    expect(won.snapshot().status).toBe('won');
+    const wonState = won.exportState();
+    const restoredWin = ZhenShaEngine.restore(
+      JSON.parse(JSON.stringify(wonState)) as unknown,
+    );
+    expect(restoredWin?.snapshot()).toEqual(won.snapshot());
+    expect(restoredWin?.exportState()).toEqual(wonState);
+
+    const lost = new ZhenShaEngine();
+    lost.input('block', 100_000);
+    advance(lost, 700);
+    expect(lost.snapshot().status).toBe('lost');
+    const lostState = lost.exportState();
+    expect(lostState.pendingInputs).toHaveLength(1);
+    const restoredLoss = ZhenShaEngine.restore(lostState);
+    expect(restoredLoss?.snapshot()).toEqual(lost.snapshot());
+    expect(restoredLoss?.exportState()).toEqual(lostState);
+  });
+
+  it('rejects malformed or inconsistent snapshots without throwing', () => {
+    const engine = new ZhenShaEngine();
+    advance(engine, FIRST_IMPACT - 10);
+    engine.input('charge', engine.state.step + 2);
+    const saved = engine.exportState();
+    const clone = (): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
+
+    expect(parseZhenShaSavedState(null)).toBeNull();
+    expect(parseZhenShaSavedState('bad')).toBeNull();
+    expect(ZhenShaEngine.restore(saved)).not.toBeNull();
+
+    const wrongVersion = clone();
+    wrongVersion.version = 99;
+    expect(parseZhenShaSavedState(wrongVersion)).toBeNull();
+
+    const badChart = clone();
+    badChart.chart = { bosses: [] };
+    expect(parseZhenShaSavedState(badChart)).toBeNull();
+
+    const badBoss = clone();
+    badBoss.bossIndex = 5;
+    expect(parseZhenShaSavedState(badBoss)).toBeNull();
+
+    const badStatus = clone();
+    badStatus.status = 'paused';
+    expect(parseZhenShaSavedState(badStatus)).toBeNull();
+
+    const badMomentum = clone();
+    badMomentum.momentum = MOMENTUM_FOR_BREAK + 1;
+    expect(parseZhenShaSavedState(badMomentum)).toBeNull();
+
+    const badHits = clone();
+    badHits.hits = MAX_HITS + 1;
+    expect(parseZhenShaSavedState(badHits)).toBeNull();
+
+    const badAttack = clone();
+    badAttack.attack = { impactStep: 1.5, doomed: false };
+    expect(parseZhenShaSavedState(badAttack)).toBeNull();
+
+    const badAccumulator = clone();
+    badAccumulator.accumulatorMs = FIXED_STEP_MS * 2;
+    expect(parseZhenShaSavedState(badAccumulator)).toBeNull();
+
+    const badInput = clone();
+    badInput.pendingInputs = [{ action: 'jump', step: 1, seq: 1 }];
+    expect(parseZhenShaSavedState(badInput)).toBeNull();
+
+    const badEvent = clone();
+    badEvent.events = [{ type: 'unknown', step: 1 }];
+    expect(parseZhenShaSavedState(badEvent)).toBeNull();
+
+    const badBreak = clone();
+    badBreak.breakUntilStep = -1;
+    expect(parseZhenShaSavedState(badBreak)).toBeNull();
   });
 });

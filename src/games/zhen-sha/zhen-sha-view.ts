@@ -19,15 +19,24 @@ import { createGhostLinkAction, type GhostLinkAction } from '../ghost-link-actio
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import {
+  clearRunSave,
+  readRunSave,
+  runSaveModeForStart,
+  writeRunSave,
+  type RunSaveExpected,
+} from '../../share/run-save';
+import {
   FIXED_STEP_MS,
   MAX_HITS,
   MOMENTUM_FOR_BREAK,
   TELEGRAPH_TICKS,
   TICKS_PER_SECOND,
   ZhenShaEngine,
+  parseZhenShaSavedState,
   type ZhenShaAction,
   type ZhenShaEvent,
   type ZhenShaEventType,
+  type ZhenShaSavedState,
   type ZhenShaSnapshot,
   type ZhenShaStatus,
   type ZhenShaTimingOverride,
@@ -67,6 +76,19 @@ import {
 } from './settlement';
 import { abortError } from '../view-runtime';
 import './zhen-sha.css';
+
+/**
+ * Upper bound for the drained event trail stored in `zhen-sha.run`.
+ *
+ * The shared run-save envelope caps the whole serialized state at
+ * `RUN_SAVE_MAX_BYTES` (64 KiB), and one event is roughly 30-40 bytes, so an
+ * unbounded trail eventually makes every later snapshot write fail silently
+ * and loses the newest progress. Keeping the newest 512 events (well under
+ * half the ceiling even with the largest safe-integer step) bounds the payload
+ * for arbitrarily long duels. The live in-memory trail still holds the whole
+ * session for the current settlement; only the resumable tail is bounded.
+ */
+export const MAX_PERSISTED_DUEL_EVENTS = 512;
 
 /** Hold this long without lifting to turn the tap into a charged strike. */
 const HOLD_TO_CHARGE_MS = 220;
@@ -296,6 +318,67 @@ export interface ZhenShaDebugApiWithSettlement extends ZhenShaDebugApi {
   readonly getState: () => ZhenShaDebugStateWithSettlement;
 }
 
+/**
+ * State stored behind `zhen-sha.run`: the complete engine snapshot plus the
+ * newest bounded slice of the view's drained event trail, so a resumed duel
+ * settles with the same recent slashes and seal readout as an uninterrupted
+ * one without ever outgrowing `RUN_SAVE_MAX_BYTES`.
+ */
+interface ZhenShaRunState {
+  readonly engine: ZhenShaSavedState;
+  readonly events: readonly ZhenShaEvent[];
+}
+
+/**
+ * Validate an untrusted `zhen-sha.run` state. Only an unfinished (playing)
+ * duel is resumable; finished or malformed data self-heals like corrupt JSON.
+ */
+function parseZhenShaRunState(value: unknown): ZhenShaRunState | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  const engine = parseZhenShaSavedState(record.engine);
+  if (engine === null || engine.status !== 'playing') {
+    return null;
+  }
+  const rawEvents = record.events;
+  if (!Array.isArray(rawEvents)) {
+    return null;
+  }
+  const events: ZhenShaEvent[] = [];
+  for (let index = 0; index < rawEvents.length; index += 1) {
+    if (!Object.hasOwn(rawEvents, index)) {
+      return null;
+    }
+    const rawEvent: unknown = rawEvents[index];
+    if (typeof rawEvent !== 'object' || rawEvent === null || Array.isArray(rawEvent)) {
+      return null;
+    }
+    const event = rawEvent as Record<string, unknown>;
+    const { type, step } = event;
+    if (
+      typeof type !== 'string' ||
+      !Object.hasOwn(SOUND_BY_EVENT, type) ||
+      typeof step !== 'number' ||
+      !Number.isSafeInteger(step) ||
+      step < 0
+    ) {
+      return null;
+    }
+    events.push({ type: type as ZhenShaEventType, step });
+  }
+  // Older or hand-edited saves may carry a larger trail; keep the newest
+  // bounded slice instead of dropping a valid duel.
+  return {
+    engine,
+    events:
+      events.length > MAX_PERSISTED_DUEL_EVENTS
+        ? events.slice(-MAX_PERSISTED_DUEL_EVENTS)
+        : events,
+  };
+}
+
 /** Mount the playable Zhen Sha duel; a validated challenge start carries its seed and config unchanged. */
 export function mountZhenSha(
   root: HTMLElement,
@@ -374,6 +457,19 @@ export function mountZhenSha(
    * rounds, which never touch the daily check-in list.
    */
   const dailyDate = start?.daily ?? null;
+  const runMode = runSaveModeForStart(start);
+  const runExpected: RunSaveExpected | undefined =
+    runMode === 'daily'
+      ? { mode: 'daily', daily: dailyDate ?? undefined }
+      : runMode === 'normal'
+        ? { mode: 'normal' }
+        : undefined;
+  // Read once before the first tick. Challenge and ghost starts have no mode
+  // and never read, write or clear another round's resume key.
+  const savedRun =
+    runMode === null || runExpected === undefined
+      ? null
+      : readRunSave(services.storage, 'zhen-sha', parseZhenShaRunState, runExpected);
   // The debug seam promises `seed + inputs` fully describes a run. Absolute
   // tick inputs must therefore not shift with first-visit storage: debug runs
   // use the returning-player state, which also keeps their restarts stable.
@@ -399,7 +495,7 @@ export function mountZhenSha(
     }
     return tutorialTiming(state);
   }
-  const engine = new ZhenShaEngine(undefined, roundTiming(tutorial));
+  let engine = new ZhenShaEngine(undefined, roundTiming(tutorial));
   /**
    * One session for the whole mount: recording without `start.ghost`, replaying
    * the carried run with it. Restart rebuilds it from the (possibly re-read)
@@ -438,6 +534,15 @@ export function mountZhenSha(
   }
 
   let lastStatus: ZhenShaStatus = engine.currentStatus;
+  /** Whether the opening resume prompt is blocking the duel. */
+  let resumePending = savedRun !== null;
+  /** Validated snapshot waiting behind the resume prompt. */
+  let pendingResumeState: ZhenShaRunState | null = savedRun?.state ?? null;
+  /** Whether this duel has had its first effective input or tick. */
+  let runStarted = savedRun !== null;
+  let resumePromptElement: HTMLElement | null = null;
+  let resumePromptButton: HTMLButtonElement | null = null;
+  let discardPromptButton: HTMLButtonElement | null = null;
   let pointerDown = false;
   let charged = false;
   let holdMs = 0;
@@ -501,7 +606,7 @@ export function mountZhenSha(
    * equal to the schedule the engine actually applies.
    */
   function applyInput(action: ZhenShaAction, atStep?: number): void {
-    if (engine.currentStatus !== 'playing') {
+    if (resumePending || engine.currentStatus !== 'playing') {
       return;
     }
     const effective =
@@ -515,6 +620,10 @@ export function mountZhenSha(
       // that order while a pre-scheduled URL schedule lands on its real ticks.
       pendingRecordings.sort((left, right) => left.tick - right.tick);
     }
+    // An input can be the first effective change of a fresh duel; write it at
+    // once even before the next tick applies it.
+    runStarted = true;
+    persistRun();
   }
 
   /**
@@ -592,7 +701,10 @@ export function mountZhenSha(
   // Pre-schedule the URL's absolute-tick replay before the first snapshot, so
   // `step(n)` alone reproduces the whole run. The pending recording buffer is
   // ready by now, so those inputs enter the recorder at their real ticks too.
-  scheduleDebugInputs();
+  // A resume prompt defers the duel entirely until the player chooses.
+  if (!resumePending) {
+    scheduleDebugInputs();
+  }
 
   function sync(): void {
     const state = engine.snapshot();
@@ -627,6 +739,7 @@ export function mountZhenSha(
       ghostCompare.hidden = true;
       overlay.hidden = true;
     } else {
+      clearResumableRun();
       overlay.hidden = false;
       if (settlement === null) {
         // One stamp per duel: the model freezes this snapshot and the whole
@@ -960,9 +1073,10 @@ export function mountZhenSha(
 
     const stepBefore = engine.state.step;
     engine.update(delta);
+    const stepAfter = engine.state.step;
     // The replayed ghost consumes exactly the fixed ticks the local engine did
     // in this frame, so both stay on one progress line.
-    advanceGhost(engine.state.step - stepBefore);
+    advanceGhost(stepAfter - stepBefore);
     flushRecordedInputs();
 
     const events = engine.drainEvents();
@@ -977,6 +1091,10 @@ export function mountZhenSha(
     }
 
     render();
+    if (stepAfter !== stepBefore) {
+      runStarted = true;
+      persistRun();
+    }
     scheduleFrame();
   }
 
@@ -989,8 +1107,9 @@ export function mountZhenSha(
 
   function startLoop(): void {
     // The debug seam owns time: `step(n)` advances exact fixed ticks, so the
-    // wall-clock frame loop must not run behind the test's back.
-    if (!running || debugOptions.enabled) {
+    // wall-clock frame loop must not run behind the test's back. A pending
+    // resume prompt also freezes the duel until the player chooses.
+    if (!running || debugOptions.enabled || resumePending) {
       return;
     }
     lastFrameMs = null;
@@ -1003,6 +1122,148 @@ export function mountZhenSha(
       frameId = null;
     }
     lastFrameMs = null;
+  }
+
+  /** Remove only `zhen-sha.run`; challenge and ghost mounts never call it. */
+  function clearResumableRun(): void {
+    if (runMode === null) {
+      return;
+    }
+    clearRunSave(services.storage, 'zhen-sha');
+  }
+
+  /**
+   * Save the active duel, never before the first input or tick and never
+   * while the resume prompt is waiting for a choice. A finished duel is cleared
+   * by {@link sync} before settlement actions are built.
+   */
+  function persistRun(): void {
+    if (runMode === null || resumePending || !runStarted) {
+      return;
+    }
+    if (engine.currentStatus !== 'playing') {
+      return;
+    }
+    if (runMode === 'daily' && dailyDate === null) {
+      return;
+    }
+    const state: ZhenShaRunState = {
+      engine: engine.exportState(),
+      events: duelEvents
+        .slice(-MAX_PERSISTED_DUEL_EVENTS)
+        .map((event) => ({ ...event })),
+    };
+    writeRunSave(services.storage, 'zhen-sha', {
+      mode: runMode,
+      ...(runMode === 'daily' && dailyDate !== null ? { daily: dailyDate } : {}),
+      savedAt: Date.now(),
+      state,
+    });
+  }
+
+  function removeResumePrompt(): void {
+    resumePromptButton?.removeEventListener('click', onResumePromptClick);
+    discardPromptButton?.removeEventListener('click', onDiscardPromptClick);
+    resumePromptButton = null;
+    discardPromptButton = null;
+    resumePromptElement?.remove();
+    resumePromptElement = null;
+  }
+
+  function onResumePromptClick(): void {
+    resumeRound();
+  }
+
+  function onDiscardPromptClick(): void {
+    discardResume();
+  }
+
+  /**
+   * Show the opening resume prompt above the untouched initial scene. No tick
+   * runs and nothing is written until the player chooses one of its buttons.
+   */
+  function showResumePrompt(saved: ZhenShaRunState): void {
+    const prompt = document.createElement('div');
+    prompt.className = 'zhen-sha-overlay zhen-sha-resume';
+    prompt.dataset.testid = 'run-resume-prompt';
+    prompt.setAttribute('role', 'dialog');
+    prompt.setAttribute('aria-modal', 'true');
+    prompt.setAttribute('aria-labelledby', 'zhen-sha-resume-title');
+    const elapsedSeconds = Math.floor(
+      (saved.engine.stepIndex * FIXED_STEP_MS) / 1000,
+    );
+    prompt.innerHTML = `
+      <div class="zhen-sha-overlay-card zhen-sha-resume-card">
+        <p class="panel-kicker">RESUME</p>
+        <h2 id="zhen-sha-resume-title">继续上一局？</h2>
+        <p class="zhen-sha-overlay-body">上一局已进行 ${elapsedSeconds} 秒，势 ${
+          saved.engine.momentum
+        } / ${MOMENTUM_FOR_BREAK}。</p>
+        <div class="zhen-sha-overlay-actions zhen-sha-resume-actions">
+          <button class="button button--primary" type="button"
+            data-testid="run-resume">继续上一局</button>
+          <button class="button button--ghost" type="button"
+            data-testid="run-discard">重新开始</button>
+        </div>
+      </div>`;
+    resumePromptElement = prompt;
+    resumePromptButton = query<HTMLButtonElement>(prompt, '[data-testid="run-resume"]');
+    discardPromptButton = query<HTMLButtonElement>(prompt, '[data-testid="run-discard"]');
+    resumePromptButton.addEventListener('click', onResumePromptClick);
+    discardPromptButton.addEventListener('click', onDiscardPromptClick);
+    stage.append(prompt);
+    resumePromptButton.focus({ preventScroll: true });
+  }
+
+  function resumeRound(): void {
+    const saved = pendingResumeState;
+    if (!resumePending || saved === null) {
+      return;
+    }
+    const restored = ZhenShaEngine.restore(saved.engine);
+    resumePending = false;
+    pendingResumeState = null;
+    removeResumePrompt();
+    if (restored === null) {
+      clearResumableRun();
+      restart();
+      return;
+    }
+    engine = restored;
+    duelEvents = saved.events.map((event) => ({ ...event }));
+    runStarted = true;
+    // A resumed duel cannot vouch for the inputs before the refresh, so it
+    // does not record a truncated ghost link; fresh rounds keep recording.
+    ghostRecordingStopped = true;
+    pendingRecordings = [];
+    resetPointer();
+    flash = null;
+    settlement = null;
+    clearChallengeSettlement();
+    clearAchievementSettlement();
+    clearGhostSettlement();
+    ghostCompare.hidden = true;
+    ghostCompare.textContent = '';
+    duelGeneration += 1;
+    savingSeal = false;
+    saveSealButton.removeAttribute('aria-busy');
+    saveSealButton.removeAttribute('aria-disabled');
+    settlementCanvas.dataset.stamps = '0';
+    lastStatus = engine.currentStatus;
+    overlay.hidden = true;
+    startLoop();
+    render();
+  }
+
+  function discardResume(): void {
+    if (!resumePending) {
+      return;
+    }
+    resumePending = false;
+    pendingResumeState = null;
+    removeResumePrompt();
+    clearResumableRun();
+    restart();
   }
 
   /** Play the cues, flash the scene and keep every event for the settlement. */
@@ -1033,7 +1294,12 @@ export function mountZhenSha(
   }
 
   function onPointerDown(event: PointerEvent): void {
-    if (!running || engine.currentStatus !== 'playing' || pointerDown) {
+    if (
+      !running ||
+      resumePending ||
+      engine.currentStatus !== 'playing' ||
+      pointerDown
+    ) {
       return;
     }
     event.preventDefault();
@@ -1090,6 +1356,11 @@ export function mountZhenSha(
   }
 
   function restart(): void {
+    if (resumePending) {
+      return;
+    }
+    clearResumableRun();
+    runStarted = false;
     audio.unlock();
     audio.play('reset');
     // Re-read storage so clearing the key while the view is mounted restores
@@ -1128,7 +1399,12 @@ export function mountZhenSha(
    * long press becomes `charge` on tick 27 of a fixed-step run too.
    */
   function stepTicks(ticks: number): void {
-    if (!running || !debugOptions.enabled || !Number.isFinite(ticks)) {
+    if (
+      !running ||
+      resumePending ||
+      !debugOptions.enabled ||
+      !Number.isFinite(ticks)
+    ) {
       return;
     }
     const count = Math.min(MAX_DEBUG_STEP_TICKS, Math.max(0, Math.floor(ticks)));
@@ -1169,15 +1445,24 @@ export function mountZhenSha(
       }
     }
     render();
+    if (finalStep !== startStep) {
+      runStarted = true;
+      persistRun();
+    }
   }
 
   function onVisibilityChange(): void {
     if (document.hidden) {
+      persistRun();
       resetPointer();
       stopLoop();
-    } else {
+    } else if (!resumePending) {
       startLoop();
     }
+  }
+
+  function onPageHide(): void {
+    persistRun();
   }
 
   function onAbort(): void {
@@ -1196,6 +1481,7 @@ export function mountZhenSha(
     stage.removeEventListener('pointercancel', onPointerCancel);
     stage.removeEventListener('lostpointercapture', onLostPointerCapture);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('pagehide', onPageHide);
     restartButton.removeEventListener('click', restart);
     overlayRestart.removeEventListener('click', restart);
     saveSealButton.removeEventListener('click', onSaveSeal);
@@ -1206,12 +1492,16 @@ export function mountZhenSha(
   stage.addEventListener('pointercancel', onPointerCancel);
   stage.addEventListener('lostpointercapture', onLostPointerCapture);
   document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', onPageHide);
   restartButton.addEventListener('click', restart);
   overlayRestart.addEventListener('click', restart);
   saveSealButton.addEventListener('click', onSaveSeal);
   mountSignal.addEventListener('abort', onAbort, { once: true });
 
   render();
+  if (resumePending && savedRun !== null) {
+    showResumePrompt(savedRun.state);
+  }
   startLoop();
 
   let destroyed = false;
@@ -1220,12 +1510,16 @@ export function mountZhenSha(
       return;
     }
     destroyed = true;
+    // Leaving the route flushes the latest active duel; settled, pre-start
+    // and prompt-blocked duels are no-ops inside persistRun.
+    persistRun();
     running = false;
     closeSettlement();
     clearChallengeSettlement();
     clearAchievementSettlement();
     clearGhostSettlement();
     teardownGhost();
+    removeResumePrompt();
     resetPointer();
     stopLoop();
     detachListeners();
