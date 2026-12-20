@@ -240,12 +240,29 @@ test.describe('breakout gameplay', () => {
     expect(state.bricks).toHaveLength(1);
 
     // The record written by the live score survives a reload; the seeded value
-    // of 5 must not be restored over it.
+    // of 5 must not be restored over it. The unfinished round was saved on
+    // blur, so the reload first offers the resume choice instead of silently
+    // running the debug opening.
     await page.reload();
     await expect(page.locator('[data-testid="breakout-board"] canvas')).toBeVisible();
+    await expect(page.getByTestId('overlay')).toBeVisible();
+    await expect(page.getByTestId('overlay-title')).toHaveText('击碎整面砖墙');
+    const resume = page.getByTestId('run-resume');
+    await expect(resume).toHaveText('继续上一局');
+    await expect(page.getByTestId('run-discard')).toBeVisible();
+    await expect(page.getByTestId('run-discard')).toHaveText('重新开始');
+    await resume.click();
+    await expect(page.getByTestId('overlay')).toBeHidden();
+    await expect(page.getByTestId('status')).toHaveText('进行中');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await expect(page.getByTestId('score')).toHaveText('10');
     await expect(page.getByTestId('best')).toHaveText('10');
+    await expect(page.getByTestId('bricks-left')).toHaveText('1');
     await expect.poll(() => readStoredBestScore(page, 'normal')).toBe('10');
+    const resumed = await readState(page);
+    expect(resumed.status).toBe('running');
+    expect(resumed.score).toBe(10);
+    expect(resumed.bricks).toHaveLength(1);
   });
 
   test('Space starts and continues, R and the side button restart', async ({ page }) => {
@@ -262,11 +279,16 @@ test.describe('breakout gameplay', () => {
     await expect(page.getByTestId('status')).toHaveText('进行中');
 
     // After a level clear the primary button owns focus; Space must activate it
-    // natively instead of being swallowed by the game's key handler.
+    // natively instead of being swallowed by the game's key handler. A running
+    // round was saved above, so the reopened debug opening first offers the
+    // resume choice; discard it to start the fresh deterministic round.
     await openBreakout(page, {
       bricks: [{ row: 0, col: 0 }],
       ball: BALL_UNDER_FIRST_BRICK,
     });
+    await expect(page.getByTestId('overlay-title')).toHaveText('击碎整面砖墙');
+    await expect(page.getByTestId('run-resume')).toHaveText('继续上一局');
+    await page.getByTestId('run-discard').click();
     await expect(page.getByTestId('overlay-title')).toHaveText('第 1 关清空');
     await page.keyboard.press('Space');
     await expect(page.getByTestId('overlay')).toBeHidden();
