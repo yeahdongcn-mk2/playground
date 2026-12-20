@@ -25,8 +25,8 @@
 - 生成产物清单以 `scripts/lib/generated-artifacts.mjs` 为唯一来源：哪些文件是生成产物、哪类改动会波及它、用哪条命令同步与校验，都只查这个模块，不要在文档或脚本里另抄一份清单。
 - 拆解与开工前运行 `npm run plan:check-scope .plan/tasks.json` 自检；计划文件缺失或校验失败时先补齐计划与 `scope`，不要带着不合格的拆解开工。
 - 命中 `commit=with-change` 产物触发前缀的任务，必须按产物的 `scopeCoverage` 在 `scope` 里覆盖其全部 `paths`：`scopeCoverage='self'` 的 `e2e-test-counts` 必须由命中任务自身 `scope` 覆盖全部 paths，不能交给下游收尾任务；`scopeCoverage='self-or-downstream'` 的其他 `with-change` 产物可由命中任务自身或 `depends_on` 传递闭包内的收尾任务（即依赖该任务的任务）覆盖。
-- `with-change` 产物涉及：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`docs/snake-design.md` 的 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
-- 触及 `tests/e2e/` 或 `playwright.config.ts` 的任务命中 `e2e-test-counts`（`scopeCoverage='self'`），必须在自身 `scope` 显式列出全部 e2e 计数路径：`README.md`、`docs/framework.md`、`docs/snake-design.md`、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`；不能只由下游收尾任务代缴。
+- `with-change` 产物涉及：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`docs/snake-design.md` 的 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`tests/unit/snake-design-docs.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
+- 触及 `tests/e2e/` 或 `playwright.config.ts` 的任务命中 `e2e-test-counts`（`scopeCoverage='self'`），必须在自身 `scope` 显式列出全部 e2e 计数路径：`README.md`、`docs/framework.md`、`docs/snake-design.md`、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`tests/unit/snake-design-docs.test.ts`；不能只由下游收尾任务代缴。
 - `commit=never` 的单测计数（`README.md` / `docs/framework.md` / `docs/snake-design.md` / `docs/score-baseline.json` 的计数片段）属于「CI 生成、PR 不提交」：由 CI 的 Generate doc test counts 生成，合并后由 doc-counts-sync 提交；只有 `docs/snake-design.md` 的单测计数行属于明确豁免，其 e2e 计数必须按 `commit=with-change` 的 `e2e-test-counts` 随清单同步。
 
 ## 5. PR 描述证据链接固定到 commit SHA 或 main（强制）

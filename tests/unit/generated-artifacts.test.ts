@@ -24,7 +24,7 @@ import { PRODUCTION_DIR, SNAPSHOT_PATH } from '../../scripts/lib/zhen-sha-size.m
  * Contract tests for the generated-artifact registry (#856).
  *
  * The registry is the single source of truth the plan scope checker (t2) and
- * the AGENTS.md rule (t3) will consume, so these tests pin the seven files from
+ * the AGENTS.md rule (t3) will consume, so these tests pin the eight files from
  * the registry, the field shape, the commit modes and the scope-trigger
  * semantics instead of any particular consumer.
  */
@@ -32,7 +32,7 @@ import { PRODUCTION_DIR, SNAPSHOT_PATH } from '../../scripts/lib/zhen-sha-size.m
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGE_JSON = join(ROOT, 'package.json');
 
-/** The seven generated paths tracked by the registry, in sorted order. */
+/** The eight generated paths tracked by the registry, in sorted order. */
 const EXPECTED_PATHS = [
   'README.md',
   'docs/framework.md',
@@ -41,6 +41,7 @@ const EXPECTED_PATHS = [
   'docs/zhen-sha-production-size.json',
   'tests/unit/browser-coverage-docs.test.ts',
   'tests/unit/e2e-doc-counts.test.ts',
+  'tests/unit/snake-design-docs.test.ts',
 ].sort();
 
 /** The four unit-test count files that CI generates and never commits in a PR. */
@@ -60,7 +61,7 @@ interface ExpectedArtifact {
 
 /**
  * The artifact ids and the files each one owns. Pinning every path per
- * artifact (not only the union of seven) keeps a path from silently moving
+ * artifact (not only the union of eight) keeps a path from silently moving
  * between the e2e lock, the budget documents and the unit-test counts.
  */
 const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
@@ -80,6 +81,7 @@ const EXPECTED_ARTIFACTS: Record<string, ExpectedArtifact> = {
       'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
       'tests/unit/browser-coverage-docs.test.ts',
+      'tests/unit/snake-design-docs.test.ts',
     ],
   },
   'budget-docs': {
@@ -128,7 +130,7 @@ function artifactById(id: string): (typeof GENERATED_ARTIFACTS)[number] {
 }
 
 describe('generated artifact registry', () => {
-  it('covers exactly the seven registry paths and every path exists in the repository', () => {
+  it('covers exactly the eight registry paths and every path exists in the repository', () => {
     expect(generatedArtifactPaths()).toEqual(EXPECTED_PATHS);
 
     for (const path of EXPECTED_PATHS) {
@@ -445,10 +447,12 @@ describe('scope triggers', () => {
         'docs/snake-design.md',
         'tests/unit/browser-coverage-docs.test.ts',
         'tests/unit/e2e-doc-counts.test.ts',
+        'tests/unit/snake-design-docs.test.ts',
       ].sort(),
     );
     expect(e2e?.paths).toContain('docs/snake-design.md');
     expect(e2e?.paths).toContain('tests/unit/browser-coverage-docs.test.ts');
+    expect(e2e?.paths).toContain('tests/unit/snake-design-docs.test.ts');
     expect(withChangeIds(['tests/e2e/foo.spec.ts'])).toEqual(['e2e-test-counts']);
   });
 
@@ -564,6 +568,7 @@ describe('scopeCoversPath', () => {
       'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
       'tests/unit/browser-coverage-docs.test.ts',
+      'tests/unit/snake-design-docs.test.ts',
     ];
     for (const path of e2e.paths) {
       expect(scopeCoversPath(exactScope, path), `${path} 未被覆盖`).toBe(true);
@@ -578,10 +583,11 @@ describe('scopeCoversPath', () => {
       'docs/framework.md',
       'docs/snake-design.md',
       'tests/unit/browser-coverage-docs.test.ts',
+      'tests/unit/snake-design-docs.test.ts',
     ]);
   });
 
-  it('requires an e2e change to cover the WebKit spec list of browser-coverage-docs.test.ts', () => {
+  it('requires an e2e change to cover the WebKit spec list and snake design doc guard', () => {
     const e2e = artifactById('e2e-test-counts');
     const scopeWithoutDoc = [
       'tests/e2e/foo.spec.ts',
@@ -589,9 +595,26 @@ describe('scopeCoversPath', () => {
       'docs/framework.md',
       'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
+      'tests/unit/snake-design-docs.test.ts',
     ];
     const missing = e2e.paths.filter((path) => !scopeCoversPath(scopeWithoutDoc, path));
     expect(missing).toEqual(['tests/unit/browser-coverage-docs.test.ts']);
+
+    const snakePath = 'tests/unit/snake-design-docs.test.ts';
+    const scopeWithoutSnakeDoc = [
+      'tests/e2e/foo.spec.ts',
+      'README.md',
+      'docs/framework.md',
+      'docs/snake-design.md',
+      'tests/unit/e2e-doc-counts.test.ts',
+      'tests/unit/browser-coverage-docs.test.ts',
+    ];
+    expect(scopeCoversPath(scopeWithoutSnakeDoc, snakePath)).toBe(false);
+    expect(scopeCoversPath([...scopeWithoutSnakeDoc, snakePath], snakePath)).toBe(true);
+    const missingSnake = e2e.paths.filter(
+      (candidate) => !scopeCoversPath(scopeWithoutSnakeDoc, candidate),
+    );
+    expect(missingSnake).toEqual([snakePath]);
   });
 
   it('rejects unrelated paths and directory-shaped file arguments', () => {

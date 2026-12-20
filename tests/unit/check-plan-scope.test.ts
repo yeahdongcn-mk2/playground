@@ -134,6 +134,7 @@ const E2E_COMPLETE_SCOPE = [
   'docs/snake-design.md',
   'tests/unit/e2e-doc-counts.test.ts',
   'tests/unit/browser-coverage-docs.test.ts',
+  'tests/unit/snake-design-docs.test.ts',
 ];
 
 describe('check-plan-scope success', () => {
@@ -428,6 +429,7 @@ describe('check-plan-scope artifact coverage failures', () => {
     expect(result.stderr).toContain('docs/snake-design.md');
     expect(result.stderr).toContain('tests/unit/e2e-doc-counts.test.ts');
     expect(result.stderr).toContain('tests/unit/browser-coverage-docs.test.ts');
+    expect(result.stderr).toContain('tests/unit/snake-design-docs.test.ts');
     expect(result.stderr).toContain('npx playwright test --list');
     expect(result.stderr).toContain('npm run test:unit');
   });
@@ -447,6 +449,7 @@ describe('check-plan-scope artifact coverage failures', () => {
             'docs/snake-design.md',
             'tests/unit/e2e-doc-counts.test.ts',
             'tests/unit/browser-coverage-docs.test.ts',
+            'tests/unit/snake-design-docs.test.ts',
           ],
         }),
       ]),
@@ -466,6 +469,7 @@ describe('check-plan-scope artifact coverage failures', () => {
       'docs/snake-design.md',
       'tests/unit/e2e-doc-counts.test.ts',
       'tests/unit/browser-coverage-docs.test.ts',
+      'tests/unit/snake-design-docs.test.ts',
     ]) {
       expect(result.stderr, `缺少路径 ${path}`).toContain(`  - ${path}`);
     }
