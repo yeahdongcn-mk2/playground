@@ -92,6 +92,13 @@ function writeRawPlan(
   return target;
 }
 
+/** Create a repository fixture file; only its existence matters. */
+function writeRepoFile(root: string, relativePath: string): void {
+  const target = join(root, relativePath);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, '// fixture\n');
+}
+
 interface RunResult {
   status: number | null;
   stdout: string;
@@ -522,6 +529,198 @@ describe('check-plan-scope artifact coverage failures', () => {
   });
 });
 
+describe('check-plan-scope sibling .d.mts coverage', () => {
+  it('rejects a real-repo .mjs whose sibling .d.mts is missing from scope', () => {
+    const planPath = writePlan(
+      makeTempDir(),
+      plan([task({ scope: ['scripts/lib/pr-evidence-links.mjs'] })]),
+    );
+
+    const result = runCli(ROOT, [planPath]);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('FAIL:');
+    expect(result.stderr).toContain('scripts/lib/pr-evidence-links.d.mts');
+  });
+
+  it('accepts the real-repo .mjs once its sibling .d.mts is in scope', () => {
+    const planPath = writePlan(
+      makeTempDir(),
+      plan([
+        task({
+          scope: [
+            'scripts/lib/pr-evidence-links.mjs',
+            'scripts/lib/pr-evidence-links.d.mts',
+          ],
+        }),
+      ]),
+    );
+
+    const result = runCli(ROOT, [planPath]);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('ignores a source file without a sibling .d.mts', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/plain.mjs');
+    writePlan(dir, plan([task({ scope: ['scripts/lib/plain.mjs'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('ignores a missing .mjs even when a sibling .d.mts exists', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/ghost.d.mts');
+    writePlan(dir, plan([task({ scope: ['scripts/lib/ghost.mjs'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('accepts a directory prefix that covers both the source and declaration', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/sample.mjs');
+    writeRepoFile(dir, 'scripts/lib/sample.d.mts');
+    writePlan(
+      dir,
+      plan([task({ scope: ['scripts/lib/sample.mjs', 'scripts/'] })]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('accepts a scope containing only the covering directory prefix', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/sample.mjs');
+    writeRepoFile(dir, 'scripts/lib/sample.d.mts');
+    writePlan(dir, plan([task({ scope: ['scripts/lib/'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('rejects a .js file whose sibling .d.mts is missing from scope', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/pwa/legacy.js');
+    writeRepoFile(dir, 'scripts/pwa/legacy.d.mts');
+    writePlan(dir, plan([task({ scope: ['scripts/pwa/legacy.js'] })]));
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('scripts/pwa/legacy.js');
+    expect(result.stderr).toContain('scripts/pwa/legacy.d.mts');
+  });
+
+  it('accepts a .js file once its sibling .d.mts is in scope', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/pwa/legacy.js');
+    writeRepoFile(dir, 'scripts/pwa/legacy.d.mts');
+    writePlan(
+      dir,
+      plan([
+        task({
+          scope: ['scripts/pwa/legacy.js', 'scripts/pwa/legacy.d.mts'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('does not let another task cover the sibling declaration', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/sample.mjs');
+    writeRepoFile(dir, 'scripts/lib/sample.d.mts');
+    writePlan(
+      dir,
+      plan([
+        task({ id: 't1', scope: ['scripts/lib/sample.mjs'] }),
+        task({ id: 't2', scope: ['scripts/lib/sample.d.mts'] }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('scripts/lib/sample.d.mts');
+  });
+
+  it('reports a repeated .mjs entry only once', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/sample.mjs');
+    writeRepoFile(dir, 'scripts/lib/sample.d.mts');
+    writePlan(
+      dir,
+      plan([
+        task({
+          scope: ['scripts/lib/sample.mjs', './scripts/lib/sample.mjs'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('发现 1 处拆解范围问题');
+  });
+
+  it('probes an explicit repoRoot in-process', () => {
+    const dir = makeTempDir();
+    writeRepoFile(dir, 'scripts/lib/rooted.mjs');
+    writeRepoFile(dir, 'scripts/lib/rooted.d.mts');
+
+    const report = validatePlan(
+      plan([task({ scope: ['scripts/lib/rooted.mjs'] })]),
+      { repoRoot: dir },
+    );
+
+    expect(report.hints).toEqual([]);
+    expect(report.problems.join('\n')).toContain('scripts/lib/rooted.d.mts');
+  });
+
+  it('accepts a custom fileExists probe in-process', () => {
+    const files = new Set([
+      'scripts/lib/virtual.mjs',
+      'scripts/lib/virtual.d.mts',
+    ]);
+    const fileExists = (relativePath: string): boolean =>
+      files.has(relativePath);
+
+    const missing = validatePlan(
+      plan([task({ scope: ['scripts/lib/virtual.mjs'] })]),
+      { fileExists },
+    );
+    expect(missing.problems.join('\n')).toContain('scripts/lib/virtual.d.mts');
+
+    const covered = validatePlan(
+      plan([
+        task({
+          scope: ['scripts/lib/virtual.mjs', 'scripts/lib/virtual.d.mts'],
+        }),
+      ]),
+      { fileExists },
+    );
+    expect(covered).toEqual({ problems: [], hints: [] });
+  });
+});
+
 describe('check-plan-scope I/O and usage errors', () => {
   it('exits 2 when the default plan file is missing', () => {
     const dir = makeTempDir();
@@ -583,6 +782,8 @@ describe('check-plan-scope I/O and usage errors', () => {
     expect(result.stdout).toContain('scopeCoverage=self 要求');
     expect(result.stdout).toContain('scopeCoverage=self-or-downstream');
     expect(result.stdout).toContain('不能代缴');
+    expect(result.stdout).toContain('X.mjs 或 X.js');
+    expect(result.stdout).toContain('同目录存在 X.d.mts');
     expect(result.stdout).toContain('Exit codes');
   });
 
