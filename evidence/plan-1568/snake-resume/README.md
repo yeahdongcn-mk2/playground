@@ -39,7 +39,7 @@ After 截图由 `80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687` 的完整产品树构
 
 - Before 桌面 / 手机：READY 遮罩只有「开始游戏」主按钮，无 `run-resume` / `run-discard`，无 `snake-overlay-actions--resume`，HUD 0 分 / 长度 3 / 最高分 10，无横向滚动；320×640 主按钮高度 45.55px。
 - After 桌面 / 手机：READY 遮罩主按钮文案为「继续上一局」（`data-testid="run-resume"`，仍是唯一 `[data-action="primary"]`），旁边新增「重新开始」（`data-testid="run-discard"`）；`overlay-actions` 保留原 testid 并附加 `snake-overlay-actions--resume`；HUD 保持新局 0 分 / 长度 3 / 最高分 10，调试接缝状态仍为 `ready`；`snake.run` 摘要字段保持原样（逐字节不变由单元测试断言）。
-- 320×640 下两按钮同一行并排、互不遮挡、不超出卡片与视口：续玩按钮 106×44.02px，重新开始按钮 106×44.02px，均 ≥44px；页面无横向滚动。桌面两按钮各 150×45.55px。这些真实几何来自本采集报告；CI 单测静态断言 CSS 的网格与 44px 规则，当前没有自动化的贪食蛇续玩 e2e 布局断言。
+- 320×640 下两按钮同一行并排、互不遮挡、不超出卡片与视口：续玩按钮 106×44.02px，重新开始按钮 106×44.02px，均 ≥44px；页面无横向滚动。桌面两按钮各 150×45.55px。这些真实几何来自本采集报告；CI 单测静态断言 CSS 的网格与 44px 规则，刷新后的续玩入口与 320×640 布局另由共享 `tests/e2e/snake-resume-cases.ts` 在桌面 Chromium、Pixel 7 与 mobile-webkit 三套项目运行 e2e 断言（在 320×640 断言无横向滚动、两按钮完整位于视口内且互不重叠、触控高度 ≥44px）。
 
 | 文件 | 阶段 | 视口 | PNG 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
