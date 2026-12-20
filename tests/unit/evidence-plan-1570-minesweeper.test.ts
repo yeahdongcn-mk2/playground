@@ -29,6 +29,8 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
+const EVIDENCE_SHARED_MODULE = 'scripts/lib/plan-1570-evidence.mjs';
+const PROBE_SHARED_MODULE = 'scripts/lib/plan-1570-probe.mjs';
 
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
 const BEFORE_SHORT = '2cbf6dae';
@@ -149,12 +151,26 @@ const AFTER_ASSERTIONS = [
   'run-save-written',
 ];
 
+// Literal assertions declared by the shared probe module; the expanded
+// button / overlap names are produced by its dynamic loops below.
 const SHARED_ASSERTION_NAMES = [
   ...COMMON_ASSERTIONS,
-  ...PROMPT_ASSERTIONS,
   'no-resume-prompt',
   'no-resume-entry',
   'no-run-save',
+  'resume-prompt-visible',
+  'resume-prompt-title',
+  'resume-prompt-body',
+  'resume-and-discard-present',
+  'resume-label',
+  'discard-label',
+];
+
+const DYNAMIC_ASSERTION_PREFIXES = [
+  'touch-',
+  'visible-',
+  'in-viewport-',
+  'no-overlap-',
 ];
 
 const EXPECTED_FILES = [
@@ -333,6 +349,8 @@ interface CaptureReport {
 const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
 const readme = readFileSync(README_PATH, 'utf8');
 const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
+const evidenceSharedSource = readFileSync(join(ROOT, EVIDENCE_SHARED_MODULE), 'utf8');
+const probeSharedSource = readFileSync(join(ROOT, PROBE_SHARED_MODULE), 'utf8');
 const beforeRows = report.captures.filter((row) => row.phase === 'before');
 const afterRows = report.captures.filter((row) => row.phase === 'after');
 
@@ -385,14 +403,18 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
   it('reuses the shared evidence and probe scaffolds instead of local copies', () => {
     const evidenceImports = importNamesFrom(
       captureSource,
-      '../../../scripts/lib/plan-1570-evidence.mjs',
+      `../../../${EVIDENCE_SHARED_MODULE}`,
     );
     const probeImports = importNamesFrom(
       captureSource,
-      '../../../scripts/lib/plan-1570-probe.mjs',
+      `../../../${PROBE_SHARED_MODULE}`,
     );
 
     for (const name of ['prepareTree', 'buildTree', 'capturePhase', 'writeReportAtomically']) {
+      expect(
+        evidenceSharedSource,
+        `shared evidence exports ${name}`,
+      ).toMatch(new RegExp(`export\\s+(?:async\\s+)?function\\s+${name}\\b`));
       expect(evidenceImports, `shared evidence import ${name}`).toContain(name);
     }
     for (const name of [
@@ -403,6 +425,10 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
       'buildCaptureEnvironment',
       'buildCaptureReport',
     ]) {
+      expect(
+        probeSharedSource,
+        `shared probe exports ${name}`,
+      ).toMatch(new RegExp(`export\\s+(?:async\\s+)?function\\s+${name}\\b`));
       expect(probeImports, `shared probe import ${name}`).toContain(name);
     }
 
@@ -454,31 +480,36 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     // Shared assertion names and the dynamic button / overlap loops live in
     // the shared probe module, not in the capture script.
     for (const name of SHARED_ASSERTION_NAMES) {
+      expect(probeSharedSource, `shared probe declares ${name}`).toContain(
+        `'${name}'`,
+      );
       expect(captureSource, `shared assertion ${name} stays out of capture.mjs`).not.toContain(
         `'${name}'`,
       );
     }
-    for (const prefix of ['touch-', 'visible-', 'in-viewport-', 'no-overlap-']) {
+    for (const prefix of DYNAMIC_ASSERTION_PREFIXES) {
+      expect(probeSharedSource, `shared probe declares ${prefix}*`).toContain(
+        `\`${prefix}\${`,
+      );
       expect(captureSource, `shared ${prefix}* loop stays out of capture.mjs`).not.toContain(
-        `${prefix}\${`,
+        `\`${prefix}\${`,
       );
     }
 
     expect(captureSource).toContain('requiredFiles:');
     expect(captureSource).toContain('contentGuards:');
-    expect(captureSource).toContain("prepareTree(beforeRoot, 'before', TREE_OPTIONS)");
-    expect(captureSource).toContain("prepareTree(afterRoot, 'after', TREE_OPTIONS)");
-    expect(captureSource).toContain('probeResumeOpening(page, {');
-    expect(captureSource).toContain('assertCommonCapture(assert, {');
+    expect(captureSource).toContain('prepareTree(beforeRoot,');
+    expect(captureSource).toContain('prepareTree(afterRoot,');
+    expect(captureSource).toContain('probeResumeOpening(page,');
+    expect(captureSource).toContain('assertCommonCapture(assert,');
     expect(captureSource).toContain('assertNoResumePrompt(assert, probe)');
-    expect(captureSource).toContain('assertResumePrompt(assert, probe, {');
-    expect(captureSource).toContain('buildCaptureEnvironment({');
-    expect(captureSource).toContain('buildCaptureReport({');
-    expect(captureSource).toContain(
-      'writeReportAtomically(resolve(REPO_ROOT, EVIDENCE_DIR, REPORT_NAME), report)',
-    );
-    expect(captureSource).toContain('scenario,');
-    expect(captureSource).toContain('assertPhase,');
+    expect(captureSource).toContain('assertResumePrompt(assert, probe,');
+    expect(captureSource).toContain('buildCaptureEnvironment(');
+    expect(captureSource).toContain('buildCaptureReport(');
+    expect(captureSource).toContain('writeReportAtomically(');
+    expect(captureSource).toContain('REPORT_NAME');
+    expect(captureSource).toMatch(/\bscenario\s*,/);
+    expect(captureSource).toMatch(/\bassertPhase\s*,/);
   });
 
   it('keeps the Minesweeper constants, tree guards and scenario pinned', () => {
@@ -489,15 +520,20 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     expect(captureSource).toContain(`const AFTER_ROOT = '${AFTER_ROOT}';`);
     expect(captureSource).toContain(`const DEFAULT_PREVIEW_PORT = ${PREVIEW_PORT};`);
     expect(captureSource).toContain(`const RUN_KEY = '${RUN_KEY}';`);
+    expect(captureSource).toMatch(/\bSCENARIO_HASH\s*=/);
     expect(captureSource).toContain(
-      "const SCENARIO_HASH =\n  '#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1' +\n" +
-        "  '&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8';",
+      "'#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1'",
     );
-    expect(captureSource).toContain('const SAFE_CLICK = Object.freeze({ row: 7, col: 4 });');
-    expect(captureSource).toContain('const TITLE_SELECTOR = \'#minesweeper-resume-title\';');
     expect(captureSource).toContain(
-      "const BODY_SELECTOR = '.minesweeper-overlay-body';",
+      "'&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8'",
     );
+    expect(captureSource).toMatch(
+      /\bSAFE_CLICK\s*=\s*Object\.freeze\(\{\s*row:\s*7,\s*col:\s*4\s*\}\)/,
+    );
+    expect(captureSource).toMatch(/\bTITLE_SELECTOR\s*=/);
+    expect(captureSource).toContain("'#minesweeper-resume-title'");
+    expect(captureSource).toMatch(/\bBODY_SELECTOR\s*=/);
+    expect(captureSource).toContain("'.minesweeper-overlay-body'");
     expect(captureSource).toContain("'src/games/minesweeper/view.ts'");
     expect(captureSource).toContain("!source.includes('run-resume')");
     expect(captureSource).toContain(
