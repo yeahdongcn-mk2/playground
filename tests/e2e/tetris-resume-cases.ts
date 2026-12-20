@@ -3,6 +3,22 @@ import type { TetrisSnapshot } from '../../src/games/tetris/engine';
 import { difficultyButton, expectDifficultySelector } from './difficulty-e2e';
 import { expect, test } from './fixtures';
 import {
+  asDailyRunEnvelope,
+  expectNoResumeEntry,
+  expectResumeGameMounted,
+  installRunKeyAudit,
+  prepareResumeStorage,
+  readRunKeyAudit,
+  RESUME_RUN_KEYS,
+  resumeChallengePath,
+  resumeDailyPath,
+  resumeNormalDebugPath,
+  startRoundWithSaveActivity,
+  stopRunKeyAudit,
+  verifyResumeDailyDates,
+  withoutStorageKey,
+} from './resume-cross-mode';
+import {
   boardWithBottomGap,
   expectNoHorizontalOverflow,
   lockedCellCount,
@@ -495,6 +511,83 @@ export function defineTetrisResumeCases(): void {
       await expectResumePrompt(page);
       await expectNoHorizontalOverflow(page);
       await expectResumeButtonsInViewport(page);
+    });
+
+    test('challenge rounds never read, write or delete any run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        'tetris',
+        '{"stale":"challenge-does-not-touch"}',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeChallengePath('tetris'));
+      await expectResumeGameMounted(page, 'tetris');
+      await expectNoResumeEntry(page, 'tetris');
+      await startRoundWithSaveActivity(page, 'tetris');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit).toEqual({ reads: [], writes: [], removes: [] });
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(before);
+    });
+
+    test('corrupt run snapshots self-heal only the game run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        'tetris',
+        '{"version":1,"gameId":"tetris","mode":"normal","savedAt":1,"state":{"broken":',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeNormalDebugPath('tetris'));
+      await expectResumeGameMounted(page, 'tetris');
+      await expectNoResumeEntry(page, 'tetris');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads.length).toBeGreaterThan(0);
+      expect(audit.reads.every((key) => key === RUN_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([RUN_KEY]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(
+        withoutStorageKey(before, RESUME_RUN_KEYS.tetris),
+      );
+    });
+
+    test('a mismatched daily link neither resumes nor rewrites the stored run key', async ({
+      page,
+    }) => {
+      await playScoredPausedRound(page);
+      const raw = await readRunKey(page);
+      expect(raw).not.toBeNull();
+      if (raw === null) {
+        return;
+      }
+      const dates = verifyResumeDailyDates('tetris');
+      const before = await prepareResumeStorage(
+        page,
+        'tetris',
+        asDailyRunEnvelope(raw, dates.stored),
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeDailyPath('tetris', dates.mismatch));
+      await expectResumeGameMounted(page, 'tetris');
+      await expect(page.getByTestId('daily-notice')).toHaveCount(0);
+      await expectNoResumeEntry(page, 'tetris');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads).toContain(RUN_KEY);
+      expect(audit.reads.every((key) => key === RUN_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(before);
     });
   });
 }

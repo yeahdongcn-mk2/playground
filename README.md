@@ -387,11 +387,21 @@ npm run demo
 
 结算页当场显示本局新解锁徽章与下一枚还差多少：本局新解锁的徽章逐条以「新解锁：<徽章名>」列出（一局可同时解锁多枚），同一区块的 `achievement-next` 行显示「下一枚：<徽章名>，还差 N 局 / 天 / 款」；本局没有新解锁时仍显示下一枚进度，18 枚徽章全部解锁后改为「18 枚徽章已全部解锁」。成就墙顶部显示下一枚徽章：`下一枚徽章` 区块列出同一枚徽章的标题、解锁条件与「还差 N 局 / 天 / 款」，全部解锁后同样显示「18 枚徽章已全部解锁」。
 
-贪食蛇、俄罗斯方块、2048 与打砖块的普通局续玩由共享 `tests/e2e/snake-resume-cases.ts` 与 `tests/e2e/tetris-resume-cases.ts`，以及 `tests/e2e/2048-resume-cases.ts` 与 `tests/e2e/breakout-resume-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，断言刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px。
+六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）的续玩由共享 `tests/e2e/snake-resume-cases.ts`、`tests/e2e/tetris-resume-cases.ts`、`tests/e2e/2048-resume-cases.ts`、`tests/e2e/breakout-resume-cases.ts`、`tests/e2e/minesweeper-resume-cases.ts` 与 `tests/e2e/zhen-sha-resume-cases.ts` 覆盖（共享存储 seed、localStorage 读写删审计与逐字节快照比对 helper 为 `tests/e2e/resume-cross-mode.ts`）：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，断言刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 进度 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px；六款游戏还都在三个项目断言挑战局（镇煞另含幽灵回放）不读写删任何 `.run` 键且无续玩入口、损坏 `.run` 自愈只删本键且其它 `playground:v1:` 键逐字节不变、`?daily=<不匹配日期>` 不显示续玩入口也不改写或删除原键。
 
 贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈由共享 `tests/e2e/settlement-achievement-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，逐款断言预置 0 / 1 局进度完成一局后的新解锁徽章、`achievement-next` 下一枚文案、刷新后进度保留且不重复计数、重复同步 / 重绘只产生一个 `achievement-feedback` 节点，以及 320×640 无横向滚动、反馈块不遮挡 ≥44px 结算动作、动作按钮触控高度 ≥44px；扫雷保留 320×640 / 44px / 零网络首屏断言，镇煞保留 375×667 三动作首屏断言与既有结算动作，2048 既有成就结算断言保留。
 
 实现契约见 [docs/framework.md](docs/framework.md) 的「成就进度」小节。
+
+## 续玩未完成的一局
+
+六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）都会把进行中的一局保存在本机 `playground:v1:<gameId>.run`：刷新页面或重新进入同一款游戏时，若存在可继续的本机快照，开始层会出现「继续上一局」与「重新开始」两个按钮。继续会恢复离开时的引擎、棋盘 / 进度、分数 / 用时与难度等状态；重新开始只删除当前游戏的快照并新开一局。每款游戏只保留一份未完成快照，同一款游戏开始新局会覆盖旧快照。
+
+每日一局只在当天可续：`?daily=<YYYY-MM-DD>` 的日期与快照信封里的日期一致，且没有挑战 / 幽灵参数时才会出现续玩入口；翻到另一天、打开旧日期的链接或日期与已存快照不匹配时，不显示「继续上一局」，也不会改写或删除原来的每日快照。挑战链接 `?challenge=` 与镇煞幽灵回放 `?ghost=` 不读取、不写入、不删除任何 `.run` 键，因此不会出现续玩入口，也不会顶掉已有的未完成局。
+
+结算（胜利 / 失败 / 无路可走）、重新开始，以及贪食蛇 / 俄罗斯方块 / 2048 / 打砖块切换难度档位都会清除当前游戏的未完成快照；清除只影响本游戏自己的 `.run` 键。损坏或不合法的快照在下次进入时只删除本游戏这个键，其它 `playground:v1:` 键保持不变。续玩快照位于 `playground:v1:` 命名空间内，会随「导出存档 / 导入存档」整份往返：导出后导入，重新进入游戏仍可继续导入时的未完成一局。
+
+实现契约见 [docs/framework.md](docs/framework.md) 的「续玩快照契约」小节。
 
 ## 命令
 
@@ -596,7 +606,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 544 passed（桌面 248 + 手机 152 + WebKit 144）
+npm run test:e2e     # 601 passed（桌面 267 + 手机 171 + WebKit 163）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -727,6 +737,8 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 已知限制
 
 - 目前有贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞六款完整游戏；空白画布用于演示框架的输入与渲染能力。
+- 每款完整游戏只保留一份未完成对局：同一款游戏开始新局、结算、重新开始或切换难度档位会覆盖或清除旧快照，不提供多存档位。
+- 续玩快照只保存在当前浏览器本机，不跨设备自动同步；需要迁移时只能通过「导出存档 / 导入存档」手动往返。
 - 贪食蛇固定 20×20，没有穿墙、障碍物、特殊道具或在线排行榜；最高分只保存在本机浏览器。
 - 俄罗斯方块固定 10×20，没有暂存（hold）、多块预览、T-spin 计分或在线排行榜。
 - 2048 固定 4×4，没有撤销、存档读档或在线排行榜；最高分只保存在本机浏览器。

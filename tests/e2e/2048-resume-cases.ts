@@ -17,6 +17,22 @@ import {
   RUN_SAVE_KEY,
   startGame,
 } from './2048-helpers';
+import {
+  asDailyRunEnvelope,
+  expectNoResumeEntry,
+  expectResumeGameMounted,
+  installRunKeyAudit,
+  prepareResumeStorage,
+  readRunKeyAudit,
+  RESUME_RUN_KEYS,
+  resumeChallengePath,
+  resumeDailyPath,
+  resumeNormalDebugPath,
+  startRoundWithSaveActivity,
+  stopRunKeyAudit,
+  verifyResumeDailyDates,
+  withoutStorageKey,
+} from './resume-cross-mode';
 
 /**
  * Shared 2048 resume-save cases for the desktop Chromium entry
@@ -446,6 +462,83 @@ export function define2048ResumeCases(): void {
       await expectResumePrompt(page);
       await expectNoHorizontalOverflow(page);
       await expectResumeButtonsInViewport(page);
+    });
+
+    test('challenge rounds never read, write or delete any run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        '2048',
+        '{"stale":"challenge-does-not-touch"}',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeChallengePath('2048'));
+      await expectResumeGameMounted(page, '2048');
+      await expectNoResumeEntry(page, '2048');
+      await startRoundWithSaveActivity(page, '2048');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit).toEqual({ reads: [], writes: [], removes: [] });
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(before);
+    });
+
+    test('corrupt run snapshots self-heal only the game run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        '2048',
+        '{"version":1,"gameId":"2048","mode":"normal","savedAt":1,"state":{"broken":',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeNormalDebugPath('2048'));
+      await expectResumeGameMounted(page, '2048');
+      await expectNoResumeEntry(page, '2048');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads.length).toBeGreaterThan(0);
+      expect(audit.reads.every((key) => key === RUN_SAVE_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([RUN_SAVE_KEY]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(
+        withoutStorageKey(before, RESUME_RUN_KEYS['2048']),
+      );
+    });
+
+    test('a mismatched daily link neither resumes nor rewrites the stored run key', async ({
+      page,
+    }) => {
+      await playScoredRound(page);
+      const raw = await readRunKey(page);
+      expect(raw).not.toBeNull();
+      if (raw === null) {
+        return;
+      }
+      const dates = verifyResumeDailyDates('2048');
+      const before = await prepareResumeStorage(
+        page,
+        '2048',
+        asDailyRunEnvelope(raw, dates.stored),
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeDailyPath('2048', dates.mismatch));
+      await expectResumeGameMounted(page, '2048');
+      await expect(page.getByTestId('daily-notice')).toHaveCount(0);
+      await expectNoResumeEntry(page, '2048');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads).toContain(RUN_SAVE_KEY);
+      expect(audit.reads.every((key) => key === RUN_SAVE_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(before);
     });
   });
 }

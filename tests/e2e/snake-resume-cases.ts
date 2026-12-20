@@ -6,6 +6,22 @@ import type {
 import { difficultyButton, expectDifficultySelector } from './difficulty-e2e';
 import { expect, test } from './fixtures';
 import {
+  asDailyRunEnvelope,
+  expectNoResumeEntry,
+  expectResumeGameMounted,
+  installRunKeyAudit,
+  prepareResumeStorage,
+  readRunKeyAudit,
+  RESUME_RUN_KEYS,
+  resumeChallengePath,
+  resumeDailyPath,
+  resumeNormalDebugPath,
+  startRoundWithSaveActivity,
+  stopRunKeyAudit,
+  verifyResumeDailyDates,
+  withoutStorageKey,
+} from './resume-cross-mode';
+import {
   expectNoHorizontalOverflow,
   openSnake,
   readState,
@@ -433,6 +449,83 @@ export function defineSnakeResumeCases(): void {
       await expectResumePrompt(page);
       await expectNoHorizontalOverflow(page);
       await expectResumeButtonsInViewport(page);
+    });
+
+    test('challenge rounds never read, write or delete any run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        'snake',
+        '{"stale":"challenge-does-not-touch"}',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeChallengePath('snake'));
+      await expectResumeGameMounted(page, 'snake');
+      await expectNoResumeEntry(page, 'snake');
+      await startRoundWithSaveActivity(page, 'snake');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit).toEqual({ reads: [], writes: [], removes: [] });
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(before);
+    });
+
+    test('corrupt run snapshots self-heal only the game run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        'snake',
+        '{"version":1,"gameId":"snake","mode":"normal","savedAt":1,"state":{"broken":',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeNormalDebugPath('snake'));
+      await expectResumeGameMounted(page, 'snake');
+      await expectNoResumeEntry(page, 'snake');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads.length).toBeGreaterThan(0);
+      expect(audit.reads.every((key) => key === RUN_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([RUN_KEY]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(
+        withoutStorageKey(before, RESUME_RUN_KEYS.snake),
+      );
+    });
+
+    test('a mismatched daily link neither resumes nor rewrites the stored run key', async ({
+      page,
+    }) => {
+      await playScoredPausedRound(page);
+      const raw = await readRunKey(page);
+      expect(raw).not.toBeNull();
+      if (raw === null) {
+        return;
+      }
+      const dates = verifyResumeDailyDates('snake');
+      const before = await prepareResumeStorage(
+        page,
+        'snake',
+        asDailyRunEnvelope(raw, dates.stored),
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeDailyPath('snake', dates.mismatch));
+      await expectResumeGameMounted(page, 'snake');
+      await expect(page.getByTestId('daily-notice')).toHaveCount(0);
+      await expectNoResumeEntry(page, 'snake');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads).toContain(RUN_KEY);
+      expect(audit.reads.every((key) => key === RUN_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotStorage(page)).toEqual(before);
     });
   });
 }
