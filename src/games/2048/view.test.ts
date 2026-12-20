@@ -3278,12 +3278,18 @@ describe('2048 resume save', () => {
       reloaded.querySelector<HTMLElement>('[data-testid="2048-game"]')?.dataset
         .runSave,
     ).toBe('resume');
+    // The ready prompt itself must show the saved tier's selector and best
+    // score, not the local preference stored above.
+    expect(pressedDifficulty(reloaded)).toEqual(['hard']);
+    expect(textOf(reloaded, 'best')).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
 
     overlays(reloaded).primary.click();
     expect(overlays(reloaded).overlay.hidden).toBe(true);
     expect(textOf(reloaded, 'status')).toBe('进行中');
     expect(pressedDifficulty(reloaded)).toEqual(['hard']);
     expect(textOf(reloaded, 'best')).toBe('120');
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
     expect(debugState()).toEqual(savedDebug);
     expect(
       reloaded.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
@@ -3654,7 +3660,8 @@ describe('2048 resume save', () => {
     store.setItem(BEST_TIER_KEYS.easy, '5');
     const reloaded = await mount(MERGE_BOARD, store);
     expect(overlays(reloaded).primary.dataset.testid).toBe('run-resume');
-    expect(pressedDifficulty(reloaded)).toEqual(['easy']);
+    expect(pressedDifficulty(reloaded)).toEqual(['hard']);
+    expect(store.getItem(DIFFICULTY_KEY)).toBe('easy');
     overlays(reloaded).primary.click();
     expect(pressedDifficulty(reloaded)).toEqual(['hard']);
 
