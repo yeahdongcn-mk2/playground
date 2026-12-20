@@ -235,7 +235,8 @@ export function define2048ResumeCases(): void {
       expect(saved.state.engine.fourChance).toBe(0.2);
       expect(Number.isInteger(saved.state.engine.rngState)).toBe(true);
 
-      // The stored tier must win over the current preference on resume.
+      // The stored tier must win over the current preference on resume,
+      // including the ready prompt's selector and best score.
       await page.evaluate(
         ({ key }) => localStorage.setItem(key, 'easy'),
         { key: DIFFICULTY_KEY },
@@ -243,10 +244,18 @@ export function define2048ResumeCases(): void {
       await reload2048(page);
       await expectResumePrompt(page);
       await expect(page.getByTestId('overlay-title')).toHaveText('合并出 2048');
-      await expect(difficultyButton(page, 'easy')).toHaveAttribute(
+      await expect(difficultyButton(page, DIFFICULTY)).toHaveAttribute(
         'aria-pressed',
         'true',
       );
+      await expect(difficultyButton(page, 'easy')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await expect(page.getByTestId('best')).toHaveText('16');
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('easy');
       const fresh = await readState(page);
       expect(fresh.board).toEqual(MERGE_BOARD);
       expect(fresh.score).toBe(0);
@@ -263,6 +272,9 @@ export function define2048ResumeCases(): void {
       await page.getByTestId('run-resume').click();
       await expect(page.getByTestId('overlay')).toBeHidden();
       await expect(page.getByTestId('status')).toHaveText('进行中');
+      expect(
+        await page.evaluate((key) => localStorage.getItem(key), DIFFICULTY_KEY),
+      ).toBe('easy');
       await expect(difficultyButton(page, DIFFICULTY)).toHaveAttribute(
         'aria-pressed',
         'true',

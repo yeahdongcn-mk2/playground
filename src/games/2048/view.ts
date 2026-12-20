@@ -495,22 +495,11 @@ export async function mount2048(
   /**
    * Tier used by the current round. An ordinary mount reads the local
    * preference; a `start` round takes its own tier for this round without
-   * reading or writing the preference. An explicit switch always remembers
-   * the new choice and restarts the round.
+   * reading or writing the preference. A resumable saved round owns its tier
+   * instead, so the ready prompt matches the round it restores. An explicit
+   * switch always remembers the new choice and restarts the round.
    */
   let currentDifficulty = initialDifficulty(services, start);
-  /**
-   * Seed of the round currently on screen: the mount seed until the player
-   * restarts, then the fresh seed drawn for each restarted round. The
-   * settlement link and the debug snapshot both read this live value, so they
-   * always describe the board the player is looking at.
-   */
-  let roundSeed = openingSeed(start);
-  let engine = createEngine(roundSeed, currentDifficulty);
-  /** Start configuration carried by this round's challenge link. */
-  let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
-  /** Friend's card from the link that opened this round, if any. */
-  const friendCard = start?.challenge?.card ?? null;
   /**
    * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
    * It is fixed for the whole mount, so a restart or a repeated settlement of
@@ -539,6 +528,23 @@ export async function mount2048(
     );
     pendingResume = saved ? saved.state : null;
   }
+  if (pendingResume !== null) {
+    // The saved round owns its tier, so the selector, best score and opening
+    // engine show the restored difficulty while the resume choice is on screen.
+    currentDifficulty = pendingResume.difficulty;
+  }
+  /**
+   * Seed of the round currently on screen: the mount seed until the player
+   * restarts, then the fresh seed drawn for each restarted round. The
+   * settlement link and the debug snapshot both read this live value, so they
+   * always describe the board the player is looking at.
+   */
+  let roundSeed = openingSeed(start);
+  let engine = createEngine(roundSeed, currentDifficulty);
+  /** Start configuration carried by this round's challenge link. */
+  let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
+  /** Friend's card from the link that opened this round, if any. */
+  const friendCard = start?.challenge?.card ?? null;
   /** Whether this round has really begun and should keep syncing its save. */
   let runSaveActive = false;
   /** Last written round fingerprint, so unchanged syncs do not rewrite. */
