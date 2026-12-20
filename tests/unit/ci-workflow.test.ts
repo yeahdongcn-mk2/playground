@@ -271,10 +271,10 @@ describe('CI workflow', () => {
     expect(Object.keys(workflow.on ?? {})).toContain('pull_request');
   });
 
-  it('keeps the verify job with the existing timeout and steps', () => {
+  it('keeps the verify job timeout and steps', () => {
     expect(verify).toBeDefined();
     expect(verify?.['runs-on']).toBe('ubuntu-latest');
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
 
     const requiredCommands = [
       'npm ci',
@@ -317,10 +317,10 @@ describe('CI workflow', () => {
     expect(image).toBe(expectedImage);
 
     // The image replaces the runtime install only: the branch-protection check
-    // name (`verify`) and its budget must not change.
+    // name stays `verify` and its timeout budget stays pinned.
     expect(Object.keys(workflow.jobs ?? {})).toContain('verify');
     expect(verify?.['runs-on']).toBe('ubuntu-latest');
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('persists the git safe.directory for git-using container steps', () => {
@@ -446,9 +446,9 @@ describe('CI workflow', () => {
     expect(stepIndex(isScreenshotDocDims)).toBeGreaterThan(unitTestsIndex);
     expect(stepIndex(isScreenshotDocDims)).toBeLessThan(buildIndex);
 
-    // The doc-dims check only reads committed files, so keeping the existing
-    // 20-minute budget is safe; a regression in that budget should fail here.
-    expect(verify?.['timeout-minutes']).toBe(20);
+    // The doc-dims check only reads committed files, so the pinned 30-minute
+    // budget is safe; a regression in that budget should fail here.
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('verifies the committed screenshot sha256 manifest before the build', () => {
@@ -466,7 +466,7 @@ describe('CI workflow', () => {
     expect(buildIndex).toBeGreaterThanOrEqual(0);
     expect(stepIndex(isScreenshotSha256)).toBeGreaterThan(docDimsIndex);
     expect(stepIndex(isScreenshotSha256)).toBeLessThan(buildIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('runs the Pages build check on the default-base build before the PWA artifacts check', () => {
@@ -493,7 +493,7 @@ describe('CI workflow', () => {
     expect(checkIndex).toBeGreaterThan(buildIndex);
     expect(checkIndex).toBeLessThan(pwaIndex);
     expect(checkIndex).toBeLessThan(budgetIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('runs the PWA artifacts check between the production build and the bundle budget', () => {
@@ -513,7 +513,7 @@ describe('CI workflow', () => {
     );
     expect(pwaIndex).toBeGreaterThan(buildIndex);
     expect(pwaIndex).toBeLessThan(budgetIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('runs the budget docs gate between the bundle budget and the score baseline', () => {
@@ -535,7 +535,7 @@ describe('CI workflow', () => {
     expect(budgetIndex).toBeGreaterThan(buildIndex);
     expect(budgetDocsIndex).toBeGreaterThan(budgetIndex);
     expect(scoreIndex).toBeGreaterThan(budgetDocsIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('runs the exact score baseline bytes gate between the budget docs gate and the score baseline', () => {
@@ -557,7 +557,7 @@ describe('CI workflow', () => {
     expect(budgetDocsIndex).toBeGreaterThanOrEqual(0);
     expect(bytesIndex).toBeGreaterThan(budgetDocsIndex);
     expect(scoreIndex).toBeGreaterThan(bytesIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('gates the committed score baseline between the bundle budget and the e2e tests', () => {
@@ -614,7 +614,7 @@ describe('CI workflow', () => {
     expect(unitTestsIndex).toBeGreaterThanOrEqual(0);
     expect(generateIndex).toBeGreaterThan(unitTestsIndex);
     expect(verifyIndex).toBeGreaterThan(generateIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('runs the doc test count check after the unit tests and before the build', () => {
@@ -643,7 +643,7 @@ describe('CI workflow', () => {
     expect(checkIndex).toBeGreaterThan(unitTestsIndex);
     expect(checkIndex).toBeLessThan(buildIndex);
 
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
   });
 
   it('runs the WebKit narrow screenshot smoke test after the e2e tests', () => {
@@ -679,7 +679,7 @@ describe('CI workflow', () => {
     const e2eIndex = stepIndex(isE2e);
     expect(e2eIndex, 'verify job should still run "npm run test:e2e"').toBeGreaterThanOrEqual(0);
     expect(stepIndex(isWebkitScreenshotSmoke)).toBeGreaterThan(e2eIndex);
-    expect(verify?.['timeout-minutes']).toBe(20);
+    expect(verify?.['timeout-minutes']).toBe(30);
     expect(smoke['continue-on-error']).toBeUndefined();
   });
 
@@ -901,9 +901,21 @@ describe('CI workflow', () => {
       VERIFY_CHECK_ORDER,
     );
 
+    // The README also states the verify timeout next to the check order; keep
+    // that human-facing budget pinned to the workflow value.
+    const readme = readFileSync(README_PATH, 'utf8');
+    const readmeCiSectionStart = readme.indexOf('### CI 检查顺序');
+    const readmeCiSectionEnd = readme.indexOf('\n### ', readmeCiSectionStart);
+    const readmeCiSection = readme.slice(
+      readmeCiSectionStart,
+      readmeCiSectionEnd === -1 ? undefined : readmeCiSectionEnd,
+    );
+    expect(readmeCiSection).toContain(
+      `\`timeout-minutes\` 为 ${verify?.['timeout-minutes']}`,
+    );
+
     // The local WebKit install stays documented, but CI must no longer claim to
     // install browsers at runtime after Issue #213 moved verify into the image.
-    const readme = readFileSync(README_PATH, 'utf8');
     expect(readme).not.toContain('CI 也会在跑 `npm run test:e2e` 前安装这两个引擎');
     const engineSection = readme.slice(
       readme.indexOf('首次运行端到端测试前需要安装 Chromium 与 WebKit 两个引擎'),

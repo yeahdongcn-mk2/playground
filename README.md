@@ -611,7 +611,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 ### CI 检查顺序
 
-`verify` job 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium、WebKit 与系统依赖，不再在运行时安装浏览器），按以下顺序执行，任一步失败立即中止，`timeout-minutes` 为 20：
+`verify` job 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium、WebKit 与系统依赖，不再在运行时安装浏览器），按以下顺序执行，任一步失败立即中止，`timeout-minutes` 为 30：
 
 1. `Run pre-commit checks`
 2. `Typecheck`

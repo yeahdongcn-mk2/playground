@@ -16,8 +16,31 @@ export interface PrEvidenceLinkIssue {
   readonly reason: string;
 }
 
+export type PrEvidenceGroup = 'before' | 'after';
+
+export interface PrEvidenceMissingGroup {
+  readonly group: PrEvidenceGroup;
+  readonly reason: string;
+}
+
+export interface PrEvidenceValidationContext {
+  readonly requiresEvidence?: boolean;
+  readonly changedFiles?: readonly string[];
+}
+
+export interface PrEvidenceValidationResult {
+  readonly ok: boolean;
+  readonly requiresEvidence: boolean;
+  readonly missing: PrEvidenceMissingGroup[];
+  readonly issues: PrEvidenceLinkIssue[];
+}
+
 export const NON_IMMUTABLE_REF_REASON: string;
 
 export function isImmutablePrEvidenceRef(ref: string): boolean;
 export function parsePrEvidenceLinks(body: string): PrEvidenceLink[];
 export function findPrEvidenceLinkIssues(body: string): PrEvidenceLinkIssue[];
+export function validatePrEvidenceLinks(
+  body: string,
+  context: PrEvidenceValidationContext,
+): PrEvidenceValidationResult;

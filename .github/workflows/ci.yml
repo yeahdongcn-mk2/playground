@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # Issue #213: run every step in the official Playwright image instead of
     # installing Chromium, WebKit and their apt dependencies at runtime. The
     # tag is derived from `@playwright/test` in package-lock.json and the digest
@@ -21,7 +21,8 @@ jobs:
     #
     # Image pull happens during container setup, before any step: a missing
     # tag/digest or an unreachable registry fails the job there with the Docker
-    # pull error, still inside the unchanged 20-minute budget. The bounded
+    # pull error, still inside the 30-minute budget (raised from 20 minutes by
+    # Issue #1648 after e2e needed more than the old limit). The bounded
     # `scripts/install-playwright-ci.mjs` fallback from Issue #202 stays in the
     # repository as a documented rollback path; after Issue #213 moved
     # flake-watch.yml into the same image, no workflow invokes it.
