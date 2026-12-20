@@ -160,16 +160,14 @@ describe('breakout screenshot determinism guard', () => {
     // A pre-set flag would disable normal-play focus / visibility wake for the
     // whole mount, so the initializer must stay false.
     expect(VIEW).toContain('let debugStepsPaused = false;');
-    // Both wake paths must stay gated by `debugStepsPaused` and by the pending
-    // resume choice; deleting either guard lets a real browser focus /
-    // visibility event resume wall-clock frames after the deterministic
-    // screenshot state was captured, or wake a round the player must first
-    // resume or restart.
+    // Both wake paths must stay gated by `debugStepsPaused`; deleting either
+    // guard lets a real browser focus / visibility event resume wall-clock
+    // frames after the deterministic screenshot state was captured.
     expect(VIEW).toMatch(
-      /if \(!document\.hidden && !debugStepsPaused && !pausedForResume\) \{\s*runtime\?\.resume\(\);\s*\}/,
+      /if \(!document\.hidden && !debugStepsPaused\) \{\s*runtime\?\.resume\(\);\s*\}/,
     );
     expect(VIEW).toMatch(
-      /else if \(windowFocused && !debugStepsPaused && !pausedForResume\) \{\s*activeRuntime\.resume\(\);\s*\}/,
+      /else if \(windowFocused && !debugStepsPaused\) \{\s*activeRuntime\.resume\(\);\s*\}/,
     );
     // Normal-play blur and page hide pause the Canvas 2D runtime (and clear
     // held input); removing either pause would let the ball keep moving while

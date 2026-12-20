@@ -387,6 +387,8 @@ npm run demo
 
 结算页当场显示本局新解锁徽章与下一枚还差多少：本局新解锁的徽章逐条以「新解锁：<徽章名>」列出（一局可同时解锁多枚），同一区块的 `achievement-next` 行显示「下一枚：<徽章名>，还差 N 局 / 天 / 款」；本局没有新解锁时仍显示下一枚进度，18 枚徽章全部解锁后改为「18 枚徽章已全部解锁」。成就墙顶部显示下一枚徽章：`下一枚徽章` 区块列出同一枚徽章的标题、解锁条件与「还差 N 局 / 天 / 款」，全部解锁后同样显示「18 枚徽章已全部解锁」。
 
+贪食蛇与俄罗斯方块的普通局续玩由共享 `tests/e2e/snake-resume-cases.ts` 与 `tests/e2e/tetris-resume-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，断言刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px。
+
 贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈由共享 `tests/e2e/settlement-achievement-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，逐款断言预置 0 / 1 局进度完成一局后的新解锁徽章、`achievement-next` 下一枚文案、刷新后进度保留且不重复计数、重复同步 / 重绘只产生一个 `achievement-feedback` 节点，以及 320×640 无横向滚动、反馈块不遮挡 ≥44px 结算动作、动作按钮触控高度 ≥44px；扫雷保留 320×640 / 44px / 零网络首屏断言，镇煞保留 375×667 三动作首屏断言与既有结算动作，2048 既有成就结算断言保留。
 
 实现契约见 [docs/framework.md](docs/framework.md) 的「成就进度」小节。
@@ -583,18 +585,18 @@ games/<game>/scene → 对应引擎（动态 import）
 ```bash
 npm run typecheck    # 通过
 npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与 evidence；error 与 warning 都会失败，warning 经 --deny-warnings 升级；另跑 scripts/check-boundaries.mjs，失败返回非 0）
-npm run test:unit    # 7202 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
+npm run test:unit    # 7265 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.42 KB (21.38 KB gzip)
-# All JS chunks: 148.35 KB gzip (2D game budget 180 KB)
-# CSS: 26.79 KB gzip
-# Zhen Sha view JS: zhen-sha-view-CzzjMWEx.js 16.10 KB gzip (per-game budget 35 KB)
+# Entry JS: 74.39 KB (21.35 KB gzip)
+# All JS chunks: 151.61 KB gzip (2D game budget 180 KB)
+# CSS: 26.88 KB gzip
+# Zhen Sha view JS: zhen-sha-view-BYPsoaJA.js 16.08 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 496 passed（桌面 232 + 手机 136 + WebKit 128）
+npm run test:e2e     # 520 passed（桌面 240 + 手机 144 + WebKit 136）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。

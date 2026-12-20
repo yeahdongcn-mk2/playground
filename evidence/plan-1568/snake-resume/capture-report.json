@@ -1,0 +1,1043 @@
+{
+  "script": "evidence/plan-1568/snake-resume/capture.mjs",
+  "issue": "yeahdongcn-mk2/playground#1568",
+  "subtask": "t1",
+  "title": "Snake unfinished-round resume prompt Before/After visual evidence for #1568/t1",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1568/snake-resume/capture.mjs",
+  "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+  "baselineShort": "2cbf6dae",
+  "afterCommit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
+  "afterShort": "80b9fd3a",
+  "provenance": {
+    "before": {
+      "commit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+      "short": "2cbf6dae",
+      "root": ".plan/plan-1568-snake-resume-before",
+      "prepareCommand": "git archive 2cbf6dae | tar -x -C .plan/plan-1568-snake-resume-before",
+      "snakeViewSha256": "45863f2004b5c22fbf4d3fa71b53e6237fb9761c97e593207d743fb33fb2b554",
+      "snakeCssSha256": "631123bc19648f2d747bfa412d5b8d728c1758132989f7909e0313717cd0b4da",
+      "snakeEngineSha256": "2039cd1296b07f94467fd2ab9e0fc2ebeb621073787ab8a198ae89febe40e6a4",
+      "hasSharedRunSave": false
+    },
+    "after": {
+      "commit": "80b9fd3acd3eecc2f1c0796c75e0eef5d92e1687",
+      "short": "80b9fd3a",
+      "root": ".plan/plan-1568-snake-resume-after",
+      "prepareCommand": "git archive 80b9fd3a | tar -x -C .plan/plan-1568-snake-resume-after",
+      "snakeViewSha256": "fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01",
+      "snakeCssSha256": "f7fe2bd0383b0b8ed043351993e658b84457f0c599f3c623ba35c7c24a9a67d4",
+      "snakeEngineSha256": "ebcf2e8f4b8554b2a0ab87c21eb239cbbb29e92db3f0573689a248b8877f774d",
+      "hasSharedRunSave": true
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": 1,
+    "platform": "linux/amd64",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "deviceScaleFactor": 1
+  },
+  "scenario": {
+    "route": "#/games/snake",
+    "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+    "state": "normal round with fixed first fruit and three fixed ticks, then reload to the pre-start READY overlay",
+    "normalRound": {
+      "seed": 7,
+      "initialFood": "11,10",
+      "fixedTicks": 3,
+      "expectedScore": 10,
+      "expectedLength": 4,
+      "persistedBest": 10
+    },
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "storageKeys": {
+      "runSave": "playground:v1:snake.run",
+      "bestNormal": "playground:v1:snake.best.normal",
+      "difficulty": "playground:v1:snake.difficulty"
+    },
+    "screenshot": "viewport screenshot (fullPage: false) after the reloaded pre-start READY overlay settles",
+    "viewports": [
+      {
+        "name": "1440x1000",
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "name": "320x640",
+        "width": 320,
+        "height": 640
+      }
+    ],
+    "baselineBehavior": {
+      "roundSave": "absent; baseline has no shared run-save or Snake snapshot support",
+      "preStartOverlay": "only the legacy 「开始游戏」 primary button; HUD score 0 and length 3"
+    },
+    "afterBehavior": {
+      "roundSave": "snake.run envelope left untouched while the ready prompt waits (version 1, mode normal, engine status running, score 10, length 4)",
+      "preStartOverlay": "READY overlay with 「继续上一局」 (run-resume, data-action primary) and 「重新开始」 (run-discard); fresh ready engine/HUD stays at score 0, length 3 until continuing",
+      "singlePrimaryAction": true,
+      "noHorizontalScroll": true,
+      "noOverlappingButtons": true,
+      "minimumButtonHeight": 44
+    }
+  },
+  "captures": [
+    {
+      "file": "after-snake-resume-1440x1000.png",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "viewportPx": {
+        "width": 1440,
+        "height": 1000
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 373189,
+      "sha256": "49d305cef28eaf96a04fbdb03928e918fba91864c9701b0319f8090985c6dac7",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "same-scenario-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3"
+        },
+        {
+          "name": "dark-theme",
+          "pass": true,
+          "detail": "\"dark\""
+        },
+        {
+          "name": "reduced-motion",
+          "pass": true,
+          "detail": "true"
+        },
+        {
+          "name": "same-round-walked-before-reload",
+          "pass": true,
+          "detail": "{\"status\":\"running\",\"score\":10,\"length\":4,\"direction\":\"right\",\"stepMs\":144,\"bestStored\":\"10\",\"runSavePresent\":true}"
+        },
+        {
+          "name": "pre-start-ready-status",
+          "pass": true,
+          "detail": "ready"
+        },
+        {
+          "name": "pre-start-ready-overlay",
+          "pass": true,
+          "detail": "{\"hidden\":false,\"box\":{\"x\":222,\"y\":193.14,\"top\":193.14,\"right\":900,\"bottom\":871.14,\"left\":222,\"width\":678,\"height\":678},\"kicker\":\"READY\",\"title\":\"吃掉果实，别撞墙\",\"body\":\"方向键 / WASD 控制方向；空格开始。\",\"actionsClass\":\"snake-overlay-actions snake-overlay-actions--resume\"}"
+        },
+        {
+          "name": "single-primary-action",
+          "pass": true,
+          "detail": "primary=primary count=1"
+        },
+        {
+          "name": "no-horizontal-scroll",
+          "pass": true,
+          "detail": "{\"scrollX\":0,\"scrollY\":0,\"clientWidth\":1440,\"scrollWidth\":1440,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-resume-prompt",
+          "pass": true,
+          "detail": "{\"primary\":{\"testid\":\"run-resume\",\"action\":\"primary\",\"text\":\"继续上一局\",\"box\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":556,\"bottom\":614.08,\"left\":406,\"width\":150,\"height\":45.55}},\"resume\":{\"testid\":\"run-resume\",\"action\":\"primary\",\"text\":\"继续上一局\",\"box\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":556,\"bottom\":614.08,\"left\":406,\"width\":150,\"height\":45.55}},\"discard\":{\"testid\":\"run-discard\",\"action\":null,\"text\":\"重新开始\",\"box\":{\"x\":566,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":566,\"width\":150,\"height\":45.55}},\"actions\":[{\"testid\":\"run-resume\",\"action\":\"primary\",\"text\":\"继续上一局\",\"box\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":556,\"bottom\":614.08,\"left\":406,\"width\":150,\"height\":45.55}},{\"testid\":\"run-discard\",\"action\":\"\",\"text\":\"重新开始\",\"box\":{\"x\":566,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":566,\"width\":150,\"height\":45.55}}],\"actionsClass\":\"snake-overlay-actions snake-overlay-actions--resume\"}"
+        },
+        {
+          "name": "after-run-save-restored-ready-state",
+          "pass": true,
+          "detail": "{\"version\":1,\"gameId\":\"snake\",\"mode\":\"normal\",\"daily\":null,\"savedAtType\":\"number\",\"state\":{\"difficulty\":\"normal\",\"roundSeed\":7,\"timing\":{\"accumulator\":0},\"engine\":{\"status\":\"running\",\"score\":10,\"snakeLength\":4,\"stepMs\":144}}}"
+        },
+        {
+          "name": "after-fresh-ready-debug-seam",
+          "pass": true,
+          "detail": "{\"status\":\"ready\",\"score\":0}"
+        },
+        {
+          "name": "after-fresh-ready-hud",
+          "pass": true,
+          "detail": "{\"score\":\"0\",\"length\":\"3\",\"best\":\"10\",\"speed\":\"1.00×\",\"difficulty\":[\"normal\"]}"
+        },
+        {
+          "name": "after-both-buttons-visible-44px",
+          "pass": true,
+          "detail": "{\"resume\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":556,\"bottom\":614.08,\"left\":406,\"width\":150,\"height\":45.55},\"discard\":{\"x\":566,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":566,\"width\":150,\"height\":45.55},\"card\":{\"x\":381,\"y\":421.2,\"top\":421.2,\"right\":741,\"bottom\":643.08,\"left\":381,\"width\":360,\"height\":221.88}}"
+        },
+        {
+          "name": "after-buttons-do-not-overlap",
+          "pass": true,
+          "detail": "{\"resume\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":556,\"bottom\":614.08,\"left\":406,\"width\":150,\"height\":45.55},\"discard\":{\"x\":566,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":566,\"width\":150,\"height\":45.55}}"
+        }
+      ],
+      "played": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "stepMs": 144,
+        "bestStored": "10",
+        "runSavePresent": true
+      },
+      "layout": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "debugStatus": "ready",
+        "debugScore": 0,
+        "theme": "dark",
+        "reducedMotion": true,
+        "statusAttr": "ready",
+        "debugTicksAttr": null,
+        "overlay": {
+          "hidden": false,
+          "box": {
+            "x": 222,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 900,
+            "bottom": 871.14,
+            "left": 222,
+            "width": 678,
+            "height": 678
+          },
+          "kicker": "READY",
+          "title": "吃掉果实，别撞墙",
+          "body": "方向键 / WASD 控制方向；空格开始。",
+          "actionsClass": "snake-overlay-actions snake-overlay-actions--resume"
+        },
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局",
+          "box": {
+            "x": 406,
+            "y": 568.53,
+            "top": 568.53,
+            "right": 556,
+            "bottom": 614.08,
+            "left": 406,
+            "width": 150,
+            "height": 45.55
+          }
+        },
+        "resume": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局",
+          "box": {
+            "x": 406,
+            "y": 568.53,
+            "top": 568.53,
+            "right": 556,
+            "bottom": 614.08,
+            "left": 406,
+            "width": 150,
+            "height": 45.55
+          }
+        },
+        "discard": {
+          "testid": "run-discard",
+          "action": null,
+          "text": "重新开始",
+          "box": {
+            "x": 566,
+            "y": 568.53,
+            "top": 568.53,
+            "right": 716,
+            "bottom": 614.08,
+            "left": 566,
+            "width": 150,
+            "height": 45.55
+          }
+        },
+        "singlePrimaryCount": 1,
+        "actionCount": 2,
+        "actions": [
+          {
+            "testid": "run-resume",
+            "action": "primary",
+            "text": "继续上一局",
+            "box": {
+              "x": 406,
+              "y": 568.53,
+              "top": 568.53,
+              "right": 556,
+              "bottom": 614.08,
+              "left": 406,
+              "width": 150,
+              "height": 45.55
+            }
+          },
+          {
+            "testid": "run-discard",
+            "action": "",
+            "text": "重新开始",
+            "box": {
+              "x": 566,
+              "y": 568.53,
+              "top": 568.53,
+              "right": 716,
+              "bottom": 614.08,
+              "left": 566,
+              "width": 150,
+              "height": 45.55
+            }
+          }
+        ],
+        "card": {
+          "box": {
+            "x": 381,
+            "y": 421.2,
+            "top": 421.2,
+            "right": 741,
+            "bottom": 643.08,
+            "left": 381,
+            "width": 360,
+            "height": 221.88
+          },
+          "insideOverlay": true
+        },
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "storage": {
+          "runSaveKey": "playground:v1:snake.run",
+          "runSavePresent": true,
+          "runSave": {
+            "version": 1,
+            "gameId": "snake",
+            "mode": "normal",
+            "daily": null,
+            "savedAtType": "number",
+            "state": {
+              "difficulty": "normal",
+              "roundSeed": 7,
+              "timing": {
+                "accumulator": 0
+              },
+              "engine": {
+                "status": "running",
+                "score": 10,
+                "snakeLength": 4,
+                "stepMs": 144
+              }
+            }
+          },
+          "bestNormal": "10",
+          "difficulty": null,
+          "keys": [
+            "playground:v1:snake.best.normal",
+            "playground:v1:snake.lastPlayed",
+            "playground:v1:snake.run"
+          ]
+        },
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "clientWidth": 1440,
+          "scrollWidth": 1440,
+          "horizontalOverflow": 0
+        }
+      }
+    },
+    {
+      "file": "after-snake-resume-320x640.png",
+      "phase": "after",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 125045,
+      "sha256": "e6c3326d109daef6a7c04dfe97b5380692d7dba30c603f6abdebe3e10efe93a0",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "same-scenario-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3"
+        },
+        {
+          "name": "dark-theme",
+          "pass": true,
+          "detail": "\"dark\""
+        },
+        {
+          "name": "reduced-motion",
+          "pass": true,
+          "detail": "true"
+        },
+        {
+          "name": "same-round-walked-before-reload",
+          "pass": true,
+          "detail": "{\"status\":\"running\",\"score\":10,\"length\":4,\"direction\":\"right\",\"stepMs\":144,\"bestStored\":\"10\",\"runSavePresent\":true}"
+        },
+        {
+          "name": "pre-start-ready-status",
+          "pass": true,
+          "detail": "ready"
+        },
+        {
+          "name": "pre-start-ready-overlay",
+          "pass": true,
+          "detail": "{\"hidden\":false,\"box\":{\"x\":13,\"y\":254.83,\"top\":254.83,\"right\":307,\"bottom\":548.83,\"left\":13,\"width\":294,\"height\":294},\"kicker\":\"READY\",\"title\":\"吃掉果实，别撞墙\",\"body\":\"方向键 / WASD 控制方向；空格开始。\",\"actionsClass\":\"snake-overlay-actions snake-overlay-actions--resume\"}"
+        },
+        {
+          "name": "single-primary-action",
+          "pass": true,
+          "detail": "primary=primary count=1"
+        },
+        {
+          "name": "no-horizontal-scroll",
+          "pass": true,
+          "detail": "{\"scrollX\":0,\"scrollY\":0,\"clientWidth\":320,\"scrollWidth\":320,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "after-resume-prompt",
+          "pass": true,
+          "detail": "{\"primary\":{\"testid\":\"run-resume\",\"action\":\"primary\",\"text\":\"继续上一局\",\"box\":{\"x\":50,\"y\":447.27,\"top\":447.27,\"right\":156,\"bottom\":491.28,\"left\":50,\"width\":106,\"height\":44.02}},\"resume\":{\"testid\":\"run-resume\",\"action\":\"primary\",\"text\":\"继续上一局\",\"box\":{\"x\":50,\"y\":447.27,\"top\":447.27,\"right\":156,\"bottom\":491.28,\"left\":50,\"width\":106,\"height\":44.02}},\"discard\":{\"testid\":\"run-discard\",\"action\":null,\"text\":\"重新开始\",\"box\":{\"x\":164,\"y\":447.27,\"top\":447.27,\"right\":270,\"bottom\":491.28,\"left\":164,\"width\":106,\"height\":44.02}},\"actions\":[{\"testid\":\"run-resume\",\"action\":\"primary\",\"text\":\"继续上一局\",\"box\":{\"x\":50,\"y\":447.27,\"top\":447.27,\"right\":156,\"bottom\":491.28,\"left\":50,\"width\":106,\"height\":44.02}},{\"testid\":\"run-discard\",\"action\":\"\",\"text\":\"重新开始\",\"box\":{\"x\":164,\"y\":447.27,\"top\":447.27,\"right\":270,\"bottom\":491.28,\"left\":164,\"width\":106,\"height\":44.02}}],\"actionsClass\":\"snake-overlay-actions snake-overlay-actions--resume\"}"
+        },
+        {
+          "name": "after-run-save-restored-ready-state",
+          "pass": true,
+          "detail": "{\"version\":1,\"gameId\":\"snake\",\"mode\":\"normal\",\"daily\":null,\"savedAtType\":\"number\",\"state\":{\"difficulty\":\"normal\",\"roundSeed\":7,\"timing\":{\"accumulator\":0},\"engine\":{\"status\":\"running\",\"score\":10,\"snakeLength\":4,\"stepMs\":144}}}"
+        },
+        {
+          "name": "after-fresh-ready-debug-seam",
+          "pass": true,
+          "detail": "{\"status\":\"ready\",\"score\":0}"
+        },
+        {
+          "name": "after-fresh-ready-hud",
+          "pass": true,
+          "detail": "{\"score\":\"0\",\"length\":\"3\",\"best\":\"10\",\"speed\":\"1.00×\",\"difficulty\":[\"normal\"]}"
+        },
+        {
+          "name": "after-both-buttons-visible-44px",
+          "pass": true,
+          "detail": "{\"resume\":{\"x\":50,\"y\":447.27,\"top\":447.27,\"right\":156,\"bottom\":491.28,\"left\":50,\"width\":106,\"height\":44.02},\"discard\":{\"x\":164,\"y\":447.27,\"top\":447.27,\"right\":270,\"bottom\":491.28,\"left\":164,\"width\":106,\"height\":44.02},\"card\":{\"x\":33,\"y\":291.36,\"top\":291.36,\"right\":287,\"bottom\":512.28,\"left\":33,\"width\":254,\"height\":220.92}}"
+        },
+        {
+          "name": "after-buttons-do-not-overlap",
+          "pass": true,
+          "detail": "{\"resume\":{\"x\":50,\"y\":447.27,\"top\":447.27,\"right\":156,\"bottom\":491.28,\"left\":50,\"width\":106,\"height\":44.02},\"discard\":{\"x\":164,\"y\":447.27,\"top\":447.27,\"right\":270,\"bottom\":491.28,\"left\":164,\"width\":106,\"height\":44.02}}"
+        }
+      ],
+      "played": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "stepMs": 144,
+        "bestStored": "10",
+        "runSavePresent": true
+      },
+      "layout": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "debugStatus": "ready",
+        "debugScore": 0,
+        "theme": "dark",
+        "reducedMotion": true,
+        "statusAttr": "ready",
+        "debugTicksAttr": null,
+        "overlay": {
+          "hidden": false,
+          "box": {
+            "x": 13,
+            "y": 254.83,
+            "top": 254.83,
+            "right": 307,
+            "bottom": 548.83,
+            "left": 13,
+            "width": 294,
+            "height": 294
+          },
+          "kicker": "READY",
+          "title": "吃掉果实，别撞墙",
+          "body": "方向键 / WASD 控制方向；空格开始。",
+          "actionsClass": "snake-overlay-actions snake-overlay-actions--resume"
+        },
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局",
+          "box": {
+            "x": 50,
+            "y": 447.27,
+            "top": 447.27,
+            "right": 156,
+            "bottom": 491.28,
+            "left": 50,
+            "width": 106,
+            "height": 44.02
+          }
+        },
+        "resume": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局",
+          "box": {
+            "x": 50,
+            "y": 447.27,
+            "top": 447.27,
+            "right": 156,
+            "bottom": 491.28,
+            "left": 50,
+            "width": 106,
+            "height": 44.02
+          }
+        },
+        "discard": {
+          "testid": "run-discard",
+          "action": null,
+          "text": "重新开始",
+          "box": {
+            "x": 164,
+            "y": 447.27,
+            "top": 447.27,
+            "right": 270,
+            "bottom": 491.28,
+            "left": 164,
+            "width": 106,
+            "height": 44.02
+          }
+        },
+        "singlePrimaryCount": 1,
+        "actionCount": 2,
+        "actions": [
+          {
+            "testid": "run-resume",
+            "action": "primary",
+            "text": "继续上一局",
+            "box": {
+              "x": 50,
+              "y": 447.27,
+              "top": 447.27,
+              "right": 156,
+              "bottom": 491.28,
+              "left": 50,
+              "width": 106,
+              "height": 44.02
+            }
+          },
+          {
+            "testid": "run-discard",
+            "action": "",
+            "text": "重新开始",
+            "box": {
+              "x": 164,
+              "y": 447.27,
+              "top": 447.27,
+              "right": 270,
+              "bottom": 491.28,
+              "left": 164,
+              "width": 106,
+              "height": 44.02
+            }
+          }
+        ],
+        "card": {
+          "box": {
+            "x": 33,
+            "y": 291.36,
+            "top": 291.36,
+            "right": 287,
+            "bottom": 512.28,
+            "left": 33,
+            "width": 254,
+            "height": 220.92
+          },
+          "insideOverlay": true
+        },
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "storage": {
+          "runSaveKey": "playground:v1:snake.run",
+          "runSavePresent": true,
+          "runSave": {
+            "version": 1,
+            "gameId": "snake",
+            "mode": "normal",
+            "daily": null,
+            "savedAtType": "number",
+            "state": {
+              "difficulty": "normal",
+              "roundSeed": 7,
+              "timing": {
+                "accumulator": 0
+              },
+              "engine": {
+                "status": "running",
+                "score": 10,
+                "snakeLength": 4,
+                "stepMs": 144
+              }
+            }
+          },
+          "bestNormal": "10",
+          "difficulty": null,
+          "keys": [
+            "playground:v1:snake.best.normal",
+            "playground:v1:snake.lastPlayed",
+            "playground:v1:snake.run"
+          ]
+        },
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "horizontalOverflow": 0
+        }
+      }
+    },
+    {
+      "file": "before-snake-resume-1440x1000.png",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "viewportPx": {
+        "width": 1440,
+        "height": 1000
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 373260,
+      "sha256": "af2ce9fe4b1b6877c0bf0ab55d7594096bf594371f404751b6244cf890abfc80",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "same-scenario-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3"
+        },
+        {
+          "name": "dark-theme",
+          "pass": true,
+          "detail": "\"dark\""
+        },
+        {
+          "name": "reduced-motion",
+          "pass": true,
+          "detail": "true"
+        },
+        {
+          "name": "same-round-walked-before-reload",
+          "pass": true,
+          "detail": "{\"status\":\"running\",\"score\":10,\"length\":4,\"direction\":\"right\",\"stepMs\":144,\"bestStored\":\"10\",\"runSavePresent\":false}"
+        },
+        {
+          "name": "pre-start-ready-status",
+          "pass": true,
+          "detail": "ready"
+        },
+        {
+          "name": "pre-start-ready-overlay",
+          "pass": true,
+          "detail": "{\"hidden\":false,\"box\":{\"x\":222,\"y\":193.14,\"top\":193.14,\"right\":900,\"bottom\":871.14,\"left\":222,\"width\":678,\"height\":678},\"kicker\":\"READY\",\"title\":\"吃掉果实，别撞墙\",\"body\":\"方向键 / WASD 控制方向；空格开始。\",\"actionsClass\":\"snake-overlay-actions\"}"
+        },
+        {
+          "name": "single-primary-action",
+          "pass": true,
+          "detail": "primary=primary count=1"
+        },
+        {
+          "name": "no-horizontal-scroll",
+          "pass": true,
+          "detail": "{\"scrollX\":0,\"scrollY\":0,\"clientWidth\":1440,\"scrollWidth\":1440,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "before-old-ready-primary",
+          "pass": true,
+          "detail": "{\"primary\":{\"testid\":null,\"action\":\"primary\",\"text\":\"开始游戏\",\"box\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":406,\"width\":310,\"height\":45.55}},\"resume\":null,\"discard\":null,\"actions\":[{\"testid\":\"\",\"action\":\"primary\",\"text\":\"开始游戏\",\"box\":{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":406,\"width\":310,\"height\":45.55}}],\"actionsClass\":\"snake-overlay-actions\"}"
+        },
+        {
+          "name": "before-no-run-save",
+          "pass": true,
+          "detail": "{\"runSaveKey\":\"playground:v1:snake.run\",\"runSavePresent\":false,\"runSave\":null,\"bestNormal\":\"10\",\"difficulty\":null,\"keys\":[\"playground:v1:snake.best.normal\",\"playground:v1:snake.lastPlayed\"]}"
+        },
+        {
+          "name": "before-fresh-ready-hud",
+          "pass": true,
+          "detail": "{\"score\":\"0\",\"length\":\"3\",\"best\":\"10\",\"speed\":\"1.00×\",\"difficulty\":[\"normal\"]}"
+        },
+        {
+          "name": "before-ready-button-44px",
+          "pass": true,
+          "detail": "{\"x\":406,\"y\":568.53,\"top\":568.53,\"right\":716,\"bottom\":614.08,\"left\":406,\"width\":310,\"height\":45.55}"
+        }
+      ],
+      "played": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "stepMs": 144,
+        "bestStored": "10",
+        "runSavePresent": false
+      },
+      "layout": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "debugStatus": "ready",
+        "debugScore": 0,
+        "theme": "dark",
+        "reducedMotion": true,
+        "statusAttr": "ready",
+        "debugTicksAttr": null,
+        "overlay": {
+          "hidden": false,
+          "box": {
+            "x": 222,
+            "y": 193.14,
+            "top": 193.14,
+            "right": 900,
+            "bottom": 871.14,
+            "left": 222,
+            "width": 678,
+            "height": 678
+          },
+          "kicker": "READY",
+          "title": "吃掉果实，别撞墙",
+          "body": "方向键 / WASD 控制方向；空格开始。",
+          "actionsClass": "snake-overlay-actions"
+        },
+        "primary": {
+          "testid": null,
+          "action": "primary",
+          "text": "开始游戏",
+          "box": {
+            "x": 406,
+            "y": 568.53,
+            "top": 568.53,
+            "right": 716,
+            "bottom": 614.08,
+            "left": 406,
+            "width": 310,
+            "height": 45.55
+          }
+        },
+        "resume": null,
+        "discard": null,
+        "singlePrimaryCount": 1,
+        "actionCount": 1,
+        "actions": [
+          {
+            "testid": "",
+            "action": "primary",
+            "text": "开始游戏",
+            "box": {
+              "x": 406,
+              "y": 568.53,
+              "top": 568.53,
+              "right": 716,
+              "bottom": 614.08,
+              "left": 406,
+              "width": 310,
+              "height": 45.55
+            }
+          }
+        ],
+        "card": {
+          "box": {
+            "x": 381,
+            "y": 421.2,
+            "top": 421.2,
+            "right": 741,
+            "bottom": 643.08,
+            "left": 381,
+            "width": 360,
+            "height": 221.88
+          },
+          "insideOverlay": true
+        },
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "storage": {
+          "runSaveKey": "playground:v1:snake.run",
+          "runSavePresent": false,
+          "runSave": null,
+          "bestNormal": "10",
+          "difficulty": null,
+          "keys": [
+            "playground:v1:snake.best.normal",
+            "playground:v1:snake.lastPlayed"
+          ]
+        },
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "clientWidth": 1440,
+          "scrollWidth": 1440,
+          "horizontalOverflow": 0
+        }
+      }
+    },
+    {
+      "file": "before-snake-resume-320x640.png",
+      "phase": "before",
+      "viewport": "320x640",
+      "viewportPx": {
+        "width": 320,
+        "height": 640
+      },
+      "engine": "chromium",
+      "theme": "dark",
+      "dpr": 1,
+      "png": {
+        "width": 320,
+        "height": 640
+      },
+      "bytes": 124559,
+      "sha256": "61826628880617c7cd364c21a9cd70c9ffa30e79e93c503b881fa3fe80a9dfb7",
+      "assertions": [
+        {
+          "name": "no-page-errors",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "same-scenario-hash",
+          "pass": true,
+          "detail": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3"
+        },
+        {
+          "name": "dark-theme",
+          "pass": true,
+          "detail": "\"dark\""
+        },
+        {
+          "name": "reduced-motion",
+          "pass": true,
+          "detail": "true"
+        },
+        {
+          "name": "same-round-walked-before-reload",
+          "pass": true,
+          "detail": "{\"status\":\"running\",\"score\":10,\"length\":4,\"direction\":\"right\",\"stepMs\":144,\"bestStored\":\"10\",\"runSavePresent\":false}"
+        },
+        {
+          "name": "pre-start-ready-status",
+          "pass": true,
+          "detail": "ready"
+        },
+        {
+          "name": "pre-start-ready-overlay",
+          "pass": true,
+          "detail": "{\"hidden\":false,\"box\":{\"x\":13,\"y\":254.83,\"top\":254.83,\"right\":307,\"bottom\":548.83,\"left\":13,\"width\":294,\"height\":294},\"kicker\":\"READY\",\"title\":\"吃掉果实，别撞墙\",\"body\":\"方向键 / WASD 控制方向；空格开始。\",\"actionsClass\":\"snake-overlay-actions\"}"
+        },
+        {
+          "name": "single-primary-action",
+          "pass": true,
+          "detail": "primary=primary count=1"
+        },
+        {
+          "name": "no-horizontal-scroll",
+          "pass": true,
+          "detail": "{\"scrollX\":0,\"scrollY\":0,\"clientWidth\":320,\"scrollWidth\":320,\"horizontalOverflow\":0}"
+        },
+        {
+          "name": "before-old-ready-primary",
+          "pass": true,
+          "detail": "{\"primary\":{\"testid\":null,\"action\":\"primary\",\"text\":\"开始游戏\",\"box\":{\"x\":50,\"y\":446.5,\"top\":446.5,\"right\":270,\"bottom\":492.05,\"left\":50,\"width\":220,\"height\":45.55}},\"resume\":null,\"discard\":null,\"actions\":[{\"testid\":\"\",\"action\":\"primary\",\"text\":\"开始游戏\",\"box\":{\"x\":50,\"y\":446.5,\"top\":446.5,\"right\":270,\"bottom\":492.05,\"left\":50,\"width\":220,\"height\":45.55}}],\"actionsClass\":\"snake-overlay-actions\"}"
+        },
+        {
+          "name": "before-no-run-save",
+          "pass": true,
+          "detail": "{\"runSaveKey\":\"playground:v1:snake.run\",\"runSavePresent\":false,\"runSave\":null,\"bestNormal\":\"10\",\"difficulty\":null,\"keys\":[\"playground:v1:snake.best.normal\",\"playground:v1:snake.lastPlayed\"]}"
+        },
+        {
+          "name": "before-fresh-ready-hud",
+          "pass": true,
+          "detail": "{\"score\":\"0\",\"length\":\"3\",\"best\":\"10\",\"speed\":\"1.00×\",\"difficulty\":[\"normal\"]}"
+        },
+        {
+          "name": "before-ready-button-44px",
+          "pass": true,
+          "detail": "{\"x\":50,\"y\":446.5,\"top\":446.5,\"right\":270,\"bottom\":492.05,\"left\":50,\"width\":220,\"height\":45.55}"
+        }
+      ],
+      "played": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "stepMs": 144,
+        "bestStored": "10",
+        "runSavePresent": false
+      },
+      "layout": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "debugStatus": "ready",
+        "debugScore": 0,
+        "theme": "dark",
+        "reducedMotion": true,
+        "statusAttr": "ready",
+        "debugTicksAttr": null,
+        "overlay": {
+          "hidden": false,
+          "box": {
+            "x": 13,
+            "y": 254.83,
+            "top": 254.83,
+            "right": 307,
+            "bottom": 548.83,
+            "left": 13,
+            "width": 294,
+            "height": 294
+          },
+          "kicker": "READY",
+          "title": "吃掉果实，别撞墙",
+          "body": "方向键 / WASD 控制方向；空格开始。",
+          "actionsClass": "snake-overlay-actions"
+        },
+        "primary": {
+          "testid": null,
+          "action": "primary",
+          "text": "开始游戏",
+          "box": {
+            "x": 50,
+            "y": 446.5,
+            "top": 446.5,
+            "right": 270,
+            "bottom": 492.05,
+            "left": 50,
+            "width": 220,
+            "height": 45.55
+          }
+        },
+        "resume": null,
+        "discard": null,
+        "singlePrimaryCount": 1,
+        "actionCount": 1,
+        "actions": [
+          {
+            "testid": "",
+            "action": "primary",
+            "text": "开始游戏",
+            "box": {
+              "x": 50,
+              "y": 446.5,
+              "top": 446.5,
+              "right": 270,
+              "bottom": 492.05,
+              "left": 50,
+              "width": 220,
+              "height": 45.55
+            }
+          }
+        ],
+        "card": {
+          "box": {
+            "x": 33,
+            "y": 290.59,
+            "top": 290.59,
+            "right": 287,
+            "bottom": 513.05,
+            "left": 33,
+            "width": 254,
+            "height": 222.45
+          },
+          "insideOverlay": true
+        },
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "storage": {
+          "runSaveKey": "playground:v1:snake.run",
+          "runSavePresent": false,
+          "runSave": null,
+          "bestNormal": "10",
+          "difficulty": null,
+          "keys": [
+            "playground:v1:snake.best.normal",
+            "playground:v1:snake.lastPlayed"
+          ]
+        },
+        "document": {
+          "scrollX": 0,
+          "scrollY": 0,
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "horizontalOverflow": 0
+        }
+      }
+    }
+  ]
+}
