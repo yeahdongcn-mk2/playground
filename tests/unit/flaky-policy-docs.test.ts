@@ -152,7 +152,7 @@ describe('flaky policy docs', () => {
     const pinned = resolveCaptureImage();
     expect(section).toContain(pinned.reference);
     expect(section).toMatch(/playwright install/);
-    expect(section).toContain('20 分钟');
+    expect(section).not.toMatch(/(?<!\d)20 分钟/);
     expect(section).toContain('30 分钟');
 
     // The bounded wrapper stays documented as a rollback path, even though no
@@ -188,7 +188,7 @@ describe('flaky policy docs', () => {
 
     // The verify job runs in the pinned image and no longer installs browsers.
     expect(verifyImage).toBe(pinned.reference);
-    expect(jobTimeout).toBe(20);
+    expect(jobTimeout).toBe(30);
     expect(section).toContain(pinned.reference);
     expect(section).toContain(`${jobTimeout} 分钟`);
 
