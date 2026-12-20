@@ -398,7 +398,9 @@ const vector = directions.vector(); // 对角线已归一化
 
 **与挑战 / 幽灵 / 每日 / 存档导出导入的关系**：挑战链接 `?challenge=` 与镇煞幽灵回放 `?ghost=` 不进入续玩契约，三端断言其不读取、不写入、不删除任何 `<gameId>.run` 键且不出现续玩入口；每日一局只有 `?daily=<当天且与快照日期一致>` 才可继续，换日或日期不匹配时不显示续玩入口、不改写也不删除原快照，每日模式写入时信封带 `mode: 'daily'` 与当天日期，挑战 / 幽灵不写每日快照。续玩键位于 `playground:v1:` 命名空间，随存档导出 / 导入原样往返：导出的 `keys` 包含未完成快照，导入按整份覆盖写回后重新进入游戏仍能出现「继续上一局」；快照只在本机浏览器保存，不跨设备自动同步（只能手动导出 / 导入）。
 
-**覆盖**：桌面 `tests/e2e/snake.spec.ts` / `tetris.spec.ts` / `2048.spec.ts` / `breakout.spec.ts` / `minesweeper.spec.ts` / `zhen-sha.spec.ts`、Chromium 手机入口 `*.mobile.spec.ts` 与 WebKit 手机入口 `*.mobile.webkit.spec.ts` 只接线六款游戏各自的 `tests/e2e/<gameId>-resume-cases.ts`（共享 helper `tests/e2e/resume-cross-mode.ts` 提供存储 seed、`localStorage` 读 / 写 / 删审计与逐字节快照比对）。除普通局续玩 / 结算 / 重开 / 320×640 断言外，六款游戏均在三个项目断言：挑战局（镇煞另含幽灵回放）不读写删任何 `.run` 键且无续玩入口；损坏 `.run` 自愈只删本键，其它 `playground:v1:` 键逐字节不变；`?daily=<不匹配日期>` 不显示续玩入口、不改写也不删除已存每日信封。
+**覆盖**：桌面 `tests/e2e/snake.spec.ts` / `tetris.spec.ts` / `2048.spec.ts` / `breakout.spec.ts` / `minesweeper.spec.ts` / `zhen-sha.spec.ts`、Chromium 手机入口 `*.mobile.spec.ts` 与 WebKit 手机入口 `*.mobile.webkit.spec.ts` 只接线六款游戏各自的 `tests/e2e/<gameId>-resume-cases.ts`（共享 helper `tests/e2e/resume-cross-mode.ts` 提供存储 seed、`localStorage` 读 / 写 / 删审计与逐字节快照比对）。除普通局续玩 / 结算 / 重开 / 320×640 断言外，六款游戏均在三个项目断言：挑战局（镇煞另含幽灵回放）不读写删任何 `.run` 键且无续玩入口；损坏 `.run` 自愈只删本键，其它 `playground:v1:` 键逐字节不变；`?daily=<不匹配日期>` 不显示续玩入口、不改写也不删除已存每日信封。本文档结构由 `tests/unit/resume-docs.test.ts` 守卫。
+
+用户视角见 [README.md](../README.md) 的「续玩未完成的一局」小节。
 
 ### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）
 
