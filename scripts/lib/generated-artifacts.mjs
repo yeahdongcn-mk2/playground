@@ -243,11 +243,12 @@ export const GENERATED_ARTIFACTS = Object.freeze(
         'docs/snake-design.md',
         'tests/unit/e2e-doc-counts.test.ts',
         'tests/unit/browser-coverage-docs.test.ts',
+        'tests/unit/snake-design-docs.test.ts',
       ],
       triggers: ['tests/e2e/', 'playwright.config.ts'],
       updateCommands: ['npx playwright test --list'],
       verifyScripts: ['test:unit'],
-      note: '改 e2e 用例或 Playwright 项目后，必须同一次改动内同步 README.md、docs/framework.md、docs/snake-design.md 的 e2e 计数行、EXPECTED_E2E_COUNTS，以及 tests/unit/browser-coverage-docs.test.ts 的 WebKit spec 清单与计数；docs/snake-design.md 只有 CI 生成的单测计数行按 unit-test-counts 豁免，其 e2e 计数必须随本清单同步。',
+      note: '改 e2e 用例或 Playwright 项目后，必须同一次改动内同步 README.md、docs/framework.md、docs/snake-design.md 的 e2e 计数行、EXPECTED_E2E_COUNTS，以及 tests/unit/browser-coverage-docs.test.ts 的 WebKit spec 清单与计数；tests/unit/snake-design-docs.test.ts 的贪食蛇 e2e 分项守卫必须与 e2e 计数同一次改动同步；docs/snake-design.md 只有 CI 生成的单测计数行按 unit-test-counts 豁免，其 e2e 计数必须随本清单同步。',
     },
     {
       id: 'budget-docs',
