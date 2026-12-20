@@ -1,0 +1,27 @@
+{
+  "scenario": "60 onUpdate frames spaced 16ms apart (t0 .. t0+944ms) with a real BreakoutEngine advanced each frame, fixed Date.now via Vitest fake Date, then one in-window frame at t0+1000 and a blur force-save at t0+1020",
+  "key": "playground:v1:breakout.run",
+  "measure": "localStorage.setItem calls for the run save key",
+  "environment": "Vitest 5.1.0 / jsdom 30.1.3, mocked Canvas2D runtime and BreakoutScene (same seams as src/games/breakout/view.test.ts)",
+  "frames": 60,
+  "frameIntervalMs": 16,
+  "frameSpanMs": 944,
+  "before": {
+    "revision": "020117a6b1461f94738f0347773aa84d22c0854d",
+    "frameWrites": 60,
+    "lastFrameSavedAt": 1796342730944,
+    "t1000FrameWrites": 1,
+    "blurForcedWrites": 1,
+    "blurSavedAt": 1796342731020,
+    "blurLatestSnapshotMatches": true
+  },
+  "after": {
+    "revision": "22fb1e425e06231610ba5288b9d180531e77e4a6",
+    "frameWrites": 4,
+    "lastFrameSavedAt": 1796342730912,
+    "t1000FrameWrites": 0,
+    "blurForcedWrites": 1,
+    "blurSavedAt": 1796342731020,
+    "blurLatestSnapshotMatches": true
+  }
+}
