@@ -647,6 +647,40 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     }
   });
 
+  it('pins the key Minesweeper assertion conditions and scenario steps', () => {
+    for (const condition of [
+      "assert('ready-status', probe.status === 'ready', String(probe.status));",
+      "assert('ready-timer', probe.timer === '0:00', probe.timer);",
+      "assert('ready-status-label', probe.statusText === '待开始', probe.statusText);",
+      "probe.boardSummary === '9 × 9 · 10 雷'",
+      "saved.state?.status === 'playing'",
+      "saved.state?.config?.rows === 9",
+      "saved.state?.config?.cols === 9",
+      "saved.state?.config?.mines === 10",
+      "typeof saved.state?.elapsedMs === 'number'",
+      'saved.state.elapsedMs >= 1_000',
+      'saved.state?.safeClickRevealed === true',
+      'saved.state?.revealedCells > 0',
+    ]) {
+      expect(captureSource, `capture script pins condition: ${condition}`).toContain(
+        condition,
+      );
+    }
+    for (const step of [
+      'const SAFE_CELL_INDEX = 7 * 9 + 4;',
+      'const engine = state?.engine;',
+      'cell?.revealed === true',
+      'cell?.flagged === true',
+      'boardCells[SAFE_CELL_INDEX]?.revealed',
+      'await firstCell.click();',
+      'await page.waitForTimeout(1_200);',
+      "await page.reload({ waitUntil: 'networkidle' });",
+      'await settleCapturePaint(page);',
+    ]) {
+      expect(captureSource, `capture script pins step: ${step}`).toContain(step);
+    }
+  });
+
   it('records the Minesweeper probe shape and ready-board fields', () => {
     expect(beforeRows).toHaveLength(2);
     expect(afterRows).toHaveLength(2);
