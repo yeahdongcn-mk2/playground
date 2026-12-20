@@ -124,11 +124,11 @@
           "gameId": "minesweeper",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797755687869,
+          "savedAt": 1797801570366,
           "state": {
             "seed": 1,
             "status": "playing",
-            "elapsedMs": 1000.1000003814697,
+            "elapsedMs": 1000.0999994277954,
             "config": {
               "rows": 9,
               "cols": 9,
@@ -254,7 +254,7 @@
           "gameId": "minesweeper",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797755691416,
+          "savedAt": 1797801573867,
           "state": {
             "seed": 1,
             "status": "playing",
