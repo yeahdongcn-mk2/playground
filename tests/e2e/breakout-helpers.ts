@@ -7,6 +7,9 @@ import {
 
 export const DIFFICULTY_KEY = 'playground:v1:breakout.difficulty';
 
+/** Namespaced localStorage key of an unfinished ordinary/daily breakout round. */
+export const RUN_SAVE_KEY = 'playground:v1:breakout.run';
+
 export type BreakoutTier = 'easy' | 'normal' | 'hard';
 
 const BEST_SCORE_KEY_PREFIX = 'playground:v1:breakout.best.';
