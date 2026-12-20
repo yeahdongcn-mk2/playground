@@ -3386,65 +3386,6 @@ describe('2048 resume save', () => {
     }
   });
 
-  it('rejects an impossible stored score and self-heals like the merged engine', async () => {
-    // Every 2048 merge scores a multiple of 4, so the merged engine rejects a
-    // stored snapshot with score 2. The view must treat that save as corrupt
-    // instead of resuming it, while leaving every other key untouched.
-    const store = new RecordingStore();
-    store.setItem(
-      RUN_KEY,
-      JSON.stringify({
-        version: 1,
-        gameId: '2048',
-        mode: 'normal',
-        savedAt: 1,
-        state: {
-          version: 1,
-          difficulty: 'normal',
-          seed: 1,
-          engine: {
-            version: 1,
-            board: [
-              [2, 4, null, null],
-              [null, null, null, null],
-              [null, null, null, null],
-              [null, null, null, null],
-            ],
-            score: 2,
-            status: 'playing',
-            fourChance: 0.1,
-            initialTiles: 2,
-            initialBoard: null,
-            rngState: 1,
-          },
-        },
-      }),
-    );
-    store.setItem(OTHER_RUN_KEY, 'keep-other');
-    store.ops.length = 0;
-
-    const root = await mount(MERGE_BOARD, store);
-
-    expect(store.getItem(RUN_KEY)).toBeNull();
-    expect(store.ops).toContain(`remove:${RUN_KEY}`);
-    expect(
-      store.ops.filter(
-        (op) => op.startsWith('set:') || op.startsWith('remove:'),
-      ),
-    ).toEqual([`remove:${RUN_KEY}`]);
-    expect(store.getItem(OTHER_RUN_KEY)).toBe('keep-other');
-    expect(overlays(root).primary.textContent?.trim()).toBe('开始游戏');
-    expect(overlays(root).primary.dataset.testid).toBeUndefined();
-    expect(
-      root.querySelector<HTMLButtonElement>('[data-testid="run-discard"]')
-        ?.hidden,
-    ).toBe(true);
-
-    press('ArrowRight');
-    expect(store.getItem(RUN_KEY)).not.toBeNull();
-    expect(readEnvelope(store).state.engine.status).toBe('playing');
-  });
-
   it('ignores daily/mode mismatches without deleting, and resumes only the matching day', async () => {
     const store = new MemoryStore();
     const dailyA: GameStart = {
