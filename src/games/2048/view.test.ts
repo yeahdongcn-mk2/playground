@@ -3736,6 +3736,111 @@ describe('2048 resume save', () => {
     ).toBe(true);
   });
 
+  it('does not write 2048.run before the first valid move', async () => {
+    const store = new RecordingStore();
+    const root = await mount(MERGE_BOARD, store);
+    // Pressing the primary start button starts the round without creating a
+    // saved run: the save begins only with the first move that changes the board.
+    overlays(root).primary.click();
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+
+    // Moving up on MERGE_BOARD compacts and merges nothing, so the board does
+    // not change and no save may be written yet.
+    press('ArrowUp');
+    expect(store.getItem(RUN_KEY)).toBeNull();
+
+    press('ArrowLeft');
+    expect(store.getItem(RUN_KEY)).not.toBeNull();
+    expect(readEnvelope(store).state.engine.board).toEqual(debugState().board);
+  });
+
+  it('leaves a waiting saved round untouched on pagehide and hidden visibility', async () => {
+    const store = new RecordingStore();
+    await mount(MERGE_BOARD, store);
+    press('ArrowRight');
+    const savedDebug = debugState();
+    const rawSaved = store.getItem(RUN_KEY);
+    expect(rawSaved).not.toBeNull();
+    closeMounted();
+
+    // Mount into the ready resume prompt, then clear the operation log so only
+    // events occurring while the player has not chosen an action are observed.
+    const reloaded = await mount(MERGE_BOARD, store);
+    expect(overlays(reloaded).primary.dataset.testid).toBe('run-resume');
+    store.ops.length = 0;
+
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 40));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(store.ops.filter((op) => op.endsWith(`:${RUN_KEY}`))).toEqual([]);
+    expect(store.values.get(RUN_KEY)).toBe(rawSaved);
+
+    vi.setSystemTime(new Date(2026, 11, 4, 8, 5, 50));
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(store.ops.filter((op) => op.endsWith(`:${RUN_KEY}`))).toEqual([]);
+    expect(store.values.get(RUN_KEY)).toBe(rawSaved);
+    expect(overlays(reloaded).primary.dataset.testid).toBe('run-resume');
+    expect(textOf(reloaded, 'status')).toBe('准备开始');
+    expect(overlays(reloaded).overlay.hidden).toBe(false);
+
+    // The unchanged save still restores the exact round the prompt offered.
+    overlays(reloaded).primary.click();
+    expect(debugState()).toEqual(savedDebug);
+  });
+
+  it('never touches the run key from pagehide or hidden visibility in challenge and ghost rounds', async () => {
+    const rounds: ReadonlyArray<{
+      readonly name: string;
+      readonly start: GameStart;
+    }> = [
+      {
+        name: 'challenge',
+        start: {
+          seed: 7_777_001,
+          config: { difficulty: 'hard' },
+          challenge: { card: FRIEND_CARD },
+        },
+      },
+      {
+        name: 'ghost',
+        start: {
+          seed: 7_777_002,
+          config: { difficulty: 'normal' },
+          ghost: {
+            version: 1,
+            seed: 5,
+            firstTelegraphTicks: 180,
+            inputs: [],
+            result: { status: 'lost', elapsedMs: 0, perfects: 0 },
+          },
+        },
+      },
+    ];
+    for (const round of rounds) {
+      const store = new RecordingStore();
+      store.setItem(RUN_KEY, 'sentinel-run');
+      store.ops.length = 0;
+      const root = await mount(MERGE_BOARD, store, round.start);
+      press('ArrowRight');
+      expect(textOf(root, 'status'), round.name).toBe('进行中');
+
+      window.dispatchEvent(new Event('pagehide'));
+      const hidden = vi.spyOn(document, 'hidden', 'get');
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      hidden.mockRestore();
+
+      expect(
+        store.ops.filter((op) => op.endsWith(`:${RUN_KEY}`)),
+        round.name,
+      ).toEqual([]);
+      expect(store.values.get(RUN_KEY), round.name).toBe('sentinel-run');
+      closeMounted();
+    }
+  });
+
   it('refreshes savedAt on pagehide and page visibility without changing the round', async () => {
     const store = new MemoryStore();
     const root = await mount(MERGE_BOARD, store);
