@@ -10,6 +10,23 @@ import {
   openMinesweeper,
   readState,
 } from './minesweeper-helpers';
+import {
+  asDailyRunEnvelope,
+  expectNoResumeEntry,
+  expectResumeGameMounted,
+  installRunKeyAudit,
+  prepareResumeStorage,
+  readRunKeyAudit,
+  RESUME_RUN_KEYS,
+  resumeChallengePath,
+  resumeDailyPath,
+  resumeNormalDebugPath,
+  snapshotPlaygroundStorage,
+  startRoundWithSaveActivity,
+  stopRunKeyAudit,
+  verifyResumeDailyDates,
+  withoutStorageKey,
+} from './resume-cross-mode';
 
 /**
  * Shared minesweeper resume-save cases for the desktop Chromium entry
@@ -283,6 +300,83 @@ export function defineMinesweeperResumeCases(): void {
       await expectResumePrompt(page);
       await expectNoHorizontalOverflow(page);
       await expectResumeButtonsInViewport(page);
+    });
+
+    test('challenge rounds never read, write or delete any run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        'minesweeper',
+        '{"stale":"challenge-does-not-touch"}',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeChallengePath('minesweeper'));
+      await expectResumeGameMounted(page, 'minesweeper');
+      await expectNoResumeEntry(page, 'minesweeper');
+      await startRoundWithSaveActivity(page, 'minesweeper');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit).toEqual({ reads: [], writes: [], removes: [] });
+      await stopRunKeyAudit(page);
+      expect(await snapshotPlaygroundStorage(page)).toEqual(before);
+    });
+
+    test('corrupt run snapshots self-heal only the game run key', async ({
+      page,
+    }) => {
+      const before = await prepareResumeStorage(
+        page,
+        'minesweeper',
+        '{"version":1,"gameId":"minesweeper","mode":"normal","savedAt":1,"state":{"broken":',
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeNormalDebugPath('minesweeper'));
+      await expectResumeGameMounted(page, 'minesweeper');
+      await expectNoResumeEntry(page, 'minesweeper');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads.length).toBeGreaterThan(0);
+      expect(audit.reads.every((key) => key === RUN_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([RUN_KEY]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotPlaygroundStorage(page)).toEqual(
+        withoutStorageKey(before, RESUME_RUN_KEYS.minesweeper),
+      );
+    });
+
+    test('a mismatched daily link neither resumes nor rewrites the stored run key', async ({
+      page,
+    }) => {
+      await startNormalRound(page, SPLIT_MINES);
+      const raw = await readRunKey(page);
+      expect(raw).not.toBeNull();
+      if (raw === null) {
+        return;
+      }
+      const dates = verifyResumeDailyDates('minesweeper');
+      const before = await prepareResumeStorage(
+        page,
+        'minesweeper',
+        asDailyRunEnvelope(raw, dates.stored),
+      );
+      await installRunKeyAudit(page);
+
+      await page.goto(resumeDailyPath('minesweeper', dates.mismatch));
+      await expectResumeGameMounted(page, 'minesweeper');
+      await expect(page.getByTestId('daily-notice')).toHaveCount(0);
+      await expectNoResumeEntry(page, 'minesweeper');
+
+      const audit = await readRunKeyAudit(page);
+      expect(audit.reads).toContain(RUN_KEY);
+      expect(audit.reads.every((key) => key === RUN_KEY)).toBe(true);
+      expect(audit.writes).toEqual([]);
+      expect(audit.removes).toEqual([]);
+      await stopRunKeyAudit(page);
+      expect(await snapshotPlaygroundStorage(page)).toEqual(before);
     });
   });
 }

@@ -1196,10 +1196,11 @@ describe('browser coverage documentation', () => {
     // export / import cases, the PWA offline shell cases, the 2048 READY
     // two-run byte guard, the ghost wall / lobby ghost entry cases, the six
     // shared settlement achievement cases, the shared minesweeper / zhen-sha /
-    // snake / tetris / 2048 / breakout resume cases and the zhen-sha
-    // settlement / first-screen / seal-download cases on top of the contract /
-    // smoke cases.
-    expect(webkit).toBe(144);
+    // snake / tetris / 2048 / breakout resume cases (including the shared
+    // cross-mode assertions for challenge / ghost, corrupt self-heal and a
+    // mismatched daily date) and the zhen-sha settlement / first-screen /
+    // seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(163);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
