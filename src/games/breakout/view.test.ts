@@ -3754,6 +3754,231 @@ describe('breakout resume save', () => {
     expect(runKeyOps(store)).toContain(`set:${RUN_KEY}`);
   });
 
+  it('throttles per-frame onUpdate saves inside the window and writes after it', async () => {
+    const store = new RecordingStore();
+    const root = await mount(READY_HASH, store);
+    primaryButton(root).click();
+    const config = runtimeState.configs.at(-1);
+    if (!config?.onUpdate) {
+      throw new Error('Expected the runtime to wire an onUpdate callback');
+    }
+    const engine = requireEngine();
+    const snapshotSpy = vi.spyOn(engine, 'snapshot');
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+    const runSaveStringifyCalls = (): number =>
+      stringifySpy.mock.calls.filter((call) => {
+        const value: unknown = call[0];
+        if (typeof value !== 'object' || value === null) {
+          return false;
+        }
+        const record = value as Record<string, unknown>;
+        const nested = record.state;
+        return (
+          'engine' in record ||
+          (typeof nested === 'object' &&
+            nested !== null &&
+            'engine' in (nested as Record<string, unknown>))
+        );
+      }).length;
+
+    sceneState.advanceOnUpdate = true;
+    store.ops.length = 0;
+    const t0 = Date.now();
+
+    // The first frame writes the moved snapshot and starts the window.
+    config.onUpdate(t0, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    const firstFrame = readEnvelope(store);
+    expect(firstFrame.savedAt).toBe(t0);
+    expect(firstFrame.state.engine).toEqual(engine.snapshot());
+    const movedState = engine.snapshot();
+
+    // Consecutive frames inside the window keep advancing the engine without
+    // snapshotting, serializing or writing breakout.run again.
+    store.ops.length = 0;
+    snapshotSpy.mockClear();
+    stringifySpy.mockClear();
+    for (const offset of [16, 50, 100, 200]) {
+      vi.setSystemTime(t0 + offset);
+      config.onUpdate(t0 + offset, 16);
+    }
+    expect(runKeyOps(store)).toEqual([]);
+    expect(snapshotSpy).not.toHaveBeenCalled();
+    expect(runSaveStringifyCalls()).toBe(0);
+    expect(engine.snapshot()).not.toEqual(movedState);
+    expect(readEnvelope(store)).toEqual(firstFrame);
+    store.ops.length = 0;
+
+    // Once the throttle window has elapsed the next frame saves the latest
+    // snapshot again.
+    vi.setSystemTime(t0 + 500);
+    config.onUpdate(t0 + 500, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    const afterWindow = readEnvelope(store);
+    expect(afterWindow.savedAt).toBe(t0 + 500);
+    expect(afterWindow.state.engine).toEqual(engine.snapshot());
+    expect(afterWindow.state.engine).not.toEqual(movedState);
+  });
+
+  it('forces the latest snapshot on pause, hidden and pagehide inside the throttle window', async () => {
+    const store = new RecordingStore();
+    const root = await mount(READY_HASH, store);
+    primaryButton(root).click();
+    const config = runtimeState.configs.at(-1);
+    if (!config?.onUpdate) {
+      throw new Error('Expected the runtime to wire an onUpdate callback');
+    }
+    const engine = requireEngine();
+    sceneState.advanceOnUpdate = true;
+    store.ops.length = 0;
+    const t0 = Date.now();
+
+    // One frame opens the throttle window.
+    config.onUpdate(t0, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    store.ops.length = 0;
+
+    // A frame inside the window advances state without writing, then blur
+    // pauses and force-saves that latest snapshot.
+    vi.setSystemTime(t0 + 50);
+    config.onUpdate(t0 + 50, 16);
+    expect(runKeyOps(store)).toEqual([]);
+    const beforePause = engine.snapshot();
+    vi.setSystemTime(t0 + 80);
+    window.dispatchEvent(new Event('blur'));
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    const paused = readEnvelope(store);
+    expect(paused.savedAt).toBe(t0 + 80);
+    expect(paused.state.engine).toEqual(beforePause);
+    store.ops.length = 0;
+
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    try {
+      // Another in-window frame is skipped; hiding the tab flushes it.
+      vi.setSystemTime(t0 + 120);
+      config.onUpdate(t0 + 120, 16);
+      expect(runKeyOps(store)).toEqual([]);
+      const beforeHide = engine.snapshot();
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      vi.setSystemTime(t0 + 150);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+      const hiddenEnvelope = readEnvelope(store);
+      expect(hiddenEnvelope.savedAt).toBe(t0 + 150);
+      expect(hiddenEnvelope.state.engine).toEqual(beforeHide);
+      store.ops.length = 0;
+
+      // pagehide force-saves the latest in-window frame too.
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => false,
+      });
+      vi.setSystemTime(t0 + 200);
+      config.onUpdate(t0 + 200, 16);
+      expect(runKeyOps(store)).toEqual([]);
+      const beforePageHide = engine.snapshot();
+      vi.setSystemTime(t0 + 230);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+      const pageHidden = readEnvelope(store);
+      expect(pageHidden.savedAt).toBe(t0 + 230);
+      expect(pageHidden.state.engine).toEqual(beforePageHide);
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+  });
+
+  it('keeps hiding and restoring a resumed round working and force-saves its latest snapshot', async () => {
+    const store = new RecordingStore();
+    const root = await mount(READY_HASH, store);
+    primaryButton(root).click();
+    const config = runtimeState.configs.at(-1);
+    if (!config?.onUpdate) {
+      throw new Error('Expected the runtime to wire an onUpdate callback');
+    }
+    sceneState.advanceOnUpdate = true;
+    const t0 = Date.now();
+    config.onUpdate(t0, 48);
+    closeMount();
+
+    const reloaded = await remount(READY_HASH, store);
+    expect(primaryButton(reloaded).dataset.testid).toBe('run-resume');
+    primaryButton(reloaded).click();
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    const runtime = runtimeState.runtimes.at(-1);
+    if (!runtime) {
+      throw new Error('Expected createCanvas2D to create a runtime');
+    }
+    const resumedConfig = runtimeState.configs.at(-1);
+    if (!resumedConfig?.onUpdate) {
+      throw new Error('Expected the runtime to wire an onUpdate callback');
+    }
+    const engine = requireEngine();
+    sceneState.advanceOnUpdate = true;
+    store.ops.length = 0;
+
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    try {
+      // The resumed round starts a fresh throttle window for its frames.
+      vi.setSystemTime(t0 + 1000);
+      resumedConfig.onUpdate(t0 + 1000, 16);
+      expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+      store.ops.length = 0;
+
+      // An in-window frame advances state without saving; hiding the page
+      // pauses the loop and force-saves that latest snapshot.
+      vi.setSystemTime(t0 + 1100);
+      resumedConfig.onUpdate(t0 + 1100, 16);
+      expect(runKeyOps(store)).toEqual([]);
+      const latestBeforeHide = engine.snapshot();
+      const pausesBefore = runtime.pause.mock.calls.length;
+      const resumesBefore = runtime.resume.mock.calls.length;
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      vi.setSystemTime(t0 + 1150);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.pause).toHaveBeenCalledTimes(pausesBefore + 1);
+      expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+      const hiddenEnvelope = readEnvelope(store);
+      expect(hiddenEnvelope.savedAt).toBe(t0 + 1150);
+      expect(hiddenEnvelope.state.engine).toEqual(latestBeforeHide);
+      store.ops.length = 0;
+
+      // Showing the page resumes the loop and keeps the saved round intact.
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => false,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime.resume).toHaveBeenCalledTimes(resumesBefore + 1);
+      expect(gameRoot(reloaded).dataset.status).toBe('running');
+      expect(readEnvelope(store).state.engine).toEqual(latestBeforeHide);
+      expect(store.getItem(RUN_KEY)).not.toBeNull();
+      store.ops.length = 0;
+
+      // The restored round keeps persisting after the window elapses.
+      vi.setSystemTime(t0 + 1500);
+      resumedConfig.onUpdate(t0 + 1500, 16);
+      expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+      expect(readEnvelope(store).state.engine).toEqual(engine.snapshot());
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+  });
+
   it('skips scene updates and leaves the saved snapshot untouched while the resume prompt is open', async () => {
     const store = new RecordingStore();
     const root = await mount(READY_HASH, store);
