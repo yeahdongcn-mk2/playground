@@ -475,6 +475,35 @@ describe('check-plan-scope artifact coverage failures', () => {
     }
   });
 
+  it('reports only tests/unit/snake-design-docs.test.ts when that is the only missing e2e count path', () => {
+    const dir = makeTempDir();
+    const scope = E2E_COMPLETE_SCOPE.filter(
+      (path) => path !== 'tests/unit/snake-design-docs.test.ts',
+    );
+    writePlan(dir, plan([task({ scope })]));
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('FAIL:');
+    expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('e2e-test-counts');
+    expect(result.stderr).toContain('scopeCoverage=self，');
+    expect(result.stderr).toContain('  - tests/unit/snake-design-docs.test.ts');
+    for (const path of [
+      'README.md',
+      'docs/framework.md',
+      'docs/snake-design.md',
+      'tests/unit/e2e-doc-counts.test.ts',
+      'tests/unit/browser-coverage-docs.test.ts',
+    ]) {
+      expect(
+        result.stderr,
+        `已覆盖路径 ${path} 不应被报告缺失`,
+      ).not.toContain(`  - ${path}`);
+    }
+  });
+
   it('rejects a partially covered src change and reports only the remaining paths', () => {
     const dir = makeTempDir();
     writePlan(
