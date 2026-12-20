@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { PrEvidenceValidationContext } from '../../scripts/lib/pr-evidence-links.mjs';
 import {
   NON_IMMUTABLE_REF_REASON,
   findPrEvidenceLinkIssues,
   isImmutablePrEvidenceRef,
   parsePrEvidenceLinks,
+  validatePrEvidenceLinks,
 } from '../../scripts/lib/pr-evidence-links.mjs';
 
 const OWNER = 'yeahdongcn-mk2';
@@ -229,5 +231,282 @@ describe('findPrEvidenceLinkIssues', () => {
         reason: NON_IMMUTABLE_REF_REASON,
       },
     ]);
+  });
+});
+
+const BEFORE_PATH = 'evidence/plan-1622/before.png';
+const AFTER_PATH = 'evidence/plan-1622/after.png';
+
+describe('validatePrEvidenceLinks', () => {
+  it('accepts a UI PR with Before and After links pinned to main or a commit SHA', () => {
+    const body = [
+      '## Before / After 证据',
+      '',
+      `- Before: [before](${blobUrl(COMMIT_40, BEFORE_PATH)})`,
+      `- After: ![after](${rawContentUrl('main', AFTER_PATH)})`,
+      `- After raw: ${rawUrl('main', AFTER_PATH)}`,
+    ].join('\n');
+
+    expect(validatePrEvidenceLinks(body, { requiresEvidence: true })).toEqual({
+      ok: true,
+      requiresEvidence: true,
+      missing: [],
+      issues: [],
+    });
+  });
+
+  it('recognises headings that name one group and links in the section below', () => {
+    const body = [
+      '### Before',
+      '',
+      blobUrl(COMMIT_40, BEFORE_PATH),
+      '',
+      '### After',
+      '',
+      rawContentUrl(COMMIT_7, AFTER_PATH),
+    ].join('\n');
+
+    expect(validatePrEvidenceLinks(body, { requiresEvidence: true })).toEqual({
+      ok: true,
+      requiresEvidence: true,
+      missing: [],
+      issues: [],
+    });
+  });
+
+  it('recognises Before and After in Markdown link text', () => {
+    const body = [
+      `- [Before 桌面 1440×1000](${blobUrl(COMMIT_40, BEFORE_PATH)})`,
+      `- [After 桌面 1440×1000](${blobUrl(COMMIT_7, AFTER_PATH)})`,
+    ].join('\n');
+
+    expect(validatePrEvidenceLinks(body, { requiresEvidence: true }).ok).toBe(
+      true,
+    );
+  });
+
+  it('recognises Before and After table columns', () => {
+    const body = [
+      '| 视口 | Before（基线） | After（改动） |',
+      '| --- | --- | --- |',
+      `| 1440×1000 | [Before PNG](${blobUrl(COMMIT_40, BEFORE_PATH)}) | ${rawContentUrl('main', AFTER_PATH)} |`,
+    ].join('\n');
+
+    expect(validatePrEvidenceLinks(body, { requiresEvidence: true }).ok).toBe(
+      true,
+    );
+  });
+
+  it('reports a missing Before group', () => {
+    const body = [
+      '## After',
+      '',
+      `![after](${blobUrl(COMMIT_40, AFTER_PATH)})`,
+    ].join('\n');
+    const result = validatePrEvidenceLinks(body, { requiresEvidence: true });
+
+    expect(result.ok).toBe(false);
+    expect(result.requiresEvidence).toBe(true);
+    expect(result.issues).toEqual([]);
+    expect(result.missing).toHaveLength(1);
+    expect(result.missing[0]?.group).toBe('before');
+    expect(result.missing[0]?.reason).toContain('Before evidence');
+  });
+
+  it('reports a missing After group', () => {
+    const body = [
+      '## Before',
+      '',
+      `![before](${blobUrl('main', BEFORE_PATH)})`,
+    ].join('\n');
+    const result = validatePrEvidenceLinks(body, { requiresEvidence: true });
+
+    expect(result.ok).toBe(false);
+    expect(result.issues).toEqual([]);
+    expect(result.missing.map(({ group }) => group)).toEqual(['after']);
+    expect(result.missing[0]?.reason).toContain('After evidence');
+  });
+
+  it('reports both groups when a UI PR has no evidence links', () => {
+    const result = validatePrEvidenceLinks('Just prose, no evidence links.', {
+      requiresEvidence: true,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.requiresEvidence).toBe(true);
+    expect(result.issues).toEqual([]);
+    expect(result.missing).toEqual([
+      { group: 'before', reason: expect.stringContaining('Before evidence') },
+      { group: 'after', reason: expect.stringContaining('After evidence') },
+    ]);
+  });
+
+  it('does not count unlabelled links as Before or After evidence', () => {
+    const body = `[README](${blobUrl(COMMIT_40, 'evidence/plan-1622/README.md')})`;
+    const result = validatePrEvidenceLinks(body, { requiresEvidence: true });
+
+    expect(result.ok).toBe(false);
+    expect(result.issues).toEqual([]);
+    expect(result.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
+  });
+
+  it('reports blob/agent and raw.githubusercontent branch links with URL, ref and reason', () => {
+    const beforeUrl = blobUrl(AGENT_REF, BEFORE_PATH);
+    const afterUrl = rawContentUrl(AGENT_REF, AFTER_PATH);
+    const body = [
+      `- Before: [before](${beforeUrl})`,
+      `- After: [after](${afterUrl})`,
+    ].join('\n');
+    const result = validatePrEvidenceLinks(body, { requiresEvidence: true });
+
+    expect(result.ok).toBe(false);
+    expect(result.missing).toEqual([]);
+    expect(result.issues).toEqual([
+      { url: beforeUrl, ref: AGENT_REF, reason: NON_IMMUTABLE_REF_REASON },
+      { url: afterUrl, ref: AGENT_REF, reason: NON_IMMUTABLE_REF_REASON },
+    ]);
+  });
+
+  it('reports other mutable branches and malformed SHAs in any PR', () => {
+    const releaseUrl = blobUrl('release-1', BEFORE_PATH);
+    const shortShaUrl = rawUrl('8564ef', AFTER_PATH);
+    const longShaUrl = rawContentUrl('a'.repeat(41), AFTER_PATH);
+    const body = [
+      `- Before: [before](${releaseUrl})`,
+      `- After: [short](${shortShaUrl})`,
+      `- After: [long](${longShaUrl})`,
+    ].join('\n');
+    const result = validatePrEvidenceLinks(body, { requiresEvidence: false });
+
+    expect(result.ok).toBe(false);
+    expect(result.requiresEvidence).toBe(false);
+    expect(result.missing).toEqual([]);
+    expect(result.issues).toEqual([
+      { url: releaseUrl, ref: 'release-1', reason: NON_IMMUTABLE_REF_REASON },
+      { url: shortShaUrl, ref: '8564ef', reason: NON_IMMUTABLE_REF_REASON },
+      {
+        url: longShaUrl,
+        ref: 'a'.repeat(41),
+        reason: NON_IMMUTABLE_REF_REASON,
+      },
+    ]);
+  });
+
+  it('accepts missing evidence on non-UI/evidence PRs', () => {
+    expect(
+      validatePrEvidenceLinks('No evidence links.', {
+        requiresEvidence: false,
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+  });
+
+  it('still rejects mutable branch links on non-UI/evidence PRs', () => {
+    const url = blobUrl(AGENT_REF, BEFORE_PATH);
+    const result = validatePrEvidenceLinks(`See [evidence](${url})`, {
+      requiresEvidence: false,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      requiresEvidence: false,
+      missing: [],
+      issues: [{ url, ref: AGENT_REF, reason: NON_IMMUTABLE_REF_REASON }],
+    });
+  });
+
+  it('derives applicability from changed files when requiresEvidence is omitted', () => {
+    const uiPr = validatePrEvidenceLinks('No links.', {
+      changedFiles: ['src/games/snake/snake-view.ts'],
+    });
+    expect(uiPr.requiresEvidence).toBe(true);
+    expect(uiPr.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
+
+    const evidencePr = validatePrEvidenceLinks('No links.', {
+      changedFiles: ['evidence/plan-1622/README.md'],
+    });
+    expect(evidencePr.requiresEvidence).toBe(true);
+
+    const nonUiPr = validatePrEvidenceLinks('No links.', {
+      changedFiles: [
+        'scripts/lib/pr-evidence-links.mjs',
+        'tests/unit/pr-evidence-links.test.ts',
+      ],
+    });
+    expect(nonUiPr).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    const testOnlyPr = validatePrEvidenceLinks('No links.', {
+      changedFiles: ['src/games/snake/snake-view.test.ts'],
+    });
+    expect(testOnlyPr.requiresEvidence).toBe(false);
+  });
+
+  it('lets an explicit requiresEvidence flag override changedFiles', () => {
+    const forcedOff = validatePrEvidenceLinks('No links.', {
+      requiresEvidence: false,
+      changedFiles: ['src/games/snake/snake-view.ts'],
+    });
+    expect(forcedOff.ok).toBe(true);
+    expect(forcedOff.requiresEvidence).toBe(false);
+
+    const forcedOn = validatePrEvidenceLinks('No links.', {
+      requiresEvidence: true,
+      changedFiles: ['docs/framework.md'],
+    });
+    expect(forcedOn.ok).toBe(false);
+    expect(forcedOn.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
+  });
+
+  it('rejects missing or malformed applicability context', () => {
+    expect(() =>
+      validatePrEvidenceLinks(
+        'No links.',
+        {} as PrEvidenceValidationContext,
+      ),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceLinks(
+        'No links.',
+        null as unknown as PrEvidenceValidationContext,
+      ),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceLinks('No links.', {
+        requiresEvidence: 'yes',
+      } as unknown as PrEvidenceValidationContext),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: 'src/games/snake/snake-view.ts',
+      } as unknown as PrEvidenceValidationContext),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [1],
+      } as unknown as PrEvidenceValidationContext),
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePrEvidenceLinks(42 as unknown as string, {
+        requiresEvidence: false,
+      }),
+    ).toThrow(TypeError);
   });
 });

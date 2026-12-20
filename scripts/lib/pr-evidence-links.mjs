@@ -13,10 +13,18 @@
  *   hexadecimal commit SHAs.
  * - `findPrEvidenceLinkIssues(body)` returns `{ url, ref, reason }` entries
  *   for links whose ref can change or disappear when a branch is cleaned up.
+ * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
+ *   it reports every non-immutable evidence link and, for a UI/evidence PR,
+ *   reports which of the Before / After evidence groups is missing. The caller
+ *   supplies applicability as `requiresEvidence` or `changedFiles`; a missing
+ *   context is an error rather than an implicit pass.
  *
  * For GitHub `blob` / `raw` URLs the ref is the path segment after `blob` /
  * `raw`; `raw.githubusercontent.com` URLs carry it after owner/repo. Generated
  * ticket branches start with `agent/`, so `agent/<name>` is read as the ref.
+ * Before / After groups are read from section headings that name one group,
+ * standalone group labels, the nearest Before/After keyword on a line, link
+ * text, and Markdown table columns whose header names one group.
  * Everything here is pure: it never reads the filesystem, network or git.
  */
 
@@ -58,6 +66,40 @@ const TRAILING_PUNCTUATION = new Set([
 /** Human-readable reason attached to every non-immutable evidence link. */
 export const NON_IMMUTABLE_REF_REASON =
   'ref is not immutable: branches can be deleted after merge and tags can be moved; use "main" or a 7–40 character commit SHA';
+
+/** Evidence groups every UI/evidence PR description must contain. */
+const EVIDENCE_GROUPS = Object.freeze(['before', 'after']);
+
+/** Display labels for the required evidence groups. */
+const EVIDENCE_GROUP_LABELS = Object.freeze({
+  before: 'Before',
+  after: 'After',
+});
+
+/** Markdown ATX heading at the start of a line. */
+const HEADING_PATTERN = /^\s{0,3}#{1,6}(?:\s+|$)/;
+
+/** Markdown table delimiter row, for example `| --- | :---: |`. */
+const TABLE_SEPARATOR_PATTERN =
+  /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+
+/** A line that only names one evidence group, for example `**Before:**`. */
+const STANDALONE_GROUP_LINE_PATTERN =
+  /^[\s>*_#`~-]*(before|after)[\s:：*_`~-]*$/i;
+
+/** Before / After keyword occurrences, ASCII word boundaries around CJK text. */
+const GROUP_KEYWORD_PATTERN = /\b(before|after)\b/gi;
+
+/** Changed paths that make a PR a UI/evidence PR when the caller omits a flag. */
+const UI_OR_EVIDENCE_PREFIXES = Object.freeze([
+  'evidence/',
+  'docs/screenshots/',
+  'src/',
+  'public/',
+]);
+
+/** Colocated unit tests do not themselves change UI or evidence output. */
+const TEST_FILE_PATTERN = /(?:^|\/)(?:__tests__\/)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 
 function assertBody(body) {
   if (typeof body !== 'string') {
@@ -170,6 +212,31 @@ export function isImmutablePrEvidenceRef(ref) {
 }
 
 /**
+ * Parse evidence links together with their source span, so callers can map
+ * each URL back to the surrounding Markdown on its line.
+ */
+function scanPrEvidenceLinks(text) {
+  const links = [];
+  for (const match of text.matchAll(URL_CANDIDATE_PATTERN)) {
+    const raw = match[0];
+    const url = trimUrl(raw);
+    if (url === '') {
+      continue;
+    }
+    const link = parseEvidenceUrl(url);
+    if (link === null) {
+      continue;
+    }
+    links.push({
+      link,
+      start: match.index,
+      end: match.index + raw.length,
+    });
+  }
+  return links;
+}
+
+/**
  * Parse every GitHub blob/raw file link in a PR description.
  *
  * Links with an unsupported host, a missing file path or a non-file GitHub
@@ -179,19 +246,7 @@ export function isImmutablePrEvidenceRef(ref) {
  */
 export function parsePrEvidenceLinks(body) {
   assertBody(body);
-
-  const links = [];
-  for (const match of body.matchAll(URL_CANDIDATE_PATTERN)) {
-    const url = trimUrl(match[0]);
-    if (url === '') {
-      continue;
-    }
-    const link = parseEvidenceUrl(url);
-    if (link !== null) {
-      links.push(link);
-    }
-  }
-  return links;
+  return scanPrEvidenceLinks(body).map(({ link }) => link);
 }
 
 /**
@@ -206,4 +261,252 @@ export function findPrEvidenceLinkIssues(body) {
       ref: link.ref,
       reason: NON_IMMUTABLE_REF_REASON,
     }));
+}
+
+function isUiOrEvidenceChangedFile(file) {
+  const normalized = file.replace(/^\.\//, '');
+  if (normalized === 'index.html') {
+    return true;
+  }
+  if (!UI_OR_EVIDENCE_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    return false;
+  }
+  return !TEST_FILE_PATTERN.test(normalized);
+}
+
+function resolveRequiresEvidence(context) {
+  if (context === null || typeof context !== 'object' || Array.isArray(context)) {
+    throw new TypeError(
+      'PR evidence context must be an object with requiresEvidence or changedFiles',
+    );
+  }
+  const { requiresEvidence, changedFiles } = context;
+  if (requiresEvidence !== undefined && typeof requiresEvidence !== 'boolean') {
+    throw new TypeError('requiresEvidence must be a boolean');
+  }
+  if (
+    changedFiles !== undefined &&
+    (!Array.isArray(changedFiles) ||
+      changedFiles.some((file) => typeof file !== 'string'))
+  ) {
+    throw new TypeError('changedFiles must be an array of file paths');
+  }
+  if (requiresEvidence !== undefined) {
+    return requiresEvidence;
+  }
+  if (changedFiles === undefined) {
+    throw new TypeError(
+      'PR evidence context must provide requiresEvidence or changedFiles',
+    );
+  }
+  return changedFiles.some(isUiOrEvidenceChangedFile);
+}
+
+function findGroupTokens(text) {
+  const tokens = [];
+  for (const match of text.matchAll(GROUP_KEYWORD_PATTERN)) {
+    tokens.push({
+      group: match[1].toLowerCase(),
+      start: match.index,
+      end: match.index + match[0].length,
+    });
+  }
+  return tokens;
+}
+
+function distinctTokenGroups(tokens) {
+  return new Set(tokens.map((token) => token.group));
+}
+
+function tokensOutsideLinks(text, links) {
+  return findGroupTokens(text).filter(
+    (token) =>
+      !links.some(
+        (link) => token.start < link.end && token.end > link.start,
+      ),
+  );
+}
+
+function groupForLink(link, tokens, fallbackGroup) {
+  let preceding = null;
+  let following = null;
+  for (const token of tokens) {
+    if (token.end <= link.start) {
+      if (preceding === null || token.end > preceding.end) {
+        preceding = token;
+      }
+    } else if (token.start >= link.end) {
+      if (following === null || token.start < following.start) {
+        following = token;
+      }
+    }
+  }
+  return preceding?.group ?? following?.group ?? fallbackGroup ?? null;
+}
+
+function addLinkGroups(text, links, fallbackGroup, foundGroups) {
+  if (links.length === 0) {
+    return;
+  }
+  const tokens = tokensOutsideLinks(text, links);
+  for (const link of links) {
+    const group = groupForLink(link, tokens, fallbackGroup);
+    if (group !== null) {
+      foundGroups.add(group);
+    }
+  }
+}
+
+function splitTableRow(line) {
+  let trimmed = line.trim();
+  if (trimmed.startsWith('|')) {
+    trimmed = trimmed.slice(1);
+  }
+  if (trimmed.endsWith('|')) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function parseTableHeaderGroups(line) {
+  const groups = new Map();
+  splitTableRow(line).forEach((cell, index) => {
+    const distinct = distinctTokenGroups(findGroupTokens(cell));
+    if (distinct.size === 1) {
+      groups.set(index, [...distinct][0]);
+    }
+  });
+  return groups;
+}
+
+function headingGroup(line) {
+  const distinct = distinctTokenGroups(findGroupTokens(line));
+  if (distinct.size !== 1) {
+    return null;
+  }
+  return [...distinct][0];
+}
+
+/** Which of the Before / After groups have at least one evidence link. */
+function collectEvidenceGroups(body) {
+  const foundGroups = new Set();
+  const lines = body.split(/\r?\n/);
+  let activeGroup = null;
+  let tableGroups = null;
+  let inTable = false;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const trimmed = line.trim();
+    const nextLine = lines[index + 1];
+    const isTableHeader =
+      line.includes('|') &&
+      nextLine !== undefined &&
+      TABLE_SEPARATOR_PATTERN.test(nextLine);
+
+    if (isTableHeader) {
+      tableGroups = parseTableHeaderGroups(line);
+      inTable = true;
+      addLinkGroups(line, scanPrEvidenceLinks(line), null, foundGroups);
+      continue;
+    }
+
+    if (inTable) {
+      if (!trimmed.includes('|')) {
+        inTable = false;
+        tableGroups = null;
+      } else if (TABLE_SEPARATOR_PATTERN.test(line)) {
+        continue;
+      } else {
+        splitTableRow(line).forEach((cell, cellIndex) => {
+          const links = scanPrEvidenceLinks(cell);
+          if (links.length === 0) {
+            return;
+          }
+          const columnGroup = tableGroups?.get(cellIndex) ?? null;
+          if (columnGroup !== null) {
+            foundGroups.add(columnGroup);
+            return;
+          }
+          addLinkGroups(cell, links, activeGroup, foundGroups);
+        });
+        continue;
+      }
+    }
+
+    const heading = HEADING_PATTERN.test(line);
+    if (heading) {
+      activeGroup = headingGroup(line);
+    }
+
+    const links = scanPrEvidenceLinks(line);
+    if (links.length > 0) {
+      addLinkGroups(line, links, activeGroup, foundGroups);
+    } else if (!heading) {
+      const standalone = line.match(STANDALONE_GROUP_LINE_PATTERN);
+      if (standalone !== null) {
+        activeGroup = standalone[1].toLowerCase();
+      }
+    }
+  }
+
+  return foundGroups;
+}
+
+function missingEvidenceReason(group) {
+  const label = EVIDENCE_GROUP_LABELS[group];
+  return `missing ${label} evidence: add at least one GitHub blob/raw link pinned to a commit SHA or "main" under a ${label} label, heading, link text, or table column`;
+}
+
+/**
+ * Validate a PR description's evidence links for the CI gate.
+ *
+ * The caller decides whether the PR is a UI/evidence PR: pass
+ * `requiresEvidence` for an explicit decision, or `changedFiles` to derive it
+ * from the changed paths (`evidence/`, `docs/screenshots/`, `src/`, `public/`,
+ * and `index.html` count, excluding colocated test files). When both are
+ * provided, `requiresEvidence` wins. At least one of the two must be present;
+ * an empty context is rejected instead of silently skipping the check.
+ *
+ * A UI/evidence PR must have at least one GitHub blob/raw link in a Before
+ * group and at least one in an After group. Groups are recognised from
+ * headings standing alone, standalone labels, the nearest Before/After keyword
+ * on the line (or in the link text), and Markdown table columns whose header
+ * names one group. Missing groups are returned as `{ group, reason }` entries
+ * in Before-then-After order.
+ *
+ * Independently of the applicability decision, every blob/raw link in the body
+ * whose ref is not `main` or a 7–40 character commit SHA is reported in
+ * `issues` as `{ url, ref, reason }`, in document order, using the same
+ * contract as `findPrEvidenceLinkIssues`.
+ *
+ * @param {string} body PR description Markdown.
+ * @param {{ requiresEvidence?: boolean, changedFiles?: readonly string[] }} context
+ *   Applicability context decided by the caller.
+ * @returns {{
+ *   ok: boolean,
+ *   requiresEvidence: boolean,
+ *   missing: Array<{ group: 'before' | 'after', reason: string }>,
+ *   issues: Array<{ url: string, ref: string, reason: string }>,
+ * }}
+ */
+export function validatePrEvidenceLinks(body, context) {
+  assertBody(body);
+  const requiresEvidence = resolveRequiresEvidence(context);
+  const issues = findPrEvidenceLinkIssues(body);
+  const missing = [];
+  if (requiresEvidence) {
+    const presentGroups = collectEvidenceGroups(body);
+    for (const group of EVIDENCE_GROUPS) {
+      if (!presentGroups.has(group)) {
+        missing.push({ group, reason: missingEvidenceReason(group) });
+      }
+    }
+  }
+  return {
+    ok: missing.length === 0 && issues.length === 0,
+    requiresEvidence,
+    missing,
+    issues,
+  };
 }
