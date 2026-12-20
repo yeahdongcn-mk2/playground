@@ -1,0 +1,863 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  PrEvidenceInputError,
+  PrEvidenceUsageError,
+  USAGE,
+  main,
+  parseArgs,
+  parseChangedFilesText,
+} from '../../scripts/check-pr-evidence-links.mjs';
+import { DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS } from '../../scripts/lib/pr-evidence-links.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CLI = join(ROOT, 'scripts', 'check-pr-evidence-links.mjs');
+const OWNER = 'yeahdongcn-mk2';
+const REPO = 'playground';
+const COMMIT_40 = '8564ef9c6e722518d00775c288ff0dbbf81f40ea';
+const AGENT_REF = 'agent/plan-1480-t0';
+const BEFORE_PATH = 'evidence/plan-1622/before.png';
+const AFTER_PATH = 'evidence/plan-1622/after.png';
+const UI_FILE = 'src/games/snake/snake-view.ts';
+const NON_UI_FILES = [
+  'scripts/check-pr-evidence-links.mjs',
+  'tests/unit/check-pr-evidence-links.test.ts',
+];
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'check-pr-evidence-links-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir !== undefined) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+function writeTempFile(dir: string, name: string, content: string): string {
+  const path = join(dir, name);
+  writeFileSync(path, content);
+  return path;
+}
+
+function blobUrl(ref: string, path: string): string {
+  return `https://github.com/${OWNER}/${REPO}/blob/${ref}/${path}`;
+}
+
+function rawContentUrl(ref: string, path: string): string {
+  return `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${path}`;
+}
+
+function validBody(beforeRef = COMMIT_40, afterRef = 'main'): string {
+  return [
+    '## Before / After 证据',
+    '',
+    `- Before: [before](${blobUrl(beforeRef, BEFORE_PATH)})`,
+    `- After: ![after](${rawContentUrl(afterRef, AFTER_PATH)})`,
+  ].join('\n');
+}
+
+interface InputFixture {
+  dir: string;
+  bodyFile: string;
+  changedFilesFile: string;
+}
+
+function makeInputs(
+  options: { body?: string; changedFiles?: string[] } = {},
+): InputFixture {
+  const dir = makeTempDir();
+  const bodyFile = writeTempFile(dir, 'body.md', options.body ?? validBody());
+  const changedFilesFile = writeTempFile(
+    dir,
+    'changed-files.json',
+    JSON.stringify(options.changedFiles ?? [UI_FILE]),
+  );
+  return { dir, bodyFile, changedFilesFile };
+}
+
+interface CliRunResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+async function runCli(
+  argv: string[],
+  options: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {},
+): Promise<CliRunResult> {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const code = await main(argv, {
+    env: options.env ?? {},
+    fetchImpl: options.fetchImpl,
+    log: (...args: unknown[]) => {
+      stdout.push(args.map((value) => String(value)).join(' '));
+    },
+    error: (...args: unknown[]) => {
+      stderr.push(args.map((value) => String(value)).join(' '));
+    },
+  });
+  return { code, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
+}
+
+type FetchHandler = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Response | Promise<Response>;
+
+function makeFetch(handler: FetchHandler): typeof fetch {
+  return ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.resolve(handler(input, init))) as unknown as typeof fetch;
+}
+
+function statusResponse(status: number): Response {
+  return new Response(null, { status });
+}
+
+function jsonResponse(payload: unknown): Response {
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+describe('parseArgs', () => {
+  it('uses the documented defaults', () => {
+    expect(parseArgs([])).toEqual({
+      help: false,
+      bodyFile: null,
+      changedFiles: null,
+      checkUrls: false,
+      timeoutMs: DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
+    });
+  });
+
+  it('parses separate and = option forms', () => {
+    expect(
+      parseArgs([
+        '--body-file',
+        'body.md',
+        '--changed-files=files.txt',
+        '--check-urls',
+        '--timeout-ms',
+        '2500',
+      ]),
+    ).toEqual({
+      help: false,
+      bodyFile: 'body.md',
+      changedFiles: 'files.txt',
+      checkUrls: true,
+      timeoutMs: 2500,
+    });
+    expect(parseArgs(['--body-file=body.md', '--timeout-ms=50'])).toMatchObject(
+      {
+        bodyFile: 'body.md',
+        timeoutMs: 50,
+      },
+    );
+  });
+
+  it('lets help win when it is encountered first', () => {
+    expect(parseArgs(['-h', '--nope'])).toMatchObject({ help: true });
+    expect(parseArgs(['--help', '--timeout-ms', '0'])).toMatchObject({
+      help: true,
+    });
+  });
+
+  it('rejects unknown options, positionals and missing or invalid values', () => {
+    const cases: string[][] = [
+      ['--nope'],
+      ['body.md'],
+      ['--body-file'],
+      ['--body-file', '--check-urls'],
+      ['--changed-files'],
+      ['--timeout-ms'],
+      ['--timeout-ms', '0'],
+      ['--timeout-ms', '-5'],
+      ['--timeout-ms', 'abc'],
+      ['--timeout-ms', '1.5'],
+      ['--body-file='],
+    ];
+    for (const argv of cases) {
+      expect(() => parseArgs(argv), argv.join(' ')).toThrow(
+        PrEvidenceUsageError,
+      );
+    }
+  });
+});
+
+describe('parseChangedFilesText', () => {
+  it('parses JSON arrays and one-path-per-line inputs', () => {
+    expect(parseChangedFilesText('["src/a.ts", "evidence/b.png"]')).toEqual([
+      'src/a.ts',
+      'evidence/b.png',
+    ]);
+    expect(parseChangedFilesText('  src/a.ts \n\n evidence/b.png\r\n')).toEqual(
+      ['src/a.ts', 'evidence/b.png'],
+    );
+    expect(parseChangedFilesText('')).toEqual([]);
+    expect(parseChangedFilesText('   \n')).toEqual([]);
+    expect(parseChangedFilesText('[]')).toEqual([]);
+    expect(parseChangedFilesText('["", " src/a.ts "]')).toEqual(['src/a.ts']);
+  });
+
+  it('rejects malformed or non-string JSON arrays', () => {
+    expect(() => parseChangedFilesText('[broken')).toThrow(
+      PrEvidenceInputError,
+    );
+    expect(() => parseChangedFilesText('[1]')).toThrow(PrEvidenceInputError);
+    expect(() => parseChangedFilesText('["a", 2]')).toThrow(
+      PrEvidenceInputError,
+    );
+    expect(() =>
+      parseChangedFilesText(42 as unknown as string),
+    ).toThrow(TypeError);
+  });
+});
+
+describe('main evidence validation', () => {
+  it('passes a UI PR with Before/After links pinned to main or a commit SHA', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs();
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links OK');
+  });
+
+  it('accepts a newline-separated changed-files file', async () => {
+    const { dir, bodyFile } = makeInputs();
+    const changedFilesFile = writeTempFile(
+      dir,
+      'changed-files.txt',
+      `${UI_FILE}\n`,
+    );
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links OK');
+  });
+
+  it('skips non-UI/evidence PRs without requiring evidence links', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'Docs-only change with no evidence links.',
+      changedFiles: NON_UI_FILES,
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
+  it('skips PRs whose only UI-like change is a colocated test file', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No evidence links.',
+      changedFiles: ['src/games/snake/snake-view.test.ts'],
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
+  it('reads the PR body and changed files from the GITHUB_EVENT_PATH event JSON', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: { body: validBody(), changed_files: [UI_FILE] },
+      }),
+    );
+    const result = await runCli([], { env: { GITHUB_EVENT_PATH: eventFile } });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links OK');
+  });
+
+  it('lets --body-file override the event body while changed files come from the event', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: { body: 'No evidence links.', changed_files: [UI_FILE] },
+      }),
+    );
+    const bodyFile = writeTempFile(dir, 'body.md', validBody());
+    const result = await runCli(['--body-file', bodyFile], {
+      env: { GITHUB_EVENT_PATH: eventFile },
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links OK');
+  });
+
+  it('treats a null pull_request.body as an empty body', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: { body: null, changed_files: NON_UI_FILES },
+      }),
+    );
+    const result = await runCli([], { env: { GITHUB_EVENT_PATH: eventFile } });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
+  it('reports a missing Before group with its group name and reason', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: `## After\n\n![after](${blobUrl(COMMIT_40, AFTER_PATH)})`,
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('PR evidence links failed:');
+    expect(result.stderr).toContain('missing group: before');
+    expect(result.stderr).toContain('Before evidence');
+    expect(result.stderr).not.toContain('missing group: after');
+  });
+
+  it('reports a missing After group when only Before evidence exists', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: `- Before: [before](${blobUrl(COMMIT_40, BEFORE_PATH)})`,
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('missing group: after');
+    expect(result.stderr).not.toContain('missing group: before');
+  });
+
+  it('reports both groups when a UI PR has no evidence links', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'Just prose, no evidence links.',
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('missing group: before');
+    expect(result.stderr).toContain('missing group: after');
+  });
+
+  it('fails an evidence/ changed path PR without evidence links', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No links.',
+      changedFiles: ['evidence/plan-1622/README.md'],
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('missing group: before');
+    expect(result.stderr).toContain('missing group: after');
+  });
+
+  it('reports every mutable branch link with its concrete URL and ref', async () => {
+    const beforeUrl = blobUrl(AGENT_REF, BEFORE_PATH);
+    const afterUrl = rawContentUrl(AGENT_REF, AFTER_PATH);
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: [
+        `- Before: [before](${beforeUrl})`,
+        `- After: ![after](${afterUrl})`,
+      ].join('\n'),
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`non-immutable ref: ${AGENT_REF}`);
+    expect(result.stderr).toContain(beforeUrl);
+    expect(result.stderr).toContain(afterUrl);
+    expect(result.stderr).not.toContain('missing group:');
+  });
+
+  it('rejects a malformed short SHA link even on a non-UI/evidence PR', async () => {
+    const url = blobUrl('8564ef', BEFORE_PATH);
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: `See [evidence](${url})`,
+      changedFiles: NON_UI_FILES,
+    });
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      changedFilesFile,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(url);
+    expect(result.stderr).toContain('non-immutable ref: 8564ef');
+  });
+});
+
+describe('main input and usage errors', () => {
+  it('prints usage and exits 0 for --help', async () => {
+    const result = await runCli(['--help']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(USAGE);
+    expect(result.stderr).toBe('');
+  });
+
+  it('exits 2 with the usage on stderr for usage errors', async () => {
+    const result = await runCli(['--nope']);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('unknown option: --nope');
+    expect(result.stderr).toContain(
+      'Usage: node scripts/check-pr-evidence-links.mjs',
+    );
+  });
+
+  it('exits 2 when no body input is available', async () => {
+    const result = await runCli([]);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('GITHUB_EVENT_PATH');
+  });
+
+  it('exits 2 for missing body files and missing changed-files input', async () => {
+    const missing = await runCli(['--body-file', '/nonexistent/body.md']);
+    expect(missing.code).toBe(2);
+    expect(missing.stderr).toContain('cannot read PR body file');
+
+    const dir = makeTempDir();
+    const bodyFile = writeTempFile(dir, 'body.md', validBody());
+    const noChanged = await runCli(['--body-file', bodyFile], { env: {} });
+    expect(noChanged.code).toBe(2);
+    expect(noChanged.stderr).toContain('GITHUB_EVENT_PATH');
+  });
+
+  it('exits 2 for malformed changed-files JSON', async () => {
+    const dir = makeTempDir();
+    const bodyFile = writeTempFile(dir, 'body.md', validBody());
+    const badChanged = writeTempFile(dir, 'changed.json', '[broken');
+    const result = await runCli([
+      '--body-file',
+      bodyFile,
+      '--changed-files',
+      badChanged,
+    ]);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('invalid changed-files JSON');
+  });
+
+  it('exits 2 for malformed event JSON or a missing pull_request object', async () => {
+    const dir = makeTempDir();
+    const badEvent = writeTempFile(dir, 'bad-event.json', '{nope');
+    const bad = await runCli([], { env: { GITHUB_EVENT_PATH: badEvent } });
+    expect(bad.code).toBe(2);
+    expect(bad.stderr).toContain('cannot parse GitHub event JSON');
+
+    const eventFile = writeTempFile(
+      dir,
+      'no-pr.json',
+      JSON.stringify({ action: 'opened' }),
+    );
+    const changedFilesFile = writeTempFile(
+      dir,
+      'changed.json',
+      JSON.stringify([UI_FILE]),
+    );
+    const noPr = await runCli(['--changed-files', changedFilesFile], {
+      env: { GITHUB_EVENT_PATH: eventFile },
+    });
+    expect(noPr.code).toBe(2);
+    expect(noPr.stderr).toContain('no pull_request object');
+  });
+});
+
+describe('main GitHub API changed-files fallback', () => {
+  it('fetches PR files with the token when the event only has a file count', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: { number: 42, body: validBody(), changed_files: 1 },
+      }),
+    );
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetchImpl = makeFetch((input, init) => {
+      calls.push({ url: String(input), init });
+      return jsonResponse([{ filename: UI_FILE }]);
+    });
+    const result = await runCli([], {
+      env: { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' },
+      fetchImpl,
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links OK');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(
+      `https://api.github.com/repos/${OWNER}/${REPO}/pulls/42/files?per_page=100&page=1`,
+    );
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers.authorization).toBe('Bearer test-token');
+    expect(headers.accept).toBe('application/vnd.github+json');
+  });
+
+  it('paginates PR files and uses GITHUB_REPOSITORY with GH_TOKEN', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: { number: 7, body: validBody(), changed_files: 101 },
+      }),
+    );
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      filename: `docs/file-${index}.md`,
+    }));
+    const calls: string[] = [];
+    const fetchImpl = makeFetch((input) => {
+      const url = String(input);
+      calls.push(url);
+      return jsonResponse(
+        url.endsWith('page=1') ? firstPage : [{ filename: UI_FILE }],
+      );
+    });
+    const result = await runCli([], {
+      env: {
+        GITHUB_EVENT_PATH: eventFile,
+        GITHUB_REPOSITORY: `${OWNER}/${REPO}`,
+        GH_TOKEN: 'gh-token',
+      },
+      fetchImpl,
+    });
+
+    expect(result.code).toBe(0);
+    expect(calls).toEqual([
+      `https://api.github.com/repos/${OWNER}/${REPO}/pulls/7/files?per_page=100&page=1`,
+      `https://api.github.com/repos/${OWNER}/${REPO}/pulls/7/files?per_page=100&page=2`,
+    ]);
+  });
+
+  it('exits 2 when the event has no changed files and no API credentials', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: { number: 42, body: validBody(), changed_files: 1 },
+      }),
+    );
+    const result = await runCli([], {
+      env: { GITHUB_EVENT_PATH: eventFile },
+    });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('changed files are required');
+  });
+
+  it('exits 2 when the API request fails or returns malformed data', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: { number: 42, body: validBody(), changed_files: 1 },
+      }),
+    );
+    const env = { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' };
+
+    const httpError = await runCli([], {
+      env,
+      fetchImpl: makeFetch(() => statusResponse(403)),
+    });
+    expect(httpError.code).toBe(2);
+    expect(httpError.stderr).toContain('HTTP 403');
+
+    const networkError = await runCli([], {
+      env,
+      fetchImpl: makeFetch(() => {
+        throw new Error('offline');
+      }),
+    });
+    expect(networkError.code).toBe(2);
+    expect(networkError.stderr).toContain('offline');
+
+    const malformed = await runCli([], {
+      env,
+      fetchImpl: makeFetch(() => jsonResponse({ message: 'bad' })),
+    });
+    expect(malformed.code).toBe(2);
+    expect(malformed.stderr).toContain('not a JSON array');
+  });
+});
+
+describe('main URL probing', () => {
+  it('probes every unique evidence URL with HEAD and passes on HTTP 200', async () => {
+    const requestUrls: string[] = [];
+    const methods: Array<string | undefined> = [];
+    const fetchImpl = makeFetch((input, init) => {
+      requestUrls.push(String(input));
+      methods.push(init?.method);
+      return statusResponse(200);
+    });
+    const beforeUrl = blobUrl(COMMIT_40, BEFORE_PATH);
+    const afterUrl = rawContentUrl('main', AFTER_PATH);
+    const body = [
+      `- Before: [before](${beforeUrl})`,
+      `- After: ![after](${afterUrl})`,
+      `- After raw: ${afterUrl}`,
+    ].join('\n');
+    const { bodyFile, changedFilesFile } = makeInputs({ body });
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      { fetchImpl },
+    );
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('2 evidence URL(s) returned HTTP 200');
+    expect(requestUrls).toEqual([beforeUrl, afterUrl]);
+    expect(methods).toEqual(['HEAD', 'HEAD']);
+  });
+
+  it('does not call fetch when --check-urls is absent', async () => {
+    let calls = 0;
+    const fetchImpl = makeFetch(() => {
+      calls += 1;
+      return statusResponse(200);
+    });
+    const { bodyFile, changedFilesFile } = makeInputs();
+    const result = await runCli(
+      ['--body-file', bodyFile, '--changed-files', changedFilesFile],
+      { fetchImpl },
+    );
+
+    expect(result.code).toBe(0);
+    expect(calls).toBe(0);
+  });
+
+  it('fails with the failing URL and status when a probe returns non-200', async () => {
+    const beforeUrl = blobUrl(COMMIT_40, BEFORE_PATH);
+    const afterUrl = rawContentUrl('main', AFTER_PATH);
+    const fetchImpl = makeFetch((input) =>
+      statusResponse(String(input) === afterUrl ? 404 : 200),
+    );
+    const { bodyFile, changedFilesFile } = makeInputs();
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      { fetchImpl },
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('PR evidence link URL check failed:');
+    expect(result.stderr).toContain(afterUrl);
+    expect(result.stderr).toContain('HTTP 404');
+    expect(result.stderr).not.toContain(beforeUrl);
+  });
+
+  it('fails with the URL and error when a probe request throws', async () => {
+    const fetchImpl = makeFetch(() => {
+      throw new Error('network down');
+    });
+    const { bodyFile, changedFilesFile } = makeInputs();
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      { fetchImpl },
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('network down');
+    expect(result.stderr).toContain(blobUrl(COMMIT_40, BEFORE_PATH));
+  });
+
+  it('fails when a probe times out', async () => {
+    const stalled = (() =>
+      new Promise<Response>(() => {})) as unknown as typeof fetch;
+    const { bodyFile, changedFilesFile } = makeInputs();
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+        '--timeout-ms',
+        '15',
+      ],
+      { fetchImpl: stalled },
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('timed out after 15ms');
+  });
+
+  it('does not probe URLs when validation already failed', async () => {
+    let calls = 0;
+    const fetchImpl = makeFetch(() => {
+      calls += 1;
+      return statusResponse(200);
+    });
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No evidence links.',
+    });
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      { fetchImpl },
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('missing group: before');
+    expect(calls).toBe(0);
+  });
+});
+
+describe('standalone CLI and package script', () => {
+  it('runs as a Node CLI with the documented exit codes', () => {
+    const env = { ...process.env };
+    delete env.GITHUB_EVENT_PATH;
+
+    const help = spawnSync(process.execPath, [CLI, '--help'], {
+      encoding: 'utf8',
+      env,
+    });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain(
+      'Usage: node scripts/check-pr-evidence-links.mjs',
+    );
+    expect(help.stderr).toBe('');
+
+    const passInputs = makeInputs();
+    const pass = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        '--body-file',
+        passInputs.bodyFile,
+        '--changed-files',
+        passInputs.changedFilesFile,
+      ],
+      { encoding: 'utf8', env },
+    );
+    expect(pass.status).toBe(0);
+    expect(pass.stdout).toContain('PR evidence links OK');
+
+    const failInputs = makeInputs({
+      body: 'No evidence links.',
+      changedFiles: [UI_FILE],
+    });
+    const fail = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        '--body-file',
+        failInputs.bodyFile,
+        '--changed-files',
+        failInputs.changedFilesFile,
+      ],
+      { encoding: 'utf8', env },
+    );
+    expect(fail.status).toBe(1);
+    expect(fail.stderr).toContain('missing group: before');
+    expect(fail.stderr).toContain('missing group: after');
+
+    const usage = spawnSync(process.execPath, [CLI, '--nope'], {
+      encoding: 'utf8',
+      env,
+    });
+    expect(usage.status).toBe(2);
+    expect(usage.stderr).toContain('unknown option: --nope');
+  });
+
+  it('exposes the gate command through package.json', () => {
+    const packageJson = JSON.parse(
+      readFileSync(join(ROOT, 'package.json'), 'utf8'),
+    ) as { scripts?: Record<string, string> };
+
+    expect(packageJson.scripts?.['check:pr-evidence-links']).toBe(
+      'node scripts/check-pr-evidence-links.mjs',
+    );
+  });
+});

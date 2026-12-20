@@ -67,6 +67,9 @@ const TRAILING_PUNCTUATION = new Set([
 export const NON_IMMUTABLE_REF_REASON =
   'ref is not immutable: branches can be deleted after merge and tags can be moved; use "main" or a 7–40 character commit SHA';
 
+/** Default per-URL timeout for optional HTTP 200 evidence probes. */
+export const DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS = 10_000;
+
 /** Evidence groups every UI/evidence PR description must contain. */
 const EVIDENCE_GROUPS = Object.freeze(['before', 'after']);
 
@@ -509,4 +512,100 @@ export function validatePrEvidenceLinks(body, context) {
     missing,
     issues,
   };
+}
+
+/**
+ * Describe an arbitrary thrown value for a probe failure reason.
+ *
+ * @param {unknown} error
+ * @returns {string}
+ */
+function probeErrorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Probe one evidence URL with a HEAD request and require HTTP 200.
+ *
+ * The request is aborted when `timeoutMs` elapses, even if the injected fetch
+ * ignores abort signals, so a stalled network cannot block the gate. The fetch
+ * implementation is injectable to keep unit tests off the real network.
+ * Network errors and timeouts resolve to `{ ok: false, status: null, reason }`
+ * rather than throwing, so callers can report every failing URL together.
+ *
+ * @param {string} url Evidence URL to probe.
+ * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number }} [options]
+ * @returns {Promise<{ url: string, ok: boolean, status: number | null, reason: string | null }>}
+ */
+export async function probePrEvidenceUrl(url, options = {}) {
+  if (typeof url !== 'string' || url.length === 0) {
+    throw new TypeError('evidence URL must be a non-empty string');
+  }
+  const {
+    fetchImpl = globalThis.fetch,
+    timeoutMs = DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
+  } = options ?? {};
+  if (typeof fetchImpl !== 'function') {
+    throw new TypeError('fetchImpl must be a function');
+  }
+  if (
+    typeof timeoutMs !== 'number' ||
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs <= 0
+  ) {
+    throw new TypeError('timeoutMs must be a positive finite number');
+  }
+
+  const controller = new AbortController();
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        const error = new Error(`timed out after ${timeoutMs}ms`);
+        error.name = 'TimeoutError';
+        reject(error);
+      }, timeoutMs);
+    });
+    const response = await Promise.race([
+      Promise.resolve().then(() =>
+        fetchImpl(url, {
+          method: 'HEAD',
+          redirect: 'follow',
+          signal: controller.signal,
+        }),
+      ),
+      timeout,
+    ]);
+    const status =
+      typeof response?.status === 'number' ? response.status : null;
+    if (status === 200) {
+      return { url, ok: true, status, reason: null };
+    }
+    return {
+      url,
+      ok: false,
+      status,
+      reason:
+        status === null ? 'response had no HTTP status' : `HTTP ${status}`,
+    };
+  } catch (error) {
+    return { url, ok: false, status: null, reason: probeErrorMessage(error) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Probe every evidence URL in order with the shared timeout and fetch options.
+ *
+ * @param {readonly string[]} urls Evidence URLs to probe.
+ * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number }} [options]
+ * @returns {Promise<Array<{ url: string, ok: boolean, status: number | null, reason: string | null }>>}
+ */
+export async function probePrEvidenceUrls(urls, options = {}) {
+  if (!Array.isArray(urls) || urls.some((url) => typeof url !== 'string')) {
+    throw new TypeError('urls must be an array of strings');
+  }
+  return Promise.all(urls.map((url) => probePrEvidenceUrl(url, options)));
 }

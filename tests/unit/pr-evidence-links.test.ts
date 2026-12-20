@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PrEvidenceValidationContext } from '../../scripts/lib/pr-evidence-links.mjs';
 import {
+  DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
   NON_IMMUTABLE_REF_REASON,
   findPrEvidenceLinkIssues,
   isImmutablePrEvidenceRef,
   parsePrEvidenceLinks,
+  probePrEvidenceUrl,
+  probePrEvidenceUrls,
   validatePrEvidenceLinks,
 } from '../../scripts/lib/pr-evidence-links.mjs';
 
@@ -508,5 +511,116 @@ describe('validatePrEvidenceLinks', () => {
         requiresEvidence: false,
       }),
     ).toThrow(TypeError);
+  });
+});
+
+describe('probePrEvidenceUrl', () => {
+  it('accepts a HEAD request that returns HTTP 200', async () => {
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetchImpl = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      calls.push({ url: String(input), init });
+      return new Response(null, { status: 200 });
+    }) as unknown as typeof fetch;
+    const url = blobUrl(COMMIT_40, EVIDENCE_PATH);
+
+    await expect(
+      probePrEvidenceUrl(url, { fetchImpl }),
+    ).resolves.toEqual({
+      url,
+      ok: true,
+      status: 200,
+      reason: null,
+    });
+    expect(DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.init?.method).toBe('HEAD');
+    expect(calls[0]?.init?.redirect).toBe('follow');
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('reports non-200 statuses as failures', async () => {
+    const fetchImpl = (async () =>
+      new Response(null, { status: 404 })) as unknown as typeof fetch;
+    const url = blobUrl(COMMIT_40, EVIDENCE_PATH);
+
+    await expect(probePrEvidenceUrl(url, { fetchImpl })).resolves.toEqual({
+      url,
+      ok: false,
+      status: 404,
+      reason: 'HTTP 404',
+    });
+  });
+
+  it('reports network errors as failures', async () => {
+    const fetchImpl = (async () => {
+      throw new Error('network down');
+    }) as unknown as typeof fetch;
+    const url = blobUrl(COMMIT_40, EVIDENCE_PATH);
+
+    await expect(probePrEvidenceUrl(url, { fetchImpl })).resolves.toEqual({
+      url,
+      ok: false,
+      status: null,
+      reason: 'network down',
+    });
+  });
+
+  it('times out stalled requests with the configured timeout', async () => {
+    const fetchImpl = (() =>
+      new Promise<Response>(() => {})) as unknown as typeof fetch;
+    const url = blobUrl(COMMIT_40, EVIDENCE_PATH);
+
+    const result = await probePrEvidenceUrl(url, {
+      fetchImpl,
+      timeoutMs: 15,
+    });
+
+    expect(result).toEqual({
+      url,
+      ok: false,
+      status: null,
+      reason: 'timed out after 15ms',
+    });
+  });
+
+  it('validates inputs and options', async () => {
+    await expect(
+      probePrEvidenceUrl('', { fetchImpl: globalThis.fetch }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      probePrEvidenceUrl(42 as unknown as string, {}),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      probePrEvidenceUrl('https://example.com', { timeoutMs: 0 }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      probePrEvidenceUrl('https://example.com', {
+        fetchImpl: 'not-a-function' as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      probePrEvidenceUrls([1] as unknown as string[]),
+    ).rejects.toThrow(TypeError);
+  });
+});
+
+describe('probePrEvidenceUrls', () => {
+  it('keeps input order and reports each URL independently', async () => {
+    const first = blobUrl(COMMIT_40, EVIDENCE_PATH);
+    const second = rawContentUrl('main', 'evidence/plan-1622/after.png');
+    const fetchImpl = (async (input: RequestInfo | URL) =>
+      new Response(null, {
+        status: String(input) === second ? 500 : 200,
+      })) as unknown as typeof fetch;
+
+    await expect(
+      probePrEvidenceUrls([first, second], { fetchImpl }),
+    ).resolves.toEqual([
+      { url: first, ok: true, status: 200, reason: null },
+      { url: second, ok: false, status: 500, reason: 'HTTP 500' },
+    ]);
   });
 });

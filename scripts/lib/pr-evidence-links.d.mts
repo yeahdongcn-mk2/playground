@@ -35,7 +35,20 @@ export interface PrEvidenceValidationResult {
   readonly issues: PrEvidenceLinkIssue[];
 }
 
+export interface PrEvidenceUrlProbe {
+  readonly url: string;
+  readonly ok: boolean;
+  readonly status: number | null;
+  readonly reason: string | null;
+}
+
+export interface PrEvidenceUrlProbeOptions {
+  readonly fetchImpl?: typeof fetch;
+  readonly timeoutMs?: number;
+}
+
 export const NON_IMMUTABLE_REF_REASON: string;
+export const DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS: number;
 
 export function isImmutablePrEvidenceRef(ref: string): boolean;
 export function parsePrEvidenceLinks(body: string): PrEvidenceLink[];
@@ -44,3 +57,11 @@ export function validatePrEvidenceLinks(
   body: string,
   context: PrEvidenceValidationContext,
 ): PrEvidenceValidationResult;
+export function probePrEvidenceUrl(
+  url: string,
+  options?: PrEvidenceUrlProbeOptions,
+): Promise<PrEvidenceUrlProbe>;
+export function probePrEvidenceUrls(
+  urls: readonly string[],
+  options?: PrEvidenceUrlProbeOptions,
+): Promise<PrEvidenceUrlProbe[]>;
