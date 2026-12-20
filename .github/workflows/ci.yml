@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   verify:
@@ -94,6 +95,16 @@ jobs:
 
       - name: Run pre-commit checks
         run: pre-commit run --all-files --show-diff-on-failure
+
+      # Evidence-link gate: only pull requests have a PR body and changed-file
+      # list to check. GITHUB_TOKEN with `pull-requests: read` lets the script
+      # read the PR files API when the event payload omits changed paths;
+      # --check-urls also requires every evidence URL to return HTTP 200.
+      - name: PR evidence links
+        if: github.event_name == 'pull_request'
+        run: npm run check:pr-evidence-links -- --check-urls
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Typecheck
         run: npm run typecheck

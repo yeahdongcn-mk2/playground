@@ -40,6 +40,7 @@ const TECH_STACK_DECISION_PATH = join(ROOT, 'docs', 'tech-stack-decision.md');
  */
 const VERIFY_CHECK_ORDER = [
   'Run pre-commit checks',
+  'PR evidence links',
   'Typecheck',
   'Lint and module boundaries',
   'Unit tests',
@@ -79,6 +80,7 @@ interface WorkflowJob {
 
 interface Workflow {
   on?: Record<string, unknown>;
+  permissions?: Record<string, string>;
   jobs?: Record<string, WorkflowJob>;
 }
 
@@ -201,6 +203,9 @@ function pinnedPreCommitVersion(command: string): string | null {
 const isPreCommitRun = (step: WorkflowStep): boolean =>
   commandsOf(step).some((command) => /^pre-commit run --all-files(?:\s|$)/.test(command));
 const isTypecheck = (step: WorkflowStep): boolean => (step.run ?? '').trim() === 'npm run typecheck';
+const PR_EVIDENCE_LINKS_COMMAND = 'npm run check:pr-evidence-links -- --check-urls';
+const isPrEvidenceLinks = (step: WorkflowStep): boolean =>
+  (step.run ?? '').trim() === PR_EVIDENCE_LINKS_COMMAND;
 const PLAYWRIGHT_INSTALL_COMMAND = 'node scripts/install-playwright-ci.mjs';
 const PLAYWRIGHT_CACHE_PATH = '~/.cache/ms-playwright';
 const APT_ACQUIRE_CONFIG_PATH = '/etc/apt/apt.conf.d/99-ci-acquire';
@@ -278,6 +283,7 @@ describe('CI workflow', () => {
 
     const requiredCommands = [
       'npm ci',
+      PR_EVIDENCE_LINKS_COMMAND,
       'npm run typecheck',
       'npm run lint',
       UNIT_TEST_COMMAND,
@@ -888,6 +894,52 @@ describe('CI workflow', () => {
     expect(installIndex).toBeGreaterThanOrEqual(0);
     expect(runIndex).toBeGreaterThan(installIndex);
     expect(typecheckIndex).toBeGreaterThan(runIndex);
+  });
+
+  it('gates PR evidence links only on pull_request events with the PR files token and permission', () => {
+    const step = requireStep(isPrEvidenceLinks, 'a PR evidence links step');
+    expect(step.name).toBe('PR evidence links');
+    expect((step.run ?? '').trim()).toBe(PR_EVIDENCE_LINKS_COMMAND);
+    // The script validates a PR body and reads changed files through the
+    // pull-request files API, so it must never run on push to main and must
+    // not be downgraded to a warning.
+    expect(step.if).toBe("github.event_name == 'pull_request'");
+    expect(step['continue-on-error']).toBeUndefined();
+    expect(step.env?.GITHUB_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
+
+    // Explicitly granting pull-requests: read keeps the REST files API
+    // reachable under the workflow's restricted token permissions.
+    expect(workflow.permissions).toMatchObject({
+      contents: 'read',
+      'pull-requests': 'read',
+    });
+    expect(workflow.permissions?.['pull-requests']).toBe('read');
+
+    // Pre-commit normalizes the tree first; the metadata/URL gate fails fast
+    // before the slower typecheck and test steps.
+    const preCommitRunIndex = stepIndex(isPreCommitRun);
+    const evidenceIndex = stepIndex(isPrEvidenceLinks);
+    const typecheckIndex = stepIndex(isTypecheck);
+    expect(preCommitRunIndex).toBeGreaterThanOrEqual(0);
+    expect(evidenceIndex).toBeGreaterThan(preCommitRunIndex);
+    expect(typecheckIndex).toBeGreaterThan(evidenceIndex);
+
+    // README's CI section must document the same trigger, command and token
+    // contract next to the ordered check list.
+    const readme = readFileSync(README_PATH, 'utf8');
+    const start = readme.indexOf('### CI 检查顺序');
+    const end = readme.indexOf('\n### ', start);
+    const section = readme.slice(start, end === -1 ? undefined : end);
+    for (const fragment of [
+      '`PR evidence links`',
+      '`pull_request`',
+      `\`${PR_EVIDENCE_LINKS_COMMAND}\``,
+      '`GITHUB_TOKEN`',
+      '`pull-requests: read`',
+      'Before/After',
+    ]) {
+      expect(section, `README CI section must document ${fragment}`).toContain(fragment);
+    }
   });
 
   it('documents the gating verify check order in README as the workflow runs it', () => {
