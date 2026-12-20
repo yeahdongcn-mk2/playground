@@ -22,6 +22,8 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const EVIDENCE_SHARED_MODULE = 'scripts/lib/plan-1570-evidence.mjs';
+const PROBE_SHARED_MODULE = 'scripts/lib/plan-1570-probe.mjs';
 const EVIDENCE_RELATIVE = 'evidence/plan-1570/t2-zhen-sha';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
@@ -142,6 +144,33 @@ const DYNAMIC_ASSERTION_PREFIXES = [
   'visible-',
   'in-viewport-',
   'no-overlap-',
+] as const;
+
+// Assertions declared by the shared probe module, not repeated in capture.mjs.
+const SHARED_ASSERTIONS = [
+  'no-console-or-page-errors',
+  'viewport-matches',
+  'png-matches-viewport',
+  'dark-reduced-motion',
+  'locale-timezone',
+  'no-horizontal-scroll',
+  'no-resume-prompt',
+  'no-resume-entry',
+  'no-run-save',
+  'resume-prompt-visible',
+  'resume-prompt-title',
+  'resume-prompt-body',
+  'resume-and-discard-present',
+  'resume-label',
+  'discard-label',
+] as const;
+
+// Assertions kept in the Zhen Sha script because they check its own probe.
+const CAPTURE_SPECIFIC_ASSERTIONS = [
+  'played-before-reload',
+  'reload-prompt-frozen',
+  'run-save-written',
+  'saved-unchanged-while-waiting',
 ] as const;
 
 const EXPECTED_FILES = [
@@ -394,6 +423,8 @@ interface CaptureReport {
 const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8')) as CaptureReport;
 const readme = readFileSync(README_PATH, 'utf8');
 const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
+const evidenceSharedSource = readFileSync(join(ROOT, EVIDENCE_SHARED_MODULE), 'utf8');
+const probeSharedSource = readFileSync(join(ROOT, PROBE_SHARED_MODULE), 'utf8');
 const beforeRows = report.captures.filter((row) => row.phase === 'before');
 const afterRows = report.captures.filter((row) => row.phase === 'after');
 
@@ -523,21 +554,107 @@ describe('evidence/plan-1570/t2-zhen-sha evidence guard', () => {
         expected,
       );
     }
-    // Every literal assertion name is declared in the capture script itself;
-    // the dynamic button/pair checks are covered by their prefixes below.
-    for (const name of [...BEFORE_ASSERTIONS, ...AFTER_ASSERTIONS]) {
-      if (DYNAMIC_ASSERTION_PREFIXES.some((prefix) => name.startsWith(prefix))) {
-        continue;
-      }
+    // The shared probe module declares the common assertions and the dynamic
+    // button / pair loops; the script keeps only its Zhen Sha-specific checks.
+    for (const name of CAPTURE_SPECIFIC_ASSERTIONS) {
       expect(captureSource, `capture script declares ${name}`).toContain(
         `'${name}'`,
       );
     }
+    for (const name of SHARED_ASSERTIONS) {
+      expect(probeSharedSource, `shared probe declares ${name}`).toContain(
+        `'${name}'`,
+      );
+      expect(
+        captureSource,
+        `capture script does not redeclare shared assertion ${name}`,
+      ).not.toContain(`'${name}'`);
+    }
     for (const prefix of DYNAMIC_ASSERTION_PREFIXES) {
-      expect(captureSource, `capture script declares ${prefix}*`).toContain(
+      expect(probeSharedSource, `shared probe declares ${prefix}*`).toContain(
         `\`${prefix}\${`,
       );
+      expect(
+        captureSource,
+        `capture script does not redeclare shared ${prefix}* loop`,
+      ).not.toContain(`\`${prefix}\${`);
     }
+  });
+
+  it('reuses the shared capture scaffold and probe instead of local copies', () => {
+    expect(captureSource).toContain(`from '../../../${EVIDENCE_SHARED_MODULE}'`);
+    expect(captureSource).toContain(`from '../../../${PROBE_SHARED_MODULE}'`);
+    for (const name of [
+      'prepareTree',
+      'buildTree',
+      'capturePhase',
+      'writeReportAtomically',
+    ]) {
+      expect(evidenceSharedSource, `shared evidence exports ${name}`).toMatch(
+        new RegExp(`export\\s+(?:async\\s+)?function\\s+${name}\\b`),
+      );
+      expect(captureSource, `capture script uses shared ${name}`).toContain(name);
+    }
+    for (const name of [
+      'probeResumeOpening',
+      'assertCommonCapture',
+      'assertNoResumePrompt',
+      'assertResumePrompt',
+      'buildCaptureEnvironment',
+      'buildCaptureReport',
+    ]) {
+      expect(probeSharedSource, `shared probe exports ${name}`).toMatch(
+        new RegExp(`export\\s+(?:async\\s+)?function\\s+${name}\\b`),
+      );
+      expect(captureSource, `capture script uses shared ${name}`).toContain(name);
+    }
+    for (const helper of [
+      'linkSharedDependencies',
+      'prepareTree',
+      'buildTree',
+      'startPreview',
+      'stopPreview',
+      'screenshotSize',
+      'probeOpening',
+      'capturePhase',
+      'assertCommonCapture',
+      'assertNoResumePrompt',
+      'assertResumePrompt',
+      'buildCaptureEnvironment',
+      'buildCaptureReport',
+      'writeReportAtomically',
+    ]) {
+      expect(
+        captureSource,
+        `capture script does not define local ${helper}`,
+      ).not.toMatch(new RegExp(`function\\s+${helper}\\b`));
+    }
+    for (const duplicate of [
+      'node:child_process',
+      'writeFileSync',
+      'spawnSync',
+      'computeProductTreeDigest',
+      'waitForPreviewServer',
+      'linkSharedDependencies',
+      'screenshotSize',
+      'startPreview',
+      'stopPreview',
+      'probeOpening',
+    ]) {
+      expect(
+        captureSource,
+        `capture script drops local ${duplicate} usage`,
+      ).not.toMatch(new RegExp(`\\b${duplicate}\\b`));
+    }
+    expect(captureSource).toContain('prepareTree(beforeRoot,');
+    expect(captureSource).toContain('prepareTree(afterRoot,');
+    expect(captureSource).toContain('requiredFiles');
+    expect(captureSource).toContain('contentGuards');
+    expect(captureSource).toContain('capturePhase(browser, \'before\'');
+    expect(captureSource).toContain('capturePhase(browser, \'after\'');
+    expect(captureSource).toContain('playedBeforeReload');
+    expect(captureSource).toContain('probeResumeOpening(page,');
+    expect(captureSource).toContain('assertPhase');
   });
 
   it('records the Before baseline as a fresh duel with no resume entry or save', () => {
@@ -730,15 +847,10 @@ describe('evidence/plan-1570/t2-zhen-sha evidence guard', () => {
     expect(captureSource).toContain(`const RUN_KEY = '${RUN_KEY}';`);
     expect(captureSource).toContain(`const SCENARIO_HASH = '${SCENARIO_URL}';`);
     expect(captureSource).toContain(CAPTURE_COMMAND);
-    expect(captureSource).toContain('computeProductTreeDigest');
-    expect(captureSource).toContain('prepareTree(beforeRoot');
-    expect(captureSource).toContain('prepareTree(afterRoot');
-    expect(captureSource).toContain("check(\n      !source.includes('run-resume')");
+    expect(captureSource).toContain('ZHEN_SHA_VIEW_FILE');
+    expect(captureSource).toContain("!source.includes('run-resume')");
     expect(captureSource).toContain("source.includes('run-resume-prompt')");
     expect(captureSource).toContain("api.input('block')");
-    expect(captureSource).toContain('touch-${button.testid}');
-    expect(captureSource).toContain('in-viewport-${button.testid}');
-    expect(captureSource).toContain('no-overlap-${pair.left}-${pair.right}');
     expect(captureSource).not.toContain('git rev-parse');
     expect(captureSource).not.toContain('buildTree(REPO_ROOT');
   });
