@@ -266,6 +266,54 @@ const SHARED_MOBILE_ENTRIES = [
     shared: 'tests/e2e/settlement-achievement-cases.ts',
     define: 'defineZhenShaSettlementAchievementCases',
   },
+  {
+    name: 'minesweeper resume cases',
+    chromium: 'tests/e2e/minesweeper.mobile.spec.ts',
+    webkit: 'tests/e2e/minesweeper.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/minesweeper.spec.ts',
+    // The desktop entry keeps its gameplay matrix and the Chromium phone
+    // entry keeps its first-screen matrix; the WebKit entry is pure wiring.
+    desktopKeepsOwnTests: true,
+    shared: 'tests/e2e/minesweeper-resume-cases.ts',
+    define: 'defineMinesweeperResumeCases',
+  },
+  {
+    name: 'zhen-sha resume cases',
+    chromium: 'tests/e2e/zhen-sha.mobile.spec.ts',
+    webkit: 'tests/e2e/zhen-sha.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/zhen-sha.spec.ts',
+    // The Chromium phone entry is pure wiring; the desktop and WebKit
+    // entries keep their own gameplay / save / first-screen cases.
+    desktopKeepsOwnTests: true,
+    webkitKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/zhen-sha-resume-cases.ts',
+    define: 'defineZhenShaResumeCases',
+  },
+  {
+    name: 'snake resume cases',
+    chromium: 'tests/e2e/snake.mobile.spec.ts',
+    webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/snake.spec.ts',
+    // The desktop entry keeps its own gameplay matrix; the Pixel 7 entry is a
+    // pure wiring point like the WebKit entry.
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/snake-resume-cases.ts',
+    define: 'defineSnakeResumeCases',
+  },
+  {
+    name: 'tetris resume cases',
+    chromium: 'tests/e2e/tetris.mobile.spec.ts',
+    webkit: 'tests/e2e/tetris.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/tetris.spec.ts',
+    // The desktop entry keeps its own gameplay matrix; the Pixel 7 entry is a
+    // pure wiring point like the WebKit entry.
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/tetris-resume-cases.ts',
+    define: 'defineTetrisResumeCases',
+  },
 ] as const;
 
 /** The basename of a repository-relative path. */
@@ -1123,9 +1171,10 @@ describe('browser coverage documentation', () => {
     // record-settlement cases, the achievements wall cases, the save-transfer
     // export / import cases, the PWA offline shell cases, the 2048 READY
     // two-run byte guard, the ghost wall / lobby ghost entry cases, the six
-    // shared settlement achievement cases and the zhen-sha settlement /
-    // first-screen / seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(120);
+    // shared settlement achievement cases, the shared minesweeper / zhen-sha /
+    // snake / tetris resume cases and the zhen-sha settlement / first-screen /
+    // seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(136);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

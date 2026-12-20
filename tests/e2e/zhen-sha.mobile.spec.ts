@@ -1,3 +1,4 @@
+import { defineZhenShaResumeCases } from './zhen-sha-resume-cases';
 import { defineZhenShaSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
@@ -6,3 +7,4 @@ import { defineZhenShaSettlementAchievementCases } from './settlement-achievemen
  * entry only wires the shared module like the desktop and WebKit entries.
  */
 defineZhenShaSettlementAchievementCases();
+defineZhenShaResumeCases();

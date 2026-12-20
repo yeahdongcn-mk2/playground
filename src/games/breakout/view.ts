@@ -21,6 +21,8 @@ import {
   readRunSave,
   runSaveModeForStart,
   writeRunSave,
+  type RunSaveExpected,
+  type RunSaveMode,
 } from '../../share/run-save';
 import {
   applyBreakoutDifficulty,
@@ -30,10 +32,10 @@ import {
   BreakoutEngine,
   createSeededRng,
   DEFAULT_BREAKOUT_CONFIG,
-  parseBreakoutRunState,
+  validateBreakoutEngineSnapshot,
   type BreakoutConfig,
   type BreakoutEngineOptions,
-  type BreakoutRunState,
+  type BreakoutEngineSnapshot,
   type BreakoutSnapshot,
   type BreakoutStatus,
   type BreakoutUpdate,
@@ -420,10 +422,17 @@ interface BreakoutStoredRunState {
   readonly version: typeof BREAKOUT_STORED_RUN_VERSION;
   readonly difficulty: BreakoutDifficulty;
   readonly seed: number;
-  readonly engine: BreakoutRunState;
+  readonly engine: BreakoutEngineSnapshot;
 }
 
-/** Validate one untrusted `<breakout>.run` state; only unfinished rounds resume. */
+/**
+ * Validate one untrusted `<breakout>.run` state; only unfinished rounds resume.
+ *
+ * The engine snapshot already validates every court, brick, ball and RNG
+ * field. Here we additionally require an unfinished status and the exact
+ * tuning of the stored difficulty tier, so a tampered lives / speed / paddle
+ * config can never create a round that disagrees with the tier on screen.
+ */
 function validateBreakoutStoredRunState(
   value: unknown,
 ): BreakoutStoredRunState | null {
@@ -450,27 +459,18 @@ function validateBreakoutStoredRunState(
   ) {
     return null;
   }
-  const engine = parseBreakoutRunState(record.engine);
+  const engine = validateBreakoutEngineSnapshot(record.engine);
   if (
     engine === null ||
     (engine.status !== 'ready' && engine.status !== 'running')
   ) {
     return null;
   }
-  const tier = applyBreakoutDifficulty(
-    DEFAULT_BREAKOUT_CONFIG,
-    difficulty as BreakoutDifficulty,
-  );
-  if (
-    engine.config.width !== DEFAULT_BREAKOUT_CONFIG.width ||
-    engine.config.height !== DEFAULT_BREAKOUT_CONFIG.height ||
-    engine.config.lives !== tier.lives ||
-    engine.config.paddleWidth !== tier.paddleWidth ||
-    engine.config.ballSpeed !== tier.ballSpeed ||
-    engine.config.ballSpeedGain !== tier.ballSpeedGain ||
-    engine.config.maxBallSpeed !== tier.maxBallSpeed
-  ) {
-    return null;
+  const tier = applyBreakoutDifficulty(DEFAULT_BREAKOUT_CONFIG, difficulty);
+  for (const key of Object.keys(DEFAULT_BREAKOUT_CONFIG) as (keyof BreakoutConfig)[]) {
+    if (engine.config[key] !== tier[key]) {
+      return null;
+    }
   }
   return {
     version: BREAKOUT_STORED_RUN_VERSION,
@@ -496,6 +496,37 @@ export async function mountBreakout(
         'difficulty' in start.config ? start.config.difficulty : undefined,
       )
     : readDifficulty(services.storage, 'breakout');
+  /**
+   * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
+   * It is fixed for the whole mount, so a restart or a repeated settlement of
+   * the same day keeps writing to the same daily record.
+   */
+  const dailyDate = start?.daily ?? null;
+  // Challenge and ghost rounds are never resumable: their mode is null and
+  // they never read, write or clear `breakout.run`.
+  const runSaveMode: RunSaveMode | null = runSaveModeForStart(start);
+  let pendingResume: BreakoutStoredRunState | null = null;
+  if (runSaveMode !== null) {
+    const expected: RunSaveExpected =
+      runSaveMode === 'daily'
+        ? {
+            mode: 'daily',
+            ...(dailyDate !== null ? { daily: dailyDate } : {}),
+          }
+        : { mode: 'normal' };
+    const saved = readRunSave(
+      services.storage,
+      'breakout',
+      validateBreakoutStoredRunState,
+      expected,
+    );
+    pendingResume = saved?.state ?? null;
+  }
+  if (pendingResume !== null) {
+    // The saved round owns its tier, so the selector and controls show the
+    // restored difficulty while the resume choice is on screen.
+    currentDifficulty = pendingResume.difficulty;
+  }
   root.innerHTML = VIEW_HTML;
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="breakout-game"]');
@@ -591,7 +622,7 @@ export async function mountBreakout(
    * not another tab's tie.
    */
   const pendingBestWrites: PendingBestWrite[] = [];
-  const engine = createEngine(roundSeed, currentDifficulty);
+  let engine = createEngine(roundSeed, currentDifficulty);
   /**
    * Start configuration carried by this round's challenge link. It always
    * describes the tier the current round is actually using (including a tier
@@ -600,47 +631,17 @@ export async function mountBreakout(
   let roundConfig: ChallengeStartConfig = { difficulty: currentDifficulty };
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
-  /**
-   * Local `YYYY-MM-DD` key of the daily round that opened this mount, if any.
-   * It is fixed for the whole mount, so a restart or a repeated settlement of
-   * the same day keeps writing to the same daily record.
-   */
-  const dailyDate = start?.daily ?? null;
   const fixedStepCount = debugStepCount();
-  /**
-   * Resume-save mode for this mount: `normal` / `daily` read and write
-   * `<breakout>.run`; a challenge or ghost round returns `null` and never
-   * touches the key. Only an envelope matching this mode and daily date may
-   * resume.
-   */
-  const runSaveMode = runSaveModeForStart(start);
-  const runSaveExpected =
-    runSaveMode === 'daily'
-      ? { mode: 'daily' as const, daily: dailyDate ?? undefined }
-      : runSaveMode === 'normal'
-        ? { mode: 'normal' as const }
-        : undefined;
-  let pendingResume: BreakoutStoredRunState | null = null;
-  if (runSaveMode !== null) {
-    const saved = readRunSave<BreakoutStoredRunState>(
-      services.storage,
-      'breakout',
-      validateBreakoutStoredRunState,
-      runSaveExpected,
-    );
-    pendingResume = saved ? saved.state : null;
-  }
   let started = pendingResume === null && engine.currentStatus !== 'ready';
-  /** Whether this round has begun and should keep syncing its save. */
-  let runSaveActive = started && runSaveMode !== null;
-  /** Last written round fingerprint, so unchanged syncs do not rewrite. */
-  let lastSavedFingerprint: string | null = null;
-  /** Set when a pending resume choice paused a debug auto-running opening. */
-  let pausedForResume = false;
   let lastStatus: BreakoutStatus = engine.currentStatus;
   let activeScene: BreakoutScene | null = null;
+  let scene: BreakoutScene | null = null;
   let runtime: Canvas2DRuntime | null = null;
   let debugStepsPaused = false;
+  /** True while a saved round may still be written on ticks, pause or hide. */
+  let runSaveActive = started && runSaveMode !== null;
+  /** Serialized state last written to `breakout.run`, to skip duplicate ticks. */
+  let lastSavedFingerprint: string | null = null;
   /**
    * The settlement actions for the current settlement (a cleared level or a
    * finished run). They are kept across repeated `sync()` calls so the
@@ -767,15 +768,27 @@ export async function mountBreakout(
 
   function sync(): void {
     const state = engine.state;
-    if (state.status !== 'running') {
+    const showResume = !started && pendingResume !== null;
+    // A saved running round is shown as a ready opening until the player
+    // chooses 继续上一局 or 重新开始; the debug opening's fresh engine is not
+    // resumed behind the choice.
+    const displayStatus =
+      showResume && state.status === 'running' ? 'ready' : state.status;
+    if (displayStatus !== 'running') {
       // A drag captured during play must not keep steering the paddle behind
       // the life-lost / level-clear / game-over overlay.
       activeScene?.releasePointer?.();
     }
-    const showResume = !started && pendingResume !== null;
-    const displayStatus: BreakoutStatus =
-      showResume && state.status === 'running' ? 'ready' : state.status;
     gameRoot.dataset.status = displayStatus;
+    if (showResume) {
+      primaryButton.dataset.testid = 'run-resume';
+      discardButton.hidden = false;
+      gameRoot.dataset.runSave = 'resume';
+    } else {
+      delete primaryButton.dataset.testid;
+      discardButton.hidden = true;
+      delete gameRoot.dataset.runSave;
+    }
     setText(scoreElement, String(state.score));
     // Reconcile with storage on every sync, not only when the score grows:
     // another tab can raise this tier's record after this run already wrote its
@@ -820,19 +833,9 @@ export async function mountBreakout(
     setText(bestElement, String(bestScore));
     setText(livesElement, String(state.lives));
     setText(levelElement, String(state.level));
-    setText(statusElement, STATUS_LABELS[displayStatus]);
+    setText(statusElement, STATUS_LABELS[state.status]);
     setText(speedElement, String(Math.round(state.ballSpeed)));
     setText(bricksLeftElement, String(state.bricks.length));
-
-    if (showResume) {
-      primaryButton.dataset.testid = 'run-resume';
-      discardButton.hidden = false;
-      gameRoot.dataset.runSave = 'resume';
-    } else {
-      delete primaryButton.dataset.testid;
-      discardButton.hidden = true;
-      delete gameRoot.dataset.runSave;
-    }
 
     restartButton.disabled = !started;
     primaryButton.disabled = false;
@@ -894,6 +897,10 @@ export async function mountBreakout(
       }
     }
 
+    // Persist an unfinished round on every state change, and remove the key
+    // as soon as the round settles. The check runs inside sync so tick, pause
+    // and explicit action paths all share the same lifecycle. Challenge and
+    // ghost mounts (runSaveMode === null) never touch the key.
     if (runSaveMode !== null) {
       if (state.status === 'levelclear' || state.status === 'gameover') {
         if (runSaveActive) {
@@ -1031,106 +1038,6 @@ export async function mountBreakout(
   }
 
   /**
-   * Write the current unfinished round to `<breakout>.run`; never for
-   * challenge. With `force` the same state is still rewritten, refreshing
-   * `savedAt` on pause / page hide; ordinary state syncs skip an unchanged
-   * snapshot.
-   */
-  function writeCurrentRunSave(force = false): void {
-    if (runSaveMode === null || !runSaveActive) {
-      return;
-    }
-    try {
-      const state = engine.snapshotRunState();
-      if (state.status === 'levelclear' || state.status === 'gameover') {
-        return;
-      }
-      const storedState: BreakoutStoredRunState = {
-        version: BREAKOUT_STORED_RUN_VERSION,
-        difficulty: currentDifficulty,
-        seed: roundSeed,
-        engine: state,
-      };
-      const fingerprint = JSON.stringify(storedState);
-      if (!force && fingerprint === lastSavedFingerprint) {
-        return;
-      }
-      const written = writeRunSave(services.storage, 'breakout', {
-        mode: runSaveMode,
-        ...(runSaveMode === 'daily' && dailyDate !== null
-          ? { daily: dailyDate }
-          : {}),
-        savedAt: Date.now(),
-        state: storedState,
-      });
-      if (written) {
-        lastSavedFingerprint = fingerprint;
-      }
-    } catch {
-      // Save persistence is best-effort and never interrupts play.
-    }
-  }
-
-  /** Remove only this game's resume key; challenge rounds never call it. */
-  function clearStoredRunSave(): void {
-    if (runSaveMode !== null) {
-      clearRunSave(services.storage, 'breakout');
-    }
-    lastSavedFingerprint = null;
-  }
-
-  /** Resume the runtime if a pending resume screen had paused it. */
-  function resumeAfterResumeChoice(): void {
-    if (!pausedForResume) {
-      return;
-    }
-    pausedForResume = false;
-    if (!document.hidden && windowFocused && !debugStepsPaused) {
-      runtime?.resume();
-    }
-  }
-
-  /** Restore the saved round exactly as it was left and keep playing. */
-  function resumeRun(): void {
-    const saved = pendingResume;
-    if (saved === null || started) {
-      return;
-    }
-    blurActiveElement();
-    pendingResume = null;
-    currentDifficulty = saved.difficulty;
-    roundSeed = saved.seed >>> 0;
-    roundConfig = { difficulty: currentDifficulty };
-    engine.restoreRunState(saved.engine);
-    bestScore = readBestScore(services.storage, 'breakout', currentDifficulty);
-    runToken += 1;
-    runStartBest = bestScore;
-    runRaisedBest = false;
-    runRecordedBest = 0;
-    started = true;
-    runSaveActive = runSaveMode !== null;
-    lastStatus = engine.currentStatus;
-    clearSettlementActions();
-    syncDifficultySelector();
-    setText(announcer, '继续上一局');
-    services.audio.unlock();
-    services.audio.play('start');
-    resumeAfterResumeChoice();
-    sync();
-  }
-
-  /** Delete the saved round and immediately start a fresh one. */
-  function discardRun(): void {
-    if (pendingResume === null || runSaveMode === null) {
-      return;
-    }
-    pendingResume = null;
-    runSaveActive = false;
-    clearStoredRunSave();
-    startRun();
-  }
-
-  /**
    * Switch difficulty tier: an explicit switch always updates the local
    * preference, including inside a challenge or daily round. Then reset the
    * engine to the new tier's initial state with a fresh round seed and make
@@ -1160,9 +1067,6 @@ export async function mountBreakout(
       runSaveActive = true;
     }
     syncDifficultySelector();
-    // Switching difficulty abandons the pending resume choice. If that choice
-    // had paused a debug running opening, release the pause before syncing so
-    // the visible round and the runtime cannot disagree.
     resumeAfterResumeChoice();
     sync();
   }
@@ -1225,8 +1129,6 @@ export async function mountBreakout(
       debugStepsPaused = true;
       activeScene?.requestFixedSteps(fixedStepCount);
     }
-    // Starting a fresh round also abandons any pending resume choice, so lift
-    // its pause before the new round is shown.
     resumeAfterResumeChoice();
     sync();
   }
@@ -1273,8 +1175,6 @@ export async function mountBreakout(
     runRecordedBest = 0;
     services.audio.unlock();
     services.audio.play('start');
-    // Restarting from the resume overlay abandons the pending resume choice;
-    // release its pause so a debug running opening cannot stay frozen.
     resumeAfterResumeChoice();
     sync();
   }
@@ -1328,7 +1228,10 @@ export async function mountBreakout(
 
   const onWindowFocus = (): void => {
     windowFocused = true;
-    if (!document.hidden && !debugStepsPaused && !pausedForResume) {
+    if (pendingResume !== null) {
+      return;
+    }
+    if (!document.hidden && !debugStepsPaused) {
       runtime?.resume();
     }
   };
@@ -1354,6 +1257,23 @@ export async function mountBreakout(
   let resolveReady: (() => void) | null = null;
   let readyTimer = 0;
   runtime = null;
+  const sceneCallbacks = {
+    onStep: handleStep,
+    onReady() {
+      window.clearTimeout(readyTimer);
+      const resolve = resolveReady;
+      resolveReady = null;
+      resolve?.();
+    },
+    onFixedSteps(steps: number) {
+      sync();
+      // The capture script waits for this marker, so it can never snapshot
+      // a half-advanced fixed-step sequence.
+      gameRoot.dataset.debugSteps = String(steps);
+    },
+    onPrimaryAction: primaryAction,
+    onRestart: restartRun,
+  };
   try {
     // Start the boot timeout only after the chunks arrived; a slow network
     // must not reject a promise that has no handler yet.
@@ -1365,46 +1285,34 @@ export async function mountBreakout(
     });
     void ready.catch(() => {});
 
-    const scene: BreakoutScene = new BreakoutSceneClass(
+    const openingScene: BreakoutScene = new BreakoutSceneClass(
       engine,
-      {
-        onStep: handleStep,
-        onReady() {
-          window.clearTimeout(readyTimer);
-          const resolve = resolveReady;
-          resolveReady = null;
-          resolve?.();
-        },
-        onFixedSteps(steps) {
-          sync();
-          // The capture script waits for this marker, so it can never snapshot
-          // a half-advanced fixed-step sequence.
-          gameRoot.dataset.debugSteps = String(steps);
-        },
-        onPrimaryAction: primaryAction,
-        onRestart: restartRun,
-      },
+      sceneCallbacks,
       services.reduceMotion,
     );
-    activeScene = scene;
+    scene = openingScene;
+    activeScene = openingScene;
 
     runtime = createCanvas2D({
       parent: boardElement,
       ariaLabel: '打砖块球场',
       onUpdate: (time, delta) => {
-        scene.update(time, delta);
+        if (pendingResume !== null) {
+          return;
+        }
+        scene?.update(time, delta);
         writeCurrentRunSave();
       },
-      onResize: (size) => scene.resize(size),
-      onKeyDown: (event) => scene.keyDown(event),
-      onKeyUp: (event) => scene.keyUp(event),
-      onPointerDown: (point, event) => scene.pointerDown(point, event),
-      onPointerMove: (point, event) => scene.pointerMove(point, event),
-      onPointerUp: (point, event) => scene.pointerUp(point, event),
-      onPointerLeave: (point, event) => scene.pointerLeave(point, event),
-      onReady: () => scene.notifyReady(),
+      onResize: (size) => scene?.resize(size),
+      onKeyDown: (event) => scene?.keyDown(event),
+      onKeyUp: (event) => scene?.keyUp(event),
+      onPointerDown: (point, event) => scene?.pointerDown(point, event),
+      onPointerMove: (point, event) => scene?.pointerMove(point, event),
+      onPointerUp: (point, event) => scene?.pointerUp(point, event),
+      onPointerLeave: (point, event) => scene?.pointerLeave(point, event),
+      onReady: () => scene?.notifyReady(),
     });
-    scene.attach(runtime);
+    openingScene.attach(runtime);
 
     await waitForReady(ready, mountSignal);
     if (mountSignal.aborted) {
@@ -1433,7 +1341,142 @@ export async function mountBreakout(
   // opening until they resume or choose a new game.
   if (pendingResume !== null && engine.currentStatus !== 'ready') {
     activeRuntime.pause();
-    pausedForResume = true;
+  }
+
+  /** Persist the unfinished round; force also refreshes savedAt on a pause. */
+  function writeCurrentRunSave(force = false): void {
+    if (runSaveMode === null || !runSaveActive) {
+      return;
+    }
+    const state = engine.state;
+    if (state.status === 'levelclear' || state.status === 'gameover') {
+      return;
+    }
+    if (runSaveMode === 'daily' && dailyDate === null) {
+      return;
+    }
+    try {
+      const storedState: BreakoutStoredRunState = {
+        version: BREAKOUT_STORED_RUN_VERSION,
+        difficulty: currentDifficulty,
+        seed: roundSeed >>> 0,
+        engine: engine.snapshot(),
+      };
+      const fingerprint = JSON.stringify(storedState);
+      if (!force && fingerprint === lastSavedFingerprint) {
+        return;
+      }
+      const written = writeRunSave(services.storage, 'breakout', {
+        mode: runSaveMode,
+        ...(runSaveMode === 'daily' && dailyDate !== null
+          ? { daily: dailyDate }
+          : {}),
+        savedAt: Date.now(),
+        state: storedState,
+      });
+      if (written) {
+        lastSavedFingerprint = fingerprint;
+      }
+    } catch {
+      // Save persistence is best-effort and never interrupts play.
+    }
+  }
+
+  /** Remove only this game's resume key; challenge rounds never call it. */
+  function clearStoredRunSave(): void {
+    if (runSaveMode !== null) {
+      clearRunSave(services.storage, 'breakout');
+    }
+    lastSavedFingerprint = null;
+  }
+
+  /**
+   * Wake the runtime once the player leaves the resume prompt.
+   *
+   * The loop can be paused while the prompt is visible either because a debug
+   * opening was auto-paused for the choice, or because the page blurred or
+   * became hidden while the player was deciding. Calling `resume()` eagerly is
+   * safe: it is an idempotent no-op when the loop already runs, and when the
+   * page is still blurred or hidden the focus / visibility listeners wake it
+   * once the page returns.
+   */
+  function resumeAfterResumeChoice(): void {
+    if (!document.hidden && windowFocused && !debugStepsPaused) {
+      runtime?.resume();
+    }
+  }
+
+  /** Restore the saved round exactly as it was left and keep playing. */
+  function applyResumedRound(saved: BreakoutStoredRunState): boolean {
+    let restored: BreakoutEngine;
+    try {
+      restored = BreakoutEngine.fromSnapshot(saved.engine);
+    } catch {
+      return false;
+    }
+    pendingResume = null;
+    currentDifficulty = saved.difficulty;
+    roundSeed = saved.seed >>> 0;
+    roundConfig = { difficulty: currentDifficulty };
+    engine = restored;
+    bestScore = readBestScore(services.storage, 'breakout', currentDifficulty);
+    runToken += 1;
+    runStartBest = bestScore;
+    runRaisedBest = false;
+    runRecordedBest = 0;
+    started = true;
+    runSaveActive = runSaveMode !== null;
+    lastStatus = engine.currentStatus;
+    clearSettlementActions();
+    syncDifficultySelector();
+
+    // The scene owns a direct engine reference; replace it with one bound to
+    // the restored engine and paint the restored court through the same
+    // runtime instead of asking the engine to mutate in place.
+    const previousScene = scene;
+    previousScene?.releaseInput?.();
+    previousScene?.destroy?.();
+    const nextScene: BreakoutScene = new BreakoutSceneClass(
+      engine,
+      sceneCallbacks,
+      services.reduceMotion,
+    );
+    scene = nextScene;
+    activeScene = nextScene;
+    nextScene.attach(activeRuntime);
+
+    setText(announcer, '继续上一局');
+    services.audio.unlock();
+    services.audio.play('start');
+    resumeAfterResumeChoice();
+    sync();
+    return true;
+  }
+
+  function resumeRun(): void {
+    const saved = pendingResume;
+    if (saved === null || started) {
+      return;
+    }
+    blurActiveElement();
+    if (!applyResumedRound(saved)) {
+      pendingResume = null;
+      clearStoredRunSave();
+      resumeAfterResumeChoice();
+      sync();
+    }
+  }
+
+  /** Delete the saved round and immediately start a fresh one. */
+  function discardRun(): void {
+    if (pendingResume === null || runSaveMode === null) {
+      return;
+    }
+    blurActiveElement();
+    pendingResume = null;
+    runSaveActive = false;
+    clearStoredRunSave();
+    startRun();
   }
 
   root.addEventListener(
@@ -1494,14 +1537,16 @@ export async function mountBreakout(
       releaseGameInput();
       activeRuntime.pause();
       writeCurrentRunSave(true);
-    } else if (windowFocused && !debugStepsPaused && !pausedForResume) {
+    } else if (pendingResume !== null) {
+      // Keep the opening paused until the player picks resume or restart.
+    } else if (windowFocused && !debugStepsPaused) {
       activeRuntime.resume();
     }
   };
+  document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
   const onPageHide = (): void => {
     writeCurrentRunSave(true);
   };
-  document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
   window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
 
   const destroy = (): void => {

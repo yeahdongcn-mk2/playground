@@ -338,8 +338,10 @@ async function expectFeedback(
   await expect(next).toHaveText(expectedNextBadgeText(gameId, plays));
 }
 
+// Ignore hidden ready-state controls (e.g. 2048's run-discard) that share the
+// action row with the settlement buttons.
 const CLASSIC_SETTLEMENT_ACTION_BUTTON_SELECTOR =
-  '[data-testid="overlay-actions"] button';
+  '[data-testid="overlay-actions"] button:not([hidden])';
 
 async function expectClassicSettlementActions(
   page: Page,
@@ -654,6 +656,9 @@ const breakoutAdapter: GameSettlementAdapter = {
   gameId: 'breakout',
   firstBadgeTitle: '打砖块·首局',
   restartControl: (page) => page.getByTestId('restart-button'),
+  // The resume-only discard button stays in the action group but is hidden on
+  // a settlement; measure only the visible settlement actions.
+  actionButtonSelector: '[data-testid="overlay-actions"] button:not([hidden])',
   async completeRound(page, options = {}) {
     if (options.readyStart === true) {
       await openBreakout(page, { lives: 1, speed: 680, seed: 7 });

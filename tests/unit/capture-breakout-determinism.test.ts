@@ -160,16 +160,21 @@ describe('breakout screenshot determinism guard', () => {
     // A pre-set flag would disable normal-play focus / visibility wake for the
     // whole mount, so the initializer must stay false.
     expect(VIEW).toContain('let debugStepsPaused = false;');
-    // Both wake paths must stay gated by `debugStepsPaused` and by the pending
-    // resume choice; deleting either guard lets a real browser focus /
+    // Both wake paths must stay gated by `debugStepsPaused` and keep a pending
+    // resume choice paused; deleting either guard lets a real browser focus /
     // visibility event resume wall-clock frames after the deterministic
     // screenshot state was captured, or wake a round the player must first
     // resume or restart.
     expect(VIEW).toMatch(
-      /if \(!document\.hidden && !debugStepsPaused && !pausedForResume\) \{\s*runtime\?\.resume\(\);\s*\}/,
+      /const onWindowFocus = \(\): void => \{\s*windowFocused = true;\s*if \(pendingResume !== null\) \{\s*return;\s*\}\s*if \(!document\.hidden && !debugStepsPaused\) \{\s*runtime\?\.resume\(\);\s*\}\s*\};/,
     );
     expect(VIEW).toMatch(
-      /else if \(windowFocused && !debugStepsPaused && !pausedForResume\) \{\s*activeRuntime\.resume\(\);\s*\}/,
+      /else if \(pendingResume !== null\) \{\s*\/\/ Keep the opening paused until the player picks resume or restart\.\s*\}\s*else if \(windowFocused && !debugStepsPaused\) \{\s*activeRuntime\.resume\(\);\s*\}/,
+    );
+    // The fixed-step frame loop must also refuse to advance the scene while
+    // the pending resume choice is still on screen.
+    expect(VIEW).toMatch(
+      /onUpdate: \(time, delta\) => \{\s*if \(pendingResume !== null\) \{\s*return;\s*\}\s*scene\?\.update\(time, delta\);/,
     );
     // Normal-play blur and page hide pause the Canvas 2D runtime (and clear
     // held input); removing either pause would let the ball keep moving while

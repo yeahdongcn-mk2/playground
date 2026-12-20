@@ -1,4 +1,5 @@
 import { defineSnakeMobileCases } from './snake-mobile-cases';
+import { defineSnakeResumeCases } from './snake-resume-cases';
 import { defineSnakeSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
@@ -6,4 +7,5 @@ import { defineSnakeSettlementAchievementCases } from './settlement-achievement-
  * WebKit entry is `snake.mobile.webkit.spec.ts`; both wire the same module in.
  */
 defineSnakeMobileCases();
+defineSnakeResumeCases();
 defineSnakeSettlementAchievementCases();

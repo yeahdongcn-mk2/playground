@@ -31,7 +31,19 @@ import {
 } from './engine';
 import { snakeConfigForDifficulty } from './difficulty';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
-import type { SnakeScene } from './scene';
+import type { SnakeScene, SnakeSceneCallbacks } from './scene';
+import {
+  captureSnakeRunState,
+  parseSnakeRunState,
+  restoreSnakeRunState,
+  type SnakeRunState,
+} from './run-state';
+import {
+  clearRunSave,
+  readRunSave,
+  runSaveModeForStart,
+  writeRunSave,
+} from '../../share/run-save';
 import { createAchievementSettlement } from '../achievement-settlement';
 import {
   createChallengeSettlement,
@@ -53,6 +65,9 @@ import {
 import './snake.css';
 
 const READY_TIMEOUT_MS = 12_000;
+
+/** Game id and namespaced key used by the shared run-save contract. */
+const SNAKE_RUN_SAVE_GAME_ID = 'snake' as const;
 
 const VIEW_HTML = `
   <section class="snake-game" data-testid="snake-game" data-status="ready">
@@ -202,13 +217,30 @@ export async function mountSnake(
   if (mountSignal.aborted) {
     throw abortError();
   }
+  const runSaveMode = runSaveModeForStart(start);
+  // A challenge / ghost start never touches `snake.run`. A normal or daily
+  // start reads it with its expected mode/day; a mismatched envelope is
+  // returned as null without being deleted, while a corrupt one self-heals.
+  const savedRun =
+    runSaveMode === null
+      ? null
+      : (readRunSave<SnakeRunState>(
+          services.storage,
+          SNAKE_RUN_SAVE_GAME_ID,
+          parseSnakeRunState,
+          { mode: runSaveMode, daily: start?.daily },
+        )?.state ?? null);
+  const restoredRun = savedRun === null ? null : restoreSnakeRunState(savedRun);
   // A challenge / daily start owns this round's tier; an ordinary entry reads
   // the locally remembered preference, falling back to normal when invalid.
-  let currentDifficulty: ChallengeDifficulty = start
-    ? parseDifficulty(
-        'difficulty' in start.config ? start.config.difficulty : undefined,
-      )
-    : readDifficulty(services.storage, 'snake');
+  // A resumable round keeps the difficulty tier it was saved at.
+  let currentDifficulty: ChallengeDifficulty = restoredRun
+    ? restoredRun.difficulty
+    : start
+      ? parseDifficulty(
+          'difficulty' in start.config ? start.config.difficulty : undefined,
+        )
+      : readDifficulty(services.storage, 'snake');
   root.innerHTML = VIEW_HTML;
 
   const gameRoot = query<HTMLElement>(root, '[data-testid="snake-game"]');
@@ -247,7 +279,12 @@ export async function mountSnake(
   // live, so both always describe the round the player is looking at. A debug
   // `food` option still pins the opening fruit on every reset.
   let roundSeed = openingSeed(start);
-  const engine = (() => {
+  /**
+   * Boot a fresh ready engine. The visible ready screen (HUD, status and debug
+   * seam) stays a fresh round even while a saved round waits behind the resume
+   * prompt; the saved engine is swapped in only when the player continues.
+   */
+  const buildEngine = (): SnakeEngine => {
     const rng = createSeededRng(roundSeed);
     const config = snakeConfigForDifficulty(currentDifficulty);
     const initialFood = debugFoodFromHash();
@@ -260,7 +297,13 @@ export async function mountSnake(
       // A debug-only food that overlaps the starting snake is ignored.
       return new SnakeEngine({ ...config, rng });
     }
-  })();
+  };
+  let engine = buildEngine();
+  /**
+   * Validated saved round waiting behind the ready prompt. It stays untouched
+   * byte-for-byte until the player chooses to continue or start over.
+   */
+  let pendingResume = restoredRun;
   const fixedTickCount = debugTicksFromHash();
   /** Friend's card from the link that opened this round, if any. */
   const friendCard = start?.challenge?.card ?? null;
@@ -329,6 +372,108 @@ export async function mountSnake(
    * screenshot state has been advanced and frozen.
    */
   let debugTicksPaused = false;
+  /** Secondary "重新开始" action shown only beside a resumable round. */
+  let discardButton: HTMLButtonElement | null = null;
+
+  /**
+   * Write the current normal/daily round to `snake.run`, or clear it once the
+   * round settles.
+   *
+   * Challenge and ghost rounds (`runSaveMode === null`) never read, write or
+   * clear the key. A round waiting behind the ready resume prompt is left
+   * byte-for-byte untouched until the player continues or discards it.
+   */
+  function persistRunSave(): void {
+    if (destroyed || pendingResume !== null || runSaveMode === null) {
+      return;
+    }
+    const status = engine.currentStatus;
+    if (status === 'gameover' || status === 'won') {
+      clearRunSave(services.storage, SNAKE_RUN_SAVE_GAME_ID);
+      return;
+    }
+    if (status !== 'running' && status !== 'paused') {
+      return;
+    }
+    try {
+      const state = captureSnakeRunState(
+        engine,
+        { readTiming: () => scene?.readTiming() ?? { accumulator: 0 } },
+        currentDifficulty,
+        roundSeed >>> 0,
+      );
+      writeRunSave(services.storage, SNAKE_RUN_SAVE_GAME_ID, {
+        mode: runSaveMode,
+        ...(runSaveMode === 'daily' && dailyDate !== undefined
+          ? { daily: dailyDate }
+          : {}),
+        savedAt: Date.now(),
+        state,
+      });
+    } catch {
+      // Storage and snapshot failures are best-effort; the round keeps playing.
+    }
+  }
+
+  /** Show the ready overlay's resume and discard controls. */
+  function showResumeControls(): void {
+    primaryButton.dataset.testid = 'run-resume';
+    overlayActions.classList.add('snake-overlay-actions--resume');
+    if (discardButton === null) {
+      discardButton = document.createElement('button');
+      discardButton.type = 'button';
+      discardButton.className = 'button button--ghost';
+      discardButton.dataset.testid = 'run-discard';
+      discardButton.textContent = '重新开始';
+      discardButton.addEventListener('click', restartRun, {
+        signal: listenerSignal,
+      });
+    }
+    if (discardButton.parentElement !== overlayActions) {
+      overlayActions.append(discardButton);
+    }
+  }
+
+  /** Restore the single-primary ready overlay when no resume is offered. */
+  function hideResumeControls(): void {
+    delete primaryButton.dataset.testid;
+    overlayActions.classList.remove('snake-overlay-actions--resume');
+    discardButton?.remove();
+  }
+
+  /** Continue the saved round behind the resume prompt. */
+  function resumeRun(): void {
+    const restored = pendingResume;
+    if (restored === null) {
+      return;
+    }
+    blurActiveElement();
+    pendingResume = null;
+    engine = restored.engine;
+    roundSeed = restored.roundSeed;
+    currentDifficulty = restored.difficulty;
+    roundId += 1;
+    runStartBest = best;
+    runRaisedBest = false;
+    runRecordedBest = 0;
+    // Swap the scene to the restored engine through the scene's public
+    // constructor instead of reaching into it: the previous ready scene is
+    // torn down and the new one attaches to the same canvas runtime, whose
+    // callbacks forward frames and input through the view's current scene.
+    const previousScene = scene;
+    const nextScene = createScene(engine);
+    scene = nextScene;
+    previousScene?.destroy();
+    try {
+      nextScene.restoreTiming(restored.timing);
+    } catch {
+      // The timing was validated on load; keep the round playable anyway.
+    }
+    services.audio.unlock();
+    services.audio.play('start');
+    armDebugFixedTicks();
+    sync();
+  }
 
   /**
    * Read one achievement snapshot for the settlement feedback.
@@ -464,6 +609,10 @@ export async function mountSnake(
     runRecordedBest = 0;
     roundId += 1;
     clearSettlementActions();
+    pendingResume = null;
+    if (runSaveMode !== null) {
+      clearRunSave(services.storage, SNAKE_RUN_SAVE_GAME_ID);
+    }
     roundSeed = nextSeed();
     engine.setConfig(snakeConfigForDifficulty(next), roundSeed);
     scene?.resetRunState();
@@ -631,44 +780,57 @@ export async function mountSnake(
     }
 
     render(state, result);
+    persistRunSave();
   }
 
   function render(state: SnakeSnapshot, result?: StepResult): void {
-    gameRoot.dataset.status = state.status;
+    const hasResumePrompt = pendingResume !== null;
+    const renderedStatus: SnakeStatus = hasResumePrompt ? 'ready' : state.status;
+    gameRoot.dataset.status = renderedStatus;
     setText(scoreElement, String(state.score));
     setText(bestElement, String(best));
     setText(lengthElement, String(state.snake.length));
     setText(speedElement, `${(state.baseStepMs / state.stepMs).toFixed(2)}×`);
 
-    const settled = state.status === 'ready' || state.status === 'gameover' || state.status === 'won';
+    const settled =
+      renderedStatus === 'ready' ||
+      renderedStatus === 'gameover' ||
+      renderedStatus === 'won';
     primaryButton.disabled = false;
-    restartButton.disabled = state.status === 'ready';
+    restartButton.disabled = renderedStatus === 'ready';
     pauseButton.disabled = settled;
     centerDpadButton.setAttribute(
       'aria-label',
-      state.status === 'ready'
-        ? '开始游戏'
-        : state.status === 'running'
-          ? '暂停'
-          : state.status === 'paused'
-            ? '继续'
-            : '再来一局',
+      hasResumePrompt
+        ? '继续上一局'
+        : renderedStatus === 'ready'
+          ? '开始游戏'
+          : renderedStatus === 'running'
+            ? '暂停'
+            : renderedStatus === 'paused'
+              ? '继续'
+              : '再来一局',
     );
-    pauseButton.textContent = state.status === 'paused' ? '继续' : '暂停';
+    pauseButton.textContent = renderedStatus === 'paused' ? '继续' : '暂停';
+    if (hasResumePrompt) {
+      showResumeControls();
+    } else {
+      hideResumeControls();
+    }
 
-    overlay.hidden = state.status === 'running';
-    if (state.status !== 'running') {
+    overlay.hidden = renderedStatus === 'running';
+    if (renderedStatus !== 'running') {
       const isNewRecord =
         state.score > runStartBest &&
         state.score > 0 &&
         runRaisedBest;
-      switch (state.status) {
+      switch (renderedStatus) {
         case 'ready':
           setText(overlayKicker, 'READY');
           setText(overlayTitle, '吃掉果实，别撞墙');
           setText(overlayBody, '方向键 / WASD 控制方向；空格开始。');
           overlayScore.hidden = true;
-          primaryButton.textContent = '开始游戏';
+          primaryButton.textContent = hasResumePrompt ? '继续上一局' : '开始游戏';
           break;
         case 'paused':
           setText(overlayKicker, 'PAUSED');
@@ -699,22 +861,22 @@ export async function mountSnake(
       }
     }
 
-    if (state.status === 'gameover' || state.status === 'won') {
+    if (renderedStatus === 'gameover' || renderedStatus === 'won') {
       ensureSettlementActions(state);
       // Focus the replay action only on the transition into the terminal
       // state. A later terminal sync (visibility change, a duplicate step
       // callback or an async best-score write settling) must not pull focus off
       // the save button.
-      if (state.status !== lastStatus) {
+      if (renderedStatus !== lastStatus) {
         primaryButton.focus({ preventScroll: true });
       }
     } else {
       clearSettlementActions();
     }
 
-    if (state.status !== lastStatus) {
-      announce(state.status);
-      lastStatus = state.status;
+    if (renderedStatus !== lastStatus) {
+      announce(renderedStatus);
+      lastStatus = renderedStatus;
     }
 
     if (result === 'ate') {
@@ -758,6 +920,16 @@ export async function mountSnake(
     }
     services.audio.unlock();
     services.audio.play('start');
+    armDebugFixedTicks();
+    sync();
+  }
+
+  /**
+   * Arm the debug fixed-tick seam on the current scene. A `?debug=1&ticks=N`
+   * round freezes after N ticks; both the fresh-start path and the resume path
+   * use this so the seam behaves the same for a continued round.
+   */
+  function armDebugFixedTicks(): void {
     if (fixedTickCount !== undefined) {
       debugTicksPaused = true;
       // The loop may be paused after a visibility change; resume it so the next
@@ -765,7 +937,6 @@ export async function mountSnake(
       runtime?.resume();
       scene?.requestFixedTicks(fixedTickCount);
     }
-    sync();
   }
 
   function startRun(): void {
@@ -776,6 +947,10 @@ export async function mountSnake(
     // Clear before restarting so even a round that ends immediately gets a
     // fresh settlement instead of keeping the previous run's link.
     clearSettlementActions();
+    pendingResume = null;
+    if (runSaveMode !== null) {
+      clearRunSave(services.storage, SNAKE_RUN_SAVE_GAME_ID);
+    }
     // Every restart is a new round: draw a fresh uint32 seed and rebuild the
     // engine RNG from it, so the settlement link reproduces the fruit sequence
     // this restart actually deals instead of continuing the previous RNG.
@@ -785,6 +960,10 @@ export async function mountSnake(
   }
 
   function primaryAction(): void {
+    if (pendingResume !== null) {
+      resumeRun();
+      return;
+    }
     switch (engine.currentStatus) {
       case 'ready':
         startRun();
@@ -812,6 +991,9 @@ export async function mountSnake(
   }
 
   function pauseToggle(): void {
+    if (pendingResume !== null) {
+      return;
+    }
     blurActiveElement();
     if (engine.currentStatus === 'running') {
       pauseGame();
@@ -822,6 +1004,9 @@ export async function mountSnake(
   }
 
   function handleDirection(direction: Direction): void {
+    if (pendingResume !== null) {
+      return;
+    }
     if (engine.currentStatus === 'ready') {
       // The starting snake points right and its body is to the left, so a
       // 180-degree first turn is impossible; do not start just to ignore it.
@@ -832,7 +1017,9 @@ export async function mountSnake(
       return;
     }
     if (engine.currentStatus === 'running') {
-      engine.turn(direction);
+      if (engine.turn(direction)) {
+        persistRunSave();
+      }
     }
   }
 
@@ -849,6 +1036,37 @@ export async function mountSnake(
   let ready: Promise<void> | null = null;
   let scene: SnakeScene | null = null;
   let runtime: Canvas2DRuntime | null = null;
+  const sceneCallbacks: SnakeSceneCallbacks = {
+    onStep(result) {
+      sync(result);
+    },
+    onDirection: handleDirection,
+    onPrimaryAction: primaryAction,
+    onPauseToggle: pauseToggle,
+    onRestart: restartRun,
+    onReady() {
+      window.clearTimeout(readyTimer);
+      resolveReady?.();
+    },
+    onFixedTicks(ticks) {
+      sync();
+      // The capture script waits for this marker, so it can never snapshot
+      // a half-advanced fixed-tick sequence.
+      gameRoot.dataset.debugTicks = String(ticks);
+    },
+  };
+  /** Build a scene for one engine and attach it to the live runtime, if any. */
+  const createScene = (target: SnakeEngine): SnakeScene => {
+    const next = new SnakeSceneClass(
+      target,
+      sceneCallbacks,
+      services.reduceMotion,
+    );
+    if (runtime !== null) {
+      next.attach(runtime);
+    }
+    return next;
+  };
   try {
     // Start the boot timeout only after the chunks have arrived: a slow network
     // must not reject a promise that has no handler yet.
@@ -863,45 +1081,26 @@ export async function mountSnake(
 
     scene = new SnakeSceneClass(
       engine,
-      {
-        onStep(result) {
-          sync(result);
-        },
-        onDirection: handleDirection,
-        onPrimaryAction: primaryAction,
-        onPauseToggle: pauseToggle,
-        onRestart: restartRun,
-        onReady() {
-          window.clearTimeout(readyTimer);
-          resolveReady?.();
-        },
-        onFixedTicks(ticks) {
-          sync();
-          // The capture script waits for this marker, so it can never snapshot
-          // a half-advanced fixed-tick sequence.
-          gameRoot.dataset.debugTicks = String(ticks);
-        },
-      },
+      sceneCallbacks,
       services.reduceMotion,
     );
 
-    const activeScene = scene;
     // The runtime's initial onResize fires synchronously inside the
     // constructor, so the scene exists (with its size) before the first frame.
     runtime = createCanvas2D({
       parent: boardElement,
       ariaLabel: '贪食蛇棋盘',
-      onUpdate: (time, delta) => activeScene.update(time, delta),
-      onResize: (size) => activeScene.resize(size),
-      onKeyDown: (event) => activeScene.keyDown(event),
-      onKeyUp: (event) => activeScene.keyUp(event),
-      onPointerDown: (point, event) => activeScene.pointerDown(point, event),
-      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
-      onPointerUp: (point, event) => activeScene.pointerUp(point, event),
-      onPointerLeave: (point, event) => activeScene.pointerLeave(point, event),
-      onReady: () => activeScene.notifyReady(),
+      onUpdate: (time, delta) => scene?.update(time, delta),
+      onResize: (size) => scene?.resize(size),
+      onKeyDown: (event) => scene?.keyDown(event),
+      onKeyUp: (event) => scene?.keyUp(event),
+      onPointerDown: (point, event) => scene?.pointerDown(point, event),
+      onPointerMove: (point, event) => scene?.pointerMove(point, event),
+      onPointerUp: (point, event) => scene?.pointerUp(point, event),
+      onPointerLeave: (point, event) => scene?.pointerLeave(point, event),
+      onReady: () => scene?.notifyReady(),
     });
-    activeScene.attach(runtime);
+    scene.attach(runtime);
 
     await waitForReady(readyPromise, mountSignal);
     if (mountSignal.aborted) {
@@ -920,7 +1119,6 @@ export async function mountSnake(
     runtime?.destroy();
     throw new Error('The Snake 2D runtime failed to initialize.');
   }
-  const activeScene = scene;
   const activeRuntime = runtime;
 
   primaryButton.addEventListener('click', primaryAction, { signal: listenerSignal });
@@ -985,6 +1183,8 @@ export async function mountSnake(
         sync();
         // The tab is hidden; announce once when it becomes visible again.
         setText(announcer, '');
+      } else {
+        persistRunSave();
       }
       activeRuntime.pause();
       return;
@@ -1004,6 +1204,7 @@ export async function mountSnake(
     }
   };
   window.addEventListener('blur', onWindowBlur, { signal: listenerSignal });
+  window.addEventListener('pagehide', persistRunSave, { signal: listenerSignal });
 
   if (debugEnabled()) {
     window.__playground = {
@@ -1019,6 +1220,7 @@ export async function mountSnake(
       if (destroyed) {
         return;
       }
+      persistRunSave();
       destroyed = true;
       controller.abort();
       clearSettlementActions();
@@ -1026,7 +1228,7 @@ export async function mountSnake(
       if (window.__playground?.gameId === 'snake') {
         delete window.__playground;
       }
-      activeScene.destroy();
+      scene?.destroy();
       activeRuntime.destroy();
     },
   };

@@ -84,6 +84,14 @@ const FRAMEWORK_KEYWORDS = [
   'DAILY_RECORD_STORAGE_KEY',
   '每天一条',
   '连续天数',
+  '`src/share/date-key.ts`',
+  '`src/share/daily.ts`',
+  '`src/share/run-save.ts`',
+  '`./date-key`',
+  'parseDateKey',
+  'isCalendarDateKey',
+  '唯一实现',
+  'tests/unit/date-key-dedup.test.ts',
   '[README.md](../README.md)',
 ] as const;
 
@@ -320,6 +328,23 @@ describe('每日一局文档结构守卫', () => {
     expect(recordsIndex).toBeGreaterThanOrEqual(0);
     expect(dailyIndex).toBeGreaterThan(recordsIndex);
     expect(headingLines(FRAMEWORK_TEXT, FRAMEWORK_HEADING)).toHaveLength(1);
+  });
+
+  it('framework 每日一局小节说明共享日期键模块与三个调用方', () => {
+    const frameworkSection = sectionBody(FRAMEWORK_TEXT, FRAMEWORK_HEADING) ?? '';
+    expect(frameworkSection).toContain('`src/share/date-key.ts`');
+    expect(frameworkSection).toContain('`./date-key`');
+    expect(frameworkSection).toContain('parseDateKey');
+    expect(frameworkSection).toContain('isCalendarDateKey');
+    expect(frameworkSection).toContain('唯一实现');
+    expect(frameworkSection).toContain('tests/unit/date-key-dedup.test.ts');
+    for (const caller of [
+      '`src/share/daily.ts`',
+      '`src/share/daily-record.ts`',
+      '`src/share/run-save.ts`',
+    ]) {
+      expect(frameworkSection).toContain(caller);
+    }
   });
 
   it('README 与 framework 的每日一局小节互相链接', () => {
