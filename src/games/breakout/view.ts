@@ -65,6 +65,12 @@ import './breakout.css';
 
 const READY_TIMEOUT_MS = 12_000;
 
+/**
+ * Minimum interval between per-frame `onUpdate` run-save writes. Pauses,
+ * hidden tabs and pagehide bypass this window and force the latest snapshot.
+ */
+const RUN_SAVE_THROTTLE_MS = 300;
+
 const STATUS_LABELS: Readonly<Record<BreakoutStatus, string>> = {
   ready: '待开始',
   running: '进行中',
@@ -642,6 +648,11 @@ export async function mountBreakout(
   let runSaveActive = started && runSaveMode !== null;
   /** Serialized state last written to `breakout.run`, to skip duplicate ticks. */
   let lastSavedFingerprint: string | null = null;
+  /**
+   * Timestamp of the last per-frame or forced save. Frame writes inside the
+   * throttle window return before snapshotting or serializing anything.
+   */
+  let lastRunSaveAt = Number.NEGATIVE_INFINITY;
   /**
    * The settlement actions for the current settlement (a cleared level or a
    * finished run). They are kept across repeated `sync()` calls so the
@@ -1301,7 +1312,7 @@ export async function mountBreakout(
           return;
         }
         scene?.update(time, delta);
-        writeCurrentRunSave();
+        writeCurrentRunSave(false, true);
       },
       onResize: (size) => scene?.resize(size),
       onKeyDown: (event) => scene?.keyDown(event),
@@ -1343,8 +1354,15 @@ export async function mountBreakout(
     activeRuntime.pause();
   }
 
-  /** Persist the unfinished round; force also refreshes savedAt on a pause. */
-  function writeCurrentRunSave(force = false): void {
+  /**
+   * Persist the unfinished round.
+   *
+   * `force` bypasses the fingerprint dedupe and the throttle window so pauses,
+   * hidden tabs and pagehide refresh `savedAt` with the latest snapshot.
+   * `fromFrame` marks the per-frame `onUpdate` path: inside
+   * RUN_SAVE_THROTTLE_MS it returns before snapshotting or serializing.
+   */
+  function writeCurrentRunSave(force = false, fromFrame = false): void {
     if (runSaveMode === null || !runSaveActive) {
       return;
     }
@@ -1354,6 +1372,13 @@ export async function mountBreakout(
     }
     if (runSaveMode === 'daily' && dailyDate === null) {
       return;
+    }
+    const now = Date.now();
+    if (!force && fromFrame && now - lastRunSaveAt < RUN_SAVE_THROTTLE_MS) {
+      return;
+    }
+    if (force || fromFrame) {
+      lastRunSaveAt = now;
     }
     try {
       const storedState: BreakoutStoredRunState = {
@@ -1371,7 +1396,7 @@ export async function mountBreakout(
         ...(runSaveMode === 'daily' && dailyDate !== null
           ? { daily: dailyDate }
           : {}),
-        savedAt: Date.now(),
+        savedAt: now,
         state: storedState,
       });
       if (written) {
@@ -1388,6 +1413,7 @@ export async function mountBreakout(
       clearRunSave(services.storage, 'breakout');
     }
     lastSavedFingerprint = null;
+    lastRunSaveAt = Number.NEGATIVE_INFINITY;
   }
 
   /**
