@@ -3979,6 +3979,82 @@ describe('breakout resume save', () => {
     }
   });
 
+  it('resets the throttle window when a restart clears the saved round', async () => {
+    const store = new RecordingStore();
+    const root = await mount(READY_HASH, store);
+    primaryButton(root).click();
+    const config = runtimeState.configs.at(-1);
+    if (!config?.onUpdate) {
+      throw new Error('Expected the runtime to wire an onUpdate callback');
+    }
+    const engine = requireEngine();
+    sceneState.advanceOnUpdate = true;
+    store.ops.length = 0;
+    const t0 = Date.now();
+
+    // A frame opens the throttle window for the round.
+    config.onUpdate(t0, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+
+    // Restarting inside the window clears the save and starts a new round; the
+    // next frame must save that new round instead of being held back by the
+    // previous round's throttle timestamp.
+    vi.setSystemTime(t0 + 100);
+    root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]')?.click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(readEnvelope(store).savedAt).toBe(t0 + 100);
+    store.ops.length = 0;
+
+    vi.setSystemTime(t0 + 150);
+    config.onUpdate(t0 + 150, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    const restarted = readEnvelope(store);
+    expect(restarted.savedAt).toBe(t0 + 150);
+    expect(restarted.state.engine).toEqual(engine.snapshot());
+  });
+
+  it('restarts the throttle window after a forced pause save', async () => {
+    const store = new RecordingStore();
+    const root = await mount(READY_HASH, store);
+    primaryButton(root).click();
+    const config = runtimeState.configs.at(-1);
+    if (!config?.onUpdate) {
+      throw new Error('Expected the runtime to wire an onUpdate callback');
+    }
+    const engine = requireEngine();
+    sceneState.advanceOnUpdate = true;
+    store.ops.length = 0;
+    const t0 = Date.now();
+
+    // A frame opens the window. A blur save after the window refreshes the
+    // stored snapshot and restarts the throttle window from that forced save.
+    config.onUpdate(t0, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    store.ops.length = 0;
+    vi.setSystemTime(t0 + 400);
+    const beforeBlur = engine.snapshot();
+    window.dispatchEvent(new Event('blur'));
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    const forced = readEnvelope(store);
+    expect(forced.savedAt).toBe(t0 + 400);
+    expect(forced.state.engine).toEqual(beforeBlur);
+    store.ops.length = 0;
+
+    // A frame within 300ms of the forced save is skipped.
+    vi.setSystemTime(t0 + 500);
+    config.onUpdate(t0 + 500, 16);
+    expect(runKeyOps(store)).toEqual([]);
+    expect(engine.snapshot()).not.toEqual(beforeBlur);
+
+    // The window measured from the forced save elapses and frames persist again.
+    vi.setSystemTime(t0 + 700);
+    config.onUpdate(t0 + 700, 16);
+    expect(runKeyOps(store)).toEqual([`set:${RUN_KEY}`]);
+    const afterWindow = readEnvelope(store);
+    expect(afterWindow.savedAt).toBe(t0 + 700);
+    expect(afterWindow.state.engine).toEqual(engine.snapshot());
+  });
+
   it('skips scene updates and leaves the saved snapshot untouched while the resume prompt is open', async () => {
     const store = new RecordingStore();
     const root = await mount(READY_HASH, store);
