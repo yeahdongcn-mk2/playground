@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Real Before / After evidence for the six resume entries (Issue #1571 t1).
+ * Real Before / After evidence for the six resume entries (Issue #1571 t2).
  *
  *   before: baseline main 2cbf6dae — none of the six games integrates the
  *           shared run-save contract, so after playing an ordinary debug round
  *           and reloading, the page returns to its plain ready screen and no
  *           `playground:v1:<gameId>.run` key exists.
- *   after:  current main product tree 05ad3362 (product tree digest identical
- *           to the merged resume work in d96bed0a) — every game saves the
+ *   after:  current main product tree 2b4bac32 (includes the 2048 resume prompt
+ *           fix in 21453be6) — every game saves the
  *           unfinished normal round and, after reload, offers the opening
  *           resume entry (`继续上一局` / `重新开始`, or the Minesweeper / Zhen
  *           Sha resume prompt) while the untouched round waits for a choice.
@@ -18,7 +18,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1571-before .plan/plan-1571-after
  *   git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1571-before
- *   git archive 05ad336233e02f1b0f6041985eb293e5012e5d95 | tar -x -C .plan/plan-1571-after
+ *   git archive 2b4bac32530c0752aecec4c925b34faaa60f93de | tar -x -C .plan/plan-1571-after
  *   npm run screenshots:container -- evidence/plan-1571/capture.mjs
  *
  * Every tree is built once with Vite + PWA generation, served by `vite preview`
@@ -67,11 +67,11 @@ const AFTER_PRODUCT_TREE_NAME = 'after-product-tree.json';
 const BEFORE_ROOT = '.plan/plan-1571-before';
 const AFTER_ROOT = '.plan/plan-1571-after';
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
-const AFTER_COMMIT = '05ad336233e02f1b0f6041985eb293e5012e5d95';
+const AFTER_COMMIT = '2b4bac32530c0752aecec4c925b34faaa60f93de';
 const BEFORE_PRODUCT_TREE_SHA256 =
   '1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480';
 const AFTER_PRODUCT_TREE_SHA256 =
-  '9d1b7370d31d341120c08ce3759fac52bf883b900584c41d52f843750c5223d3';
+  '3315e5f74f42c698af3c6bbccc8fd28da8c52ca34756273a82221c61160cc904';
 const DEFAULT_PREVIEW_PORT = 4707;
 const SCHEME = 'dark';
 const LOCALE = 'zh-CN';
@@ -1376,8 +1376,8 @@ try {
   const report = {
     script: SCRIPT_NAME,
     issue: 1571,
-    subtask: 't1',
-    title: '采集六款游戏续玩入口 Before/After 真实证据并补来源索引与证据守卫',
+    subtask: 't2',
+    title: '重采六款游戏续玩入口 Before/After 真实证据并补来源索引与证据守卫',
     captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
     baselineCommit: BEFORE_COMMIT,
     baselineShort: BEFORE_COMMIT.slice(0, 8),

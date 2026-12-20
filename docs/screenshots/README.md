@@ -163,6 +163,15 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（先在宿主展开两棵固定归档，`.plan/` 已在 `.gitignore` 中）：`npm run deps:worktree`、`mkdir -p .plan/plan-1480-before .plan/plan-1480-after`、`git archive 3ff4bec1 | tar -x -C .plan/plan-1480-before`、`git archive 685d87ea | tar -x -C .plan/plan-1480-after`，然后用固定容器入口执行 `npm run screenshots:container -- evidence/plan-1480/capture.mjs`；完整展开步骤、几何 / 滚动可达性断言与逐图 sha256 见证据目录 `README.md`。
 - 证据守卫：`tests/unit/evidence-plan-1480.test.ts` 只读校验 14 张 PNG 的签名 / 尺寸 / 字节 / sha256、报告契约、README 提交标注与固定树 provenance，不启动浏览器或容器；`tests/unit/screenshot-evidence-docs.test.ts` 钉住本来源索引入口。
 
+## 六款游戏续玩入口 Before/After 来源（Issue #1571 / 子任务 t2）
+
+- 目的：记录六款游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷、镇煞）未完成对局续玩入口的 Before / After 真实视觉证据；Before 基线六款游戏都没有续玩入口，After 完成一局普通局并刷新后出现「继续上一局」/「重新开始」或扫雷 / 镇煞的续玩提示。
+- 证据入口与逐图说明：[`evidence/plan-1571/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1571/README.md)（仓库内相对入口 [`evidence/plan-1571/`](../../evidence/plan-1571/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json`、`before-product-tree.json`、`after-product-tree.json` 与 **24 张 PNG**（6 款游戏 × 2 个视口 `1440×1000` / `320×640` × 2 个阶段 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71`（`2cbf6dae`），产品树摘要 `1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480`（161 个文件）；2048 源码固定链接：[Before `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71/src/games/2048/view.ts)。After：当前收口产品树 `2b4bac32530c0752aecec4c925b34faaa60f93de`（`2b4bac32`，已含 `21453be6` 的 2048 续玩提示修复），产品树摘要 `3315e5f74f42c698af3c6bbccc8fd28da8c52ca34756273a82221c61160cc904`（165 个文件）；2048 源码固定链接：[After `view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/2b4bac32530c0752aecec4c925b34faaa60f93de/src/games/2048/view.ts)。后续文档 / 测试 / 证据提交不改变该产品树摘要。
+- 场景与口径：六款游戏各自的普通 debug 局（固定 hash 见证据 README），重载前均先完成一局操作并写入 `playground:v1:<gameId>.run`（Before 不写）；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC，桌面 `1440×1000` 与手机 `320×640` 都走固定容器 desktop 目标（DPR 1）；截图前不点选续玩按钮。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1571/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1571.test.ts` 只读校验 24 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、README 复采命令与来源链接、以及本节来源索引的不可变链接，不启动浏览器或容器。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。

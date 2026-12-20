@@ -1,11 +1,11 @@
 {
-  "commit": "05ad336233e02f1b0f6041985eb293e5012e5d95",
-  "productTreeSha256": "9d1b7370d31d341120c08ce3759fac52bf883b900584c41d52f843750c5223d3",
+  "commit": "2b4bac32530c0752aecec4c925b34faaa60f93de",
+  "productTreeSha256": "3315e5f74f42c698af3c6bbccc8fd28da8c52ca34756273a82221c61160cc904",
   "fileCount": 165,
   "files": {
     "index.html": "5ea42238a9d9d7515b89e781d53494ba11aad979648448bd7345d976f9922c6b",
     "package-lock.json": "e4baa92d7d1f689e450bb79a8895c96f017b3328f2766325ed9a6968aa4f737d",
-    "package.json": "8442e3cafb70e639e91ae2e5dfe95c7262a939ff5ab986395c0bb3b8d90516cd",
+    "package.json": "3d75a536555c1c732404967e29bbda135c79687cf6cd90c43138564e8c6446a1",
     "public/favicon.svg": "960ef9049a1a2380d28ddf6e5ce4948ae246af888c7d8638e88cad80322ca99f",
     "public/games/blank/orb.svg": "f23a33952e9b71948ceee55d2331236d5ba652d3005ad2f6738084839ff19c5e",
     "public/icons/icon-192.png": "24cfa879d9a5a8b78a2917f0165b3e9d9c667b38f39071e3be6a7e8c0fa95231",
@@ -51,7 +51,7 @@
     "src/games/2048/palette.ts": "ad3e06c5993d8894db2db2fa5571cceade30ff09ef09eb3115521cb91df7256e",
     "src/games/2048/report.ts": "c6caa8d7137868af57e4d6737f20e8392f05dfdb688bd56cf7f19973e3a97dd7",
     "src/games/2048/scene.ts": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
-    "src/games/2048/view.ts": "80a0bac6762ff6caea78ffdece1986ecc1674165f35468478de2fc32ac422089",
+    "src/games/2048/view.ts": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40",
     "src/games/achievement-settlement.css": "b1e531bc8e53044caa3a6ea553cf0c382641a89f490bd022b9aed357ecbc7073",
     "src/games/achievement-settlement.ts": "d29baa8b5d39735381fe391b90734c109727d3d4f2198951a22106866db9f4c5",
     "src/games/blank/index.ts": "0c98a114a9a0d9c906a70c6455b4c63dc849325b97e735f17ba71ef577de6776",

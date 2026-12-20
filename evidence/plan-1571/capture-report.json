@@ -1,13 +1,13 @@
 {
   "script": "evidence/plan-1571/capture.mjs",
   "issue": 1571,
-  "subtask": "t1",
-  "title": "采集六款游戏续玩入口 Before/After 真实证据并补来源索引与证据守卫",
+  "subtask": "t2",
+  "title": "重采六款游戏续玩入口 Before/After 真实证据并补来源索引与证据守卫",
   "captureCommand": "npm run screenshots:container -- evidence/plan-1571/capture.mjs",
   "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
   "baselineShort": "2cbf6dae",
-  "afterCommit": "05ad336233e02f1b0f6041985eb293e5012e5d95",
-  "afterShort": "05ad3362",
+  "afterCommit": "2b4bac32530c0752aecec4c925b34faaa60f93de",
+  "afterShort": "2b4bac32",
   "provenance": {
     "before": {
       "root": ".plan/plan-1571-before",
@@ -19,9 +19,9 @@
     },
     "after": {
       "root": ".plan/plan-1571-after",
-      "commit": "05ad336233e02f1b0f6041985eb293e5012e5d95",
-      "short": "05ad3362",
-      "productTreeSha256": "9d1b7370d31d341120c08ce3759fac52bf883b900584c41d52f843750c5223d3",
+      "commit": "2b4bac32530c0752aecec4c925b34faaa60f93de",
+      "short": "2b4bac32",
+      "productTreeSha256": "3315e5f74f42c698af3c6bbccc8fd28da8c52ca34756273a82221c61160cc904",
       "fileCount": 165,
       "manifest": "after-product-tree.json"
     }
@@ -153,8 +153,8 @@
       "file": "evidence/plan-1571/after-2048-resume-1440x1000.png",
       "width": 1440,
       "height": 1000,
-      "bytes": 378787,
-      "sha256": "6301ec243acb365222d19004038485befd0eb87c4b362d6846b537cfb574712d",
+      "bytes": 378359,
+      "sha256": "48199d26e8dfecbe3b7e5bb0f6ef22732f7d5be42566ab77a41f34d9d49c8164",
       "probe": {
         "resumePromptPresent": true,
         "resumePromptHidden": false,
@@ -212,7 +212,7 @@
           "gameId": "2048",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769658497,
+          "savedAt": 1797775241008,
           "state": {
             "version": 1,
             "difficulty": "normal",
@@ -330,7 +330,7 @@
         "hud": {
           "score": "0",
           "length": "",
-          "best": "60",
+          "best": "0",
           "speed": "",
           "difficulty": [
             "normal"
@@ -451,7 +451,7 @@
           "gameId": "2048",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769661117,
+          "savedAt": 1797775243019,
           "state": {
             "version": 1,
             "difficulty": "normal",
@@ -643,14 +643,14 @@
         "seed": 99,
         "status": "running",
         "ball": {
-          "x": 119.99999999999925,
-          "y": 454.15390309173586,
+          "x": 127.99999999999922,
+          "y": 468.0103095522868,
           "vx": -159.99999999999997,
           "vy": -277.1281292110204,
           "attached": false
         },
         "paddleX": 240,
-        "accumulatorMs": 2.4868995751603507e-14,
+        "accumulatorMs": 6.039613253960852e-14,
         "rngState": 1831565912
       },
       "probe": {
@@ -710,7 +710,7 @@
           "gameId": "breakout",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769671993,
+          "savedAt": 1797775251502,
           "state": {
             "version": 1,
             "difficulty": "normal",
@@ -721,15 +721,15 @@
             "level": 1,
             "paddleX": 240,
             "ball": {
-              "x": 119.99999999999925,
-              "y": 454.15390309173586,
+              "x": 126.66666666666589,
+              "y": 465.7009084755283,
               "vx": -159.99999999999997,
               "vy": -277.1281292110204,
               "attached": false
             },
             "paddleDirection": 0,
             "ballSpeed": 320,
-            "accumulatorMs": 2.4868995751603507e-14,
+            "accumulatorMs": 8.266666666666636,
             "rngState": 1831565912,
             "bricksRemaining": 40,
             "config": {
@@ -881,14 +881,14 @@
         "seed": 99,
         "status": "running",
         "ball": {
-          "x": 119.99999999999925,
-          "y": 454.15390309173586,
+          "x": 129.33333333333255,
+          "y": 470.3197106290453,
           "vx": -159.99999999999997,
           "vy": -277.1281292110204,
           "attached": false
         },
         "paddleX": 240,
-        "accumulatorMs": 0.10000000000012932,
+        "accumulatorMs": 8.233333333333222,
         "rngState": 1831565912
       },
       "probe": {
@@ -948,7 +948,7 @@
           "gameId": "breakout",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769675260,
+          "savedAt": 1797775254168,
           "state": {
             "version": 1,
             "difficulty": "normal",
@@ -959,15 +959,15 @@
             "level": 1,
             "paddleX": 240,
             "ball": {
-              "x": 119.99999999999925,
-              "y": 454.15390309173586,
+              "x": 129.33333333333255,
+              "y": 470.3197106290453,
               "vx": -159.99999999999997,
               "vy": -277.1281292110204,
               "attached": false
             },
             "paddleDirection": 0,
             "ballSpeed": 320,
-            "accumulatorMs": 0.10000000000012932,
+            "accumulatorMs": 8.233333333333222,
             "rngState": 1831565912,
             "bricksRemaining": 40,
             "config": {
@@ -1166,11 +1166,11 @@
           "gameId": "minesweeper",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769686957,
+          "savedAt": 1797775264047,
           "state": {
             "seed": 1,
             "status": "playing",
-            "elapsedMs": 1000.1999998092651,
+            "elapsedMs": 1000.0999994277954,
             "config": {
               "rows": 9,
               "cols": 9,
@@ -1342,11 +1342,11 @@
           "gameId": "minesweeper",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769691157,
+          "savedAt": 1797775267547,
           "state": {
             "seed": 1,
             "status": "playing",
-            "elapsedMs": 1000.5,
+            "elapsedMs": 1000,
             "config": {
               "rows": 9,
               "cols": 9,
@@ -1526,7 +1526,7 @@
           "gameId": "snake",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769637666,
+          "savedAt": 1797775223774,
           "state": {
             "difficulty": "normal",
             "roundSeed": 7,
@@ -1723,7 +1723,7 @@
           "gameId": "snake",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769640180,
+          "savedAt": 1797775226174,
           "state": {
             "difficulty": "normal",
             "roundSeed": 7,
@@ -1912,14 +1912,14 @@
           "gameId": "tetris",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769647467,
+          "savedAt": 1797775232682,
           "state": {
             "status": "running",
             "score": 0,
             "boardLocked": 4,
             "difficulty": "normal",
             "timing": {
-              "gravityClock": 33.5,
+              "gravityClock": 0,
               "softDropClock": 0
             },
             "roundSeed": 424242
@@ -2093,14 +2093,14 @@
           "gameId": "tetris",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769650091,
+          "savedAt": 1797775234780,
           "state": {
             "status": "running",
             "score": 0,
             "boardLocked": 4,
             "difficulty": "normal",
             "timing": {
-              "gravityClock": 33.19999999999993,
+              "gravityClock": 0,
               "softDropClock": 0
             },
             "roundSeed": 424242
@@ -2234,8 +2234,8 @@
         "attack": null,
         "savedRawPresent": true
       },
-      "savedAfterReload": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797769699670,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
-      "savedWhileWaiting": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797769699670,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "savedAfterReload": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775274093,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "savedWhileWaiting": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775274093,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
       "probe": {
         "resumePromptPresent": true,
         "resumePromptHidden": false,
@@ -2293,7 +2293,7 @@
           "gameId": "zhen-sha",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769699670,
+          "savedAt": 1797775274093,
           "state": {
             "engine": {
               "status": "playing",
@@ -2448,8 +2448,8 @@
         "attack": null,
         "savedRawPresent": true
       },
-      "savedAfterReload": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797769702348,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
-      "savedWhileWaiting": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797769702348,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "savedAfterReload": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775276334,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "savedWhileWaiting": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775276334,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
       "probe": {
         "resumePromptPresent": true,
         "resumePromptHidden": false,
@@ -2507,7 +2507,7 @@
           "gameId": "zhen-sha",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797769702348,
+          "savedAt": 1797775276334,
           "state": {
             "engine": {
               "status": "playing",
