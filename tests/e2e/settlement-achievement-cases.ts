@@ -339,7 +339,7 @@ async function expectFeedback(
 }
 
 const CLASSIC_SETTLEMENT_ACTION_BUTTON_SELECTOR =
-  '[data-testid="overlay-actions"] button';
+  '[data-testid="overlay-actions"] button:not([hidden])';
 
 async function expectClassicSettlementActions(
   page: Page,
@@ -414,7 +414,9 @@ async function expectSettlementLayout(
       throw new Error('settlement achievement next-badge row is missing');
     }
     targets.push({ label: 'achievement-next', element: next, isButton: false });
-    const buttons = overlay.querySelectorAll<HTMLElement>(buttonSelector);
+    const buttons = Array.from(
+      overlay.querySelectorAll<HTMLElement>(buttonSelector),
+    ).filter((element) => element.closest('[hidden]') === null);
     if (buttons.length === 0) {
       throw new Error('settlement action buttons are missing');
     }
@@ -427,7 +429,7 @@ async function expectSettlementLayout(
     }
 
     const feedbackRect = feedback.getBoundingClientRect();
-    const overlapsButton = Array.from(buttons).some((button) => {
+    const overlapsButton = buttons.some((button) => {
       const rect = button.getBoundingClientRect();
       return !(
         rect.right <= feedbackRect.left ||
@@ -621,6 +623,8 @@ const game2048Adapter: GameSettlementAdapter = {
   gameId: '2048',
   firstBadgeTitle: '2048·首局',
   restartControl: (page) => page.getByTestId('restart-button'),
+  actionButtonSelector:
+    '[data-testid="overlay-actions"] button:not([hidden])',
   async completeRound(page) {
     await open2048(page, { board: NEAR_STUCK_BOARD, seed: 135 });
     await expect(page.getByTestId('2048-game')).toBeVisible();
@@ -647,6 +651,15 @@ const game2048Adapter: GameSettlementAdapter = {
   },
   readStoredBest(page) {
     return readStored2048BestScore(page, 'normal');
+  },
+  async expectSettlementActions(page) {
+    await expectClassicSettlementActions(page, game2048Adapter);
+    // The ready-only run-discard button stays in the overlay DOM with
+    // `[hidden]` at settlement; it must remain hidden and never be counted as
+    // a visible layout action.
+    const discard = page.getByTestId('run-discard');
+    await expect(discard).toHaveCount(1);
+    await expect(discard).toBeHidden();
   },
 };
 

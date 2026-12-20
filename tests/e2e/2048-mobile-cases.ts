@@ -62,6 +62,12 @@ interface SettlementLayoutMeasurement {
  * each element's visible centre.
  */
 async function expectSettlementLayoutAt320(page: Page): Promise<void> {
+  // The ready-only discard control keeps its `[hidden]` node in the overlay
+  // DOM at settlement; verify it is present but hidden before measuring only
+  // the visible action buttons.
+  const discard = page.getByTestId('run-discard');
+  await expect(discard).toHaveCount(1);
+  await expect(discard).toBeHidden();
   const measurement = await page.evaluate(() => {
     const overlay = document.querySelector<HTMLElement>(
       '[data-testid="overlay"]',
@@ -97,7 +103,7 @@ async function expectSettlementLayoutAt320(page: Page): Promise<void> {
     }
     targets.push({ label: 'achievement-next', element: next, isButton: false });
     const buttons = overlay.querySelectorAll<HTMLElement>(
-      '[data-testid="overlay-actions"] button',
+      '[data-testid="overlay-actions"] button:not([hidden])',
     );
     if (buttons.length === 0) {
       throw new Error('2048 settlement buttons are missing');

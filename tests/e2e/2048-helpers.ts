@@ -5,6 +5,9 @@ import type { Game2048Snapshot } from '../../src/games/2048/engine';
 
 export const DIFFICULTY_KEY = 'playground:v1:2048.difficulty';
 
+/** Namespaced localStorage key for the resumable normal/daily 2048 round. */
+export const RUN_SAVE_KEY = 'playground:v1:2048.run';
+
 export type BestScoreTier = 'easy' | 'normal' | 'hard';
 
 const BEST_SCORE_KEY_PREFIX = 'playground:v1:2048.best.';
@@ -152,6 +155,49 @@ async function markCurrentDebugApiStale(page: Page): Promise<void> {
   });
 }
 
+/** Session marker consumed by the one-shot fresh-mount cleanup below. */
+const RUN_SAVE_CLEAR_MARKER = 'playground:e2e:clear-2048-run-save';
+
+/** Pages that already received the one-shot resume-save cleanup init script. */
+const freshRunSavePages = new WeakSet<Page>();
+
+/**
+ * Drop any resumable 2048 round before the next mount. The old document may
+ * flush its active round on `visibilitychange` / `pagehide` while navigating,
+ * so the stored key is removed before navigation and again by a one-shot init
+ * script at the start of the new document; the session marker makes that
+ * script a no-op for later reloads and for tests that exercise resume itself.
+ */
+async function clearRunSaveForFreshMount(page: Page): Promise<void> {
+  if (!freshRunSavePages.has(page)) {
+    freshRunSavePages.add(page);
+    await page.addInitScript(
+      ({ runSaveKey, marker }) => {
+        try {
+          if (sessionStorage.getItem(marker) === null) {
+            return;
+          }
+          localStorage.removeItem(runSaveKey);
+          sessionStorage.removeItem(marker);
+        } catch {
+          // Opaque origins such as about:blank have no storage.
+        }
+      },
+      { runSaveKey: RUN_SAVE_KEY, marker: RUN_SAVE_CLEAR_MARKER },
+    );
+  }
+  if (!/^https?:/.test(page.url())) {
+    return;
+  }
+  await page.evaluate(
+    ({ runSaveKey, marker }) => {
+      localStorage.removeItem(runSaveKey);
+      sessionStorage.setItem(marker, '1');
+    },
+    { runSaveKey: RUN_SAVE_KEY, marker: RUN_SAVE_CLEAR_MARKER },
+  );
+}
+
 export async function open2048(page: Page, options: Open2048Options = {}): Promise<void> {
   const params = new URLSearchParams({ debug: '1' });
   if (options.board) {
@@ -165,6 +211,7 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
   }
   const url = `/#/games/2048?${params.toString()}`;
   const wasOn2048Route = is2048Route(page);
+  await clearRunSaveForFreshMount(page);
 
   if (wasOn2048Route) {
     // `page.goto` to another hash on the same route is a same-document
@@ -218,6 +265,14 @@ export async function open2048(page: Page, options: Open2048Options = {}): Promi
       { message: '2048 debug API must belong to the freshly mounted instance' },
     )
     .toBe(true);
+
+  // Every `open2048` is a fresh debug mount: a saved round from an earlier
+  // open must never replace the requested ready board with the resume prompt.
+  await expect(page.getByTestId('run-resume')).toHaveCount(0);
+  await expect(page.getByTestId('run-discard')).toBeHidden();
+  await expect(
+    page.getByTestId('overlay').getByRole('button', { name: '开始游戏' }),
+  ).toBeVisible();
 }
 
 export function readState(page: Page): Promise<Game2048Snapshot> {
