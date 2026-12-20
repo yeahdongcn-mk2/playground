@@ -22,6 +22,7 @@ import {
   withoutStorageKey,
 } from './resume-cross-mode';
 import {
+  DIFFICULTY_KEY,
   expectNoHorizontalOverflow,
   openSnake,
   readState,
@@ -53,6 +54,11 @@ const NARROW_VIEWPORT = { width: 320, height: 640 } as const;
 const DIFFICULTY = 'easy' as const;
 const INITIAL_STEP_MS = 190;
 const SCORED_STEP_MS = 185;
+// Seed 7 spawns the fruit after the first one at (4,0), off the upward path
+// from column 14, so the resumed run settles at 10 instead of eating a second
+// fruit by chance.
+const ROUND_SEED = 7;
+const DIFFICULTY_SEED_MARKER = 'playground:e2e:snake-difficulty-seeded';
 
 interface SavedSnakeRun {
   readonly version: number;
@@ -124,6 +130,29 @@ async function expectResumePrompt(page: Page): Promise<void> {
 }
 
 /**
+ * Seed the stored difficulty preference before the snake view mounts.
+ *
+ * Clicking the already active tier is a no-op: it never draws a fresh random
+ * round seed, so the debug seed passed to `openSnake` keeps pinning the fruit
+ * sequence after the first one.
+ */
+async function seedDifficultyPreference(page: Page): Promise<void> {
+  await page.addInitScript(
+    ({ key, value, marker }) => {
+      if (!sessionStorage.getItem(marker)) {
+        localStorage.setItem(key, value);
+        sessionStorage.setItem(marker, '1');
+      }
+    },
+    {
+      key: DIFFICULTY_KEY,
+      value: DIFFICULTY,
+      marker: DIFFICULTY_SEED_MARKER,
+    },
+  );
+}
+
+/**
  * Play an easy-difficulty normal round until it scored one fruit and turned
  * up, then pause it so the saved snapshot is stable before reloading.
  */
@@ -131,7 +160,8 @@ async function playScoredPausedRound(page: Page): Promise<SnakeSnapshot> {
   // Place the fruit several ticks ahead so the same debug URL cannot be eaten
   // on the first fresh tick after `重新开始`; the turn still happens well
   // before the right wall.
-  await openSnake(page, { food: '14,10' });
+  await seedDifficultyPreference(page);
+  await openSnake(page, { food: '14,10', seed: ROUND_SEED });
   await difficultyButton(page, DIFFICULTY).click();
   await expectDifficultySelector(page, DIFFICULTY);
   await expect
@@ -154,6 +184,13 @@ async function playScoredPausedRound(page: Page): Promise<SnakeSnapshot> {
   expect(scored.direction).toBe('right');
   const headBeforeTurn = scored.snake[0];
   expect(headBeforeTurn).not.toBeUndefined();
+  expect(scored.food).not.toBeNull();
+  expect(
+    scored.food !== null &&
+      scored.food.x === headBeforeTurn?.x &&
+      scored.food.y < (headBeforeTurn?.y ?? 0),
+    'the pinned seed must keep the replacement fruit off the upward path',
+  ).toBe(false);
 
   // A valid turn changes the direction and the next tick moves the snake head
   // up, so the persisted board / snake body differs from a straight run.
@@ -178,6 +215,11 @@ async function playScoredPausedRound(page: Page): Promise<SnakeSnapshot> {
   // Wait for the asynchronous best-score write before comparing storage
   // snapshots, so only snake.run can change afterwards.
   await expect.poll(() => readStoredBestScore(page, DIFFICULTY)).toBe('10');
+  const savedRaw = await readRunKey(page);
+  expect(savedRaw).not.toBeNull();
+  if (savedRaw !== null) {
+    expect(parseRun(savedRaw).state.roundSeed).toBe(ROUND_SEED);
+  }
   return paused;
 }
 
