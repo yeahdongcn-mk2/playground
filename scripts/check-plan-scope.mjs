@@ -20,12 +20,19 @@
  * not exempt: it stays a `with-change` artifact and must be covered by
  * `e2e-test-counts`.
  *
+ * A task scope that names an existing `X.mjs` or `X.js` file must also cover
+ * the hand-written `X.d.mts` declaration next to it: updating the module's
+ * exports without its declaration breaks `tsc` for consumers, so the
+ * declaration has to sit in the same task's scope. A directory prefix that
+ * reaches both files satisfies the rule; file existence is probed from the
+ * repository root (the CLI's current working directory by default).
+ *
  * Exit codes: 0 plan passes, 1 a rule is violated, 2 the plan file is missing,
  * its JSON cannot be parsed or the command line is invalid.
  */
 
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   GeneratedArtifactsError,
@@ -57,6 +64,9 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
 - tasks 为 ${MIN_TASKS}..${MAX_TASKS} 条，id 唯一非空，title/detail/acceptance 非空，
   depends_on 只引用存在的 id 且无自环、无环；
 - scope 非空，每项是仓库相对文件或目录前缀；
+- 任务 scope 精确列出仓库中存在的 X.mjs 或 X.js、且同目录存在 X.d.mts
+  声明文件时，必须同时覆盖该 X.d.mts（目录前缀同时覆盖两者时不报错）；
+  文件存在性以当前工作目录（仓库根）为准；
 - 命中 commit=with-change 生成产物的任务按产物的 scopeCoverage 校验覆盖：
   scopeCoverage=self 要求命中任务自身 scope 覆盖全部 paths，依赖它的收尾
   同步任务（depends_on 传递闭包）不能代缴（e2e-test-counts 即 self）；
@@ -294,16 +304,67 @@ function formatCoverageProblem(taskId, artifact, missing) {
 }
 
 /**
+ * Options for the repository file probes `validatePlan` uses to pair an
+ * `X.mjs` / `X.js` scope entry with its sibling `X.d.mts` declaration.
+ *
+ * @typedef {object} ValidatePlanOptions
+ * @property {string} [repoRoot] Repository root the default probe resolves
+ *   paths against; defaults to `process.cwd()`.
+ * @property {(relativePath: string) => boolean} [fileExists] Custom existence
+ *   probe for a repository-relative path (using `/` separators); overrides the
+ *   filesystem under `repoRoot`, so callers can supply a virtual tree.
+ */
+
+/** File extensions whose sibling `.d.mts` declaration must be in scope. */
+const DECLARATION_SOURCE_PATTERN = /\.(?:mjs|js)$/;
+
+/**
+ * Normalize one already-validated scope entry to its repo-relative path and
+ * whether it was written as a directory prefix (trailing slash).
+ *
+ * @param {string} entry
+ * @returns {{ path: string, directory: boolean } | null}
+ */
+function normalizeScopeEntry(entry) {
+  const unified = entry.trim().replaceAll('\\', '/');
+  const directory = unified.endsWith('/');
+  const path = unified
+    .split('/')
+    .filter((segment) => segment !== '' && segment !== '.')
+    .join('/');
+  if (path === '') return null;
+  return { path, directory };
+}
+
+/**
+ * The sibling TypeScript declaration path for an `X.mjs` / `X.js` file.
+ *
+ * @param {string} sourcePath
+ * @returns {string | null}
+ */
+function siblingDeclarationPath(sourcePath) {
+  if (!DECLARATION_SOURCE_PATTERN.test(sourcePath)) return null;
+  return sourcePath.replace(DECLARATION_SOURCE_PATTERN, '.d.mts');
+}
+
+/**
  * Validate one parsed plan.
  *
  * Structural rules (issue, task count, ids, required text, dependencies) are
  * checked first. Only a structurally valid plan reaches the artifact-coverage
- * checks, so one typo does not bury the output under derived failures.
+ * and declaration-coverage checks, so one typo does not bury the output under
+ * derived failures.
  *
  * @param {unknown} plan
+ * @param {ValidatePlanOptions} [options]
  * @returns {{ problems: string[], hints: string[] }}
  */
-export function validatePlan(plan) {
+export function validatePlan(plan, options = {}) {
+  const repoRoot = resolve(options.repoRoot ?? process.cwd());
+  const fileExists =
+    options.fileExists ??
+    ((relativePath) => existsSync(join(repoRoot, relativePath)));
+
   /** @type {string[]} */
   const problems = [];
   /** @type {string[]} */
@@ -510,6 +571,31 @@ export function validatePlan(plan) {
     }
   }
 
+  // A task that explicitly names an existing X.mjs / X.js must also cover the
+  // sibling X.d.mts declaration: TypeScript resolves that hand-written file
+  // for the module, so leaving it out makes the task edit an unscoped file (or
+  // fail typecheck). Directory prefixes that reach both paths, including `.`,
+  // satisfy the rule; only the task's own scope is consulted.
+  for (const task of validTasks) {
+    if (task.id === null || task.scope === null) continue;
+    const reported = new Set();
+    for (const entry of task.scope) {
+      const normalized = normalizeScopeEntry(entry);
+      if (normalized === null || normalized.directory) continue;
+      const sourcePath = normalized.path;
+      const declarationPath = siblingDeclarationPath(sourcePath);
+      if (declarationPath === null) continue;
+      if (reported.has(declarationPath)) continue;
+      if (!fileExists(sourcePath) || !fileExists(declarationPath)) continue;
+      if (scopeCoversPath(task.scope, declarationPath)) continue;
+      reported.add(declarationPath);
+      problems.push(
+        `任务 ${task.id} 的 scope 命中 ${sourcePath}，但未覆盖同目录声明文件 ${declarationPath}：` +
+          `请把 ${declarationPath} 加入 scope（或用同时覆盖两者的目录前缀）。`,
+      );
+    }
+  }
+
   return { problems, hints };
 }
 
@@ -544,7 +630,7 @@ export function main(argv = process.argv.slice(2)) {
     throw error;
   }
 
-  const { problems, hints } = validatePlan(plan);
+  const { problems, hints } = validatePlan(plan, { repoRoot: process.cwd() });
   for (const hint of hints) console.log(hint);
 
   if (problems.length > 0) {
