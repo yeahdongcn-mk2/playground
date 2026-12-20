@@ -1,3 +1,4 @@
+import { defineBreakoutResumeCases } from './breakout-resume-cases';
 import {
   expect,
   expectNoAnimationFrames,
@@ -586,3 +587,5 @@ test.describe('breakout rendering and teardown', () => {
 });
 
 defineBreakoutSettlementAchievementCases();
+
+defineBreakoutResumeCases();

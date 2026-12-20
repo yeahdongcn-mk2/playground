@@ -387,7 +387,7 @@ npm run demo
 
 结算页当场显示本局新解锁徽章与下一枚还差多少：本局新解锁的徽章逐条以「新解锁：<徽章名>」列出（一局可同时解锁多枚），同一区块的 `achievement-next` 行显示「下一枚：<徽章名>，还差 N 局 / 天 / 款」；本局没有新解锁时仍显示下一枚进度，18 枚徽章全部解锁后改为「18 枚徽章已全部解锁」。成就墙顶部显示下一枚徽章：`下一枚徽章` 区块列出同一枚徽章的标题、解锁条件与「还差 N 局 / 天 / 款」，全部解锁后同样显示「18 枚徽章已全部解锁」。
 
-贪食蛇与俄罗斯方块的普通局续玩由共享 `tests/e2e/snake-resume-cases.ts` 与 `tests/e2e/tetris-resume-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，断言刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px。
+贪食蛇、俄罗斯方块、2048 与打砖块的普通局续玩由共享 `tests/e2e/snake-resume-cases.ts` 与 `tests/e2e/tetris-resume-cases.ts`，以及 `tests/e2e/2048-resume-cases.ts` 与 `tests/e2e/breakout-resume-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，断言刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px。
 
 贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈由共享 `tests/e2e/settlement-achievement-cases.ts` 覆盖：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，逐款断言预置 0 / 1 局进度完成一局后的新解锁徽章、`achievement-next` 下一枚文案、刷新后进度保留且不重复计数、重复同步 / 重绘只产生一个 `achievement-feedback` 节点，以及 320×640 无横向滚动、反馈块不遮挡 ≥44px 结算动作、动作按钮触控高度 ≥44px；扫雷保留 320×640 / 44px / 零网络首屏断言，镇煞保留 375×667 三动作首屏断言与既有结算动作，2048 既有成就结算断言保留。
 
@@ -596,7 +596,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 520 passed（桌面 240 + 手机 144 + WebKit 136）
+npm run test:e2e     # 544 passed（桌面 248 + 手机 152 + WebKit 144）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -669,8 +669,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/snake-pixels.mobile.webkit.spec.ts`：贪食蛇三端共享的 canvas 像素用例——READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片，以及移动后与吃固定果实后的像素签名变化，复用 `tests/e2e/snake-pixels.ts` 的 `defineSnakePixelCases()`；桌面入口为 `tests/e2e/snake-pixels.spec.ts`，Chromium 手机入口为 `tests/e2e/snake-pixels.mobile.spec.ts`，三端只接线不复制断言。
   - `tests/e2e/snake.mobile.webkit.spec.ts`：贪食蛇手机端的 D-pad 触屏、方向键与触屏混用、暂停、死亡与重开，复用 `tests/e2e/snake-mobile-cases.ts`。
   - `tests/e2e/tetris.mobile.webkit.spec.ts`：俄罗斯方块手机端的触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，复用 `tests/e2e/tetris-mobile-cases.ts`。
-  - `tests/e2e/2048.mobile.webkit.spec.ts`：2048 手机端从 READY 遮罩滑动开始、合并计分、新纪录与无路可走两种结算与无横向溢出，复用 `tests/e2e/2048-mobile-cases.ts`；触摸滑动由跨引擎指针事件 helper 注入。
-  - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入。
+  - `tests/e2e/2048.mobile.webkit.spec.ts`：2048 手机端从 READY 遮罩滑动开始、合并计分、新纪录与无路可走两种结算与无横向溢出，复用 `tests/e2e/2048-mobile-cases.ts`；触摸滑动由跨引擎指针事件 helper 注入；另接线 `tests/e2e/2048-resume-cases.ts` 的 `define2048ResumeCases()` 三端共享续玩用例。
+  - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入；另接线 `tests/e2e/breakout-resume-cases.ts` 的 `defineBreakoutResumeCases()` 三端共享续玩用例。
   - `tests/e2e/challenge.mobile.webkit.spec.ts`：挑战闭环手机端——固定 seed 结算发起挑战、复制链接、全新页面重放同一局并完成「你 / 朋友 / 胜」比较，再挑战链接对应刚打完的局；非法与跨游戏 code 回退普通开局并说明原因；主 CTA ≥44px、320×640 无横向滚动、全程零 fetch / XHR / WebSocket、挑战页不安装 `window.__playground`，复用 `tests/e2e/challenge-cases.ts`；桌面入口为 `tests/e2e/challenge.spec.ts`，Chromium 手机入口为 `tests/e2e/challenge.mobile.spec.ts`。
   - `tests/e2e/daily.mobile.webkit.spec.ts`：每日一局手机端——固定 2026-12-08 时钟下大厅「今日一局」进入 `#/daily`、当天 seed 经 `?daily=` 透传、固定胜利只写一次打卡，时钟推进到次日轮换到贪食蛇并形成连续 2 天，重放不覆盖当天首次写入；另断言 320×640 首屏、44px CTA、全程零 fetch / XHR / WebSocket 与损坏存储回退，复用 `tests/e2e/daily-cases.ts`；桌面入口为 `tests/e2e/daily.spec.ts`，Chromium 手机入口为 `tests/e2e/daily.mobile.spec.ts`。
   - `tests/e2e/pwa-offline.mobile.webkit.spec.ts`：PWA 离线入口——固定时钟下在线预热 `/`、六款游戏与 `#/daily` 并等待 Service Worker 控制，再断网冷启动大厅、每日一局、Canvas 2D / DOM 游戏、六款游戏逐个开局与联机房间离线提示，逐例断言当前构建缓存、预缓存清单完整且不缓存 `/ws`，复用 `tests/e2e/pwa-offline-cases.ts`；桌面入口为 `tests/e2e/pwa-offline.spec.ts`，Chromium 手机入口为 `tests/e2e/pwa-offline.mobile.spec.ts`，三套入口只接线不复制断言。
