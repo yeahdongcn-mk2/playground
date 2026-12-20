@@ -1,0 +1,4696 @@
+{
+  "script": "evidence/plan-1571/capture.mjs",
+  "issue": 1571,
+  "subtask": "t2",
+  "title": "重采六款游戏续玩入口 Before/After 真实证据并补来源索引与证据守卫",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1571/capture.mjs",
+  "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+  "baselineShort": "2cbf6dae",
+  "afterCommit": "2b4bac32530c0752aecec4c925b34faaa60f93de",
+  "afterShort": "2b4bac32",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1571-before",
+      "commit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
+      "short": "2cbf6dae",
+      "productTreeSha256": "1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480",
+      "fileCount": 161,
+      "manifest": "before-product-tree.json"
+    },
+    "after": {
+      "root": ".plan/plan-1571-after",
+      "commit": "2b4bac32530c0752aecec4c925b34faaa60f93de",
+      "short": "2b4bac32",
+      "productTreeSha256": "3315e5f74f42c698af3c6bbccc8fd28da8c52ca34756273a82221c61160cc904",
+      "fileCount": 165,
+      "manifest": "after-product-tree.json"
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "viewports": [
+    "1440x1000",
+    "320x640"
+  ],
+  "scenarios": [
+    {
+      "game": "snake",
+      "name": "贪食蛇",
+      "url": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+      "steps": [
+        "load the ordinary debug round (#/games/snake?debug=1&food=11,10&seed=7&ticks=3)",
+        "press Space and advance exactly three fixed ticks (score 10, length 4, best 10)",
+        "reload the page",
+        "wait for the ready overlay and capture it before choosing resume or discard"
+      ],
+      "saveKey": "playground:v1:snake.run",
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ]
+    },
+    {
+      "game": "tetris",
+      "name": "俄罗斯方块",
+      "url": "#/games/tetris?debug=1&seed=424242&piece=T",
+      "steps": [
+        "load the debug ordinary round in ready status",
+        "click the primary action to start",
+        "press ArrowLeft, ArrowRight, ArrowDown and Space (hard drop)",
+        "reload the page",
+        "wait for the ready overlay and capture it before resuming"
+      ],
+      "saveKey": "playground:v1:tetris.run",
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ]
+    },
+    {
+      "game": "2048",
+      "name": "2048",
+      "url": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135",
+      "steps": [
+        "load the debug ordinary round (seed 135) in ready status",
+        "press ArrowLeft once to merge 60 points and save the round",
+        "reload the page",
+        "wait for the opening screen and capture it before resuming or restarting"
+      ],
+      "saveKey": "playground:v1:2048.run",
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ]
+    },
+    {
+      "game": "breakout",
+      "name": "打砖块",
+      "url": "#/games/breakout?debug=1&seed=99",
+      "steps": [
+        "load the debug ordinary round in ready status",
+        "click the primary button to serve the ball and wait 700ms",
+        "reload the page",
+        "wait for the opening screen and capture it before resuming"
+      ],
+      "saveKey": "playground:v1:breakout.run",
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ]
+    },
+    {
+      "game": "minesweeper",
+      "name": "扫雷",
+      "url": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+      "steps": [
+        "load the fixed debug board (9x9, 10 mines) in ready status",
+        "click the safe cell (7, 4) and let the clock pass one second",
+        "reload the page",
+        "wait for the ready board with the resume prompt and capture it before choosing"
+      ],
+      "saveKey": "playground:v1:minesweeper.run",
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ]
+    },
+    {
+      "game": "zhen-sha",
+      "name": "镇煞",
+      "url": "#/games/zhen-sha?debug=1",
+      "steps": [
+        "load the ordinary debug duel (#/games/zhen-sha?debug=1)",
+        "perfect parries at ticks 180, 360 and 540, then advance to tick 561 (4 seconds, 势 3 / 3, guard broken)",
+        "reload the page",
+        "wait for the opening screen with the resume prompt and capture it before choosing"
+      ],
+      "saveKey": "playground:v1:zhen-sha.run",
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "game": "2048",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/after-2048-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 378359,
+      "sha256": "48199d26e8dfecbe3b7e5bb0f6ef22732f7d5be42566ab77a41f34d9d49c8164",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "合并出 2048",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 478.47,
+              "width": 133,
+              "height": 45.55,
+              "right": 557,
+              "bottom": 524.02
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 565,
+              "y": 478.47,
+              "width": 133,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 524.02
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "2048",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775241008,
+          "state": {
+            "version": 1,
+            "difficulty": "normal",
+            "seed": 135,
+            "engine": {
+              "version": 1,
+              "board": [
+                [
+                  4,
+                  8,
+                  null,
+                  2
+                ],
+                [
+                  16,
+                  32,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "score": 60,
+              "status": "playing",
+              "fourChance": 0.1,
+              "initialTiles": 2,
+              "initialBoard": [
+                [
+                  2,
+                  2,
+                  4,
+                  4
+                ],
+                [
+                  8,
+                  8,
+                  16,
+                  16
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "rngState": 3663131761
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1084,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": "resume",
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "16",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "game-2048-overlay-actions",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": "run-discard",
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135",
+        "debug": {
+          "gameId": "2048",
+          "status": "playing",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 135
+        },
+        "gameId": "2048"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "run-save-attribute",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "2048",
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/after-2048-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 135591,
+      "sha256": "39c4e8bea28d13110599fdc9107c52c2728978f73b3a12ba8a942d3fdf956c3f",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "合并出 2048",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46,
+              "y": 446.38,
+              "width": 110,
+              "height": 44,
+              "right": 156,
+              "bottom": 490.38
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 164,
+              "y": 446.38,
+              "width": 110,
+              "height": 44,
+              "right": 274,
+              "bottom": 490.38
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "2048",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775243019,
+          "state": {
+            "version": 1,
+            "difficulty": "normal",
+            "seed": 135,
+            "engine": {
+              "version": 1,
+              "board": [
+                [
+                  4,
+                  8,
+                  null,
+                  2
+                ],
+                [
+                  16,
+                  32,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "score": 60,
+              "status": "playing",
+              "fourChance": 0.1,
+              "initialTiles": 2,
+              "initialBoard": [
+                [
+                  2,
+                  2,
+                  4,
+                  4
+                ],
+                [
+                  8,
+                  8,
+                  16,
+                  16
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "rngState": 3663131761
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1544,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": "resume",
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "16",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "game-2048-overlay-actions",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": "run-discard",
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "60",
+          "speed": "",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135",
+        "debug": {
+          "gameId": "2048",
+          "status": "playing",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 135
+        },
+        "gameId": "2048"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "run-save-attribute",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "breakout",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/after-breakout-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 360553,
+      "sha256": "ac1411707322c972842a2f2f5d2a3a82d093a3864516affc2ae5f68ff3fd86ee",
+      "savedBeforeReload": {
+        "version": 1,
+        "gameId": "breakout",
+        "mode": "normal",
+        "daily": null,
+        "stateVersion": 1,
+        "difficulty": "normal",
+        "seed": 99,
+        "status": "running",
+        "ball": {
+          "x": 127.99999999999922,
+          "y": 468.0103095522868,
+          "vx": -159.99999999999997,
+          "vy": -277.1281292110204,
+          "attached": false
+        },
+        "paddleX": 240,
+        "accumulatorMs": 6.039613253960852e-14,
+        "rngState": 1831565912
+      },
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "击碎整面砖墙",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 533.2,
+              "width": 274,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 578.75
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 588.75,
+              "width": 274,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 634.3
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "breakout",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775251502,
+          "state": {
+            "version": 1,
+            "difficulty": "normal",
+            "seed": 99,
+            "status": "running",
+            "score": 0,
+            "lives": 3,
+            "level": 1,
+            "paddleX": 240,
+            "ball": {
+              "x": 126.66666666666589,
+              "y": 465.7009084755283,
+              "vx": -159.99999999999997,
+              "vy": -277.1281292110204,
+              "attached": false
+            },
+            "paddleDirection": 0,
+            "ballSpeed": 320,
+            "accumulatorMs": 8.266666666666636,
+            "rngState": 1831565912,
+            "bricksRemaining": 40,
+            "config": {
+              "width": 480,
+              "height": 720,
+              "paddleWidth": 96,
+              "paddleHeight": 14,
+              "paddleSpeed": 620,
+              "paddleBottomMargin": 36,
+              "ballRadius": 8,
+              "ballSpeed": 320,
+              "ballSpeedGain": 40,
+              "maxBallSpeed": 680,
+              "lives": 3,
+              "brickColumns": 10,
+              "brickRows": 4,
+              "brickMaxRows": 8,
+              "brickRowsPerLevel": 1,
+              "brickTop": 72,
+              "brickSideMargin": 24,
+              "brickGap": 4,
+              "brickHeight": 24,
+              "scorePerBrick": 10,
+              "serveAngleDegrees": 30,
+              "maxBounceAngleDegrees": 60
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1220,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": "resume",
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "击碎整面砖墙",
+        "overlayBody": "← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "3",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "breakout-overlay-actions",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": "run-discard",
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "320",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/breakout?debug=1&seed=99",
+        "debug": {
+          "gameId": "breakout",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 99
+        },
+        "gameId": "breakout"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "run-save-state",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written",
+        "saved-round-survives-reload"
+      ]
+    },
+    {
+      "game": "breakout",
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/after-breakout-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 136729,
+      "sha256": "193212d2d4833534451e9c12db7b156b9429e08a354a14c5b1ad6100c19f53d2",
+      "savedBeforeReload": {
+        "version": 1,
+        "gameId": "breakout",
+        "mode": "normal",
+        "daily": null,
+        "stateVersion": 1,
+        "difficulty": "normal",
+        "seed": 99,
+        "status": "running",
+        "ball": {
+          "x": 129.33333333333255,
+          "y": 470.3197106290453,
+          "vx": -159.99999999999997,
+          "vy": -277.1281292110204,
+          "attached": false
+        },
+        "paddleX": 240,
+        "accumulatorMs": 8.233333333333222,
+        "rngState": 1831565912
+      },
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "击碎整面砖墙",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46.8,
+              "y": 490.61,
+              "width": 226.39,
+              "height": 45.55,
+              "right": 273.19,
+              "bottom": 536.16
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46.8,
+              "y": 546.16,
+              "width": 226.39,
+              "height": 45.55,
+              "right": 273.19,
+              "bottom": 591.7
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "breakout",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775254168,
+          "state": {
+            "version": 1,
+            "difficulty": "normal",
+            "seed": 99,
+            "status": "running",
+            "score": 0,
+            "lives": 3,
+            "level": 1,
+            "paddleX": 240,
+            "ball": {
+              "x": 129.33333333333255,
+              "y": 470.3197106290453,
+              "vx": -159.99999999999997,
+              "vy": -277.1281292110204,
+              "attached": false
+            },
+            "paddleDirection": 0,
+            "ballSpeed": 320,
+            "accumulatorMs": 8.233333333333222,
+            "rngState": 1831565912,
+            "bricksRemaining": 40,
+            "config": {
+              "width": 480,
+              "height": 720,
+              "paddleWidth": 96,
+              "paddleHeight": 14,
+              "paddleSpeed": 620,
+              "paddleBottomMargin": 36,
+              "ballRadius": 8,
+              "ballSpeed": 320,
+              "ballSpeedGain": 40,
+              "maxBallSpeed": 680,
+              "lives": 3,
+              "brickColumns": 10,
+              "brickRows": 4,
+              "brickMaxRows": 8,
+              "brickRowsPerLevel": 1,
+              "brickTop": 72,
+              "brickSideMargin": 24,
+              "brickGap": 4,
+              "brickHeight": 24,
+              "scorePerBrick": 10,
+              "serveAngleDegrees": 30,
+              "maxBounceAngleDegrees": 60
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1826,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": "resume",
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "击碎整面砖墙",
+        "overlayBody": "← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "3",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "breakout-overlay-actions",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": "run-discard",
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "320",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/breakout?debug=1&seed=99",
+        "debug": {
+          "gameId": "breakout",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 99
+        },
+        "gameId": "breakout"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "run-save-state",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written",
+        "saved-round-survives-reload"
+      ]
+    },
+    {
+      "game": "minesweeper",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/after-minesweeper-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 370934,
+      "sha256": "578192a1001dc02e1e24c3095993ff850c843f8db76dbbd6295ab72dad354629",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局 9 × 9 · 10 雷，已用时 0:01。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 434,
+              "y": 449.34,
+              "width": 254,
+              "height": 45.55,
+              "right": 688,
+              "bottom": 494.89
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 434,
+              "y": 504.89,
+              "width": 254,
+              "height": 45.55,
+              "right": 688,
+              "bottom": 550.44
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "minesweeper",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775264047,
+          "state": {
+            "seed": 1,
+            "status": "playing",
+            "elapsedMs": 1000.0999994277954,
+            "config": {
+              "rows": 9,
+              "cols": 9,
+              "mines": 10,
+              "firstClickSafe": true
+            },
+            "revealedCells": 36,
+            "flaggedCells": 0,
+            "safeClickRevealed": true
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1529,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "棋局结束",
+        "overlayBody": "点击「再来一局」重新开始。",
+        "statusText": "待开始",
+        "scoreText": "",
+        "timer": "0:00",
+        "boardSummary": "9 × 9 · 10 雷",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "minesweeper-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "debug": {
+          "gameId": "minesweeper",
+          "status": "ready",
+          "score": null,
+          "step": null,
+          "elapsedMs": 0,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "minesweeper"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "minesweeper",
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/after-minesweeper-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 132887,
+      "sha256": "34255accd63f90c388f3b0a2e70fde52a6a4845c7a0be6df18600fa034c6d296",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局 9 × 9 · 10 雷，已用时 0:01。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 34,
+              "y": 365.42,
+              "width": 252,
+              "height": 45.55,
+              "right": 286,
+              "bottom": 410.97
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 34,
+              "y": 420.97,
+              "width": 252,
+              "height": 45.55,
+              "right": 286,
+              "bottom": 466.52
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "minesweeper",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775267547,
+          "state": {
+            "seed": 1,
+            "status": "playing",
+            "elapsedMs": 1000,
+            "config": {
+              "rows": 9,
+              "cols": 9,
+              "mines": 10,
+              "firstClickSafe": true
+            },
+            "revealedCells": 36,
+            "flaggedCells": 0,
+            "safeClickRevealed": true
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1953,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "棋局结束",
+        "overlayBody": "点击「再来一局」重新开始。",
+        "statusText": "待开始",
+        "scoreText": "",
+        "timer": "0:00",
+        "boardSummary": "9 × 9 · 10 雷",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "minesweeper-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "debug": {
+          "gameId": "minesweeper",
+          "status": "ready",
+          "score": null,
+          "step": null,
+          "elapsedMs": 0,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "minesweeper"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "snake",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/after-snake-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 373189,
+      "sha256": "49d305cef28eaf96a04fbdb03928e918fba91864c9701b0319f8090985c6dac7",
+      "playedBeforeReload": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "bestStored": "10",
+        "runSavePresent": true
+      },
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "吃掉果实，别撞墙",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 406,
+              "y": 568.53,
+              "width": 150,
+              "height": 45.55,
+              "right": 556,
+              "bottom": 614.08
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 566,
+              "y": 568.53,
+              "width": 150,
+              "height": 45.55,
+              "right": 716,
+              "bottom": 614.08
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "snake",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775223774,
+          "state": {
+            "difficulty": "normal",
+            "roundSeed": 7,
+            "timing": {
+              "accumulator": 0
+            },
+            "engine": {
+              "status": "running",
+              "score": 10,
+              "snakeLength": 4,
+              "stepMs": 144
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayBody": "方向键 / WASD 控制方向；空格开始。",
+        "statusText": "",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "snake-overlay-actions snake-overlay-actions--resume",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": null,
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "debug": {
+          "gameId": "snake",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "snake"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "after-overlay-actions-resume-class",
+        "after-fresh-ready-debug-seam",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "snake",
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/after-snake-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 125045,
+      "sha256": "e6c3326d109daef6a7c04dfe97b5380692d7dba30c603f6abdebe3e10efe93a0",
+      "playedBeforeReload": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "bestStored": "10",
+        "runSavePresent": true
+      },
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "吃掉果实，别撞墙",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 50,
+              "y": 447.27,
+              "width": 106,
+              "height": 44.02,
+              "right": 156,
+              "bottom": 491.28
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 164,
+              "y": 447.27,
+              "width": 106,
+              "height": 44.02,
+              "right": 270,
+              "bottom": 491.28
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "snake",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775226174,
+          "state": {
+            "difficulty": "normal",
+            "roundSeed": 7,
+            "timing": {
+              "accumulator": 0
+            },
+            "engine": {
+              "status": "running",
+              "score": 10,
+              "snakeLength": 4,
+              "stepMs": 144
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayBody": "方向键 / WASD 控制方向；空格开始。",
+        "statusText": "",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "snake-overlay-actions snake-overlay-actions--resume",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": null,
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "debug": {
+          "gameId": "snake",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "snake"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "after-overlay-actions-resume-class",
+        "after-fresh-ready-debug-seam",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "tetris",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/after-tetris-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 320223,
+      "sha256": "04031664c21966c97ef48ec4cbcbf056648fdae247754585549be9986e49b242",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "堆出你的最高分",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 426,
+              "y": 560.7,
+              "width": 270,
+              "height": 45.55,
+              "right": 696,
+              "bottom": 606.25
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost tetris-overlay-discard",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 426,
+              "y": 616.25,
+              "width": 270,
+              "height": 45.55,
+              "right": 696,
+              "bottom": 661.8
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "tetris",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775232682,
+          "state": {
+            "status": "running",
+            "score": 0,
+            "boardLocked": 4,
+            "difficulty": "normal",
+            "timing": {
+              "gravityClock": 0,
+              "softDropClock": 0
+            },
+            "roundSeed": 424242
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "tetris-overlay-actions",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": "discard",
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "debug": {
+          "gameId": "tetris",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "tetris"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "tetris",
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/after-tetris-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 132727,
+      "sha256": "571731710ccde432069e7cd967f64d3db75cedd0e6c9d401c28be9754f94d91b",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "堆出你的最高分",
+        "promptBody": "",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 85.2,
+              "y": 497.23,
+              "width": 149.59,
+              "height": 45.55,
+              "right": 234.8,
+              "bottom": 542.78
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost tetris-overlay-discard",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 85.2,
+              "y": 552.78,
+              "width": 149.59,
+              "height": 45.55,
+              "right": 234.8,
+              "bottom": 598.33
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "tetris",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775234780,
+          "state": {
+            "status": "running",
+            "score": 0,
+            "boardLocked": 4,
+            "difficulty": "normal",
+            "timing": {
+              "gravityClock": 0,
+              "softDropClock": 0
+            },
+            "roundSeed": 424242
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "tetris-overlay-actions",
+        "actionCount": 2,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "run-resume",
+          "action": "primary",
+          "text": "继续上一局"
+        },
+        "resumeAction": "primary",
+        "discardAction": "discard",
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "debug": {
+          "gameId": "tetris",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "tetris"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ]
+    },
+    {
+      "game": "zhen-sha",
+      "phase": "after",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/after-zhen-sha-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 316927,
+      "sha256": "8a8d684d5abf86a07ce981a611293a1dfee1f43a95fb996fdc3f2ecb905ff48e",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": true
+      },
+      "savedAfterReload": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775274093,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "savedWhileWaiting": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775274093,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局已进行 4 秒，势 3 / 3。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 450.45,
+              "y": 546.38,
+              "width": 106.53,
+              "height": 44,
+              "right": 556.98,
+              "bottom": 590.38
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 564.98,
+              "y": 546.38,
+              "width": 106.55,
+              "height": 44,
+              "right": 671.53,
+              "bottom": 590.38
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "zhen-sha",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775274093,
+          "state": {
+            "engine": {
+              "status": "playing",
+              "stepIndex": 561,
+              "elapsedMs": 4675,
+              "bossIndex": 0,
+              "phaseIndex": 0,
+              "moveIndex": 0,
+              "attack": null,
+              "nextAttackAtStep": 432,
+              "charging": false,
+              "momentum": 3,
+              "perfects": 3,
+              "hits": 0,
+              "score": 900,
+              "breakUntilStep": 780,
+              "lastJudgement": "perfect",
+              "chartBosses": 1,
+              "pendingInputs": 0
+            },
+            "events": 4,
+            "eventTypes": [
+              "perfect",
+              "break"
+            ],
+            "lastEvent": {
+              "type": "break",
+              "step": 540
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1159,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "对决结束",
+        "overlayBody": "",
+        "statusText": "进行中",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "judgement": "杀招将至 · 看准再点",
+        "overlayActionsPresent": false,
+        "actionsClass": "",
+        "actionCount": 0,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/zhen-sha?debug=1",
+        "debug": {
+          "gameId": "zhen-sha",
+          "status": "playing",
+          "score": 0,
+          "step": 0,
+          "elapsedMs": 0,
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "gameId": "zhen-sha"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ]
+    },
+    {
+      "game": "zhen-sha",
+      "phase": "after",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/after-zhen-sha-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 70464,
+      "sha256": "232dc8361000bc41dce62b42ebb11684a99efba176a981fc30ef8bbb406d73e1",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": true
+      },
+      "savedAfterReload": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775276334,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "savedWhileWaiting": "{\"version\":1,\"gameId\":\"zhen-sha\",\"mode\":\"normal\",\"savedAt\":1797775276334,\"state\":{\"engine\":{\"version\":1,\"chart\":{\"bosses\":[{\"name\":\"黑煞\",\"phases\":[{\"id\":\"kill-gate-1\",\"moves\":[{\"id\":\"kill-gate-strike\",\"telegraphMs\":900,\"activeMs\":300,\"parryWindowMs\":100,\"damage\":1}]}]}],\"recoveryMs\":600,\"firstTelegraphMs\":1500},\"bossIndex\":0,\"phaseIndex\":0,\"moveIndex\":0,\"stepIndex\":561,\"accumulatorMs\":0,\"status\":\"playing\",\"attack\":null,\"nextAttackAtStep\":432,\"charging\":false,\"momentum\":3,\"perfects\":3,\"hits\":0,\"score\":900,\"breakUntilStep\":780,\"lastJudgement\":\"perfect\",\"inputSeq\":3,\"pendingInputs\":[],\"events\":[]},\"events\":[{\"type\":\"perfect\",\"step\":180},{\"type\":\"perfect\",\"step\":360},{\"type\":\"perfect\",\"step\":540},{\"type\":\"break\",\"step\":540}]}}",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "继续上一局？",
+        "promptBody": "上一局已进行 4 秒，势 3 / 3。",
+        "runResumePresent": true,
+        "runDiscardPresent": true,
+        "buttons": [
+          {
+            "testid": "run-resume",
+            "text": "继续上一局",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 49.45,
+              "y": 347.58,
+              "width": 107.53,
+              "height": 44,
+              "right": 156.98,
+              "bottom": 391.58
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          },
+          {
+            "testid": "run-discard",
+            "text": "重新开始",
+            "className": "button button--ghost",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 162.98,
+              "y": 347.58,
+              "width": 107.55,
+              "height": 44,
+              "right": 270.53,
+              "bottom": 391.58
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [
+          {
+            "left": "run-resume",
+            "right": "run-discard",
+            "overlapArea": 0
+          }
+        ],
+        "saved": {
+          "version": 1,
+          "gameId": "zhen-sha",
+          "mode": "normal",
+          "daily": null,
+          "savedAt": 1797775276334,
+          "state": {
+            "engine": {
+              "status": "playing",
+              "stepIndex": 561,
+              "elapsedMs": 4675,
+              "bossIndex": 0,
+              "phaseIndex": 0,
+              "moveIndex": 0,
+              "attack": null,
+              "nextAttackAtStep": 432,
+              "charging": false,
+              "momentum": 3,
+              "perfects": 3,
+              "hits": 0,
+              "score": 900,
+              "breakUntilStep": 780,
+              "lastJudgement": "perfect",
+              "chartBosses": 1,
+              "pendingInputs": 0
+            },
+            "events": 4,
+            "eventTypes": [
+              "perfect",
+              "break"
+            ],
+            "lastEvent": {
+              "type": "break",
+              "step": 540
+            }
+          }
+        },
+        "savedRawPresent": true,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1684,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "对决结束",
+        "overlayBody": "",
+        "statusText": "进行中",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "judgement": "杀招将至 · 看准再点",
+        "overlayActionsPresent": false,
+        "actionsClass": "",
+        "actionCount": 0,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": true,
+        "discardHidden": false,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/zhen-sha?debug=1",
+        "debug": {
+          "gameId": "zhen-sha",
+          "status": "playing",
+          "score": 0,
+          "step": 0,
+          "elapsedMs": 0,
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "gameId": "zhen-sha"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ]
+    },
+    {
+      "game": "2048",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/before-2048-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 377444,
+      "sha256": "4d76719b2617ea36756c6dd4691c61f3288837221fae9473bb1e9dce377a03ec",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "合并出 2048",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 478.47,
+              "width": 274,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 524.02
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1084,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "16",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "game-2048-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "60",
+          "speed": "",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135",
+        "debug": {
+          "gameId": "2048",
+          "status": "playing",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 135
+        },
+        "gameId": "2048"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute"
+      ]
+    },
+    {
+      "game": "2048",
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/before-2048-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 135601,
+      "sha256": "12c1364dddc16176a9ea74b938867cd57ba084de4b390e5cf569fb2a245e20de",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "合并出 2048",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46,
+              "y": 445.59,
+              "width": 228,
+              "height": 45.55,
+              "right": 274,
+              "bottom": 491.14
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1544,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "合并出 2048",
+        "overlayBody": "方向键 / WASD 滑动，或在棋盘上滑动；相同数字相撞会合并。",
+        "statusText": "准备开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "16",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "game-2048-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "60",
+          "speed": "",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/2048?debug=1&board=2,2,4,4/8,8,16,16/.,.,.,./.,.,.,.&seed=135",
+        "debug": {
+          "gameId": "2048",
+          "status": "playing",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 135
+        },
+        "gameId": "2048"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute"
+      ]
+    },
+    {
+      "game": "breakout",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/before-breakout-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 357622,
+      "sha256": "59d8d1bbf81a160cfdb2f56763eee8058c1284abfff31830fc9be730284ba5f1",
+      "savedBeforeReload": null,
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "击碎整面砖墙",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 424,
+              "y": 560.97,
+              "width": 274,
+              "height": 45.55,
+              "right": 698,
+              "bottom": 606.52
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1220,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "击碎整面砖墙",
+        "overlayBody": "← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "3",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "breakout-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "320",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/breakout?debug=1&seed=99",
+        "debug": {
+          "gameId": "breakout",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 99
+        },
+        "gameId": "breakout"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute",
+        "no-saved-round-before-reload"
+      ]
+    },
+    {
+      "game": "breakout",
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/before-breakout-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 136297,
+      "sha256": "bdffbcb8421c533e79b2b70b7ae9462e5c1555b7c1fed30da7f25a8c1ba846f2",
+      "savedBeforeReload": null,
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "击碎整面砖墙",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 46.8,
+              "y": 518.39,
+              "width": 226.39,
+              "height": 45.55,
+              "right": 273.19,
+              "bottom": 563.94
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1826,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "击碎整面砖墙",
+        "overlayBody": "← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "3",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "breakout-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "320",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/breakout?debug=1&seed=99",
+        "debug": {
+          "gameId": "breakout",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": 99
+        },
+        "gameId": "breakout"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute",
+        "no-saved-round-before-reload"
+      ]
+    },
+    {
+      "game": "minesweeper",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/before-minesweeper-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 263212,
+      "sha256": "052c91c5a0533587b33e5d94c6e78cdb42226af17e5f911244c3273f73027196",
+      "probe": {
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1529,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "棋局结束",
+        "overlayBody": "点击「再来一局」重新开始。",
+        "statusText": "待开始",
+        "scoreText": "",
+        "timer": "0:00",
+        "boardSummary": "9 × 9 · 10 雷",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "minesweeper-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "debug": {
+          "gameId": "minesweeper",
+          "status": "ready",
+          "score": null,
+          "step": null,
+          "elapsedMs": 0,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "minesweeper"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "game": "minesweeper",
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/before-minesweeper-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 94761,
+      "sha256": "93ca4129dc4251e5d7ee9ec04a726d61ed2b2fae55362471148b242688bf23e0",
+      "probe": {
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1953,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "棋局结束",
+        "overlayBody": "点击「再来一局」重新开始。",
+        "statusText": "待开始",
+        "scoreText": "",
+        "timer": "0:00",
+        "boardSummary": "9 × 9 · 10 雷",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "minesweeper-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "debug": {
+          "gameId": "minesweeper",
+          "status": "ready",
+          "score": null,
+          "step": null,
+          "elapsedMs": 0,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "minesweeper"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "game": "snake",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/before-snake-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 373260,
+      "sha256": "af2ce9fe4b1b6877c0bf0ab55d7594096bf594371f404751b6244cf890abfc80",
+      "playedBeforeReload": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "bestStored": "10",
+        "runSavePresent": false
+      },
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "吃掉果实，别撞墙",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 406,
+              "y": 568.53,
+              "width": 310,
+              "height": 45.55,
+              "right": 716,
+              "bottom": 614.08
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayBody": "方向键 / WASD 控制方向；空格开始。",
+        "statusText": "",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "snake-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "debug": {
+          "gameId": "snake",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "snake"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "before-old-ready-primary",
+        "no-run-save",
+        "before-ready-button-44px"
+      ]
+    },
+    {
+      "game": "snake",
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/before-snake-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 124559,
+      "sha256": "61826628880617c7cd364c21a9cd70c9ffa30e79e93c503b881fa3fe80a9dfb7",
+      "playedBeforeReload": {
+        "status": "running",
+        "score": 10,
+        "length": 4,
+        "direction": "right",
+        "bestStored": "10",
+        "runSavePresent": false
+      },
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "吃掉果实，别撞墙",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 50,
+              "y": 446.5,
+              "width": 220,
+              "height": 45.55,
+              "right": 270,
+              "bottom": 492.05
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayBody": "方向键 / WASD 控制方向；空格开始。",
+        "statusText": "",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "snake-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "3",
+          "best": "10",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "debug": {
+          "gameId": "snake",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "snake"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "before-old-ready-primary",
+        "no-run-save",
+        "before-ready-button-44px"
+      ]
+    },
+    {
+      "game": "tetris",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/before-tetris-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 318315,
+      "sha256": "c51b2525dd06ae9d596aafc206925c3464648adcff7494e7a2e2c49f6fad427e",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "堆出你的最高分",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 426,
+              "y": 588.47,
+              "width": 270,
+              "height": 45.55,
+              "right": 696,
+              "bottom": 634.02
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "tetris-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "debug": {
+          "gameId": "tetris",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "tetris"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "game": "tetris",
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/before-tetris-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 130622,
+      "sha256": "88ee87ce65439ab27145535d833425568360914150539a298055720849f09ed7",
+      "probe": {
+        "resumePromptPresent": true,
+        "resumePromptHidden": false,
+        "promptTitle": "堆出你的最高分",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [
+          {
+            "testid": "",
+            "text": "开始游戏",
+            "className": "button button--primary",
+            "hidden": false,
+            "disabled": false,
+            "rect": {
+              "x": 85.2,
+              "y": 525.02,
+              "width": 149.59,
+              "height": 45.55,
+              "right": 234.8,
+              "bottom": 570.56
+            },
+            "minHeight": "44px",
+            "display": "flex",
+            "visibility": "visible"
+          }
+        ],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "runSave": null,
+        "overlayHidden": false,
+        "overlayKicker": "READY",
+        "overlayTitle": "堆出你的最高分",
+        "overlayBody": "方向键 / WASD 移动与旋转，按空格开始；游戏中空格硬降。",
+        "statusText": "待开始",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "1",
+        "maxTile": "",
+        "momentumFilled": null,
+        "momentumLabel": null,
+        "perfects": "",
+        "hits": "",
+        "judgement": "",
+        "overlayActionsPresent": true,
+        "actionsClass": "tetris-overlay-actions",
+        "actionCount": 1,
+        "primaryCount": 1,
+        "primary": {
+          "testid": "",
+          "action": "primary",
+          "text": "开始游戏"
+        },
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "0",
+          "speed": "1.00×",
+          "difficulty": [
+            "normal"
+          ]
+        },
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "debug": {
+          "gameId": "tetris",
+          "status": "ready",
+          "score": 0,
+          "step": null,
+          "elapsedMs": null,
+          "momentum": null,
+          "perfects": null,
+          "hits": null,
+          "boss": null,
+          "breakTicksLeft": null,
+          "seed": null
+        },
+        "gameId": "tetris"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "game": "zhen-sha",
+      "phase": "before",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1571/before-zhen-sha-resume-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 531927,
+      "sha256": "c7c2b3ba75fa3e18e5b65fb51173959375008602cfa7ada425a8d7ef45c8e863",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": false
+      },
+      "savedAfterReload": null,
+      "savedWhileWaiting": null,
+      "probe": {
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1159,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "对决结束",
+        "overlayBody": "",
+        "statusText": "进行中",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "judgement": "杀招将至 · 看准再点",
+        "overlayActionsPresent": false,
+        "actionsClass": "",
+        "actionCount": 0,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/zhen-sha?debug=1",
+        "debug": {
+          "gameId": "zhen-sha",
+          "status": "playing",
+          "score": 0,
+          "step": 0,
+          "elapsedMs": 0,
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "gameId": "zhen-sha"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    {
+      "game": "zhen-sha",
+      "phase": "before",
+      "viewport": "320x640",
+      "file": "evidence/plan-1571/before-zhen-sha-resume-320x640.png",
+      "width": 320,
+      "height": 640,
+      "bytes": 169408,
+      "sha256": "6e58b537f739877fea97cc5e607bcd1c344893fe7dbd18b68cf4e2e5d637fcb7",
+      "playedBeforeReload": {
+        "step": 561,
+        "elapsedMs": 4675,
+        "status": "playing",
+        "momentum": 3,
+        "perfects": 3,
+        "hits": 0,
+        "score": 900,
+        "boss": {
+          "name": "黑煞",
+          "phase": 1,
+          "guard": "broken"
+        },
+        "breakTicksLeft": 219,
+        "attack": null,
+        "savedRawPresent": false
+      },
+      "savedAfterReload": null,
+      "savedWhileWaiting": null,
+      "probe": {
+        "resumePromptPresent": false,
+        "resumePromptHidden": null,
+        "promptTitle": "",
+        "promptBody": "",
+        "runResumePresent": false,
+        "runDiscardPresent": false,
+        "buttons": [],
+        "pairs": [],
+        "saved": null,
+        "savedRawPresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1684,
+          "clientHeight": 640
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "runSave": null,
+        "overlayHidden": true,
+        "overlayKicker": "RESULT",
+        "overlayTitle": "对决结束",
+        "overlayBody": "",
+        "statusText": "进行中",
+        "scoreText": "0",
+        "timer": "",
+        "boardSummary": "",
+        "lives": "",
+        "level": "",
+        "maxTile": "",
+        "momentumFilled": "0",
+        "momentumLabel": "势 0 / 3",
+        "perfects": "0",
+        "hits": "0 / 3",
+        "judgement": "杀招将至 · 看准再点",
+        "overlayActionsPresent": false,
+        "actionsClass": "",
+        "actionCount": 0,
+        "primaryCount": 0,
+        "primary": null,
+        "resumeAction": null,
+        "discardAction": null,
+        "resumeBeforeDiscard": null,
+        "discardHidden": null,
+        "hud": {
+          "score": "0",
+          "length": "",
+          "best": "",
+          "speed": "",
+          "difficulty": []
+        },
+        "hash": "#/games/zhen-sha?debug=1",
+        "debug": {
+          "gameId": "zhen-sha",
+          "status": "playing",
+          "score": 0,
+          "step": 0,
+          "elapsedMs": 0,
+          "momentum": 0,
+          "perfects": 0,
+          "hits": 0,
+          "boss": {
+            "name": "黑煞",
+            "phase": 1,
+            "guard": "up"
+          },
+          "breakTicksLeft": 0,
+          "seed": 1
+        },
+        "gameId": "zhen-sha"
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    }
+  ],
+  "assertions": {
+    "before": {
+      "snake before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "before-old-ready-primary",
+        "no-run-save",
+        "before-ready-button-44px"
+      ],
+      "snake before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "before-old-ready-primary",
+        "no-run-save",
+        "before-ready-button-44px"
+      ],
+      "tetris before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "tetris before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "2048 before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute"
+      ],
+      "2048 before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute"
+      ],
+      "breakout before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute",
+        "no-saved-round-before-reload"
+      ],
+      "breakout before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "before-primary-label",
+        "no-resume-entry",
+        "no-run-save",
+        "no-run-save-attribute",
+        "no-saved-round-before-reload"
+      ],
+      "minesweeper before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "minesweeper before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "zhen-sha before 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ],
+      "zhen-sha before 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "no-resume-prompt",
+        "no-resume-entry",
+        "no-run-save"
+      ]
+    },
+    "after": {
+      "snake after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "after-overlay-actions-resume-class",
+        "after-fresh-ready-debug-seam",
+        "run-save-written"
+      ],
+      "snake after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "ready-kicker",
+        "same-scenario-hash",
+        "played-before-reload",
+        "ready-hud",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "after-overlay-actions-resume-class",
+        "after-fresh-ready-debug-seam",
+        "run-save-written"
+      ],
+      "tetris after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ],
+      "tetris after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-title",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ],
+      "2048 after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "run-save-attribute",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ],
+      "2048 after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-overlay-title",
+        "ready-kicker",
+        "ready-status-label",
+        "normal-difficulty",
+        "run-save-attribute",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written"
+      ],
+      "breakout after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "run-save-state",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written",
+        "saved-round-survives-reload"
+      ],
+      "breakout after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-overlay-visible",
+        "overlay-actions-structure",
+        "ready-status-label",
+        "run-save-state",
+        "primary-is-resume",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "discard-action",
+        "exists-run-resume",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "exists-run-discard",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "resume-before-discard",
+        "run-save-written",
+        "saved-round-survives-reload"
+      ],
+      "minesweeper after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ],
+      "minesweeper after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "ready-status",
+        "ready-timer",
+        "ready-status-label",
+        "ready-board-summary",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written"
+      ],
+      "zhen-sha after 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ],
+      "zhen-sha after 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "png-matches-viewport",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "played-before-reload",
+        "reload-prompt-frozen",
+        "resume-prompt-visible",
+        "resume-prompt-title",
+        "resume-prompt-body",
+        "resume-and-discard-present",
+        "resume-label",
+        "discard-label",
+        "touch-run-resume",
+        "visible-run-resume",
+        "in-viewport-run-resume",
+        "touch-run-discard",
+        "visible-run-discard",
+        "in-viewport-run-discard",
+        "no-overlap-run-resume-run-discard",
+        "run-save-written",
+        "saved-unchanged-while-waiting"
+      ]
+    }
+  }
+}
