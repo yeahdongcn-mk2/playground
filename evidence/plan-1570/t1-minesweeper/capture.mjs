@@ -198,6 +198,8 @@ async function scenario({ page, phase, origin }) {
   }
   await settleCapturePaint(page);
   const specificProbe = await probeMinesweeperFields(page);
+  // Minesweeper-specific status/timer fields stay in a local evaluate instead
+  // of changing the shared probe API (scripts/lib is out of scope for t1).
   const sharedProbe = await probeResumeOpening(page, {
     runKey: RUN_KEY,
     titleSelector: TITLE_SELECTOR,

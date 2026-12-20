@@ -120,6 +120,12 @@ const READY_ASSERTIONS = [
   'ready-board-summary',
 ] as const;
 
+// Assertions kept in the Minesweeper script because they check its own probe.
+const CAPTURE_SPECIFIC_ASSERTIONS = [
+  ...READY_ASSERTIONS,
+  'run-save-written',
+] as const;
+
 const BEFORE_ASSERTIONS = [
   ...COMMON_ASSERTIONS,
   ...READY_ASSERTIONS,
@@ -498,8 +504,16 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
 
     expect(captureSource).toContain('requiredFiles:');
     expect(captureSource).toContain('contentGuards:');
-    expect(captureSource).toContain('prepareTree(beforeRoot,');
-    expect(captureSource).toContain('prepareTree(afterRoot,');
+    expect(captureSource).toMatch(
+      /prepareTree\(\s*beforeRoot,\s*'before',\s*TREE_OPTIONS\s*\)/,
+    );
+    expect(captureSource).toMatch(
+      /prepareTree\(\s*afterRoot,\s*'after',\s*TREE_OPTIONS\s*\)/,
+    );
+    expect(captureSource).toMatch(/buildTree\(\s*beforeRoot\s*,/);
+    expect(captureSource).toMatch(/buildTree\(\s*afterRoot\s*,/);
+    expect(captureSource).toMatch(/capturePhase\(\s*browser,\s*'before',/);
+    expect(captureSource).toMatch(/capturePhase\(\s*browser,\s*'after',/);
     expect(captureSource).toContain('probeResumeOpening(page,');
     expect(captureSource).toContain('assertCommonCapture(assert,');
     expect(captureSource).toContain('assertNoResumePrompt(assert, probe)');
@@ -582,22 +596,24 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
   });
 
   it('preserves the report schema, provenance, environment and scenario', () => {
-    expect(Object.keys(report)).toEqual([
-      'script',
-      'issue',
-      'subtask',
-      'title',
-      'captureCommand',
-      'baselineCommit',
-      'baselineShort',
-      'afterCommit',
-      'afterShort',
-      'provenance',
-      'environment',
-      'scenario',
-      'captures',
-      'assertions',
-    ]);
+    expect(Object.keys(report).sort()).toEqual(
+      [
+        'script',
+        'issue',
+        'subtask',
+        'title',
+        'captureCommand',
+        'baselineCommit',
+        'baselineShort',
+        'afterCommit',
+        'afterShort',
+        'provenance',
+        'environment',
+        'scenario',
+        'captures',
+        'assertions',
+      ].sort(),
+    );
     expect(report.script).toBe(SCRIPT_NAME);
     expect(report.issue).toBe(1570);
     expect(report.subtask).toBe('t1');
@@ -670,25 +686,21 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
         expected,
       );
     }
-    for (const name of [
-      'ready-status',
-      'ready-timer',
-      'ready-status-label',
-      'ready-board-summary',
-      'run-save-written',
-    ]) {
+    for (const name of CAPTURE_SPECIFIC_ASSERTIONS) {
       expect(captureSource, `capture script declares ${name}`).toContain(
         `'${name}'`,
       );
     }
   });
 
-  it('pins the key Minesweeper assertion conditions and scenario steps', () => {
+  it('pins the key Minesweeper assertion conditions, steps and saved-state projection', () => {
     for (const condition of [
-      "assert('ready-status', probe.status === 'ready', String(probe.status));",
-      "assert('ready-timer', probe.timer === '0:00', probe.timer);",
-      "assert('ready-status-label', probe.statusText === '待开始', probe.statusText);",
+      "probe.status === 'ready'",
+      "probe.timer === '0:00'",
+      "probe.statusText === '待开始'",
       "probe.boardSummary === '9 × 9 · 10 雷'",
+      "title: '继续上一局？'",
+      'body: /^上一局 9 × 9 · 10 雷，已用时 0:\\d{2}。$/',
       "saved.state?.status === 'playing'",
       "saved.state?.config?.rows === 9",
       "saved.state?.config?.cols === 9",
@@ -702,18 +714,25 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
         condition,
       );
     }
-    for (const step of [
-      'const SAFE_CELL_INDEX = 7 * 9 + 4;',
-      'const engine = state?.engine;',
-      'cell?.revealed === true',
-      'cell?.flagged === true',
-      'boardCells[SAFE_CELL_INDEX]?.revealed',
-      'await firstCell.click();',
-      'await page.waitForTimeout(1_200);',
-      "await page.reload({ waitUntil: 'networkidle' });",
-      'await settleCapturePaint(page);',
+    for (const pattern of [
+      /SAFE_CELL_INDEX\s*=\s*7\s*\*\s*9\s*\+\s*4\b/,
+      /engine\s*=\s*state\?\.engine/,
+      /cell\?\.revealed\s*===\s*true/,
+      /cell\?\.flagged\s*===\s*true/,
+      /boardCells\[SAFE_CELL_INDEX\]\?\.revealed/,
     ]) {
-      expect(captureSource, `capture script pins step: ${step}`).toContain(step);
+      expect(
+        captureSource,
+        `capture script pins saved-state projection: ${pattern}`,
+      ).toMatch(pattern);
+    }
+    for (const step of [
+      /firstCell\.click\(\)/,
+      /page\.waitForTimeout\(\s*1_200\s*\)/,
+      /page\.reload\(\s*\{\s*waitUntil:\s*'networkidle'\s*\}/,
+      /settleCapturePaint\(page\)/,
+    ]) {
+      expect(captureSource, `capture script pins step: ${step}`).toMatch(step);
     }
   });
 
@@ -722,9 +741,10 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
     expect(afterRows).toHaveLength(2);
     for (const row of report.captures) {
       const probe = row.probe;
-      expect(Object.keys(probe), `${row.phase} ${row.viewport} probe keys`).toEqual(
-        EXPECTED_PROBE_KEYS,
-      );
+      expect(
+        Object.keys(probe).sort(),
+        `${row.phase} ${row.viewport} probe keys`,
+      ).toEqual([...EXPECTED_PROBE_KEYS].sort());
       expect(probe.status).toBe('ready');
       expect(probe.timer).toBe('0:00');
       expect(probe.statusText).toBe('待开始');
@@ -739,11 +759,11 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
       expect(probe.document.scrollWidth).toBeLessThanOrEqual(
         probe.document.clientWidth + 1,
       );
-      expect(Object.keys(probe.document)).toEqual([
-        'scrollWidth',
+      expect(Object.keys(probe.document).sort()).toEqual([
+        'clientHeight',
         'clientWidth',
         'scrollHeight',
-        'clientHeight',
+        'scrollWidth',
       ]);
     }
   });
@@ -795,7 +815,7 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
           continue;
         }
         expect(button.rect.height).toBeGreaterThanOrEqual(44);
-        expect(button.rect.width).toBeGreaterThan(0);
+        expect(button.rect.width).toBeGreaterThanOrEqual(44);
         expect(button.rect.x).toBeGreaterThanOrEqual(-0.5);
         expect(button.rect.y).toBeGreaterThanOrEqual(-0.5);
         expect(button.rect.right).toBeLessThanOrEqual(viewport.width + 0.5);
@@ -861,5 +881,15 @@ describe('evidence/plan-1570/t1-minesweeper evidence guard', () => {
       ),
     ).toBeGreaterThanOrEqual(0);
     expect(readme.lastIndexOf('npm run deps:worktree', commandIndex)).toBeGreaterThanOrEqual(0);
+    for (const match of readme.matchAll(/\]\((\.\/[^)]+)\)/g)) {
+      const target = match[1];
+      if (target === undefined) {
+        continue;
+      }
+      const path = target.split('#')[0] ?? '';
+      expect(existsSync(resolve(EVIDENCE_DIR, path)), `README link ${target}`).toBe(
+        true,
+      );
+    }
   });
 });
