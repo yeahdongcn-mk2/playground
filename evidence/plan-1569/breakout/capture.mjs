@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
- * Real Before / After evidence for the Breakout view resume entry (Issue #1569).
+ * Real Before / After evidence for the Breakout resume entry (Issue #1569,
+ * third round evidence/guard re-land replacing #1655).
  *
  *   before: baseline main 2cbf6dae — no run-save integration in the view; after
  *           serving the ball in an ordinary debug round and reloading, the page
  *           returns to the plain ready screen and
  *           `playground:v1:breakout.run` does not exist.
- *   after:  product commit (this task's change, on top of the #1607 engine
- *           snapshot) — the same served round is saved under
- *           `playground:v1:breakout.run`, and after reload the ready overlay
- *           offers 继续上一局 / 重新开始 before the player commits.
+ *   after:  current main commit d96bed0a (product tree identical to 7db3de53,
+ *           contains merged #1585 / #1636 / #1650) — the same served round is
+ *           saved under `playground:v1:breakout.run`, and after reload the ready
+ *           overlay offers 继续上一局 / 重新开始 before the player commits.
+ *           prepareTree asserts the actual product tree digest against the
+ *           pinned Before/After digests before anything is built.
  *
  * Prepare both fixed product trees from git archives on the host, then run
  * through the fixed container capture entry:
@@ -17,7 +20,7 @@
  *   npm run deps:worktree
  *   mkdir -p .plan/plan-1569-breakout-before .plan/plan-1569-breakout-after
  *   git archive 2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71 | tar -x -C .plan/plan-1569-breakout-before
- *   git archive <after-product-commit> | tar -x -C .plan/plan-1569-breakout-after
+ *   git archive d96bed0a6860c2c581b462905cdbc0ef80c06b72 | tar -x -C .plan/plan-1569-breakout-after
  *   npm run screenshots:container -- evidence/plan-1569/breakout/capture.mjs
  *
  * Both trees are built with vite + PWA generation, served by vite preview and
@@ -65,7 +68,10 @@ import {
 } from '../../../scripts/lib/capture-runtime.mjs';
 import { assertPortAvailable, parsePreviewPort } from '../../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../../scripts/lib/preview-server.mjs';
-import { computeProductTreeDigest } from '../../../scripts/lib/product-tree-provenance.mjs';
+import {
+  assertProductTree,
+  computeProductTreeDigest,
+} from '../../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1569/breakout/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1569/breakout';
@@ -73,7 +79,11 @@ const REPORT_NAME = 'capture-report.json';
 const BEFORE_ROOT = '.plan/plan-1569-breakout-before';
 const AFTER_ROOT = '.plan/plan-1569-breakout-after';
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
-const AFTER_COMMIT = 'f820c2491c3509ffe28c7bf3f764d93af0265f9a';
+const AFTER_COMMIT = 'd96bed0a6860c2c581b462905cdbc0ef80c06b72';
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '1d4e865989abd302e89dd242eb0eac9c52d1fa88b717eb4ec7d24aa2e7235480';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '9d1b7370d31d341120c08ce3759fac52bf883b900584c41d52f843750c5223d3';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4684;
@@ -129,6 +139,8 @@ function linkSharedDependencies(root) {
 
 function prepareTree(root, phase) {
   const commit = phase === 'before' ? BEFORE_COMMIT : AFTER_COMMIT;
+  const expectedSha256 =
+    phase === 'before' ? BEFORE_PRODUCT_TREE_SHA256 : AFTER_PRODUCT_TREE_SHA256;
   const viewPath = join(root, 'src', 'games', 'breakout', 'view.ts');
   check(
     existsSync(join(root, 'package.json')) && existsSync(viewPath),
@@ -148,6 +160,14 @@ function prepareTree(root, phase) {
     );
   }
   const digest = computeProductTreeDigest(root);
+  assertProductTree(root, expectedSha256, {
+    actual: digest,
+    label: `${phase} pinned product tree ${commit}`,
+    commit,
+    recovery:
+      `Extract the pinned ${phase} archive again:\n  ` +
+      `git archive ${commit} | tar -x -C ${displayRoot(root)}`,
+  });
   return {
     root: displayRoot(root),
     commit,
@@ -707,8 +727,8 @@ try {
   const report = {
     script: SCRIPT_NAME,
     issue: 1569,
-    subtask: 't3',
-    title: '打砖块视图接入续玩存档、开始前续玩/重开入口',
+    subtask: 't1',
+    title: '补齐打砖块续玩开始前入口的 Before/After 真实视觉证据并加守卫',
     captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,
     baselineCommit: BEFORE_COMMIT,
     baselineShort: BEFORE_SHORT,

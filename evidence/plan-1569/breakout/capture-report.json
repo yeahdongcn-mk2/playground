@@ -1,13 +1,13 @@
 {
   "script": "evidence/plan-1569/breakout/capture.mjs",
   "issue": 1569,
-  "subtask": "t3",
-  "title": "打砖块视图接入续玩存档、开始前续玩/重开入口",
+  "subtask": "t1",
+  "title": "补齐打砖块续玩开始前入口的 Before/After 真实视觉证据并加守卫",
   "captureCommand": "npm run screenshots:container -- evidence/plan-1569/breakout/capture.mjs",
   "baselineCommit": "2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71",
   "baselineShort": "2cbf6dae",
-  "afterCommit": "f820c2491c3509ffe28c7bf3f764d93af0265f9a",
-  "afterShort": "f820c249",
+  "afterCommit": "d96bed0a6860c2c581b462905cdbc0ef80c06b72",
+  "afterShort": "d96bed0a",
   "provenance": {
     "before": {
       "root": ".plan/plan-1569-breakout-before",
@@ -18,9 +18,9 @@
     },
     "after": {
       "root": ".plan/plan-1569-breakout-after",
-      "commit": "f820c2491c3509ffe28c7bf3f764d93af0265f9a",
-      "short": "f820c249",
-      "productTreeSha256": "8dbc102cde0b7526b751abf6fa459cdd93750c8720f4a524492e5c110f161cd4",
+      "commit": "d96bed0a6860c2c581b462905cdbc0ef80c06b72",
+      "short": "d96bed0a",
+      "productTreeSha256": "9d1b7370d31d341120c08ce3759fac52bf883b900584c41d52f843750c5223d3",
       "fileCount": 165
     }
   },
@@ -73,14 +73,14 @@
         "seed": 99,
         "status": "running",
         "ball": {
-          "x": 119.99999999999925,
-          "y": 454.15390309173586,
+          "x": 118.66666666666592,
+          "y": 451.84450201497737,
           "vx": -159.99999999999997,
           "vy": -277.1281292110204,
           "attached": false
         },
         "paddleX": 240,
-        "accumulatorMs": 5.3290705182007514e-14,
+        "accumulatorMs": 8.266666666666561,
         "rngState": 1831565912
       },
       "probe": {
@@ -153,7 +153,7 @@
           "gameId": "breakout",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797716082404,
+          "savedAt": 1797755662802,
           "state": {
             "version": 1,
             "difficulty": "normal",
@@ -164,15 +164,15 @@
             "level": 1,
             "paddleX": 240,
             "ball": {
-              "x": 119.99999999999925,
-              "y": 454.15390309173586,
+              "x": 118.66666666666592,
+              "y": 451.84450201497737,
               "vx": -159.99999999999997,
               "vy": -277.1281292110204,
               "attached": false
             },
             "paddleDirection": 0,
             "ballSpeed": 320,
-            "accumulatorMs": 5.3290705182007514e-14,
+            "accumulatorMs": 8.266666666666561,
             "rngState": 1831565912,
             "bricksRemaining": 40,
             "config": {
@@ -270,14 +270,14 @@
         "seed": 99,
         "status": "running",
         "ball": {
-          "x": 119.99999999999925,
-          "y": 454.15390309173586,
+          "x": 117.33333333333259,
+          "y": 449.5351009382189,
           "vx": -159.99999999999997,
           "vy": -277.1281292110204,
           "attached": false
         },
         "paddleX": 240,
-        "accumulatorMs": 0,
+        "accumulatorMs": 0.033333333333377624,
         "rngState": 1831565912
       },
       "probe": {
@@ -350,7 +350,7 @@
           "gameId": "breakout",
           "mode": "normal",
           "daily": null,
-          "savedAt": 1797716085755,
+          "savedAt": 1797755666106,
           "state": {
             "version": 1,
             "difficulty": "normal",
