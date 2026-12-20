@@ -1,4 +1,5 @@
 import { defineSnakeMobileCases } from './snake-mobile-cases';
+import { defineSnakeResumeCases } from './snake-resume-cases';
 import { defineSnakeSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
@@ -6,4 +7,5 @@ import { defineSnakeSettlementAchievementCases } from './settlement-achievement-
  * is the shared module, so Chromium and WebKit cannot drift apart.
  */
 defineSnakeMobileCases();
+defineSnakeResumeCases();
 defineSnakeSettlementAchievementCases();

@@ -258,10 +258,17 @@ describe('snake design doc e2e counts and coverage', () => {
     const pixelTotal = snakeRows.filter(
       (row) => row.file === 'snake-pixels.ts',
     ).length;
+    const resumeCases = desktop.filter(
+      (row) => row.file === 'snake-resume-cases.ts',
+    ).length;
+    const resumeTotal = snakeRows.filter(
+      (row) => row.file === 'snake-resume-cases.ts',
+    ).length;
 
     expect(desktopSpec).toBeGreaterThan(0);
     expect(mobileCases).toBeGreaterThan(0);
     expect(pixelCases).toBeGreaterThan(0);
+    expect(resumeCases).toBeGreaterThan(0);
     expect(
       webkit.filter((row) => row.file === 'snake-mobile-cases.ts').length,
     ).toBe(mobileCases);
@@ -271,6 +278,13 @@ describe('snake design doc e2e counts and coverage', () => {
     expect(
       webkit.filter((row) => row.file === 'snake-pixels.ts').length,
     ).toBe(pixelCases);
+    expect(
+      mobile.filter((row) => row.file === 'snake-resume-cases.ts').length,
+    ).toBe(resumeCases);
+    expect(
+      webkit.filter((row) => row.file === 'snake-resume-cases.ts').length,
+    ).toBe(resumeCases);
+    expect(resumeTotal).toBe(resumeCases * 3);
 
     const heading = `### 端到端（${snakeRows.length}）`;
     expect(SNAKE_DESIGN).toContain(heading);
@@ -280,10 +294,13 @@ describe('snake design doc e2e counts and coverage', () => {
       `\`tests/e2e/snake-mobile-cases.ts\`（手机 ${mobileCases} 个，Chromium 手机与 WebKit 手机各运行一遍，共 ${mobileCases * 2} 条）`,
     );
     expect(E2E).toContain(
+      `\`tests/e2e/snake-resume-cases.ts\`（${resumeCases} 个共享续玩用例，在三个项目各跑一遍，共 ${resumeTotal} 条）`,
+    );
+    expect(E2E).toContain(
       `\`tests/e2e/snake-pixels.ts\`（${pixelCases} 个共享像素用例，在三个项目各跑一遍，共 ${pixelTotal} 条）`,
     );
     expect(E2E).toContain(
-      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases}），共 ${snakeRows.length} 条`,
+      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases} + ${resumeCases}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases}），共 ${snakeRows.length} 条`,
     );
   });
 

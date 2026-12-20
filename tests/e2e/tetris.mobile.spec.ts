@@ -1,4 +1,5 @@
 import { defineTetrisMobileCases } from './tetris-mobile-cases';
+import { defineTetrisResumeCases } from './tetris-resume-cases';
 import { defineTetrisSettlementAchievementCases } from './settlement-achievement-cases';
 
 /**
@@ -6,4 +7,5 @@ import { defineTetrisSettlementAchievementCases } from './settlement-achievement
  * WebKit entry is `tetris.mobile.webkit.spec.ts`; both wire the same module in.
  */
 defineTetrisMobileCases();
+defineTetrisResumeCases();
 defineTetrisSettlementAchievementCases();

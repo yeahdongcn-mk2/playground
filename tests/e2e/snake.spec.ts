@@ -14,6 +14,7 @@ import {
   startGame,
   trackPageErrors,
 } from './snake-helpers';
+import { defineSnakeResumeCases } from './snake-resume-cases';
 import { defineSnakeSettlementAchievementCases } from './settlement-achievement-cases';
 
 test.describe('snake gameplay', () => {
@@ -410,4 +411,5 @@ test.describe('additional input paths', () => {
   });
 });
 
+defineSnakeResumeCases();
 defineSnakeSettlementAchievementCases();

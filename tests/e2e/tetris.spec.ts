@@ -13,6 +13,7 @@ import {
   TETRIS_WIDTH,
 } from './tetris-helpers';
 import { defineTetrisSettlementAchievementCases } from './settlement-achievement-cases';
+import { defineTetrisResumeCases } from './tetris-resume-cases';
 
 test.describe('tetris gameplay', () => {
   test('hub card opens the game and the back link returns to the hub', async ({ page }) => {
@@ -286,4 +287,5 @@ test.describe('tetris gameplay', () => {
   });
 });
 
+defineTetrisResumeCases();
 defineTetrisSettlementAchievementCases();
