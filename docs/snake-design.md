@@ -114,8 +114,9 @@ src/games/snake/
 - 贪食蛇 canvas 像素断言：`defineSnakePixelCases()` 提供 READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片、移动后像素签名变化、吃固定果实后像素签名变化 3 条共享用例；`tests/e2e/snake-pixels.spec.ts`（桌面 Chromium）、`tests/e2e/snake-pixels.mobile.spec.ts`（Pixel 7）与 `tests/e2e/snake-pixels.mobile.webkit.spec.ts`（mobile-webkit）三处只接线调用，在三个项目各跑一遍（共 9 条）。
 - 续玩共享用例：`tests/e2e/snake-resume-cases.ts` 的 `defineSnakeResumeCases()` 在桌面、Chromium 手机与 WebKit 手机各运行 7 条，覆盖刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 蛇身 / 分数 / 难度并可继续操作、结算清除 `snake.run` 且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px；跨模式断言另覆盖挑战局不读写删任何 `.run` 键且无续玩入口、损坏 `.run` 自愈只删本键且其它 `playground:v1:` 键逐字节不变、`?daily=<不匹配日期>` 不显示续玩入口且不改写或删除原键。
 - 结算成就共享用例由 `tests/e2e/settlement-achievement-cases.ts` 提供，桌面 `tests/e2e/snake.spec.ts` 与手机入口 `tests/e2e/snake.mobile.spec.ts`、`tests/e2e/snake.mobile.webkit.spec.ts` 只接线其 `defineSnakeSettlementAchievementCases()`；该共享模块在三个项目运行贪食蛇预置 0 / 1 局的新解锁与下一枚文案、刷新不重复计数、重复同步单反馈节点与 320×640 布局断言；同一模块还覆盖俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈，扫雷保留 320×640 / 44px / 零网络断言，镇煞保留 375×667 三动作首屏断言，2048 既有成就结算断言保留。
+- 镇煞键盘共享用例：`tests/e2e/zhen-sha-keyboard-cases.ts` 的 `defineZhenShaKeyboardCases()` 在桌面 `tests/e2e/zhen-sha.spec.ts`、Chromium 手机 `tests/e2e/zhen-sha.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/zhen-sha.mobile.webkit.spec.ts` 各运行 4 条（共 12 条），覆盖仅键盘格挡 / 蓄势 / 棍击打到结算、短按只格挡、聚焦交互控件保留原生激活、`repeat` 不重复触发、固定步长 `?debug=1` 键盘通关、375×667 三动作首屏与既有结算动作回归、零 fetch / XHR / WebSocket 且无 console error。
 
-整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 610 passed（桌面 270 + 手机 174 + WebKit 166）。
+整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 622 passed（桌面 274 + 手机 178 + WebKit 170）。
 
 测试通过 `?debug=1`（生产构建）或开发服务器启用只读的 `window.__playground`、固定首果 `?food=x,y`、固定 RNG `?seed=n` 与固定 tick `?ticks=n`；生产构建默认不安装调试 API，只有带 `?debug=1` 时才启用这些接缝，正常入口不会出现可见的调试 UI，也不会使用固定 seed / tick。
 

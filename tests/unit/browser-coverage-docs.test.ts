@@ -302,6 +302,19 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineZhenShaResumeCases',
   },
   {
+    name: 'zhen-sha keyboard cases',
+    chromium: 'tests/e2e/zhen-sha.mobile.spec.ts',
+    webkit: 'tests/e2e/zhen-sha.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/zhen-sha.spec.ts',
+    // The Chromium phone entry is pure wiring; the desktop and WebKit
+    // entries keep their own gameplay / save / first-screen cases.
+    desktopKeepsOwnTests: true,
+    webkitKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/zhen-sha-keyboard-cases.ts',
+    define: 'defineZhenShaKeyboardCases',
+  },
+  {
     name: 'snake resume cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -783,13 +796,18 @@ describe('browser coverage documentation', () => {
         ).not.toMatch(/\btest\s*[.(]/u);
       }
     }
-    // The shared keyboard closed loop runs every case on all three projects;
+    // The shared keyboard closed loops run every case on all three projects;
     // no new test-level or describe-level skip, only or fixme may hide part of
     // that coverage.
-    expect(
-      read('tests/e2e/minesweeper-keyboard-cases.ts'),
-      'the shared keyboard cases must not add skips',
-    ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
+    for (const sharedKeyboardCases of [
+      'tests/e2e/minesweeper-keyboard-cases.ts',
+      'tests/e2e/zhen-sha-keyboard-cases.ts',
+    ]) {
+      expect(
+        read(sharedKeyboardCases),
+        `${sharedKeyboardCases} must not add skips`,
+      ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
+    }
   });
 
   it('documents the same viewport matrices the Chromium and WebKit specs assert', () => {
@@ -1050,6 +1068,10 @@ describe('browser coverage documentation', () => {
       ).toContain('tests/e2e/minesweeper-keyboard-cases.ts');
       expect(
         doc,
+        `${name} should document the shared zhen-sha keyboard cases`,
+      ).toContain('tests/e2e/zhen-sha-keyboard-cases.ts');
+      expect(
+        doc,
         `${name} should say framework and minesweeper touch share WebKit cases`,
       ).toMatch(/WebKit[^。\n]{0,80}(?:framework|扫雷)[^。\n]{0,80}(?:触屏|手势)/);
       expect(
@@ -1220,10 +1242,10 @@ describe('browser coverage documentation', () => {
     // shared settlement achievement cases, the shared minesweeper / zhen-sha /
     // snake / tetris / 2048 / breakout resume cases (including the shared
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
-    // mismatched daily date), the shared minesweeper keyboard closed loop and
-    // the zhen-sha settlement / first-screen / seal-download cases on top of
-    // the contract / smoke cases.
-    expect(webkit).toBe(166);
+    // mismatched daily date), the shared minesweeper and zhen-sha keyboard
+    // closed loops and the zhen-sha settlement / first-screen / seal-download
+    // cases on top of the contract / smoke cases.
+    expect(webkit).toBe(170);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
