@@ -472,26 +472,60 @@ describe('minesweeper view sound feedback', () => {
   });
 });
 
+function keyForCode(code: string): string {
+  return code === 'Space' ? ' ' : code === 'KeyF' ? 'f' : code;
+}
+
 function keydownOn(
   target: Element,
   code: string,
   init: KeyboardEventInit = {},
 ): KeyboardEvent {
-  const key =
-    code === 'Space'
-      ? ' '
-      : code === 'KeyF'
-        ? 'f'
-        : code;
   const event = new KeyboardEvent('keydown', {
     code,
-    key,
+    key: keyForCode(code),
     bubbles: true,
     cancelable: true,
     ...init,
   });
   target.dispatchEvent(event);
   return event;
+}
+
+/**
+ * Simulate pressing a key on a focused board cell in jsdom, including the
+ * native button activation the browser performs when the view leaves Enter /
+ * Space unprevented: Enter clicks on keydown, Space clicks on keyup, and both
+ * clicks carry detail 0.
+ */
+function pressCellKey(
+  target: Element,
+  code: string,
+  init: KeyboardEventInit = {},
+): KeyboardEvent {
+  const down = keydownOn(target, code, init);
+  if (init.repeat || (code !== 'Enter' && code !== 'Space')) {
+    return down;
+  }
+  if (down.defaultPrevented) {
+    return down;
+  }
+  if (code === 'Space') {
+    const up = new KeyboardEvent('keyup', {
+      code,
+      key: keyForCode(code),
+      bubbles: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(up);
+    if (up.defaultPrevented) {
+      return down;
+    }
+  }
+  target.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }),
+  );
+  return down;
 }
 
 function tabStops(root: HTMLElement): HTMLButtonElement[] {
@@ -517,6 +551,13 @@ describe('minesweeper keyboard controls', () => {
     expect(document.activeElement).toBe(cell(root, 0, 0));
     const leftEdge = keydownOn(cell(root, 0, 0), 'ArrowLeft');
     expect(leftEdge.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+
+    // Auto-repeat still suppresses the browser default but does not move twice.
+    const repeatedRight = keydownOn(cell(root, 0, 0), 'ArrowRight', {
+      repeat: true,
+    });
+    expect(repeatedRight.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(cell(root, 0, 0));
 
     keydownOn(cell(root, 0, 0), 'ArrowRight');
@@ -562,6 +603,13 @@ describe('minesweeper keyboard controls', () => {
     expect(play).toHaveBeenLastCalledWith('flag');
     expect(document.activeElement).toBe(target);
 
+    // Holding KeyF: auto-repeat is prevented and ignored, so the flag must
+    // not toggle again.
+    const repeatedFlag = keydownOn(target, 'KeyF', { repeat: true });
+    expect(repeatedFlag.defaultPrevented).toBe(true);
+    expect(snapshotCell(2, 2).flagged).toBe(true);
+    expect(announcerText(root)).toBe('已插旗');
+
     const unflagEvent = keydownOn(target, 'KeyF');
     expect(unflagEvent.defaultPrevented).toBe(true);
     expect(snapshotCell(2, 2).flagged).toBe(false);
@@ -579,17 +627,24 @@ describe('minesweeper keyboard controls', () => {
     const enterTarget = cell(root, 1, 1);
     enterTarget.focus();
 
-    const enterEvent = keydownOn(enterTarget, 'Enter');
-    expect(enterEvent.defaultPrevented).toBe(true);
+    // The cell is a native button: Enter must reach its native click (detail 0)
+    // instead of being swallowed by the board shortcut handler.
+    const enterEvent = pressCellKey(enterTarget, 'Enter');
+    expect(enterEvent.defaultPrevented).toBe(false);
     expect(snapshotCell(1, 1).revealed).toBe(true);
     expect(enterTarget.getAttribute('aria-label')).toContain('已翻开');
     expect(document.activeElement).toBe(enterTarget);
     expect(play.mock.calls.filter(([event]) => event === 'reveal')).toHaveLength(1);
+    // The shared start announcement and the revealed cell share one update.
+    expect(announcerText(root)).toContain('游戏开始');
     expect(announcerText(root)).toContain('第 2 行第 2 列，已翻开');
 
-    // Holding the key and the keyup that ends it must not reveal a second time.
+    // Holding Enter must not auto-repeat the native activation, and the keyup
+    // that ends it must not reveal a second time.
     const repeated = keydownOn(enterTarget, 'Enter', { repeat: true });
-    expect(repeated.defaultPrevented).toBe(false);
+    expect(repeated.defaultPrevented).toBe(true);
+    const repeatedSpace = keydownOn(enterTarget, 'Space', { repeat: true });
+    expect(repeatedSpace.defaultPrevented).toBe(true);
     enterTarget.dispatchEvent(
       new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter', bubbles: true }),
     );
@@ -597,8 +652,8 @@ describe('minesweeper keyboard controls', () => {
 
     const spaceTarget = cell(root, 1, 0);
     spaceTarget.focus();
-    const spaceEvent = keydownOn(spaceTarget, 'Space');
-    expect(spaceEvent.defaultPrevented).toBe(true);
+    const spaceEvent = pressCellKey(spaceTarget, 'Space');
+    expect(spaceEvent.defaultPrevented).toBe(false);
     expect(snapshotCell(1, 0).revealed).toBe(true);
     expect(document.activeElement).toBe(spaceTarget);
     expect(spaceTarget.getAttribute('aria-label')).toContain('已翻开');
@@ -664,7 +719,7 @@ describe('minesweeper keyboard controls', () => {
     expect(keydownOn(target, 'KeyF').defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(target);
 
-    expect(keydownOn(target, 'Enter').defaultPrevented).toBe(true);
+    expect(pressCellKey(target, 'Enter').defaultPrevented).toBe(false);
     expect(snapshotCell(1, 1).revealed).toBe(true);
     expect(document.activeElement).toBe(target);
     expect(target.tabIndex).toBe(0);
@@ -776,7 +831,7 @@ describe('minesweeper keyboard controls', () => {
     // Open a guaranteed safe cell first so the fixed debug layout is planted.
     const opening = cell(root, 1, 1);
     opening.focus();
-    expect(keydownOn(opening, 'Enter').defaultPrevented).toBe(true);
+    expect(pressCellKey(opening, 'Enter').defaultPrevented).toBe(false);
     let step = 1;
     while (statusOf(root) !== 'won' && step < ROWS * COLS) {
       const next = gameState()
@@ -788,8 +843,8 @@ describe('minesweeper keyboard controls', () => {
       const button = cell(root, next.row, next.col);
       button.focus();
       const code = step % 2 === 0 ? 'Enter' : 'Space';
-      const event = keydownOn(button, code);
-      expect(event.defaultPrevented).toBe(true);
+      const event = pressCellKey(button, code);
+      expect(event.defaultPrevented).toBe(false);
       step += 1;
     }
     expect(statusOf(root)).toBe('won');
@@ -803,7 +858,7 @@ describe('minesweeper keyboard controls', () => {
     const lossRoot = await mount(services);
     const mine = cell(lossRoot, MINE_ROW, MINE_COL);
     mine.focus();
-    expect(keydownOn(mine, 'Enter').defaultPrevented).toBe(true);
+    expect(pressCellKey(mine, 'Enter').defaultPrevented).toBe(false);
     expect(statusOf(lossRoot)).toBe('lost');
     expect(announcerText(lossRoot)).toBe('踩到地雷，本局结束');
     expect(mine.getAttribute('aria-label')).toContain('地雷');

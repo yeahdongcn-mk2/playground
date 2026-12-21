@@ -18,12 +18,9 @@ import {
 } from '../report-save-action';
 import { recordDaily, recordReportCard } from '../report-record';
 import {
-  INTERACTIVE_FOCUS_SELECTOR,
   announcerMessageFor,
   keyboardControlFor,
   keyboardControlsFor,
-  shouldPreserveNativeActivation,
-  type FocusTargetDescriptor,
   type KeyboardControl,
 } from '../../share/keyboard-controls';
 import { toReportSummary } from '../report-summary';
@@ -1504,6 +1501,7 @@ export async function mountMinesweeper(
       return;
     }
     services.audio.unlock();
+    const statusBefore = lastStatus;
     const result = engine.reveal(row, col);
     if (result.hitMine) {
       services.audio.play('mine');
@@ -1511,8 +1509,10 @@ export async function mountMinesweeper(
       services.audio.play('reveal');
     }
     sync();
-    // Status changes (start / win / mine) have their own announcement inside
-    // sync. An ordinary safe reveal additionally speaks the revealed cell.
+    // Status changes (win / mine) have their own announcement inside sync. A
+    // safe reveal also speaks the revealed cell; when this same reveal moved
+    // ready -> playing, keep the shared start message in the same live-region
+    // update instead of overwriting it in the same tick.
     if (
       result.revealed.length > 0 &&
       !result.hitMine &&
@@ -1521,7 +1521,12 @@ export async function mountMinesweeper(
       const state = engine.state;
       const cell = state.board[row]?.[col];
       if (cell) {
-        announce(cellLabel(cell, state.status));
+        const label = cellLabel(cell, state.status);
+        announce(
+          statusBefore === 'ready'
+            ? `${announcerMessageFor('minesweeper', 'start')}，${label}`
+            : label,
+        );
       }
     }
   }
@@ -1609,18 +1614,7 @@ export async function mountMinesweeper(
 
   // Keyboard keys are owned only while focus is on a board cell. Other
   // controls (custom difficulty inputs, preset/submit/restart buttons) keep
-  // their native keys, following the shared interactive-focus rule.
-  const describeFocusTarget = (element: Element): FocusTargetDescriptor => {
-    const tagName = element.tagName;
-    const contentEditable = element.getAttribute('contenteditable');
-    return {
-      tagName,
-      href: tagName.toUpperCase() === 'A' ? element.getAttribute('href') : null,
-      role: element.getAttribute('role'),
-      isContentEditable:
-        contentEditable !== null && contentEditable.toLowerCase() !== 'false',
-    };
-  };
+  // every key native because the view never intercepts them.
   const keyboardCodeFor = (event: KeyboardEvent): string => {
     if (event.code !== '') {
       return event.code;
@@ -1647,7 +1641,6 @@ export async function mountMinesweeper(
     (event) => {
       if (
         event.defaultPrevented ||
-        event.repeat ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
@@ -1660,53 +1653,47 @@ export async function mountMinesweeper(
         return;
       }
       const cell = currentCell(event.target);
+      // Only board cells own keyboard shortcuts; every other control keeps its
+      // native keys instead of being swallowed by board shortcuts.
       if (!cell) {
-        if (event.target instanceof Element) {
-          const interactive = event.target.closest(INTERACTIVE_FOCUS_SELECTOR);
-          if (
-            interactive &&
-            shouldPreserveNativeActivation(
-              describeFocusTarget(interactive),
-              code,
-            )
-          ) {
-            return;
-          }
-        }
-        // The view only binds keys to board cells; interactive controls keep
-        // every key native instead of being swallowed by board shortcuts.
         return;
       }
       const control = keyboardControlFor('minesweeper', code);
       if (!control) {
         return;
       }
+      if (control.code === 'Enter' || control.code === 'Space') {
+        // A focused cell is a native <button>: the initial Enter / Space must
+        // reach its native activation (click with detail 0), which the common
+        // cell click handler turns into a reveal. Only auto-repeat is
+        // cancelled so a held key cannot reveal again.
+        if (event.repeat) {
+          event.preventDefault();
+        }
+        return;
+      }
+      // Board-owned keys always suppress the browser default (including
+      // auto-repeat scrolling / text input); a repeat only skips the action.
+      event.preventDefault();
+      if (event.repeat) {
+        return;
+      }
       focusRow = cell.row;
       focusCol = cell.col;
       switch (control.code) {
         case 'ArrowUp':
-          event.preventDefault();
           moveBoardFocus(cell.row, cell.col, -1, 0);
           return;
         case 'ArrowDown':
-          event.preventDefault();
           moveBoardFocus(cell.row, cell.col, 1, 0);
           return;
         case 'ArrowLeft':
-          event.preventDefault();
           moveBoardFocus(cell.row, cell.col, 0, -1);
           return;
         case 'ArrowRight':
-          event.preventDefault();
           moveBoardFocus(cell.row, cell.col, 0, 1);
           return;
-        case 'Enter':
-        case 'Space':
-          event.preventDefault();
-          reveal(cell.row, cell.col);
-          return;
         case 'KeyF':
-          event.preventDefault();
           toggleFlag(cell.row, cell.col);
           return;
       }
