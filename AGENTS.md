@@ -24,6 +24,7 @@
 
 - 生成产物清单以 `scripts/lib/generated-artifacts.mjs` 为唯一来源：哪些文件是生成产物、哪类改动会波及它、用哪条命令同步与校验，都只查这个模块，不要在文档或脚本里另抄一份清单。
 - 拆解与开工前运行 `npm run plan:check-scope .plan/tasks.json` 自检；计划文件缺失或校验失败时先补齐计划与 `scope`，不要带着不合格的拆解开工。
+- 任务 scope 精确列出仓库中存在的 `X.mjs` 或 `X.js`、且同目录存在 `X.d.mts` 声明文件时，必须同时覆盖该 `X.d.mts`（目录前缀同时覆盖两者时不报错），文件存在性以仓库根（CLI 当前工作目录）为准。
 - 命中 `commit=with-change` 产物触发前缀的任务，必须按产物的 `scopeCoverage` 在 `scope` 里覆盖其全部 `paths`：`scopeCoverage='self'` 的 `e2e-test-counts` 必须由命中任务自身 `scope` 覆盖全部 paths，不能交给下游收尾任务；`scopeCoverage='self-or-downstream'` 的其他 `with-change` 产物可由命中任务自身或 `depends_on` 传递闭包内的收尾任务（即依赖该任务的任务）覆盖。
 - `with-change` 产物涉及：`README.md` / `docs/framework.md` 的预算与 e2e 计数、`docs/snake-design.md` 的 e2e 计数、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`tests/unit/snake-design-docs.test.ts`、`docs/score-baseline.json`、`docs/zhen-sha-production-size.json`。
 - 触及 `tests/e2e/` 或 `playwright.config.ts` 的任务命中 `e2e-test-counts`（`scopeCoverage='self'`），必须在自身 `scope` 显式列出全部 e2e 计数路径：`README.md`、`docs/framework.md`、`docs/snake-design.md`、`tests/unit/e2e-doc-counts.test.ts`、`tests/unit/browser-coverage-docs.test.ts`、`tests/unit/snake-design-docs.test.ts`；不能只由下游收尾任务代缴。
