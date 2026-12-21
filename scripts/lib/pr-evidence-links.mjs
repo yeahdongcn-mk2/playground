@@ -116,13 +116,10 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
  * user-visible text effect; every entry must also exist in the repository tree
  * (the contract test checks both the file and the test inventory).
  *
- * Recorded exceptions: `src/share/achievement-feedback.ts` derives the
+ * Recorded exception: `src/share/achievement-feedback.ts` derives the
  * user-visible achievement units (`局` / `天` / `款`), but it is named as a
  * pure-rule example for this allow-list; moving those labels out of the module
- * is tracked in #1709. `src/games/snake/duel-view-contract.ts` owns the duel
- * HUD, entry and settlement copy constants, but it is a pure data/contract
- * module with no DOM, asset, style or rendered geometry of its own; that
- * allow-list decision was tracked in #1711.
+ * is tracked in #1709.
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
@@ -147,7 +144,6 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/games/report-summary.ts',
   'src/games/snake/debug.ts',
   'src/games/snake/difficulty.ts',
-  'src/games/snake/duel-view-contract.ts',
   'src/games/snake/duel.ts',
   'src/games/snake/engine.ts',
   'src/games/snake/fixed-ticks.ts',
