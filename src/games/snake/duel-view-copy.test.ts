@@ -112,16 +112,37 @@ describe('duel player, entry and action copy', () => {
 
 describe('duel view copy module contract', () => {
   it('imports only types from the duel rules and contract modules', () => {
-    const specifiers = [...SOURCE.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(
-      (match) => match[1],
-    );
+    const imports = SOURCE.match(/^import\b[^;]*;/gm) ?? [];
+    expect(imports).toHaveLength(2);
+    expect(
+      imports.every((statement) => /^import\s+type\s+\{/.test(statement)),
+    ).toBe(true);
 
-    expect(specifiers).toEqual(['./duel', './duel-view-contract']);
-    expect(SOURCE).toMatch(
-      /import\s+type\s+\{[^}]*DuelPlayer[^}]*DuelWinner[^}]*\}\s+from\s+'\.\/duel'/s,
+    const membersBySpecifier = new Map<string, string[]>();
+    for (const statement of imports) {
+      const specifier = statement.match(/\}\s+from\s+['"]([^'"]+)['"]/)?.[1];
+      const members = statement.match(/\{([\s\S]*?)\}/)?.[1];
+      if (specifier === undefined || members === undefined) {
+        continue;
+      }
+      membersBySpecifier.set(
+        specifier,
+        members
+          .split(',')
+          .map((member) => member.trim().replace(/^type\s+/, ''))
+          .filter((member) => member.length > 0),
+      );
+    }
+
+    expect([...membersBySpecifier.keys()].sort()).toEqual([
+      './duel',
+      './duel-view-contract',
+    ]);
+    expect(membersBySpecifier.get('./duel')).toEqual(
+      expect.arrayContaining(['DuelPlayer', 'DuelWinner']),
     );
-    expect(SOURCE).toMatch(
-      /import\s+type\s+\{[^}]*DuelResult[^}]*\}\s+from\s+'\.\/duel-view-contract'/s,
+    expect(membersBySpecifier.get('./duel-view-contract')).toEqual(
+      expect.arrayContaining(['DuelResult']),
     );
     expect(SOURCE).not.toMatch(/\bimport\s*\(/);
   });
