@@ -159,8 +159,10 @@ export function keyboardControlsFor(gameId: string): readonly KeyboardControl[] 
 /**
  * Return every binding for one `KeyboardEvent.code`.
  *
- * Zhen Sha returns two entries for `Space` / `Enter` (press and release);
- * other codes return one entry or an empty frozen list.
+ * Codes with a press/release pair return two entries: Zhen Sha's `Space` /
+ * `Enter`, Tetris's `ArrowDown` / `KeyS`, and Breakout's `ArrowLeft` /
+ * `ArrowRight` / `KeyA` / `KeyD`. All other codes return one entry or an empty
+ * frozen list.
  */
 export function keyboardControlsForCode(
   gameId: string,
@@ -234,10 +236,18 @@ export const INTERACTIVE_ROLES = Object.freeze([
  * A game must not intercept Enter or Space while focus sits on one of these
  * elements; direction keys and other game shortcuts remain available. The role
  * selectors are generated from INTERACTIVE_ROLES with whitespace-tokenized,
- * ASCII case-insensitive matching (`~=`, `i`) to match the predicate, and the
- * contenteditable selectors include the empty value plus case-insensitive
- * `true` / `plaintext-only` so the DOM selector and isInteractiveFocusTarget
- * cannot drift apart.
+ * ASCII case-insensitive matching (`~=`, `i`), and the contenteditable
+ * selectors include the empty value plus case-insensitive `true` /
+ * `plaintext-only`.
+ *
+ * For a single element descriptor, `isInteractiveFocusTarget` applies the same
+ * criteria as this selector. `closest()` also walks ancestors, so a focused
+ * descendant of an interactive element (for example a `span` inside a `button`,
+ * or a `contenteditable="false"` child inside a `contenteditable="true"` host)
+ * is interactive through that ancestor even when its own descriptor is not.
+ * DOM consumers should check `event.target.closest(INTERACTIVE_FOCUS_SELECTOR)`
+ * or pass the closest matched element's descriptor to
+ * `isInteractiveFocusTarget`.
  */
 export const INTERACTIVE_FOCUS_SELECTOR = [
   'a[href]',
@@ -281,7 +291,12 @@ function hasInteractiveRole(role: string | null | undefined): boolean {
   );
 }
 
-/** Whether the described focus target is an interactive control. */
+/**
+ * Whether the described focus target is an interactive control.
+ *
+ * Only the given element descriptor is inspected, not its ancestors; see
+ * INTERACTIVE_FOCUS_SELECTOR for the DOM `closest()` convention.
+ */
 export function isInteractiveFocusTarget(
   target: FocusTargetDescriptor | null | undefined,
 ): boolean {

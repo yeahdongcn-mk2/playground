@@ -194,6 +194,33 @@ describe('keyboard lookup helpers', () => {
     expect(keyboardControlsForCode('zhen-sha', 'Space')).toHaveLength(2);
   });
 
+  it('returns both entries for every press/release code and one otherwise', () => {
+    const pairedCodes: readonly (readonly [KeyboardGameId, string])[] = [
+      ['zhen-sha', 'Space'],
+      ['zhen-sha', 'Enter'],
+      ['tetris', 'ArrowDown'],
+      ['tetris', 'KeyS'],
+      ['breakout', 'ArrowLeft'],
+      ['breakout', 'ArrowRight'],
+      ['breakout', 'KeyA'],
+      ['breakout', 'KeyD'],
+    ];
+    for (const [gameId, code] of pairedCodes) {
+      const controls = keyboardControlsForCode(gameId, code);
+      expect(controls, `${gameId}:${code}`).toHaveLength(2);
+      expect(
+        controls.map((control) => control.phase).sort(),
+        `${gameId}:${code}`,
+      ).toEqual(['press', 'release']);
+    }
+
+    expect(keyboardControlsForCode('snake', 'ArrowUp')).toHaveLength(1);
+    expect(keyboardControlsForCode('blank', 'Space')).toEqual([]);
+    expect(keyboardControlsForCode('2048', 'Space')).toHaveLength(1);
+    expect(keyboardControlsForCode('tetris', 'Space')).toHaveLength(1);
+    expect(keyboardControlsForCode('breakout', 'ArrowUp')).toHaveLength(1);
+  });
+
   it('returns action copy by code and never mutates the table', () => {
     expect(keyboardActionForCode('snake', 'ArrowUp')).toBe('向上转向');
     expect(keyboardActionForCode('minesweeper', 'KeyF')).toBe('切换插旗');
@@ -275,7 +302,7 @@ describe('focus rule', () => {
     }
   });
 
-  it('agrees with isInteractiveFocusTarget for the focused element via closest()', () => {
+  it('agrees with isInteractiveFocusTarget for a standalone element via closest()', () => {
     const cases: readonly {
       readonly html: string;
       readonly target: FocusTargetDescriptor;
@@ -363,6 +390,49 @@ describe('focus rule', () => {
       expect(matchedBySelector, `selector: ${html}`).toBe(expected);
       expect(isInteractiveFocusTarget(target), `predicate: ${html}`).toBe(
         expected,
+      );
+    }
+  });
+
+  it('documents ancestor matching: closest() sees interactive hosts, predicate sees one element', () => {
+    const nestedCases: readonly {
+      readonly html: string;
+      readonly inner: FocusTargetDescriptor;
+      readonly outer: FocusTargetDescriptor;
+      readonly outerTagName: string;
+    }[] = [
+      {
+        html: '<button><span tabindex="0">x</span></button>',
+        inner: { tagName: 'SPAN' },
+        outer: { tagName: 'BUTTON' },
+        outerTagName: 'BUTTON',
+      },
+      {
+        html: '<div contenteditable="true"><span contenteditable="false" tabindex="0">x</span></div>',
+        inner: { tagName: 'SPAN', isContentEditable: false },
+        outer: { tagName: 'DIV', isContentEditable: true },
+        outerTagName: 'DIV',
+      },
+      {
+        html: '<div role="button"><span tabindex="0">x</span></div>',
+        inner: { tagName: 'SPAN' },
+        outer: { tagName: 'DIV', role: 'button' },
+        outerTagName: 'DIV',
+      },
+    ];
+
+    for (const { html, inner, outer, outerTagName } of nestedCases) {
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      const innerElement = host.querySelector('span');
+      expect(innerElement, html).not.toBeNull();
+      const matched = innerElement?.closest(INTERACTIVE_FOCUS_SELECTOR);
+      expect(matched?.tagName, `closest(): ${html}`).toBe(outerTagName);
+      expect(isInteractiveFocusTarget(inner), `inner predicate: ${html}`).toBe(
+        false,
+      );
+      expect(isInteractiveFocusTarget(outer), `outer predicate: ${html}`).toBe(
+        true,
       );
     }
   });
