@@ -1,12 +1,12 @@
 /**
  * Shared contract between the Snake duel (two-player) scene and its view.
  *
- * This module owns the stable pieces both layers must agree on: the keyboard
- * mapping, the visible result / player / action copy, the DOM test ids and
- * class names, and the callback / snapshot types passed across the scene/view
- * boundary. It is deliberately pure: it never touches the DOM, Canvas, timers,
- * storage or the network, so the same data drives the scene, the view, the CSS
- * and the debug seam without duplicating strings.
+ * This module owns the stable non-copy pieces both layers must agree on: the
+ * keyboard mapping, the DOM test ids and class names, and the callback /
+ * snapshot types passed across the scene/view boundary. User-visible copy
+ * lives in `duel-view-copy.ts`. It is deliberately pure: it never touches the
+ * DOM, Canvas, timers, storage or the network, so the same data drives the
+ * scene, the view, the CSS and the debug seam without duplicating identifiers.
  *
  * The rules stay in `duel.ts`: `resolveDuelKeyAction` reports every mapped
  * direction key even when it would reverse a snake, because the 180° reversal
@@ -91,36 +91,6 @@ export function resolveDuelKeyAction(code: string): DuelKeyAction | null {
 
 /** One finished duel outcome, excluding the in-progress `null` winner. */
 export type DuelResult = Exclude<DuelWinner, null>;
-
-/** The only settlement copy each winner may show. */
-export const DUEL_RESULT_LABELS = Object.freeze({
-  player1: '玩家 1 胜',
-  player2: '玩家 2 胜',
-  draw: '平局',
-} as const satisfies Readonly<Record<DuelResult, string>>);
-
-/**
- * Settlement label for a winner, or `null` while the round has no winner yet.
- * Renderers must read the copy from here instead of inventing their own.
- */
-export function duelResultLabel(winner: DuelWinner): string | null {
-  return winner === null ? null : DUEL_RESULT_LABELS[winner];
-}
-
-/** The only HUD labels the two players may use. */
-export const DUEL_PLAYER_LABELS = Object.freeze({
-  player1: '玩家 1',
-  player2: '玩家 2',
-} as const satisfies Readonly<Record<DuelPlayer, string>>);
-
-/** Ready-overlay entry button copy for starting a duel. */
-export const DUEL_ENTRY_LABEL = '双人对战';
-
-/** Settlement action button copy. */
-export const DUEL_ACTION_LABELS = Object.freeze({
-  playAgain: '再来一局',
-  backToLobby: '返回大厅',
-} as const);
 
 /**
  * Stable `data-testid` values for the duel entry, HUD and settlement layers.
