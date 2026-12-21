@@ -3,29 +3,36 @@
 本目录记录镇煞（zhen-sha）键盘提示卡片与 CONTROLS 面板的真实浏览器 Before / After
 对比，对应 PR #1734 的评审修复：
 
+- 移除本 PR 越界包含的 t2 e2e 与计数守卫文件，只保留 t1 scope 内的改动。
+- 键帽从共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapsFor` /
+  `keycapLabelForCode` 读取（`Space` 显示为 `空格`），动作文案仍来自共享契约。
+- `onPageHide` 清理按住 / 蓄势状态，避免 bfcache 恢复后粘键。
 - 移除共享 `src/styles/app.css` 的 `.control-list dd` 改动，把 `line-height` /
   `overflow-wrap` 收敛到 `src/games/zhen-sha/zhen-sha.css` 的
   `.zhen-sha-panel .control-list dd`。
-- 修正键位标签与共享动作文案重复渲染出的「按下按下」「松开松开」。
-- 其余评审意见（越界样式、缺失守卫单测、视觉证据）由本次提交一起处理。
+- 新增 `tests/unit/evidence-plan-1688.test.ts` 只读守卫，锁定本目录文件清单、
+  PNG 尺寸 / SHA-256、commit 标识、provenance 与可复采命令。
 
 ## 修订
 
 | 阶段 | 产品 commit | 说明 |
 | --- | --- | --- |
-| Before | `28c4f2d546049233344637719b05ea7e765ab311`（`28c4f2d5`，`main`） | 只有三种手势提示；无 Space / Enter 键盘提示与 CONTROLS 键盘行 |
-| After | `a4ac48cc72808c7eef01418866906b6b87a0dea9`（`a4ac48cc`） | 复用共享键盘文案后的提示卡片与 5 行 CONTROLS，无重复前缀，样式作用域限定在镇煞面板 |
+| Before | `9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`9cd2abae`，本任务起程提交） | 只有三种手势提示；无 `空格 / Enter` 键盘提示与 CONTROLS 键盘行 |
+| After | `bb1839f2c457525c5f77b7fad7aae7620ec35d11`（`bb1839f2`，本任务最终实现提交） | 共享键帽 `空格 / Enter` 与共享动作文案后的提示卡片和 5 行 CONTROLS，无重复前缀，样式作用域限定在镇煞面板 |
+
+After 是最终实现提交；其后的 PR head 只追加本目录证据与
+`tests/unit/evidence-plan-1688.test.ts` 守卫，`src/` 产品源码与 `bb1839f2` 逐字节一致。
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入；共享 `src/styles/app.css`
-与 `src/share/keyboard-controls.ts` 在 Before / After 哈希一致，证明没有改动共享
-样式或共享契约：
+在两棵树中哈希一致，证明没有改动共享样式；`src/share/keyboard-controls.ts` 在
+Before 起点 `9cd2abae` 尚不存在，After 侧锁定其共享契约哈希：
 
 | 路径 | Before sha256 | After sha256 |
 | --- | --- | --- |
-| `src/games/zhen-sha/zhen-sha-view.ts` | `d3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e` | `5fdc34bc0d176ff057a8dc0f01ec919f2fa537ff00ea3a29ba622d49d653005d` |
+| `src/games/zhen-sha/zhen-sha-view.ts` | `d3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e` | `2f398a3719873bd734aecf3c821e9a2d947db24feaf87df544eadfaa64e3918e` |
 | `src/games/zhen-sha/zhen-sha.css` | `b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7` | `26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372` |
 | `src/styles/app.css` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` |
-| `src/share/keyboard-controls.ts` | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
+| `src/share/keyboard-controls.ts` | —（`9cd2abae` 尚无该模块） | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
 
 ## 同一场景与环境
 
@@ -39,24 +46,27 @@
 - **引擎**：固定 Playwright 容器
   `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`
   内真实 Chromium headless `156.0.8078.80`；视口截图（`fullPage: true`）。
-- **视口**：桌面 Chromium `1440×1000`（DPR 1）与 Pixel 7 触屏 `412×839`（DPR 2.625）。
+- **视口**：桌面 Chromium `1440×1000`（DPR 1）；触屏手机上下文（Pixel 7 设备描述，
+  显式覆盖视口与屏幕）`375×667` 与 `320×640`（DPR 2.625）。
 - **断言**：两阶段都断言无 console / pageerror、无横向溢出、状态为「进行中」；
-  Before 断言无键盘提示且 CONTROLS 只有三行手势；After 断言提示卡片与 CONTROLS
-  含共享文案且不含「按下按下」「松开松开」，并断言 CONTROLS 说明文字的计算样式
-  为 `overflow-wrap: anywhere`、非 `normal` 行高（Before 为 `normal`）。
+  Before 断言无键盘提示、无键帽且 CONTROLS 只有三行手势；After 断言提示卡片与
+  CONTROLS 使用共享键帽 `空格 / Enter` 与共享动作文案、不含「按下按下」「松开松开」
+  且不出现未共享的裸 `Space` 文案，并断言 CONTROLS 说明文字的计算样式为
+  `overflow-wrap: anywhere`、非 `normal` 行高（Before 为 `normal`）。
 
 ## 结果
 
 | 视口 | Before PNG | After PNG |
 | --- | --- | --- |
 | 桌面 1440×1000 | `before-zhen-sha-keyboard-help-desktop-1440x1000.png`（1440×1159） | `after-zhen-sha-keyboard-help-desktop-1440x1000.png`（1440×1175） |
-| Pixel 7 412×839 | `before-zhen-sha-keyboard-help-mobile-pixel7.png`（1082×4715） | `after-zhen-sha-keyboard-help-mobile-pixel7.png`（1082×5051） |
+| 手机 375×667 | `before-zhen-sha-keyboard-help-mobile-375x667.png`（984×4562） | `after-zhen-sha-keyboard-help-mobile-375x667.png`（984×4935） |
+| 手机 320×640 | `before-zhen-sha-keyboard-help-mobile-320x640.png`（840×4421） | `after-zhen-sha-keyboard-help-mobile-320x640.png`（840×4841） |
 
 Before 页面只显示「轻点 / 长按 / 松手」三种手势提示与「三种手势」CONTROLS 三行；
-After 页面显示三张提示卡片（`轻点 / 长按 / 松手`、两次 `Space / Enter`）与 5 行
-CONTROLS（最后两行为 `Space / Enter` 键帽加共享动作文案），实际渲染为
-「Space / Enter按下：格挡并开始蓄势」「Space / Enter松开：蓄势后棍击，短按只格挡」，
-不再出现重复的「按下 / 松开」前缀。两阶段均无横向溢出与页面错误。
+After 页面显示三张提示卡片（`轻点 / 长按 / 松手`、两次 `空格 / Enter`）与 5 行
+CONTROLS（最后两行为 `<kbd>空格</kbd> / <kbd>Enter</kbd>` 键帽加共享动作文案），
+实际渲染为「空格 / Enter按下：格挡并开始蓄势」「空格 / Enter松开：蓄势后棍击，短按只格挡」，
+不再出现重复的「按下 / 松开」前缀。三套视口两阶段均无横向溢出与页面错误。
 
 完整逐项断言、DOM 文本、计算样式与 PNG 尺寸 / SHA-256 见
 [`capture-report.json`](./capture-report.json)。
@@ -65,9 +75,11 @@ CONTROLS（最后两行为 `Space / Enter` 键帽加共享动作文案），实�
 
 - `README.md` — 本说明
 - `before-zhen-sha-keyboard-help-desktop-1440x1000.png`
-- `before-zhen-sha-keyboard-help-mobile-pixel7.png`
+- `before-zhen-sha-keyboard-help-mobile-375x667.png`
+- `before-zhen-sha-keyboard-help-mobile-320x640.png`
 - `after-zhen-sha-keyboard-help-desktop-1440x1000.png`
-- `after-zhen-sha-keyboard-help-mobile-pixel7.png`
+- `after-zhen-sha-keyboard-help-mobile-375x667.png`
+- `after-zhen-sha-keyboard-help-mobile-320x640.png`
 - `capture-report.json` — 采集报告与逐项断言
 - `capture.mjs` — 可复现采集脚本
 
@@ -78,8 +90,8 @@ CONTROLS（最后两行为 `Space / Enter` 键帽加共享动作文案），实�
 ```bash
 npm run deps:worktree
 mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after
-git archive 28c4f2d546049233344637719b05ea7e765ab311 | tar -x -C .plan/plan-1688-fix-0-before
-git archive a4ac48cc72808c7eef01418866906b6b87a0dea9 | tar -x -C .plan/plan-1688-fix-0-after
+git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1688-fix-0-before
+git archive bb1839f2c457525c5f77b7fad7aae7620ec35d11 | tar -x -C .plan/plan-1688-fix-0-after
 ```
 
 然后经仓库固定容器入口采集：

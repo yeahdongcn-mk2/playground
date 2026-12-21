@@ -3,25 +3,28 @@
  * Before / After visual evidence for the Zhen Sha keyboard hints and CONTROLS
  * panel (Issue #1688 / PR #1734 review fixes).
  *
- * Before: baseline main 28c4f2d5 (no Space / Enter keyboard help in the hints
- *         or CONTROLS panel; only the three gesture cards and three gesture
- *         rows).
- * After:  product commit a4ac48cc (shared keyboard copy shown without the
- *         duplicated "按下 / 松开" prefix, with the wrapping rules scoped to
- *         `.zhen-sha-panel .control-list dd` instead of shared app.css).
+ * Before: task start commit 9cd2abae (no Space / Enter keyboard help in the
+ *         hints or CONTROLS panel; only the three gesture cards and three
+ *         gesture rows).
+ * After:  final implementation commit bb1839f2 (shared keycap labels
+ *         `空格 / Enter` from `src/share/keyboard-controls.ts`, shared action
+ *         copy without the duplicated "按下 / 松开" prefix, and wrapping rules
+ *         scoped to `.zhen-sha-panel .control-list dd` instead of shared
+ *         app.css).
  *
  * Both trees are prepared from git archives on the host and pinned by the
- * sha256 of the zhen-sha view, zhen-sha stylesheet, shared app.css and shared
- * keyboard contract before any Vite build runs. The same deterministic
- * `?debug=1` scene is rendered by real Chromium in the fixed Playwright
- * container at desktop 1440x1000 (DPR 1) and Pixel 7 touch 412x839 (DPR 2.625),
- * dark theme, reduced motion, zh-CN, UTC.
+ * sha256 of the zhen-sha view, zhen-sha stylesheet and shared app.css (plus the
+ * shared keyboard contract for the After tree, where it exists) before any Vite
+ * build runs. The same deterministic `?debug=1` scene is rendered by real
+ * Chromium in the fixed Playwright container at desktop 1440x1000 (DPR 1) and
+ * touch mobile 375x667 / 320x640 (DPR 2.625), dark theme, reduced motion,
+ * zh-CN, UTC.
  *
  * Prepare the archive trees on the host (the container does not see git):
  *
  *   mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after
- *   git archive 28c4f2d5 | tar -x -C .plan/plan-1688-fix-0-before
- *   git archive a4ac48cc | tar -x -C .plan/plan-1688-fix-0-after
+ *   git archive 9cd2abae | tar -x -C .plan/plan-1688-fix-0-before
+ *   git archive bb1839f2 | tar -x -C .plan/plan-1688-fix-0-after
  *
  * Then run through the container entry:
  *
@@ -69,9 +72,14 @@ const DEFAULT_PREVIEW_PORT = 4688;
 const TEMP_DIR = '.plan/plan-1688-fix-0-captures';
 const BEFORE_ROOT = '.plan/plan-1688-fix-0-before';
 const AFTER_ROOT = '.plan/plan-1688-fix-0-after';
-const BEFORE_COMMIT = '28c4f2d546049233344637719b05ea7e765ab311';
-const AFTER_COMMIT = 'a4ac48cc72808c7eef01418866906b6b87a0dea9';
-const PINNED_FILES = Object.freeze({
+const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
+const AFTER_COMMIT = 'bb1839f2c457525c5f77b7fad7aae7620ec35d11';
+const BEFORE_PINNED_FILES = Object.freeze({
+  view: 'src/games/zhen-sha/zhen-sha-view.ts',
+  css: 'src/games/zhen-sha/zhen-sha.css',
+  appCss: 'src/styles/app.css',
+});
+const AFTER_PINNED_FILES = Object.freeze({
   view: 'src/games/zhen-sha/zhen-sha-view.ts',
   css: 'src/games/zhen-sha/zhen-sha.css',
   appCss: 'src/styles/app.css',
@@ -81,10 +89,9 @@ const BEFORE_HASHES = Object.freeze({
   view: 'd3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e',
   css: 'b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7',
   appCss: '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa',
-  keyboard: 'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a',
 });
 const AFTER_HASHES = Object.freeze({
-  view: '5fdc34bc0d176ff057a8dc0f01ec919f2fa537ff00ea3a29ba622d49d653005d',
+  view: '2f398a3719873bd734aecf3c821e9a2d947db24feaf87df544eadfaa64e3918e',
   css: '26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372',
   appCss: '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa',
   keyboard: 'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a',
@@ -159,7 +166,7 @@ function linkSharedDependencies(root) {
   symlinkSync(NODE_MODULES, link, 'dir');
 }
 
-function prepareTree(root, phase, expectedCommit, expectedHashes) {
+function prepareTree(root, phase, expectedCommit, pinnedFiles, expectedHashes) {
   const absolute = absoluteRoot(root);
   if (!existsSync(join(absolute, 'package.json'))) {
     throw new Error(
@@ -169,7 +176,7 @@ function prepareTree(root, phase, expectedCommit, expectedHashes) {
     );
   }
   const hashes = {};
-  for (const [key, file] of Object.entries(PINNED_FILES)) {
+  for (const [key, file] of Object.entries(pinnedFiles)) {
     const path = join(absolute, file);
     check(existsSync(path), `${phase} tree is missing ${file}`);
     const actual = sha256File(path);
@@ -361,8 +368,8 @@ function checkGuideState(phase, state, errors) {
       'before: expected no keyboard keycaps in CONTROLS',
     );
     check(
-      !/Space|Enter|按下|松开/.test(state.hintsText) &&
-        !/Space|Enter|按下|松开/.test(state.controlsText),
+      !/空格|Space|Enter|按下|松开/.test(state.hintsText) &&
+        !/空格|Space|Enter|按下|松开/.test(state.controlsText),
       'before: unexpected keyboard help copy',
     );
     check(
@@ -374,15 +381,15 @@ function checkGuideState(phase, state, errors) {
 
   check(
     JSON.stringify(hintLabels) ===
-      JSON.stringify(['轻点 / 长按 / 松手', 'Space / Enter', 'Space / Enter']),
+      JSON.stringify(['轻点 / 长按 / 松手', '空格 / Enter', '空格 / Enter']),
     `after: unexpected gesture hint labels ${JSON.stringify(hintLabels)}`,
   );
   check(
     JSON.stringify(hintTexts) ===
       JSON.stringify([
         '轻点 / 长按 / 松手格挡 / 蓄势 / 棍击',
-        'Space / Enter按下：格挡并开始蓄势',
-        'Space / Enter松开：蓄势后棍击，短按只格挡',
+        '空格 / Enter按下：格挡并开始蓄势',
+        '空格 / Enter松开：蓄势后棍击，短按只格挡',
       ]),
     `after: unexpected gesture hint copy ${JSON.stringify(hintTexts)}`,
   );
@@ -392,7 +399,7 @@ function checkGuideState(phase, state, errors) {
   );
   check(
     JSON.stringify(controlLabels) ===
-      JSON.stringify(['轻点', '长按', '松手', 'Space / Enter', 'Space / Enter']),
+      JSON.stringify(['轻点', '长按', '松手', '空格 / Enter', '空格 / Enter']),
     `after: unexpected CONTROLS labels ${JSON.stringify(controlLabels)}`,
   );
   check(
@@ -409,8 +416,12 @@ function checkGuideState(phase, state, errors) {
   const keycaps = state.controls.map((row) => row.keycaps.join(' / '));
   check(
     JSON.stringify(keycaps) ===
-      JSON.stringify(['', '', '', 'Space / Enter', 'Space / Enter']),
+      JSON.stringify(['', '', '', '空格 / Enter', '空格 / Enter']),
     `after: unexpected CONTROLS keycaps ${JSON.stringify(keycaps)}`,
+  );
+  check(
+    !state.hintsText.includes('Space') && !state.controlsText.includes('Space'),
+    'after: expected shared keycap labels instead of raw Space code',
   );
   check(
     !state.hintsText.includes('按下按下') &&
@@ -438,6 +449,8 @@ async function captureViewport(browser, origin, phase, viewport, records) {
           timezoneId: TIMEZONE,
         })
       : await createTouchMobileContext(browser, {
+          viewport: { width: viewport.width, height: viewport.height },
+          screen: { width: viewport.width, height: viewport.height },
           colorScheme: COLOR_SCHEME,
           reducedMotion: REDUCED_MOTION,
           locale: LOCALE,
@@ -480,7 +493,7 @@ async function captureViewport(browser, origin, phase, viewport, records) {
       phase,
       viewport: viewport.name,
       viewportPixels: { width: viewport.width, height: viewport.height },
-      dpr: viewport.kind === 'desktop' ? 1 : 2.625,
+      dpr: viewport.dpr,
       png,
       sha256: createHash('sha256').update(buffer).digest('hex'),
       state,
@@ -491,7 +504,7 @@ async function captureViewport(browser, origin, phase, viewport, records) {
         hintsCount: state.hints.length,
         controlsCount: state.controls.length,
         keyboardHelp: state.controls.some((row) =>
-          row.label.includes('Space'),
+          row.label.includes('空格'),
         ),
         noDuplicatedActionPrefix:
           !state.hintsText.includes('按下按下') &&
@@ -512,24 +525,35 @@ const VIEWPORTS = Object.freeze([
     name: 'desktop-1440x1000',
     width: 1440,
     height: 1000,
+    dpr: 1,
   }),
   Object.freeze({
     kind: 'touch-mobile',
-    name: 'mobile-pixel7',
-    width: 412,
-    height: 839,
+    name: 'mobile-375x667',
+    width: 375,
+    height: 667,
+    dpr: 2.625,
+  }),
+  Object.freeze({
+    kind: 'touch-mobile',
+    name: 'mobile-320x640',
+    width: 320,
+    height: 640,
+    dpr: 2.625,
   }),
 ]);
 const beforeTree = prepareTree(
   BEFORE_ROOT,
   'before',
   BEFORE_COMMIT,
+  BEFORE_PINNED_FILES,
   BEFORE_HASHES,
 );
 const afterTree = prepareTree(
   AFTER_ROOT,
   'after',
   AFTER_COMMIT,
+  AFTER_PINNED_FILES,
   AFTER_HASHES,
 );
 buildTree(beforeTree, 'before');
