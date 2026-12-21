@@ -57,6 +57,10 @@ import {
   buildCaptureEnvironment,
   probeResumeOpening,
 } from '../../scripts/lib/plan-1570-probe.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  PLAN_1570_CAPTURE_SETTINGS,
+} from '../../scripts/lib/plan-1570-shared.mjs';
 import { createProductTreeManifest } from '../../scripts/lib/product-tree-provenance.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1571/capture.mjs';
@@ -73,21 +77,11 @@ const BEFORE_PRODUCT_TREE_SHA256 =
 const AFTER_PRODUCT_TREE_SHA256 =
   '3315e5f74f42c698af3c6bbccc8fd28da8c52ca34756273a82221c61160cc904';
 const DEFAULT_PREVIEW_PORT = 4707;
-const SCHEME = 'dark';
-const LOCALE = 'zh-CN';
-const TIMEZONE = 'UTC';
-const REDUCED_MOTION = 'reduce';
 const VIEWPORTS = Object.freeze([
   Object.freeze({ name: '1440x1000', width: 1440, height: 1000 }),
   Object.freeze({ name: '320x640', width: 320, height: 640 }),
 ]);
 const DECLARED_TARGETS = Object.freeze([CAPTURE_TARGET_IDS.DESKTOP]);
-const CAPTURE_SETTINGS = Object.freeze({
-  colorScheme: SCHEME,
-  reducedMotion: REDUCED_MOTION,
-  locale: LOCALE,
-  timezoneId: TIMEZONE,
-});
 const RUN_KEYS = Object.freeze({
   snake: 'playground:v1:snake.run',
   tetris: 'playground:v1:tetris.run',
@@ -406,7 +400,7 @@ async function probeGame(page, options) {
     titleSelector,
     bodySelector,
     promptSelector,
-    reducedMotion: REDUCED_MOTION,
+    reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
     projectSavedState,
   });
   const dom = await probeDomFields(page, GAME_SELECTORS[gameId]);
@@ -419,8 +413,8 @@ function assertOverlayReady(assert, probe, viewport, size, errors) {
     probe,
     viewport,
     size,
-    locale: LOCALE,
-    timezone: TIMEZONE,
+    locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+    timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
   });
   assert('ready-status', probe.status === 'ready', String(probe.status));
   assert(
@@ -1182,8 +1176,8 @@ const GAMES = Object.freeze([
         probe,
         viewport,
         size,
-        locale: LOCALE,
-        timezone: TIMEZONE,
+        locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+        timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
       });
       assert('ready-status', probe.status === 'ready', String(probe.status));
       assert('ready-timer', probe.timer === '0:00', probe.timer);
@@ -1239,8 +1233,8 @@ const GAMES = Object.freeze([
         probe,
         viewport,
         size,
-        locale: LOCALE,
-        timezone: TIMEZONE,
+        locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+        timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
       });
       const { playedBeforeReload, savedAfterReload, savedWhileWaiting } =
         scenarioResult;
@@ -1359,7 +1353,7 @@ try {
         viewports: VIEWPORTS,
         screenshotName: (shotPhase, viewport) =>
           `${shotPhase}-${game.id}-resume-${viewport.name}.png`,
-        settings: CAPTURE_SETTINGS,
+        settings: PLAN_1570_CAPTURE_SETTINGS,
         scenario: (context) => game.runScenario(context),
         assertPhase: (context) => game.assertPhase(context),
       });
@@ -1387,7 +1381,13 @@ try {
       before: { ...beforeTree, manifest: BEFORE_PRODUCT_TREE_NAME },
       after: { ...afterTree, manifest: AFTER_PRODUCT_TREE_NAME },
     },
-    environment: buildCaptureEnvironment({ browserVersion: browser.version() }),
+    environment: buildCaptureEnvironment({
+      browserVersion: browser.version(),
+      theme: PLAN_1570_CAPTURE_ENVIRONMENT.theme,
+      reducedMotion: PLAN_1570_CAPTURE_ENVIRONMENT.reducedMotion,
+      locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+      timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
+    }),
     viewports: VIEWPORTS.map((viewport) => viewport.name),
     scenarios: GAMES.map(reportScenario),
     captures,
