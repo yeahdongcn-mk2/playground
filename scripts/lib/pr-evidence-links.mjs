@@ -115,11 +115,6 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
  * only when the module has no DOM, asset, style, rendered geometry or
  * user-visible text effect; every entry must also exist in the repository tree
  * (the contract test checks both the file and the test inventory).
- *
- * Recorded exception: `src/share/achievement-feedback.ts` derives the
- * user-visible achievement units (`局` / `天` / `款`), but it is named as a
- * pure-rule example for this allow-list; moving those labels out of the module
- * is tracked in #1709.
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
