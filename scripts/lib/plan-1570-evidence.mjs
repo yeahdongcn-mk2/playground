@@ -41,6 +41,12 @@ import {
 } from './capture-runtime.mjs';
 import { waitForPreviewServer as defaultWaitForPreviewServer } from './preview-server.mjs';
 import { computeProductTreeDigest as defaultComputeProductTreeDigest } from './product-tree-provenance.mjs';
+import {
+  PLAN_1570_CAPTURE_SETTINGS,
+  createAssertionRecorder,
+} from './plan-1570-shared.mjs';
+
+export { createAssertionRecorder };
 
 /** Raised when a #1570 evidence scaffold value violates the capture contract. */
 export class Plan1570EvidenceError extends Error {
@@ -50,13 +56,13 @@ export class Plan1570EvidenceError extends Error {
   }
 }
 
-/** Fixed dark / reduced-motion / zh-CN / UTC capture environment. */
-export const DEFAULT_CAPTURE_SETTINGS = Object.freeze({
-  colorScheme: 'dark',
-  reducedMotion: 'reduce',
-  locale: 'zh-CN',
-  timezoneId: 'UTC',
-});
+/**
+ * Fixed dark / reduced-motion / zh-CN / UTC capture environment.
+ *
+ * Aliased to the shared {@link PLAN_1570_CAPTURE_SETTINGS} frozen object so
+ * the evidence scaffold and the probe share one capture contract.
+ */
+export const DEFAULT_CAPTURE_SETTINGS = PLAN_1570_CAPTURE_SETTINGS;
 
 /** Shared stable-frame screenshot options used by both evidence scripts. */
 export const DEFAULT_SCREENSHOT_OPTIONS = Object.freeze({
@@ -347,22 +353,6 @@ export function attachPageErrorCollectors(page) {
   });
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   return errors;
-}
-
-/**
- * Create the `assert(name, condition, detail)` recorder used by capture rows.
- *
- * Passing assertions are appended in order; a failing assertion throws the
- * exact `<phase> <viewport>: <name> failed (<detail>)` message expected by the
- * evidence scripts.
- */
-export function createAssertionRecorder(label) {
-  const assertions = [];
-  const assert = (name, condition, detail) => {
-    check(condition, `${label}: ${name} failed${detail ? ` (${detail})` : ''}`);
-    assertions.push(name);
-  };
-  return { assertions, assert };
 }
 
 /**

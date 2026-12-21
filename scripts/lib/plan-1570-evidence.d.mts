@@ -10,13 +10,15 @@ import type {
   Page,
 } from '@playwright/test';
 import type { CaptureScreenshotOptions } from './capture-runtime.mjs';
+import type {
+  Plan1570AssertionRecorder,
+  Plan1570CaptureSettings,
+} from './plan-1570-shared.mjs';
 
-export interface Plan1570CaptureSettings {
-  readonly colorScheme: string;
-  readonly reducedMotion: string;
-  readonly locale: string;
-  readonly timezoneId: string;
-}
+export type {
+  Plan1570AssertionRecorder,
+  Plan1570CaptureSettings,
+} from './plan-1570-shared.mjs';
 
 /** Fixed dark / reduced-motion / zh-CN / UTC capture environment. */
 export const DEFAULT_CAPTURE_SETTINGS: Readonly<Plan1570CaptureSettings>;
@@ -184,16 +186,7 @@ export function screenshotSize(buffer: Buffer | Uint8Array): {
 /** Attach console-error / pageerror collectors to a page. */
 export function attachPageErrorCollectors(page: Page): string[];
 
-export interface Plan1570AssertionRecorder {
-  readonly assertions: string[];
-  readonly assert: (
-    name: string,
-    condition: unknown,
-    detail?: string,
-  ) => void;
-}
-
-/** Create the assertion recorder used by one capture row. */
+/** Re-export of the shared assertion recorder factory. */
 export function createAssertionRecorder(
   label: string,
 ): Plan1570AssertionRecorder;
