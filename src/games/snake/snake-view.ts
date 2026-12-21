@@ -493,7 +493,9 @@ export async function mountSnake(
     services.audio.unlock();
     services.audio.play('start');
     armDebugFixedTicks();
-    sync();
+    // Restoring a running save continues play; a saved paused round keeps the
+    // regular paused announcement from the status transition below.
+    sync(undefined, engine.currentStatus === 'running' ? 'resume' : undefined);
   }
 
   /**
@@ -753,7 +755,7 @@ export async function mountSnake(
     render(state);
   }
 
-  function sync(result?: StepResult): void {
+  function sync(result?: StepResult, announcement?: AnnouncerEvent): void {
     if (destroyed) {
       return;
     }
@@ -800,14 +802,17 @@ export async function mountSnake(
       }
     }
 
-    render(state, result);
+    render(state, result, announcement);
     persistRunSave();
   }
 
-  function render(state: SnakeSnapshot, result?: StepResult): void {
+  function render(
+    state: SnakeSnapshot,
+    result?: StepResult,
+    announcement?: AnnouncerEvent,
+  ): void {
     const hasResumePrompt = pendingResume !== null;
     const renderedStatus: SnakeStatus = hasResumePrompt ? 'ready' : state.status;
-    const previousStatus = lastStatus;
     gameRoot.dataset.status = renderedStatus;
     setText(scoreElement, String(state.score));
     setText(bestElement, String(best));
@@ -906,7 +911,18 @@ export async function mountSnake(
         // pulls focus off the settlement actions.
         primaryButton.focus({ preventScroll: true });
       }
-      announceTransition(previousStatus, renderedStatus);
+      if (renderedStatus === 'paused') {
+        announceEvent('pause');
+      } else if (renderedStatus === 'gameover') {
+        announceEvent('end');
+      } else if (renderedStatus === 'won') {
+        announceEvent('win');
+      } else if (announcement !== undefined) {
+        // Running transitions come from an explicit action path: start,
+        // resume, restart or restoring a saved running round. Inferring the
+        // event from the previous status mislabels paused -> restart.
+        announceEvent(announcement);
+      }
       lastStatus = renderedStatus;
     }
 
@@ -924,34 +940,10 @@ export async function mountSnake(
     setText(announcer, announcerMessageFor('snake', event));
   }
 
-  /**
-   * Announce a status transition with the shared event copy. Starting a fresh
-   * round and continuing a paused round are distinct events; ready needs no
-   * announcement because nothing has started yet.
-   */
-  function announceTransition(
-    previous: SnakeStatus | null,
-    next: SnakeStatus,
+  function beginRun(
+    turn?: Direction,
+    announcement: AnnouncerEvent = 'start',
   ): void {
-    switch (next) {
-      case 'running':
-        announceEvent(previous === 'paused' ? 'resume' : 'start');
-        break;
-      case 'paused':
-        announceEvent('pause');
-        break;
-      case 'gameover':
-        announceEvent('end');
-        break;
-      case 'won':
-        announceEvent('win');
-        break;
-      default:
-        break;
-    }
-  }
-
-  function beginRun(turn?: Direction): void {
     blurActiveElement();
     scene?.resetRunState();
     engine.start();
@@ -965,7 +957,7 @@ export async function mountSnake(
     services.audio.unlock();
     services.audio.play('start');
     armDebugFixedTicks();
-    sync();
+    sync(undefined, announcement);
   }
 
   /**
@@ -1000,7 +992,7 @@ export async function mountSnake(
     // this restart actually deals instead of continuing the previous RNG.
     roundSeed = nextSeed();
     engine.restart(roundSeed);
-    beginRun();
+    beginRun(undefined, 'restart');
   }
 
   function primaryAction(): void {
@@ -1015,7 +1007,7 @@ export async function mountSnake(
       case 'paused':
         engine.resume();
         services.audio.unlock();
-        sync();
+        sync(undefined, 'resume');
         break;
       case 'running':
         pauseGame();
@@ -1043,7 +1035,7 @@ export async function mountSnake(
       pauseGame();
     } else if (engine.currentStatus === 'paused') {
       engine.resume();
-      sync();
+      sync(undefined, 'resume');
     }
   }
 

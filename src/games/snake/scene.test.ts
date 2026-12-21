@@ -381,7 +381,7 @@ describe('snake scene keyboard and pointer input', () => {
     expect(() => scene.keyUp(keydown('ArrowRight'))).not.toThrow();
   });
 
-  it('preserves native Space/Enter on every interactive control but keeps game shortcuts', () => {
+  it('lets native controls handle Space/Enter but keeps the global action on D-pad keys', () => {
     const { api } = createRecordingRuntime();
     const { callbacks, spies } = createCallbacks();
     const scene = new SnakeScene(new SnakeEngine(), callbacks);
@@ -404,8 +404,35 @@ describe('snake scene keyboard and pointer input', () => {
     dpad.dataset.direction = 'up';
     const dpadSpace = keydown('Space', {}, dpad);
     scene.keyDown(dpadSpace);
+    expect(spies.onPrimaryAction).toHaveBeenCalledTimes(1);
+    expect(dpadSpace.defaultPrevented).toBe(true);
+
+    const directionCalls = spies.onDirection.mock.calls.length;
+    const input = document.createElement('input');
+    const editable = keydown('ArrowRight', {}, input);
+    scene.keyDown(editable);
+    expect(spies.onDirection).toHaveBeenCalledTimes(directionCalls);
+    expect(editable.defaultPrevented).toBe(false);
+  });
+
+  it('preserves native Space/Enter on every interactive control but keeps game shortcuts', () => {
+    const { api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new SnakeScene(new SnakeEngine(), callbacks);
+    scene.attach(api);
+
+    const link = document.createElement('a');
+    link.href = '#/';
+    const linkSpace = keydown('Space', {}, link);
+    scene.keyDown(linkSpace);
     expect(spies.onPrimaryAction).not.toHaveBeenCalled();
-    expect(dpadSpace.defaultPrevented).toBe(false);
+    expect(linkSpace.defaultPrevented).toBe(false);
+
+    const button = document.createElement('button');
+    const buttonEnter = keydown('Enter', {}, button);
+    scene.keyDown(buttonEnter);
+    expect(spies.onPrimaryAction).not.toHaveBeenCalled();
+    expect(buttonEnter.defaultPrevented).toBe(false);
 
     const roleButton = document.createElement('div');
     roleButton.setAttribute('role', 'button');
@@ -430,6 +457,56 @@ describe('snake scene keyboard and pointer input', () => {
     scene.keyDown(editable);
     expect(spies.onDirection).toHaveBeenCalledTimes(directionCalls);
     expect(editable.defaultPrevented).toBe(false);
+  });
+
+  it('preserves native Space/Enter on contenteditable hosts and follows the shared ancestor contract', () => {
+    const { api } = createRecordingRuntime();
+    const { callbacks, spies } = createCallbacks();
+    const scene = new SnakeScene(new SnakeEngine(), callbacks);
+    scene.attach(api);
+
+    // jsdom leaves `isContentEditable` undefined, so these cases exercise the
+    // attribute fallback in keyDown(), matching the shared focus contract.
+    for (const value of ['', 'plaintext-only', 'TRUE']) {
+      const host = document.createElement('div');
+      host.setAttribute('contenteditable', value);
+      const editable = document.createElement('span');
+      host.append(editable);
+      for (const code of ['Space', 'Enter']) {
+        const event = keydown(code, {}, editable);
+        scene.keyDown(event);
+        expect(spies.onPrimaryAction).not.toHaveBeenCalled();
+        expect(spies.onPauseToggle).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
+
+    // A standalone contenteditable="false" element is not interactive, so the
+    // game still owns Space/Enter there.
+    const plain = document.createElement('div');
+    plain.setAttribute('contenteditable', 'false');
+    const plainSpace = keydown('Space', {}, plain);
+    scene.keyDown(plainSpace);
+    expect(spies.onPrimaryAction).toHaveBeenCalledTimes(1);
+    expect(plainSpace.defaultPrevented).toBe(true);
+
+    // A contenteditable="false" child inside a contenteditable="true" host is
+    // interactive through its ancestor, matching INTERACTIVE_FOCUS_SELECTOR.
+    const nestedHost = document.createElement('div');
+    nestedHost.setAttribute('contenteditable', 'true');
+    const nestedFalse = document.createElement('span');
+    nestedFalse.setAttribute('contenteditable', 'false');
+    nestedHost.append(nestedFalse);
+    const nestedEnter = keydown('Enter', {}, nestedFalse);
+    scene.keyDown(nestedEnter);
+    expect(spies.onPrimaryAction).toHaveBeenCalledTimes(1);
+    expect(nestedEnter.defaultPrevented).toBe(false);
+
+    // Other shortcuts keep their game meaning inside an editable host.
+    const pause = keydown('KeyP', {}, plain);
+    scene.keyDown(pause);
+    expect(spies.onPauseToggle).toHaveBeenCalledTimes(1);
+    expect(pause.defaultPrevented).toBe(true);
   });
 
   it('steers on a board swipe and ignores short moves or cancelled gestures', () => {

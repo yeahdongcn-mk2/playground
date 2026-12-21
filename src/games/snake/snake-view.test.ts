@@ -3566,6 +3566,7 @@ describe('snake run save resume', () => {
       accumulator: 123,
     });
     expect(resumed.engine.currentStatus).toBe('running');
+    expect(announcerText(second.root)).toBe('游戏继续');
     expect(resumed.engine.snapshot()).toEqual(beforeSnapshot);
     expect(resumed.engine.state).toEqual(beforeState);
     expect(
@@ -3625,6 +3626,7 @@ describe('snake run save resume', () => {
     press(button(second.root, '[data-testid="run-resume"]'));
     const resumed = sceneState();
     expect(resumed.engine.currentStatus).toBe('paused');
+    expect(announcerText(second.root)).toBe('游戏已暂停');
     expect(textOf(second.root, 'overlay-title')).toBe('已暂停');
     expect(textOf(second.root, 'overlay-kicker')).toBe('PAUSED');
     const primary = button(
@@ -3639,6 +3641,7 @@ describe('snake run save resume', () => {
     press(primary);
     expect(resumed.engine.currentStatus).toBe('running');
     expect(resumed.engine.state.score).toBe(pausedScore);
+    expect(announcerText(second.root)).toBe('游戏继续');
     expect(storedRun()?.state.engine.status).toBe('running');
   });
 
@@ -3661,6 +3664,7 @@ describe('snake run save resume', () => {
 
     expect(store.removes).toContain(RUN_SAVE_KEY);
     expect(second.scene.engine.currentStatus).toBe('running');
+    expect(announcerText(second.root)).toBe('游戏重新开始');
     expect(second.scene.engine.state.score).toBe(0);
     expect(second.scene.engine.state.snake).toHaveLength(3);
     expect(textOf(second.root, 'score')).toBe('0');
@@ -4325,6 +4329,19 @@ describe('snake keyboard accessibility', () => {
       .toBe(true);
     expect(document.activeElement).not.toBe(resume);
 
+    // A paused round restarted by R or the restart button is a fresh round, so
+    // its announcement must be restart rather than resume or start.
+    expect(focusedKey('KeyP', 'p').defaultPrevented).toBe(true);
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(focusedKey('KeyR', 'r').defaultPrevented).toBe(true);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(announcerText(root)).toBe('游戏重新开始');
+    expect(focusedKey('KeyP', 'p').defaultPrevented).toBe(true);
+    expect(scene.engine.currentStatus).toBe('paused');
+    press(button(root, '[data-action="restart"]'));
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(announcerText(root)).toBe('游戏重新开始');
+
     // Finish the round: settlement announces the end and focuses replay while
     // every settlement action is focusable and keeps native activation.
     dieAgainstTopWall(scene);
@@ -4356,7 +4373,7 @@ describe('snake keyboard accessibility', () => {
     press(replay);
     expect(scene.engine.currentStatus).toBe('running');
     expect(saveButtons(root)).toHaveLength(0);
-    expect(announcerText(root)).toBe('游戏开始');
+    expect(announcerText(root)).toBe('游戏重新开始');
     expect(document.activeElement).not.toBe(replay);
   });
 });

@@ -249,13 +249,17 @@ export class SnakeScene {
     // Editable fields own every key. Any other interactive control keeps its
     // native Space/Enter activation instead of being swallowed by a game
     // shortcut; direction keys and the letter shortcuts still reach the game.
+    // A focused D-pad direction button is the one exception: it still uses the
+    // global Space/Enter action so the documented pause shortcut keeps working
+    // after a tap.
     const target = event.target instanceof Element ? event.target : null;
     if (isEditableTarget(target)) {
       return;
     }
+    const gameDirection = target?.closest('[data-direction]') ?? null;
     const focusControl =
       target?.closest(INTERACTIVE_FOCUS_SELECTOR) ?? null;
-    if (focusControl !== null) {
+    if (focusControl !== null && gameDirection === null) {
       const contentEditable = focusControl.getAttribute('contenteditable');
       const preservesNativeActivation = shouldPreserveNativeActivation(
         {
