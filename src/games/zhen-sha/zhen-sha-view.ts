@@ -237,8 +237,8 @@ data-testid="overlay-save-seal">保存战绩符</button>
 </div>
 <ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="手势与键盘键位">
 <li><span>轻点 / 长按 / 松手</span>格挡 / 蓄势 / 棍击</li>
-<li><span>${KEYBOARD_LABEL} 按下</span>${KEYBOARD_PRESS_COPY}</li>
-<li><span>${KEYBOARD_LABEL} 松开</span>${KEYBOARD_RELEASE_COPY}</li>
+<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_PRESS_COPY}</li>
+<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_RELEASE_COPY}</li>
 </ul>
 <p class="zhen-sha-gesture-note" data-testid="gesture-note">
 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。
@@ -252,8 +252,8 @@ data-testid="overlay-save-seal">保存战绩符</button>
 <div><dt>轻点</dt><dd>格挡杀招</dd></div>
 <div><dt>长按</dt><dd>蓄起金棍</dd></div>
 <div><dt>松手</dt><dd>一棍击出</dd></div>
-<div><dt>${KEYBOARD_KEYCAPS} 按下</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
-<div><dt>${KEYBOARD_KEYCAPS} 松开</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
+<div><dt>${KEYBOARD_KEYCAPS}</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
+<div><dt>${KEYBOARD_KEYCAPS}</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
 </dl>
 </div>
 <div class="panel-card">

@@ -1224,8 +1224,6 @@ ol {
 .control-list dd {
   color: var(--dim);
   font-size: 0.76rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 kbd {

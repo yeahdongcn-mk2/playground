@@ -157,19 +157,26 @@ export function defineZhenShaKeyboardCases(): void {
       const hints = page.getByTestId('gesture-hints');
       await expect(hints).toBeVisible();
       await expect(hints.locator('li')).toHaveCount(3);
-      await expect(hints).toContainText(`${labels} 按下`);
+      await expect(hints.locator('span')).toHaveText([
+        '轻点 / 长按 / 松手',
+        labels,
+        labels,
+      ]);
       await expect(hints).toContainText(pressCopy ?? '');
-      await expect(hints).toContainText(`${labels} 松开`);
       await expect(hints).toContainText(releaseCopy ?? '');
+      await expect(hints).not.toContainText('按下按下');
+      await expect(hints).not.toContainText('松开松开');
       const hintsBox = await hints.boundingBox();
       expect(hintsBox).not.toBeNull();
       expect(hintsBox!.y).toBeGreaterThanOrEqual(0);
       expect(hintsBox!.y + hintsBox!.height).toBeLessThanOrEqual(VIEWPORT.height);
       const controls = page.getByTestId('control-list');
-      await expect(controls).toContainText(`${labels} 按下`);
+      await expect(controls.locator('dt').nth(3)).toHaveText(labels);
+      await expect(controls.locator('dt').nth(4)).toHaveText(labels);
       await expect(controls).toContainText(pressCopy ?? '');
-      await expect(controls).toContainText(`${labels} 松开`);
       await expect(controls).toContainText(releaseCopy ?? '');
+      await expect(controls).not.toContainText('按下按下');
+      await expect(controls).not.toContainText('松开松开');
 
       // The app focuses the route view, so Space / Enter belong to the duel.
       await expect(page.locator('#view')).toBeFocused();

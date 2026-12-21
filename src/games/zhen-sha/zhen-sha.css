@@ -793,6 +793,12 @@
   gap: 14px;
 }
 
+/* Long shared keyboard copy stays readable inside this game's CONTROLS only. */
+.zhen-sha-panel .control-list dd {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .zhen-sha-row {
   display: flex;
   align-items: baseline;

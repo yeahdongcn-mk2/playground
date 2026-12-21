@@ -758,18 +758,40 @@ describe('zhen-sha view', () => {
     expect(hints).toHaveLength(3);
     expect(Array.from(hints, (hint) => hint.textContent?.trim())).toEqual([
       '轻点 / 长按 / 松手格挡 / 蓄势 / 棍击',
-      `Space / Enter 按下${keyboardActionForCode('zhen-sha', 'Space', 'press')}`,
-      `Space / Enter 松开${keyboardActionForCode('zhen-sha', 'Space', 'release')}`,
+      `Space / Enter${keyboardActionForCode('zhen-sha', 'Space', 'press')}`,
+      `Space / Enter${keyboardActionForCode('zhen-sha', 'Space', 'release')}`,
     ]);
+    expect(
+      Array.from(
+        view.root.querySelectorAll('[data-testid="gesture-hints"] li span'),
+        (label) => label.textContent?.trim(),
+      ),
+    ).toEqual(['轻点 / 长按 / 松手', 'Space / Enter', 'Space / Enter']);
     const controls = required<HTMLElement>(view.root, '[data-testid="control-list"]');
-    expect(controls.textContent).toContain('Space / Enter 按下');
-    expect(controls.textContent).toContain('Space / Enter 松开');
-    expect(controls.textContent).toContain(
-      `按下：格挡并开始蓄势`,
+    const controlLabels = Array.from(
+      controls.querySelectorAll('dt'),
+      (label) => label.textContent?.trim(),
     );
-    expect(controls.textContent).toContain(
-      `松开：蓄势后棍击，短按只格挡`,
+    expect(controlLabels).toEqual([
+      '轻点',
+      '长按',
+      '松手',
+      'Space / Enter',
+      'Space / Enter',
+    ]);
+    const controlDescriptions = Array.from(
+      controls.querySelectorAll('dd'),
+      (description) => description.textContent?.trim(),
     );
+    expect(controlDescriptions).toEqual([
+      '格挡杀招',
+      '蓄起金棍',
+      '一棍击出',
+      '按下：格挡并开始蓄势',
+      '松开：蓄势后棍击，短按只格挡',
+    ]);
+    expect(controls.textContent).not.toContain('按下按下');
+    expect(controls.textContent).not.toContain('松开松开');
 
     // Drawing must actually run through the 2D context, not be skipped.
     expect(view.canvas.width).toBe(360);
@@ -4832,8 +4854,38 @@ describe('zhen-sha keyboard controls', () => {
       expect(controls.textContent).toContain(press ?? '');
       expect(controls.textContent).toContain(release ?? '');
     }
-    expect(controls.textContent).toContain('Space / Enter 按下');
-    expect(controls.textContent).toContain('Space / Enter 松开');
+    expect(controls.textContent).not.toContain('按下按下');
+    expect(controls.textContent).not.toContain('松开松开');
+    const labels = Array.from(
+      controls.querySelectorAll('dt'),
+      (label) => label.textContent?.trim(),
+    );
+    expect(labels.filter((label) => label?.includes('Space'))).toEqual([
+      'Space / Enter',
+      'Space / Enter',
+    ]);
+    const keycaps = [...controls.querySelectorAll('dt kbd')].map(
+      (keycap) => keycap.textContent,
+    );
+    expect(keycaps).toEqual(['Space', 'Enter', 'Space', 'Enter']);
+  });
+
+  it('scopes the CONTROLS wrapping styles to the zhen-sha panel', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src', 'games', 'zhen-sha', 'zhen-sha.css'),
+      'utf8',
+    );
+    const scoped = /\.zhen-sha-panel \.control-list dd\s*\{([^}]*)\}/.exec(css);
+    expect(scoped).not.toBeNull();
+    expect(scoped?.[1]).toMatch(/line-height:\s*1\.5/);
+    expect(scoped?.[1]).toMatch(/overflow-wrap:\s*anywhere/);
+    const shared = readFileSync(
+      join(process.cwd(), 'src', 'styles', 'app.css'),
+      'utf8',
+    );
+    const sharedRule = /\.control-list dd\s*\{([^}]*)\}/.exec(shared);
+    expect(sharedRule).not.toBeNull();
+    expect(sharedRule?.[1]).not.toMatch(/line-height|overflow-wrap/);
   });
 
   it('blocks, charges and strikes from Space and Enter keydown/keyup', () => {
@@ -4943,6 +4995,130 @@ describe('zhen-sha keyboard controls', () => {
     expect(run.inputs.filter((input) => input.tick === FIRST_TELEGRAPH_TICKS)).toEqual([
       { action: 'block', tick: FIRST_TELEGRAPH_TICKS },
     ]);
+  });
+
+  it('ignores Space and Enter while the resume prompt waits with non-interactive focus', () => {
+    const services = createServices();
+    const seeded = mountDebugView(undefined, services);
+    const seededApi = keyboardApi();
+    seededApi.step(FIRST_TELEGRAPH_TICKS);
+    seededApi.input('block');
+    seededApi.step(1);
+    const saved = seededApi.getState();
+    unmountView(seeded);
+
+    const view = mountDebugView(undefined, services);
+    const api = keyboardApi();
+    expect(
+      view.root.querySelector('[data-testid="run-resume-prompt"]'),
+    ).not.toBeNull();
+    view.stage.tabIndex = -1;
+    view.stage.focus();
+    expect(document.activeElement).toBe(view.stage);
+
+    for (const code of [SPACE, ENTER]) {
+      const down = keyDown(window, code);
+      expect(down.defaultPrevented, `${code} keydown at the resume prompt`).toBe(false);
+      expect(view.stage.classList.contains('is-pressed')).toBe(false);
+      const repeat = keyDown(window, code, { repeat: true });
+      expect(repeat.defaultPrevented, `${code} repeat at the resume prompt`).toBe(false);
+      keyUp(window, code);
+    }
+    expect(api.getState().step).toBe(0);
+    expect(api.getState().perfects).toBe(0);
+
+    required<HTMLButtonElement>(view.root, '[data-testid="run-resume"]').click();
+    const resumed = api.getState();
+    expect(resumed.step).toBe(saved.step);
+    expect(resumed.perfects).toBe(saved.perfects);
+    expect(resumed.momentum).toBe(saved.momentum);
+  });
+
+  it.each(['won', 'lost'] as const)(
+    'ignores Space and Enter after the duel is %s with non-interactive focus',
+    (outcome) => {
+      const view = mountDebugView();
+      const api = keyboardApi();
+      if (outcome === 'won') {
+        playWin(api);
+      } else {
+        api.step(600);
+      }
+      expect(api.getState().status).toBe(outcome);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      view.stage.tabIndex = -1;
+      view.stage.focus();
+      expect(document.activeElement).toBe(view.stage);
+
+      for (const code of [SPACE, ENTER]) {
+        const down = keyDown(window, code);
+        expect(down.defaultPrevented, `${code} keydown after ${outcome}`).toBe(false);
+        expect(view.stage.classList.contains('is-pressed')).toBe(false);
+        const repeat = keyDown(window, code, { repeat: true });
+        expect(repeat.defaultPrevented, `${code} repeat after ${outcome}`).toBe(false);
+        keyUp(window, code);
+      }
+    },
+  );
+
+  it('ignores modified Space and Enter keydowns', () => {
+    const view = mountDebugView();
+    const api = keyboardApi();
+    api.step(FIRST_TELEGRAPH_TICKS);
+    const modifiers: readonly (readonly [string, KeyboardEventInit])[] = [
+      ['ctrlKey', { ctrlKey: true }],
+      ['metaKey', { metaKey: true }],
+      ['altKey', { altKey: true }],
+    ];
+    for (const [label, init] of modifiers) {
+      for (const code of [SPACE, ENTER]) {
+        const down = keyDown(window, code, init);
+        expect(down.defaultPrevented, `${label} ${code}`).toBe(false);
+        expect(view.stage.classList.contains('is-pressed')).toBe(false);
+        keyUp(window, code);
+      }
+    }
+
+    const plain = keyDown(window, SPACE);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    keyUp(window, SPACE);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+  });
+
+  it('keeps pointer and keyboard holds from stealing each other', () => {
+    const view = mountDebugView();
+    const api = keyboardApi();
+    api.step(FIRST_TELEGRAPH_TICKS);
+    const pressed = (): boolean => view.stage.classList.contains('is-pressed');
+
+    // A pointer hold ignores keyboard keydown/keyup and only pointerup ends it.
+    view.stage.dispatchEvent(pointerEvent('pointerdown'));
+    expect(pressed()).toBe(true);
+    const keyDownEvent = keyDown(window, SPACE);
+    expect(keyDownEvent.defaultPrevented).toBe(false);
+    expect(pressed()).toBe(true);
+    keyUp(window, SPACE);
+    expect(pressed()).toBe(true);
+    view.stage.dispatchEvent(pointerEvent('pointerup'));
+    expect(pressed()).toBe(false);
+    api.step(1);
+    expect(api.getState().perfects).toBe(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+
+    // A keyboard hold ignores pointerup / lostpointercapture and only keyup ends it.
+    keyDown(window, ENTER);
+    expect(pressed()).toBe(true);
+    const pointerUp = pointerEvent('pointerup');
+    view.stage.dispatchEvent(pointerUp);
+    expect(pointerUp.defaultPrevented).toBe(false);
+    expect(pressed()).toBe(true);
+    view.stage.dispatchEvent(pointerEvent('lostpointercapture'));
+    expect(pressed()).toBe(true);
+    keyUp(window, ENTER);
+    expect(pressed()).toBe(false);
   });
 
   it('preserves native activation when focus sits on a button or link', () => {
