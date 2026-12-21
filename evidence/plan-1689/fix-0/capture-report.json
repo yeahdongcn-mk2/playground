@@ -1,0 +1,267 @@
+{
+  "title": "Minesweeper keyboard help panels Before / After evidence (Issue #1689 / PR #1731)",
+  "baselineCommit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
+  "baselineShort": "9bcfbf19",
+  "afterCommit": "2db2d81003485309b13d14920923b3ec7a66e2c5",
+  "afterShort": "2db2d810",
+  "provenance": {
+    "before": {
+      "commit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
+      "viewSha256": "07bb6af9283d7544093969dc3c6bde434b977810ec568984ad02f67f0b2d0eca"
+    },
+    "after": {
+      "commit": "2db2d81003485309b13d14920923b3ec7a66e2c5",
+      "viewSha256": "b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1689/fix-0/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/games/minesweeper?debug=1&mines=0%2C0%3B0%2C1%3B0%2C2%3B1%2C0%3B1%2C1%3B1%2C2%3B2%2C0%3B2%2C1%3B2%2C2%3B0%2C3",
+  "beforePort": 4690,
+  "afterPort": 4689,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "kind": "touch-mobile",
+      "name": "mobile-pixel7",
+      "width": 412,
+      "height": 839
+    }
+  ],
+  "legends": [
+    {
+      "id": "keyboard-help-controls",
+      "panel": ".minesweeper-panel .panel-card"
+    },
+    {
+      "id": "keyboard-help-difficulty",
+      "panel": ".minesweeper-difficulty"
+    },
+    {
+      "id": "keyboard-help-scores",
+      "panel": "[data-testid=\"scores-panel\"]"
+    }
+  ],
+  "records": [
+    {
+      "name": "before-minesweeper-keyboard-help-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1529
+      },
+      "sha256": "3374ebe02fcd4e3c7aa278adb1eb5f013754ee44f328e38f6bf11dd3809e9a53",
+      "state": {
+        "legends": [],
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "status": "待开始",
+        "title": "扫雷 · Playground Arcade",
+        "h1": "扫雷 Minesweeper"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "legendCount": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-minesweeper-keyboard-help-mobile-pixel7.png",
+      "phase": "before",
+      "viewport": "mobile-pixel7",
+      "viewportPixels": {
+        "width": 412,
+        "height": 839
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 1082,
+        "height": 5523
+      },
+      "sha256": "a4938d8004edf52762e2266ecc327c88aadbf701b5cc70ddd2c76e1e5d10c01a",
+      "state": {
+        "legends": [],
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "status": "待开始",
+        "title": "扫雷 · Playground Arcade",
+        "h1": "扫雷 Minesweeper"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "legendCount": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-minesweeper-keyboard-help-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 2104
+      },
+      "sha256": "8dd4b2b2e4f0d1a11de1fcdcfffc74537193afd23778857beba1796ec73d9cb8",
+      "state": {
+        "legends": [
+          {
+            "id": "keyboard-help-controls",
+            "text": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "Enter",
+              "空格",
+              "F"
+            ],
+            "visible": true
+          },
+          {
+            "id": "keyboard-help-difficulty",
+            "text": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "Enter",
+              "空格",
+              "F"
+            ],
+            "visible": true
+          },
+          {
+            "id": "keyboard-help-scores",
+            "text": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "Enter",
+              "空格",
+              "F"
+            ],
+            "visible": true
+          }
+        ],
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "status": "待开始",
+        "title": "扫雷 · Playground Arcade",
+        "h1": "扫雷 Minesweeper"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "legendCount": 3,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-minesweeper-keyboard-help-mobile-pixel7.png",
+      "phase": "after",
+      "viewport": "mobile-pixel7",
+      "viewportPixels": {
+        "width": 412,
+        "height": 839
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 1082,
+        "height": 6880
+      },
+      "sha256": "a681e29dc1e4c012db1feb7a915fe6182d993cffd0e8591c076efe27dd834c74",
+      "state": {
+        "legends": [
+          {
+            "id": "keyboard-help-controls",
+            "text": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "Enter",
+              "空格",
+              "F"
+            ],
+            "visible": true
+          },
+          {
+            "id": "keyboard-help-difficulty",
+            "text": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "Enter",
+              "空格",
+              "F"
+            ],
+            "visible": true
+          },
+          {
+            "id": "keyboard-help-scores",
+            "text": "↑↓←→棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移Enter空格翻开当前格F切换插旗",
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "Enter",
+              "空格",
+              "F"
+            ],
+            "visible": true
+          }
+        ],
+        "overflow": {
+          "scrollWidth": 412,
+          "clientWidth": 412
+        },
+        "status": "待开始",
+        "title": "扫雷 · Playground Arcade",
+        "h1": "扫雷 Minesweeper"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "legendCount": 3,
+        "pageErrors": 0
+      }
+    }
+  ]
+}
