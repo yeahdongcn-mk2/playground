@@ -9,6 +9,7 @@ import { StorageService, type KeyValueStore } from '../../core/storage';
 import { ACHIEVEMENT_PROGRESS_STORAGE_KEY } from '../../share/achievements';
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId, dailySeed } from '../../share/daily';
+import { keyboardControlsFor } from '../../share/keyboard-controls';
 import {
   createDailyRecords,
   DAILY_RECORD_STORAGE_KEY,
@@ -468,6 +469,389 @@ describe('minesweeper view sound feedback', () => {
     expect(play).toHaveBeenCalledWith('reveal');
     expect(play).toHaveBeenCalledWith('flag');
     expect(FakeAudioContext.created).toBe(0);
+  });
+});
+
+function keydownOn(
+  target: Element,
+  code: string,
+  init: KeyboardEventInit = {},
+): KeyboardEvent {
+  const key =
+    code === 'Space'
+      ? ' '
+      : code === 'KeyF'
+        ? 'f'
+        : code;
+  const event = new KeyboardEvent('keydown', {
+    code,
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function tabStops(root: HTMLElement): HTMLButtonElement[] {
+  return [...root.querySelectorAll<HTMLButtonElement>('[data-cell]')].filter(
+    (button) => button.tabIndex === 0,
+  );
+}
+
+describe('minesweeper keyboard controls', () => {
+  it('uses a roving tabindex and moves focus with all arrow keys, clamped at the edges', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    const allCells = [...root.querySelectorAll<HTMLButtonElement>('[data-cell]')];
+    expect(allCells).toHaveLength(ROWS * COLS);
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+    expect(allCells.filter((button) => button.tabIndex === -1)).toHaveLength(
+      ROWS * COLS - 1,
+    );
+
+    cell(root, 0, 0).focus();
+    const upEdge = keydownOn(cell(root, 0, 0), 'ArrowUp');
+    expect(upEdge.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+    const leftEdge = keydownOn(cell(root, 0, 0), 'ArrowLeft');
+    expect(leftEdge.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+
+    keydownOn(cell(root, 0, 0), 'ArrowRight');
+    expect(document.activeElement).toBe(cell(root, 0, 1));
+    keydownOn(cell(root, 0, 1), 'ArrowDown');
+    expect(document.activeElement).toBe(cell(root, 1, 1));
+    keydownOn(cell(root, 1, 1), 'ArrowLeft');
+    expect(document.activeElement).toBe(cell(root, 1, 0));
+    keydownOn(cell(root, 1, 0), 'ArrowUp');
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+
+    cell(root, ROWS - 1, COLS - 1).focus();
+    expect(tabStops(root)).toEqual([cell(root, ROWS - 1, COLS - 1)]);
+    const downEdge = keydownOn(cell(root, ROWS - 1, COLS - 1), 'ArrowDown');
+    expect(downEdge.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(cell(root, ROWS - 1, COLS - 1));
+    keydownOn(cell(root, ROWS - 1, COLS - 1), 'ArrowRight');
+    expect(document.activeElement).toBe(cell(root, ROWS - 1, COLS - 1));
+    keydownOn(cell(root, ROWS - 1, COLS - 1), 'ArrowUp');
+    expect(document.activeElement).toBe(cell(root, ROWS - 2, COLS - 1));
+    keydownOn(cell(root, ROWS - 2, COLS - 1), 'ArrowLeft');
+    expect(document.activeElement).toBe(cell(root, ROWS - 2, COLS - 2));
+    expect(tabStops(root)).toEqual([cell(root, ROWS - 2, COLS - 2)]);
+  });
+
+  it('toggles a flag with KeyF without revealing and announces flag and unflag', async () => {
+    const { services, play } = createServices();
+    const root = await mount(services);
+    const target = cell(root, 2, 2);
+    target.focus();
+
+    const flagEvent = keydownOn(target, 'KeyF');
+    expect(flagEvent.defaultPrevented).toBe(true);
+    expect(snapshotCell(2, 2).flagged).toBe(true);
+    expect(snapshotCell(2, 2).revealed).toBe(false);
+    expect(target.dataset.state).toBe('flagged');
+    expect(target.getAttribute('aria-label')).toContain('已插旗');
+    expect(textOf(root, 'remaining-mines')).toBe('0');
+    expect(textOf(root, 'flag-count')).toBe('1');
+    expect(statusOf(root)).toBe('ready');
+    expect(announcerText(root)).toBe('已插旗');
+    expect(play).toHaveBeenLastCalledWith('flag');
+    expect(document.activeElement).toBe(target);
+
+    const unflagEvent = keydownOn(target, 'KeyF');
+    expect(unflagEvent.defaultPrevented).toBe(true);
+    expect(snapshotCell(2, 2).flagged).toBe(false);
+    expect(target.dataset.state).toBe('hidden');
+    expect(target.getAttribute('aria-label')).toContain('未翻开');
+    expect(textOf(root, 'remaining-mines')).toBe('1');
+    expect(textOf(root, 'flag-count')).toBe('0');
+    expect(announcerText(root)).toBe('已取消插旗');
+    expect(document.activeElement).toBe(target);
+  });
+
+  it('reveals with Enter and Space once, keeps focus and announces the cell', async () => {
+    const { services, play } = createServices();
+    const root = await mount(services);
+    const enterTarget = cell(root, 1, 1);
+    enterTarget.focus();
+
+    const enterEvent = keydownOn(enterTarget, 'Enter');
+    expect(enterEvent.defaultPrevented).toBe(true);
+    expect(snapshotCell(1, 1).revealed).toBe(true);
+    expect(enterTarget.getAttribute('aria-label')).toContain('已翻开');
+    expect(document.activeElement).toBe(enterTarget);
+    expect(play.mock.calls.filter(([event]) => event === 'reveal')).toHaveLength(1);
+    expect(announcerText(root)).toContain('第 2 行第 2 列，已翻开');
+
+    // Holding the key and the keyup that ends it must not reveal a second time.
+    const repeated = keydownOn(enterTarget, 'Enter', { repeat: true });
+    expect(repeated.defaultPrevented).toBe(false);
+    enterTarget.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter', bubbles: true }),
+    );
+    expect(play.mock.calls.filter(([event]) => event === 'reveal')).toHaveLength(1);
+
+    const spaceTarget = cell(root, 1, 0);
+    spaceTarget.focus();
+    const spaceEvent = keydownOn(spaceTarget, 'Space');
+    expect(spaceEvent.defaultPrevented).toBe(true);
+    expect(snapshotCell(1, 0).revealed).toBe(true);
+    expect(document.activeElement).toBe(spaceTarget);
+    expect(spaceTarget.getAttribute('aria-label')).toContain('已翻开');
+    expect(play.mock.calls.filter(([event]) => event === 'reveal')).toHaveLength(2);
+    expect(announcerText(root)).toContain('第 2 行第 1 列，已翻开');
+  });
+
+  it('leaves keys on custom difficulty inputs and buttons native', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    const rowsInput = root.querySelector<HTMLInputElement>('[data-testid="custom-rows"]');
+    const preset = root.querySelector<HTMLButtonElement>(
+      '[data-testid="difficulty-intermediate"]',
+    );
+    const submit = root.querySelector<HTMLButtonElement>(
+      '[data-testid="custom-difficulty-submit"]',
+    );
+    if (!rowsInput || !preset || !submit) {
+      throw new Error('Expected difficulty controls');
+    }
+
+    rowsInput.focus();
+    for (const code of [
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Enter',
+      'Space',
+      'KeyF',
+    ]) {
+      const event = keydownOn(rowsInput, code);
+      expect(event.defaultPrevented, `input:${code}`).toBe(false);
+      expect(document.activeElement, `input:${code}`).toBe(rowsInput);
+    }
+
+    for (const code of ['ArrowRight', 'Enter', 'Space', 'KeyF']) {
+      preset.focus();
+      const presetEvent = keydownOn(preset, code);
+      expect(presetEvent.defaultPrevented, `preset:${code}`).toBe(false);
+      expect(document.activeElement, `preset:${code}`).toBe(preset);
+      submit.focus();
+      const submitEvent = keydownOn(submit, code);
+      expect(submitEvent.defaultPrevented, `submit:${code}`).toBe(false);
+      expect(document.activeElement, `submit:${code}`).toBe(submit);
+    }
+
+    expect(statusOf(root)).toBe('ready');
+    expect(snapshotCell(0, 0).revealed).toBe(false);
+    expect(snapshotCell(0, 0).flagged).toBe(false);
+    expect(textOf(root, 'flag-count')).toBe('0');
+  });
+
+  it('keeps focus on the same cell across reveal, flag, redraw and sync()', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    const target = cell(root, 1, 1);
+    target.focus();
+
+    expect(keydownOn(target, 'KeyF').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(target);
+    expect(target.tabIndex).toBe(0);
+    expect(keydownOn(target, 'KeyF').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(target);
+
+    expect(keydownOn(target, 'Enter').defaultPrevented).toBe(true);
+    expect(snapshotCell(1, 1).revealed).toBe(true);
+    expect(document.activeElement).toBe(target);
+    expect(target.tabIndex).toBe(0);
+
+    debugApi()?.sync();
+    expect(document.activeElement).toBe(target);
+    expect(target.tabIndex).toBe(0);
+    expect(tabStops(root)).toEqual([target]);
+
+    // A flag-triggered redraw on another cell keeps that cell focused too.
+    const second = cell(root, 1, 2);
+    second.focus();
+    expect(keydownOn(second, 'KeyF').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(second);
+    expect(second.tabIndex).toBe(0);
+    expect(tabStops(root)).toEqual([second]);
+  });
+
+  it('resets the roving tab stop and keeps deterministic focus after restart and difficulty changes', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+
+    cell(root, 2, 2).focus();
+    keydownOn(cell(root, 2, 2), 'ArrowDown');
+    keydownOn(cell(root, 3, 2), 'ArrowRight');
+    expect(document.activeElement).toBe(cell(root, 3, 3));
+
+    const restart = root.querySelector<HTMLButtonElement>('[data-testid="restart-button"]');
+    if (!restart) {
+      throw new Error('Expected restart button');
+    }
+    restart.focus();
+    restart.click();
+    expect(document.activeElement).toBe(restart);
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+
+    const preset = root.querySelector<HTMLButtonElement>(
+      '[data-testid="difficulty-intermediate"]',
+    );
+    if (!preset) {
+      throw new Error('Expected intermediate preset');
+    }
+    preset.focus();
+    preset.click();
+    expect(document.activeElement).toBe(preset);
+    expect(root.querySelectorAll('[data-cell]')).toHaveLength(256);
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+
+    // A rebuild triggered while a board cell owns focus keeps focus in the
+    // board and lands it on the new top-left cell.
+    cell(root, 1, 1).focus();
+    debugApi()?.setConfig({ rows: 5, cols: 6, mines: 2, firstClickSafe: false });
+    expect(root.querySelectorAll('[data-cell]')).toHaveLength(30);
+    expect(document.activeElement).toBe(cell(root, 0, 0));
+    expect(tabStops(root)).toEqual([cell(root, 0, 0)]);
+  });
+
+  it('removes its keyboard listeners on destroy', async () => {
+    const { services, play } = createServices();
+    const root = await mount(services);
+    const target = cell(root, 1, 1);
+    target.focus();
+    expect(keydownOn(target, 'ArrowRight').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(cell(root, 1, 2));
+    const focused = cell(root, 1, 2);
+
+    mounted?.handle.destroy();
+    const arrow = keydownOn(focused, 'ArrowLeft');
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(focused);
+    const space = keydownOn(focused, 'Space');
+    expect(space.defaultPrevented).toBe(false);
+    expect(cell(root, 1, 2).dataset.revealed).toBeUndefined();
+    expect(statusOf(root)).toBe('ready');
+    expect(announcerText(root)).toBe('');
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('keeps right-click and 500ms long-press flagging unchanged', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { services } = createServices();
+      const root = await mount(services);
+      cell(root, 0, 0).focus();
+
+      flagCell(root, 1, 1);
+      expect(snapshotCell(1, 1).flagged).toBe(true);
+      expect(snapshotCell(1, 1).revealed).toBe(false);
+
+      startTouchPress(root, 2, 2);
+      vi.advanceTimersByTime(LONG_PRESS_DELAY_MS - 1);
+      expect(snapshotCell(2, 2).flagged).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(snapshotCell(2, 2).flagged).toBe(true);
+      expect(snapshotCell(2, 2).revealed).toBe(false);
+      endTouchPress(root, 2, 2);
+      clickRelease(root, 2, 2);
+      expect(snapshotCell(2, 2).revealed).toBe(false);
+      expect(statusOf(root)).toBe('ready');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('announces win and mine outcomes and updates aria-labels', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    // Open a guaranteed safe cell first so the fixed debug layout is planted.
+    const opening = cell(root, 1, 1);
+    opening.focus();
+    expect(keydownOn(opening, 'Enter').defaultPrevented).toBe(true);
+    let step = 1;
+    while (statusOf(root) !== 'won' && step < ROWS * COLS) {
+      const next = gameState()
+        .board.flat()
+        .find((candidate) => !candidate.mine && !candidate.revealed);
+      if (!next) {
+        break;
+      }
+      const button = cell(root, next.row, next.col);
+      button.focus();
+      const code = step % 2 === 0 ? 'Enter' : 'Space';
+      const event = keydownOn(button, code);
+      expect(event.defaultPrevented).toBe(true);
+      step += 1;
+    }
+    expect(statusOf(root)).toBe('won');
+    expect(announcerText(root)).toBe('扫雷成功，全部安全格已翻开');
+    expect(document.activeElement).toBe(overlayPrimary(root));
+
+    // A fresh mount loses on the fixed mine and announces the mine outcome.
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+    const lossRoot = await mount(services);
+    const mine = cell(lossRoot, MINE_ROW, MINE_COL);
+    mine.focus();
+    expect(keydownOn(mine, 'Enter').defaultPrevented).toBe(true);
+    expect(statusOf(lossRoot)).toBe('lost');
+    expect(announcerText(lossRoot)).toBe('踩到地雷，本局结束');
+    expect(mine.getAttribute('aria-label')).toContain('地雷');
+    expect(document.activeElement).toBe(overlayPrimary(lossRoot));
+  });
+
+  it('renders the keyboard legend from the shared key table in all side panels', async () => {
+    const { services } = createServices();
+    const root = await mount(services);
+    const controls = keyboardControlsFor('minesweeper');
+    const legends = [
+      {
+        id: 'keyboard-help-controls',
+        panel: root.querySelector('.minesweeper-panel .panel-card'),
+      },
+      {
+        id: 'keyboard-help-difficulty',
+        panel: root.querySelector('.minesweeper-difficulty'),
+      },
+      {
+        id: 'keyboard-help-scores',
+        panel: root.querySelector('[data-testid="scores-panel"]'),
+      },
+    ];
+    for (const { id, panel } of legends) {
+      const legend = panel?.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+      expect(legend, id).not.toBeNull();
+      const text = legend?.textContent ?? '';
+      for (const control of controls) {
+        expect(text, `${id}:${control.code}`).toContain(control.action);
+      }
+      const keys = [...(legend?.querySelectorAll('kbd') ?? [])].map(
+        (key) => key.textContent,
+      );
+      expect(keys, id).toEqual(
+        expect.arrayContaining(['↑', '↓', '←', '→', 'Enter', '空格', 'F']),
+      );
+    }
+
+    // The view must not duplicate the shared action copy; only the shared
+    // table supplies these strings.
+    const viewSource = readFileSync(
+      join(process.cwd(), 'src', 'games', 'minesweeper', 'view.ts'),
+      'utf8',
+    );
+    for (const control of controls) {
+      expect(viewSource, control.code).not.toContain(control.action);
+    }
   });
 });
 
