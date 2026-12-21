@@ -37,7 +37,7 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 - **完整可玩扫雷**：初级 / 中级 / 高级三档预设，也可自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；第一次翻开总是安全的，踩雷结束，翻开全部安全格获胜；剩余雷数与用时实时显示；获胜后记录本机最高用时并按难度分桶展示（不跨设备），支持一键清空本机记录、重开与返回大厅。
 - **完整可玩镇煞**：纯 DOM 决斗，轻点格挡杀招、长按蓄势，蓄势后松手一棍定胜负；共享键盘契约用 `Space` / `Enter` 的按下与松开对应手势：按下格挡并开始蓄势，松开时蓄势完成则棍击、短按只格挡。
 - **可交互空白游戏**：方向键 / WASD、鼠标点击拖动、触屏点击拖动都能移动光标；重置位置、返回大厅、页面隐藏自动休眠。
-- **键盘与读屏契约**：六款完整游戏共用一份键位表、按下 / 松开语义、焦点规则与播报口径。贪食蛇、俄罗斯方块、2048、打砖块保留方向键 / WASD、`Space` / `Enter` 开始与继续、`KeyR` 重开、`KeyP` / `Escape` 暂停；扫雷方向键移动棋盘焦点、`Enter` / `Space` 翻开当前格、`KeyF` 切换插旗；镇煞 `Space` / `Enter` 按下格挡并开始蓄势、松开蓄势后棍击、短按只格挡。焦点位于 `a[href]`、`button`、`input`、`select`、`textarea` 或 `[role="button"]` 等交互控件上时，`Enter` / `Space` 保留原生激活、不触发游戏快捷键；开始 / 暂停 / 继续 / 结束 / 插旗 / 踩雷 / 胜利等状态变化沿用现有 `[data-testid="announcer"]` 的 `aria-live="polite"` 播报，不新增网络请求与存储键。完整键位表、按下 / 松开 / 一次性动作语义与焦点播报规则见 [docs/framework.md](docs/framework.md) 的「键盘与读屏契约」小节；当前先固化这套共享口径，各游戏视图的键盘监听接入由后续子单完成。
+- **键盘与读屏契约**：六款完整游戏共用一份键位表、按下 / 松开语义、焦点规则与播报口径。贪食蛇、俄罗斯方块、2048、打砖块保留方向键 / WASD、`Space` / `Enter` 开始与继续、`KeyR` 重开、`KeyP` / `Escape` 暂停；扫雷方向键移动棋盘焦点、`Enter` / `Space` 翻开当前格、`KeyF` 切换插旗；镇煞 `Space` / `Enter` 按下格挡并开始蓄势、松开蓄势后棍击、短按只格挡。焦点位于 `a[href]`、`button`、`input`、`select`、`textarea` 或 `[role="button"]` 等交互控件上时，`Enter` / `Space` 保留原生激活、不触发游戏快捷键；开始 / 暂停 / 继续 / 结束 / 插旗 / 踩雷 / 胜利等状态变化沿用现有 `[data-testid="announcer"]` 的 `aria-live="polite"` 播报，不新增网络请求与存储键。完整键位表、按下 / 松开 / 一次性动作语义与焦点播报规则见 [docs/framework.md](docs/framework.md) 的「键盘与读屏契约」小节；各游戏视图已接入共享键盘监听，触屏与指针手势保持原样。
 - **工程化**：TypeScript strict、oxlint（覆盖 `src`、`tests`、`scripts`、`server` 与 `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块边界检查（失败同样返回非 0）、Vitest 单元测试、Playwright 桌面与手机端端到端测试，以及按同样顺序执行检查的 GitHub Actions CI。
 
 框架的契约、生命周期、输入 / 资源 / 渲染约定与 2D/3D 扩展方式见 **[docs/framework.md](docs/framework.md)**。
@@ -630,7 +630,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 601 passed（桌面 267 + 手机 171 + WebKit 163）
+npm run test:e2e     # 610 passed（桌面 270 + 手机 174 + WebKit 166）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -698,7 +698,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/about.mobile.webkit.spec.ts`：`#/about` 闭环（大厅入口 → 关于页 → 返回大厅、入口与返回链接 44px、320×640 无横向滚动、零网络且无 console error），复用 `tests/e2e/about-cases.ts` 的 `defineAboutCases()`；桌面入口为 `tests/e2e/about.spec.ts`，Chromium 手机入口为 `tests/e2e/about.mobile.spec.ts`。
   - `tests/e2e/hub-today.mobile.webkit.spec.ts`：大厅次入口的「今日」进度——固定 2026-12-08 的今天，在应用启动前用 `page.addInitScript` 预置 `playground:v1:daily.history` / `playground:v1:report.history` / `playground:v1:achievement.progress`，分别断言「今日一局 · 未打 / 战绩册 · 0 条 / 成就墙 · 0/18」（只另存别的日期）与「今日一局 · 已打 / 战绩册 · 2 条 / 成就墙 · 7/18」两种状态；三个入口都是普通 `<a>`（`#/daily` / `#/records` / `#/achievements`），320×640 无横向滚动且触控高度 ≥44px，复用 `tests/e2e/hub-today-cases.ts` 的 `defineHubTodayCases()`；桌面入口为 `tests/e2e/hub-today.spec.ts`，Chromium 手机入口为 `tests/e2e/hub-today.mobile.spec.ts`。
   - `tests/e2e/minesweeper.webkit.spec.ts`：WebKit 冒烟，确认默认棋盘可启动且无横向溢出。
-  - `tests/e2e/minesweeper.mobile.webkit.spec.ts`：轻点翻开、长按插旗 / 取消、双指针抑制、取消长按、按住时重开 / destroy、重开后的焦点等触屏手势，以及对长按未插旗 / 已插旗格只切换一次旗标且不翻开的断言，复用 `tests/e2e/minesweeper-mobile-touch-cases.ts`，并接线共享 `tests/e2e/settlement-achievement-cases.ts` 的 `defineMinesweeperSettlementAchievementCases()`；Chromium 的 8 视口矩阵与短窄查询边界仍只在该 spec 的 Chromium 入口。
+  - `tests/e2e/minesweeper.mobile.webkit.spec.ts`：轻点翻开、长按插旗 / 取消、双指针抑制、取消长按、按住时重开 / destroy、重开后的焦点等触屏手势，以及对长按未插旗 / 已插旗格只切换一次旗标且不翻开的断言，复用 `tests/e2e/minesweeper-mobile-touch-cases.ts`，并接线共享 `tests/e2e/settlement-achievement-cases.ts` 的 `defineMinesweeperSettlementAchievementCases()`；键盘闭环由共享 `tests/e2e/minesweeper-keyboard-cases.ts` 的 `defineMinesweeperKeyboardCases()` 覆盖（仅键盘从 READY 起步、方向键移动与边界钳制、KeyF 插旗 / 取消不翻开、Enter / Space 翻开且只触发一次、固定 seed 完整通关、320×640 无横向滚动与零网络，并回归 500ms 长按 / 右键插旗 / 44px 触控目标与首屏契约），桌面 `tests/e2e/minesweeper.spec.ts`、Chromium 手机入口与 WebKit 手机入口都只接线同一模块；Chromium 的 8 视口矩阵与短窄查询边界仍只在该 spec 的 Chromium 入口。
   - `tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`：触屏难度预设、自定义表单校验与大棋盘提示，复用 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`。
   - `tests/e2e/minesweeper.narrow.webkit.spec.ts`：320×640、360×640、375×667、412×839 视口矩阵。四个视口都断言 81 格最小尺寸、无横向溢出，剩余雷数 / 计时器 / 返回大厅 / touch-hint 与重开入口在首屏内；环境假设用例还记录真实 tap 的 pointerdown / pointerup / click，断言 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入事件与真实形状一致；360×640 / 375×667 的短窄首屏入口由 Chromium 与 WebKit 两套矩阵共同断言，不再单独跟踪。
   - `tests/e2e/snake-pixels.mobile.webkit.spec.ts`：贪食蛇三端共享的 canvas 像素用例——READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片，以及移动后与吃固定果实后的像素签名变化，复用 `tests/e2e/snake-pixels.ts` 的 `defineSnakePixelCases()`；桌面入口为 `tests/e2e/snake-pixels.spec.ts`，Chromium 手机入口为 `tests/e2e/snake-pixels.mobile.spec.ts`，三端只接线不复制断言。
@@ -761,7 +761,7 @@ PAGES_BASE_PATH=/playground/ node scripts/check-pages-build.mjs --dist dist
 ## 已知限制
 
 - 目前有贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞六款完整游戏；空白画布用于演示框架的输入与渲染能力。
-- 键盘与读屏：当前先固化共享键位 / 焦点 / 播报口径，各游戏视图的键盘监听接入由后续子单完成；这套口径不新增网络请求与存储键。
+- 键盘与读屏：各游戏视图已接入共享键盘监听，共享键位 / 焦点 / 播报口径保持不变，触屏与指针手势原样保留；这套口径不新增网络请求与存储键。
 - 每款完整游戏只保留一份未完成对局：同一款游戏开始新局、结算、重新开始或切换难度档位会覆盖或清除旧快照，不提供多存档位。
 - 续玩快照只保存在当前浏览器本机，不跨设备自动同步；需要迁移时只能通过「导出存档 / 导入存档」手动往返。
 - 贪食蛇固定 20×20，没有穿墙、障碍物、特殊道具或在线排行榜；最高分只保存在本机浏览器。
