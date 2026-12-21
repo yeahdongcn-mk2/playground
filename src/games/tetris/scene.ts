@@ -1,5 +1,9 @@
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import {
+  INTERACTIVE_FOCUS_SELECTOR,
+  NATIVE_ACTIVATION_CODES,
+} from '../../share/keyboard-controls';
+import {
   cssColor,
   type Canvas2DPoint,
   type Canvas2DRuntime,
@@ -14,6 +18,7 @@ export type TetrisAction =
   | 'rotate'
   | 'softDrop'
   | 'hardDrop'
+  | 'primary'
   | 'pause'
   | 'restart';
 
@@ -283,16 +288,19 @@ export class TetrisScene {
       return;
     }
 
-    const target = event.target instanceof HTMLElement ? event.target : null;
+    const target = event.target;
     if (isEditableTarget(target)) {
       return;
     }
 
-    // Space/Enter belong to a focused link or button (start, pause, restart),
-    // except for the touch action keys where the game shortcut stays useful.
-    const focusControl = target?.closest('a[href], button, [role="button"], [role="link"]');
-    const touchKey = target?.closest('.tetris-key');
-    if (focusControl && !touchKey && (event.code === 'Space' || event.code === 'Enter')) {
+    // Space/Enter keep their native activation on every interactive control,
+    // including touch buttons and custom role=button elements. Other keys keep
+    // their game meaning even while such a control owns focus.
+    if (
+      target instanceof Element &&
+      target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null &&
+      (NATIVE_ACTIVATION_CODES as readonly string[]).includes(event.code)
+    ) {
       return;
     }
 
@@ -324,6 +332,12 @@ export class TetrisScene {
         event.preventDefault();
         if (!event.repeat) {
           this.callbacks.onAction('hardDrop');
+        }
+        break;
+      case 'Enter':
+        event.preventDefault();
+        if (!event.repeat) {
+          this.callbacks.onAction('primary');
         }
         break;
       case 'KeyP':

@@ -19,6 +19,10 @@ import {
 import { decodeChallengeLink } from '../../share/challenge-link';
 import { dailyGameId } from '../../share/daily';
 import {
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
+import {
   DAILY_RECORD_STORAGE_KEY,
   createDailyRecords,
   type DailyRecordEntry,
@@ -742,6 +746,44 @@ function textOf(root: HTMLElement, testId: string): string {
     root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.textContent?.trim() ??
     ''
   );
+}
+
+/**
+ * Press Enter / Space on a focused native button the way a browser does:
+ * keydown first, then a native click (on keydown for Enter, on keyup for
+ * Space) only when the page did not cancel the key's default action.
+ */
+function pressNativeButton(
+  target: Element,
+  code: 'Enter' | 'Space',
+): KeyboardEvent {
+  const key = code === 'Space' ? ' ' : code;
+  const down = new KeyboardEvent('keydown', {
+    key,
+    code,
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(down);
+  if (down.defaultPrevented) {
+    return down;
+  }
+  if (code === 'Space') {
+    const up = new KeyboardEvent('keyup', {
+      key,
+      code,
+      bubbles: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(up);
+    if (up.defaultPrevented) {
+      return down;
+    }
+  }
+  target.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }),
+  );
+  return down;
 }
 
 /** One decoded challenge carried by the settlement's read-only link field. */
@@ -2228,31 +2270,24 @@ describe('tetris difficulty selector', () => {
     const hard = difficultyButton(view.root, 'hard');
     hard.focus();
     expect(document.activeElement).toBe(hard);
-    hard.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Enter',
-        code: 'Enter',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const enter = pressNativeButton(hard, 'Enter');
+    // Native button activation stays unprevented; the view does not swallow it.
+    expect(enter.defaultPrevented).toBe(false);
     expect(pressedTiers(view.root)).toEqual(['hard']);
     expect(view.store.getItem(DIFFICULTY_KEY)).toBe('hard');
     expect(currentEngine().state.gravityMs).toBe(550);
     expect(textOf(view.root, 'speed')).toBe('1.00×');
-    // Focus returns to the game so Space/Enter shortcuts keep working.
-    expect(document.activeElement).not.toBe(hard);
+    // Ready-state focus returns to the primary action so Space/Enter keep working.
+    expect(document.activeElement).toBe(
+      view.root.querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      ),
+    );
 
     const easy = difficultyButton(view.root, 'easy');
     easy.focus();
-    easy.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: ' ',
-        code: 'Space',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const space = pressNativeButton(easy, 'Space');
+    expect(space.defaultPrevented).toBe(false);
     expect(pressedTiers(view.root)).toEqual(['easy']);
     expect(view.store.getItem(DIFFICULTY_KEY)).toBe('easy');
     expect(currentEngine().state.gravityMs).toBe(1100);
@@ -3424,6 +3459,32 @@ describe('tetris per-difficulty best score', () => {
     );
   });
 
+  it('keeps focus on the settlement save button when a pending locked write settles', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    expect(locks.pending).toBe(1);
+    settleAtScore(100);
+    const save = saveButtons(view.root)[0] as HTMLButtonElement | undefined;
+    expect(save).toBeDefined();
+    save!.focus();
+    expect(document.activeElement).toBe(save);
+
+    // Another tab raises the record while this run's write waits, so the
+    // settle callback's sync() has a visible effect (best becomes 500).
+    store.setItem(BEST_KEYS.normal, '500');
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(document.activeElement).toBe(save);
+  });
+
   it('ignores a late locked-write completion after restart for the next round flags', async () => {
     const locks = new ManualLockManager();
     installLocks(locks);
@@ -3803,6 +3864,7 @@ describe('tetris run save resume', () => {
 
     resume!.click();
     expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(announcerOf(second.root).textContent).toBe('游戏继续');
     expect(textOf(second.root, 'score')).toBe('100');
     expect(textOf(second.root, 'lines')).toBe('1');
     expect(textOf(second.root, 'level')).toBe('1');
@@ -3838,6 +3900,44 @@ describe('tetris run save resume', () => {
     expect(saveButtons(second.root)).toHaveLength(1);
   });
 
+  it('focuses the resume primary and activates both resume buttons from the keyboard', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(SCORE_HASH, store);
+    primary(first.root).click();
+    closeMounted();
+
+    const resumed = await mountView(READY_HASH, store);
+    const resume = resumeButton(resumed.root)!;
+    const discard = discardButton(resumed.root)!;
+    expect(document.activeElement).toBe(resume);
+    expect(resume.tabIndex).toBe(0);
+    expect(discard.tabIndex).toBe(0);
+    const resumeKey = pressNativeButton(resume, 'Enter');
+    expect(resumeKey.defaultPrevented).toBe(false);
+    expect(textOf(resumed.root, 'status')).toBe('进行中');
+    expect(resumeButton(resumed.root)).toBeNull();
+    expect(discardButton(resumed.root)).toBeNull();
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+    closeMounted();
+
+    const discarded = await mountView(READY_HASH, store);
+    const freshDiscard = discardButton(discarded.root)!;
+    expect(resumeButton(discarded.root)).not.toBeNull();
+    freshDiscard.focus();
+    expect(document.activeElement).toBe(freshDiscard);
+    const discardKey = pressNativeButton(freshDiscard, 'Space');
+    expect(discardKey.defaultPrevented).toBe(false);
+    expect(textOf(discarded.root, 'status')).toBe('进行中');
+    expect(textOf(discarded.root, 'score')).toBe('0');
+    expect(resumeButton(discarded.root)).toBeNull();
+    expect(discardButton(discarded.root)).toBeNull();
+    expect(
+      discarded.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+  });
+
   it('restores a paused round as the paused overlay with its scene clocks', async () => {
     const store = new MemoryStore();
     const first = await mountView(READY_HASH, store);
@@ -3854,6 +3954,7 @@ describe('tetris run save resume', () => {
     expect(resumeButton(second.root)?.textContent?.trim()).toBe('继续上一局');
     resumeButton(second.root)!.click();
     expect(textOf(second.root, 'status')).toBe('已暂停');
+    expect(announcerOf(second.root).textContent).toBe('游戏已暂停');
     expect(textOf(second.root, 'overlay-title')).toBe('已暂停');
     expect(second.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden).toBe(false);
     expect(resumeButton(second.root)).toBeNull();
@@ -3864,6 +3965,7 @@ describe('tetris run save resume', () => {
 
     primary(second.root).click();
     expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(announcerOf(second.root).textContent).toBe('游戏继续');
     expect(readRun(store)?.state.engine.status).toBe('running');
   });
 
@@ -4257,3 +4359,215 @@ function difficultyButtonClick(root: HTMLElement, tier: 'easy' | 'normal' | 'har
     )!
     .click();
 }
+
+describe('tetris keyboard closed loop', () => {
+  function primary(root: HTMLElement): HTMLButtonElement {
+    return root.querySelector<HTMLButtonElement>(
+      '[data-testid="overlay"] [data-action="primary"]',
+    )!;
+  }
+
+  it('renders every control-panel keycap from the shared Tetris contract', async () => {
+    const view = await mountView(READY_HASH);
+    const kbds = [
+      ...view.root.querySelectorAll<HTMLElement>('.control-list kbd'),
+    ];
+    const sharedKeycaps = new Map(
+      keyboardKeycapsFor('tetris').map(({ code, keycap }) => [code, keycap]),
+    );
+    expect(kbds.length).toBeGreaterThan(0);
+    for (const kbd of kbds) {
+      const code = kbd.dataset.code ?? '';
+      expect(sharedKeycaps.has(code), code).toBe(true);
+      expect(kbd.textContent?.trim(), code).toBe(
+        keyboardKeycapFor('tetris', code),
+      );
+      expect(kbd.textContent?.trim(), code).toBe(sharedKeycaps.get(code));
+    }
+    expect(kbds.map((kbd) => kbd.dataset.code)).toEqual([
+      'ArrowLeft',
+      'ArrowRight',
+      'KeyA',
+      'KeyD',
+      'ArrowUp',
+      'KeyW',
+      'ArrowDown',
+      'KeyS',
+      'Space',
+      'KeyP',
+      'Escape',
+      'KeyR',
+    ]);
+    // Only the <kbd> keycaps are driven by the shared contract; the adjacent
+    // <dd> action labels stay the view's local copy so the panel's visible
+    // wording is unchanged. Enter is bound by the shared table and handled by
+    // the scene, but is intentionally omitted from the panel's displayed
+    // control list.
+    const rendered = new Set(kbds.map((kbd) => kbd.dataset.code));
+    const sharedCodes = keyboardKeycapsFor('tetris').map(({ code }) => code);
+    expect(sharedCodes).toContain('Enter');
+    expect(rendered.has('Enter')).toBe(false);
+    expect(
+      sharedCodes
+        .filter((code) => code !== 'Enter')
+        .every((code) => rendered.has(code)),
+    ).toBe(true);
+    expect(rendered.size).toBe(sharedCodes.length - 1);
+  });
+
+  it('walks ready → start → move → pause/continue → gameover → replay from the keyboard', async () => {
+    const view = await mountView(`${READY_HASH}&piece=T`);
+    const readyPrimary = primary(view.root);
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(readyPrimary.textContent?.trim()).toBe('开始游戏');
+    expect(document.activeElement).toBe(readyPrimary);
+
+    // Ready -> start with Enter; the ready primary owns focus natively.
+    const startKey = pressNativeButton(readyPrimary, 'Enter');
+    expect(startKey.defaultPrevented).toBe(false);
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(announcerOf(view.root).textContent).toBe('游戏开始');
+    expect(
+      view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+
+    // A valid gameplay action while running.
+    const engine = sceneState.engine as TetrisEngine;
+    const beforeLeft = engine.state.active!.x;
+    sceneState.callbacks?.onAction('left');
+    expect(engine.state.active?.x).toBe(beforeLeft - 1);
+    expect(textOf(view.root, 'status')).toBe('进行中');
+
+    // Pause focuses the visible continue action, which Space activates.
+    sceneState.callbacks?.onAction('pause');
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    expect(announcerOf(view.root).textContent).toBe('游戏已暂停');
+    const continuePrimary = primary(view.root);
+    expect(continuePrimary.textContent?.trim()).toBe('继续游戏');
+    expect(document.activeElement).toBe(continuePrimary);
+    const continueKey = pressNativeButton(continuePrimary, 'Space');
+    expect(continueKey.defaultPrevented).toBe(false);
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(announcerOf(view.root).textContent).toBe('游戏继续');
+    expect(
+      view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+
+    // Finish the round and land on the settlement primary.
+    playUntilGameOver(view);
+    expect(textOf(view.root, 'status')).toBe('已结束');
+    expect(announcerOf(view.root).textContent).toBe('游戏结束');
+    const replay = primary(view.root);
+    expect(replay.textContent?.trim()).toBe('再来一局');
+    expect(document.activeElement).toBe(replay);
+
+    // Settlement actions are focusable and activate with the keyboard.
+    const save = saveButtons(view.root)[0] as HTMLButtonElement;
+    expect(save).toBeDefined();
+    save.focus();
+    expect(document.activeElement).toBe(save);
+    const saveKey = pressNativeButton(save, 'Enter');
+    expect(saveKey.defaultPrevented).toBe(false);
+    await vi.waitFor(() =>
+      expect(announcerOf(view.root).textContent).toBe('战报已保存'),
+    );
+
+    // Focus returns to 再来一局 and Enter restarts the round.
+    replay.focus();
+    expect(document.activeElement).toBe(replay);
+    const replayKey = pressNativeButton(replay, 'Enter');
+    expect(replayKey.defaultPrevented).toBe(false);
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(
+      view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+  });
+
+  it('announces a restart from pause instead of resuming the old round', async () => {
+    const view = await mountView(`${READY_HASH}&piece=T`);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    sceneState.callbacks?.onAction('pause');
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    expect(announcerOf(view.root).textContent).toBe('游戏已暂停');
+
+    sceneState.callbacks?.onAction('restart');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(announcerOf(view.root).textContent).toBe('游戏重新开始');
+  });
+
+  it('routes scene primary actions through start, resume, continue and replay', async () => {
+    const closeMountedView = (): void => {
+      mounted?.handle.destroy();
+      mounted?.root.remove();
+      mounted = null;
+    };
+    const store = new MemoryStore();
+    const first = await mountView(`${READY_HASH}&piece=T`, store);
+    const readyPrimary = primary(first.root);
+    expect(readyPrimary.textContent?.trim()).toBe('开始游戏');
+    expect(document.activeElement).toBe(readyPrimary);
+
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(first.root, 'status')).toBe('进行中');
+    expect(announcerOf(first.root).textContent).toBe('游戏开始');
+    expect(
+      first.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+
+    sceneState.callbacks?.onAction('pause');
+    const pausedPrimary = primary(first.root);
+    expect(textOf(first.root, 'status')).toBe('已暂停');
+    expect(pausedPrimary.textContent?.trim()).toBe('继续游戏');
+    expect(document.activeElement).toBe(pausedPrimary);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(first.root, 'status')).toBe('进行中');
+    expect(announcerOf(first.root).textContent).toBe('游戏继续');
+    expect(
+      first.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+    closeMountedView();
+
+    const resumed = await mountView(READY_HASH, store);
+    const resumePrimary = primary(resumed.root);
+    expect(resumePrimary.textContent?.trim()).toBe('继续上一局');
+    expect(document.activeElement).toBe(resumePrimary);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(resumed.root, 'status')).toBe('进行中');
+    expect(announcerOf(resumed.root).textContent).toBe('游戏继续');
+    expect(resumed.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+
+    playUntilGameOver(resumed);
+    const replay = primary(resumed.root);
+    expect(textOf(resumed.root, 'status')).toBe('已结束');
+    expect(replay.textContent?.trim()).toBe('再来一局');
+    expect(document.activeElement).toBe(replay);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(resumed.root, 'status')).toBe('进行中');
+    expect(announcerOf(resumed.root).textContent).toBe('游戏重新开始');
+    expect(
+      resumed.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+  });
+});

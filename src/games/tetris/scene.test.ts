@@ -500,7 +500,7 @@ describe('timing snapshot and restore', () => {
 });
 
 describe('keyboard input', () => {
-  it('maps movement, rotation, drop, pause and restart with preventDefault', () => {
+  it('maps movement, rotation, drop, primary, pause and restart with preventDefault', () => {
     const engine = makeEngine({ initialPiece: 'T' });
     const harness = createHarness(engine);
 
@@ -537,6 +537,13 @@ describe('keyboard input', () => {
       harness.callbacks.onAction.mock.calls.filter((call) => call[0] === 'hardDrop'),
     ).toHaveLength(1);
 
+    expect(press('Enter').defaultPrevented).toBe(true);
+    expect(harness.callbacks.onAction).toHaveBeenLastCalledWith('primary');
+    press('Enter', { repeat: true });
+    expect(
+      harness.callbacks.onAction.mock.calls.filter((call) => call[0] === 'primary'),
+    ).toHaveLength(1);
+
     expect(press('KeyP').defaultPrevented).toBe(true);
     expect(harness.callbacks.onAction).toHaveBeenLastCalledWith('pause');
     expect(press('Escape').defaultPrevented).toBe(true);
@@ -563,7 +570,7 @@ describe('keyboard input', () => {
     expect(harness.callbacks.onAction).toHaveBeenCalledWith('restart');
   });
 
-  it('ignores shortcuts, editable targets and focused buttons except touch keys', () => {
+  it('preserves native Space/Enter on interactive controls while keeping other game keys', () => {
     const harness = createHarness(makeEngine({ initialPiece: 'T' }));
 
     const modified = keyEvent('keydown', 'ArrowLeft', { ctrlKey: true });
@@ -580,18 +587,43 @@ describe('keyboard input', () => {
 
     const button = document.createElement('button');
     document.body.append(button);
-    const buttonSpace = keyEvent('keydown', 'Space');
-    button.dispatchEvent(buttonSpace);
-    expect(harness.callbacks.onAction).not.toHaveBeenCalled();
-    expect(buttonSpace.defaultPrevented).toBe(false);
+    for (const code of ['Space', 'Enter']) {
+      const event = keyEvent('keydown', code);
+      button.dispatchEvent(event);
+      expect(harness.callbacks.onAction).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    }
 
+    // A touch key is a native button too: Space/Enter activate it natively.
     const touchKey = document.createElement('button');
     touchKey.className = 'tetris-key';
     document.body.append(touchKey);
-    const touchSpace = keyEvent('keydown', 'Space');
-    touchKey.dispatchEvent(touchSpace);
-    expect(harness.callbacks.onAction).toHaveBeenCalledWith('hardDrop');
-    expect(touchSpace.defaultPrevented).toBe(true);
+    for (const code of ['Space', 'Enter']) {
+      const event = keyEvent('keydown', code);
+      touchKey.dispatchEvent(event);
+      expect(harness.callbacks.onAction).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    }
+
+    // Custom interactive roles keep native activation even on a descendant.
+    const roleButton = document.createElement('div');
+    roleButton.setAttribute('role', 'button');
+    roleButton.tabIndex = 0;
+    const roleChild = document.createElement('span');
+    roleButton.append(roleChild);
+    document.body.append(roleButton);
+    for (const code of ['Space', 'Enter']) {
+      const event = keyEvent('keydown', code);
+      roleChild.dispatchEvent(event);
+      expect(harness.callbacks.onAction).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    }
+
+    // Keys other than Space/Enter still keep their game meaning on a button.
+    const buttonLeft = keyEvent('keydown', 'ArrowLeft');
+    button.dispatchEvent(buttonLeft);
+    expect(harness.callbacks.onAction).toHaveBeenLastCalledWith('left');
+    expect(buttonLeft.defaultPrevented).toBe(true);
   });
 });
 
