@@ -3,6 +3,7 @@ import type { BrowserContextOptions, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { HISTORY_KEY, openRecords, readHistory, seedHistory } from './records-page';
 import { openDebugGame, playFixedWin } from './zhen-sha-helpers';
+import { achievementUnitLabel } from '../../src/share/achievement-copy';
 import { nextAchievement } from '../../src/share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
@@ -39,9 +40,10 @@ import { SAVE_FILE_KEY_PREFIX } from '../../src/share/save-file';
  * 5. Clearing `report.history` never lowers achievement progress, and the whole
  *    flow makes no fetch / XMLHttpRequest / WebSocket call.
  * 6. The shared `achievement-next` callout renders the title, condition and
- *    `还差 N 局 / 天` wording derived from `nextAchievement`, switches to the
- *    complete state once all 18 badges are unlocked, and stays fully readable
- *    without horizontal scroll at 320x640 in every project.
+ *    `还差 N 局 / 天` wording derived from `nextAchievement`'s stable unit key
+ *    and the shared `achievement-copy` table, switches to the complete state
+ *    once all 18 badges are unlocked, and stays fully readable without
+ *    horizontal scroll at 320x640 in every project.
  *
  * `achievements.spec.ts` (desktop Chromium) and the later phone and WebKit
  * entries only wire this function in, so the projects cannot drift into
@@ -464,7 +466,7 @@ function expectedNextBadge(progress: AchievementProgress): ExpectedNextBadge {
     };
   }
 
-  const remainingText = `还差 ${next.remaining} ${next.unit}`;
+  const remainingText = `还差 ${next.remaining} ${achievementUnitLabel(next.unit)}`;
   return {
     state: 'in-progress',
     label: `下一枚徽章：${next.definition.title}，${next.definition.condition}，${remainingText}`,
@@ -897,7 +899,8 @@ export function defineAchievementCases(
       expect(seededNext?.definition.title).toBe('贪食蛇·十局');
       expect(seededNext?.definition.condition).toBe('在「贪食蛇」完成 10 局');
       expect(seededNext?.remaining).toBe(1);
-      expect(seededNext?.unit).toBe('局');
+      expect(seededNext?.unit).toBe('rounds');
+      expect(achievementUnitLabel(seededNext?.unit ?? 'rounds')).toBe('局');
 
       // 320x640: no horizontal scroll, and every line of the block stays
       // visible inside both the block and the viewport.
@@ -917,7 +920,8 @@ export function defineAchievementCases(
       expect(dailyNext?.definition.id).toBe('daily-3');
       expect(dailyNext?.definition.title).toBe('三日打卡');
       expect(dailyNext?.remaining).toBe(1);
-      expect(dailyNext?.unit).toBe('天');
+      expect(dailyNext?.unit).toBe('days');
+      expect(achievementUnitLabel(dailyNext?.unit ?? 'rounds')).toBe('天');
       await expectNoHorizontalScroll(
         page,
         'the 320x640 achievements wall daily next badge',

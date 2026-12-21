@@ -385,7 +385,7 @@ npm run demo
 
 成就墙在 320×640 最低支持视口下不横向滚动，摘要与第一个分组完整位于首屏；返回大厅的链接保持 ≥44px 的触控高度，窄屏下铺满整行。页面不读时钟、不写存储、不发起网络请求，也不安装 `window.__playground`。
 
-结算页当场显示本局新解锁徽章与下一枚还差多少：本局新解锁的徽章逐条以「新解锁：<徽章名>」列出（一局可同时解锁多枚），同一区块的 `achievement-next` 行显示「下一枚：<徽章名>，还差 N 局 / 天 / 款」；本局没有新解锁时仍显示下一枚进度，18 枚徽章全部解锁后改为「18 枚徽章已全部解锁」。成就墙顶部显示下一枚徽章：`下一枚徽章` 区块列出同一枚徽章的标题、解锁条件与「还差 N 局 / 天 / 款」，全部解锁后同样显示「18 枚徽章已全部解锁」。
+结算页当场显示本局新解锁徽章与下一枚还差多少：本局新解锁的徽章逐条以「新解锁：<徽章名>」列出（一局可同时解锁多枚），同一区块的 `achievement-next` 行显示「下一枚：<徽章名>，还差 N 局 / 天 / 款」；本局没有新解锁时仍显示下一枚进度，18 枚徽章全部解锁后改为「18 枚徽章已全部解锁」。成就墙顶部显示下一枚徽章：`下一枚徽章` 区块列出同一枚徽章的标题、解锁条件与「还差 N 局 / 天 / 款」，全部解锁后同样显示「18 枚徽章已全部解锁」。纯规则模块 `src/share/achievement-feedback.ts` 只返回稳定单位键 `rounds` / `days` / `games`，不包含任何用户可见文案；「局 / 天 / 款」只由唯一单位文案表 `src/share/achievement-copy.ts` 的 `achievementUnitLabel` 映射，结算页反馈与成就墙都通过该表渲染单位。
 
 六款完整游戏（贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞）的续玩由共享 `tests/e2e/snake-resume-cases.ts`、`tests/e2e/tetris-resume-cases.ts`、`tests/e2e/2048-resume-cases.ts`、`tests/e2e/breakout-resume-cases.ts`、`tests/e2e/minesweeper-resume-cases.ts` 与 `tests/e2e/zhen-sha-resume-cases.ts` 覆盖（共享存储 seed、localStorage 读写删审计与逐字节快照比对 helper 为 `tests/e2e/resume-cross-mode.ts`）：桌面 Chromium、Pixel 7 与 mobile-webkit 的三套游戏入口只接线同一模块，断言刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 进度 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px；六款游戏还都在三个项目断言挑战局（镇煞另含幽灵回放）不读写删任何 `.run` 键且无续玩入口、损坏 `.run` 自愈只删本键且其它 `playground:v1:` 键逐字节不变、`?daily=<不匹配日期>` 不显示续玩入口也不改写或删除原键。
 
@@ -599,9 +599,9 @@ npm run test:unit    # 7541 个用例（含 skipped，覆盖六个游戏规则 /
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
 # Entry JS: 74.39 KB (21.35 KB gzip)
-# All JS chunks: 151.66 KB gzip (2D game budget 180 KB)
+# All JS chunks: 151.76 KB gzip (2D game budget 180 KB)
 # CSS: 26.88 KB gzip
-# Zhen Sha view JS: zhen-sha-view-BnTujFzv.js 16.08 KB gzip (per-game budget 35 KB)
+# Zhen Sha view JS: zhen-sha-view-BZyKzvt-.js 16.08 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）

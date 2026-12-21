@@ -1,0 +1,298 @@
+{
+  "meta": {
+    "baselineCommit": "6ec95e3e231752214530f7ccc0e63ebf62c05753",
+    "baselineShort": "6ec95e3e",
+    "afterSource": "working tree (PR #1713 review fix)",
+    "engine": "Chromium",
+    "browserVersion": "156.0.8078.80",
+    "viewport": "1280x800",
+    "viewportPixels": {
+      "width": 1280,
+      "height": 800
+    },
+    "dpr": 1,
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC",
+    "clock": "2026-12-21T12:00:00Z",
+    "captureCommand": "evidence/plan-1709-t0/capture.mjs --phase after",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "phases": [
+      "before",
+      "after"
+    ]
+  },
+  "phases": {
+    "before": "main 6ec95e3e",
+    "after": "working tree (PR #1713 review fix)"
+  },
+  "shots": {
+    "before/achievements-rounds": {
+      "file": "before-achievements-rounds-1280x800.png",
+      "phase": "before",
+      "scene": "achievements-rounds",
+      "kind": "wall",
+      "source": "main 6ec95e3e",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 215749,
+      "sha256": "b8c26f191d2f0276bac0a868bb36f62b26801479c07f00605ec758877eacedcc",
+      "observed": {
+        "route": "achievements",
+        "title": "成就墙 · Playground Arcade",
+        "state": "in-progress",
+        "ariaLabel": "下一枚徽章：贪食蛇·十局，在「贪食蛇」完成 10 局，还差 1 局",
+        "paragraphs": [
+          "下一枚徽章",
+          "贪食蛇·十局",
+          "在「贪食蛇」完成 10 局",
+          "还差 1 局"
+        ],
+        "badgeCount": 18
+      }
+    },
+    "before/achievements-days": {
+      "file": "before-achievements-days-1280x800.png",
+      "phase": "before",
+      "scene": "achievements-days",
+      "kind": "wall",
+      "source": "main 6ec95e3e",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 218331,
+      "sha256": "e248203cd680ead045d06db9410d4faa28e9b78c3d263d767afa292f1ab87c52",
+      "observed": {
+        "route": "achievements",
+        "title": "成就墙 · Playground Arcade",
+        "state": "in-progress",
+        "ariaLabel": "下一枚徽章：三日打卡，每日一局累计打卡 3 天，还差 1 天",
+        "paragraphs": [
+          "下一枚徽章",
+          "三日打卡",
+          "每日一局累计打卡 3 天",
+          "还差 1 天"
+        ],
+        "badgeCount": 18
+      }
+    },
+    "before/snake-settlement-rounds": {
+      "file": "before-snake-settlement-rounds-1280x800.png",
+      "phase": "before",
+      "scene": "snake-settlement-rounds",
+      "kind": "settlement",
+      "source": "main 6ec95e3e",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 321234,
+      "sha256": "5cdd24150e25d43bbc7d6830d994b47ecce2a0e1b8d4b1d1f4b041044267d181",
+      "observed": {
+        "route": "game",
+        "title": "贪食蛇 · Playground Arcade",
+        "feedbackAriaLabel": "成就反馈",
+        "unlocked": [
+          "新解锁：贪食蛇·十局",
+          "新解锁：十局成就"
+        ],
+        "nextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "nextState": null
+      }
+    },
+    "before/snake-settlement-days": {
+      "file": "before-snake-settlement-days-1280x800.png",
+      "phase": "before",
+      "scene": "snake-settlement-days",
+      "kind": "settlement",
+      "source": "main 6ec95e3e",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 314073,
+      "sha256": "b83141e975bd3c6b42ce58e956e9d51b39a2c87514025eb814d58e9c24b8addb",
+      "observed": {
+        "route": "game",
+        "title": "贪食蛇 · Playground Arcade",
+        "feedbackAriaLabel": "成就反馈",
+        "unlocked": [],
+        "nextText": "下一枚：三日打卡，还差 1 天",
+        "nextState": null
+      }
+    },
+    "after/achievements-rounds": {
+      "file": "after-achievements-rounds-1280x800.png",
+      "phase": "after",
+      "scene": "achievements-rounds",
+      "kind": "wall",
+      "source": "working tree (PR #1713 review fix)",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 215749,
+      "sha256": "b8c26f191d2f0276bac0a868bb36f62b26801479c07f00605ec758877eacedcc",
+      "observed": {
+        "route": "achievements",
+        "title": "成就墙 · Playground Arcade",
+        "state": "in-progress",
+        "ariaLabel": "下一枚徽章：贪食蛇·十局，在「贪食蛇」完成 10 局，还差 1 局",
+        "paragraphs": [
+          "下一枚徽章",
+          "贪食蛇·十局",
+          "在「贪食蛇」完成 10 局",
+          "还差 1 局"
+        ],
+        "badgeCount": 18
+      }
+    },
+    "after/achievements-days": {
+      "file": "after-achievements-days-1280x800.png",
+      "phase": "after",
+      "scene": "achievements-days",
+      "kind": "wall",
+      "source": "working tree (PR #1713 review fix)",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 218331,
+      "sha256": "e248203cd680ead045d06db9410d4faa28e9b78c3d263d767afa292f1ab87c52",
+      "observed": {
+        "route": "achievements",
+        "title": "成就墙 · Playground Arcade",
+        "state": "in-progress",
+        "ariaLabel": "下一枚徽章：三日打卡，每日一局累计打卡 3 天，还差 1 天",
+        "paragraphs": [
+          "下一枚徽章",
+          "三日打卡",
+          "每日一局累计打卡 3 天",
+          "还差 1 天"
+        ],
+        "badgeCount": 18
+      }
+    },
+    "after/snake-settlement-rounds": {
+      "file": "after-snake-settlement-rounds-1280x800.png",
+      "phase": "after",
+      "scene": "snake-settlement-rounds",
+      "kind": "settlement",
+      "source": "working tree (PR #1713 review fix)",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 321234,
+      "sha256": "5cdd24150e25d43bbc7d6830d994b47ecce2a0e1b8d4b1d1f4b041044267d181",
+      "observed": {
+        "route": "game",
+        "title": "贪食蛇 · Playground Arcade",
+        "feedbackAriaLabel": "成就反馈",
+        "unlocked": [
+          "新解锁：贪食蛇·十局",
+          "新解锁：十局成就"
+        ],
+        "nextText": "下一枚：俄罗斯方块·首局，还差 1 局",
+        "nextState": null
+      }
+    },
+    "after/snake-settlement-days": {
+      "file": "after-snake-settlement-days-1280x800.png",
+      "phase": "after",
+      "scene": "snake-settlement-days",
+      "kind": "settlement",
+      "source": "working tree (PR #1713 review fix)",
+      "engine": "Chromium",
+      "browserVersion": "156.0.8078.80",
+      "viewport": "1280x800",
+      "dpr": 1,
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "locale": "zh-CN",
+      "timezone": "UTC",
+      "clock": "2026-12-21T12:00:00Z",
+      "png": {
+        "width": 1280,
+        "height": 800
+      },
+      "bytes": 314073,
+      "sha256": "b83141e975bd3c6b42ce58e956e9d51b39a2c87514025eb814d58e9c24b8addb",
+      "observed": {
+        "route": "game",
+        "title": "贪食蛇 · Playground Arcade",
+        "feedbackAriaLabel": "成就反馈",
+        "unlocked": [],
+        "nextText": "下一枚：三日打卡，还差 1 天",
+        "nextState": null
+      }
+    }
+  }
+}

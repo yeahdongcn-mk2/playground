@@ -17,6 +17,7 @@ import {
   nextAchievement,
   type NextAchievement,
 } from '../share/achievement-feedback';
+import { achievementUnitLabel } from '../share/achievement-copy';
 import {
   ALL_ACHIEVEMENTS_UNLOCKED_TEXT,
   createAchievementSettlement,
@@ -299,7 +300,8 @@ describe('next achievement units', () => {
       unit: achievementUnit(definition),
     };
 
-    expect(achievementUnit(definition)).toBe('款');
+    expect(achievementUnit(definition)).toBe('games');
+    expect(achievementUnitLabel(next.unit)).toBe('款');
     expect(formatNextAchievement(next)).toBe('下一枚：六款全能，还差 1 款');
   });
 });
@@ -521,7 +523,7 @@ describe('compact layout', () => {
 });
 
 describe('purity and module contract', () => {
-  it('imports only the shared feedback contract, its progress type and its CSS', () => {
+  it('imports only the shared feedback contract, the unit copy table, its progress type and its CSS', () => {
     const specifiers = [...SOURCE_CODE.matchAll(
       /\b(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g,
     )]
@@ -530,6 +532,7 @@ describe('purity and module contract', () => {
       .sort();
 
     expect(specifiers).toEqual([
+      '../share/achievement-copy',
       '../share/achievement-feedback',
       '../share/achievements',
       './achievement-settlement.css',
@@ -542,14 +545,15 @@ describe('purity and module contract', () => {
     );
   });
 
-  it('derives everything through newlyUnlockedAchievements, nextAchievement and achievementUnit', () => {
-    for (const helper of [
-      'newlyUnlockedAchievements',
-      'nextAchievement',
-      'achievementUnit',
-    ]) {
+  it('derives rules from the feedback contract and renders labels through the shared copy table', () => {
+    for (const helper of ['newlyUnlockedAchievements', 'nextAchievement']) {
       expect(SOURCE_CODE).toMatch(new RegExp(`\\b${helper}\\s*\\(`));
     }
+    expect(SOURCE_CODE).toMatch(
+      /import\s+\{\s*achievementUnitLabel\s*\}\s+from\s+'\.\.\/share\/achievement-copy'/,
+    );
+    expect(SOURCE_CODE).toMatch(/achievementUnitLabel\(next\.unit\)/);
+    expect(SOURCE_CODE).not.toMatch(/\bachievementUnit\s*\(/);
   });
 
   it('has no storage, clock, randomness or network access in its source', () => {

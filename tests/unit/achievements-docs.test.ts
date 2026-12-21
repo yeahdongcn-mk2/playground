@@ -187,6 +187,22 @@ describe('README 成就墙小节', () => {
     expectPhrase(section, '`下一枚徽章` 区块', 'README 成就墙');
     expectPhrase(section, '18 枚徽章已全部解锁', 'README 成就墙');
   });
+
+  it('documents stable unit keys and the single shared unit copy table', () => {
+    const section = sectionBody(
+      README,
+      README_ACHIEVEMENTS_HEADING,
+      README_COMMANDS_HEADING,
+    );
+
+    expectPhrase(section, '稳定单位键', 'README 成就墙');
+    expectPhrase(section, '`rounds` / `days` / `games`', 'README 成就墙');
+    expectPhrase(section, '不包含任何用户可见文案', 'README 成就墙');
+    expectPhrase(section, 'src/share/achievement-feedback.ts', 'README 成就墙');
+    expectPhrase(section, '唯一单位文案表', 'README 成就墙');
+    expectPhrase(section, 'src/share/achievement-copy.ts', 'README 成就墙');
+    expectPhrase(section, 'achievementUnitLabel', 'README 成就墙');
+  });
 });
 
 describe('docs/framework.md 成就文档', () => {
@@ -303,13 +319,22 @@ describe('docs/framework.md 成就文档', () => {
     expectPhrase(achievements, 'newlyUnlockedAchievements', 'framework 成就进度');
     expectPhrase(achievements, 'nextAchievement', 'framework 成就进度');
     expectPhrase(achievements, 'achievementUnit', 'framework 成就进度');
-    expectPhrase(achievements, '局 / 天 / 款单位', 'framework 成就进度');
+    expectPhrase(achievements, '稳定单位键', 'framework 成就进度');
+    expectPhrase(achievements, '`rounds` / `days` / `games`', 'framework 成就进度');
+    expectPhrase(achievements, '不含任何用户可见文案', 'framework 成就进度');
+    expectPhrase(achievements, '唯一单位文案表', 'framework 成就进度');
+    expectPhrase(achievements, 'src/share/achievement-copy.ts', 'framework 成就进度');
+    expectPhrase(achievements, 'achievementUnitLabel', 'framework 成就进度');
+    expectPhrase(achievements, '`rounds → 局`', 'framework 成就进度');
+    expectPhrase(achievements, '`days → 天`', 'framework 成就进度');
+    expectPhrase(achievements, '`games → 款`', 'framework 成就进度');
+    expectPhrase(achievements, '未知单位键回退为「局」', 'framework 成就进度');
     expectPhrase(achievements, '本局新解锁差分', 'framework 成就进度');
     expectPhrase(achievements, 'before → after', 'framework 成就进度');
     expectPhrase(achievements, '并列时保留目录顺序', 'framework 成就进度');
-    expectPhrase(achievements, '`daily-*` 为「天」', 'framework 成就进度');
-    expectPhrase(achievements, '`all-games` 为「款」', 'framework 成就进度');
-    expectPhrase(achievements, '其余徽章为「局」', 'framework 成就进度');
+    expectPhrase(achievements, '`daily-*` 为 `days`', 'framework 成就进度');
+    expectPhrase(achievements, '`all-games` 为 `games`', 'framework 成就进度');
+    expectPhrase(achievements, '其余徽章（含未知徽章 id）为 `rounds`', 'framework 成就进度');
     expectPhrase(achievements, '结算快照时点与单次计入', 'framework 成就进度');
     expectPhrase(achievements, 'achievement-feedback', 'framework 成就进度');
     expectPhrase(
@@ -361,5 +386,20 @@ describe('docs/framework.md 成就文档', () => {
       'framework 成就进度',
     );
     expectPhrase(achievements, 'tests/e2e/achievements-cases.ts', 'framework 成就进度');
+    expectPhrase(
+      achievements,
+      'src/share/achievement-feedback.test.ts',
+      'framework 成就进度',
+    );
+    expectPhrase(
+      achievements,
+      'src/share/achievement-copy.test.ts',
+      'framework 成就进度',
+    );
+    expectPhrase(
+      achievements,
+      'src/games/achievement-settlement.test.ts',
+      'framework 成就进度',
+    );
   });
 });

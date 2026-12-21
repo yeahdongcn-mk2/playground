@@ -4,9 +4,10 @@
  * Every game settlement shows the same derived block: the badges unlocked by
  * this round (moving from the `before` progress to the `after` progress) and
  * the closest next badge with its remaining count. The derivation comes from
- * the shared feedback contract (`newlyUnlockedAchievements`, `nextAchievement`
- * and `achievementUnit`), so all four settlement views agree on the unit,
- * tie-breaking and completion copy.
+ * the shared feedback contract (`newlyUnlockedAchievements` and
+ * `nextAchievement`), which returns stable unit keys, and the label text comes
+ * from the shared `achievement-copy` table, so all four settlement views agree
+ * on the unit, tie-breaking and completion copy.
  *
  * The component is a pure presentation layer: it never reads or writes
  * storage, never reads a clock, randomness or network, and never mutates its
@@ -17,8 +18,8 @@
  */
 
 import type { AchievementProgress } from '../share/achievements';
+import { achievementUnitLabel } from '../share/achievement-copy';
 import {
-  achievementUnit,
   newlyUnlockedAchievements,
   nextAchievement,
   type AchievementHighlight,
@@ -55,15 +56,16 @@ function requireDocument(candidate?: Document): Document {
 /**
  * Build the next-badge line.
  *
- * A selected next badge renders its title and `还差 N <unit>` with the unit
- * that {@link achievementUnit} assigns; `null` means the catalogue is complete
- * and renders the explicit all-unlocked copy instead.
+ * A selected next badge renders its title and `还差 N <unit>` with the label
+ * that {@link achievementUnitLabel} maps from the stable `next.unit` key;
+ * `null` means the catalogue is complete and renders the explicit
+ * all-unlocked copy instead.
  */
 export function formatNextAchievement(next: NextAchievement | null): string {
   if (next === null) {
     return ALL_ACHIEVEMENTS_UNLOCKED_TEXT;
   }
-  const unit = achievementUnit(next.definition);
+  const unit = achievementUnitLabel(next.unit);
   return `下一枚：${next.definition.title}，还差 ${next.remaining} ${unit}`;
 }
 

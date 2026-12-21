@@ -683,7 +683,7 @@ describe('evidence/plan-1414 capture report', () => {
       partial.expectedNext.condition,
     );
     expect(partialNext?.remaining).toBe(1);
-    expect(partialNext?.unit).toBe('局');
+    expect(partialNext?.unit).toBe('rounds');
     expect(partial.expectedNext).toEqual({
       kicker: '下一枚徽章',
       title: '贪食蛇·十局',

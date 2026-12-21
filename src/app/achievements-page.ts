@@ -10,8 +10,9 @@
  * value into 18 badge results.
  *
  * The wall shows a summary (`已解锁 X / 18`), the shared next-badge callout
- * (`下一枚徽章`: title, condition and `还差 N 局 / 天 / 款`, or the all-unlocked
- * message once every badge is earned), one group per tracked game with its two
+ * (`下一枚徽章`: title, condition and `还差 N 局 / 天 / 款` from the shared
+ * unit copy table, or the all-unlocked message once every badge is earned),
+ * one group per tracked game with its two
  * badges, and a final「全局」group with the six aggregate badges. The next badge
  * comes straight from {@link nextAchievement} so the wall never reimplements
  * its ordering or unit rules. Every badge carries the shared evaluation as
@@ -27,6 +28,7 @@
  */
 
 import { escapeHtml } from '../core/dom';
+import { achievementUnitLabel } from '../share/achievement-copy';
 import { nextAchievement } from '../share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
@@ -219,7 +221,8 @@ function nextBadgeMarkup(progress: AchievementProgress): string {
 
   const title = next.definition.title;
   const condition = next.definition.condition;
-  const remainingText = `还差 ${next.remaining} ${next.unit}`;
+  const unit = achievementUnitLabel(next.unit);
+  const remainingText = `还差 ${next.remaining} ${unit}`;
   const label = `${NEXT_BADGE_KICKER}：${title}，${condition}，${remainingText}`;
   return `<section class="achievements-page__next" data-testid="achievement-next" data-state="in-progress" aria-label="${escapeHtml(
     label,
