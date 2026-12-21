@@ -17,6 +17,12 @@ import {
   type ReportSaveAction,
 } from '../report-save-action';
 import { recordDaily, recordReportCard } from '../report-record';
+import {
+  announcerMessageFor,
+  keyboardControlFor,
+  keyboardControlsFor,
+  type KeyboardControl,
+} from '../../share/keyboard-controls';
 import { toReportSummary } from '../report-summary';
 import { abortError } from '../view-runtime';
 import {
@@ -96,6 +102,56 @@ function scorePresetRowsHtml(): string {
   ).join('');
 }
 
+/** Human-readable key glyphs for the shared KeyboardEvent codes. */
+function keyGlyphForCode(code: string): string {
+  switch (code) {
+    case 'ArrowUp':
+      return '↑';
+    case 'ArrowDown':
+      return '↓';
+    case 'ArrowLeft':
+      return '←';
+    case 'ArrowRight':
+      return '→';
+    case 'Space':
+      return '空格';
+    case 'Enter':
+      return 'Enter';
+    default:
+      return code.startsWith('Key') ? code.slice(3) : code;
+  }
+}
+
+/**
+ * Build the keyboard legend shown in the side panels from the shared
+ * Minesweeper key table. Action copy is never duplicated in the view: every
+ * <dd> is derived from `keyboardControlsFor('minesweeper')`, so the shared
+ * contract stays the single source of truth.
+ */
+function keyboardHelpHtml(testId: string): string {
+  const controls = keyboardControlsFor('minesweeper');
+  const arrows = controls.filter((control) => control.code.startsWith('Arrow'));
+  const reveal = controls.filter(
+    (control) => control.code === 'Enter' || control.code === 'Space',
+  );
+  const flag = controls.filter((control) => control.code === 'KeyF');
+  const covered = new Set<KeyboardControl>([...arrows, ...reveal, ...flag]);
+  const rest = controls.filter((control) => !covered.has(control));
+  const groups = [arrows, reveal, flag, rest].filter((group) => group.length > 0);
+  const rows = groups
+    .map((group) => {
+      const keys = group
+        .map((control) => `<kbd>${keyGlyphForCode(control.code)}</kbd>`)
+        .join('');
+      const actions = [...new Set(group.map((control) => control.action))].join(' / ');
+      return `<div><dt>${keys}</dt><dd>${actions}</dd></div>`;
+    })
+    .join('');
+  return `<div class="minesweeper-keyboard-help" data-testid="${testId}">
+            <dl class="control-list">${rows}</dl>
+          </div>`;
+}
+
 /** Render the shell for one board configuration; the board itself is rebuilt later. */
 function viewHtml(config: Readonly<MinesweeperConfig>): string {
   return `
@@ -171,6 +227,7 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
             <div><dt>触屏</dt><dd>轻点翻开 / 长按插旗</dd></div>
             <div><dt>按钮</dt><dd>重开 / 返回大厅</dd></div>
           </dl>
+          ${keyboardHelpHtml('keyboard-help-controls')}
         </div>
 
         <div class="panel-card">
@@ -218,6 +275,7 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
             <p class="minesweeper-error" id="minesweeper-difficulty-error" role="alert"
               data-testid="difficulty-error" hidden></p>
           </form>
+          ${keyboardHelpHtml('keyboard-help-difficulty')}
         </div>
 
         <div class="panel-card minesweeper-scores" data-testid="scores-panel"
@@ -236,6 +294,7 @@ function viewHtml(config: Readonly<MinesweeperConfig>): string {
               data-action="clear-scores" data-testid="clear-scores-button"
               aria-label="清空记录">清空记录</button>
           </div>
+          ${keyboardHelpHtml('keyboard-help-scores')}
         </div>
 
         <p class="minesweeper-hint">全部安全格翻开即获胜；插旗数量可以超过雷数，剩余雷数会随之变为负数。</p>
@@ -251,7 +310,7 @@ function boardHtml(config: Readonly<MinesweeperConfig>): string {
   return Array.from({ length: config.rows }, (_, row) => {
     const cells = Array.from({ length: config.cols }, (_, col) => {
       const testId = `cell-${row}-${col}`;
-      return `<button class="minesweeper-cell" type="button"
+      return `<button class="minesweeper-cell" type="button" tabindex="-1"
         data-cell data-row="${row}" data-col="${col}" data-state="hidden"
         data-testid="${testId}" aria-label="第 ${row + 1} 行第 ${col + 1} 列，未翻开"></button>`;
     }).join('');
@@ -714,6 +773,9 @@ export async function mountMinesweeper(
   let roundConfig: ChallengeStartConfig = challengeStartConfig(initialConfig);
   let engine: MinesweeperEngine;
   let cellButtons: HTMLButtonElement[][] = [];
+  /** The single roving tab stop and keyboard focus position on the board. */
+  let focusRow = 0;
+  let focusCol = 0;
   /** Whether the opening resume prompt is blocking every game action. */
   let resumePending = savedRun !== null;
   /** Validated snapshot waiting behind the resume prompt. */
@@ -936,7 +998,7 @@ export async function mountMinesweeper(
       engine: restored,
       clearResumable: false,
     });
-    announce('已继续上一局');
+    announce(announcerMessageFor('minesweeper', 'resume'));
   }
 
   function discardResume(): void {
@@ -1076,6 +1138,7 @@ export async function mountMinesweeper(
       clearResumableRun();
     }
     const focusWasInOverlay = overlay.contains(document.activeElement);
+    const focusWasInBoard = boardElement.contains(document.activeElement);
     // A rebuild is a new local round. Only the initial mount still belongs to
     // the challenge link (and may show the friend's card); switching a preset
     // or board must not keep that unrelated context.
@@ -1115,6 +1178,11 @@ export async function mountMinesweeper(
 
     boardElement.innerHTML = boardHtml(config);
     cellButtons = cellButtonsFor(boardElement, config);
+    // A new board starts its roving tab stop and keyboard focus at the
+    // top-left cell, independent of the previous board's focus position.
+    focusRow = 0;
+    focusCol = 0;
+    applyRovingTabindex();
     // A challenge start replaces the debug seam: its seed drives the mine
     // placement, so the same start and first click replay the same seeded
     // opening instead of depending on the query string or Math.random. Every
@@ -1149,6 +1217,10 @@ export async function mountMinesweeper(
         (button) => button.getAttribute('aria-pressed') === 'true',
       );
       (activePreset ?? customSubmit).focus();
+    } else if (focusWasInBoard) {
+      // A rebuild that removed the focused cell keeps keyboard focus inside
+      // the new board instead of dropping it on <body>.
+      focusCell(0, 0);
     }
   }
 
@@ -1159,6 +1231,44 @@ export async function mountMinesweeper(
 
   function announce(message: string): void {
     setText(announcer, message);
+  }
+
+  function applyRovingTabindex(): void {
+    for (let row = 0; row < cellButtons.length; row += 1) {
+      const buttons = cellButtons[row];
+      if (!buttons) {
+        continue;
+      }
+      for (let col = 0; col < buttons.length; col += 1) {
+        const button = buttons[col];
+        if (button) {
+          button.tabIndex = row === focusRow && col === focusCol ? 0 : -1;
+        }
+      }
+    }
+  }
+
+  function focusCell(row: number, col: number): void {
+    const button = cellButtons[row]?.[col];
+    if (!button) {
+      return;
+    }
+    focusRow = row;
+    focusCol = col;
+    applyRovingTabindex();
+    button.focus();
+  }
+
+  /** Move the roving focus one step and clamp at the board edges. */
+  function moveBoardFocus(
+    row: number,
+    col: number,
+    rowDelta: number,
+    colDelta: number,
+  ): void {
+    const nextRow = Math.min(Math.max(row + rowDelta, 0), currentConfig.rows - 1);
+    const nextCol = Math.min(Math.max(col + colDelta, 0), currentConfig.cols - 1);
+    focusCell(nextRow, nextCol);
   }
 
   function renderCell(cell: MinesweeperCell, status: MinesweeperStatus): void {
@@ -1242,11 +1352,11 @@ export async function mountMinesweeper(
         services.audio.play('win');
       }
       if (state.status === 'playing') {
-        announce('游戏开始');
+        announce(announcerMessageFor('minesweeper', 'start'));
       } else if (state.status === 'won') {
-        announce('扫雷成功，全部安全格已翻开');
+        announce(announcerMessageFor('minesweeper', 'win'));
       } else if (state.status === 'lost') {
-        announce('踩到地雷，本局结束');
+        announce(announcerMessageFor('minesweeper', 'mine'));
       }
       lastStatus = state.status;
       if (finished) {
@@ -1391,6 +1501,7 @@ export async function mountMinesweeper(
       return;
     }
     services.audio.unlock();
+    const statusBefore = lastStatus;
     const result = engine.reveal(row, col);
     if (result.hitMine) {
       services.audio.play('mine');
@@ -1398,6 +1509,26 @@ export async function mountMinesweeper(
       services.audio.play('reveal');
     }
     sync();
+    // Status changes (win / mine) have their own announcement inside sync. A
+    // safe reveal also speaks the revealed cell; when this same reveal moved
+    // ready -> playing, keep the shared start message in the same live-region
+    // update instead of overwriting it in the same tick.
+    if (
+      result.revealed.length > 0 &&
+      !result.hitMine &&
+      result.status === 'playing'
+    ) {
+      const state = engine.state;
+      const cell = state.board[row]?.[col];
+      if (cell) {
+        const label = cellLabel(cell, state.status);
+        announce(
+          statusBefore === 'ready'
+            ? `${announcerMessageFor('minesweeper', 'start')}，${label}`
+            : label,
+        );
+      }
+    }
   }
 
   function toggleFlag(row: number, col: number): void {
@@ -1414,6 +1545,11 @@ export async function mountMinesweeper(
       services.audio.play('flag');
     }
     sync();
+    if (result.changed) {
+      announce(
+        announcerMessageFor('minesweeper', result.flagged ? 'flag' : 'unflag'),
+      );
+    }
   }
 
   function restart(): void {
@@ -1436,6 +1572,11 @@ export async function mountMinesweeper(
     engine = createRoundEngine(currentConfig, roundStart, roundSeed);
     stopClock();
     lastStatus = engine.currentStatus;
+    // Every new round keeps the same deterministic roving landing point,
+    // even though the rebuilt engine reuses the existing cell buttons.
+    focusRow = 0;
+    focusCol = 0;
+    applyRovingTabindex();
     sync();
     // A rejected custom board can leave a stale alert and field values while
     // the active game still uses the previous config. Restarting is a fresh
@@ -1443,7 +1584,7 @@ export async function mountMinesweeper(
     hideDifficultyError();
     syncDifficultyControls();
     renderScores();
-    announce('游戏重新开始');
+    announce(announcerMessageFor('minesweeper', 'restart'));
     // The overlay hides with focus still inside it, so move focus back to a
     // visible restart control once the new board is ready. On touch layouts the
     // compact button next to the board is preferred even when the restart came
@@ -1456,6 +1597,109 @@ export async function mountMinesweeper(
     // would only look like the focus was lost.
     focusTarget.focus();
   }
+
+  boardElement.addEventListener(
+    'focusin',
+    (event) => {
+      const cell = currentCell(event.target);
+      if (!cell) {
+        return;
+      }
+      focusRow = cell.row;
+      focusCol = cell.col;
+      applyRovingTabindex();
+    },
+    { signal: listenerSignal },
+  );
+
+  // Keyboard keys are owned only while focus is on a board cell. Other
+  // controls (custom difficulty inputs, preset/submit/restart buttons) keep
+  // every key native because the view never intercepts them.
+  const keyboardCodeFor = (event: KeyboardEvent): string => {
+    if (event.code !== '') {
+      return event.code;
+    }
+    switch (event.key) {
+      case 'ArrowUp':
+      case 'ArrowDown':
+      case 'ArrowLeft':
+      case 'ArrowRight':
+      case 'Enter':
+        return event.key;
+      case ' ':
+      case 'Spacebar':
+        return 'Space';
+      case 'f':
+      case 'F':
+        return 'KeyF';
+      default:
+        return '';
+    }
+  };
+  root.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.isComposing
+      ) {
+        return;
+      }
+      const code = keyboardCodeFor(event);
+      if (code === '') {
+        return;
+      }
+      const cell = currentCell(event.target);
+      // Only board cells own keyboard shortcuts; every other control keeps its
+      // native keys instead of being swallowed by board shortcuts.
+      if (!cell) {
+        return;
+      }
+      const control = keyboardControlFor('minesweeper', code);
+      if (!control) {
+        return;
+      }
+      if (control.code === 'Enter' || control.code === 'Space') {
+        // A focused cell is a native <button>: the initial Enter / Space must
+        // reach its native activation (click with detail 0), which the common
+        // cell click handler turns into a reveal. Only auto-repeat is
+        // cancelled so a held key cannot reveal again.
+        if (event.repeat) {
+          event.preventDefault();
+        }
+        return;
+      }
+      // Board-owned keys always suppress the browser default (including
+      // auto-repeat scrolling / text input); a repeat only skips the action.
+      event.preventDefault();
+      if (event.repeat) {
+        return;
+      }
+      focusRow = cell.row;
+      focusCol = cell.col;
+      switch (control.code) {
+        case 'ArrowUp':
+          moveBoardFocus(cell.row, cell.col, -1, 0);
+          return;
+        case 'ArrowDown':
+          moveBoardFocus(cell.row, cell.col, 1, 0);
+          return;
+        case 'ArrowLeft':
+          moveBoardFocus(cell.row, cell.col, 0, -1);
+          return;
+        case 'ArrowRight':
+          moveBoardFocus(cell.row, cell.col, 0, 1);
+          return;
+        case 'KeyF':
+          toggleFlag(cell.row, cell.col);
+          return;
+      }
+    },
+    { signal: listenerSignal },
+  );
 
   boardElement.addEventListener(
     'pointerdown',
