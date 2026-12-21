@@ -288,10 +288,14 @@ export class SnakeDuelScene implements SnakeDuelSnapshotSource {
         break;
       case 'pause-toggle':
         if (!event.repeat) {
+          // The scene owns the pause flag, so only report a toggle when it
+          // actually flips. A ready or finished duel has nothing to pause, and
+          // the view must not show a pause overlay or announce a change that
+          // did not happen.
           if (this.duel.currentStatus === 'running' || this.pausedFlag) {
             this.pausedFlag = !this.pausedFlag;
+            this.callbacks.onPauseToggle();
           }
-          this.callbacks.onPauseToggle();
         }
         break;
       case 'restart':

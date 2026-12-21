@@ -30,6 +30,7 @@ const P1_HEAD = cssColor(0xd9f99d);
 const P1_BODY_START = cssColor(0xa3e635);
 const P1_BODY_END = cssColor(0x4d7c0f, 0.92);
 const P1_PATTERN = cssColor(0xf7fee7, 0.62);
+const DEAD_ALPHA = 0.4;
 const P2_HEAD = cssColor(0x7dd3fc);
 const P2_BODY_START = cssColor(0x38bdf8);
 const P2_BODY_END = cssColor(0x2563eb, 0.92);
@@ -141,6 +142,10 @@ function keydown(
   return event;
 }
 
+function cell(x: number, y: number): { x: number; y: number } {
+  return { x, y };
+}
+
 describe('SnakeDuelScene drawing', () => {
   it('paints one shared board and fruit plus two palette-and-pattern distinct snakes', () => {
     const duel = new SnakeDuel({ seed: 7, initialFood: { x: 11, y: 10 } });
@@ -193,6 +198,127 @@ describe('SnakeDuelScene drawing', () => {
 
     // Two eyes per player, four in total, drawn from the same eye colour.
     expect(circleFills.filter((fill) => fill === EYE)).toHaveLength(4);
+  });
+
+  it('dims a dead snake body, head, eyes and pattern while keeping the survivor opaque', () => {
+    const duel = new SnakeDuel({
+      width: 5,
+      height: 5,
+      initialLength: 2,
+      seed: 7,
+      initialFood: { x: 2, y: 4 },
+      initialPlayer1: [cell(3, 2), cell(2, 2)],
+      initialPlayer2: [cell(1, 1), cell(0, 1)],
+    });
+    duel.start();
+    const { runtime, api } = createRecordingRuntime();
+    const scene = new SnakeDuelScene(duel, createCallbacks().callbacks);
+    scene.attach(api);
+    scene.requestFixedTicks(2);
+    scene.update(1000, 16);
+
+    const state = duel.snapshot();
+    expect(state.status).toBe('over');
+    expect(state.player1.alive).toBe(false);
+    expect(state.player2.alive).toBe(true);
+
+    const roundedFills = runtime.rounded.map((call) => call.style.fill);
+    const circleFills = runtime.circle.map((call) => call.style.fill);
+
+    // Player 1 died: its body, head overlay, stripe pattern and eyes are dimmed.
+    expect(roundedFills).toContain(cssColor(0xd9f99d, DEAD_ALPHA));
+    expect(roundedFills).toContain(cssColor(0xa3e635, DEAD_ALPHA));
+    expect(roundedFills).toContain(cssColor(0x4d7c0f, 0.92 * DEAD_ALPHA));
+    expect(roundedFills).toContain(cssColor(0xf7fee7, 0.62 * DEAD_ALPHA));
+    expect(
+      circleFills.filter((fill) => fill === cssColor(0x0a101d, DEAD_ALPHA)),
+    ).toHaveLength(2);
+    expect(roundedFills).not.toContain(P1_HEAD);
+    expect(roundedFills).not.toContain(P1_BODY_START);
+
+    // Player 2 survived and keeps its palette at full opacity.
+    expect(roundedFills).toContain(P2_HEAD);
+    expect(roundedFills).toContain(P2_BODY_START);
+    expect(circleFills.filter((fill) => fill === EYE)).toHaveLength(2);
+  });
+
+  it('stops the fruit pulse when reduced motion is requested', () => {
+    const foodRadii = (reduceMotion: boolean) => {
+      const duel = new SnakeDuel({ seed: 7, initialFood: { x: 11, y: 10 } });
+      const { runtime, api } = createRecordingRuntime();
+      const scene = new SnakeDuelScene(
+        duel,
+        createCallbacks().callbacks,
+        reduceMotion,
+      );
+      scene.attach(api);
+      const measure = () => {
+        const fills = runtime.circle
+          .filter(
+            (call) =>
+              call.style.fill === FOOD_GLOW || call.style.fill === FOOD,
+          )
+          .map((call) => call.circle.radius);
+        runtime.circle.length = 0;
+        return fills;
+      };
+      scene.update(0, 16);
+      const first = measure();
+      scene.update((220 * Math.PI) / 2, 16);
+      const second = measure();
+      return { first, second };
+    };
+
+    const still = foodRadii(true);
+    expect(still.first).toHaveLength(2);
+    expect(still.second).toEqual(still.first);
+
+    // The same two timestamps would visibly pulse without reduced motion.
+    const animated = foodRadii(false);
+    expect(animated.first).toHaveLength(2);
+    expect(animated.second).not.toEqual(animated.first);
+  });
+
+  it('draws no fruit shapes when the shared board is full', () => {
+    const duel = new SnakeDuel({
+      width: 4,
+      height: 4,
+      initialLength: 2,
+      seed: 3,
+      initialFood: { x: 0, y: 0 },
+      initialPlayer1: [
+        cell(1, 0),
+        cell(2, 0),
+        cell(3, 0),
+        cell(3, 1),
+        cell(3, 2),
+        cell(3, 3),
+        cell(2, 3),
+        cell(1, 3),
+      ],
+      initialPlayer2: [
+        cell(2, 1),
+        cell(2, 2),
+        cell(1, 2),
+        cell(1, 1),
+        cell(0, 1),
+        cell(0, 2),
+        cell(0, 3),
+      ],
+    });
+    duel.start();
+    const { runtime, api } = createRecordingRuntime();
+    const scene = new SnakeDuelScene(duel, createCallbacks().callbacks);
+    scene.attach(api);
+    scene.requestFixedTicks(1);
+    scene.update(1000, 16);
+
+    expect(duel.snapshot().food).toBeNull();
+    expect(runtime.ellipse).toHaveLength(0);
+    const circleFills = runtime.circle.map((call) => call.style.fill);
+    expect(circleFills).not.toContain(FOOD_GLOW);
+    expect(circleFills).not.toContain(FOOD);
+    expect(circleFills).not.toContain(FOOD_HIGHLIGHT);
   });
 });
 
@@ -360,6 +486,56 @@ describe('SnakeDuelScene input', () => {
     scene.setPaused(false);
     scene.update(1048, 150);
     expect(spies.onStep).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not report a pause toggle when the duel is ready or over', () => {
+    const readyDuel = new SnakeDuel({ seed: 7 });
+    const readyRecording = createRecordingRuntime();
+    const readyCallbacks = createCallbacks();
+    const readyScene = new SnakeDuelScene(readyDuel, readyCallbacks.callbacks);
+    readyScene.attach(readyRecording.api);
+
+    const readyP = keydown('KeyP');
+    readyScene.keyDown(readyP);
+    const readyEscape = keydown('Escape');
+    readyScene.keyDown(readyEscape);
+    expect(readyP.defaultPrevented).toBe(true);
+    expect(readyEscape.defaultPrevented).toBe(true);
+    expect(readyScene.paused).toBe(false);
+    expect(readyCallbacks.spies.onPauseToggle).not.toHaveBeenCalled();
+
+    readyDuel.start();
+    readyScene.keyDown(keydown('KeyP'));
+    expect(readyScene.paused).toBe(true);
+    expect(readyCallbacks.spies.onPauseToggle).toHaveBeenCalledTimes(1);
+    readyScene.keyDown(keydown('Escape'));
+    expect(readyScene.paused).toBe(false);
+    expect(readyCallbacks.spies.onPauseToggle).toHaveBeenCalledTimes(2);
+
+    const overDuel = new SnakeDuel({
+      width: 5,
+      height: 5,
+      initialLength: 2,
+      seed: 7,
+      initialFood: { x: 2, y: 4 },
+      initialPlayer1: [cell(3, 2), cell(2, 2)],
+      initialPlayer2: [cell(1, 1), cell(0, 1)],
+    });
+    overDuel.start();
+    expect(overDuel.step()).toBe('moved');
+    expect(overDuel.step()).toBe('finished');
+    expect(overDuel.currentStatus).toBe('over');
+    const overCallbacks = createCallbacks();
+    const overScene = new SnakeDuelScene(overDuel, overCallbacks.callbacks);
+
+    const overP = keydown('KeyP');
+    overScene.keyDown(overP);
+    const overEscape = keydown('Escape');
+    overScene.keyDown(overEscape);
+    expect(overP.defaultPrevented).toBe(true);
+    expect(overEscape.defaultPrevented).toBe(true);
+    expect(overScene.paused).toBe(false);
+    expect(overCallbacks.spies.onPauseToggle).not.toHaveBeenCalled();
   });
 
   it('clears paused state on R so the view can restart and step a fresh round', () => {
