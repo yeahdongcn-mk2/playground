@@ -252,6 +252,23 @@ describe('focus rule', () => {
     expect(INTERACTIVE_ROLES).toContain('button');
   });
 
+  it('keeps the selector role list identical to INTERACTIVE_ROLES', () => {
+    const selectorRoles = [
+      ...INTERACTIVE_FOCUS_SELECTOR.matchAll(/\[role="([^"]+)"\]/g),
+    ].map((match) => match[1]);
+    expect(selectorRoles).toEqual([...INTERACTIVE_ROLES]);
+  });
+
+  it('lists every interactive role in the selector and predicate', () => {
+    for (const role of INTERACTIVE_ROLES) {
+      expect(INTERACTIVE_FOCUS_SELECTOR).toContain(`[role="${role}"]`);
+      expect(
+        isInteractiveFocusTarget({ tagName: 'div', role }),
+        role,
+      ).toBe(true);
+    }
+  });
+
   it('treats links, buttons, inputs and ARIA controls as interactive', () => {
     for (const target of interactiveTargets) {
       expect(isInteractiveFocusTarget(target), JSON.stringify(target)).toBe(

@@ -207,15 +207,6 @@ export function keyboardActionForCode(
   return keyboardControlFor(gameId, code, phase)?.action ?? null;
 }
 
-/**
- * Selector for focused controls that keep Enter / Space for native activation.
- *
- * A game must not intercept Enter or Space while focus sits on one of these
- * elements; direction keys and other game shortcuts remain available.
- */
-export const INTERACTIVE_FOCUS_SELECTOR =
-  'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [contenteditable="true"], [contenteditable="plaintext-only"]';
-
 /** ARIA roles that activate natively with Enter or Space. */
 export const INTERACTIVE_ROLES = Object.freeze([
   'button',
@@ -236,6 +227,25 @@ export const INTERACTIVE_ROLES = Object.freeze([
   'tab',
   'treeitem',
 ] as const);
+
+/**
+ * Selector for focused controls that keep Enter / Space for native activation.
+ *
+ * A game must not intercept Enter or Space while focus sits on one of these
+ * elements; direction keys and other game shortcuts remain available. The role
+ * selectors are generated from INTERACTIVE_ROLES so the DOM selector and
+ * isInteractiveFocusTarget cannot drift apart.
+ */
+export const INTERACTIVE_FOCUS_SELECTOR = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  ...INTERACTIVE_ROLES.map((role) => `[role="${role}"]`),
+  '[contenteditable="true"]',
+  '[contenteditable="plaintext-only"]',
+].join(', ');
 
 /** Key codes that must preserve native activation on interactive controls. */
 export const NATIVE_ACTIVATION_CODES = Object.freeze([
