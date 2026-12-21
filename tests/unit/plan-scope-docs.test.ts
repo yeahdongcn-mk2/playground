@@ -11,15 +11,17 @@ import {
 import { GENERATED_ARTIFACTS } from '../../scripts/lib/generated-artifacts.mjs';
 
 /**
- * Documentation contract for `npm run plan:check-scope` (#856 t2).
+ * Documentation contract for `npm run plan:check-scope` (#856 t2; sibling
+ * `.d.mts` declaration rule #1669/t1).
  *
- * The CLI only helps if an operator can find it: the README command table and
- * `docs/framework.md` section 13 must name the default plan file, the
- * generated-artifact registry, the 1..6 task range, the exit codes and the
- * `commit=never` exemption. These cases read tracked repository files only and
- * pin the literals to the CLI's exported constants and `--help` text, so a CLI
- * change that is not mirrored in both documents fails here instead of drifting
- * silently.
+ * The CLI only helps if an operator can find it: the README command table,
+ * `docs/framework.md` section 13 and `AGENTS.md` section 4 must name the
+ * default plan file, the generated-artifact registry, the 1..6 task range, the
+ * exit codes, the `commit=never` exemption and the sibling `X.d.mts`
+ * declaration-coverage rule. These cases read tracked repository files only
+ * and pin the literals to the CLI's exported constants and `--help` text, so a
+ * CLI change that is not mirrored in all three documents fails here instead of
+ * drifting silently.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -73,6 +75,41 @@ function expectScopeCoverageContract(label: string, text: string): void {
   for (const fragment of SCOPE_COVERAGE_CONTRACT) {
     expect(plain, `${label} 缺少覆盖规则 ${fragment}`).toContain(fragment);
   }
+}
+
+const DECLARATION_LOCATION_DOC = '文件存在性以仓库根（CLI 当前工作目录）为准';
+
+/**
+ * Every fragment the three documents and `USAGE` must state about the sibling
+ * `.d.mts` declaration rule (#1669/t1):
+ * - naming an existing `X.mjs` or `X.js` in scope also requires covering the
+ *   `X.d.mts` declaration in the same directory;
+ * - a directory prefix that covers both files satisfies the rule;
+ * - file existence is probed from the repository root, the CLI's cwd.
+ */
+const DECLARATION_COVERAGE_CONTRACT = [
+  'X.mjs 或 X.js',
+  '同目录存在 X.d.mts',
+  '必须同时覆盖该 X.d.mts',
+  '目录前缀同时覆盖两者时不报错',
+  '文件存在性以',
+  '仓库根',
+  '当前工作目录',
+];
+
+function expectDeclarationCoverageFragments(label: string, text: string): void {
+  const plain = text.replaceAll('`', '');
+  for (const fragment of DECLARATION_COVERAGE_CONTRACT) {
+    expect(plain, `${label} 缺少声明覆盖规则 ${fragment}`).toContain(fragment);
+  }
+}
+
+function expectDeclarationCoverageContract(label: string, text: string): void {
+  expectDeclarationCoverageFragments(label, text);
+  expect(
+    text.replaceAll('`', ''),
+    `${label} 缺少声明存在性以仓库根（CLI 当前工作目录）为准的说明`,
+  ).toContain(DECLARATION_LOCATION_DOC);
 }
 
 /** One `##` section, up to the next `##` heading. */
@@ -165,6 +202,15 @@ describe('README 命令表的 plan:check-scope 行', () => {
 
     expectScopeCoverageContract('README.md 命令表的 plan:check-scope 行', row);
   });
+
+  it('写明 .mjs/.js 命中时同目录 .d.mts 必须被 scope 覆盖', () => {
+    const [row] = readmeCommandRows(COMMAND);
+    if (row === undefined) {
+      throw new Error(`README.md 的命令表缺少 ${COMMAND}`);
+    }
+
+    expectDeclarationCoverageContract('README.md 命令表的 plan:check-scope 行', row);
+  });
 });
 
 describe('docs/framework.md 第 13 节的 plan:check-scope 登记', () => {
@@ -198,6 +244,10 @@ describe('docs/framework.md 第 13 节的 plan:check-scope 登记', () => {
 
   it('写明 self 与 self-or-downstream 的区别及 e2e 任务的自身 scope 要求', () => {
     expectScopeCoverageContract('docs/framework.md 第 13 节说明', frameworkCommandNote());
+  });
+
+  it('写明 .mjs/.js 命中时同目录 .d.mts 必须被 scope 覆盖', () => {
+    expectDeclarationCoverageContract('docs/framework.md 第 13 节说明', frameworkCommandNote());
   });
 });
 
@@ -236,6 +286,25 @@ describe('三份文档对 scopeCoverage 覆盖方式的一致契约', () => {
   });
 });
 
+describe('三份文档对 .d.mts 声明覆盖规则的一致契约', () => {
+  it('AGENTS.md 生成产物规则写明 .mjs/.js 命中时同目录 .d.mts 必须被 scope 覆盖', () => {
+    expectDeclarationCoverageContract(
+      'AGENTS.md 生成产物规则',
+      section(AGENTS, AGENTS_SCOPE_HEADING),
+    );
+  });
+
+  it('README.md、docs/framework.md 与 AGENTS.md 都写明 .mjs/.js 命中时同目录 .d.mts 必须被 scope 覆盖', () => {
+    for (const [label, text] of [
+      ['README.md', readmeCommandRows(COMMAND).join('\n')],
+      ['docs/framework.md 第 13 节', frameworkCommandNote()],
+      ['AGENTS.md 生成产物规则', section(AGENTS, AGENTS_SCOPE_HEADING)],
+    ] as const) {
+      expectDeclarationCoverageContract(label, text);
+    }
+  });
+});
+
 describe('文档与 plan:check-scope CLI 的契约一致', () => {
   it('CLI 导出的默认路径与任务条数正是文档登记的值', () => {
     expect(DEFAULT_PLAN_PATH).toBe('.plan/tasks.json');
@@ -243,7 +312,7 @@ describe('文档与 plan:check-scope CLI 的契约一致', () => {
     expect(MAX_TASKS).toBe(6);
   });
 
-  it('--help 仍描述文档登记的路径、条数、with-change 覆盖与 never 豁免', () => {
+  it('--help 仍描述文档登记的路径、条数、with-change 覆盖、never 豁免与 .d.mts 声明规则', () => {
     for (const contract of [
       DEFAULT_PLAN_PATH,
       TASK_COUNT_RANGE,
@@ -257,6 +326,10 @@ describe('文档与 plan:check-scope CLI 的契约一致', () => {
     expect(USAGE).toContain('1 规则不满足');
     expect(USAGE).toContain('2 文件缺失');
     expect(USAGE).toContain('--help');
+  });
+
+  it('--help 仍描述文档登记的同目录 .d.mts 声明覆盖规则', () => {
+    expectDeclarationCoverageFragments('USAGE', USAGE);
   });
 
   it('README 与 docs/framework.md 的退出码 0 / 1 / 2 含义和 --help 一致', () => {
