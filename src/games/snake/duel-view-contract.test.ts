@@ -4,14 +4,9 @@ import './debug';
 import { SnakeDuel, type SnakeDuelSnapshot } from './duel';
 import type { SnakeSnapshot } from './engine';
 import {
-  DUEL_ACTION_LABELS,
   DUEL_CLASS_NAMES,
-  DUEL_ENTRY_LABEL,
   DUEL_KEY_BINDINGS,
-  DUEL_PLAYER_LABELS,
-  DUEL_RESULT_LABELS,
   DUEL_TEST_IDS,
-  duelResultLabel,
   resolveDuelKeyAction,
   type DuelKeyAction,
   type DuelResult,
@@ -19,8 +14,21 @@ import {
   type SnakeDuelSceneCallbacks,
   type SnakeDuelSnapshotSource,
 } from './duel-view-contract';
+import * as duelContract from './duel-view-contract';
 
 const DEBUG_SOURCE = readFileSync(new URL('./debug.ts', import.meta.url), 'utf8');
+const CONTRACT_SOURCE = readFileSync(
+  new URL('./duel-view-contract.ts', import.meta.url),
+  'utf8',
+);
+
+const MIGRATED_COPY_EXPORTS = [
+  'DUEL_RESULT_LABELS',
+  'duelResultLabel',
+  'DUEL_PLAYER_LABELS',
+  'DUEL_ENTRY_LABEL',
+  'DUEL_ACTION_LABELS',
+] as const;
 
 const EXPECTED_TURN_BINDINGS: readonly (readonly [
   string,
@@ -126,13 +134,15 @@ function assertSceneBridgeTypes(): void {
   }
 }
 
-function assertReadResults(): void {
+function assertResultTypeContract(): void {
   const result: DuelResult = 'player1';
-  const label: string = DUEL_RESULT_LABELS[result];
-  void label;
-  // @ts-expect-error result labels only accept real outcomes
-  const missing = DUEL_RESULT_LABELS.inProgress;
-  void missing;
+  void result;
+  // @ts-expect-error DuelResult excludes the in-progress null winner
+  const inProgress: DuelResult = null;
+  void inProgress;
+  // @ts-expect-error DuelResult only names the three finished outcomes
+  const unknown: DuelResult = 'player3';
+  void unknown;
 }
 
 describe('duel keyboard mapping contract', () => {
@@ -240,46 +250,27 @@ describe('duel keyboard mapping contract', () => {
   });
 });
 
-describe('duel copy contract', () => {
-  it('defines the three settlement labels and a null label before the round ends', () => {
-    expect(DUEL_RESULT_LABELS).toEqual({
-      player1: '玩家 1 胜',
-      player2: '玩家 2 胜',
-      draw: '平局',
-    });
-    expect(Object.isFrozen(DUEL_RESULT_LABELS)).toBe(true);
-    expect(duelResultLabel('player1')).toBe('玩家 1 胜');
-    expect(duelResultLabel('player2')).toBe('玩家 2 胜');
-    expect(duelResultLabel('draw')).toBe('平局');
-    expect(duelResultLabel(null)).toBeNull();
+describe('duel copy boundary', () => {
+  it('keeps every user-visible string out of the contract module', () => {
+    expect(CONTRACT_SOURCE).not.toMatch(/[\u4e00-\u9fff]/);
+    for (const forbidden of [
+      '局',
+      '胜',
+      '平局',
+      '玩家',
+      '双人对战',
+      '再来一局',
+      '返回大厅',
+    ]) {
+      expect(CONTRACT_SOURCE).not.toContain(forbidden);
+    }
   });
 
-  it('keeps every outcome label distinct and keyed by the real outcomes', () => {
-    expect(Object.keys(DUEL_RESULT_LABELS).sort()).toEqual([
-      'draw',
-      'player1',
-      'player2',
-    ]);
-    const labels = Object.values(DUEL_RESULT_LABELS);
-    expect(new Set(labels).size).toBe(labels.length);
-  });
-
-  it('provides the two player HUD labels', () => {
-    expect(DUEL_PLAYER_LABELS).toEqual({
-      player1: '玩家 1',
-      player2: '玩家 2',
-    });
-    expect(Object.isFrozen(DUEL_PLAYER_LABELS)).toBe(true);
-    expect(DUEL_PLAYER_LABELS.player1).not.toBe(DUEL_PLAYER_LABELS.player2);
-  });
-
-  it('provides the duel entry and settlement action copy', () => {
-    expect(DUEL_ENTRY_LABEL).toBe('双人对战');
-    expect(DUEL_ACTION_LABELS).toEqual({
-      playAgain: '再来一局',
-      backToLobby: '返回大厅',
-    });
-    expect(Object.isFrozen(DUEL_ACTION_LABELS)).toBe(true);
+  it('no longer declares or exports the migrated copy identifiers', () => {
+    for (const name of MIGRATED_COPY_EXPORTS) {
+      expect(CONTRACT_SOURCE).not.toMatch(new RegExp(`\\b${name}\\b`));
+      expect(Object.keys(duelContract)).not.toContain(name);
+    }
   });
 });
 
@@ -343,7 +334,7 @@ describe('duel scene/view and debug types contract', () => {
   it('checks the read-only snapshot, callback and debug API types at compile time', () => {
     expect(typeof assertTypeContract).toBe('function');
     expect(typeof assertSceneBridgeTypes).toBe('function');
-    expect(typeof assertReadResults).toBe('function');
+    expect(typeof assertResultTypeContract).toBe('function');
   });
 
   it('exposes a read-only snapshot source and reader returning null outside a duel', () => {
