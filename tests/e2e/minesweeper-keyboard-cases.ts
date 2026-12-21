@@ -737,4 +737,3 @@ export function defineMinesweeperKeyboardCases(): void {
     });
   });
 }
-

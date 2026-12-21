@@ -784,11 +784,12 @@ describe('browser coverage documentation', () => {
       }
     }
     // The shared keyboard closed loop runs every case on all three projects;
-    // no new skip, only or fixme may hide part of that coverage.
+    // no new test-level or describe-level skip, only or fixme may hide part of
+    // that coverage.
     expect(
       read('tests/e2e/minesweeper-keyboard-cases.ts'),
       'the shared keyboard cases must not add skips',
-    ).not.toMatch(/\btest\.(?:skip|only|fixme)\s*\(/u);
+    ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
   });
 
   it('documents the same viewport matrices the Chromium and WebKit specs assert', () => {
