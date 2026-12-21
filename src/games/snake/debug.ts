@@ -1,4 +1,5 @@
 import type { SnakeSnapshot } from './engine';
+import type { SnakeDuelSnapshot } from './duel';
 
 /** Upper bound for `createSeededRng`, which truncates its input to 32 bits. */
 const MAX_DEBUG_SEED = 0xffffffff;
@@ -47,6 +48,11 @@ declare global {
     __playground?: {
       gameId: 'snake';
       getState: () => SnakeSnapshot;
+      /**
+       * Read-only duel snapshot exposed by the duel debug seam; returns `null`
+       * outside a duel. Optional so the single-player seam stays unchanged.
+       */
+      readonly getDuelState?: () => SnakeDuelSnapshot | null;
     };
   }
 }
