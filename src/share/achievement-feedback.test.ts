@@ -94,7 +94,7 @@ describe('nextAchievement', () => {
     expect(next.evaluation).toEqual(evaluationOf(progress, 'snake.first'));
     expect(next.evaluation.unlocked).toBe(false);
     expect(next.remaining).toBe(1);
-    expect(next.unit).toBe('局');
+    expect(next.unit).toBe('rounds');
   });
 
   it('skips unlocked badges and advances in catalogue order', () => {
@@ -102,7 +102,7 @@ describe('nextAchievement', () => {
 
     expect(next.definition.id).toBe('tetris.first');
     expect(next.remaining).toBe(1);
-    expect(next.unit).toBe('局');
+    expect(next.unit).toBe('rounds');
   });
 
   it('picks the smallest remaining progress instead of catalogue order', () => {
@@ -112,7 +112,7 @@ describe('nextAchievement', () => {
     expect(next.definition.id).toBe('daily-3');
     expect(next.evaluation).toEqual(evaluationOf(progress, 'daily-3'));
     expect(next.remaining).toBe(3);
-    expect(next.unit).toBe('天');
+    expect(next.unit).toBe('days');
   });
 
   it('breaks equal remaining by catalogue order', () => {
@@ -132,12 +132,12 @@ describe('nextAchievement', () => {
     const daily3 = requireNext(progressWith(everyGame(1), 1));
     expect(daily3.definition.id).toBe('daily-3');
     expect(daily3.remaining).toBe(2);
-    expect(daily3.unit).toBe('天');
+    expect(daily3.unit).toBe('days');
 
     const daily30 = requireNext(progressWith(everyGame(10), 29));
     expect(daily30.definition.id).toBe('daily-30');
     expect(daily30.remaining).toBe(1);
-    expect(daily30.unit).toBe('天');
+    expect(daily30.unit).toBe('days');
   });
 
   it('keeps remaining a positive integer with clamped progress', () => {
@@ -256,30 +256,34 @@ describe('newlyUnlockedAchievements', () => {
 });
 
 describe('achievementUnit', () => {
-  it('defines a unit for every one of the 18 catalogue badges', () => {
+  it('defines a stable unit key for every one of the 18 catalogue badges', () => {
     expect(ACHIEVEMENT_CATALOG).toHaveLength(ACHIEVEMENT_TOTAL);
-    const counts: Record<AchievementUnit, number> = { 局: 0, 天: 0, 款: 0 };
+    const counts: Record<AchievementUnit, number> = {
+      rounds: 0,
+      days: 0,
+      games: 0,
+    };
 
     for (const definition of ACHIEVEMENT_CATALOG) {
       const unit = achievementUnit(definition);
-      expect(['局', '天', '款']).toContain(unit);
+      expect(['rounds', 'days', 'games']).toContain(unit);
       counts[unit] = (counts[unit] ?? 0) + 1;
     }
 
-    expect(counts).toEqual({ 局: 14, 天: 3, 款: 1 });
+    expect(counts).toEqual({ rounds: 14, days: 3, games: 1 });
   });
 
   it('uses days for daily-*, games for all-games and rounds for the rest', () => {
     for (const id of DAILY_IDS) {
-      expect(achievementUnit(definitionOf(id))).toBe('天');
+      expect(achievementUnit(definitionOf(id))).toBe('days');
     }
-    expect(achievementUnit(definitionOf('all-games'))).toBe('款');
+    expect(achievementUnit(definitionOf('all-games'))).toBe('games');
 
     for (const definition of ACHIEVEMENT_CATALOG) {
       if (definition.id === 'all-games' || DAILY_ID_SET.has(definition.id)) {
         continue;
       }
-      expect(achievementUnit(definition)).toBe('局');
+      expect(achievementUnit(definition)).toBe('rounds');
     }
   });
 
@@ -289,21 +293,21 @@ describe('achievementUnit', () => {
       id: 'custom.badge',
     };
 
-    expect(achievementUnit(custom)).toBe('局');
+    expect(achievementUnit(custom)).toBe('rounds');
   });
 
-  it('reports the unit of the next daily badge as days', () => {
+  it('reports the unit key of the next daily badge as days', () => {
     const next = requireNext(progressWith(everyGame(1), 2));
 
     expect(next.definition.id).toBe('daily-3');
     expect(next.remaining).toBe(1);
-    expect(next.unit).toBe('天');
+    expect(next.unit).toBe('days');
   });
 
-  it('reports the unit of a per-game next badge as rounds', () => {
+  it('reports the unit key of a per-game next badge as rounds', () => {
     const next = requireNext(progressWith());
 
-    expect(next.unit).toBe('局');
+    expect(next.unit).toBe('rounds');
   });
 });
 
@@ -426,5 +430,16 @@ describe('module contract', () => {
     expect(SOURCE).not.toMatch(/\b(?:window|document|navigator)\s*\./);
     expect(SOURCE).not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/);
     expect(SOURCE).not.toMatch(/\b(?:setTimeout|setInterval)\b/);
+  });
+
+  it('returns stable unit keys and contains no user-visible copy', () => {
+    expect(SOURCE).toMatch(/export type AchievementUnit = 'rounds' \| 'days' \| 'games'/);
+    expect(SOURCE).toContain("return 'games'");
+    expect(SOURCE).toContain("return 'days'");
+    expect(SOURCE).toContain("return 'rounds'");
+    // No CJK copy (「局 / 天 / 款」 or any other label) belongs in the rule module.
+    expect(SOURCE).not.toMatch(/[\u4e00-\u9fff]/);
+    expect(SOURCE).not.toMatch(/from\s+['"][^'"]*achievement-copy/);
+    expect(SOURCE).not.toMatch(/['"](?:局|天|款)['"]/);
   });
 });

@@ -8,6 +8,7 @@ import {
   renderAchievementsPage,
   type RenderedAchievementsPage,
 } from '../../src/app/achievements-page';
+import { achievementUnitLabel } from '../../src/share/achievement-copy';
 import { nextAchievement } from '../../src/share/achievement-feedback';
 import {
   ACHIEVEMENT_CATALOG,
@@ -252,12 +253,15 @@ describe('achievements page next badge', () => {
 
     expect(shared?.definition.id).toBe('snake.ten');
     expect(shared?.remaining).toBe(3);
-    expect(shared?.unit).toBe('局');
+    expect(shared?.unit).toBe('rounds');
+    expect(achievementUnitLabel(shared?.unit ?? 'rounds')).toBe('局');
     expect(next.querySelector('.achievements-page__next-title')?.textContent).toBe(
       '贪食蛇·十局',
     );
     expect(next.textContent).toContain('在「贪食蛇」完成 10 局');
-    expect(next.textContent).toContain('还差 3 局');
+    expect(next.textContent).toContain(
+      `还差 3 ${achievementUnitLabel(shared?.unit ?? 'rounds')}`,
+    );
   });
 
   it('uses the shared unit for daily badges', () => {
@@ -268,12 +272,15 @@ describe('achievements page next badge', () => {
 
     expect(shared?.definition.id).toBe('daily-3');
     expect(shared?.remaining).toBe(1);
-    expect(shared?.unit).toBe('天');
+    expect(shared?.unit).toBe('days');
+    expect(achievementUnitLabel(shared?.unit ?? 'rounds')).toBe('天');
     expect(next.querySelector('.achievements-page__next-title')?.textContent).toBe(
       '三日打卡',
     );
     expect(next.textContent).toContain('每日一局累计打卡 3 天');
-    expect(next.textContent).toContain('还差 1 天');
+    expect(next.textContent).toContain(
+      `还差 1 ${achievementUnitLabel(shared?.unit ?? 'rounds')}`,
+    );
   });
 
   it('shows the complete state when all 18 badges are unlocked', () => {
@@ -580,10 +587,18 @@ describe('achievements page purity and styles', () => {
     expect(PAGE_SOURCE).not.toMatch(/__playground\s*=/);
     expect(PAGE_SOURCE).toMatch(/evaluateAchievements\(/);
     expect(PAGE_SOURCE).toMatch(/unlockedAchievementCount\(/);
-    // The next badge and its unit come from the shared contract, never a local
+    // The next badge and its unit key come from the shared contract, and the
+    // visible unit label comes only from the shared copy table, never a local
     // ordering or unit table.
     expect(PAGE_SOURCE).toMatch(/nextAchievement\(/);
-    expect(PAGE_SOURCE).not.toMatch(/achievementUnit/);
+    expect(PAGE_SOURCE).toMatch(
+      /import\s+\{\s*achievementUnitLabel\s*\}\s+from\s+'\.\.\/share\/achievement-copy'/,
+    );
+    expect(PAGE_SOURCE).toMatch(/achievementUnitLabel\(next\.unit\)/);
+    expect(PAGE_SOURCE).not.toMatch(/\bachievementUnit\s*\(/);
+    expect(PAGE_SOURCE).not.toMatch(
+      /Record<\s*AchievementUnit|rounds\s*:|['"](?:局|天|款)['"]/,
+    );
   });
 
   it('keeps the 44px touch target and the reduced-motion opt-out in CSS', () => {

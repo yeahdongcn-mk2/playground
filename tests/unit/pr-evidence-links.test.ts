@@ -373,6 +373,7 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/share/download-blob.ts',
       'src/share/report-card-renderer.ts',
       'src/share/challenge-compare-view.ts',
+      'src/share/achievement-copy.ts',
       'src/games/report-save-action.ts',
       'src/games/challenge-settlement.ts',
       'src/games/zhen-sha/settlement.ts',

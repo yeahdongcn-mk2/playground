@@ -3,8 +3,10 @@
  *
  * Pure helpers over the shared achievement catalogue and progress evaluation:
  * every page consumes the same answer for "which badges unlocked in this
- * settlement" and "which badge is closest next", so the unit (rounds, days or
- * games) and tie-breaking never drift per view.
+ * settlement" and "which badge is closest next", so the unit key (rounds, days
+ * or games) and tie-breaking never drift per view. User-visible unit labels
+ * live in a separate shared copy module; this pure rule module never carries
+ * copy.
  *
  * Everything here is deterministic and side-effect free: the module reads no
  * clock, storage, DOM, randomness or network, and it never mutates its inputs.
@@ -18,8 +20,8 @@ import {
   type AchievementProgress,
 } from './achievements';
 
-/** Unit shown next to a badge's remaining progress. */
-export type AchievementUnit = '局' | '天' | '款';
+/** Stable unit key for a badge's remaining progress; copy is mapped by views. */
+export type AchievementUnit = 'rounds' | 'days' | 'games';
 
 /** One badge unlocked by moving from `before` to `after`. */
 export interface AchievementHighlight {
@@ -112,13 +114,13 @@ export function nextAchievement(
 }
 
 /**
- * The unit a badge counts in: days for `daily-*`, games for `all-games`, and
- * rounds for every other badge in the catalogue.
+ * The stable unit key a badge counts in: `days` for `daily-*`, `games` for
+ * `all-games`, and `rounds` for every other badge in the catalogue.
  */
 export function achievementUnit(
   definition: AchievementDefinition,
 ): AchievementUnit {
-  if (definition.id === 'all-games') return '款';
-  if (DAILY_ACHIEVEMENT_IDS.has(definition.id)) return '天';
-  return '局';
+  if (definition.id === 'all-games') return 'games';
+  if (DAILY_ACHIEVEMENT_IDS.has(definition.id)) return 'days';
+  return 'rounds';
 }
