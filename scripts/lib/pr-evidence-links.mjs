@@ -115,6 +115,11 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
  * only when the module has no DOM, asset, style, rendered geometry or
  * user-visible text effect; every entry must also exist in the repository tree
  * (the contract test checks both the file and the test inventory).
+ *
+ * Recorded exception: `src/share/achievement-feedback.ts` derives the
+ * user-visible achievement units (`局` / `天` / `款`), but it is named as a
+ * pure-rule example for this allow-list; moving those labels out of the module
+ * is tracked in #1709.
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
@@ -146,9 +151,8 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/games/tetris/difficulty.ts',
   'src/games/tetris/engine.ts',
   'src/games/tetris/run-state.ts',
-  'src/games/zhen-sha/boss-chart-adapter.ts',
-  'src/games/zhen-sha/boss-chart.ts',
   'src/games/zhen-sha/bosses.ts',
+  'src/games/zhen-sha/debug.ts',
   'src/games/zhen-sha/engine.ts',
   'src/games/zhen-sha/ghost-session.ts',
   'src/share/achievement-feedback.ts',
@@ -164,6 +168,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/share/ghost-link.ts',
   'src/share/report-history.ts',
   'src/share/report-link.ts',
+  'src/share/report-summary.ts',
   'src/share/run-save.ts',
   'src/share/save-file.ts',
 ]);
