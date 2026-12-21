@@ -14,7 +14,7 @@ import { readBestScore } from '../../share/best-scores';
 import {
   announcerMessageFor,
   keyboardKeycapFor,
-  keyboardKeycapsFor,
+  type AnnouncerEvent,
 } from '../../share/keyboard-controls';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
@@ -82,15 +82,10 @@ const TETRIS_ACTIONS: readonly TetrisAction[] = [
   'restart',
 ];
 
-/** Shared keycap labels for the Tetris control panel, keyed by key code. */
-const TETRIS_KEYCAP_BY_CODE = new Map(
-  keyboardKeycapsFor('tetris').map(({ code, keycap }) => [code, keycap] as const),
-);
-
 /** Render one panel `<kbd>` from the shared Tetris keycap contract. */
 function tetrisKeycap(code: string): string {
-  const keycap = keyboardKeycapFor('tetris', code) ?? TETRIS_KEYCAP_BY_CODE.get(code);
-  if (keycap === undefined) {
+  const keycap = keyboardKeycapFor('tetris', code);
+  if (keycap === null) {
     throw new Error(`Missing shared Tetris keycap for "${code}".`);
   }
   return `<kbd data-code="${code}">${keycap}</kbd>`;
@@ -717,7 +712,7 @@ export async function mountTetris(
     });
   }
 
-  function sync(result?: StepResult): void {
+  function sync(result?: StepResult, announcement?: AnnouncerEvent): void {
     const state = engine.state;
 
     // Hiding the overlay while one of its buttons owns focus would leave focus
@@ -856,10 +851,15 @@ export async function mountTetris(
       persistRun();
     }
 
-    const previousStatus = lastStatus;
     const statusChanged = state.status !== lastStatus;
+    if (statusChanged && state.status === 'gameover') {
+      announce('end');
+    } else if (announcement !== undefined && state.status !== 'gameover') {
+      announce(announcement);
+    } else if (statusChanged && state.status === 'paused') {
+      announce('pause');
+    }
     if (statusChanged) {
-      announce(state.status, previousStatus);
       lastStatus = state.status;
     }
 
@@ -879,23 +879,11 @@ export async function mountTetris(
     }
   }
 
-  function announce(status: TetrisStatus, previousStatus: TetrisStatus): void {
-    if (status === 'paused') {
-      setText(announcer, announcerMessageFor('tetris', 'pause'));
-    } else if (status === 'gameover') {
-      setText(announcer, announcerMessageFor('tetris', 'end'));
-    } else if (status === 'running') {
-      setText(
-        announcer,
-        announcerMessageFor(
-          'tetris',
-          previousStatus === 'paused' ? 'resume' : 'start',
-        ),
-      );
-    }
+  function announce(event: AnnouncerEvent): void {
+    setText(announcer, announcerMessageFor('tetris', event));
   }
 
-  function startRun(): void {
+  function startRun(announcement: AnnouncerEvent = 'start'): void {
     blurActiveElement();
     // A fresh round replaces any stored unfinished round and is written again
     // immediately by the sync below once the engine enters running.
@@ -912,7 +900,7 @@ export async function mountTetris(
     runRecordedBest = 0;
     services.audio.unlock();
     services.audio.play('start');
-    sync();
+    sync(undefined, announcement);
   }
 
   /**
@@ -956,8 +944,12 @@ export async function mountTetris(
     resumeState = null;
     runEpoch += 1;
     services.audio.unlock();
-    sync();
-    setText(announcer, announcerMessageFor('tetris', 'resume'));
+    // Restoring a paused round keeps sync()'s pause announcement; only a
+    // restored running round is an actual continuation of play.
+    sync(
+      undefined,
+      restored.engine.currentStatus === 'running' ? 'resume' : undefined,
+    );
   }
 
   /** Discard the stored round and immediately open a fresh one. */
@@ -980,7 +972,7 @@ export async function mountTetris(
     roundSeed = nextSeed();
     engine.restart(roundSeed);
     roundConfig = { difficulty: currentDifficulty };
-    startRun();
+    startRun('restart');
   }
 
   /**
@@ -1029,7 +1021,7 @@ export async function mountTetris(
     } else if (engine.currentStatus === 'paused') {
       engine.resume();
       services.audio.unlock();
-      sync();
+      sync(undefined, 'resume');
     }
   }
 
@@ -1045,7 +1037,7 @@ export async function mountTetris(
       case 'paused':
         engine.resume();
         services.audio.unlock();
-        sync();
+        sync(undefined, 'resume');
         break;
       case 'gameover':
         restartRun();
@@ -1095,7 +1087,7 @@ export async function mountTetris(
       if (action === 'hardDrop') {
         engine.resume();
         services.audio.unlock();
-        sync();
+        sync(undefined, 'resume');
       }
       return;
     }
@@ -1290,7 +1282,7 @@ export async function mountTetris(
     activeRuntime.resume();
     if (pausedByVisibility) {
       pausedByVisibility = false;
-      announce('paused', lastStatus);
+      announce('pause');
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange);

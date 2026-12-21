@@ -3838,6 +3838,7 @@ describe('tetris run save resume', () => {
 
     resume!.click();
     expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(announcerOf(second.root).textContent).toBe('游戏继续');
     expect(textOf(second.root, 'score')).toBe('100');
     expect(textOf(second.root, 'lines')).toBe('1');
     expect(textOf(second.root, 'level')).toBe('1');
@@ -3927,6 +3928,7 @@ describe('tetris run save resume', () => {
     expect(resumeButton(second.root)?.textContent?.trim()).toBe('继续上一局');
     resumeButton(second.root)!.click();
     expect(textOf(second.root, 'status')).toBe('已暂停');
+    expect(announcerOf(second.root).textContent).toBe('游戏已暂停');
     expect(textOf(second.root, 'overlay-title')).toBe('已暂停');
     expect(second.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden).toBe(false);
     expect(resumeButton(second.root)).toBeNull();
@@ -3937,6 +3939,7 @@ describe('tetris run save resume', () => {
 
     primary(second.root).click();
     expect(textOf(second.root, 'status')).toBe('进行中');
+    expect(announcerOf(second.root).textContent).toBe('游戏继续');
     expect(readRun(store)?.state.engine.status).toBe('running');
   });
 
@@ -4451,6 +4454,85 @@ describe('tetris keyboard closed loop', () => {
     expect(textOf(view.root, 'status')).toBe('进行中');
     expect(
       view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+  });
+
+  it('announces a restart from pause instead of resuming the old round', async () => {
+    const view = await mountView(`${READY_HASH}&piece=T`);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    sceneState.callbacks?.onAction('pause');
+    expect(textOf(view.root, 'status')).toBe('已暂停');
+    expect(announcerOf(view.root).textContent).toBe('游戏已暂停');
+
+    sceneState.callbacks?.onAction('restart');
+    expect(textOf(view.root, 'status')).toBe('进行中');
+    expect(announcerOf(view.root).textContent).toBe('游戏重新开始');
+  });
+
+  it('routes scene primary actions through start, resume, continue and replay', async () => {
+    const closeMountedView = (): void => {
+      mounted?.handle.destroy();
+      mounted?.root.remove();
+      mounted = null;
+    };
+    const store = new MemoryStore();
+    const first = await mountView(`${READY_HASH}&piece=T`, store);
+    const readyPrimary = primary(first.root);
+    expect(readyPrimary.textContent?.trim()).toBe('开始游戏');
+    expect(document.activeElement).toBe(readyPrimary);
+
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(first.root, 'status')).toBe('进行中');
+    expect(announcerOf(first.root).textContent).toBe('游戏开始');
+    expect(
+      first.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+
+    sceneState.callbacks?.onAction('pause');
+    const pausedPrimary = primary(first.root);
+    expect(textOf(first.root, 'status')).toBe('已暂停');
+    expect(pausedPrimary.textContent?.trim()).toBe('继续游戏');
+    expect(document.activeElement).toBe(pausedPrimary);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(first.root, 'status')).toBe('进行中');
+    expect(announcerOf(first.root).textContent).toBe('游戏继续');
+    expect(
+      first.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+    closeMountedView();
+
+    const resumed = await mountView(READY_HASH, store);
+    const resumePrimary = primary(resumed.root);
+    expect(resumePrimary.textContent?.trim()).toBe('继续上一局');
+    expect(document.activeElement).toBe(resumePrimary);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(resumed.root, 'status')).toBe('进行中');
+    expect(announcerOf(resumed.root).textContent).toBe('游戏继续');
+    expect(resumed.root.querySelector('[data-testid="run-resume"]')).toBeNull();
+    expect(
+      document.activeElement?.closest('[data-testid="overlay"]'),
+    ).toBeNull();
+
+    playUntilGameOver(resumed);
+    const replay = primary(resumed.root);
+    expect(textOf(resumed.root, 'status')).toBe('已结束');
+    expect(replay.textContent?.trim()).toBe('再来一局');
+    expect(document.activeElement).toBe(replay);
+    sceneState.callbacks?.onAction('primary');
+    expect(textOf(resumed.root, 'status')).toBe('进行中');
+    expect(announcerOf(resumed.root).textContent).toBe('游戏重新开始');
+    expect(
+      resumed.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
     ).toBe(true);
     expect(
       document.activeElement?.closest('[data-testid="overlay"]'),
