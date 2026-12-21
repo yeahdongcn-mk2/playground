@@ -62,6 +62,10 @@ import {
   buildCaptureReport,
   probeResumeOpening,
 } from '../../../scripts/lib/plan-1570-probe.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  PLAN_1570_CAPTURE_SETTINGS,
+} from '../../../scripts/lib/plan-1570-shared.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1570/t1-minesweeper/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1570/t1-minesweeper';
@@ -73,10 +77,6 @@ const AFTER_COMMIT = '7574ebdbb905ab6147eb35c4d2641fb50612bb0f';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4683;
-const SCHEME = 'dark';
-const LOCALE = 'zh-CN';
-const TIMEZONE = 'UTC';
-const REDUCED_MOTION = 'reduce';
 const RUN_KEY = 'playground:v1:minesweeper.run';
 const SCENARIO_HASH =
   '#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1' +
@@ -91,12 +91,6 @@ const VIEWPORTS = Object.freeze([
   Object.freeze({ name: '320x640', width: 320, height: 640 }),
 ]);
 const DECLARED_TARGETS = Object.freeze([CAPTURE_TARGET_IDS.DESKTOP]);
-const CAPTURE_SETTINGS = Object.freeze({
-  colorScheme: SCHEME,
-  reducedMotion: REDUCED_MOTION,
-  locale: LOCALE,
-  timezoneId: TIMEZONE,
-});
 
 /** Fixed Minesweeper archive trees and resume-prompt source guards. */
 const TREE_OPTIONS = Object.freeze({
@@ -204,7 +198,7 @@ async function scenario({ page, phase, origin }) {
     runKey: RUN_KEY,
     titleSelector: TITLE_SELECTOR,
     bodySelector: BODY_SELECTOR,
-    reducedMotion: REDUCED_MOTION,
+    reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
     projectSavedState,
   });
   return { probe: { ...specificProbe, ...sharedProbe } };
@@ -217,8 +211,8 @@ function assertPhase({ assert, probe, errors, size, viewport, phase }) {
     probe,
     viewport,
     size,
-    locale: LOCALE,
-    timezone: TIMEZONE,
+    locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+    timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
   });
   assert('ready-status', probe.status === 'ready', String(probe.status));
   assert('ready-timer', probe.timer === '0:00', probe.timer);
@@ -276,7 +270,7 @@ try {
       `${phase}-minesweeper-resume-${viewport.name}.png`,
     scenario,
     assertPhase,
-    settings: CAPTURE_SETTINGS,
+    settings: PLAN_1570_CAPTURE_SETTINGS,
   };
   const beforeResult = await capturePhase(
     browser,
@@ -313,10 +307,10 @@ try {
       browserVersion,
       engine: 'chromium',
       target: CAPTURE_TARGET_IDS.DESKTOP,
-      theme: SCHEME,
-      reducedMotion: REDUCED_MOTION,
-      locale: LOCALE,
-      timezone: TIMEZONE,
+      theme: PLAN_1570_CAPTURE_ENVIRONMENT.theme,
+      reducedMotion: PLAN_1570_CAPTURE_ENVIRONMENT.reducedMotion,
+      locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+      timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
     }),
     scenario: {
       url: SCENARIO_HASH,
