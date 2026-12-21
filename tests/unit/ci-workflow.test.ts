@@ -276,6 +276,42 @@ describe('CI workflow', () => {
     expect(Object.keys(workflow.on ?? {})).toContain('pull_request');
   });
 
+  it('triggers verify on the default pull_request events plus description edits', () => {
+    const pullRequestTrigger = workflow.on?.pull_request;
+    expect(pullRequestTrigger, 'pull_request trigger should be declared').toBeTypeOf('object');
+    expect(pullRequestTrigger).not.toBeNull();
+    const types = (pullRequestTrigger as { types?: unknown }).types;
+    expect(Array.isArray(types), 'pull_request.types should be an explicit event list').toBe(true);
+    const eventTypes = types as string[];
+    for (const eventType of ['opened', 'synchronize', 'reopened', 'edited']) {
+      expect(
+        eventTypes,
+        `pull_request.types should include ${eventType}`,
+      ).toContain(eventType);
+    }
+    // Keep the trigger list explicit without duplicate events.
+    expect(new Set(eventTypes).size).toBe(eventTypes.length);
+
+    // README's CI section is the human-facing trigger contract and must name
+    // the same four events plus the latest-PR-body behavior on reruns.
+    const readme = readFileSync(README_PATH, 'utf8');
+    const start = readme.indexOf('### CI 检查顺序');
+    const end = readme.indexOf('\n### ', start);
+    const section = readme.slice(start, end === -1 ? undefined : end);
+    for (const fragment of [
+      '`pull_request`',
+      '`opened`',
+      '`synchronize`',
+      '`reopened`',
+      '`edited`',
+      '只更新 PR 描述',
+      '最新 PR 正文',
+      '重跑',
+    ]) {
+      expect(section, `README CI section must document ${fragment}`).toContain(fragment);
+    }
+  });
+
   it('keeps the verify job timeout and steps', () => {
     expect(verify).toBeDefined();
     expect(verify?.['runs-on']).toBe('ubuntu-latest');
@@ -933,9 +969,14 @@ describe('CI workflow', () => {
     for (const fragment of [
       '`PR evidence links`',
       '`pull_request`',
+      '`opened`',
+      '`synchronize`',
+      '`reopened`',
+      '`edited`',
       `\`${PR_EVIDENCE_LINKS_COMMAND}\``,
       '`GITHUB_TOKEN`',
       '`pull-requests: read`',
+      '最新 PR 正文',
       'Before/After',
     ]) {
       expect(section, `README CI section must document ${fragment}`).toContain(fragment);

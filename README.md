@@ -621,7 +621,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 ### CI 检查顺序
 
-`verify` job 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium、WebKit 与系统依赖，不再在运行时安装浏览器），按以下顺序执行，任一步失败立即中止，`timeout-minutes` 为 30：
+`verify` job 直接运行在固定 tag + digest 的官方 Playwright 镜像里（内置 Chromium、WebKit 与系统依赖，不再在运行时安装浏览器），按以下顺序执行，任一步失败立即中止，`timeout-minutes` 为 30。工作流在 push 到 `main` 与 `pull_request` 时触发；`pull_request` 显式监听 `opened`、`synchronize`、`reopened`、`edited`，其中 `edited` 让只更新 PR 描述（不推送提交）也能重新执行 `verify`：
 
 1. `Run pre-commit checks`
 2. `PR evidence links`
@@ -642,7 +642,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 17. `Check target e2e flakes`
 18. `WebKit narrow screenshot smoke test`
 
-检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`PR evidence links` 仅在 `pull_request` 事件运行，执行 `npm run check:pr-evidence-links -- --check-urls`；该步骤通过 `GITHUB_TOKEN`（workflow 权限 `pull-requests: read`）读取 PR 正文与改动文件，对 UI/证据类 PR 校验 Before/After 证据链接并要求每个证据 URL 返回 HTTP 200，缺少证据或引用 `agent/...` 等可变分支时失败并输出具体缺失分组或 URL，符合 AGENTS.md §5 的固定 commit SHA 或 `main` 链接通过；非 UI/证据类 PR 跳过。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Production build` 之后先运行 `Pages build check`（`node scripts/check-pages-build.mjs --dist dist`）：它直接校验这次默认 base `/` 的 PR 构建产物（index 资源、precache、manifest、`sw.js` 占位符与绝对社交预览契约），因此合并前就能暴露部署期才会出现的失败；`deploy-pages.yml` 仍以 `PAGES_BASE_PATH=/playground/` 构建、并在上传前运行同一条 CLI，作为合并后的真实发布验证。随后校验 PWA 产物：`PWA artifacts` 运行 `npm run check:pwa`，要求 `dist/sw.js` 与 `dist/pwa-build.json` 同当前 `dist/` 扫描一致、`sw.js` 没有未替换的 `__PWA_` 占位符，再进入预算与基线检查。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
+检查开始前先 checkout、固化容器内 `safe.directory`、`npm ci` 并安装 `pre-commit==4.7.0`。`PR evidence links` 仅在 `pull_request` 事件运行，执行 `npm run check:pr-evidence-links -- --check-urls`；该步骤通过 `GITHUB_TOKEN`（workflow 权限 `pull-requests: read`）读取 PR 正文与改动文件，重跑时会通过 GitHub API 读取最新 PR 正文而不是只依赖可能过期的事件负载，对 UI/证据类 PR 校验 Before/After 证据链接并要求每个证据 URL 返回 HTTP 200，缺少证据或引用 `agent/...` 等可变分支时失败并输出具体缺失分组或 URL，符合 AGENTS.md §5 的固定 commit SHA 或 `main` 链接通过；非 UI/证据类 PR 跳过。`Unit tests` 之后先运行 `Generate doc test counts`：PR 只生成不提交，只把实测计数写进工作区，供 `Verify doc test counts` 与 `Score baseline` 使用；合入 main 后 `doc-counts-sync` 重跑生成与校验，只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件。`Production build` 之后先运行 `Pages build check`（`node scripts/check-pages-build.mjs --dist dist`）：它直接校验这次默认 base `/` 的 PR 构建产物（index 资源、precache、manifest、`sw.js` 占位符与绝对社交预览契约），因此合并前就能暴露部署期才会出现的失败；`deploy-pages.yml` 仍以 `PAGES_BASE_PATH=/playground/` 构建、并在上传前运行同一条 CLI，作为合并后的真实发布验证。随后校验 PWA 产物：`PWA artifacts` 运行 `npm run check:pwa`，要求 `dist/sw.js` 与 `dist/pwa-build.json` 同当前 `dist/` 扫描一致、`sw.js` 没有未替换的 `__PWA_` 占位符，再进入预算与基线检查。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`；`Score baseline` 只对比 `docs/score-baseline.json`，不传 `--update`；`verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交），基线退化（含基线损坏）会让 job 直接失败。`flake-watch` 是独立的每日巡检（30 分钟预算），不在 PR 关键路径上。
 
 ### 浏览器覆盖范围
 
