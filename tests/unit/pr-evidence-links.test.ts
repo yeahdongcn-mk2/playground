@@ -47,6 +47,7 @@ const PURE_RULE_PATHS = [
   'src/games/report-summary.ts',
   'src/games/snake/debug.ts',
   'src/games/snake/difficulty.ts',
+  'src/games/snake/duel-view-contract.ts',
   'src/games/snake/duel.ts',
   'src/games/snake/engine.ts',
   'src/games/snake/fixed-ticks.ts',
@@ -500,6 +501,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/duel-view-contract.test.ts',
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
         'src/games/snake/fixed-ticks.ts',
@@ -558,6 +561,12 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     expect(
       requiresPrEvidenceForChangedFiles([
         'src/games/snake/duel.ts',
+        'src/games/snake/snake-view.ts',
+      ]),
+    ).toBe(true);
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'src/games/snake/duel-view-contract.ts',
         'src/games/snake/snake-view.ts',
       ]),
     ).toBe(true);
@@ -792,12 +801,30 @@ describe('validatePrEvidenceLinks', () => {
     expect(testOnlyPr.requiresEvidence).toBe(false);
   });
 
+  it('skips Before/After evidence for the snake duel view contract PR files', () => {
+    const result = validatePrEvidenceLinks('Refs #1693', {
+      changedFiles: [
+        'src/games/snake/debug.ts',
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/duel-view-contract.test.ts',
+      ],
+    });
+    expect(result).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+  });
+
   it('skips Before/After evidence for allow-listed pure-rule src modules and colocated tests', () => {
     const result = validatePrEvidenceLinks('No evidence links.', {
       changedFiles: [
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/duel-view-contract.test.ts',
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
         'src/games/snake/fixed-ticks.ts',
