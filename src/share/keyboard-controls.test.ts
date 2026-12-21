@@ -12,14 +12,19 @@ import {
   INTERACTIVE_ROLES,
   KEYBOARD_CONTROLS,
   KEYBOARD_GAME_IDS,
+  KEYCAP_LABELS,
   NATIVE_ACTIVATION_CODES,
+  UNKNOWN_KEYCAP_LABEL,
   announcerMessageFor,
   isInteractiveFocusTarget,
   isKeyboardGameId,
+  keycapLabelForCode,
   keyboardActionForCode,
   keyboardControlFor,
   keyboardControlsFor,
   keyboardControlsForCode,
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
   shouldPreserveNativeActivation,
   type FocusTargetDescriptor,
   type KeyboardControl,
@@ -41,12 +46,86 @@ const GAMES: readonly KeyboardGameId[] = [
   'zhen-sha',
 ];
 
-const CLASSIC_GAMES: readonly KeyboardGameId[] = [
+type ClassicGameId = 'snake' | 'tetris' | '2048' | 'breakout';
+
+const CLASSIC_GAMES: readonly ClassicGameId[] = [
   'snake',
   'tetris',
   '2048',
   'breakout',
 ];
+
+const EXPECTED_KEYCAP_LABELS = {
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  KeyW: 'W',
+  KeyA: 'A',
+  KeyS: 'S',
+  KeyD: 'D',
+  Space: '空格',
+  Enter: 'Enter',
+  KeyP: 'P',
+  Escape: 'Esc',
+  KeyR: 'R',
+  KeyF: 'F',
+} as const;
+
+/** Codes and keycaps shown by each classic game's current control panel. */
+const CLASSIC_PANEL_KEYCAPS: Readonly<
+  Record<ClassicGameId, readonly (readonly [string, string])[]>
+> = {
+  snake: [
+    ['ArrowUp', '↑'],
+    ['ArrowDown', '↓'],
+    ['ArrowLeft', '←'],
+    ['ArrowRight', '→'],
+    ['KeyW', 'W'],
+    ['KeyA', 'A'],
+    ['KeyS', 'S'],
+    ['KeyD', 'D'],
+    ['Space', '空格'],
+    ['Enter', 'Enter'],
+    ['KeyP', 'P'],
+    ['Escape', 'Esc'],
+    ['KeyR', 'R'],
+  ],
+  tetris: [
+    ['ArrowLeft', '←'],
+    ['ArrowRight', '→'],
+    ['KeyA', 'A'],
+    ['KeyD', 'D'],
+    ['ArrowUp', '↑'],
+    ['KeyW', 'W'],
+    ['ArrowDown', '↓'],
+    ['KeyS', 'S'],
+    ['Space', '空格'],
+    ['KeyP', 'P'],
+    ['Escape', 'Esc'],
+    ['KeyR', 'R'],
+  ],
+  '2048': [
+    ['ArrowUp', '↑'],
+    ['ArrowDown', '↓'],
+    ['ArrowLeft', '←'],
+    ['ArrowRight', '→'],
+    ['KeyW', 'W'],
+    ['KeyA', 'A'],
+    ['KeyS', 'S'],
+    ['KeyD', 'D'],
+    ['KeyR', 'R'],
+  ],
+  breakout: [
+    ['ArrowLeft', '←'],
+    ['ArrowRight', '→'],
+    ['KeyA', 'A'],
+    ['KeyD', 'D'],
+    ['Space', '空格'],
+    ['Enter', 'Enter'],
+    ['KeyR', 'R'],
+  ],
+};
 
 const PHASES: readonly KeyboardPhase[] = ['press', 'release', 'tap'];
 
@@ -238,6 +317,121 @@ describe('keyboard lookup helpers', () => {
     expect(keyboardActionForCode('snake', 'ArrowUp')).toBe(
       keyboardActionForCode('snake', 'ArrowUp'),
     );
+  });
+});
+
+describe('keyboard panel keycap contract', () => {
+  it('pins the display label for every shared control code', () => {
+    expect(Object.isFrozen(KEYCAP_LABELS)).toBe(true);
+    expect(KEYCAP_LABELS).toEqual(EXPECTED_KEYCAP_LABELS);
+    for (const gameId of GAMES) {
+      for (const control of keyboardControlsFor(gameId)) {
+        const expected =
+          EXPECTED_KEYCAP_LABELS[
+            control.code as keyof typeof EXPECTED_KEYCAP_LABELS
+          ];
+        expect(
+          Object.hasOwn(KEYCAP_LABELS, control.code),
+          `${gameId}:${control.code}`,
+        ).toBe(true);
+        expect(
+          keycapLabelForCode(control.code),
+          `${gameId}:${control.code}`,
+        ).toBe(expected);
+        expect(
+          keycapLabelForCode(control.code),
+          `${gameId}:${control.code}`,
+        ).not.toBe(UNKNOWN_KEYCAP_LABEL);
+      }
+    }
+    expect(keycapLabelForCode('KeyF')).toBe('F');
+  });
+
+  it('maps every code shown in the four classic control panels to its keycap', () => {
+    for (const gameId of CLASSIC_GAMES) {
+      const tableCodes = new Set(
+        keyboardControlsFor(gameId).map((control) => control.code),
+      );
+      const keycapByCode = new Map(
+        keyboardKeycapsFor(gameId).map((entry) => [entry.code, entry.keycap]),
+      );
+      const expected = CLASSIC_PANEL_KEYCAPS[gameId];
+      expect(expected.length, gameId).toBeGreaterThan(0);
+      for (const [code, keycap] of expected) {
+        expect(tableCodes.has(code), `${gameId}:${code}`).toBe(true);
+        expect(keycapLabelForCode(code), `${gameId}:${code}`).toBe(keycap);
+        expect(keyboardKeycapFor(gameId, code), `${gameId}:${code}`).toBe(
+          keycap,
+        );
+        expect(keycapByCode.get(code), `${gameId}:${code}`).toBe(keycap);
+      }
+      expect(
+        new Set(expected.map(([code]) => code)).size,
+        `${gameId}: duplicate panel code`,
+      ).toBe(expected.length);
+    }
+  });
+
+  it('derives distinct frozen keycaps in keyboardControlsFor order', () => {
+    for (const gameId of GAMES) {
+      const keycaps = keyboardKeycapsFor(gameId);
+      expect(Object.isFrozen(keycaps), gameId).toBe(true);
+      expect(keycaps.map((entry) => entry.code), gameId).toEqual([
+        ...byCode(gameId).keys(),
+      ]);
+      for (const entry of keycaps) {
+        expect(Object.isFrozen(entry), `${gameId}:${entry.code}`).toBe(true);
+        expect(entry.keycap, `${gameId}:${entry.code}`).toBe(
+          keycapLabelForCode(entry.code),
+        );
+        expect(entry.keycap, `${gameId}:${entry.code}`).not.toBe(
+          UNKNOWN_KEYCAP_LABEL,
+        );
+      }
+    }
+    expect(
+      keyboardKeycapsFor('tetris').filter((entry) => entry.code === 'ArrowDown'),
+    ).toHaveLength(1);
+    expect(
+      keyboardKeycapsFor('breakout').filter((entry) => entry.code === 'ArrowLeft'),
+    ).toHaveLength(1);
+    expect(keyboardKeycapsFor('snake')).toEqual(keyboardKeycapsFor('snake'));
+  });
+
+  it('falls back safely for unknown codes, games and prototype names', () => {
+    expect(UNKNOWN_KEYCAP_LABEL).toBe('?');
+    for (const code of [
+      '',
+      'NoSuchKey',
+      'keyr',
+      'Space ',
+      'toString',
+      '__proto__',
+      'constructor',
+      'hasOwnProperty',
+    ]) {
+      expect(() => keycapLabelForCode(code), code).not.toThrow();
+      expect(keycapLabelForCode(code), code).toBe(UNKNOWN_KEYCAP_LABEL);
+    }
+    for (const gameId of [
+      'blank',
+      'unknown-game',
+      '',
+      'snake ',
+      'toString',
+      '__proto__',
+    ]) {
+      expect(() => keyboardKeycapsFor(gameId), gameId).not.toThrow();
+      const keycaps = keyboardKeycapsFor(gameId);
+      expect(keycaps, gameId).toEqual([]);
+      expect(Object.isFrozen(keycaps), gameId).toBe(true);
+      expect(() => keyboardKeycapFor(gameId, 'Space'), gameId).not.toThrow();
+      expect(keyboardKeycapFor(gameId, 'Space'), gameId).toBeNull();
+    }
+    expect(keyboardKeycapFor('snake', 'NoSuchKey')).toBeNull();
+    expect(keyboardKeycapFor('snake', 'KeyF')).toBeNull();
+    expect(keyboardKeycapFor('minesweeper', 'KeyF')).toBe('F');
+    expect(keyboardKeycapFor('zhen-sha', 'Space')).toBe('空格');
   });
 });
 

@@ -209,6 +209,98 @@ export function keyboardActionForCode(
   return keyboardControlFor(gameId, code, phase)?.action ?? null;
 }
 
+/**
+ * Control-panel keycap copy for each `KeyboardEvent.code` in the shared table.
+ *
+ * The labels preserve the existing visible panel wording: arrow glyphs for
+ * direction keys, uppercase letters for WASD and letter shortcuts, `空格` for
+ * Space and `Esc` for Escape. This is display-only data; it never changes which
+ * keys a game handles or what a press does.
+ */
+export const KEYCAP_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  KeyW: 'W',
+  KeyA: 'A',
+  KeyS: 'S',
+  KeyD: 'D',
+  Space: '空格',
+  Enter: 'Enter',
+  KeyP: 'P',
+  Escape: 'Esc',
+  KeyR: 'R',
+  KeyF: 'F',
+});
+
+/** Display fallback for a code that has no explicit keycap copy. */
+export const UNKNOWN_KEYCAP_LABEL = '?';
+
+/** One distinct keycap shown for a game's controls. */
+export interface KeyboardKeycap {
+  /** Stable `KeyboardEvent.code` value. */
+  readonly code: string;
+  /** Control-panel keycap copy, e.g. `↑`, `W`, `空格` or `Esc`. */
+  readonly keycap: string;
+}
+
+const EMPTY_KEYCAPS: readonly KeyboardKeycap[] = Object.freeze([]);
+
+/**
+ * Return the control-panel keycap copy for one `KeyboardEvent.code`.
+ *
+ * Unknown, empty and prototype-inherited names fall back to
+ * `UNKNOWN_KEYCAP_LABEL` and never throw. Only own keys of KEYCAP_LABELS match.
+ */
+export function keycapLabelForCode(code: string): string {
+  return Object.hasOwn(KEYCAP_LABELS, code)
+    ? (KEYCAP_LABELS[code] ?? UNKNOWN_KEYCAP_LABEL)
+    : UNKNOWN_KEYCAP_LABEL;
+}
+
+/**
+ * Return the distinct keycaps for a game in `keyboardControlsFor` order.
+ *
+ * A press/release pair yields one keycap entry because the panel shows the
+ * code once. Unknown or blank game ids return a frozen empty list without
+ * throwing; every entry is a frozen `{ code, keycap }` pair.
+ */
+export function keyboardKeycapsFor(gameId: string): readonly KeyboardKeycap[] {
+  const controls = keyboardControlsFor(gameId);
+  if (controls.length === 0) {
+    return EMPTY_KEYCAPS;
+  }
+  const seen = new Set<string>();
+  const keycaps: KeyboardKeycap[] = [];
+  for (const control of controls) {
+    if (seen.has(control.code)) {
+      continue;
+    }
+    seen.add(control.code);
+    keycaps.push(
+      Object.freeze({
+        code: control.code,
+        keycap: keycapLabelForCode(control.code),
+      }),
+    );
+  }
+  return Object.freeze(keycaps);
+}
+
+/**
+ * Return one game/code keycap, or `null` when that game does not bind the code.
+ *
+ * Unknown games and unknown codes return `null` without throwing, matching
+ * `keyboardActionForCode`. The keycap itself still resolves through
+ * `keycapLabelForCode`, so known codes always get their stable panel copy.
+ */
+export function keyboardKeycapFor(gameId: string, code: string): string | null {
+  return keyboardControlFor(gameId, code) === null
+    ? null
+    : keycapLabelForCode(code);
+}
+
 /** ARIA roles that activate natively with Enter or Space. */
 export const INTERACTIVE_ROLES = Object.freeze([
   'button',
