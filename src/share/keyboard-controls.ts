@@ -233,8 +233,11 @@ export const INTERACTIVE_ROLES = Object.freeze([
  *
  * A game must not intercept Enter or Space while focus sits on one of these
  * elements; direction keys and other game shortcuts remain available. The role
- * selectors are generated from INTERACTIVE_ROLES so the DOM selector and
- * isInteractiveFocusTarget cannot drift apart.
+ * selectors are generated from INTERACTIVE_ROLES with whitespace-tokenized,
+ * ASCII case-insensitive matching (`~=`, `i`) to match the predicate, and the
+ * contenteditable selectors include the empty value plus case-insensitive
+ * `true` / `plaintext-only` so the DOM selector and isInteractiveFocusTarget
+ * cannot drift apart.
  */
 export const INTERACTIVE_FOCUS_SELECTOR = [
   'a[href]',
@@ -242,9 +245,10 @@ export const INTERACTIVE_FOCUS_SELECTOR = [
   'input',
   'select',
   'textarea',
-  ...INTERACTIVE_ROLES.map((role) => `[role="${role}"]`),
-  '[contenteditable="true"]',
-  '[contenteditable="plaintext-only"]',
+  ...INTERACTIVE_ROLES.map((role) => `[role~="${role}" i]`),
+  '[contenteditable=""]',
+  '[contenteditable="true" i]',
+  '[contenteditable="plaintext-only" i]',
 ].join(', ');
 
 /** Key codes that must preserve native activation on interactive controls. */
@@ -269,7 +273,9 @@ function hasInteractiveRole(role: string | null | undefined): boolean {
   if (typeof role !== 'string') {
     return false;
   }
-  const tokens = role.toLowerCase().split(/\s+/);
+  // CSS `[role~="..."]` splits on ASCII whitespace only, so use the same
+  // separator here instead of the broader JavaScript `\s` class.
+  const tokens = role.toLowerCase().trim().split(/[\t\n\f\r ]+/);
   return tokens.some((token) =>
     (INTERACTIVE_ROLES as readonly string[]).includes(token),
   );
@@ -359,44 +365,35 @@ export const ANNOUNCER_MESSAGES: Readonly<Record<AnnouncerEvent, string>> =
 
 type AnnouncerGameMessages = Partial<Record<AnnouncerEvent, string>>;
 
-/** Existing game-specific announcer copy, where it differs from the fallback. */
+/**
+ * Existing game-specific announcer copy that differs from the shared fallback.
+ *
+ * Entries whose existing view copy equals ANNOUNCER_MESSAGES are omitted so the
+ * fallback stays the single source; games with no distinct copy keep an empty
+ * frozen map and still resolve every event through announcerMessageFor().
+ */
 export const ANNOUNCER_GAME_MESSAGES: Readonly<
   Record<KeyboardGameId, Readonly<AnnouncerGameMessages>>
 > = Object.freeze({
   snake: Object.freeze({
-    start: '游戏开始',
-    pause: '游戏已暂停',
-    end: '游戏结束',
     win: '你赢了，棋盘已被填满',
   }),
-  tetris: Object.freeze({
-    start: '游戏开始',
-    pause: '游戏已暂停',
-    end: '游戏结束',
-  }),
+  tetris: Object.freeze({}),
   '2048': Object.freeze({
-    start: '游戏开始',
     resume: '继续上一局',
-    restart: '游戏重新开始',
     end: '游戏结束，无路可走',
   }),
   breakout: Object.freeze({
-    start: '游戏开始',
     resume: '继续上一局',
-    restart: '游戏重新开始',
     end: '游戏结束，生命用完了',
   }),
   minesweeper: Object.freeze({
-    start: '游戏开始',
     resume: '已继续上一局',
-    restart: '游戏重新开始',
-    mine: '踩到地雷，本局结束',
     win: '扫雷成功，全部安全格已翻开',
   }),
   'zhen-sha': Object.freeze({
     start: '新的一局开始',
     win: '你赢了，一棍定魂',
-    defeat: '你被黑煞击倒',
   }),
 });
 

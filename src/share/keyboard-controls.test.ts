@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ANNOUNCER_ARIA_LIVE,
@@ -19,13 +21,14 @@ import {
   keyboardControlsFor,
   keyboardControlsForCode,
   shouldPreserveNativeActivation,
+  type FocusTargetDescriptor,
   type KeyboardControl,
   type KeyboardGameId,
   type KeyboardPhase,
 } from './keyboard-controls';
 
 const SOURCE = readFileSync(
-  new URL('./keyboard-controls.ts', import.meta.url),
+  join(process.cwd(), 'src', 'share', 'keyboard-controls.ts'),
   'utf8',
 );
 
@@ -244,7 +247,10 @@ describe('focus rule', () => {
       'input',
       'select',
       'textarea',
-      '[role="button"]',
+      '[role~="button" i]',
+      '[contenteditable=""]',
+      '[contenteditable="true" i]',
+      '[contenteditable="plaintext-only" i]',
     ]) {
       expect(INTERACTIVE_FOCUS_SELECTOR).toContain(selector);
     }
@@ -254,18 +260,110 @@ describe('focus rule', () => {
 
   it('keeps the selector role list identical to INTERACTIVE_ROLES', () => {
     const selectorRoles = [
-      ...INTERACTIVE_FOCUS_SELECTOR.matchAll(/\[role="([^"]+)"\]/g),
+      ...INTERACTIVE_FOCUS_SELECTOR.matchAll(/\[role~="([^"]+)" i\]/g),
     ].map((match) => match[1]);
     expect(selectorRoles).toEqual([...INTERACTIVE_ROLES]);
   });
 
   it('lists every interactive role in the selector and predicate', () => {
     for (const role of INTERACTIVE_ROLES) {
-      expect(INTERACTIVE_FOCUS_SELECTOR).toContain(`[role="${role}"]`);
+      expect(INTERACTIVE_FOCUS_SELECTOR).toContain(`[role~="${role}" i]`);
       expect(
         isInteractiveFocusTarget({ tagName: 'div', role }),
         role,
       ).toBe(true);
+    }
+  });
+
+  it('agrees with isInteractiveFocusTarget for the focused element via closest()', () => {
+    const cases: readonly {
+      readonly html: string;
+      readonly target: FocusTargetDescriptor;
+      readonly expected: boolean;
+    }[] = [
+      {
+        html: '<a href="#/games">x</a>',
+        target: { tagName: 'A', href: '#/games' },
+        expected: true,
+      },
+      {
+        html: '<a>x</a>',
+        target: { tagName: 'A', href: null },
+        expected: false,
+      },
+      { html: '<button>x</button>', target: { tagName: 'BUTTON' }, expected: true },
+      { html: '<input>', target: { tagName: 'INPUT' }, expected: true },
+      { html: '<select></select>', target: { tagName: 'SELECT' }, expected: true },
+      { html: '<textarea></textarea>', target: { tagName: 'TEXTAREA' }, expected: true },
+      {
+        html: '<div role="button">x</div>',
+        target: { tagName: 'DIV', role: 'button' },
+        expected: true,
+      },
+      {
+        html: '<div role="BUTTON">x</div>',
+        target: { tagName: 'DIV', role: 'BUTTON' },
+        expected: true,
+      },
+      {
+        html: '<div role="  BUTTON  checkbox ">x</div>',
+        target: { tagName: 'DIV', role: '  BUTTON  checkbox ' },
+        expected: true,
+      },
+      {
+        html: '<div role="foo button">x</div>',
+        target: { tagName: 'DIV', role: 'foo button' },
+        expected: true,
+      },
+      {
+        html: '<div role="menuitemradio">x</div>',
+        target: { tagName: 'DIV', role: 'menuitemradio' },
+        expected: true,
+      },
+      {
+        html: '<div role="presentation">x</div>',
+        target: { tagName: 'DIV', role: 'presentation' },
+        expected: false,
+      },
+      {
+        html: '<div contenteditable="">x</div>',
+        target: { tagName: 'DIV', isContentEditable: true },
+        expected: true,
+      },
+      {
+        html: '<div contenteditable="true">x</div>',
+        target: { tagName: 'DIV', isContentEditable: true },
+        expected: true,
+      },
+      {
+        html: '<div contenteditable="TRUE">x</div>',
+        target: { tagName: 'DIV', isContentEditable: true },
+        expected: true,
+      },
+      {
+        html: '<div contenteditable="plaintext-only">x</div>',
+        target: { tagName: 'DIV', isContentEditable: true },
+        expected: true,
+      },
+      {
+        html: '<div contenteditable="false">x</div>',
+        target: { tagName: 'DIV', isContentEditable: false },
+        expected: false,
+      },
+      { html: '<div>x</div>', target: { tagName: 'DIV' }, expected: false },
+    ];
+
+    for (const { html, target, expected } of cases) {
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      const element = host.firstElementChild;
+      expect(element, html).not.toBeNull();
+      const matchedBySelector =
+        element?.closest(INTERACTIVE_FOCUS_SELECTOR) !== null;
+      expect(matchedBySelector, `selector: ${html}`).toBe(expected);
+      expect(isInteractiveFocusTarget(target), `predicate: ${html}`).toBe(
+        expected,
+      );
     }
   });
 
@@ -339,10 +437,45 @@ describe('screen-reader announcer contract', () => {
     expect(Object.isFrozen(ANNOUNCER_MESSAGES)).toBe(true);
   });
 
-  it('keeps each game-specific existing copy and falls back for the rest', () => {
+  it('pins the game-specific copy that differs from the fallback', () => {
     expect(Object.keys(ANNOUNCER_GAME_MESSAGES).sort()).toEqual(
       [...GAMES].sort(),
     );
+    expect(ANNOUNCER_GAME_MESSAGES.snake).toEqual({
+      win: '你赢了，棋盘已被填满',
+    });
+    expect(ANNOUNCER_GAME_MESSAGES.tetris).toEqual({});
+    expect(ANNOUNCER_GAME_MESSAGES['2048']).toEqual({
+      resume: '继续上一局',
+      end: '游戏结束，无路可走',
+    });
+    expect(ANNOUNCER_GAME_MESSAGES.breakout).toEqual({
+      resume: '继续上一局',
+      end: '游戏结束，生命用完了',
+    });
+    expect(ANNOUNCER_GAME_MESSAGES.minesweeper).toEqual({
+      resume: '已继续上一局',
+      win: '扫雷成功，全部安全格已翻开',
+    });
+    expect(ANNOUNCER_GAME_MESSAGES['zhen-sha']).toEqual({
+      start: '新的一局开始',
+      win: '你赢了，一棍定魂',
+    });
+
+    for (const gameId of GAMES) {
+      for (const [event, message] of Object.entries(
+        ANNOUNCER_GAME_MESSAGES[gameId],
+      )) {
+        expect(ANNOUNCER_EVENTS, `${gameId}.${event}`).toContain(event);
+        expect(
+          message,
+          `${gameId}.${event} duplicates the fallback`,
+        ).not.toBe(ANNOUNCER_MESSAGES[event as keyof typeof ANNOUNCER_MESSAGES]);
+      }
+    }
+  });
+
+  it('resolves existing view copy and falls back for shared or absent copy', () => {
     expect(announcerMessageFor('minesweeper', 'win')).toBe(
       '扫雷成功，全部安全格已翻开',
     );
@@ -358,6 +491,21 @@ describe('screen-reader announcer contract', () => {
     expect(announcerMessageFor('snake', 'win')).toBe('你赢了，棋盘已被填满');
     expect(announcerMessageFor('snake', 'flag')).toBe('已插旗');
     expect(announcerMessageFor('blank', 'start')).toBe('游戏开始');
+
+    // Shared copy is not duplicated in the per-game overrides, including the
+    // restart announcement that breakout does not actually emit.
+    expect(ANNOUNCER_GAME_MESSAGES.breakout).not.toHaveProperty('restart');
+    expect(announcerMessageFor('breakout', 'restart')).toBe(
+      ANNOUNCER_MESSAGES.restart,
+    );
+    expect(announcerMessageFor('snake', 'pause')).toBe(ANNOUNCER_MESSAGES.pause);
+    expect(announcerMessageFor('tetris', 'start')).toBe(ANNOUNCER_MESSAGES.start);
+    expect(announcerMessageFor('breakout', 'start')).toBe(
+      ANNOUNCER_MESSAGES.start,
+    );
+    expect(announcerMessageFor('minesweeper', 'restart')).toBe(
+      ANNOUNCER_MESSAGES.restart,
+    );
 
     for (const gameId of GAMES) {
       for (const event of ANNOUNCER_EVENTS) {
