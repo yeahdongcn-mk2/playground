@@ -5,6 +5,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  PLAN_1570_CAPTURE_SETTINGS,
+} from '../../scripts/lib/plan-1570-shared.mjs';
 import { digestProductTreeFiles } from '../../scripts/lib/product-tree-provenance.mjs';
 
 /**
@@ -710,6 +714,46 @@ describe('evidence/plan-1571 six-game resume-entry evidence guard', () => {
     expect(captureSource).toContain("source.includes('run-resume') && source.includes('run-discard')");
     expect(captureSource).toContain('scripts/lib/plan-1570-evidence.mjs');
     expect(captureSource).toContain('scripts/lib/plan-1570-probe.mjs');
+    expect(PLAN_1570_CAPTURE_SETTINGS).toEqual({
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+      locale: 'zh-CN',
+      timezoneId: 'UTC',
+    });
+    expect(PLAN_1570_CAPTURE_ENVIRONMENT).toEqual({
+      theme: 'dark',
+      reducedMotion: 'reduce',
+      locale: 'zh-CN',
+      timezone: 'UTC',
+    });
+    expect(captureSource).toContain('scripts/lib/plan-1570-shared.mjs');
+    expect(captureSource).toContain('PLAN_1570_CAPTURE_SETTINGS');
+    expect(captureSource).toContain('PLAN_1570_CAPTURE_ENVIRONMENT');
+    expect(captureSource).toContain('settings: PLAN_1570_CAPTURE_SETTINGS');
+    expect(captureSource).toMatch(
+      /reducedMotion:\s*PLAN_1570_CAPTURE_SETTINGS\.reducedMotion/,
+    );
+    for (const field of ['theme', 'reducedMotion', 'locale', 'timezone']) {
+      expect(captureSource).toMatch(
+        new RegExp(
+          `(?:${field}:\\s*PLAN_1570_CAPTURE_ENVIRONMENT\\.${field})`,
+        ),
+      );
+    }
+    for (const localName of [
+      'SCHEME',
+      'LOCALE',
+      'TIMEZONE',
+      'REDUCED_MOTION',
+      'CAPTURE_SETTINGS',
+    ]) {
+      expect(captureSource, `local ${localName} declaration`).not.toMatch(
+        new RegExp(`\\b(?:const|let|var)\\s+${localName}\\b`),
+      );
+    }
+    expect(captureSource).not.toMatch(/\bcolorScheme\s*:/);
+    expect(captureSource).not.toMatch(/\btimezoneId\s*:/);
+    expect(captureSource).not.toMatch(/['"](?:dark|reduce|zh-CN|UTC)['"]/);
   });
 
   it('declares one desktop container target and its fixed preview port', () => {
