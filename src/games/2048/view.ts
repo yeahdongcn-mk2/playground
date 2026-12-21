@@ -77,6 +77,13 @@ const DIRECTION_KEYCAP_CODES: ReadonlySet<string> = new Set([
   'KeyD',
 ]);
 
+/**
+ * Visible WASD order for the direction row. Labels still come from the shared
+ * contract, but the panel keeps its established W A S D layout instead of
+ * adopting the contract's W S A D listing order.
+ */
+const DIRECTION_LETTER_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const;
+
 /** Render shared keycap labels; copy comes only from the shared contract. */
 function keycapsHtml(codes: readonly string[], separator = ''): string {
   return codes
@@ -99,7 +106,9 @@ function keyboardPanelHtml(): string {
     .filter((entry) => DIRECTION_KEYCAP_CODES.has(entry.code))
     .map((entry) => entry.code);
   const arrowCodes = directionCodes.filter((code) => code.startsWith('Arrow'));
-  const letterCodes = directionCodes.filter((code) => code.startsWith('Key'));
+  const letterCodes = DIRECTION_LETTER_CODES.filter((code) =>
+    directionCodes.includes(code),
+  );
   const divider = '<span class="key-divider">/</span>';
   const directionKeys = `${keycapsHtml(arrowCodes)}${
     arrowCodes.length > 0 && letterCodes.length > 0 ? divider : ''
@@ -1248,13 +1257,22 @@ export async function mount2048(
     }
   }
 
-  /** Normalize the legacy key fallback so KeyboardEvent.code stays primary. */
+  /**
+   * Normalize legacy events without `KeyboardEvent.code` so `code` stays
+   * primary while key names map to the same contract codes. Single letters
+   * become `Key<X>` (matching `KeyR`, `KeyP`, `KeyW`, ...), Space/Spacebar
+   * becomes `Space`, and names such as `Enter` / `Escape` / arrows pass
+   * through unchanged.
+   */
   function keyboardCodeFor(event: KeyboardEvent): string {
     if (event.code !== '') {
       return event.code;
     }
     if (event.key === ' ' || event.key === 'Spacebar') {
       return 'Space';
+    }
+    if (/^[a-z]$/i.test(event.key)) {
+      return `Key${event.key.toUpperCase()}`;
     }
     return event.key;
   }
