@@ -3459,6 +3459,32 @@ describe('tetris per-difficulty best score', () => {
     );
   });
 
+  it('keeps focus on the settlement save button when a pending locked write settles', async () => {
+    const locks = new ManualLockManager();
+    installLocks(locks);
+    const store = new MemoryStore();
+    store.setItem(DIFFICULTY_KEY, 'normal');
+    store.setItem(BEST_KEYS.normal, '50');
+    const view = await mountView(SCORE_HASH, store);
+
+    clearOneLine(view);
+    expect(locks.pending).toBe(1);
+    settleAtScore(100);
+    const save = saveButtons(view.root)[0] as HTMLButtonElement | undefined;
+    expect(save).toBeDefined();
+    save!.focus();
+    expect(document.activeElement).toBe(save);
+
+    // Another tab raises the record while this run's write waits, so the
+    // settle callback's sync() has a visible effect (best becomes 500).
+    store.setItem(BEST_KEYS.normal, '500');
+    await locks.releaseNext();
+    await flushBestScoreWrites();
+
+    expect(textOf(view.root, 'best')).toBe('500');
+    expect(document.activeElement).toBe(save);
+  });
+
   it('ignores a late locked-write completion after restart for the next round flags', async () => {
     const locks = new ManualLockManager();
     installLocks(locks);
@@ -4372,15 +4398,21 @@ describe('tetris keyboard closed loop', () => {
       'Escape',
       'KeyR',
     ]);
-    // Every keycap shown is bound by the shared table, and the panel's labels
-    // match that table item by item instead of carrying local copy.
+    // Only the <kbd> keycaps are driven by the shared contract; the adjacent
+    // <dd> action labels stay the view's local copy so the panel's visible
+    // wording is unchanged. Enter is bound by the shared table and handled by
+    // the scene, but is intentionally omitted from the panel's displayed
+    // control list.
     const rendered = new Set(kbds.map((kbd) => kbd.dataset.code));
+    const sharedCodes = keyboardKeycapsFor('tetris').map(({ code }) => code);
+    expect(sharedCodes).toContain('Enter');
+    expect(rendered.has('Enter')).toBe(false);
     expect(
-      keyboardKeycapsFor('tetris')
-        .filter(({ code }) => code !== 'Enter')
-        .map(({ code }) => code)
+      sharedCodes
+        .filter((code) => code !== 'Enter')
         .every((code) => rendered.has(code)),
     ).toBe(true);
+    expect(rendered.size).toBe(sharedCodes.length - 1);
   });
 
   it('walks ready → start → move → pause/continue → gameover → replay from the keyboard', async () => {
