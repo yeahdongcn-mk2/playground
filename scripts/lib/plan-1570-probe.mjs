@@ -28,26 +28,23 @@ import {
   PLAYWRIGHT_IMAGE_REPOSITORY,
 } from './capture-env.mjs';
 import { CAPTURE_TARGET_IDS } from './capture-targets.mjs';
+import { PLAN_1570_CAPTURE_ENVIRONMENT } from './plan-1570-shared.mjs';
 
-/** Fixed dark theme shared by both resume-prompt evidence captures. */
-export const PROBE_THEME = 'dark';
-/** Fixed reduced-motion mode shared by both resume-prompt evidence captures. */
-export const PROBE_REDUCED_MOTION = 'reduce';
-/** Fixed locale shared by both resume-prompt evidence captures. */
-export const PROBE_LOCALE = 'zh-CN';
-/** Fixed timezone shared by both resume-prompt evidence captures. */
-export const PROBE_TIMEZONE = 'UTC';
+/** Fixed dark theme derived from the shared capture environment contract. */
+export const PROBE_THEME = PLAN_1570_CAPTURE_ENVIRONMENT.theme;
+/** Fixed reduced-motion mode derived from the shared capture environment contract. */
+export const PROBE_REDUCED_MOTION =
+  PLAN_1570_CAPTURE_ENVIRONMENT.reducedMotion;
+/** Fixed locale derived from the shared capture environment contract. */
+export const PROBE_LOCALE = PLAN_1570_CAPTURE_ENVIRONMENT.locale;
+/** Fixed timezone derived from the shared capture environment contract. */
+export const PROBE_TIMEZONE = PLAN_1570_CAPTURE_ENVIRONMENT.timezone;
 
 /** Selector of the shared resume-prompt overlay box. */
 export const RESUME_PROMPT_SELECTOR = '[data-testid="run-resume-prompt"]';
 
-/** Environment defaults recorded in every resume-prompt capture report. */
-export const PROBE_ENVIRONMENT = Object.freeze({
-  theme: PROBE_THEME,
-  reducedMotion: PROBE_REDUCED_MOTION,
-  locale: PROBE_LOCALE,
-  timezone: PROBE_TIMEZONE,
-});
+/** Environment defaults derived from the shared capture environment contract. */
+export const PROBE_ENVIRONMENT = PLAN_1570_CAPTURE_ENVIRONMENT;
 
 /** Raised when a shared probe, assertion or report schema value is invalid. */
 export class Plan1570ProbeError extends Error {
@@ -286,9 +283,12 @@ export async function probeResumeOpening(page, options) {
   requireNonEmptyString(titleSelector, 'probeResumeOpening titleSelector');
   requireNonEmptyString(bodySelector, 'probeResumeOpening bodySelector');
   requireNonEmptyString(promptSelector, 'probeResumeOpening promptSelector');
-  if (reducedMotion !== 'reduce' && reducedMotion !== 'no-preference') {
+  if (
+    reducedMotion !== PROBE_REDUCED_MOTION &&
+    reducedMotion !== 'no-preference'
+  ) {
     throw new Plan1570ProbeError(
-      `probeResumeOpening reducedMotion must be "reduce" or "no-preference"; got ${JSON.stringify(reducedMotion)}.`,
+      `probeResumeOpening reducedMotion must be "${PROBE_REDUCED_MOTION}" or "no-preference"; got ${JSON.stringify(reducedMotion)}.`,
     );
   }
   const raw = await page.evaluate(collectSharedResumeProbe, {
@@ -314,33 +314,6 @@ export async function probeResumeOpening(page, options) {
     document: raw.document,
     environment: raw.environment,
   };
-}
-
-/**
- * Create the phase assertion recorder used by the capture scripts.
- *
- * Each passing assertion is appended to `assertions` in call order; a failing
- * assertion throws {@link Plan1570ProbeError} with the same
- * `<label>: <name> failed (<detail>)` format the scripts already use.
- *
- * @param {string} label
- * @returns {{
- *   assert: (name: string, condition: unknown, detail?: string) => void,
- *   assertions: string[],
- * }}
- */
-export function createCaptureAsserter(label) {
-  const prefix = requireNonEmptyString(label, 'createCaptureAsserter label');
-  const assertions = [];
-  const assert = (name, condition, detail) => {
-    if (!condition) {
-      throw new Plan1570ProbeError(
-        `${prefix}: ${name} failed${detail ? ` (${detail})` : ''}`,
-      );
-    }
-    assertions.push(name);
-  };
-  return { assert, assertions };
 }
 
 function matchesExpected(actual, expected) {

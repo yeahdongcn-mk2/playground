@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -15,7 +17,6 @@ import {
   assertResumePrompt,
   buildCaptureEnvironment,
   buildCaptureReport,
-  createCaptureAsserter,
   parseSavedRun,
   probeResumeOpening,
   type BuildCaptureReportOptions,
@@ -23,6 +24,16 @@ import {
   type ProbeButton,
   type ResumeProbeResult,
 } from '../../scripts/lib/plan-1570-probe.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  Plan1570CaptureError,
+  createAssertionRecorder,
+} from '../../scripts/lib/plan-1570-shared.mjs';
+
+const PROBE_MODULE_PATH = resolve(
+  process.cwd(),
+  'scripts/lib/plan-1570-probe.mjs',
+);
 
 const RUN_KEY = 'playground:v1:minesweeper.run';
 const TITLE_SELECTOR = '#minesweeper-resume-title';
@@ -182,16 +193,21 @@ function commonInput(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function catchProbeError(run: () => void): Plan1570ProbeError {
+function catchCaptureError(run: () => void): Plan1570CaptureError {
   try {
     run();
   } catch (error) {
-    if (error instanceof Plan1570ProbeError) {
+    if (error instanceof Plan1570CaptureError) {
       return error;
     }
     throw error;
   }
-  throw new Error('Expected Plan1570ProbeError');
+  throw new Error('Expected Plan1570CaptureError');
+}
+
+function countQuotedLiteral(source: string, literal: string): number {
+  const escaped = literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return source.match(new RegExp(`['"]${escaped}['"]`, 'g'))?.length ?? 0;
 }
 
 beforeEach(() => {
@@ -391,7 +407,7 @@ describe('shared common capture assertions', () => {
   ];
 
   it('records all six common assertions in order on success', () => {
-    const { assert, assertions } = createCaptureAsserter('after 320x640');
+    const { assert, assertions } = createAssertionRecorder('after 320x640');
 
     assertCommonCapture(assert, commonInput());
 
@@ -466,9 +482,10 @@ describe('shared common capture assertions', () => {
     ];
 
     for (const { expected, detail, input } of failingInputs) {
-      const { assert, assertions } = createCaptureAsserter('after 320x640');
-      const error = catchProbeError(() => assertCommonCapture(assert, input));
-      expect(error.name).toBe('Plan1570ProbeError');
+      const { assert, assertions } = createAssertionRecorder('after 320x640');
+      const error = catchCaptureError(() => assertCommonCapture(assert, input));
+      expect(error).toBeInstanceOf(Plan1570CaptureError);
+      expect(error.name).toBe('Plan1570CaptureError');
       expect(error.message).toBe(
         `after 320x640: ${expected} failed (${detail})`,
       );
@@ -495,7 +512,7 @@ describe('shared resume prompt assertions', () => {
   ];
 
   it('records all prompt, button and overlap assertions in report order', () => {
-    const { assert, assertions } = createCaptureAsserter('after 320x640');
+    const { assert, assertions } = createAssertionRecorder('after 320x640');
 
     assertResumePrompt(assert, makeProbe(), {
       viewport: BASE_VIEWPORT,
@@ -525,7 +542,7 @@ describe('shared resume prompt assertions', () => {
   }
 
   it('records the Before-phase no-prompt assertions in report order', () => {
-    const { assert, assertions } = createCaptureAsserter('before 320x640');
+    const { assert, assertions } = createAssertionRecorder('before 320x640');
 
     assertNoResumePrompt(assert, noResumeProbe());
 
@@ -556,8 +573,9 @@ describe('shared resume prompt assertions', () => {
     ];
 
     for (const { expected, probe } of cases) {
-      const { assert, assertions } = createCaptureAsserter('before 320x640');
-      const error = catchProbeError(() => assertNoResumePrompt(assert, probe));
+      const { assert, assertions } = createAssertionRecorder('before 320x640');
+      const error = catchCaptureError(() => assertNoResumePrompt(assert, probe));
+      expect(error).toBeInstanceOf(Plan1570CaptureError);
       expect(error.message).toBe(`before 320x640: ${expected} failed`);
       expect(assertions).not.toContain(expected);
     }
@@ -613,14 +631,15 @@ describe('shared resume prompt assertions', () => {
     ];
 
     for (const { expected, probe, title = '继续上一局？', body = /^上一局/ } of cases) {
-      const { assert, assertions } = createCaptureAsserter('after 320x640');
-      const error = catchProbeError(() =>
+      const { assert, assertions } = createAssertionRecorder('after 320x640');
+      const error = catchCaptureError(() =>
         assertResumePrompt(assert, probe, {
           viewport: BASE_VIEWPORT,
           title,
           body,
         }),
       );
+      expect(error).toBeInstanceOf(Plan1570CaptureError);
       expect(error.message).toContain(`after 320x640: ${expected} failed`);
       expect(assertions).not.toContain(expected);
     }
@@ -678,6 +697,19 @@ describe('shared capture report environment and schema', () => {
       locale: 'zh-CN',
       timezone: 'UTC',
     });
+    expect(PROBE_ENVIRONMENT).toBe(PLAN_1570_CAPTURE_ENVIRONMENT);
+  });
+
+  it('defines no duplicate asserter or fixed environment literals in the probe module', () => {
+    const source = readFileSync(PROBE_MODULE_PATH, 'utf8');
+    expect(source).not.toMatch(/createCaptureAsserter|CaptureAsserter/);
+    expect(source).toContain("from './plan-1570-shared.mjs'");
+    const code = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    for (const literal of ['dark', 'reduce', 'zh-CN', 'UTC']) {
+      expect(countQuotedLiteral(code, literal)).toBe(0);
+    }
   });
 
   it('defaults host source, dpr and platform and rejects a missing browser version', () => {

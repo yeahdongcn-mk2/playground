@@ -4,6 +4,7 @@
  * (`scripts/lib/plan-1570-probe.mjs`).
  */
 import type { Page } from '@playwright/test';
+import type { Plan1570AssertionRecorder } from './plan-1570-shared.mjs';
 
 /** Fixed dark theme shared by both resume-prompt evidence captures. */
 export const PROBE_THEME: 'dark';
@@ -157,15 +158,6 @@ export function probeResumeOpening<TState = unknown>(
   options: ProbeResumeOpeningOptions<TState>,
 ): Promise<ResumeProbeResult<ProbedSaved<TState>>>;
 
-/** Phase assertion recorder used by the capture scripts. */
-export interface CaptureAsserter {
-  readonly assert: (name: string, condition: unknown, detail?: string) => void;
-  readonly assertions: string[];
-}
-
-/** Create the phase assertion recorder; failures throw `Plan1570ProbeError`. */
-export function createCaptureAsserter(label: string): CaptureAsserter;
-
 /** Input for the shared assertions that apply to every capture. */
 export interface CommonCaptureAssertionInput {
   readonly errors: readonly string[];
@@ -181,7 +173,7 @@ export interface CommonCaptureAssertionInput {
  * dark reduced motion, locale/timezone and no horizontal scroll.
  */
 export function assertCommonCapture(
-  assert: CaptureAsserter['assert'],
+  assert: Plan1570AssertionRecorder['assert'],
   input: CommonCaptureAssertionInput,
 ): void;
 
@@ -190,7 +182,7 @@ export function assertCommonCapture(
  * entry and no run save.
  */
 export function assertNoResumePrompt(
-  assert: CaptureAsserter['assert'],
+  assert: Plan1570AssertionRecorder['assert'],
   probe: ResumeProbeResult,
 ): void;
 
@@ -209,7 +201,7 @@ export interface ResumePromptAssertionInput {
  * pairwise non-overlap.
  */
 export function assertResumePrompt(
-  assert: CaptureAsserter['assert'],
+  assert: Plan1570AssertionRecorder['assert'],
   probe: ResumeProbeResult,
   input: ResumePromptAssertionInput,
 ): void;
