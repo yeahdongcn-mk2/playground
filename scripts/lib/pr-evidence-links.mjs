@@ -16,9 +16,9 @@
  * - `classifyPrEvidenceChangedFile(file)` and
  *   `requiresPrEvidenceForChangedFiles(files)` decide whether changed paths
  *   make a PR a UI/evidence PR: `evidence/`, `docs/screenshots/`, `public/`,
- *   `index.html` and UI runtime source under `src/` (views, scenes,
- *   pages/entries, DOM/Canvas/CSS runtime) require Before / After evidence,
- *   while pure-rule/utility modules under `src/` and colocated tests do not.
+ *   `index.html` and every non-test module under `src/` require Before /
+ *   After evidence by default. Only explicitly allow-listed pure-rule/contract
+ *   paths under `src/` and colocated tests skip the requirement.
  * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
  *   it reports every non-immutable evidence link and, for a UI/evidence PR,
  *   reports which of the Before / After evidence groups is missing. The caller
@@ -106,42 +106,36 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
   'public/',
 ]);
 
-/** `src/` directories whose modules render or drive the browser UI. */
-const UI_SRC_DIRECTORY_PREFIXES = Object.freeze([
-  'src/components/',
-  'src/pages/',
-  'src/ui/',
-  'src/views/',
-]);
-
-/** UI-runtime modules whose names do not follow a view/scene/page convention. */
-const UI_SRC_FILES = Object.freeze([
-  'src/app/online-route.ts',
-  'src/app/save-export.ts',
-  'src/app/save-import.ts',
-  'src/core/audio.ts',
-  'src/core/dom.ts',
-  'src/core/input.ts',
-  'src/games/minesweeper/online/client/board.ts',
-  'src/games/minesweeper/online/client/online-room.ts',
-  'src/games/registry.ts',
-]);
-
 /**
- * Filename conventions for UI runtime source under `src/`: views, scenes,
- * pages, app shell, hub/router/PWA entry points, actions, settlements,
- * renderers, modals/focus helpers, DOM/Canvas helpers, downloads and styles.
- * Pure-rule/utility modules (`engine.ts`, `duel.ts`, `keyboard-controls.ts`,
- * `save-file.ts`, ...) do not match these tokens.
+ * Explicit allow-list of `src/` paths that contain only pure rules, contracts
+ * or storage/validation utilities with no rendered or user-visible output.
+ * Everything else under `src/` defaults to `ui` so new UI modules, palettes,
+ * copy tables and online client views cannot silently skip Before / After
+ * evidence. Add a path here only when the module has no DOM, asset, style or
+ * user-visible text effect.
  */
-const UI_SRC_BASENAME_PATTERN =
-  /(?:^|[-.])(?:action|app|canvas|canvas2d|component|dom|download|focus|hub|layout|main|modal|page|pwa|renderer|router|scene|screen|settlement|shell|style|theme|view|widget)(?:[-.]|$)/i;
-
-/** Browser stylesheets and HTML markup under `src/`. */
-const UI_SRC_EXTENSION_PATTERN = /\.(?:css|html)$/i;
-
-/** Game entries (`src/games/<game>/index.ts`) wire a game into the shell. */
-const GAME_ENTRY_PATTERN = /^src\/games\/[^/]+\/index\.[cm]?[jt]sx?$/i;
+const PURE_RULE_SRC_FILES = Object.freeze([
+  'src/games/2048/difficulty.ts',
+  'src/games/2048/engine.ts',
+  'src/games/breakout/difficulty.ts',
+  'src/games/breakout/engine.ts',
+  'src/games/breakout/fixed-steps.ts',
+  'src/games/breakout/geometry.ts',
+  'src/games/daily-start.ts',
+  'src/games/minesweeper/engine.ts',
+  'src/games/minesweeper/online/protocol.ts',
+  'src/games/snake/difficulty.ts',
+  'src/games/snake/duel.ts',
+  'src/games/snake/engine.ts',
+  'src/games/tetris/difficulty.ts',
+  'src/games/tetris/engine.ts',
+  'src/games/zhen-sha/engine.ts',
+  'src/share/base64url.ts',
+  'src/share/date-key.ts',
+  'src/share/keyboard-controls.ts',
+  'src/share/run-save.ts',
+  'src/share/save-file.ts',
+]);
 
 /** Colocated unit tests do not themselves change UI or evidence output. */
 const TEST_FILE_PATTERN = /(?:^|\/)(?:__tests__\/)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
@@ -312,37 +306,13 @@ function normalizeChangedFilePath(file) {
   return file.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
 }
 
-function isUiChangedPath(normalized) {
-  if (normalized === 'index.html') {
-    return true;
-  }
-  if (!normalized.startsWith('src/')) {
-    return false;
-  }
-  if (UI_SRC_EXTENSION_PATTERN.test(normalized)) {
-    return true;
-  }
-  if (UI_SRC_DIRECTORY_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
-    return true;
-  }
-  if (UI_SRC_FILES.includes(normalized)) {
-    return true;
-  }
-  if (GAME_ENTRY_PATTERN.test(normalized)) {
-    return true;
-  }
-  const basename = normalized.slice(normalized.lastIndexOf('/') + 1);
-  const stem = basename.replace(/\.[^.]+$/, '');
-  return UI_SRC_BASENAME_PATTERN.test(stem);
-}
-
 /**
  * Classify one changed repository path for PR evidence applicability.
  *
  * `evidence/`, `docs/screenshots/` and `public/` are evidence regardless of
- * filename; `index.html` and UI runtime source under `src/` are UI; other
- * non-test `src/` modules are pure-rule/utility modules that skip Before /
- * After evidence; colocated tests outside those evidence paths never require
+ * filename; `index.html` is UI; every non-test path under `src/` is UI unless
+ * it is explicitly listed in the pure-rule allow-list (those skip Before /
+ * After evidence); colocated tests outside those evidence paths never require
  * evidence. Everything else is `other`.
  *
  * @param {string} file Changed file path, using `/` or `\` separators.
@@ -359,11 +329,11 @@ export function classifyPrEvidenceChangedFile(file) {
   if (TEST_FILE_PATTERN.test(normalized)) {
     return 'test';
   }
-  if (isUiChangedPath(normalized)) {
+  if (normalized === 'index.html') {
     return 'ui';
   }
   if (normalized.startsWith('src/')) {
-    return 'pure-rule';
+    return PURE_RULE_SRC_FILES.includes(normalized) ? 'pure-rule' : 'ui';
   }
   return 'other';
 }
@@ -577,11 +547,11 @@ function missingEvidenceReason(group) {
  * The caller decides whether the PR is a UI/evidence PR: pass
  * `requiresEvidence` for an explicit decision, or `changedFiles` to derive it
  * from the changed paths. `evidence/`, `docs/screenshots/`, `public/`,
- * `index.html` and UI runtime source under `src/` (views, scenes,
- * pages/entries, DOM/Canvas/CSS runtime) require evidence; pure-rule/utility
- * modules under `src/` and colocated test files do not. When both are
- * provided, `requiresEvidence` wins. At least one of the two must be present;
- * an empty context is rejected instead of silently skipping the check.
+ * `index.html` and every non-test module under `src/` require evidence by
+ * default; only explicitly allow-listed pure-rule/contract paths under `src/`
+ * and colocated test files skip it. When both are provided,
+ * `requiresEvidence` wins. At least one of the two must be present; an empty
+ * context is rejected instead of silently skipping the check.
  *
  * A UI/evidence PR must have at least one GitHub blob/raw link in a Before
  * group and at least one in an After group. Groups are recognised from

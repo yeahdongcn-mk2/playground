@@ -246,22 +246,27 @@ const BEFORE_PATH = 'evidence/plan-1622/before.png';
 const AFTER_PATH = 'evidence/plan-1622/after.png';
 
 describe('classifyPrEvidenceChangedFile', () => {
-  it('classifies pure-rule/utility src modules and colocated tests as skipping evidence', () => {
+  it('classifies explicitly allow-listed pure-rule/contract src modules and colocated tests as skipping evidence', () => {
     const pureRulePaths = [
       'src/games/snake/duel.ts',
       'src/share/keyboard-controls.ts',
       'src/games/snake/engine.ts',
       'src/games/snake/difficulty.ts',
+      'src/games/2048/engine.ts',
+      'src/games/2048/difficulty.ts',
+      'src/games/breakout/engine.ts',
+      'src/games/breakout/difficulty.ts',
+      'src/games/breakout/geometry.ts',
+      'src/games/breakout/fixed-steps.ts',
+      'src/games/tetris/engine.ts',
+      'src/games/tetris/difficulty.ts',
+      'src/games/zhen-sha/engine.ts',
       'src/share/save-file.ts',
       'src/share/run-save.ts',
+      'src/share/base64url.ts',
+      'src/share/date-key.ts',
       'src/games/daily-start.ts',
       'src/games/minesweeper/online/protocol.ts',
-      'src/app/play-history.ts',
-      'src/app/save-export-messages.ts',
-      'src/games/minesweeper/online/client/contracts.ts',
-      'src/games/minesweeper/online/client/store.ts',
-      'src/games/minesweeper/online/client/series.ts',
-      'src/games/minesweeper/online/client/transport.ts',
     ];
     for (const file of pureRulePaths) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('pure-rule');
@@ -309,8 +314,29 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/minesweeper/online/client/board.ts',
       'src/games/minesweeper/online/client/online-room.ts',
       'src/games/minesweeper/online/client/room-view.ts',
+      'src/games/2048/palette.ts',
+      'src/games/breakout/palette.ts',
+      'src/games/tetris/palette.ts',
+      'src/games/zhen-sha/tutorial.ts',
+      'src/games/minesweeper/online/client/contracts.ts',
+      'src/games/minesweeper/online/client/series.ts',
+      'src/games/minesweeper/online/client/store.ts',
+      'src/app/play-history.ts',
+      'src/app/save-export-messages.ts',
     ];
     for (const file of uiPaths) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('ui');
+    }
+  });
+
+  it('defaults unlisted src modules to UI so new interface files cannot skip evidence', () => {
+    const unlisted = [
+      'src/games/future-game/palette.ts',
+      'src/games/future-game/engine.ts',
+      'src/share/unlisted-contract.ts',
+      'src/new-surface.ts',
+    ];
+    for (const file of unlisted) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('ui');
     }
   });
@@ -349,7 +375,7 @@ describe('classifyPrEvidenceChangedFile', () => {
     expect(classifyPrEvidenceChangedFile('README.md')).toBe('other');
   });
 
-  it('never classifies real UI/evidence paths as pure-rule', () => {
+  it('never classifies real or newly added UI/evidence paths as pure-rule', () => {
     const categories: readonly PrEvidenceChangedFileCategory[] = [
       'ui',
       'evidence',
@@ -362,6 +388,17 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/engine/canvas2d.ts',
       'src/styles/app.css',
       'src/games/snake/snake.css',
+      'src/games/2048/palette.ts',
+      'src/games/breakout/palette.ts',
+      'src/games/tetris/palette.ts',
+      'src/games/zhen-sha/tutorial.ts',
+      'src/games/minesweeper/online/client/contracts.ts',
+      'src/app/play-history.ts',
+      'src/app/save-export-messages.ts',
+      'src/games/minesweeper/online/client/series.ts',
+      'src/games/minesweeper/online/client/store.ts',
+      'src/games/future-game/palette.ts',
+      'src/share/unlisted-contract.ts',
       'evidence/plan-1704/README.md',
       'docs/screenshots/snake.png',
       'public/icon.png',
@@ -382,7 +419,7 @@ describe('classifyPrEvidenceChangedFile', () => {
 });
 
 describe('requiresPrEvidenceForChangedFiles', () => {
-  it('skips pure-rule modules, colocated tests and unrelated paths', () => {
+  it('skips allow-listed pure-rule modules, colocated tests and unrelated paths', () => {
     expect(requiresPrEvidenceForChangedFiles([])).toBe(false);
     expect(
       requiresPrEvidenceForChangedFiles([
@@ -390,10 +427,9 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'src/games/snake/duel.test.ts',
         'src/share/keyboard-controls.ts',
         'src/share/keyboard-controls.test.ts',
-        'src/app/play-history.ts',
-        'src/app/save-export-messages.ts',
-        'src/games/minesweeper/online/client/store.ts',
-        'src/games/minesweeper/online/client/transport.ts',
+        'src/games/snake/engine.ts',
+        'src/games/minesweeper/online/protocol.ts',
+        'src/share/save-file.ts',
       ]),
     ).toBe(false);
     expect(
@@ -415,6 +451,16 @@ describe('requiresPrEvidenceForChangedFiles', () => {
       'src/games/snake/snake.css',
       'src/app/save-import.ts',
       'src/games/minesweeper/online/client/board.ts',
+      'src/games/2048/palette.ts',
+      'src/games/breakout/palette.ts',
+      'src/games/tetris/palette.ts',
+      'src/games/zhen-sha/tutorial.ts',
+      'src/games/minesweeper/online/client/contracts.ts',
+      'src/app/play-history.ts',
+      'src/app/save-export-messages.ts',
+      'src/games/minesweeper/online/client/series.ts',
+      'src/games/minesweeper/online/client/store.ts',
+      'src/games/future-game/unknown.ts',
       'evidence/plan-1704/after.png',
       'docs/screenshots/after.png',
       'public/logo.png',
@@ -660,18 +706,16 @@ describe('validatePrEvidenceLinks', () => {
     expect(testOnlyPr.requiresEvidence).toBe(false);
   });
 
-  it('skips Before/After evidence for pure-rule src modules and colocated tests', () => {
+  it('skips Before/After evidence for allow-listed pure-rule src modules and colocated tests', () => {
     const result = validatePrEvidenceLinks('No evidence links.', {
       changedFiles: [
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
         'src/share/keyboard-controls.ts',
         'src/share/keyboard-controls.test.ts',
-        'src/app/play-history.ts',
-        'src/app/save-export-messages.ts',
-        'src/games/minesweeper/online/client/store.ts',
-        'src/games/minesweeper/online/client/series.ts',
-        'src/games/minesweeper/online/client/transport.ts',
+        'src/games/snake/engine.ts',
+        'src/games/minesweeper/online/protocol.ts',
+        'src/share/save-file.ts',
       ],
     });
     expect(result).toEqual({
@@ -680,6 +724,32 @@ describe('validatePrEvidenceLinks', () => {
       missing: [],
       issues: [],
     });
+  });
+
+  it('requires Before/After evidence for palette, tutorial and user-facing copy modules', () => {
+    const uiCopyChanges = [
+      ['src/games/2048/palette.ts'],
+      ['src/games/breakout/palette.ts'],
+      ['src/games/tetris/palette.ts'],
+      ['src/games/zhen-sha/tutorial.ts'],
+      ['src/games/minesweeper/online/client/contracts.ts'],
+      ['src/app/play-history.ts'],
+      ['src/app/save-export-messages.ts'],
+      ['src/games/minesweeper/online/client/series.ts'],
+      ['src/games/minesweeper/online/client/store.ts'],
+      ['src/games/future-game/unknown.ts'],
+    ];
+    for (const changedFiles of uiCopyChanges) {
+      const label = changedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', { changedFiles });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
   });
 
   it('still requires Before/After evidence for src views, scenes and DOM/Canvas/CSS runtime', () => {
