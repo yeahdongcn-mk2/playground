@@ -26,6 +26,12 @@ const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
+const CURRENT_SOURCE_PATHS = {
+  view: join(ROOT, 'src/games/zhen-sha/zhen-sha-view.ts'),
+  css: join(ROOT, 'src/games/zhen-sha/zhen-sha.css'),
+  appCss: join(ROOT, 'src/styles/app.css'),
+  keyboard: join(ROOT, 'src/share/keyboard-controls.ts'),
+} as const;
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
@@ -244,6 +250,10 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+function sha256OfFile(path: string): string {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
 function viewportFor(name: ViewportName): Viewport {
   const viewport = VIEWPORTS.find((candidate) => candidate.name === name);
   if (viewport === undefined) {
@@ -317,7 +327,35 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
     }
     expect(readme).not.toContain('28c4f2d5');
     expect(readme).not.toContain('a4ac48cc');
-    expect(readme).not.toContain('pixel7');
+    expect(readme).not.toContain('mobile-pixel7');
+
+    for (const row of [
+      `| \`src/games/zhen-sha/zhen-sha-view.ts\` | \`${BEFORE_HASHES.view}\` | \`${AFTER_HASHES.view}\` |`,
+      `| \`src/games/zhen-sha/zhen-sha.css\` | \`${BEFORE_HASHES.css}\` | \`${AFTER_HASHES.css}\` |`,
+      `| \`src/styles/app.css\` | \`${BEFORE_HASHES.appCss}\` | \`${AFTER_HASHES.appCss}\` |`,
+      `| \`src/share/keyboard-controls.ts\` | —（\`${BEFORE_SHORT}\` 尚无该模块） | \`${AFTER_HASHES.keyboard}\` |`,
+    ]) {
+      expect(readme, `README provenance row: ${row}`).toContain(row);
+    }
+    for (const recipe of [
+      'npm run deps:worktree',
+      `mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after`,
+      `git archive ${BEFORE_COMMIT} | tar -x -C .plan/plan-1688-fix-0-before`,
+      `git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1688-fix-0-after`,
+      CAPTURE_COMMAND,
+    ]) {
+      expect(readme, `README recipe: ${recipe}`).toContain(recipe);
+    }
+    expect(
+      readme.indexOf(
+        `git archive ${AFTER_COMMIT} | tar -x -C .plan/plan-1688-fix-0-after`,
+      ),
+      'After archive recipe follows the Before recipe',
+    ).toBeGreaterThan(
+      readme.indexOf(
+        `git archive ${BEFORE_COMMIT} | tar -x -C .plan/plan-1688-fix-0-before`,
+      ),
+    );
 
     expect(captureSource).toContain(`BEFORE_COMMIT = '${BEFORE_COMMIT}'`);
     expect(captureSource).toContain(`AFTER_COMMIT = '${AFTER_COMMIT}'`);
@@ -331,6 +369,19 @@ describe('evidence/plan-1688/fix-0 evidence guard', () => {
     }
     expect(captureSource).toContain('createTouchMobileContext');
     expect(captureSource).toContain("'空格 / Enter'");
+  });
+
+  it('keeps the current product source at the recorded After hashes', () => {
+    const current = Object.fromEntries(
+      Object.entries(CURRENT_SOURCE_PATHS).map(([key, path]) => [
+        key,
+        sha256OfFile(path),
+      ]),
+    );
+    expect(
+      current,
+      'product source changed without recapturing the evidence',
+    ).toEqual(AFTER_HASHES);
   });
 
   it('keeps every committed PNG at its recorded dimensions and sha256', () => {

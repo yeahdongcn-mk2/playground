@@ -51,8 +51,9 @@ Before 起点 `9cd2abae` 尚不存在，After 侧锁定其共享契约哈希：
 - **断言**：两阶段都断言无 console / pageerror、无横向溢出、状态为「进行中」；
   Before 断言无键盘提示、无键帽且 CONTROLS 只有三行手势；After 断言提示卡片与
   CONTROLS 使用共享键帽 `空格 / Enter` 与共享动作文案、不含「按下按下」「松开松开」
-  且不出现未共享的裸 `Space` 文案，并断言 CONTROLS 说明文字的计算样式为
-  `overflow-wrap: anywhere`、非 `normal` 行高（Before 为 `normal`）。
+  且不出现未共享的裸 `Space` 文案；After 断言 CONTROLS 说明文字的计算样式为
+  `overflow-wrap: anywhere` 且行高非 `normal`（实测 `18.24px`），Before 断言
+  `overflow-wrap` 不是 `anywhere`（实测 `normal`，行高为继承的 `19.456px`）。
 
 ## 结果
 
