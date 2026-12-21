@@ -42,7 +42,17 @@ describe('achievementUnitLabel', () => {
   });
 
   it('falls back to the rounds label for an unknown unit key', () => {
-    for (const unknown of ['seasons', '', 'ROUNDS', 'undefined']) {
+    for (const unknown of [
+      'seasons',
+      '',
+      'ROUNDS',
+      'undefined',
+      'toString',
+      'constructor',
+      '__proto__',
+      'hasOwnProperty',
+      'valueOf',
+    ]) {
       expect(achievementUnitLabel(unknown as AchievementUnit)).toBe('局');
     }
     expect(

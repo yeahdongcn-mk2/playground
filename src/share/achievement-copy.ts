@@ -25,9 +25,12 @@ export const ACHIEVEMENT_UNIT_LABELS: Readonly<Record<AchievementUnit, string>> 
  *
  * Unknown runtime keys fall back to the rounds label 「局」, matching the pure
  * rule module's default for an unknown badge id, so a future unit key never
- * leaks a raw identifier into visible copy.
+ * leaks a raw identifier into visible copy. Only the table's own keys count,
+ * so inherited prototype names such as `toString` or `__proto__` fall back
+ * too instead of leaking a function or object into visible copy.
  */
 export function achievementUnitLabel(unit: AchievementUnit): string {
-  const labels: Readonly<Record<string, string>> = ACHIEVEMENT_UNIT_LABELS;
-  return labels[unit] ?? ACHIEVEMENT_UNIT_LABELS.rounds;
+  return Object.hasOwn(ACHIEVEMENT_UNIT_LABELS, unit)
+    ? ACHIEVEMENT_UNIT_LABELS[unit]
+    : ACHIEVEMENT_UNIT_LABELS.rounds;
 }
