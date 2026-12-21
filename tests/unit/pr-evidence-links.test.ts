@@ -327,6 +327,26 @@ describe('classifyPrEvidenceChangedFile', () => {
     expect(requiresPrEvidenceForChangedFiles(testPaths)).toBe(false);
   });
 
+  it('no longer carries the expired achievement-feedback exception comment and keeps its classification contract', () => {
+    const moduleUrl = new URL(
+      '../../scripts/lib/pr-evidence-links.mjs',
+      import.meta.url,
+    );
+    const source = readFileSync(moduleUrl, 'utf8');
+
+    expect(source).not.toContain('Recorded exception');
+    expect(source).not.toContain(
+      'moving those labels out of the module is tracked in #1709',
+    );
+    expect(PURE_RULE_PATHS).toContain('src/share/achievement-feedback.ts');
+    expect(
+      classifyPrEvidenceChangedFile('src/share/achievement-feedback.ts'),
+    ).toBe('pure-rule');
+    expect(
+      requiresPrEvidenceForChangedFiles(['src/share/achievement-feedback.ts']),
+    ).toBe(false);
+  });
+
   it('keeps the test inventory synchronized with the implementation allow-list and only lists existing files', () => {
     const moduleUrl = new URL(
       '../../scripts/lib/pr-evidence-links.mjs',
