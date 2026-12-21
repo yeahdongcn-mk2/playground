@@ -18,6 +18,7 @@ import {
   WIN_CLICK,
   WIN_MINES,
 } from './minesweeper-helpers';
+import { defineMinesweeperKeyboardCases } from './minesweeper-keyboard-cases';
 import { defineMinesweeperResumeCases } from './minesweeper-resume-cases';
 import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
 import {
@@ -537,3 +538,5 @@ test.describe('minesweeper gameplay', () => {
 defineMinesweeperSettlementAchievementCases();
 // The resume-save cases run on all three browser entries too.
 defineMinesweeperResumeCases();
+// The keyboard closed loop is shared across desktop, Pixel 7 and WebKit.
+defineMinesweeperKeyboardCases();
