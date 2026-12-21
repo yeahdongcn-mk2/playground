@@ -15,6 +15,7 @@ import {
 } from '../../share/ghost-contract';
 import { decodeGhostLink } from '../../share/ghost-link';
 import { createGhostLedger, GHOST_LEDGER_STORAGE_KEY } from '../../share/ghost-ledger';
+import { keyboardActionForCode } from '../../share/keyboard-controls';
 import { RUN_SAVE_MAX_BYTES } from '../../share/run-save';
 import { dailyGameId, dailySeed } from '../../share/daily';
 import {
@@ -41,6 +42,7 @@ import { createGhostSession } from './ghost-session';
 import { ALL_ACHIEVEMENTS_UNLOCKED_TEXT } from '../achievement-settlement';
 import { zhenShaGame } from './index';
 import {
+  HOLD_TO_CHARGE_MS,
   MAX_PERSISTED_DUEL_EVENTS,
   mountZhenSha,
   type ZhenShaDebugApiWithSettlement,
@@ -755,10 +757,19 @@ describe('zhen-sha view', () => {
     const hints = view.root.querySelectorAll('[data-testid="gesture-hints"] li');
     expect(hints).toHaveLength(3);
     expect(Array.from(hints, (hint) => hint.textContent?.trim())).toEqual([
-      '轻点格挡',
-      '长按蓄势',
-      '松手棍击',
+      '轻点 / 长按 / 松手格挡 / 蓄势 / 棍击',
+      `Space / Enter 按下${keyboardActionForCode('zhen-sha', 'Space', 'press')}`,
+      `Space / Enter 松开${keyboardActionForCode('zhen-sha', 'Space', 'release')}`,
     ]);
+    const controls = required<HTMLElement>(view.root, '[data-testid="control-list"]');
+    expect(controls.textContent).toContain('Space / Enter 按下');
+    expect(controls.textContent).toContain('Space / Enter 松开');
+    expect(controls.textContent).toContain(
+      `按下：格挡并开始蓄势`,
+    );
+    expect(controls.textContent).toContain(
+      `松开：蓄势后棍击，短按只格挡`,
+    );
 
     // Drawing must actually run through the 2D context, not be skipped.
     expect(view.canvas.width).toBe(360);
@@ -4725,5 +4736,348 @@ describe('zhen-sha run resume', () => {
     expect(css).toMatch(
       /\.zhen-sha-resume-actions \.button\s*\{[^}]*min-height:\s*44px/,
     );
+  });
+});
+
+describe('zhen-sha keyboard controls', () => {
+  const SPACE = 'Space';
+  const ENTER = 'Enter';
+
+  function keyEvent(
+    type: 'keydown' | 'keyup',
+    code: string,
+    init: KeyboardEventInit = {},
+  ): KeyboardEvent {
+    return new KeyboardEvent(type, {
+      code,
+      key: code === SPACE ? ' ' : code,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+  }
+
+  function keyDown(
+    target: EventTarget,
+    code: string,
+    init: KeyboardEventInit = {},
+  ): KeyboardEvent {
+    const event = keyEvent('keydown', code, init);
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  function keyUp(target: EventTarget, code: string): KeyboardEvent {
+    const event = keyEvent('keyup', code);
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  function keyboardTap(target: EventTarget, code: string): void {
+    keyDown(target, code);
+    keyUp(target, code);
+  }
+
+  function keyboardApi(): ZhenShaDebugApiWithSettlement {
+    const api = debugApi();
+    if (api === undefined) {
+      throw new Error('the debug seam should be installed');
+    }
+    return api;
+  }
+
+  function recordedRun(root: HTMLElement): GhostRun {
+    const actions = [...root.querySelectorAll<HTMLElement>('[data-testid="ghost-action"]')];
+    expect(actions).toHaveLength(1);
+    const input = actions[0]?.querySelector<HTMLInputElement>(
+      '[data-testid="ghost-link-input"]',
+    );
+    expect(input).not.toBeNull();
+    const url = new URL(input?.value ?? '');
+    const query = url.hash.includes('?') ? url.hash.slice(url.hash.indexOf('?') + 1) : '';
+    const decoded = decodeGhostLink(new URLSearchParams(query).get('ghost') ?? '');
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error(decoded.message);
+    }
+    return decoded.run;
+  }
+
+  /** Tap at the impact tick 180, then finish the duel with the keyboard. */
+  function playKeyboardWin(api: ZhenShaDebugApiWithSettlement): void {
+    api.step(FIRST_TELEGRAPH_TICKS);
+    keyboardTap(window, SPACE);
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, ENTER);
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, SPACE);
+    api.step(1);
+    keyDown(window, ENTER);
+    api.step(Math.ceil(HOLD_TO_CHARGE_MS / FIXED_STEP_MS));
+    keyUp(window, ENTER);
+    api.step(1);
+  }
+
+  it('lists Space and Enter copy from the shared keyboard contract in CONTROLS', () => {
+    const view = mountView();
+    primeLoop();
+    const controls = required<HTMLElement>(view.root, '[data-testid="control-list"]');
+    for (const code of [SPACE, ENTER]) {
+      const press = keyboardActionForCode('zhen-sha', code, 'press');
+      const release = keyboardActionForCode('zhen-sha', code, 'release');
+      expect(press).not.toBeNull();
+      expect(release).not.toBeNull();
+      expect(controls.textContent).toContain(press ?? '');
+      expect(controls.textContent).toContain(release ?? '');
+    }
+    expect(controls.textContent).toContain('Space / Enter 按下');
+    expect(controls.textContent).toContain('Space / Enter 松开');
+  });
+
+  it('blocks, charges and strikes from Space and Enter keydown/keyup', () => {
+    const view = mountView();
+    primeLoop();
+    advanceTicks(FIRST_TELEGRAPH_TICKS);
+    expect(text('judgement')).toContain('杀招将至');
+
+    // Space / Enter keydown mirrors pointerdown: block and begin charging.
+    const spaceDown = keyDown(window, SPACE);
+    expect(spaceDown.defaultPrevented).toBe(true);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    keyUp(window, SPACE);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+    advanceTicks(1);
+    expect(text('judgement')).toBe('完美格挡');
+    expect(text('perfects')).toBe('1');
+    expect(text('score')).toBe('300');
+
+    advanceTicks(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, ENTER);
+    advanceTicks(1);
+    expect(text('perfects')).toBe('2');
+
+    advanceTicks(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, SPACE);
+    advanceTicks(1);
+    expect(momentum().dataset.filled).toBe('3');
+    expect(text('judgement')).toContain('破防');
+
+    // A short key press at the break only blocks; it does not strike.
+    keyboardTap(window, ENTER);
+    advanceTicks(2);
+    expect(text('status')).toBe('进行中');
+
+    // Holding Space past HOLD_TO_CHARGE_MS charges; keyup then strikes.
+    keyDown(window, SPACE);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    advanceTicks(1);
+    advanceMs(HOLD_TO_CHARGE_MS + 30);
+    expect(view.stage.classList.contains('is-arc-lifted')).toBe(true);
+    keyUp(window, SPACE);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+    advanceTicks(2);
+    expect(text('status')).toBe('胜利');
+    expect(text('overlay-title')).toBe('一棍定魂');
+    expect(text('announcer')).toBe('你赢了，一棍定魂');
+  });
+
+  it('charges only at the hold threshold and a short keyup only blocks', () => {
+    const view = mountDebugView();
+    const api = keyboardApi();
+    api.step(FIRST_TELEGRAPH_TICKS);
+    keyboardTap(window, SPACE);
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, ENTER);
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, SPACE);
+    api.step(1);
+    expect(api.getState().momentum).toBe(3);
+    expect(api.getState().breakTicksLeft).toBeGreaterThan(0);
+
+    keyDown(window, ENTER);
+    expect(view.stage.classList.contains('is-pressed')).toBe(true);
+    keyUp(window, ENTER);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+    api.step(1);
+    expect(api.getState().status).toBe('playing');
+    expect(api.getState().charging).toBe(false);
+
+    const ticksToCharge = Math.ceil(HOLD_TO_CHARGE_MS / FIXED_STEP_MS);
+    keyDown(window, SPACE);
+    api.step(ticksToCharge - 1);
+    expect(api.getState().charging).toBe(false);
+    api.step(1);
+    expect(api.getState().charging).toBe(true);
+    keyUp(window, SPACE);
+    api.step(1);
+    expect(api.getState().status).toBe('won');
+    expect(text('overlay-title')).toBe('一棍定魂');
+  });
+
+  it('ignores repeat keydown instead of queueing another block', () => {
+    const view = mountDebugView();
+    const api = keyboardApi();
+    api.step(FIRST_TELEGRAPH_TICKS);
+    keyDown(window, SPACE);
+    const repeat = keyDown(window, SPACE, { repeat: true });
+    expect(repeat.defaultPrevented).toBe(true);
+    keyUp(window, SPACE);
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, ENTER);
+    api.step(1);
+    api.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    keyboardTap(window, SPACE);
+    api.step(1);
+    keyDown(window, ENTER);
+    api.step(Math.ceil(HOLD_TO_CHARGE_MS / FIXED_STEP_MS));
+    keyUp(window, ENTER);
+    api.step(1);
+    expect(api.getState().status).toBe('won');
+
+    const run = recordedRun(view.root);
+    expect(run.inputs.filter((input) => input.tick === FIRST_TELEGRAPH_TICKS)).toEqual([
+      { action: 'block', tick: FIRST_TELEGRAPH_TICKS },
+    ]);
+  });
+
+  it('preserves native activation when focus sits on a button or link', () => {
+    const view = mountDebugView();
+    const api = keyboardApi();
+    api.step(FIRST_TELEGRAPH_TICKS);
+
+    const restartButton = required<HTMLButtonElement>(
+      view.root,
+      '[data-testid="restart-button"]',
+    );
+    restartButton.focus();
+    expect(keyDown(restartButton, SPACE).defaultPrevented).toBe(false);
+    expect(keyDown(restartButton, ENTER).defaultPrevented).toBe(false);
+    expect(keyDown(window, SPACE).defaultPrevented).toBe(false);
+    keyUp(restartButton, SPACE);
+    keyUp(restartButton, ENTER);
+
+    const link = document.createElement('a');
+    link.href = '#/';
+    link.textContent = '大厅';
+    document.body.append(link);
+    link.focus();
+    expect(keyDown(link, ENTER).defaultPrevented).toBe(false);
+    expect(keyDown(link, SPACE).defaultPrevented).toBe(false);
+    keyUp(link, ENTER);
+    keyUp(link, SPACE);
+
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+    api.step(1);
+    expect(api.getState().perfects).toBe(0);
+    expect(api.getState().step).toBe(FIRST_TELEGRAPH_TICKS + 1);
+  });
+
+  it('clears a held keyboard press on blur, hidden page, pointercancel and keyup', () => {
+    const view = mountDebugView();
+    keyboardApi();
+
+    const pressed = (): boolean => view.stage.classList.contains('is-pressed');
+
+    keyDown(window, SPACE);
+    expect(pressed()).toBe(true);
+    window.dispatchEvent(new Event('blur'));
+    expect(pressed()).toBe(false);
+    // The lost keyup is harmless and a fresh press still works.
+    keyUp(window, SPACE);
+    keyDown(window, ENTER);
+    expect(pressed()).toBe(true);
+
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(pressed()).toBe(false);
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      restoreProperty(document, 'hidden', originalHidden);
+    }
+    keyUp(window, ENTER);
+
+    keyDown(window, SPACE);
+    expect(pressed()).toBe(true);
+    view.stage.dispatchEvent(pointerEvent('pointercancel'));
+    expect(pressed()).toBe(false);
+    keyUp(window, SPACE);
+
+    keyDown(window, SPACE);
+    expect(pressed()).toBe(true);
+    // Releasing a different key must not release the held one.
+    keyUp(window, ENTER);
+    expect(pressed()).toBe(true);
+    keyUp(window, SPACE);
+    expect(pressed()).toBe(false);
+  });
+
+  it('removes keyboard listeners on destroy', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const view = mountView();
+    primeLoop();
+    const handlers = new Map<string, EventListenerOrEventListenerObject | null>();
+    for (const type of ['keydown', 'keyup', 'blur']) {
+      const registration = add.mock.calls.find(([eventType]) => eventType === type)?.[1];
+      expect(registration, `${type} listener should be registered`).toBeTypeOf('function');
+      handlers.set(type, registration ?? null);
+    }
+
+    view.handle.destroy();
+    for (const [type, handler] of handlers) {
+      expect(remove, `${type} listener should be removed on destroy`).toHaveBeenCalledWith(
+        type,
+        handler,
+      );
+    }
+
+    const event = keyDown(window, SPACE);
+    expect(event.defaultPrevented).toBe(false);
+    expect(view.stage.classList.contains('is-pressed')).toBe(false);
+  });
+
+  it('drives the same engine snapshot and recorded inputs as the pointer timeline', () => {
+    const pointerView = mountDebugSeed(7);
+    const pointerApi = keyboardApi();
+    pointerApi.step(FIRST_TELEGRAPH_TICKS);
+    pointerView.stage.dispatchEvent(pointerEvent('pointerdown'));
+    pointerView.stage.dispatchEvent(pointerEvent('pointerup'));
+    pointerApi.step(1);
+    pointerApi.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    pointerView.stage.dispatchEvent(pointerEvent('pointerdown'));
+    pointerView.stage.dispatchEvent(pointerEvent('pointerup'));
+    pointerApi.step(1);
+    pointerApi.step(TELEGRAPH_TICKS + RECOVERY_TICKS - 1);
+    pointerView.stage.dispatchEvent(pointerEvent('pointerdown'));
+    pointerView.stage.dispatchEvent(pointerEvent('pointerup'));
+    pointerApi.step(1);
+    pointerView.stage.dispatchEvent(pointerEvent('pointerdown'));
+    pointerApi.step(Math.ceil(HOLD_TO_CHARGE_MS / FIXED_STEP_MS));
+    pointerView.stage.dispatchEvent(pointerEvent('pointerup'));
+    pointerApi.step(1);
+    const pointerState = pointerApi.getState();
+    const pointerRun = recordedRun(pointerView.root);
+    expect(pointerState.status).toBe('won');
+    unmountView(pointerView);
+
+    const keyboardView = mountDebugSeed(7);
+    const keyboardApiInstance = keyboardApi();
+    playKeyboardWin(keyboardApiInstance);
+    const keyboardState = keyboardApiInstance.getState();
+    const keyboardRun = recordedRun(keyboardView.root);
+
+    expect(keyboardState).toEqual(pointerState);
+    expect(keyboardState.status).toBe('won');
+    expect(keyboardRun).toEqual(pointerRun);
+    expect(keyboardRun.inputs).toEqual(pointerRun.inputs);
   });
 });

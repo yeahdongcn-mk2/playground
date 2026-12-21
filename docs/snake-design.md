@@ -115,7 +115,7 @@ src/games/snake/
 - 续玩共享用例：`tests/e2e/snake-resume-cases.ts` 的 `defineSnakeResumeCases()` 在桌面、Chromium 手机与 WebKit 手机各运行 7 条，覆盖刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 蛇身 / 分数 / 难度并可继续操作、结算清除 `snake.run` 且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px；跨模式断言另覆盖挑战局不读写删任何 `.run` 键且无续玩入口、损坏 `.run` 自愈只删本键且其它 `playground:v1:` 键逐字节不变、`?daily=<不匹配日期>` 不显示续玩入口且不改写或删除原键。
 - 结算成就共享用例由 `tests/e2e/settlement-achievement-cases.ts` 提供，桌面 `tests/e2e/snake.spec.ts` 与手机入口 `tests/e2e/snake.mobile.spec.ts`、`tests/e2e/snake.mobile.webkit.spec.ts` 只接线其 `defineSnakeSettlementAchievementCases()`；该共享模块在三个项目运行贪食蛇预置 0 / 1 局的新解锁与下一枚文案、刷新不重复计数、重复同步单反馈节点与 320×640 布局断言；同一模块还覆盖俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈，扫雷保留 320×640 / 44px / 零网络断言，镇煞保留 375×667 三动作首屏断言，2048 既有成就结算断言保留。
 
-整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 601 passed（桌面 267 + 手机 171 + WebKit 163）。
+整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 604 passed（桌面 268 + 手机 172 + WebKit 164）。
 
 测试通过 `?debug=1`（生产构建）或开发服务器启用只读的 `window.__playground`、固定首果 `?food=x,y`、固定 RNG `?seed=n` 与固定 tick `?ticks=n`；生产构建默认不安装调试 API，只有带 `?debug=1` 时才启用这些接缝，正常入口不会出现可见的调试 UI，也不会使用固定 seed / tick。
 
