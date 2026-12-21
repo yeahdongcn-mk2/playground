@@ -315,6 +315,18 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies test files anywhere in the tree as test and never requires evidence', () => {
+    const testPaths = [
+      'tests/unit/pr-evidence-links.test.ts',
+      'tests/unit/helpers.spec.ts',
+      'scripts/__tests__/check-pr-evidence-links.ts',
+    ];
+    for (const file of testPaths) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
+    }
+    expect(requiresPrEvidenceForChangedFiles(testPaths)).toBe(false);
+  });
+
   it('keeps the test inventory synchronized with the implementation allow-list and only lists existing files', () => {
     const moduleUrl = new URL(
       '../../scripts/lib/pr-evidence-links.mjs',

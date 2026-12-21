@@ -348,8 +348,9 @@ function normalizeChangedFilePath(file) {
  * `evidence/`, `docs/screenshots/` and `public/` are evidence regardless of
  * filename; `index.html` is UI; every non-test path under `src/` is UI unless
  * it is explicitly listed in the pure-rule allow-list (those skip Before /
- * After evidence); colocated tests outside those evidence paths never require
- * evidence. Everything else is `other`.
+ * After evidence); any other path matching a test file pattern (`.test.`,
+ * `.spec.` or `__tests__/`) is `test` and never requires evidence; everything
+ * else is `other`.
  *
  * @param {string} file Changed file path, using `/` or `\` separators.
  * @returns {'ui' | 'evidence' | 'pure-rule' | 'test' | 'other'}
