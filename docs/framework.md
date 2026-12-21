@@ -485,6 +485,148 @@ const vector = directions.vector(); // 对角线已归一化
 - **与存档导出 / 导入的边界**：成就模块不直接调用 `src/share/save-file.ts`。因为 `playground:v1:achievement.progress` 位于导出命名空间内，`exportSaveFile` 会把它逐字节写进 `keys`，`applySaveFile` 的整份覆盖会把同一个键逐字节写回；导入后第一次 `readAchievementProgress` 才按上面的规则校验，合法载荷原样生效，损坏载荷整份丢弃并删除。导入不与现有进度合并或累加，重复导入同一份存档是幂等的。
 - **覆盖**：单测 `tests/unit/achievements.test.ts`（目录、校验、只增写入与纯函数判定）、`tests/unit/achievements-page.test.ts`（页面投影、转义、44px 与无横向滚动约束）、`tests/unit/report-record.test.ts`（结算接缝调用）、`src/share/achievement-feedback.test.ts`（差分、下一枚选择与并列、稳定单位键 `rounds` / `days` / `games` 与无文案纯度）、`src/share/achievement-copy.test.ts`（唯一单位文案表、三种单位映射、未知键回退与纯度）、`src/games/achievement-settlement.test.ts`（共享反馈块文案、单位键经文案表渲染与节点契约）与 `tests/unit/achievements-docs.test.ts`（本文档的结构守卫）覆盖；e2e 由桌面 `tests/e2e/achievements-page.spec.ts`、`tests/e2e/achievements-entry.spec.ts` 与三套共用 `tests/e2e/achievements-cases.ts` 的入口（`achievements.spec.ts` / `achievements.mobile.spec.ts` / `achievements.mobile.webkit.spec.ts`）覆盖，后者断言预置进度、大厅卡片、真实镇煞结算 +1、导出 / 导入往返与清空战绩不降进度，并断言下一枚单位键且通过共享文案表生成期望文案。六款完整游戏的续玩另由共享 `tests/e2e/snake-resume-cases.ts`、`tests/e2e/tetris-resume-cases.ts`、`tests/e2e/2048-resume-cases.ts`、`tests/e2e/breakout-resume-cases.ts`、`tests/e2e/minesweeper-resume-cases.ts` 与 `tests/e2e/zhen-sha-resume-cases.ts` 的 `define*ResumeCases()` 在三套入口接线覆盖（共享存储 seed、`localStorage` 读 / 写 / 删审计与逐字节快照比对 helper 为 `tests/e2e/resume-cross-mode.ts`）：刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 分数 / 进度 / 难度并可继续操作、结算清除本游戏 run 键且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px；六款还都在三个项目断言挑战局（镇煞另含幽灵回放）不读写删任何 `.run` 键且无续玩入口、损坏 `.run` 自愈只删本键且其它 `playground:v1:` 键逐字节不变、`?daily=<不匹配日期>` 不显示续玩入口且不改写或删除原键。贪食蛇、俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈另由共享 `tests/e2e/settlement-achievement-cases.ts` 的六个 `define*SettlementAchievementCases()` 在三套入口接线覆盖：预置 0 / 1 局完成一局后的 `achievement-unlocked-<badgeId>` 与 `achievement-next`、刷新后进度保留且不重复计入、重复同步 / 重绘只有一个 `achievement-feedback` 节点、320×640 无横向滚动且反馈块不遮挡 ≥44px 结算动作按钮、按钮触控高度 ≥44px、既有结算动作与首屏断言保留；扫雷保留 320×640 / 44px / 零网络断言，镇煞保留 375×667 三动作首屏断言，2048 既有成就结算断言不回退。
 
+### 键盘与读屏契约（`src/share/keyboard-controls.ts` 与六款游戏视图）
+
+共享纯模块 `src/share/keyboard-controls.ts` 为六款完整游戏（`snake`、`tetris`、`2048`、`breakout`、`minesweeper`、`zhen-sha`，按注册表顺序）定义唯一键盘与读屏契约；`KEYBOARD_GAME_IDS` 固定列出六款，`blank` 故意除外（`isKeyboardGameId('blank')` 为 `false`，`keyboardControlsFor` 返回空冻结列表）。模块不读时钟、随机数、DOM、存储或网络，也不导入任何游戏视图或引擎。
+
+键位表 `KEYBOARD_CONTROLS` 的每一项是 `KeyboardControl`：稳定 `code`（`KeyboardEvent.code`）、中文 `action` 文案与 `phase`（`press` / `release` / `tap`）。`press` 表示按住动作开始，`release` 表示松开结束，同一 `code` 用成对的 `press` / `release`；`tap` 是 keydown 时触发的一次性动作。查找入口为 `keyboardControlsFor(gameId)`、`keyboardControlsForCode(gameId, code)`（成对键返回两项）、`keyboardControlFor(gameId, code, phase?)`（未指定 `phase` 时按 `tap` → `press` → `release` 优先）与 `keyboardActionForCode`；未知游戏或未知 `code` 返回空冻结列表或 `null`，不抛异常。
+
+**游戏视图的键盘监听接入由后续子单完成**：本契约与本节先固定键位、阶段、焦点与播报口径，不改变任何游戏视图、引擎、规则或现有行为。每款游戏内同一 `code` 只允许成对的 `press` / `release` 重复。六款完整游戏的键位表如下：
+
+#### 贪食蛇（`snake`）
+
+| `KeyboardEvent.code` | 动作 | `phase` |
+| --- | --- | --- |
+| `ArrowUp` | 向上转向 | `tap` |
+| `ArrowDown` | 向下转向 | `tap` |
+| `ArrowLeft` | 向左转向 | `tap` |
+| `ArrowRight` | 向右转向 | `tap` |
+| `KeyW` | 向上转向 | `tap` |
+| `KeyS` | 向下转向 | `tap` |
+| `KeyA` | 向左转向 | `tap` |
+| `KeyD` | 向右转向 | `tap` |
+| `Space` | 开始 / 暂停 / 继续 | `tap` |
+| `Enter` | 开始 / 暂停 / 继续 | `tap` |
+| `KeyP` | 暂停 / 继续 | `tap` |
+| `Escape` | 暂停 / 继续 | `tap` |
+| `KeyR` | 重新开始 | `tap` |
+
+#### 俄罗斯方块（`tetris`）
+
+| `KeyboardEvent.code` | 动作 | `phase` |
+| --- | --- | --- |
+| `ArrowLeft` | 向左移动方块 | `tap` |
+| `ArrowRight` | 向右移动方块 | `tap` |
+| `ArrowUp` | 旋转方块 | `tap` |
+| `ArrowDown` | 开始加速下落 | `press` |
+| `ArrowDown` | 停止加速下落 | `release` |
+| `KeyA` | 向左移动方块 | `tap` |
+| `KeyD` | 向右移动方块 | `tap` |
+| `KeyW` | 旋转方块 | `tap` |
+| `KeyS` | 开始加速下落 | `press` |
+| `KeyS` | 停止加速下落 | `release` |
+| `Space` | 开始 / 继续 / 硬降 | `tap` |
+| `Enter` | 开始 / 继续 | `tap` |
+| `KeyP` | 暂停 / 继续 | `tap` |
+| `Escape` | 暂停 / 继续 | `tap` |
+| `KeyR` | 重新开始 | `tap` |
+
+#### 2048（`2048`）
+
+| `KeyboardEvent.code` | 动作 | `phase` |
+| --- | --- | --- |
+| `ArrowUp` | 向上滑动 | `tap` |
+| `ArrowDown` | 向下滑动 | `tap` |
+| `ArrowLeft` | 向左滑动 | `tap` |
+| `ArrowRight` | 向右滑动 | `tap` |
+| `KeyW` | 向上滑动 | `tap` |
+| `KeyS` | 向下滑动 | `tap` |
+| `KeyA` | 向左滑动 | `tap` |
+| `KeyD` | 向右滑动 | `tap` |
+| `Space` | 开始 / 继续 | `tap` |
+| `Enter` | 开始 / 继续 | `tap` |
+| `KeyP` | 暂停 / 继续 | `tap` |
+| `Escape` | 暂停 / 继续 | `tap` |
+| `KeyR` | 开始 / 重新开始 | `tap` |
+
+#### 打砖块（`breakout`）
+
+| `KeyboardEvent.code` | 动作 | `phase` |
+| --- | --- | --- |
+| `ArrowLeft` | 按住向左移动挡板 | `press` |
+| `ArrowLeft` | 停止向左移动挡板 | `release` |
+| `ArrowRight` | 按住向右移动挡板 | `press` |
+| `ArrowRight` | 停止向右移动挡板 | `release` |
+| `KeyA` | 按住向左移动挡板 | `press` |
+| `KeyA` | 停止向左移动挡板 | `release` |
+| `KeyD` | 按住向右移动挡板 | `press` |
+| `KeyD` | 停止向右移动挡板 | `release` |
+| `ArrowUp` | 保留向上键位（打砖块不移动挡板） | `tap` |
+| `ArrowDown` | 保留向下键位（打砖块不移动挡板） | `tap` |
+| `KeyW` | 保留向上键位（打砖块不移动挡板） | `tap` |
+| `KeyS` | 保留向下键位（打砖块不移动挡板） | `tap` |
+| `Space` | 开始 / 发球 / 继续 | `tap` |
+| `Enter` | 开始 / 发球 / 继续 | `tap` |
+| `KeyP` | 暂停 / 继续 | `tap` |
+| `Escape` | 暂停 / 继续 | `tap` |
+| `KeyR` | 重新开始 | `tap` |
+
+#### 扫雷（`minesweeper`）
+
+| `KeyboardEvent.code` | 动作 | `phase` |
+| --- | --- | --- |
+| `ArrowUp` | 棋盘焦点上移 | `tap` |
+| `ArrowDown` | 棋盘焦点下移 | `tap` |
+| `ArrowLeft` | 棋盘焦点左移 | `tap` |
+| `ArrowRight` | 棋盘焦点右移 | `tap` |
+| `Enter` | 翻开当前格 | `tap` |
+| `Space` | 翻开当前格 | `tap` |
+| `KeyF` | 切换插旗 | `tap` |
+
+#### 镇煞（`zhen-sha`）
+
+| `KeyboardEvent.code` | 动作 | `phase` |
+| --- | --- | --- |
+| `Space` | 按下：格挡并开始蓄势 | `press` |
+| `Space` | 松开：蓄势后棍击，短按只格挡 | `release` |
+| `Enter` | 按下：格挡并开始蓄势 | `press` |
+| `Enter` | 松开：蓄势后棍击，短按只格挡 | `release` |
+
+**焦点规则**：`INTERACTIVE_FOCUS_SELECTOR` 覆盖 `a[href]`、`button`、`input`、`select`、`textarea`、`INTERACTIVE_ROLES` 的全部交互角色（角色选择器用 `[role~="<role>" i]` 形式生成，例如 `[role~="button" i]`；角色包括 button / link / textbox / searchbox / combobox / listbox / option / checkbox / radio / switch / slider / spinbutton / menuitem / menuitemcheckbox / menuitemradio / tab / treeitem）以及 `[contenteditable=""]`、`[contenteditable="true" i]`、`[contenteditable="plaintext-only" i]`。当焦点位于这些交互控件（或其内部后代，DOM 用 `event.target.closest(INTERACTIVE_FOCUS_SELECTOR)` 判断）上时，`Enter` / `Space`（`NATIVE_ACTIVATION_CODES`）保留原生激活、不触发游戏快捷键；其他键（方向键、`KeyR`、`KeyP`、`KeyF`、`Escape` 等）仍按游戏键位处理。纯函数 `isInteractiveFocusTarget(descriptor)` 只检查单个元素的描述（`tagName`、`href`、`role`、`isContentEditable`），`shouldPreserveNativeActivation(target, code)` 仅在 `code` 是 `Enter` / `Space` 且目标是交互控件时返回 `true`。
+
+**读屏播报口径**：六款游戏沿用现有 `[data-testid="announcer"]`（`ANNOUNCER_SELECTOR`）的 `aria-live="polite"`（`ANNOUNCER_ARIA_LIVE`）安静播报区，不新增网络请求与存储键。`ANNOUNCER_EVENTS` 固定为 `start`、`pause`、`resume`、`restart`、`end`、`flag`、`unflag`、`mine`、`win`、`defeat`，共享兜底文案 `ANNOUNCER_MESSAGES` 与各游戏沿用现有视图的专属文案 `ANNOUNCER_GAME_MESSAGES` 如下；`announcerMessageFor(gameId, event)` 先取该游戏的专属文案，缺失时回退共享兜底文案，与兜底相同的条目不重复保存在专属表里。
+
+| 事件 | 共享兜底文案 |
+| --- | --- |
+| `start` | 游戏开始 |
+| `pause` | 游戏已暂停 |
+| `resume` | 游戏继续 |
+| `restart` | 游戏重新开始 |
+| `end` | 游戏结束 |
+| `flag` | 已插旗 |
+| `unflag` | 已取消插旗 |
+| `mine` | 踩到地雷，本局结束 |
+| `win` | 游戏胜利 |
+| `defeat` | 你被黑煞击倒 |
+
+| 游戏 | 专属播报（覆盖共享兜底） |
+| --- | --- |
+| `snake` | `win` → 你赢了，棋盘已被填满 |
+| `tetris` | 无（全部回退共享兜底文案） |
+| `2048` | `resume` → 继续上一局；`end` → 游戏结束，无路可走 |
+| `breakout` | `resume` → 继续上一局；`end` → 游戏结束，生命用完了 |
+| `minesweeper` | `resume` → 已继续上一局；`win` → 扫雷成功，全部安全格已翻开 |
+| `zhen-sha` | `start` → 新的一局开始；`win` → 你赢了，一棍定魂 |
+
+**与指针 / 触屏手势的对应关系**：键盘输入只复用现有指针 / 触屏手势已经触发的同一动作，不新增玩法。`tap` 对应主按钮点击或一次轻点，成对的 `press` / `release` 对应按住 / 松开的连续手势，方向键 / WASD 与屏幕方向键或滑动手势一一对应。逐游戏对应如下：
+
+- **贪食蛇**：方向键 / WASD ↔ 触屏滑动或屏幕方向键；Space / Enter ↔ 中间主按钮（开始 / 暂停 / 继续）；KeyP / Escape ↔ 暂停 / 继续按钮；KeyR ↔ 重开按钮。
+- **俄罗斯方块**：方向键 / WASD ↔ 屏幕方向键（左右移动、旋转、按住加速下落；ArrowDown / KeyS 的 `press` / `release` 对应按住与松开）；Space ↔ 开始 / 继续 / 硬降；Enter ↔ 开始 / 继续；KeyP / Escape ↔ 暂停 / 继续；KeyR ↔ 重开。
+- **2048**：方向键 / WASD ↔ 棋盘上向对应方向滑动；Space / Enter ↔ 主按钮（开始 / 继续）；KeyR ↔ 开始 / 重新开始；KeyP / Escape ↔ 暂停 / 继续。
+- **打砖块**：ArrowLeft / ArrowRight / KeyA / KeyD 的 `press` / `release` ↔ 拖动挡板或按住左右两侧，松开即停止；Space / Enter ↔ 主按钮（开始 / 发球 / 继续）；KeyP / Escape ↔ 暂停 / 继续；KeyR ↔ 重开；上下方向键与 W / S 只保留键位，不移动挡板。
+- **扫雷**：方向键 ↔ 移动棋盘焦点（指针侧对应目标格）；Enter / Space ↔ 左键点击或触屏轻点，翻开当前格（焦点在原生格子按钮上时由焦点规则保留原生激活）；KeyF ↔ 右键或触屏长按约 0.5 秒，切换插旗。
+- **镇煞**：Space / Enter 的 `press` / `release` ↔ 指针 / 触屏的按下 / 松开：按下格挡并开始蓄势，按住达到 220 毫秒后蓄势，松开时蓄势后棍击，短按只格挡；Space 与 Enter 语义完全相同。
+
 ## 10. 新增一个 2D 游戏
 
 以新建 `my-game` 为例：

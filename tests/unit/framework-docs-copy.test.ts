@@ -3,6 +3,16 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { games } from '../../src/games/registry';
+import {
+  ANNOUNCER_ARIA_LIVE,
+  ANNOUNCER_EVENTS,
+  ANNOUNCER_GAME_MESSAGES,
+  ANNOUNCER_MESSAGES,
+  ANNOUNCER_SELECTOR,
+  KEYBOARD_CONTROLS,
+  KEYBOARD_GAME_IDS,
+  type KeyboardGameId,
+} from '../../src/share/keyboard-controls';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FRAMEWORK = readFileSync(join(ROOT, 'docs', 'framework.md'), 'utf8');
@@ -12,6 +22,67 @@ const SERVICES_HEADING = '## 9. 共享服务';
 const DIFFICULTY_HEADING =
   '### 共享难度契约（`src/share/difficulty.ts` 与各游戏 `difficulty.ts`）';
 const BEST_SCORE_HEADING = '### 分档最高分（`src/share/best-scores.ts`）';
+const KEYBOARD_HEADING =
+  '### 键盘与读屏契约（`src/share/keyboard-controls.ts` 与六款游戏视图）';
+
+const KEYBOARD_GAME_HEADINGS: Readonly<Record<KeyboardGameId, string>> = {
+  snake: '#### 贪食蛇（`snake`）',
+  tetris: '#### 俄罗斯方块（`tetris`）',
+  '2048': '#### 2048（`2048`）',
+  breakout: '#### 打砖块（`breakout`）',
+  minesweeper: '#### 扫雷（`minesweeper`）',
+  'zhen-sha': '#### 镇煞（`zhen-sha`）',
+};
+
+/** Stable contract facts inside the section 9 keyboard and screen-reader subsection. */
+const KEYBOARD_CONTRACT_FACTS = [
+  '`src/share/keyboard-controls.ts`',
+  '`KEYBOARD_GAME_IDS`',
+  '`snake`、`tetris`、`2048`、`breakout`、`minesweeper`、`zhen-sha`',
+  '`blank` 故意除外',
+  '`KEYBOARD_CONTROLS`',
+  '`KeyboardEvent.code`',
+  '`KeyboardControl`',
+  '`press` / `release` / `tap`',
+  '`press` 表示按住动作开始',
+  '`release` 表示松开结束',
+  '`tap` 是 keydown 时触发的一次性动作',
+  '`keyboardControlsFor(gameId)`',
+  '`keyboardControlsForCode(gameId, code)`',
+  '`keyboardControlFor(gameId, code, phase?)`',
+  '`keyboardActionForCode`',
+  '游戏视图的键盘监听接入由后续子单完成',
+  '不改变任何游戏视图、引擎、规则或现有行为',
+  '`a[href]`',
+  '`button`',
+  '`input`',
+  '`select`',
+  '`textarea`',
+  '`[role~="button" i]`',
+  '`INTERACTIVE_ROLES`',
+  '`[contenteditable="true" i]`',
+  '`INTERACTIVE_FOCUS_SELECTOR`',
+  '`NATIVE_ACTIVATION_CODES`',
+  '焦点位于这些交互控件',
+  '保留原生激活、不触发游戏快捷键',
+  '其他键（方向键、`KeyR`、`KeyP`、`KeyF`、`Escape` 等）仍按游戏键位处理',
+  '`isInteractiveFocusTarget(descriptor)`',
+  '`shouldPreserveNativeActivation(target, code)`',
+  '`ANNOUNCER_SELECTOR`',
+  '`ANNOUNCER_ARIA_LIVE`',
+  '`[data-testid="announcer"]`',
+  '`aria-live="polite"`',
+  '不新增网络请求与存储键',
+  '`ANNOUNCER_EVENTS`',
+  '`ANNOUNCER_MESSAGES`',
+  '`ANNOUNCER_GAME_MESSAGES`',
+  '`announcerMessageFor(gameId, event)`',
+  '与指针 / 触屏手势的对应关系',
+  '按下格挡并开始蓄势',
+  '松开时蓄势后棍击，短按只格挡',
+  '220 毫秒',
+  '0.5 秒',
+] as const;
 const README_SHARED_DIFFICULTY_LINK =
   '[docs/framework.md](docs/framework.md) 的「共享难度契约」小节';
 const README_BEST_SCORE_LINK =
@@ -273,6 +344,140 @@ function collectDifficultyContractProblems(readme: string, framework: string): s
   return problems;
 }
 
+/**
+ * Parse the three-cell key rows from one game table inside the keyboard
+ * contract subsection, ignoring the header and separator rows.
+ */
+function keyboardTableRows(body: string): string[][] {
+  const rows: string[][] = [];
+  for (const line of body.split(/\r?\n/u)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) {
+      continue;
+    }
+    const cells = trimmed
+      .slice(1, -1)
+      .split('|')
+      .map((cell) => cell.trim());
+    if (cells.length !== 3) {
+      continue;
+    }
+    const [code, action, phase] = cells;
+    if (
+      code === undefined ||
+      action === undefined ||
+      phase === undefined ||
+      !/^`[A-Za-z0-9]+`$/u.test(code) ||
+      !/^`(?:press|release|tap)`$/u.test(phase)
+    ) {
+      continue;
+    }
+    rows.push([code, action, phase]);
+  }
+  return rows;
+}
+
+function sameKeyboardRow(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((cell, index) => cell === right[index]);
+}
+
+/**
+ * Collect structural problems in the section 9 keyboard and screen-reader
+ * contract: heading placement, required wording, the six per-game key tables
+ * against KEYBOARD_CONTROLS, and the announcer events and overrides against
+ * the shared module.
+ */
+function collectKeyboardContractProblems(framework: string): string[] {
+  const problems: string[] = [];
+  const services = sectionBody(framework, SERVICES_HEADING);
+  if (services === null) {
+    problems.push('docs/framework.md 缺少第 9 节「共享服务」');
+  } else if (!services.includes(KEYBOARD_HEADING)) {
+    problems.push('docs/framework.md 第 9 节缺少「键盘与读屏契约」小节');
+  }
+
+  const keyboard = sectionBody(framework, KEYBOARD_HEADING);
+  if (keyboard === null) {
+    problems.push('docs/framework.md 缺少「键盘与读屏契约」小节');
+    return problems;
+  }
+  if (keyboard.length === 0) {
+    problems.push('docs/framework.md「键盘与读屏契约」小节正文为空');
+  }
+  for (const fact of KEYBOARD_CONTRACT_FACTS) {
+    if (!keyboard.includes(fact)) {
+      problems.push(`docs/framework.md「键盘与读屏契约」小节缺少必需内容：${fact}`);
+    }
+  }
+  if (!keyboard.includes(`\`${ANNOUNCER_SELECTOR}\``)) {
+    problems.push(`docs/framework.md「键盘与读屏契约」小节缺少播报区选择器：${ANNOUNCER_SELECTOR}`);
+  }
+  if (!keyboard.includes(`\`aria-live="${ANNOUNCER_ARIA_LIVE}"\``)) {
+    problems.push(`docs/framework.md「键盘与读屏契约」小节缺少播报属性：aria-live=${ANNOUNCER_ARIA_LIVE}`);
+  }
+
+  for (const gameId of KEYBOARD_GAME_IDS) {
+    const heading = KEYBOARD_GAME_HEADINGS[gameId];
+    if (!keyboard.includes(heading)) {
+      problems.push(`docs/framework.md「键盘与读屏契约」小节缺少 ${gameId} 键位表标题：${heading}`);
+    }
+    const body = sectionBody(framework, heading);
+    if (body === null) {
+      problems.push(`docs/framework.md「键盘与读屏契约」小节缺少 ${gameId} 键位表`);
+      continue;
+    }
+    const expectedRows = KEYBOARD_CONTROLS[gameId].map((control) => [
+      `\`${control.code}\``,
+      control.action,
+      `\`${control.phase}\``,
+    ]);
+    const actualRows = keyboardTableRows(body);
+    if (actualRows.length !== expectedRows.length) {
+      problems.push(
+        `docs/framework.md「键盘与读屏契约」小节 ${gameId} 键位表行数与 KEYBOARD_CONTROLS 不一致：期望 ${expectedRows.length}，实际 ${actualRows.length}`,
+      );
+    }
+    for (const expected of expectedRows) {
+      if (!actualRows.some((actual) => sameKeyboardRow(actual, expected))) {
+        problems.push(
+          `docs/framework.md「键盘与读屏契约」小节 ${gameId} 键位表缺少与 KEYBOARD_CONTROLS 一致的行：${expected.join(' | ')}`,
+        );
+      }
+    }
+    for (const actual of actualRows) {
+      if (!expectedRows.some((expected) => sameKeyboardRow(actual, expected))) {
+        problems.push(
+          `docs/framework.md「键盘与读屏契约」小节 ${gameId} 键位表多出或改动了行：${actual.join(' | ')}`,
+        );
+      }
+    }
+  }
+
+  for (const event of ANNOUNCER_EVENTS) {
+    if (!keyboard.includes(`\`${event}\``)) {
+      problems.push(`docs/framework.md「键盘与读屏契约」小节缺少播报事件：${event}`);
+    }
+    const message = ANNOUNCER_MESSAGES[event];
+    if (!keyboard.includes(message)) {
+      problems.push(`docs/framework.md「键盘与读屏契约」小节缺少播报兜底文案：${event} → ${message}`);
+    }
+  }
+  for (const gameId of KEYBOARD_GAME_IDS) {
+    for (const [event, message] of Object.entries(ANNOUNCER_GAME_MESSAGES[gameId])) {
+      if (typeof message !== 'string') {
+        continue;
+      }
+      if (!keyboard.includes(`\`${event}\` → ${message}`)) {
+        problems.push(
+          `docs/framework.md「键盘与读屏契约」小节缺少 ${gameId} 专属播报：${event} → ${message}`,
+        );
+      }
+    }
+  }
+
+  return problems;
+}
+
 describe('framework docs game copy', () => {
   it('derives six complete games with two DOM and four Canvas 2D engines from the registry', () => {
     expect(shippedGames).toHaveLength(6);
@@ -476,5 +681,106 @@ describe('framework section 9 shared difficulty contract docs', () => {
         ]),
       );
     }
+  });
+});
+
+describe('framework section 9 keyboard and screen-reader contract docs', () => {
+  it('keeps the keyboard and screen-reader contract inside section 9 and aligned with the six complete games', () => {
+    expect(collectKeyboardContractProblems(FRAMEWORK)).toEqual([]);
+    expect([...KEYBOARD_GAME_IDS]).toEqual(shippedGames.map((game) => game.meta.id));
+    expect(KEYBOARD_GAME_IDS).not.toContain('blank');
+  });
+
+  it('fails when the keyboard contract heading is removed, renamed or moved out of section 9', () => {
+    expect(FRAMEWORK).toContain(KEYBOARD_HEADING);
+
+    const renamed = FRAMEWORK.replace(KEYBOARD_HEADING, '### 已改名小节');
+    expect(renamed).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(renamed)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('第 9 节缺少「键盘与读屏契约」小节'),
+        expect.stringContaining('缺少「键盘与读屏契约」小节'),
+      ]),
+    );
+
+    const removed = removeSection(FRAMEWORK, KEYBOARD_HEADING);
+    expect(removed).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(removed)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('第 9 节缺少「键盘与读屏契约」小节'),
+        expect.stringContaining('缺少「键盘与读屏契约」小节'),
+      ]),
+    );
+
+    const body = sectionBody(FRAMEWORK, KEYBOARD_HEADING) ?? '';
+    const moved = `${removeSection(FRAMEWORK, KEYBOARD_HEADING).trimEnd()}\n\n${KEYBOARD_HEADING}\n\n${body}\n`;
+    expect(collectKeyboardContractProblems(moved)).toEqual(
+      expect.arrayContaining([expect.stringContaining('第 9 节缺少「键盘与读屏契约」小节')]),
+    );
+  });
+
+  it('fails when any keyboard contract fact is deleted or weakened', () => {
+    for (const fact of KEYBOARD_CONTRACT_FACTS) {
+      const mutated = replaceSectionBody(FRAMEWORK, KEYBOARD_HEADING, (body) =>
+        body.split(fact).join(''),
+      );
+      expect(
+        collectKeyboardContractProblems(mutated),
+        `删除键盘与读屏契约必需内容「${fact}」后守卫没有失败`,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('「键盘与读屏契约」小节缺少必需内容'),
+        ]),
+      );
+    }
+  });
+
+  it('fails when a game key table heading, row or action drifts from KEYBOARD_CONTROLS', () => {
+    const renamedGame = FRAMEWORK.replace(
+      KEYBOARD_GAME_HEADINGS.snake,
+      '#### 贪食蛇（已改名）',
+    );
+    expect(renamedGame).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(renamedGame)).toEqual(
+      expect.arrayContaining([expect.stringContaining('snake 键位表')]),
+    );
+
+    const removedRow = replaceSectionBody(
+      FRAMEWORK,
+      KEYBOARD_GAME_HEADINGS.snake,
+      (body) => body.split('| `ArrowUp` | 向上转向 | `tap` |').join(''),
+    );
+    expect(removedRow).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(removedRow)).toEqual(
+      expect.arrayContaining([expect.stringContaining('snake 键位表')]),
+    );
+
+    const changedAction = replaceSectionBody(
+      FRAMEWORK,
+      KEYBOARD_GAME_HEADINGS.snake,
+      (body) => body.replace('| 向上转向 |', '| 向上移动 |'),
+    );
+    expect(changedAction).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(changedAction)).toEqual(
+      expect.arrayContaining([expect.stringContaining('snake 键位表')]),
+    );
+  });
+
+  it('fails when an announcer event or a game-specific message disappears', () => {
+    const missingEvent = replaceSectionBody(FRAMEWORK, KEYBOARD_HEADING, (body) =>
+      body.split('| `mine` | 踩到地雷，本局结束 |').join(''),
+    );
+    expect(missingEvent).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(missingEvent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('缺少播报兜底文案：mine')]),
+    );
+
+    const missingOverride = replaceSectionBody(FRAMEWORK, KEYBOARD_HEADING, (body) =>
+      body.split('| `snake` | `win` → 你赢了，棋盘已被填满 |').join(''),
+    );
+    expect(missingOverride).not.toBe(FRAMEWORK);
+    expect(collectKeyboardContractProblems(missingOverride)).toEqual(
+      expect.arrayContaining([expect.stringContaining('snake 专属播报')]),
+    );
   });
 });
