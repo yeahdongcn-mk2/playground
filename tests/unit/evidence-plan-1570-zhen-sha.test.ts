@@ -5,6 +5,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  PLAN_1570_CAPTURE_SETTINGS,
+} from '../../scripts/lib/plan-1570-shared.mjs';
 
 /**
  * Structural guard for the Zhen Sha resume prompt Before / After evidence
@@ -655,6 +659,49 @@ describe('evidence/plan-1570/t2-zhen-sha evidence guard', () => {
     expect(captureSource).toContain('playedBeforeReload');
     expect(captureSource).toContain('probeResumeOpening(page,');
     expect(captureSource).toContain('assertPhase');
+  });
+
+  it('sources the fixed capture environment from the shared plan-1570 contract', () => {
+    expect(PLAN_1570_CAPTURE_SETTINGS).toEqual({
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+      locale: 'zh-CN',
+      timezoneId: 'UTC',
+    });
+    expect(PLAN_1570_CAPTURE_ENVIRONMENT).toEqual({
+      theme: 'dark',
+      reducedMotion: 'reduce',
+      locale: 'zh-CN',
+      timezone: 'UTC',
+    });
+    expect(captureSource).toContain('scripts/lib/plan-1570-shared.mjs');
+    expect(captureSource).toContain('PLAN_1570_CAPTURE_SETTINGS');
+    expect(captureSource).toContain('PLAN_1570_CAPTURE_ENVIRONMENT');
+    expect(captureSource).toContain('settings: PLAN_1570_CAPTURE_SETTINGS');
+    expect(captureSource).toMatch(
+      /reducedMotion:\s*PLAN_1570_CAPTURE_SETTINGS\.reducedMotion/,
+    );
+    for (const field of ['theme', 'reducedMotion', 'locale', 'timezone']) {
+      expect(captureSource).toMatch(
+        new RegExp(
+          `(?:${field}:\\s*PLAN_1570_CAPTURE_ENVIRONMENT\\.${field})`,
+        ),
+      );
+    }
+    for (const localName of [
+      'SCHEME',
+      'LOCALE',
+      'TIMEZONE',
+      'REDUCED_MOTION',
+      'CAPTURE_SETTINGS',
+    ]) {
+      expect(captureSource, `local ${localName} declaration`).not.toMatch(
+        new RegExp(`\\b(?:const|let|var)\\s+${localName}\\b`),
+      );
+    }
+    expect(captureSource).not.toMatch(/\bcolorScheme\s*:/);
+    expect(captureSource).not.toMatch(/\btimezoneId\s*:/);
+    expect(captureSource).not.toMatch(/['"](?:dark|reduce|zh-CN|UTC)['"]/);
   });
 
   it('records the Before baseline as a fresh duel with no resume entry or save', () => {

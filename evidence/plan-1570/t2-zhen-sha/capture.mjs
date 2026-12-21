@@ -66,6 +66,10 @@ import {
   buildCaptureReport,
   probeResumeOpening,
 } from '../../../scripts/lib/plan-1570-probe.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  PLAN_1570_CAPTURE_SETTINGS,
+} from '../../../scripts/lib/plan-1570-shared.mjs';
 
 const SCRIPT_NAME = 'evidence/plan-1570/t2-zhen-sha/capture.mjs';
 const EVIDENCE_DIR = 'evidence/plan-1570/t2-zhen-sha';
@@ -77,10 +81,6 @@ const AFTER_COMMIT = 'bcd7b903f6bd6410578ae674ddbe3f7e601eca49';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const DEFAULT_PREVIEW_PORT = 4684;
-const SCHEME = 'dark';
-const LOCALE = 'zh-CN';
-const TIMEZONE = 'UTC';
-const REDUCED_MOTION = 'reduce';
 const RUN_KEY = 'playground:v1:zhen-sha.run';
 const SCENARIO_HASH = '#/games/zhen-sha?debug=1';
 const ZHEN_SHA_VIEW_FILE = 'src/games/zhen-sha/zhen-sha-view.ts';
@@ -285,7 +285,7 @@ async function scenario({ page, phase, origin }) {
     runKey: RUN_KEY,
     titleSelector: TITLE_SELECTOR,
     bodySelector: BODY_SELECTOR,
-    reducedMotion: REDUCED_MOTION,
+    reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
     projectSavedState,
   });
   const specific = await probeZhenShaFields(page);
@@ -327,8 +327,8 @@ function assertPhase({
     probe,
     viewport,
     size,
-    locale: LOCALE,
-    timezone: TIMEZONE,
+    locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+    timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
   });
   assert(
     'played-before-reload',
@@ -407,12 +407,7 @@ const CAPTURE_OPTIONS = Object.freeze({
   viewports: VIEWPORTS,
   screenshotName: (phase, viewport) =>
     `${phase}-zhen-sha-resume-${viewport.name}.png`,
-  settings: Object.freeze({
-    colorScheme: SCHEME,
-    reducedMotion: REDUCED_MOTION,
-    locale: LOCALE,
-    timezoneId: TIMEZONE,
-  }),
+  settings: PLAN_1570_CAPTURE_SETTINGS,
   scenario,
   assertPhase,
 });
@@ -448,7 +443,13 @@ try {
       before: beforeTree,
       after: afterTree,
     },
-    environment: buildCaptureEnvironment({ browserVersion }),
+    environment: buildCaptureEnvironment({
+      browserVersion,
+      theme: PLAN_1570_CAPTURE_ENVIRONMENT.theme,
+      reducedMotion: PLAN_1570_CAPTURE_ENVIRONMENT.reducedMotion,
+      locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+      timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
+    }),
     scenario: {
       url: SCENARIO_HASH,
       steps: [
