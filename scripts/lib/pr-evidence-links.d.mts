@@ -18,6 +18,13 @@ export interface PrEvidenceLinkIssue {
 
 export type PrEvidenceGroup = 'before' | 'after';
 
+export type PrEvidenceChangedFileCategory =
+  | 'ui'
+  | 'evidence'
+  | 'pure-rule'
+  | 'test'
+  | 'other';
+
 export interface PrEvidenceMissingGroup {
   readonly group: PrEvidenceGroup;
   readonly reason: string;
@@ -53,6 +60,12 @@ export const DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS: number;
 export function isImmutablePrEvidenceRef(ref: string): boolean;
 export function parsePrEvidenceLinks(body: string): PrEvidenceLink[];
 export function findPrEvidenceLinkIssues(body: string): PrEvidenceLinkIssue[];
+export function classifyPrEvidenceChangedFile(
+  file: string,
+): PrEvidenceChangedFileCategory;
+export function requiresPrEvidenceForChangedFiles(
+  changedFiles: readonly string[],
+): boolean;
 export function validatePrEvidenceLinks(
   body: string,
   context: PrEvidenceValidationContext,

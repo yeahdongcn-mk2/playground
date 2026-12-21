@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { PrEvidenceValidationContext } from '../../scripts/lib/pr-evidence-links.mjs';
+import type {
+  PrEvidenceChangedFileCategory,
+  PrEvidenceValidationContext,
+} from '../../scripts/lib/pr-evidence-links.mjs';
 import {
   DEFAULT_PR_EVIDENCE_URL_TIMEOUT_MS,
   NON_IMMUTABLE_REF_REASON,
+  classifyPrEvidenceChangedFile,
   findPrEvidenceLinkIssues,
   isImmutablePrEvidenceRef,
   parsePrEvidenceLinks,
   probePrEvidenceUrl,
   probePrEvidenceUrls,
+  requiresPrEvidenceForChangedFiles,
   validatePrEvidenceLinks,
 } from '../../scripts/lib/pr-evidence-links.mjs';
 
@@ -240,6 +245,202 @@ describe('findPrEvidenceLinkIssues', () => {
 const BEFORE_PATH = 'evidence/plan-1622/before.png';
 const AFTER_PATH = 'evidence/plan-1622/after.png';
 
+describe('classifyPrEvidenceChangedFile', () => {
+  it('classifies pure-rule/utility src modules and colocated tests as skipping evidence', () => {
+    const pureRulePaths = [
+      'src/games/snake/duel.ts',
+      'src/share/keyboard-controls.ts',
+      'src/games/snake/engine.ts',
+      'src/games/snake/difficulty.ts',
+      'src/share/save-file.ts',
+      'src/share/run-save.ts',
+      'src/games/daily-start.ts',
+      'src/games/minesweeper/online/protocol.ts',
+      'src/app/play-history.ts',
+      'src/app/save-export-messages.ts',
+      'src/games/minesweeper/online/client/contracts.ts',
+      'src/games/minesweeper/online/client/store.ts',
+      'src/games/minesweeper/online/client/series.ts',
+      'src/games/minesweeper/online/client/transport.ts',
+    ];
+    for (const file of pureRulePaths) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('pure-rule');
+    }
+
+    const testPaths = [
+      'src/games/snake/duel.test.ts',
+      'src/share/keyboard-controls.test.ts',
+      'src/games/snake/__tests__/duel.ts',
+      'src/games/snake/snake-view.spec.ts',
+    ];
+    for (const file of testPaths) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
+    }
+  });
+
+  it('classifies src views, scenes, entries and DOM/Canvas/CSS runtime as UI', () => {
+    const uiPaths = [
+      'src/games/snake/snake-view.ts',
+      'src/games/2048/view.ts',
+      'src/games/blank/scene.ts',
+      'src/games/snake/scene.ts',
+      'src/main.ts',
+      'src/app/about-page.ts',
+      'src/app/app.ts',
+      'src/app/online-route.ts',
+      'src/app/router.ts',
+      'src/app/save-export.ts',
+      'src/app/save-import.ts',
+      'src/games/snake/index.ts',
+      'src/games/registry.ts',
+      'src/core/dom.ts',
+      'src/core/input.ts',
+      'src/engine/canvas2d.ts',
+      'src/games/view-runtime.ts',
+      'src/styles/app.css',
+      'src/games/snake/snake.css',
+      'src/share/download-blob.ts',
+      'src/share/report-card-renderer.ts',
+      'src/share/challenge-compare-view.ts',
+      'src/games/report-save-action.ts',
+      'src/games/challenge-settlement.ts',
+      'src/games/zhen-sha/settlement.ts',
+      'src/games/zhen-sha/modal-focus.ts',
+      'src/games/minesweeper/online/client/board.ts',
+      'src/games/minesweeper/online/client/online-room.ts',
+      'src/games/minesweeper/online/client/room-view.ts',
+    ];
+    for (const file of uiPaths) {
+      expect(classifyPrEvidenceChangedFile(file), file).toBe('ui');
+    }
+  });
+
+  it('classifies evidence, screenshots, public assets and index.html as requiring evidence', () => {
+    expect(classifyPrEvidenceChangedFile('evidence/plan-1704/before.png')).toBe(
+      'evidence',
+    );
+    expect(classifyPrEvidenceChangedFile('docs/screenshots/snake.png')).toBe(
+      'evidence',
+    );
+    expect(classifyPrEvidenceChangedFile('public/icons/icon.png')).toBe(
+      'evidence',
+    );
+    expect(
+      classifyPrEvidenceChangedFile('evidence/plan-1704/capture.test.ts'),
+    ).toBe('evidence');
+    expect(
+      classifyPrEvidenceChangedFile('public/__tests__/icon.test.ts'),
+    ).toBe('evidence');
+    expect(classifyPrEvidenceChangedFile('index.html')).toBe('ui');
+  });
+
+  it('normalizes leading ./ and Windows separators and keeps unrelated paths other', () => {
+    expect(classifyPrEvidenceChangedFile('./src/games/snake/duel.ts')).toBe(
+      'pure-rule',
+    );
+    expect(
+      classifyPrEvidenceChangedFile('src\\games\\snake\\snake-view.ts'),
+    ).toBe('ui');
+    expect(classifyPrEvidenceChangedFile('scripts/check-pr-evidence-links.mjs')).toBe(
+      'other',
+    );
+    expect(classifyPrEvidenceChangedFile('tests/unit/helpers.ts')).toBe('other');
+    expect(classifyPrEvidenceChangedFile('docs/framework.md')).toBe('other');
+    expect(classifyPrEvidenceChangedFile('README.md')).toBe('other');
+  });
+
+  it('never classifies real UI/evidence paths as pure-rule', () => {
+    const categories: readonly PrEvidenceChangedFileCategory[] = [
+      'ui',
+      'evidence',
+    ];
+    const requiredPaths = [
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/scene.ts',
+      'src/games/snake/index.ts',
+      'src/core/dom.ts',
+      'src/engine/canvas2d.ts',
+      'src/styles/app.css',
+      'src/games/snake/snake.css',
+      'evidence/plan-1704/README.md',
+      'docs/screenshots/snake.png',
+      'public/icon.png',
+      'index.html',
+    ];
+    for (const file of requiredPaths) {
+      expect(categories, file).toContain(
+        classifyPrEvidenceChangedFile(file),
+      );
+    }
+  });
+
+  it('rejects non-string paths', () => {
+    expect(() =>
+      classifyPrEvidenceChangedFile(42 as unknown as string),
+    ).toThrow(TypeError);
+  });
+});
+
+describe('requiresPrEvidenceForChangedFiles', () => {
+  it('skips pure-rule modules, colocated tests and unrelated paths', () => {
+    expect(requiresPrEvidenceForChangedFiles([])).toBe(false);
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'src/games/snake/duel.ts',
+        'src/games/snake/duel.test.ts',
+        'src/share/keyboard-controls.ts',
+        'src/share/keyboard-controls.test.ts',
+        'src/app/play-history.ts',
+        'src/app/save-export-messages.ts',
+        'src/games/minesweeper/online/client/store.ts',
+        'src/games/minesweeper/online/client/transport.ts',
+      ]),
+    ).toBe(false);
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'scripts/check-pr-evidence-links.mjs',
+        'docs/framework.md',
+      ]),
+    ).toBe(false);
+  });
+
+  it('requires evidence for UI, evidence and mixed changes', () => {
+    const requiredPaths = [
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/scene.ts',
+      'src/games/snake/index.ts',
+      'src/core/dom.ts',
+      'src/engine/canvas2d.ts',
+      'src/styles/app.css',
+      'src/games/snake/snake.css',
+      'src/app/save-import.ts',
+      'src/games/minesweeper/online/client/board.ts',
+      'evidence/plan-1704/after.png',
+      'docs/screenshots/after.png',
+      'public/logo.png',
+      'index.html',
+    ];
+    for (const file of requiredPaths) {
+      expect(requiresPrEvidenceForChangedFiles([file]), file).toBe(true);
+    }
+    expect(
+      requiresPrEvidenceForChangedFiles([
+        'src/games/snake/duel.ts',
+        'src/games/snake/snake-view.ts',
+      ]),
+    ).toBe(true);
+  });
+
+  it('validates changedFiles input', () => {
+    expect(() =>
+      requiresPrEvidenceForChangedFiles('src/a.ts' as unknown as string[]),
+    ).toThrow(TypeError);
+    expect(() =>
+      requiresPrEvidenceForChangedFiles([1] as unknown as string[]),
+    ).toThrow(TypeError);
+  });
+});
+
 describe('validatePrEvidenceLinks', () => {
   it('accepts a UI PR with Before and After links pinned to main or a commit SHA', () => {
     const body = [
@@ -459,6 +660,94 @@ describe('validatePrEvidenceLinks', () => {
     expect(testOnlyPr.requiresEvidence).toBe(false);
   });
 
+  it('skips Before/After evidence for pure-rule src modules and colocated tests', () => {
+    const result = validatePrEvidenceLinks('No evidence links.', {
+      changedFiles: [
+        'src/games/snake/duel.ts',
+        'src/games/snake/duel.test.ts',
+        'src/share/keyboard-controls.ts',
+        'src/share/keyboard-controls.test.ts',
+        'src/app/play-history.ts',
+        'src/app/save-export-messages.ts',
+        'src/games/minesweeper/online/client/store.ts',
+        'src/games/minesweeper/online/client/series.ts',
+        'src/games/minesweeper/online/client/transport.ts',
+      ],
+    });
+    expect(result).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+  });
+
+  it('still requires Before/After evidence for src views, scenes and DOM/Canvas/CSS runtime', () => {
+    const uiChanges = [
+      ['src/games/snake/snake-view.ts'],
+      ['src/games/2048/view.ts'],
+      ['src/games/snake/scene.ts'],
+      ['src/main.ts'],
+      ['src/app/app.ts'],
+      ['src/games/snake/index.ts'],
+      ['src/core/dom.ts'],
+      ['src/engine/canvas2d.ts'],
+      ['src/games/snake/snake.css'],
+      ['src/styles/app.css'],
+      ['src/app/save-import.ts'],
+      ['src/games/minesweeper/online/client/board.ts'],
+      ['src/games/snake/duel.ts', 'src/games/snake/snake-view.ts'],
+    ];
+    for (const changedFiles of uiChanges) {
+      const label = changedFiles.join(', ');
+      const result = validatePrEvidenceLinks('No links.', { changedFiles });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
+  it('still requires Before/After evidence for evidence, docs/screenshots, public and index.html changes', () => {
+    const evidenceChanges = [
+      ['evidence/plan-1704/before.png'],
+      ['evidence/plan-1704/capture.test.ts'],
+      ['docs/screenshots/snake.png'],
+      ['public/icons/icon.png'],
+      ['public/__tests__/icon.test.ts'],
+      ['index.html'],
+    ];
+    for (const changedFiles of evidenceChanges) {
+      const label = changedFiles.join(', ');
+      const result = validatePrEvidenceLinks('No links.', { changedFiles });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
+  it('still reports mutable links on pure-rule-only PRs while skipping evidence groups', () => {
+    const url = blobUrl(AGENT_REF, BEFORE_PATH);
+    const result = validatePrEvidenceLinks(`See [evidence](${url})`, {
+      changedFiles: [
+        'src/games/snake/duel.ts',
+        'src/games/snake/duel.test.ts',
+      ],
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      requiresEvidence: false,
+      missing: [],
+      issues: [{ url, ref: AGENT_REF, reason: NON_IMMUTABLE_REF_REASON }],
+    });
+  });
+
   it('lets an explicit requiresEvidence flag override changedFiles', () => {
     const forcedOff = validatePrEvidenceLinks('No links.', {
       requiresEvidence: false,
@@ -473,6 +762,17 @@ describe('validatePrEvidenceLinks', () => {
     });
     expect(forcedOn.ok).toBe(false);
     expect(forcedOn.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
+
+    const forcedOnPureRule = validatePrEvidenceLinks('No links.', {
+      requiresEvidence: true,
+      changedFiles: ['src/games/snake/duel.ts'],
+    });
+    expect(forcedOnPureRule.ok).toBe(false);
+    expect(forcedOnPureRule.requiresEvidence).toBe(true);
+    expect(forcedOnPureRule.missing.map(({ group }) => group)).toEqual([
       'before',
       'after',
     ]);

@@ -13,6 +13,12 @@
  *   hexadecimal commit SHAs.
  * - `findPrEvidenceLinkIssues(body)` returns `{ url, ref, reason }` entries
  *   for links whose ref can change or disappear when a branch is cleaned up.
+ * - `classifyPrEvidenceChangedFile(file)` and
+ *   `requiresPrEvidenceForChangedFiles(files)` decide whether changed paths
+ *   make a PR a UI/evidence PR: `evidence/`, `docs/screenshots/`, `public/`,
+ *   `index.html` and UI runtime source under `src/` (views, scenes,
+ *   pages/entries, DOM/Canvas/CSS runtime) require Before / After evidence,
+ *   while pure-rule/utility modules under `src/` and colocated tests do not.
  * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
  *   it reports every non-immutable evidence link and, for a UI/evidence PR,
  *   reports which of the Before / After evidence groups is missing. The caller
@@ -93,13 +99,49 @@ const STANDALONE_GROUP_LINE_PATTERN =
 /** Before / After keyword occurrences, ASCII word boundaries around CJK text. */
 const GROUP_KEYWORD_PATTERN = /\b(before|after)\b/gi;
 
-/** Changed paths that make a PR a UI/evidence PR when the caller omits a flag. */
-const UI_OR_EVIDENCE_PREFIXES = Object.freeze([
+/** Evidence output and published screenshot paths that need Before / After. */
+const EVIDENCE_PATH_PREFIXES = Object.freeze([
   'evidence/',
   'docs/screenshots/',
-  'src/',
   'public/',
 ]);
+
+/** `src/` directories whose modules render or drive the browser UI. */
+const UI_SRC_DIRECTORY_PREFIXES = Object.freeze([
+  'src/components/',
+  'src/pages/',
+  'src/ui/',
+  'src/views/',
+]);
+
+/** UI-runtime modules whose names do not follow a view/scene/page convention. */
+const UI_SRC_FILES = Object.freeze([
+  'src/app/online-route.ts',
+  'src/app/save-export.ts',
+  'src/app/save-import.ts',
+  'src/core/audio.ts',
+  'src/core/dom.ts',
+  'src/core/input.ts',
+  'src/games/minesweeper/online/client/board.ts',
+  'src/games/minesweeper/online/client/online-room.ts',
+  'src/games/registry.ts',
+]);
+
+/**
+ * Filename conventions for UI runtime source under `src/`: views, scenes,
+ * pages, app shell, hub/router/PWA entry points, actions, settlements,
+ * renderers, modals/focus helpers, DOM/Canvas helpers, downloads and styles.
+ * Pure-rule/utility modules (`engine.ts`, `duel.ts`, `keyboard-controls.ts`,
+ * `save-file.ts`, ...) do not match these tokens.
+ */
+const UI_SRC_BASENAME_PATTERN =
+  /(?:^|[-.])(?:action|app|canvas|canvas2d|component|dom|download|focus|hub|layout|main|modal|page|pwa|renderer|router|scene|screen|settlement|shell|style|theme|view|widget)(?:[-.]|$)/i;
+
+/** Browser stylesheets and HTML markup under `src/`. */
+const UI_SRC_EXTENSION_PATTERN = /\.(?:css|html)$/i;
+
+/** Game entries (`src/games/<game>/index.ts`) wire a game into the shell. */
+const GAME_ENTRY_PATTERN = /^src\/games\/[^/]+\/index\.[cm]?[jt]sx?$/i;
 
 /** Colocated unit tests do not themselves change UI or evidence output. */
 const TEST_FILE_PATTERN = /(?:^|\/)(?:__tests__\/)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
@@ -266,15 +308,83 @@ export function findPrEvidenceLinkIssues(body) {
     }));
 }
 
-function isUiOrEvidenceChangedFile(file) {
-  const normalized = file.replace(/^\.\//, '');
+function normalizeChangedFilePath(file) {
+  return file.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+}
+
+function isUiChangedPath(normalized) {
   if (normalized === 'index.html') {
     return true;
   }
-  if (!UI_OR_EVIDENCE_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+  if (!normalized.startsWith('src/')) {
     return false;
   }
-  return !TEST_FILE_PATTERN.test(normalized);
+  if (UI_SRC_EXTENSION_PATTERN.test(normalized)) {
+    return true;
+  }
+  if (UI_SRC_DIRECTORY_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    return true;
+  }
+  if (UI_SRC_FILES.includes(normalized)) {
+    return true;
+  }
+  if (GAME_ENTRY_PATTERN.test(normalized)) {
+    return true;
+  }
+  const basename = normalized.slice(normalized.lastIndexOf('/') + 1);
+  const stem = basename.replace(/\.[^.]+$/, '');
+  return UI_SRC_BASENAME_PATTERN.test(stem);
+}
+
+/**
+ * Classify one changed repository path for PR evidence applicability.
+ *
+ * `evidence/`, `docs/screenshots/` and `public/` are evidence regardless of
+ * filename; `index.html` and UI runtime source under `src/` are UI; other
+ * non-test `src/` modules are pure-rule/utility modules that skip Before /
+ * After evidence; colocated tests outside those evidence paths never require
+ * evidence. Everything else is `other`.
+ *
+ * @param {string} file Changed file path, using `/` or `\` separators.
+ * @returns {'ui' | 'evidence' | 'pure-rule' | 'test' | 'other'}
+ */
+export function classifyPrEvidenceChangedFile(file) {
+  if (typeof file !== 'string') {
+    throw new TypeError('changed file path must be a string');
+  }
+  const normalized = normalizeChangedFilePath(file);
+  if (EVIDENCE_PATH_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    return 'evidence';
+  }
+  if (TEST_FILE_PATTERN.test(normalized)) {
+    return 'test';
+  }
+  if (isUiChangedPath(normalized)) {
+    return 'ui';
+  }
+  if (normalized.startsWith('src/')) {
+    return 'pure-rule';
+  }
+  return 'other';
+}
+
+/**
+ * Whether any changed path requires Before / After evidence.
+ *
+ * @param {readonly string[]} changedFiles Changed repository paths.
+ * @returns {boolean}
+ */
+export function requiresPrEvidenceForChangedFiles(changedFiles) {
+  if (
+    !Array.isArray(changedFiles) ||
+    changedFiles.some((file) => typeof file !== 'string')
+  ) {
+    throw new TypeError('changedFiles must be an array of file paths');
+  }
+  return changedFiles.some((file) => {
+    const category = classifyPrEvidenceChangedFile(file);
+    return category === 'ui' || category === 'evidence';
+  });
 }
 
 function resolveRequiresEvidence(context) {
@@ -302,7 +412,7 @@ function resolveRequiresEvidence(context) {
       'PR evidence context must provide requiresEvidence or changedFiles',
     );
   }
-  return changedFiles.some(isUiOrEvidenceChangedFile);
+  return requiresPrEvidenceForChangedFiles(changedFiles);
 }
 
 function findGroupTokens(text) {
@@ -466,8 +576,10 @@ function missingEvidenceReason(group) {
  *
  * The caller decides whether the PR is a UI/evidence PR: pass
  * `requiresEvidence` for an explicit decision, or `changedFiles` to derive it
- * from the changed paths (`evidence/`, `docs/screenshots/`, `src/`, `public/`,
- * and `index.html` count, excluding colocated test files). When both are
+ * from the changed paths. `evidence/`, `docs/screenshots/`, `public/`,
+ * `index.html` and UI runtime source under `src/` (views, scenes,
+ * pages/entries, DOM/Canvas/CSS runtime) require evidence; pure-rule/utility
+ * modules under `src/` and colocated test files do not. When both are
  * provided, `requiresEvidence` wins. At least one of the two must be present;
  * an empty context is rejected instead of silently skipping the check.
  *
