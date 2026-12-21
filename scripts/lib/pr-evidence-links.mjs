@@ -139,6 +139,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/games/report-summary.ts',
   'src/games/snake/debug.ts',
   'src/games/snake/difficulty.ts',
+  'src/games/snake/duel-view-contract.ts',
   'src/games/snake/duel.ts',
   'src/games/snake/engine.ts',
   'src/games/snake/fixed-ticks.ts',

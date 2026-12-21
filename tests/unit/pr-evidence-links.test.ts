@@ -47,6 +47,7 @@ const PURE_RULE_PATHS = [
   'src/games/report-summary.ts',
   'src/games/snake/debug.ts',
   'src/games/snake/difficulty.ts',
+  'src/games/snake/duel-view-contract.ts',
   'src/games/snake/duel.ts',
   'src/games/snake/engine.ts',
   'src/games/snake/fixed-ticks.ts',
@@ -370,9 +371,62 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies the duel view contract as pure-rule while its copy module and real UI still require evidence', () => {
+    const contract = 'src/games/snake/duel-view-contract.ts';
+    const contractTest = 'src/games/snake/duel-view-contract.test.ts';
+    const copy = 'src/games/snake/duel-view-copy.ts';
+
+    expect(classifyPrEvidenceChangedFile(contract)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(contractTest)).toBe('test');
+    expect(classifyPrEvidenceChangedFile(copy)).toBe('ui');
+    for (const uiPath of [
+      'src/games/snake/snake-view.ts',
+      'src/games/snake/scene.ts',
+      'src/games/snake/snake.css',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+    }
+
+    expect(
+      requiresPrEvidenceForChangedFiles([contract, contractTest]),
+    ).toBe(false);
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [contract, contractTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const changedFiles of [
+      [copy],
+      ['src/games/snake/snake-view.ts'],
+      ['src/games/snake/scene.ts'],
+      ['src/games/snake/snake.css'],
+      [contract, copy],
+      [contract, 'src/games/snake/snake-view.ts'],
+      [contract, 'src/games/snake/scene.ts'],
+      [contract, 'src/games/snake/snake.css'],
+    ]) {
+      const label = changedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(changedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', { changedFiles });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
   it('classifies src views, scenes, entries and DOM/Canvas/CSS runtime as UI', () => {
     const uiPaths = [
       'src/games/snake/snake-view.ts',
+      'src/games/snake/duel-view-copy.ts',
       'src/games/2048/view.ts',
       'src/games/blank/scene.ts',
       'src/games/snake/scene.ts',
@@ -473,6 +527,7 @@ describe('classifyPrEvidenceChangedFile', () => {
     const requiredPaths = [
       'src/games/snake/snake-view.ts',
       'src/games/snake/scene.ts',
+      'src/games/snake/duel-view-copy.ts',
       'src/games/snake/index.ts',
       'src/core/dom.ts',
       'src/engine/canvas2d.ts',
@@ -520,6 +575,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/duel-view-contract.test.ts',
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
         'src/games/snake/fixed-ticks.ts',
@@ -546,6 +603,7 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     const requiredPaths = [
       'src/games/snake/snake-view.ts',
       'src/games/snake/scene.ts',
+      'src/games/snake/duel-view-copy.ts',
       'src/games/snake/index.ts',
       'src/core/dom.ts',
       'src/engine/canvas2d.ts',
@@ -818,6 +876,8 @@ describe('validatePrEvidenceLinks', () => {
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/duel-view-contract.test.ts',
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
         'src/games/snake/fixed-ticks.ts',
@@ -843,6 +903,7 @@ describe('validatePrEvidenceLinks', () => {
   it('requires Before/After evidence for palette, tutorial and user-facing copy modules', () => {
     const uiCopyChanges = [
       ['src/games/2048/palette.ts'],
+      ['src/games/snake/duel-view-copy.ts'],
       ['src/games/breakout/palette.ts'],
       ['src/games/breakout/geometry.ts'],
       ['src/games/tetris/palette.ts'],
@@ -895,6 +956,16 @@ describe('validatePrEvidenceLinks', () => {
       ['src/app/save-import.ts'],
       ['src/games/minesweeper/online/client/board.ts'],
       ['src/games/snake/duel.ts', 'src/games/snake/snake-view.ts'],
+      [
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/duel-view-copy.ts',
+      ],
+      [
+        'src/games/snake/duel-view-contract.ts',
+        'src/games/snake/snake-view.ts',
+      ],
+      ['src/games/snake/duel-view-contract.ts', 'src/games/snake/scene.ts'],
+      ['src/games/snake/duel-view-contract.ts', 'src/games/snake/snake.css'],
     ];
     for (const changedFiles of uiChanges) {
       const label = changedFiles.join(', ');
