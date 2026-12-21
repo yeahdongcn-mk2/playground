@@ -5,6 +5,10 @@ import {
   type Canvas2DSize,
 } from '../../engine/canvas2d';
 import { directionFromCode, isEditableTarget } from '../../core/input';
+import {
+  INTERACTIVE_FOCUS_SELECTOR,
+  shouldPreserveNativeActivation,
+} from '../../share/keyboard-controls';
 import type { Direction, SnakeEngine, SnakeSnapshot, StepResult } from './engine';
 import { advanceFixedTicks } from './fixed-ticks';
 
@@ -242,19 +246,35 @@ export class SnakeScene {
     }
     this.handledKeyEvents.add(event);
 
-    // Let focused links and non-game buttons behave natively for Space/Enter.
-    // A focused D-pad direction button still uses the global Space/Enter
-    // action, so the documented pause shortcut keeps working after a tap.
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    const gameDirection = target?.closest('[data-direction]');
-    const focusControl = target?.closest(
-      'a[href], button, [role="button"], [role="link"]',
-    );
+    // Editable fields own every key. Any other interactive control keeps its
+    // native Space/Enter activation instead of being swallowed by a game
+    // shortcut; direction keys and the letter shortcuts still reach the game.
+    const target = event.target instanceof Element ? event.target : null;
     if (isEditableTarget(target)) {
       return;
     }
-    if (focusControl && !gameDirection && (event.code === 'Space' || event.code === 'Enter')) {
-      return;
+    const focusControl =
+      target?.closest(INTERACTIVE_FOCUS_SELECTOR) ?? null;
+    if (focusControl !== null) {
+      const contentEditable = focusControl.getAttribute('contenteditable');
+      const preservesNativeActivation = shouldPreserveNativeActivation(
+        {
+          tagName: focusControl.tagName,
+          href: focusControl.getAttribute('href'),
+          role: focusControl.getAttribute('role'),
+          isContentEditable:
+            focusControl instanceof HTMLElement &&
+            (focusControl.isContentEditable ||
+              contentEditable === '' ||
+              (contentEditable !== null &&
+                (contentEditable.toLowerCase() === 'true' ||
+                  contentEditable.toLowerCase() === 'plaintext-only'))),
+        },
+        event.code,
+      );
+      if (preservesNativeActivation) {
+        return;
+      }
     }
 
     const direction = directionFromCode(event.code);

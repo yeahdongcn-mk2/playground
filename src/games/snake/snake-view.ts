@@ -57,6 +57,11 @@ import {
 import { recordDaily, recordReportCard } from '../report-record';
 import { toReportSummary } from '../report-summary';
 import {
+  announcerMessageFor,
+  keyboardKeycapFor,
+  type AnnouncerEvent,
+} from '../../share/keyboard-controls';
+import {
   abortError,
   blurActiveElement,
   queryAll,
@@ -68,6 +73,22 @@ const READY_TIMEOUT_MS = 12_000;
 
 /** Game id and namespaced key used by the shared run-save contract. */
 const SNAKE_RUN_SAVE_GAME_ID = 'snake' as const;
+
+/**
+ * Render the keycaps for one control group from the shared Snake keyboard
+ * table. Keycap copy never lives in the view, so the panel cannot drift from
+ * `src/share/keyboard-controls.ts`; codes keep the established visual order.
+ */
+function snakeKeycapsHtml(codes: readonly string[]): string {
+  return codes
+    .map((code) => {
+      const keycap = keyboardKeycapFor('snake', code);
+      return keycap === null
+        ? ''
+        : `<kbd data-code="${code}">${keycap}</kbd>`;
+    })
+    .join('');
+}
 
 const VIEW_HTML = `
   <section class="snake-game" data-testid="snake-game" data-status="ready">
@@ -136,14 +157,14 @@ const VIEW_HTML = `
         <div class="panel-card">
           <p class="panel-kicker">CONTROLS</p>
           <h2>操作</h2>
-          <dl class="control-list">
+          <dl class="control-list" data-testid="snake-controls">
             <div>
-              <dt><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span class="key-divider">/</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt>
+              <dt>${snakeKeycapsHtml(['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])}<span class="key-divider">/</span>${snakeKeycapsHtml(['KeyW', 'KeyA', 'KeyS', 'KeyD'])}</dt>
               <dd>转向</dd>
             </div>
-            <div><dt><kbd>空格</kbd> / <kbd>Enter</kbd></dt><dd>开始 / 暂停</dd></div>
-            <div><dt><kbd>P</kbd> / <kbd>Esc</kbd></dt><dd>暂停 / 继续</dd></div>
-            <div><dt><kbd>R</kbd></dt><dd>重新开始</dd></div>
+            <div><dt>${snakeKeycapsHtml(['Space'])} / ${snakeKeycapsHtml(['Enter'])}</dt><dd>开始 / 暂停</dd></div>
+            <div><dt>${snakeKeycapsHtml(['KeyP'])} / ${snakeKeycapsHtml(['Escape'])}</dt><dd>暂停 / 继续</dd></div>
+            <div><dt>${snakeKeycapsHtml(['KeyR'])}</dt><dd>重新开始</dd></div>
             <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>滑动或方向键</dd></div>
           </dl>
         </div>
@@ -347,7 +368,7 @@ export async function mountSnake(
    * new-record claim.
    */
   const pendingBestWrites = new Map<string, Set<number>>();
-  let lastStatus = engine.currentStatus;
+  let lastStatus: SnakeStatus | null = null;
   let destroyed = false;
 
   const controller = new AbortController();
@@ -786,6 +807,7 @@ export async function mountSnake(
   function render(state: SnakeSnapshot, result?: StepResult): void {
     const hasResumePrompt = pendingResume !== null;
     const renderedStatus: SnakeStatus = hasResumePrompt ? 'ready' : state.status;
+    const previousStatus = lastStatus;
     gameRoot.dataset.status = renderedStatus;
     setText(scoreElement, String(state.score));
     setText(bestElement, String(best));
@@ -818,6 +840,15 @@ export async function mountSnake(
       hideResumeControls();
     }
 
+    if (renderedStatus !== lastStatus && renderedStatus === 'running') {
+      // The overlay and its actions are hidden while running, so a focused
+      // overlay control must not stay focused (Space/Enter would then be
+      // treated as native activation on an invisible button). Blur before the
+      // overlay becomes hidden so the element is still focusable.
+      if (overlay.contains(document.activeElement)) {
+        blurActiveElement();
+      }
+    }
     overlay.hidden = renderedStatus === 'running';
     if (renderedStatus !== 'running') {
       const isNewRecord =
@@ -863,19 +894,19 @@ export async function mountSnake(
 
     if (renderedStatus === 'gameover' || renderedStatus === 'won') {
       ensureSettlementActions(state);
-      // Focus the replay action only on the transition into the terminal
-      // state. A later terminal sync (visibility change, a duplicate step
-      // callback or an async best-score write settling) must not pull focus off
-      // the save button.
-      if (renderedStatus !== lastStatus) {
-        primaryButton.focus({ preventScroll: true });
-      }
     } else {
       clearSettlementActions();
     }
 
     if (renderedStatus !== lastStatus) {
-      announce(renderedStatus);
+      if (renderedStatus !== 'running') {
+        // Every visible overlay state has one primary action: start / resume,
+        // continue, or replay. Move focus there only on the transition so a
+        // later sync (for example an async best-score write settling) never
+        // pulls focus off the settlement actions.
+        primaryButton.focus({ preventScroll: true });
+      }
+      announceTransition(previousStatus, renderedStatus);
       lastStatus = renderedStatus;
     }
 
@@ -888,19 +919,32 @@ export async function mountSnake(
     }
   }
 
-  function announce(status: SnakeStatus): void {
-    switch (status) {
+  /** Announce one shared screen-reader event through the Snake announcer. */
+  function announceEvent(event: AnnouncerEvent): void {
+    setText(announcer, announcerMessageFor('snake', event));
+  }
+
+  /**
+   * Announce a status transition with the shared event copy. Starting a fresh
+   * round and continuing a paused round are distinct events; ready needs no
+   * announcement because nothing has started yet.
+   */
+  function announceTransition(
+    previous: SnakeStatus | null,
+    next: SnakeStatus,
+  ): void {
+    switch (next) {
+      case 'running':
+        announceEvent(previous === 'paused' ? 'resume' : 'start');
+        break;
       case 'paused':
-        setText(announcer, '游戏已暂停');
+        announceEvent('pause');
         break;
       case 'gameover':
-        setText(announcer, '游戏结束');
+        announceEvent('end');
         break;
       case 'won':
-        setText(announcer, '你赢了，棋盘已被填满');
-        break;
-      case 'running':
-        setText(announcer, '游戏开始');
+        announceEvent('win');
         break;
       default:
         break;
@@ -1129,29 +1173,11 @@ export async function mountSnake(
     const activate = (): void => {
       applyDifficulty(parseDifficulty(difficultyButton.dataset.difficulty));
     };
+    // Native buttons keep Enter / Space activation; the view never intercepts
+    // those keys, so keyboard and assistive activation follow the same click.
     difficultyButton.addEventListener('click', activate, {
       signal: listenerSignal,
     });
-    // Native buttons already activate on Enter / Space; handle it explicitly
-    // and cancel the default so both the browser and keyboard-only test events
-    // switch exactly once.
-    difficultyButton.addEventListener(
-      'keydown',
-      (event) => {
-        if (
-          event.repeat ||
-          (event.key !== 'Enter' &&
-            event.key !== ' ' &&
-            event.code !== 'Enter' &&
-            event.code !== 'Space')
-        ) {
-          return;
-        }
-        event.preventDefault();
-        activate();
-      },
-      { signal: listenerSignal },
-    );
   }
 
   for (const button of queryAll<HTMLButtonElement>(root, '[data-direction]')) {
@@ -1192,7 +1218,7 @@ export async function mountSnake(
     activeRuntime.resume();
     if (pausedByVisibility) {
       pausedByVisibility = false;
-      announce('paused');
+      announceEvent('pause');
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });

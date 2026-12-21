@@ -381,7 +381,7 @@ describe('snake scene keyboard and pointer input', () => {
     expect(() => scene.keyUp(keydown('ArrowRight'))).not.toThrow();
   });
 
-  it('lets native controls handle Space/Enter but keeps the global action on D-pad keys', () => {
+  it('preserves native Space/Enter on every interactive control but keeps game shortcuts', () => {
     const { api } = createRecordingRuntime();
     const { callbacks, spies } = createCallbacks();
     const scene = new SnakeScene(new SnakeEngine(), callbacks);
@@ -395,20 +395,40 @@ describe('snake scene keyboard and pointer input', () => {
     expect(linkSpace.defaultPrevented).toBe(false);
 
     const button = document.createElement('button');
-    scene.keyDown(keydown('Enter', {}, button));
+    const buttonEnter = keydown('Enter', {}, button);
+    scene.keyDown(buttonEnter);
     expect(spies.onPrimaryAction).not.toHaveBeenCalled();
+    expect(buttonEnter.defaultPrevented).toBe(false);
 
     const dpad = document.createElement('button');
     dpad.dataset.direction = 'up';
     const dpadSpace = keydown('Space', {}, dpad);
     scene.keyDown(dpadSpace);
-    expect(spies.onPrimaryAction).toHaveBeenCalledTimes(1);
-    expect(dpadSpace.defaultPrevented).toBe(true);
+    expect(spies.onPrimaryAction).not.toHaveBeenCalled();
+    expect(dpadSpace.defaultPrevented).toBe(false);
 
+    const roleButton = document.createElement('div');
+    roleButton.setAttribute('role', 'button');
+    const roleEnter = keydown('Enter', {}, roleButton);
+    scene.keyDown(roleEnter);
+    expect(spies.onPrimaryAction).not.toHaveBeenCalled();
+    expect(roleEnter.defaultPrevented).toBe(false);
+
+    // Letter shortcuts and direction keys still work while a control is focused.
+    const pauseWhileFocused = keydown('KeyP', {}, button);
+    scene.keyDown(pauseWhileFocused);
+    expect(spies.onPauseToggle).toHaveBeenCalledTimes(1);
+    expect(pauseWhileFocused.defaultPrevented).toBe(true);
+    const directionWhileFocused = keydown('ArrowRight', {}, button);
+    scene.keyDown(directionWhileFocused);
+    expect(spies.onDirection).toHaveBeenCalledWith('right');
+    expect(directionWhileFocused.defaultPrevented).toBe(true);
+
+    const directionCalls = spies.onDirection.mock.calls.length;
     const input = document.createElement('input');
     const editable = keydown('ArrowRight', {}, input);
     scene.keyDown(editable);
-    expect(spies.onDirection).not.toHaveBeenCalled();
+    expect(spies.onDirection).toHaveBeenCalledTimes(directionCalls);
     expect(editable.defaultPrevented).toBe(false);
   });
 

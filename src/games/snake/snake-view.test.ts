@@ -35,7 +35,11 @@ import {
   type StepResult,
 } from './engine';
 import { snakeConfigForDifficulty } from './difficulty';
-import type { SnakeSceneCallbacks } from './scene';
+import type { SnakeScene, SnakeSceneCallbacks } from './scene';
+import {
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
 import { formatReportTimeLabel } from '../report-save-action';
 import { mountSnake } from './snake-view';
 
@@ -51,6 +55,7 @@ import { mountSnake } from './snake-view';
 const harness = vi.hoisted(() => ({
   scenes: [] as Array<unknown>,
   exportedCards: [] as Array<unknown>,
+  forwardKeys: false,
 }));
 
 const runtimeState = vi.hoisted(() => ({
@@ -63,33 +68,46 @@ const runtimeState = vi.hoisted(() => ({
   returnMissingRuntime: false,
 }));
 
-vi.mock('./scene', () => ({
-  SnakeScene: class {
-    readonly callbacks: SnakeSceneCallbacks;
-    readonly attach = vi.fn();
-    readonly update = vi.fn();
-    readonly resize = vi.fn();
-    readonly keyDown = vi.fn();
-    readonly keyUp = vi.fn();
-    readonly pointerDown = vi.fn();
-    readonly pointerMove = vi.fn();
-    readonly pointerUp = vi.fn();
-    readonly pointerLeave = vi.fn();
-    readonly resetRunState = vi.fn();
-    readonly readTiming = vi.fn(() => ({ accumulator: 0 }));
-    readonly restoreTiming = vi.fn();
-    readonly requestFixedTicks = vi.fn();
-    readonly destroy = vi.fn();
-    readonly notifyReady = vi.fn((): void => {
-      this.callbacks.onReady?.();
-    });
+vi.mock('./scene', async () => {
+  const actual = await vi.importActual<typeof import('./scene')>('./scene');
+  return {
+    SnakeScene: class {
+      readonly callbacks: SnakeSceneCallbacks;
+      /** Fields read by the real keyboard handler when forwardKeys is enabled. */
+      readonly disposed = false;
+      readonly handledKeyEvents = new WeakSet<KeyboardEvent>();
+      readonly attach = vi.fn();
+      readonly update = vi.fn();
+      readonly resize = vi.fn();
+      readonly keyDown = vi.fn((event: KeyboardEvent): void => {
+        if (harness.forwardKeys) {
+          actual.SnakeScene.prototype.keyDown.call(
+            this as unknown as SnakeScene,
+            event,
+          );
+        }
+      });
+      readonly keyUp = vi.fn();
+      readonly pointerDown = vi.fn();
+      readonly pointerMove = vi.fn();
+      readonly pointerUp = vi.fn();
+      readonly pointerLeave = vi.fn();
+      readonly resetRunState = vi.fn();
+      readonly readTiming = vi.fn(() => ({ accumulator: 0 }));
+      readonly restoreTiming = vi.fn();
+      readonly requestFixedTicks = vi.fn();
+      readonly destroy = vi.fn();
+      readonly notifyReady = vi.fn((): void => {
+        this.callbacks.onReady?.();
+      });
 
-    constructor(engine: unknown, callbacks: SnakeSceneCallbacks) {
-      this.callbacks = callbacks;
-      harness.scenes.push({ engine, callbacks, scene: this });
-    }
-  },
-}));
+      constructor(engine: unknown, callbacks: SnakeSceneCallbacks) {
+        this.callbacks = callbacks;
+        harness.scenes.push({ engine, callbacks, scene: this });
+      }
+    },
+  };
+});
 
 vi.mock('../../engine/canvas2d', () => ({
   createCanvas2D: (config: Canvas2DConfig) => {
@@ -607,6 +625,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   harness.scenes.length = 0;
   harness.exportedCards.length = 0;
+  harness.forwardKeys = false;
   runtimeState.config = null;
   runtimeState.pause = null;
   runtimeState.resume = null;
@@ -862,6 +881,7 @@ describe('snake terminal report save action', () => {
     scene.callbacks.onStep('won');
 
     expect(overlayTitle(root)).toBe('全盘制胜');
+    expect(announcerText(root)).toBe('你赢了，棋盘已被填满');
     expect(saveButtons(root)).toHaveLength(1);
     expect(
       overlayActions(root)?.classList.contains('snake-overlay-actions--split'),
@@ -1378,7 +1398,8 @@ describe('snake difficulty selector', () => {
     expect(scene.engine.state.stepMs).toBe(150);
   });
 
-  it('activates the selector with the keyboard', async () => {
+  it('keeps native Enter and Space activation on every difficulty button', async () => {
+    harness.forwardKeys = true;
     const { root, scene } = await mount();
     const [easy, , hard] = difficultyButtons(root);
     expect(easy).toBeDefined();
@@ -1386,23 +1407,30 @@ describe('snake difficulty selector', () => {
 
     hard?.focus();
     expect(document.activeElement).toBe(hard);
-    hard?.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Enter',
-        code: 'Enter',
-        bubbles: true,
-      }),
-    );
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    hard?.dispatchEvent(enter);
+    // The view and the scene never swallow Space/Enter on the focused button;
+    // the browser's native click activation is what switches the tier.
+    expect(enter.defaultPrevented).toBe(false);
+    press(hard as HTMLButtonElement);
     expect(pressedDifficulty(root)).toEqual(['hard']);
     expect(scene.engine.state.stepMs).toBe(115);
 
-    easy?.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: ' ',
-        code: 'Space',
-        bubbles: true,
-      }),
-    );
+    easy?.focus();
+    const space = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    easy?.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+    press(easy as HTMLButtonElement);
     expect(pressedDifficulty(root)).toEqual(['easy']);
     expect(scene.engine.state.stepMs).toBe(190);
   });
@@ -3515,6 +3543,13 @@ describe('snake run save resume', () => {
       button(second.root, '[data-testid="overlay"] [data-action="primary"]'),
     );
     expect(discard.textContent?.trim()).toBe('重新开始');
+    // The ready resume prompt lands focus on the primary continue action and
+    // both buttons are native, tabbable controls.
+    expect(document.activeElement).toBe(resume);
+    discard.focus();
+    expect(document.activeElement).toBe(discard);
+    resume.focus();
+    expect(document.activeElement).toBe(resume);
     expect(overlayActions(second.root)?.classList.contains('snake-overlay-actions--resume')).toBe(
       true,
     );
@@ -4191,6 +4226,138 @@ describe('snake run save resume', () => {
     expect(rawRunSave()).toBe(rawBefore);
     expect(store.sets).not.toContain(RUN_SAVE_KEY);
     expect(store.removes).not.toContain(RUN_SAVE_KEY);
+  });
+});
+
+describe('snake keyboard accessibility', () => {
+  it('drives every control-panel keycap from the shared Snake table', async () => {
+    const { root } = await mount();
+    const panel = root.querySelector<HTMLElement>('[data-testid="snake-controls"]');
+    expect(panel).not.toBeNull();
+    const rendered = [...(panel?.querySelectorAll('kbd') ?? [])].map((kbd) => ({
+      code: kbd.dataset.code ?? '',
+      keycap: kbd.textContent?.trim() ?? '',
+    }));
+    const shared = keyboardKeycapsFor('snake');
+    expect(rendered).toHaveLength(shared.length);
+    expect(new Set(rendered.map((item) => item.code))).toEqual(
+      new Set(shared.map((item) => item.code)),
+    );
+    for (const item of rendered) {
+      expect(item.keycap).toBe(keyboardKeycapFor('snake', item.code));
+    }
+    expect(rendered.some((item) => item.keycap === '')).toBe(false);
+
+    // The panel must not keep a second hard-coded copy of the keycap copy.
+    const viewSource = readFileSync(
+      join(process.cwd(), 'src', 'games', 'snake', 'snake-view.ts'),
+      'utf8',
+    );
+    for (const { keycap } of shared) {
+      expect(viewSource).not.toContain(`<kbd>${keycap}</kbd>`);
+    }
+  });
+
+  it('keeps the ready-to-settlement keyboard loop reachable in the current view', async () => {
+    harness.forwardKeys = true;
+    const { root, scene } = await mount('#/games/snake?debug=1&food=0,0');
+    const dispatchKey = (
+      target: EventTarget,
+      code: string,
+      key: string,
+    ): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', {
+        code,
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+    const focusedKey = (code: string, key: string): KeyboardEvent => {
+      const target =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : document.body;
+      return dispatchKey(target, code, key);
+    };
+
+    // Ready: the primary start action owns focus and native Enter/Space is not
+    // intercepted by the view or the scene.
+    const start = button(
+      root,
+      '[data-testid="overlay"] [data-action="primary"]',
+    );
+    expect(document.activeElement).toBe(start);
+    expect(start.textContent?.trim()).toBe('开始游戏');
+    expect(focusedKey('Enter', 'Enter').defaultPrevented).toBe(false);
+    press(start);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(announcerText(root)).toBe('游戏开始');
+    expect(root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'))
+      .toBe(true);
+    expect(document.activeElement).not.toBe(start);
+
+    // A valid operation key reaches the running engine.
+    const turn = focusedKey('ArrowUp', 'ArrowUp');
+    expect(turn.defaultPrevented).toBe(true);
+    expect(scene.engine.snapshot().turnQueue).toEqual(['up']);
+
+    // Pause moves focus to the visible continue action and announces it.
+    expect(focusedKey('KeyP', 'p').defaultPrevented).toBe(true);
+    expect(scene.engine.currentStatus).toBe('paused');
+    expect(announcerText(root)).toBe('游戏已暂停');
+    const resume = button(
+      root,
+      '[data-testid="overlay"] [data-action="primary"]',
+    );
+    expect(resume.textContent?.trim()).toBe('继续游戏');
+    expect(document.activeElement).toBe(resume);
+
+    // Continue: native Enter activates the focused button, the hidden overlay
+    // releases focus and the shared resume announcement is used.
+    expect(focusedKey('Enter', 'Enter').defaultPrevented).toBe(false);
+    press(resume);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(announcerText(root)).toBe('游戏继续');
+    expect(root.querySelector('[data-testid="overlay"]')?.hasAttribute('hidden'))
+      .toBe(true);
+    expect(document.activeElement).not.toBe(resume);
+
+    // Finish the round: settlement announces the end and focuses replay while
+    // every settlement action is focusable and keeps native activation.
+    dieAgainstTopWall(scene);
+    expect(announcerText(root)).toBe('游戏结束');
+    const replay = button(
+      root,
+      '[data-testid="overlay"] [data-action="primary"]',
+    );
+    expect(replay.textContent?.trim()).toBe('再来一局');
+    expect(document.activeElement).toBe(replay);
+    const save = saveButtons(root)[0];
+    expect(save).toBeDefined();
+    const challenge = root.querySelector<HTMLButtonElement>(
+      '[data-testid="challenge-button"]',
+    );
+    expect(challenge).not.toBeNull();
+    save?.focus();
+    expect(document.activeElement).toBe(save);
+    expect(focusedKey('Enter', 'Enter').defaultPrevented).toBe(false);
+    press(save as HTMLButtonElement);
+    await settleSave();
+    expect(harness.exportedCards).toHaveLength(1);
+    expect(announcerText(root)).toBe('战报已保存');
+
+    // Replaying from the focused primary action starts a clean round.
+    replay.focus();
+    expect(document.activeElement).toBe(replay);
+    expect(focusedKey('Enter', 'Enter').defaultPrevented).toBe(false);
+    press(replay);
+    expect(scene.engine.currentStatus).toBe('running');
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(announcerText(root)).toBe('游戏开始');
+    expect(document.activeElement).not.toBe(replay);
   });
 });
 
