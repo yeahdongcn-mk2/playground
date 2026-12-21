@@ -11,6 +11,11 @@ import {
   type AchievementProgress,
 } from '../../share/achievements';
 import { readBestScore } from '../../share/best-scores';
+import {
+  announcerMessageFor,
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
   DEFAULT_DIFFICULTY,
@@ -72,9 +77,24 @@ const TETRIS_ACTIONS: readonly TetrisAction[] = [
   'rotate',
   'softDrop',
   'hardDrop',
+  'primary',
   'pause',
   'restart',
 ];
+
+/** Shared keycap labels for the Tetris control panel, keyed by key code. */
+const TETRIS_KEYCAP_BY_CODE = new Map(
+  keyboardKeycapsFor('tetris').map(({ code, keycap }) => [code, keycap] as const),
+);
+
+/** Render one panel `<kbd>` from the shared Tetris keycap contract. */
+function tetrisKeycap(code: string): string {
+  const keycap = keyboardKeycapFor('tetris', code) ?? TETRIS_KEYCAP_BY_CODE.get(code);
+  if (keycap === undefined) {
+    throw new Error(`Missing shared Tetris keycap for "${code}".`);
+  }
+  return `<kbd data-code="${code}">${keycap}</kbd>`;
+}
 
 const STATUS_LABELS: Readonly<Record<TetrisStatus, string>> = {
   ready: '待开始',
@@ -177,15 +197,15 @@ const VIEW_HTML = `
           <dl class="control-list">
             <div>
               <dt>
-                <kbd>←</kbd><kbd>→</kbd><span class="key-divider">/</span><kbd>A</kbd><kbd>D</kbd>
+                ${tetrisKeycap('ArrowLeft')}${tetrisKeycap('ArrowRight')}<span class="key-divider">/</span>${tetrisKeycap('KeyA')}${tetrisKeycap('KeyD')}
               </dt>
               <dd>左右移动</dd>
             </div>
-            <div><dt><kbd>↑</kbd> / <kbd>W</kbd></dt><dd>旋转</dd></div>
-            <div><dt><kbd>↓</kbd> / <kbd>S</kbd></dt><dd>加速下落</dd></div>
-            <div><dt><kbd>空格</kbd></dt><dd>硬降到底</dd></div>
-            <div><dt><kbd>P</kbd> / <kbd>Esc</kbd></dt><dd>暂停 / 继续</dd></div>
-            <div><dt><kbd>R</kbd></dt><dd>重新开始</dd></div>
+            <div><dt>${tetrisKeycap('ArrowUp')} / ${tetrisKeycap('KeyW')}</dt><dd>旋转</dd></div>
+            <div><dt>${tetrisKeycap('ArrowDown')} / ${tetrisKeycap('KeyS')}</dt><dd>加速下落</dd></div>
+            <div><dt>${tetrisKeycap('Space')}</dt><dd>硬降到底</dd></div>
+            <div><dt>${tetrisKeycap('KeyP')} / ${tetrisKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div>
+            <div><dt>${tetrisKeycap('KeyR')}</dt><dd>重新开始</dd></div>
           </dl>
         </div>
 
@@ -406,6 +426,7 @@ export async function mountTetris(
   let resumeState: TetrisRunState | null = null;
 
   let lastStatus: TetrisStatus = engine.currentStatus;
+  let hasSynced = false;
   let renderedNext: TetrominoType | null = null;
   let scene: TetrisScene | null = null;
   let pausedByVisibility = false;
@@ -699,6 +720,13 @@ export async function mountTetris(
   function sync(result?: StepResult): void {
     const state = engine.state;
 
+    // Hiding the overlay while one of its buttons owns focus would leave focus
+    // on an invisible element and let it swallow later game shortcuts. Blur
+    // while the overlay is still visible so the browser and jsdom agree.
+    if (state.status === 'running' && overlay.contains(document.activeElement)) {
+      blurActiveElement();
+    }
+
     gameRoot.dataset.status = state.status;
     // Reconcile with storage on every sync, not only when the score grows:
     // another tab can raise this tier's record after this run already wrote its
@@ -828,13 +856,21 @@ export async function mountTetris(
       persistRun();
     }
 
-    if (state.status !== lastStatus) {
-      announce(state.status);
+    const previousStatus = lastStatus;
+    const statusChanged = state.status !== lastStatus;
+    if (statusChanged) {
+      announce(state.status, previousStatus);
       lastStatus = state.status;
-      if (state.status === 'gameover') {
-        primaryButton.focus({ preventScroll: true });
-      }
     }
+
+    // Move focus with the visible primary action on first paint and whenever
+    // the round enters ready, paused or gameover. Repeated syncs of the same
+    // state never steal focus from the player's own target (for example the
+    // settlement save button).
+    if (state.status !== 'running' && (!hasSynced || statusChanged)) {
+      primaryButton.focus({ preventScroll: true });
+    }
+    hasSynced = true;
 
     if (result === 'cleared') {
       services.audio.play('blip');
@@ -843,19 +879,19 @@ export async function mountTetris(
     }
   }
 
-  function announce(status: TetrisStatus): void {
-    switch (status) {
-      case 'paused':
-        setText(announcer, '游戏已暂停');
-        break;
-      case 'gameover':
-        setText(announcer, '游戏结束');
-        break;
-      case 'running':
-        setText(announcer, '游戏开始');
-        break;
-      default:
-        break;
+  function announce(status: TetrisStatus, previousStatus: TetrisStatus): void {
+    if (status === 'paused') {
+      setText(announcer, announcerMessageFor('tetris', 'pause'));
+    } else if (status === 'gameover') {
+      setText(announcer, announcerMessageFor('tetris', 'end'));
+    } else if (status === 'running') {
+      setText(
+        announcer,
+        announcerMessageFor(
+          'tetris',
+          previousStatus === 'paused' ? 'resume' : 'start',
+        ),
+      );
     }
   }
 
@@ -921,6 +957,7 @@ export async function mountTetris(
     runEpoch += 1;
     services.audio.unlock();
     sync();
+    setText(announcer, announcerMessageFor('tetris', 'resume'));
   }
 
   /** Discard the stored round and immediately open a fresh one. */
@@ -980,6 +1017,9 @@ export async function mountTetris(
     scene?.resetRunState();
     syncDifficultySelector();
     sync();
+    // A same-tier-status switch still resets to the ready overlay; keep focus
+    // on its primary action so Space/Enter start shortcuts stay available.
+    primaryButton.focus({ preventScroll: true });
   }
 
   function pauseToggle(): void {
@@ -1022,6 +1062,10 @@ export async function mountTetris(
     }
     if (action === 'pause') {
       pauseToggle();
+      return;
+    }
+    if (action === 'primary') {
+      primaryAction();
       return;
     }
 
@@ -1227,34 +1271,6 @@ export async function mountTetris(
     { signal: listenerSignal },
   );
 
-  const onDifficultyKeyDown = (event: KeyboardEvent): void => {
-    if (event.repeat) {
-      return;
-    }
-    const target =
-      event.target instanceof Element
-        ? event.target.closest<HTMLButtonElement>('button[data-difficulty]')
-        : null;
-    if (
-      !target ||
-      !root.contains(target) ||
-      (event.key !== 'Enter' &&
-        event.key !== ' ' &&
-        event.code !== 'Enter' &&
-        event.code !== 'Space')
-    ) {
-      return;
-    }
-    // Native buttons also synthesize a click for Enter / Space. Handle it here
-    // so keyboard activation works in every environment and prevent the
-    // default action so one press selects a tier exactly once.
-    event.preventDefault();
-    selectDifficulty(target.dataset.difficulty);
-  };
-  root.addEventListener('keydown', onDifficultyKeyDown, {
-    signal: listenerSignal,
-  });
-
   const onVisibilityChange = (): void => {
     if (document.hidden) {
       pausedByVisibility = engine.currentStatus === 'running';
@@ -1274,7 +1290,7 @@ export async function mountTetris(
     activeRuntime.resume();
     if (pausedByVisibility) {
       pausedByVisibility = false;
-      announce('paused');
+      announce('paused', lastStatus);
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
