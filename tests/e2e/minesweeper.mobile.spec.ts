@@ -7,6 +7,7 @@ import {
   openMinesweeper,
   readState,
 } from './minesweeper-helpers';
+import { defineMinesweeperKeyboardCases } from './minesweeper-keyboard-cases';
 import { defineMinesweeperMobileTouchCases } from './minesweeper-mobile-touch-cases';
 import { defineMinesweeperResumeCases } from './minesweeper-resume-cases';
 import { defineMinesweeperSettlementAchievementCases } from './settlement-achievement-cases';
@@ -186,3 +187,4 @@ test.describe('minesweeper on a phone viewport', () => {
 defineMinesweeperMobileTouchCases();
 defineMinesweeperSettlementAchievementCases();
 defineMinesweeperResumeCases();
+defineMinesweeperKeyboardCases();

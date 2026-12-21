@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
  *
  * README.md owns the user-facing side of the shared keyboard contract in
  * `src/share/keyboard-controls.ts`: six complete games, press / release
- * semantics, the focus and announcer rules, and the known limitation that the
- * game views are wired by follow-up subtasks. Each required fact is a literal
+ * semantics, the focus and announcer rules, and the wired game views that
+ * consume the shared keyboard listeners. Each required fact is a literal
  * fragment checked inside its own section (not the whole README), and the
  * mutation tests prove deleting any required fragment makes the guard fail.
  */
@@ -27,7 +27,7 @@ const FOCUS_RULE =
 const ANNOUNCER_RULE =
   '`[data-testid="announcer"]` 的 `aria-live="polite"` 播报';
 const NO_SIDE_EFFECTS = '不新增网络请求与存储键';
-const WIRING_LIMITATION = '各游戏视图的键盘监听接入由后续子单完成';
+const WIRING_IMPLEMENTED = '各游戏视图已接入共享键盘监听';
 
 interface DocFact {
   readonly label: string;
@@ -288,6 +288,10 @@ const OVERVIEW_FACTS: readonly DocFact[] = [
     fragments: ['开始 / 暂停 / 继续 / 结束 / 插旗 / 踩雷 / 胜利'],
   },
   {
+    label: '各游戏视图已接入共享键盘监听',
+    fragments: [WIRING_IMPLEMENTED],
+  },
+  {
     label: '不新增网络请求与存储键',
     fragments: [NO_SIDE_EFFECTS],
   },
@@ -299,12 +303,12 @@ const OVERVIEW_FACTS: readonly DocFact[] = [
 
 const LIMITS_FACTS: readonly DocFact[] = [
   {
-    label: '当前先固化共享键位 / 焦点 / 播报口径',
+    label: '共享键位 / 焦点 / 播报口径保持不变',
     fragments: ['共享键位 / 焦点 / 播报口径'],
   },
   {
-    label: '各游戏视图的键盘监听接入由后续子单完成',
-    fragments: [WIRING_LIMITATION],
+    label: '各游戏视图已接入共享键盘监听',
+    fragments: [WIRING_IMPLEMENTED],
   },
   {
     label: '不新增网络请求与存储键',
@@ -559,14 +563,17 @@ describe('README 键盘与读屏文档守卫', () => {
     expect(overview).toContain(FOCUS_RULE);
     expect(overview).toContain(ANNOUNCER_RULE);
     expect(overview).toContain(CONTRACT_REFERENCE);
+    expect(overview).toContain(WIRING_IMPLEMENTED);
     expect(overview).toContain(NO_SIDE_EFFECTS);
+    expect(overview).not.toContain('键盘监听接入由后续子单完成');
   });
 
-  it('已知限制注明先固化共享口径、视图接入由后续子单完成且不新增网络请求与存储键', () => {
+  it('已知限制注明已接入共享键盘监听、共享口径保持不变且不新增网络请求与存储键', () => {
     const limits = sectionBody(README_TEXT, LIMITS_HEADING) ?? '';
     expect(limits).toContain('共享键位 / 焦点 / 播报口径');
-    expect(limits).toContain(WIRING_LIMITATION);
+    expect(limits).toContain(WIRING_IMPLEMENTED);
     expect(limits).toContain(NO_SIDE_EFFECTS);
+    expect(limits).not.toContain('后续子单完成');
   });
 
   it('删掉任一款游戏的玩法小节后守卫失败', () => {
