@@ -2,9 +2,10 @@
 /**
  * PR description evidence-link gate CLI (Issue #1622 / task t1).
  *
- * Reads a pull request body (from --body-file or the GITHUB_EVENT_PATH JSON),
- * determines whether the PR changes UI/evidence paths (from --changed-files,
- * the event payload, or the GitHub pull-request files API), and reuses the
+ * Reads a pull request body (from --body-file, the GitHub pull-request API, or
+ * the GITHUB_EVENT_PATH JSON), determines whether the PR changes UI/evidence
+ * paths (from --changed-files, the event payload, or the GitHub pull-request
+ * files API), and reuses the
  * pure contract in scripts/lib/pr-evidence-links.mjs to reject missing
  * Before / After evidence groups and mutable branch or malformed-SHA links.
  *
@@ -33,8 +34,11 @@ a ref other than "main" or a 7–40 character commit SHA.
 
 Options:
   --body-file <path>     Read the PR body Markdown from <path>.
-                         Default: read GITHUB_EVENT_PATH JSON and use
-                         pull_request.body.
+                         Default: when GITHUB_REPOSITORY (or
+                         repository.full_name), the PR number and
+                         GITHUB_TOKEN/GH_TOKEN are available, read the latest
+                         PR body from the GitHub API; otherwise read
+                         GITHUB_EVENT_PATH JSON and use pull_request.body.
   --changed-files <path> Read changed paths from <path> (a JSON array of
                          strings or one path per line).
                          Default: use changed_files / pull_request.changed_files
@@ -276,15 +280,128 @@ function loadEventOnce(env) {
 }
 
 /**
- * @param {ReturnType<typeof parseArgs>} options
- * @param {() => Record<string, unknown>} getEvent
- * @returns {string}
+ * Resolve the repository, PR number and token used by the GitHub API. All
+ * three must be available (via env or the event payload) before the API is
+ * consulted; otherwise callers fall back to the event payload.
+ *
+ * @param {Record<string, unknown>} event
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {{
+ *   repository: string | null,
+ *   number: unknown,
+ *   token: string | null,
+ * }}
  */
-function resolveBody(options, getEvent) {
+function resolveGitHubPrContext(event, env) {
+  const repository =
+    typeof env.GITHUB_REPOSITORY === 'string' &&
+    env.GITHUB_REPOSITORY.trim() !== ''
+      ? env.GITHUB_REPOSITORY.trim()
+      : isPlainObject(event.repository) &&
+          typeof event.repository.full_name === 'string'
+        ? event.repository.full_name
+        : null;
+  const pullRequest = isPlainObject(event.pull_request)
+    ? event.pull_request
+    : null;
+  const number = pullRequest?.number ?? event.number;
+  const token =
+    typeof env.GITHUB_TOKEN === 'string' && env.GITHUB_TOKEN !== ''
+      ? env.GITHUB_TOKEN
+      : typeof env.GH_TOKEN === 'string' && env.GH_TOKEN !== ''
+        ? env.GH_TOKEN
+        : null;
+  return { repository, number, token };
+}
+
+/**
+ * @param {string} repository
+ * @param {unknown} number
+ */
+function assertGitHubPrContext(repository, number) {
+  if (!REPO_PATTERN.test(repository)) {
+    throw new PrEvidenceInputError(
+      `repository must be owner/name, got: ${repository}`,
+    );
+  }
+  if (!Number.isInteger(number) || number <= 0) {
+    throw new PrEvidenceInputError(
+      `pull request number must be a positive integer, got: ${String(number)}`,
+    );
+  }
+}
+
+/**
+ * Fetch the PR's current body from the GitHub REST API. Used so rerunning an
+ * older workflow run judges the latest PR description instead of the stale
+ * event payload captured when that run started.
+ *
+ * @param {string} repository
+ * @param {number} number
+ * @param {string} token
+ * @param {ReturnType<typeof parseArgs>} options
+ * @param {typeof fetch} fetchImpl
+ * @returns {Promise<string>}
+ */
+async function fetchPrBody(repository, number, token, options, fetchImpl) {
+  assertGitHubPrContext(repository, number);
+  if (typeof fetchImpl !== 'function') {
+    throw new PrEvidenceInputError(
+      'fetch is unavailable; cannot fetch the PR body from the GitHub API',
+    );
+  }
+
+  const url = `https://api.github.com/repos/${repository}/pulls/${number}`;
+  try {
+    const response = await fetchWithTimeout(
+      fetchImpl,
+      url,
+      {
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${token}`,
+          'user-agent': 'check-pr-evidence-links',
+        },
+      },
+      options.timeoutMs,
+    );
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const payload = await response.json();
+    if (!isPlainObject(payload)) {
+      throw new Error('response was not a JSON object');
+    }
+    if (payload.body === null) {
+      return '';
+    }
+    if (typeof payload.body !== 'string') {
+      throw new Error('response body field must be a string or null');
+    }
+    return payload.body;
+  } catch (error) {
+    throw new PrEvidenceInputError(
+      `cannot fetch PR body from GitHub API: ${errorMessage(error)}`,
+    );
+  }
+}
+
+/**
+ * @param {ReturnType<typeof parseArgs>} options
+ * @param {NodeJS.ProcessEnv} env
+ * @param {() => Record<string, unknown>} getEvent
+ * @param {typeof fetch} fetchImpl
+ * @returns {Promise<string>}
+ */
+async function resolveBody(options, env, getEvent, fetchImpl) {
   if (options.bodyFile !== null) {
     return readTextFile(options.bodyFile, 'PR body file');
   }
   const event = getEvent();
+  const { repository, number, token } = resolveGitHubPrContext(event, env);
+  if (repository !== null && number !== undefined && token !== null) {
+    return fetchPrBody(repository, number, token, options, fetchImpl);
+  }
   const pullRequest = event.pull_request;
   if (!isPlainObject(pullRequest)) {
     throw new PrEvidenceInputError(
@@ -385,40 +502,13 @@ async function fetchWithTimeout(fetchImpl, url, init, timeoutMs) {
  * @returns {Promise<string[]>}
  */
 async function fetchPrChangedFiles(event, env, options, fetchImpl) {
-  const repository =
-    typeof env.GITHUB_REPOSITORY === 'string' &&
-    env.GITHUB_REPOSITORY.trim() !== ''
-      ? env.GITHUB_REPOSITORY.trim()
-      : isPlainObject(event.repository) &&
-          typeof event.repository.full_name === 'string'
-        ? event.repository.full_name
-        : null;
-  const pullRequest = isPlainObject(event.pull_request)
-    ? event.pull_request
-    : null;
-  const number = pullRequest?.number ?? event.number;
-  const token =
-    typeof env.GITHUB_TOKEN === 'string' && env.GITHUB_TOKEN !== ''
-      ? env.GITHUB_TOKEN
-      : typeof env.GH_TOKEN === 'string' && env.GH_TOKEN !== ''
-        ? env.GH_TOKEN
-        : null;
-
+  const { repository, number, token } = resolveGitHubPrContext(event, env);
   if (repository === null || number === undefined || token === null) {
     throw new PrEvidenceInputError(
       'changed files are required: pass --changed-files, provide changed_files in the event JSON, or set GITHUB_REPOSITORY and GITHUB_TOKEN for the pull_request files API',
     );
   }
-  if (!REPO_PATTERN.test(repository)) {
-    throw new PrEvidenceInputError(
-      `repository must be owner/name, got: ${repository}`,
-    );
-  }
-  if (!Number.isInteger(number) || number <= 0) {
-    throw new PrEvidenceInputError(
-      `pull request number must be a positive integer, got: ${String(number)}`,
-    );
-  }
+  assertGitHubPrContext(repository, number);
   if (typeof fetchImpl !== 'function') {
     throw new PrEvidenceInputError('fetch is unavailable; pass --changed-files');
   }
@@ -539,7 +629,7 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
 
   try {
     const getEvent = loadEventOnce(env);
-    const body = resolveBody(options, getEvent);
+    const body = await resolveBody(options, env, getEvent, fetchImpl);
     const changedFiles = await resolveChangedFiles(
       options,
       env,
