@@ -16,10 +16,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import type { ChildProcess } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  PLAN_1570_CAPTURE_SETTINGS,
+  Plan1570CaptureError,
+  createAssertionRecorder as createSharedAssertionRecorder,
+} from '../../scripts/lib/plan-1570-shared.mjs';
+import {
+  DEFAULT_CAPTURE_SETTINGS,
   Plan1570EvidenceError,
   attachPageErrorCollectors,
   buildTree,
@@ -39,6 +46,15 @@ import {
   type Plan1570PrepareTreeOptions,
   type Plan1570Viewport,
 } from '../../scripts/lib/plan-1570-evidence.mjs';
+
+const EVIDENCE_MODULE_PATH = fileURLToPath(
+  new URL('../../scripts/lib/plan-1570-evidence.mjs', import.meta.url),
+);
+
+function countQuotedLiteral(source: string, literal: string): number {
+  const escaped = literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return source.match(new RegExp(`['"]${escaped}['"]`, 'g'))?.length ?? 0;
+}
 
 const BEFORE_COMMIT = '2cbf6dae6446ce974fa4a0dc2e9f8fa32185fc71';
 const AFTER_COMMIT = '7574ebdbb905ab6147eb35c4d2641fb50612bb0f';
@@ -626,10 +642,18 @@ describe('plan-1570 capture loop primitives', () => {
     assert('one', true);
     assert('two', 1, 'detail');
     expect(assertions).toEqual(['one', 'two']);
-    expect(() => assert('bad', false, 'why')).toThrow(
+    const failure = thrownBy(() => assert('bad', false, 'why'));
+    expect(failure).toBeInstanceOf(Plan1570CaptureError);
+    expect(failure).not.toBeInstanceOf(Plan1570EvidenceError);
+    expect((failure as Error).message).toBe(
       'after 320x640: bad failed (why)',
     );
     expect(assertions).toEqual(['one', 'two']);
+    const noDetail = thrownBy(() => assert('plain-bad', false));
+    expect(noDetail).toBeInstanceOf(Plan1570CaptureError);
+    expect((noDetail as Error).message).toBe(
+      'after 320x640: plain-bad failed',
+    );
     expect(() => check(false, 'plain failure')).toThrow(Plan1570EvidenceError);
   });
 
@@ -742,13 +766,50 @@ describe('plan-1570 capture loop primitives', () => {
       },
     });
     const error = await thrownByAsync(() => harness.run());
-    expect(error).toBeInstanceOf(Plan1570EvidenceError);
+    expect(error).toBeInstanceOf(Plan1570CaptureError);
+    expect(error).not.toBeInstanceOf(Plan1570EvidenceError);
     expect((error as Error).message).toBe(
       'before 1440x1000: forced-failure failed (boom)',
     );
     expect(harness.state.created).toBe(1);
     expect(harness.state.closed).toBe(1);
     expect(harness.stopPreviewSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('plan-1570 evidence shared contract migration', () => {
+  it('reuses the shared frozen capture settings and assertion recorder', () => {
+    expect(DEFAULT_CAPTURE_SETTINGS).toBe(PLAN_1570_CAPTURE_SETTINGS);
+    expect(Object.isFrozen(DEFAULT_CAPTURE_SETTINGS)).toBe(true);
+    expect(DEFAULT_CAPTURE_SETTINGS).toEqual({
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+      locale: 'zh-CN',
+      timezoneId: 'UTC',
+    });
+    expect(createAssertionRecorder).toBe(createSharedAssertionRecorder);
+  });
+
+  it('keeps fixed environment literals and a second recorder factory out of the module source', () => {
+    const source = readFileSync(EVIDENCE_MODULE_PATH, 'utf8');
+    for (const literal of ['dark', 'reduce', 'zh-CN', 'UTC']) {
+      expect(
+        countQuotedLiteral(source, literal),
+        `fixed environment literal ${literal}`,
+      ).toBe(0);
+    }
+    expect(source).not.toMatch(
+      /(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+createAssertionRecorder\b/,
+    );
+    expect(source).not.toMatch(
+      /(?:^|\n)\s*(?:export\s+)?const\s+createAssertionRecorder\s*=/,
+    );
+    expect(source).not.toMatch(/(?:^|\n)\s*(?:export\s+)?class\s+Plan1570CaptureError\b/);
+    expect(source).toContain(
+      'export const DEFAULT_CAPTURE_SETTINGS = PLAN_1570_CAPTURE_SETTINGS;',
+    );
+    expect(source).toMatch(/from\s+['"]\.\/plan-1570-shared\.mjs['"]/);
+    expect(source).toMatch(/export\s*\{\s*createAssertionRecorder\s*\};/);
   });
 });
 
