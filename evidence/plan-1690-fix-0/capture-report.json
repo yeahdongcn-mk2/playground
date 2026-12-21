@@ -1,0 +1,445 @@
+{
+  "title": "Snake control-panel keycaps Before / After evidence (Issue #1690 / PR #1738 review fixes)",
+  "baselineCommit": "87c21ecdcbfb31d7c574c82c9138398b9c26ad7f",
+  "baselineShort": "87c21ecd",
+  "afterCommit": "0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033",
+  "afterShort": "0bb00fd2",
+  "provenance": {
+    "before": {
+      "commit": "87c21ecdcbfb31d7c574c82c9138398b9c26ad7f",
+      "viewSha256": "fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01"
+    },
+    "after": {
+      "commit": "0bb00fd21a6700a3de1d87c18caa2a6a2bb7e033",
+      "viewSha256": "05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1690-fix-0/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/games/snake?debug=1&food=11,10",
+  "beforePort": 4692,
+  "afterPort": 4691,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "kind": "mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "expectedKeycaps": [
+    {
+      "code": "ArrowUp",
+      "keycap": "↑"
+    },
+    {
+      "code": "ArrowLeft",
+      "keycap": "←"
+    },
+    {
+      "code": "ArrowDown",
+      "keycap": "↓"
+    },
+    {
+      "code": "ArrowRight",
+      "keycap": "→"
+    },
+    {
+      "code": "KeyW",
+      "keycap": "W"
+    },
+    {
+      "code": "KeyA",
+      "keycap": "A"
+    },
+    {
+      "code": "KeyS",
+      "keycap": "S"
+    },
+    {
+      "code": "KeyD",
+      "keycap": "D"
+    },
+    {
+      "code": "Space",
+      "keycap": "空格"
+    },
+    {
+      "code": "Enter",
+      "keycap": "Enter"
+    },
+    {
+      "code": "KeyP",
+      "keycap": "P"
+    },
+    {
+      "code": "Escape",
+      "keycap": "Esc"
+    },
+    {
+      "code": "KeyR",
+      "keycap": "R"
+    }
+  ],
+  "records": [
+    {
+      "name": "before-snake-controls-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1246
+      },
+      "sha256": "cedd59cdb419e053356ba86b575457af1d28abb9e21fb0bba0bb8575ddd23842",
+      "state": {
+        "status": "ready",
+        "overlayHidden": false,
+        "panelVisible": true,
+        "keys": [
+          {
+            "code": null,
+            "keycap": "↑"
+          },
+          {
+            "code": null,
+            "keycap": "←"
+          },
+          {
+            "code": null,
+            "keycap": "↓"
+          },
+          {
+            "code": null,
+            "keycap": "→"
+          },
+          {
+            "code": null,
+            "keycap": "W"
+          },
+          {
+            "code": null,
+            "keycap": "A"
+          },
+          {
+            "code": null,
+            "keycap": "S"
+          },
+          {
+            "code": null,
+            "keycap": "D"
+          },
+          {
+            "code": null,
+            "keycap": "空格"
+          },
+          {
+            "code": null,
+            "keycap": "Enter"
+          },
+          {
+            "code": null,
+            "keycap": "P"
+          },
+          {
+            "code": null,
+            "keycap": "Esc"
+          },
+          {
+            "code": null,
+            "keycap": "R"
+          }
+        ],
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "keycapCount": 13,
+        "sharedDataCodeCount": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-snake-controls-mobile-320x640.png",
+      "phase": "before",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "png": {
+        "width": 640,
+        "height": 3728
+      },
+      "sha256": "4553ded772220e18030fef84f38384dc7f73ff23a2096a66244038f5ad6e3e05",
+      "state": {
+        "status": "ready",
+        "overlayHidden": false,
+        "panelVisible": true,
+        "keys": [
+          {
+            "code": null,
+            "keycap": "↑"
+          },
+          {
+            "code": null,
+            "keycap": "←"
+          },
+          {
+            "code": null,
+            "keycap": "↓"
+          },
+          {
+            "code": null,
+            "keycap": "→"
+          },
+          {
+            "code": null,
+            "keycap": "W"
+          },
+          {
+            "code": null,
+            "keycap": "A"
+          },
+          {
+            "code": null,
+            "keycap": "S"
+          },
+          {
+            "code": null,
+            "keycap": "D"
+          },
+          {
+            "code": null,
+            "keycap": "空格"
+          },
+          {
+            "code": null,
+            "keycap": "Enter"
+          },
+          {
+            "code": null,
+            "keycap": "P"
+          },
+          {
+            "code": null,
+            "keycap": "Esc"
+          },
+          {
+            "code": null,
+            "keycap": "R"
+          }
+        ],
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "keycapCount": 13,
+        "sharedDataCodeCount": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-snake-controls-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1246
+      },
+      "sha256": "cedd59cdb419e053356ba86b575457af1d28abb9e21fb0bba0bb8575ddd23842",
+      "state": {
+        "status": "ready",
+        "overlayHidden": false,
+        "panelVisible": true,
+        "keys": [
+          {
+            "code": "ArrowUp",
+            "keycap": "↑"
+          },
+          {
+            "code": "ArrowLeft",
+            "keycap": "←"
+          },
+          {
+            "code": "ArrowDown",
+            "keycap": "↓"
+          },
+          {
+            "code": "ArrowRight",
+            "keycap": "→"
+          },
+          {
+            "code": "KeyW",
+            "keycap": "W"
+          },
+          {
+            "code": "KeyA",
+            "keycap": "A"
+          },
+          {
+            "code": "KeyS",
+            "keycap": "S"
+          },
+          {
+            "code": "KeyD",
+            "keycap": "D"
+          },
+          {
+            "code": "Space",
+            "keycap": "空格"
+          },
+          {
+            "code": "Enter",
+            "keycap": "Enter"
+          },
+          {
+            "code": "KeyP",
+            "keycap": "P"
+          },
+          {
+            "code": "Escape",
+            "keycap": "Esc"
+          },
+          {
+            "code": "KeyR",
+            "keycap": "R"
+          }
+        ],
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "keycapCount": 13,
+        "sharedDataCodeCount": 13,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-snake-controls-mobile-320x640.png",
+      "phase": "after",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "png": {
+        "width": 640,
+        "height": 3728
+      },
+      "sha256": "4553ded772220e18030fef84f38384dc7f73ff23a2096a66244038f5ad6e3e05",
+      "state": {
+        "status": "ready",
+        "overlayHidden": false,
+        "panelVisible": true,
+        "keys": [
+          {
+            "code": "ArrowUp",
+            "keycap": "↑"
+          },
+          {
+            "code": "ArrowLeft",
+            "keycap": "←"
+          },
+          {
+            "code": "ArrowDown",
+            "keycap": "↓"
+          },
+          {
+            "code": "ArrowRight",
+            "keycap": "→"
+          },
+          {
+            "code": "KeyW",
+            "keycap": "W"
+          },
+          {
+            "code": "KeyA",
+            "keycap": "A"
+          },
+          {
+            "code": "KeyS",
+            "keycap": "S"
+          },
+          {
+            "code": "KeyD",
+            "keycap": "D"
+          },
+          {
+            "code": "Space",
+            "keycap": "空格"
+          },
+          {
+            "code": "Enter",
+            "keycap": "Enter"
+          },
+          {
+            "code": "KeyP",
+            "keycap": "P"
+          },
+          {
+            "code": "Escape",
+            "keycap": "Esc"
+          },
+          {
+            "code": "KeyR",
+            "keycap": "R"
+          }
+        ],
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake"
+      },
+      "assertions": {
+        "statusReady": true,
+        "noHorizontalOverflow": true,
+        "keycapCount": 13,
+        "sharedDataCodeCount": 13,
+        "pageErrors": 0
+      }
+    }
+  ]
+}
