@@ -45,7 +45,7 @@ function expectFoodOffSnakes(snapshot: SnakeDuelSnapshot): void {
   expect(occupiedKeys(snapshot).has(`${snapshot.food.x},${snapshot.food.y}`)).toBe(false);
 }
 
-function expectedNextFood(seed: number, snapshot: SnakeDuelSnapshot): Cell | null {
+function expectedFoodForRoll(roll: number, snapshot: SnakeDuelSnapshot): Cell | null {
   const occupied = occupiedKeys(snapshot);
   const free: Cell[] = [];
   for (let y = 0; y < snapshot.height; y += 1) {
@@ -58,8 +58,12 @@ function expectedNextFood(seed: number, snapshot: SnakeDuelSnapshot): Cell | nul
   if (free.length === 0) {
     return null;
   }
-  const roll = Math.min(1, Math.max(0, createSeededRng(seed)()));
-  return free[Math.min(free.length - 1, Math.floor(roll * free.length))] ?? null;
+  const clamped = Math.min(1, Math.max(0, roll));
+  return free[Math.min(free.length - 1, Math.floor(clamped * free.length))] ?? null;
+}
+
+function expectedNextFood(seed: number, snapshot: SnakeDuelSnapshot): Cell | null {
+  return expectedFoodForRoll(createSeededRng(seed)(), snapshot);
 }
 
 describe('SnakeDuel opening state', () => {
@@ -161,6 +165,58 @@ describe('SnakeDuel movement and input', () => {
     expect(duel.snapshot().player1.direction).toBe('left');
     expect(duel.snapshot().player1.snake[0]).toEqual(cell(4, 9));
   });
+
+  it('ignores an illegal direction while running without queueing it', () => {
+    const duel = makeDuel();
+    duel.start();
+
+    expect(duel.turn('player1', 'sideways' as Direction)).toBe(false);
+    expect(duel.turn('player2', 'diagonal' as Direction)).toBe(false);
+    expect(duel.step()).toBe('moved');
+    const state = duel.snapshot();
+    expect(state.player1.direction).toBe('right');
+    expect(state.player2.direction).toBe('left');
+    expect(state.player1.snake[0]).toEqual(cell(6, 10));
+    expect(state.player2.snake[0]).toEqual(cell(13, 10));
+  });
+});
+
+describe('SnakeDuel custom layouts', () => {
+  it('derives up and right opening directions from the neck', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(5, 5), cell(5, 6), cell(5, 7)],
+      initialPlayer2: [cell(10, 5), cell(9, 5), cell(8, 5)],
+    });
+    const opening = duel.snapshot();
+    expect(opening.player1.direction).toBe('up');
+    expect(opening.player2.direction).toBe('right');
+
+    duel.start();
+    expect(duel.step()).toBe('moved');
+    const state = duel.snapshot();
+    expect(state.player1.direction).toBe('up');
+    expect(state.player1.snake[0]).toEqual(cell(5, 4));
+    expect(state.player2.direction).toBe('right');
+    expect(state.player2.snake[0]).toEqual(cell(11, 5));
+  });
+
+  it('derives down and left opening directions from the neck', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(5, 5), cell(5, 4), cell(5, 3)],
+      initialPlayer2: [cell(10, 5), cell(11, 5), cell(12, 5)],
+    });
+    const opening = duel.snapshot();
+    expect(opening.player1.direction).toBe('down');
+    expect(opening.player2.direction).toBe('left');
+
+    duel.start();
+    expect(duel.step()).toBe('moved');
+    const state = duel.snapshot();
+    expect(state.player1.direction).toBe('down');
+    expect(state.player1.snake[0]).toEqual(cell(5, 6));
+    expect(state.player2.direction).toBe('left');
+    expect(state.player2.snake[0]).toEqual(cell(9, 5));
+  });
 });
 
 describe('SnakeDuel deaths and winners', () => {
@@ -185,6 +241,41 @@ describe('SnakeDuel deaths and winners', () => {
     expect(state.player2.snake[0]).toEqual(cell(8, 17));
     expect(duel.step()).toBe('idle');
     expect(duel.turn('player2', 'left')).toBe(false);
+  });
+
+  it('lets the survivor eat and respawn food when the other snake dies on the same tick', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(18, 5), cell(17, 5), cell(16, 5)],
+      initialPlayer2: [cell(8, 5), cell(7, 5), cell(6, 5)],
+      initialDirections: { player1: 'right', player2: 'right' },
+      initialFood: cell(10, 5),
+      seed: 3,
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('moved');
+    expect(duel.snapshot().player1.snake[0]).toEqual(cell(19, 5));
+    expect(duel.snapshot().player2.snake[0]).toEqual(cell(9, 5));
+    expect(duel.step()).toBe('finished');
+
+    const state = duel.snapshot();
+    expect(state.status).toBe('over');
+    expect(state.winner).toBe('player2');
+    expect(state.player1.alive).toBe(false);
+    expect(state.player1.snake).toEqual([cell(19, 5), cell(18, 5), cell(17, 5)]);
+    expect(state.player2.alive).toBe(true);
+    expect(state.player2.snake).toEqual([
+      cell(10, 5),
+      cell(9, 5),
+      cell(8, 5),
+      cell(7, 5),
+    ]);
+    expect(state.player2.score).toBe(10);
+    expect(state.stepMs).toBe(144);
+    expect(state.food).not.toBeNull();
+    expect(state.food).not.toEqual(cell(10, 5));
+    expect(state.food).toEqual(expectedNextFood(3, state));
+    expectFoodOffSnakes(state);
   });
 
   it('awards player1 the win when player2 hits a wall', () => {
@@ -275,6 +366,145 @@ describe('SnakeDuel deaths and winners', () => {
     expect(state.player2.alive).toBe(false);
     expect(state.player1.snake[0]).toEqual(cell(9, 3));
     expect(state.player2.snake[0]).toEqual(cell(8, 5));
+  });
+});
+
+describe('SnakeDuel tail vacating', () => {
+  it('lets a snake follow its own vacating tail when it does not eat', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(1, 1), cell(2, 1), cell(2, 2), cell(1, 2)],
+      initialPlayer2: [cell(8, 8), cell(7, 8), cell(6, 8)],
+      initialDirections: { player1: 'down', player2: 'right' },
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('moved');
+    const state = duel.snapshot();
+    expect(state.status).toBe('running');
+    expect(state.winner).toBeNull();
+    expect(state.player1.alive).toBe(true);
+    expect(state.player1.snake).toEqual([
+      cell(1, 2),
+      cell(1, 1),
+      cell(2, 1),
+      cell(2, 2),
+    ]);
+    expect(state.player2.alive).toBe(true);
+    expect(state.player2.snake).toEqual([cell(9, 8), cell(8, 8), cell(7, 8)]);
+  });
+
+  it('lets a snake enter the other snake tail when it vacates this tick', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(9, 5), cell(10, 5), cell(11, 5)],
+      initialPlayer2: [cell(6, 5), cell(7, 5), cell(8, 5)],
+      initialDirections: { player1: 'left', player2: 'left' },
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('moved');
+    const state = duel.snapshot();
+    expect(state.status).toBe('running');
+    expect(state.winner).toBeNull();
+    expect(state.player1.alive).toBe(true);
+    expect(state.player1.snake).toEqual([cell(8, 5), cell(9, 5), cell(10, 5)]);
+    expect(state.player2.alive).toBe(true);
+    expect(state.player2.snake).toEqual([cell(5, 5), cell(6, 5), cell(7, 5)]);
+  });
+
+  it('kills player2 when it enters player1 tail while player1 grows', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(5, 5), cell(4, 5), cell(3, 5)],
+      initialPlayer2: [cell(2, 5), cell(1, 5), cell(0, 5)],
+      initialDirections: { player1: 'right', player2: 'right' },
+      initialFood: cell(6, 5),
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('finished');
+    const state = duel.snapshot();
+    expect(state.status).toBe('over');
+    expect(state.winner).toBe('player1');
+    expect(state.player1.alive).toBe(true);
+    expect(state.player1.snake).toEqual([
+      cell(6, 5),
+      cell(5, 5),
+      cell(4, 5),
+      cell(3, 5),
+    ]);
+    expect(state.player2.alive).toBe(false);
+    expect(state.player2.snake).toEqual([cell(2, 5), cell(1, 5), cell(0, 5)]);
+    expect(state.player1.score).toBe(10);
+    expect(state.stepMs).toBe(144);
+    expectFoodOffSnakes(state);
+  });
+
+  it('kills a snake that enters the other tail when the other snake grows', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(9, 5), cell(10, 5), cell(11, 5)],
+      initialPlayer2: [cell(6, 5), cell(7, 5), cell(8, 5)],
+      initialDirections: { player1: 'left', player2: 'left' },
+      initialFood: cell(5, 5),
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('finished');
+    const state = duel.snapshot();
+    expect(state.status).toBe('over');
+    expect(state.winner).toBe('player2');
+    expect(state.player1.alive).toBe(false);
+    expect(state.player1.snake).toEqual([cell(9, 5), cell(10, 5), cell(11, 5)]);
+    expect(state.player2.alive).toBe(true);
+    expect(state.player2.snake).toEqual([
+      cell(5, 5),
+      cell(6, 5),
+      cell(7, 5),
+      cell(8, 5),
+    ]);
+    expect(state.player2.score).toBe(10);
+    expect(state.stepMs).toBe(144);
+    expectFoodOffSnakes(state);
+  });
+
+  it('ends in a draw when a snake enters a tail that stays because the other snake dies', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(4, 5), cell(5, 5), cell(6, 5)],
+      initialPlayer2: [cell(1, 5), cell(2, 5), cell(3, 5)],
+      initialDirections: { player1: 'left', player2: 'left' },
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('moved');
+    expect(duel.snapshot().player1.snake[0]).toEqual(cell(3, 5));
+    expect(duel.snapshot().player2.snake[0]).toEqual(cell(0, 5));
+    expect(duel.step()).toBe('finished');
+    const state = duel.snapshot();
+    expect(state.status).toBe('over');
+    expect(state.winner).toBe('draw');
+    expect(state.player1.alive).toBe(false);
+    expect(state.player2.alive).toBe(false);
+    expect(state.player1.snake[0]).toEqual(cell(3, 5));
+    expect(state.player2.snake[0]).toEqual(cell(0, 5));
+  });
+
+  it('ends in a draw when player1 dies and player2 enters its stationary tail', () => {
+    const duel = makeDuel({
+      initialPlayer1: [cell(1, 5), cell(2, 5), cell(3, 5)],
+      initialPlayer2: [cell(4, 5), cell(5, 5), cell(6, 5)],
+      initialDirections: { player1: 'left', player2: 'left' },
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('moved');
+    expect(duel.snapshot().player1.snake[0]).toEqual(cell(0, 5));
+    expect(duel.snapshot().player2.snake[0]).toEqual(cell(3, 5));
+    expect(duel.step()).toBe('finished');
+    const state = duel.snapshot();
+    expect(state.status).toBe('over');
+    expect(state.winner).toBe('draw');
+    expect(state.player1.alive).toBe(false);
+    expect(state.player2.alive).toBe(false);
+    expect(state.player1.snake[0]).toEqual(cell(0, 5));
+    expect(state.player2.snake[0]).toEqual(cell(3, 5));
   });
 });
 
@@ -444,6 +674,62 @@ describe('SnakeDuel food and shared speed', () => {
     expect(duel.snapshot().stepMs).toBe(70);
   });
 
+  it('sets food to null and keeps running when an eat fills the board', () => {
+    const duel = makeDuel({
+      width: 4,
+      height: 4,
+      initialLength: 2,
+      initialPlayer1: [
+        cell(2, 3),
+        cell(1, 3),
+        cell(0, 3),
+        cell(0, 2),
+        cell(1, 2),
+        cell(2, 2),
+        cell(3, 2),
+        cell(3, 1),
+        cell(2, 1),
+        cell(2, 0),
+        cell(3, 0),
+      ],
+      initialPlayer2: [cell(0, 0), cell(1, 0), cell(1, 1), cell(0, 1)],
+      initialDirections: { player1: 'right', player2: 'down' },
+      initialFood: cell(3, 3),
+    });
+    duel.start();
+
+    expect(duel.step()).toBe('ate');
+    const state = duel.snapshot();
+    expect(state.status).toBe('running');
+    expect(state.winner).toBeNull();
+    expect(state.food).toBeNull();
+    expect(state.player1.score).toBe(10);
+    expect(state.player1.snake).toEqual([
+      cell(3, 3),
+      cell(2, 3),
+      cell(1, 3),
+      cell(0, 3),
+      cell(0, 2),
+      cell(1, 2),
+      cell(2, 2),
+      cell(3, 2),
+      cell(3, 1),
+      cell(2, 1),
+      cell(2, 0),
+      cell(3, 0),
+    ]);
+    expect(state.player2.snake).toEqual([
+      cell(0, 1),
+      cell(0, 0),
+      cell(1, 0),
+      cell(1, 1),
+    ]);
+    const allCells = new Set(
+      [...state.player1.snake, ...state.player2.snake].map((c) => `${c.x},${c.y}`),
+    );
+    expect(allCells.size).toBe(16);
+  });
+
   it('never spawns food on either snake across seeds and extreme RNG rolls', () => {
     for (let seed = 0; seed < 64; seed += 1) {
       const opening = new SnakeDuel({ seed });
@@ -532,6 +818,28 @@ describe('SnakeDuel determinism and reset', () => {
     expect(duel.snapshot()).toEqual(opening);
     expect(duel.step()).toBe('idle');
   });
+
+  it('keeps advancing the current RNG stream when reset() has no seed', () => {
+    const seed = 99;
+    const duel = new SnakeDuel({ seed });
+    const opening = duel.snapshot();
+    const rng = createSeededRng(seed);
+    const firstRoll = rng();
+    const secondRoll = rng();
+    expect(opening.food).toEqual(expectedFoodForRoll(firstRoll, opening));
+    const nextOpeningFood = expectedFoodForRoll(secondRoll, opening);
+    expect(nextOpeningFood).not.toEqual(opening.food);
+
+    duel.start();
+    duel.turn('player1', 'up');
+    duel.reset();
+    const afterReset = duel.snapshot();
+    expect(afterReset.status).toBe('ready');
+    expect(afterReset.player1).toEqual(opening.player1);
+    expect(afterReset.player2).toEqual(opening.player2);
+    expect(afterReset.food).toEqual(nextOpeningFood);
+    expect(afterReset.food).not.toEqual(opening.food);
+  });
 });
 
 describe('SnakeDuel validation', () => {
@@ -560,5 +868,91 @@ describe('SnakeDuel validation', () => {
           initialDirections: { player1: 'sideways' as Direction },
         }),
     ).toThrow(/valid direction/);
+  });
+
+  it('rejects narrow boards whose default mirrored layout would overlap', () => {
+    expect(
+      () => new SnakeDuel({ width: 4, height: 4, initialLength: 3, seed: 1 }),
+    ).toThrow(/at least twice the initial snake length/);
+  });
+
+  it('accepts the minimum width where both default layouts fit side by side', () => {
+    const fitted = new SnakeDuel({ width: 6, height: 4, initialLength: 3, seed: 1 });
+    const opening = fitted.snapshot();
+    expect(opening.player1.snake).toEqual([cell(2, 2), cell(1, 2), cell(0, 2)]);
+    expect(opening.player2.snake).toEqual([cell(3, 2), cell(4, 2), cell(5, 2)]);
+    expectFoodOffSnakes(opening);
+  });
+
+  it('accepts a narrow board when both starting layouts are supplied', () => {
+    const duel = new SnakeDuel({
+      width: 5,
+      height: 4,
+      initialLength: 3,
+      seed: 1,
+      initialPlayer1: [cell(1, 2), cell(1, 1), cell(1, 0)],
+      initialPlayer2: [cell(3, 2), cell(3, 1), cell(3, 0)],
+    });
+    const opening = duel.snapshot();
+    expect(opening.player1.snake).toEqual([cell(1, 2), cell(1, 1), cell(1, 0)]);
+    expect(opening.player2.snake).toEqual([cell(3, 2), cell(3, 1), cell(3, 0)]);
+    expect(opening.player1.direction).toBe('down');
+    expect(opening.player2.direction).toBe('down');
+    expectFoodOffSnakes(opening);
+  });
+
+  it('accepts a narrow board when one default layout fits beside a custom layout', () => {
+    const duel = new SnakeDuel({
+      width: 5,
+      height: 4,
+      initialLength: 3,
+      seed: 1,
+      initialPlayer1: [cell(2, 1), cell(1, 1), cell(0, 1)],
+    });
+    const opening = duel.snapshot();
+    expect(opening.player1.snake).toEqual([cell(2, 1), cell(1, 1), cell(0, 1)]);
+    expect(opening.player2.snake).toEqual([cell(2, 2), cell(3, 2), cell(4, 2)]);
+    expect(opening.player1.direction).toBe('right');
+    expect(opening.player2.direction).toBe('left');
+    expectFoodOffSnakes(opening);
+  });
+
+  it('rejects malformed custom layouts: bounds, duplicates, gaps and short paths', () => {
+    expect(
+      () =>
+        new SnakeDuel({
+          initialPlayer1: [cell(20, 5), cell(19, 5), cell(18, 5)],
+        }),
+    ).toThrow(/out of bounds/);
+    expect(
+      () =>
+        new SnakeDuel({
+          initialPlayer1: [cell(5, 5), cell(4, 5), cell(4, 5)],
+        }),
+    ).toThrow(/duplicate cells/);
+    expect(
+      () =>
+        new SnakeDuel({
+          initialPlayer1: [cell(5, 5), cell(4, 5), cell(2, 5)],
+          initialDirections: { player1: 'right' },
+        }),
+    ).toThrow(/contiguous path/);
+    expect(
+      () =>
+        new SnakeDuel({
+          initialPlayer1: [cell(5, 5)],
+          initialDirections: { player1: 'right' },
+        }),
+    ).toThrow(/at least two cells/);
+  });
+
+  it('rejects an initial direction that points off the board', () => {
+    expect(
+      () =>
+        new SnakeDuel({
+          initialPlayer1: [cell(0, 5), cell(1, 5), cell(2, 5)],
+          initialDirections: { player1: 'left' },
+        }),
+    ).toThrow(/points off the board/);
   });
 });

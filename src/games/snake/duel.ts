@@ -39,6 +39,10 @@ export interface SnakeDuelSnapshot {
   readonly height: number;
   readonly player1: DuelPlayerSnapshot;
   readonly player2: DuelPlayerSnapshot;
+  /**
+   * Current fruit, or `null` when the board is full: a running round then
+   * continues without further growth until a collision.
+   */
   readonly food: Cell | null;
   /** Shared duration of one tick, in milliseconds. */
   readonly stepMs: number;
@@ -173,6 +177,18 @@ export class SnakeDuel {
     this.height = this.config.height;
     this.validateConfig();
 
+    // The mirrored defaults only fit side by side when the board is at least
+    // twice as wide as one snake; custom layouts are validated against each
+    // other instead.
+    if (
+      options.initialPlayer1 === undefined &&
+      options.initialPlayer2 === undefined &&
+      this.config.initialLength * 2 > this.width
+    ) {
+      throw new Error(
+        'Snake duel board width must be at least twice the initial snake length.',
+      );
+    }
     const defaults = this.buildDefaultLayouts();
     const layout1 = cloneLayout(options.initialPlayer1 ?? defaults[0]);
     const layout2 = cloneLayout(options.initialPlayer2 ?? defaults[1]);
@@ -311,22 +327,35 @@ export class SnakeDuel {
 
     const targetsFood1 = this.food !== null && sameCell(next1, this.food);
     const targetsFood2 = this.food !== null && sameCell(next2, this.food);
-    // A snake that is not growing vacates its tail this tick, so following its
-    // own tail is legal, matching the single-player engine.
-    const selfBody1 = targetsFood1 ? this.player1.snake : this.player1.snake.slice(0, -1);
-    const selfBody2 = targetsFood2 ? this.player2.snake : this.player2.snake.slice(0, -1);
+    // A snake that is not growing vacates its tail this tick. Both its own tail
+    // and the other snake's vacating tail are therefore free to enter; a snake
+    // that eats keeps its tail in place.
+    const body1 = targetsFood1 ? this.player1.snake : this.player1.snake.slice(0, -1);
+    const body2 = targetsFood2 ? this.player2.snake : this.player2.snake.slice(0, -1);
     const sameNextCell = sameCell(next1, next2);
 
-    const dead1 =
+    let dead1 =
       !this.isInside(next1) ||
-      selfBody1.some((cell) => sameCell(cell, next1)) ||
-      this.player2.snake.some((cell) => sameCell(cell, next1)) ||
+      body1.some((cell) => sameCell(cell, next1)) ||
+      body2.some((cell) => sameCell(cell, next1)) ||
       sameNextCell;
-    const dead2 =
+    let dead2 =
       !this.isInside(next2) ||
-      selfBody2.some((cell) => sameCell(cell, next2)) ||
-      this.player1.snake.some((cell) => sameCell(cell, next2)) ||
+      body2.some((cell) => sameCell(cell, next2)) ||
+      body1.some((cell) => sameCell(cell, next2)) ||
       sameNextCell;
+
+    // A dead snake does not move, so its tail never vacates. When only one
+    // snake would die, the survivor must stay clear of the dead snake's full
+    // body as it stands on the board.
+    if (dead1 !== dead2) {
+      if (!dead1 && this.player2.snake.some((cell) => sameCell(cell, next1))) {
+        dead1 = true;
+      }
+      if (!dead2 && this.player1.snake.some((cell) => sameCell(cell, next2))) {
+        dead2 = true;
+      }
+    }
 
     if (dead1 && dead2) {
       this.player1.alive = false;
