@@ -1,26 +1,26 @@
 {
   "title": "Zhen Sha keyboard hints and CONTROLS panel Before / After evidence (Issue #1688 / PR #1734)",
-  "baselineCommit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
-  "baselineShort": "9bcfbf19",
-  "afterCommit": "9373d424a2c42945c8e856004e0d692142fb0445",
-  "afterShort": "9373d424",
+  "baselineCommit": "28c4f2d546049233344637719b05ea7e765ab311",
+  "baselineShort": "28c4f2d5",
+  "afterCommit": "a4ac48cc72808c7eef01418866906b6b87a0dea9",
+  "afterShort": "a4ac48cc",
   "provenance": {
     "before": {
-      "commit": "9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25",
+      "commit": "28c4f2d546049233344637719b05ea7e765ab311",
       "hashes": {
         "view": "d3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e",
         "css": "b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7",
         "appCss": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
-        "keyboard": "13241d6f5747df7f4b1aec86973f4fccf3507587ebd7e3757b7c5c2990ecdb98"
+        "keyboard": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a"
       }
     },
     "after": {
-      "commit": "9373d424a2c42945c8e856004e0d692142fb0445",
+      "commit": "a4ac48cc72808c7eef01418866906b6b87a0dea9",
       "hashes": {
         "view": "5fdc34bc0d176ff057a8dc0f01ec919f2fa537ff00ea3a29ba622d49d653005d",
         "css": "26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372",
         "appCss": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
-        "keyboard": "13241d6f5747df7f4b1aec86973f4fccf3507587ebd7e3757b7c5c2990ecdb98"
+        "keyboard": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a"
       }
     }
   },

@@ -3,10 +3,10 @@
  * Before / After visual evidence for the Zhen Sha keyboard hints and CONTROLS
  * panel (Issue #1688 / PR #1734 review fixes).
  *
- * Before: baseline main 9bcfbf19 (no Space / Enter keyboard help in the hints
+ * Before: baseline main 28c4f2d5 (no Space / Enter keyboard help in the hints
  *         or CONTROLS panel; only the three gesture cards and three gesture
  *         rows).
- * After:  product commit 9373d424 (shared keyboard copy shown without the
+ * After:  product commit a4ac48cc (shared keyboard copy shown without the
  *         duplicated "按下 / 松开" prefix, with the wrapping rules scoped to
  *         `.zhen-sha-panel .control-list dd` instead of shared app.css).
  *
@@ -20,8 +20,8 @@
  * Prepare the archive trees on the host (the container does not see git):
  *
  *   mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after
- *   git archive 9bcfbf19 | tar -x -C .plan/plan-1688-fix-0-before
- *   git archive 9373d424 | tar -x -C .plan/plan-1688-fix-0-after
+ *   git archive 28c4f2d5 | tar -x -C .plan/plan-1688-fix-0-before
+ *   git archive a4ac48cc | tar -x -C .plan/plan-1688-fix-0-after
  *
  * Then run through the container entry:
  *
@@ -69,8 +69,8 @@ const DEFAULT_PREVIEW_PORT = 4688;
 const TEMP_DIR = '.plan/plan-1688-fix-0-captures';
 const BEFORE_ROOT = '.plan/plan-1688-fix-0-before';
 const AFTER_ROOT = '.plan/plan-1688-fix-0-after';
-const BEFORE_COMMIT = '9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25';
-const AFTER_COMMIT = '9373d424a2c42945c8e856004e0d692142fb0445';
+const BEFORE_COMMIT = '28c4f2d546049233344637719b05ea7e765ab311';
+const AFTER_COMMIT = 'a4ac48cc72808c7eef01418866906b6b87a0dea9';
 const PINNED_FILES = Object.freeze({
   view: 'src/games/zhen-sha/zhen-sha-view.ts',
   css: 'src/games/zhen-sha/zhen-sha.css',
@@ -81,13 +81,13 @@ const BEFORE_HASHES = Object.freeze({
   view: 'd3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e',
   css: 'b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7',
   appCss: '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa',
-  keyboard: '13241d6f5747df7f4b1aec86973f4fccf3507587ebd7e3757b7c5c2990ecdb98',
+  keyboard: 'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a',
 });
 const AFTER_HASHES = Object.freeze({
   view: '5fdc34bc0d176ff057a8dc0f01ec919f2fa537ff00ea3a29ba622d49d653005d',
   css: '26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372',
   appCss: '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa',
-  keyboard: '13241d6f5747df7f4b1aec86973f4fccf3507587ebd7e3757b7c5c2990ecdb98',
+  keyboard: 'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a',
 });
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';

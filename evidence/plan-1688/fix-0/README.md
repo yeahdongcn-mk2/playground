@@ -13,8 +13,8 @@
 
 | 阶段 | 产品 commit | 说明 |
 | --- | --- | --- |
-| Before | `9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25`（`9bcfbf19`，`main`） | 只有三种手势提示；无 Space / Enter 键盘提示与 CONTROLS 键盘行 |
-| After | `9373d424a2c42945c8e856004e0d692142fb0445`（`9373d424`） | 复用共享键盘文案后的提示卡片与 5 行 CONTROLS，无重复前缀，样式作用域限定在镇煞面板 |
+| Before | `28c4f2d546049233344637719b05ea7e765ab311`（`28c4f2d5`，`main`） | 只有三种手势提示；无 Space / Enter 键盘提示与 CONTROLS 键盘行 |
+| After | `a4ac48cc72808c7eef01418866906b6b87a0dea9`（`a4ac48cc`） | 复用共享键盘文案后的提示卡片与 5 行 CONTROLS，无重复前缀，样式作用域限定在镇煞面板 |
 
 采集脚本在构建前按 SHA-256 锁定两棵树中的产品输入；共享 `src/styles/app.css`
 与 `src/share/keyboard-controls.ts` 在 Before / After 哈希一致，证明没有改动共享
@@ -25,7 +25,7 @@
 | `src/games/zhen-sha/zhen-sha-view.ts` | `d3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e` | `5fdc34bc0d176ff057a8dc0f01ec919f2fa537ff00ea3a29ba622d49d653005d` |
 | `src/games/zhen-sha/zhen-sha.css` | `b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7` | `26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372` |
 | `src/styles/app.css` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` |
-| `src/share/keyboard-controls.ts` | `13241d6f5747df7f4b1aec86973f4fccf3507587ebd7e3757b7c5c2990ecdb98` | `13241d6f5747df7f4b1aec86973f4fccf3507587ebd7e3757b7c5c2990ecdb98` |
+| `src/share/keyboard-controls.ts` | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
 
 ## 同一场景与环境
 
@@ -78,8 +78,8 @@ CONTROLS（最后两行为 `Space / Enter` 键帽加共享动作文案），实�
 ```bash
 npm run deps:worktree
 mkdir -p .plan/plan-1688-fix-0-before .plan/plan-1688-fix-0-after
-git archive 9bcfbf1916a28e2afd55639eaa17fafe4d4e2d25 | tar -x -C .plan/plan-1688-fix-0-before
-git archive 9373d424a2c42945c8e856004e0d692142fb0445 | tar -x -C .plan/plan-1688-fix-0-after
+git archive 28c4f2d546049233344637719b05ea7e765ab311 | tar -x -C .plan/plan-1688-fix-0-before
+git archive a4ac48cc72808c7eef01418866906b6b87a0dea9 | tar -x -C .plan/plan-1688-fix-0-after
 ```
 
 然后经仓库固定容器入口采集：
