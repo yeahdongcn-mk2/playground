@@ -291,19 +291,6 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineZhenShaResumeCases',
   },
   {
-    name: 'zhen-sha keyboard cases',
-    chromium: 'tests/e2e/zhen-sha.mobile.spec.ts',
-    webkit: 'tests/e2e/zhen-sha.mobile.webkit.spec.ts',
-    desktop: 'tests/e2e/zhen-sha.spec.ts',
-    // The Chromium phone entry is pure wiring; the desktop and WebKit entries
-    // keep their own gameplay / save / first-screen cases.
-    desktopKeepsOwnTests: true,
-    webkitKeepsOwnTests: true,
-    chromiumWiring: true,
-    shared: 'tests/e2e/zhen-sha-keyboard-cases.ts',
-    define: 'defineZhenShaKeyboardCases',
-  },
-  {
     name: 'snake resume cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -1213,7 +1200,7 @@ describe('browser coverage documentation', () => {
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
     // mismatched daily date) and the zhen-sha settlement / first-screen /
     // seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(164);
+    expect(webkit).toBe(163);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

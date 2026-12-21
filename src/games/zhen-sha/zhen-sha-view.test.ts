@@ -15,7 +15,10 @@ import {
 } from '../../share/ghost-contract';
 import { decodeGhostLink } from '../../share/ghost-link';
 import { createGhostLedger, GHOST_LEDGER_STORAGE_KEY } from '../../share/ghost-ledger';
-import { keyboardActionForCode } from '../../share/keyboard-controls';
+import {
+  keyboardActionForCode,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
 import { RUN_SAVE_MAX_BYTES } from '../../share/run-save';
 import { dailyGameId, dailySeed } from '../../share/daily';
 import {
@@ -754,19 +757,23 @@ describe('zhen-sha view', () => {
       'playing',
     );
 
+    const keycapLabel = keyboardKeycapsFor('zhen-sha')
+      .map((entry) => entry.keycap)
+      .join(' / ');
+    expect(keycapLabel).toBe('空格 / Enter');
     const hints = view.root.querySelectorAll('[data-testid="gesture-hints"] li');
     expect(hints).toHaveLength(3);
     expect(Array.from(hints, (hint) => hint.textContent?.trim())).toEqual([
       '轻点 / 长按 / 松手格挡 / 蓄势 / 棍击',
-      `Space / Enter${keyboardActionForCode('zhen-sha', 'Space', 'press')}`,
-      `Space / Enter${keyboardActionForCode('zhen-sha', 'Space', 'release')}`,
+      `${keycapLabel}${keyboardActionForCode('zhen-sha', 'Space', 'press')}`,
+      `${keycapLabel}${keyboardActionForCode('zhen-sha', 'Space', 'release')}`,
     ]);
     expect(
       Array.from(
         view.root.querySelectorAll('[data-testid="gesture-hints"] li span'),
         (label) => label.textContent?.trim(),
       ),
-    ).toEqual(['轻点 / 长按 / 松手', 'Space / Enter', 'Space / Enter']);
+    ).toEqual(['轻点 / 长按 / 松手', '空格 / Enter', '空格 / Enter']);
     const controls = required<HTMLElement>(view.root, '[data-testid="control-list"]');
     const controlLabels = Array.from(
       controls.querySelectorAll('dt'),
@@ -776,8 +783,8 @@ describe('zhen-sha view', () => {
       '轻点',
       '长按',
       '松手',
-      'Space / Enter',
-      'Space / Enter',
+      '空格 / Enter',
+      '空格 / Enter',
     ]);
     const controlDescriptions = Array.from(
       controls.querySelectorAll('dd'),
@@ -4856,18 +4863,24 @@ describe('zhen-sha keyboard controls', () => {
     }
     expect(controls.textContent).not.toContain('按下按下');
     expect(controls.textContent).not.toContain('松开松开');
+    expect(
+      keyboardKeycapsFor('zhen-sha').map((entry) => [entry.code, entry.keycap]),
+    ).toEqual([
+      [SPACE, '空格'],
+      [ENTER, 'Enter'],
+    ]);
     const labels = Array.from(
       controls.querySelectorAll('dt'),
       (label) => label.textContent?.trim(),
     );
-    expect(labels.filter((label) => label?.includes('Space'))).toEqual([
-      'Space / Enter',
-      'Space / Enter',
+    expect(labels.filter((label) => label?.includes('空格'))).toEqual([
+      '空格 / Enter',
+      '空格 / Enter',
     ]);
     const keycaps = [...controls.querySelectorAll('dt kbd')].map(
       (keycap) => keycap.textContent,
     );
-    expect(keycaps).toEqual(['Space', 'Enter', 'Space', 'Enter']);
+    expect(keycaps).toEqual(['空格', 'Enter', '空格', 'Enter']);
   });
 
   it('scopes the CONTROLS wrapping styles to the zhen-sha panel', () => {
@@ -5189,10 +5202,41 @@ describe('zhen-sha keyboard controls', () => {
 
     keyDown(window, SPACE);
     expect(pressed()).toBe(true);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(pressed()).toBe(false);
+    keyUp(window, SPACE);
+
+    keyDown(window, SPACE);
+    expect(pressed()).toBe(true);
     // Releasing a different key must not release the held one.
     keyUp(window, ENTER);
     expect(pressed()).toBe(true);
     keyUp(window, SPACE);
+    expect(pressed()).toBe(false);
+  });
+
+  it('clears a charged keyboard hold on pagehide before bfcache restore', () => {
+    const view = mountDebugView();
+    const api = keyboardApi();
+    const pressed = (): boolean => view.stage.classList.contains('is-pressed');
+
+    keyDown(window, SPACE);
+    expect(pressed()).toBe(true);
+    api.step(Math.ceil(HOLD_TO_CHARGE_MS / FIXED_STEP_MS));
+    expect(api.getState().charging).toBe(true);
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(pressed()).toBe(false);
+    // The keyup that never arrived must not strike after restore.
+    const lateKeyUp = keyUp(window, SPACE);
+    expect(lateKeyUp.defaultPrevented).toBe(false);
+    api.step(1);
+    expect(api.getState().status).toBe('playing');
+
+    // A fresh keyboard press still works after the restored page.
+    keyDown(window, ENTER);
+    expect(pressed()).toBe(true);
+    keyUp(window, ENTER);
     expect(pressed()).toBe(false);
   });
 

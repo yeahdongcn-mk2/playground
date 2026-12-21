@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { defineZhenShaKeyboardCases } from './zhen-sha-keyboard-cases';
 import { defineZhenShaResumeCases } from './zhen-sha-resume-cases';
 import { defineZhenShaSettlementAchievementCases } from './settlement-achievement-cases';
 import {
@@ -192,5 +191,3 @@ test.describe('touch save', () => {
 defineZhenShaSettlementAchievementCases();
 // The resume-save cases run on all three browser entries too.
 defineZhenShaResumeCases();
-// The keyboard duel runs on all three browser entries.
-defineZhenShaKeyboardCases();

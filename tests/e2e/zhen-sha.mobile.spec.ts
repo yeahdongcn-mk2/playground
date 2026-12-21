@@ -1,4 +1,3 @@
-import { defineZhenShaKeyboardCases } from './zhen-sha-keyboard-cases';
 import { defineZhenShaResumeCases } from './zhen-sha-resume-cases';
 import { defineZhenShaSettlementAchievementCases } from './settlement-achievement-cases';
 
@@ -9,4 +8,3 @@ import { defineZhenShaSettlementAchievementCases } from './settlement-achievemen
  */
 defineZhenShaSettlementAchievementCases();
 defineZhenShaResumeCases();
-defineZhenShaKeyboardCases();

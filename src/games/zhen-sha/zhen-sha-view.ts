@@ -12,7 +12,7 @@ import { createGhostLedger } from '../../share/ghost-ledger';
 import {
   INTERACTIVE_FOCUS_SELECTOR,
   keyboardActionForCode,
-  keyboardControlsFor,
+  keyboardKeycapsFor,
 } from '../../share/keyboard-controls';
 import { formatReportTimeLabel } from '../../share/report-time';
 import { createAchievementSettlement } from '../achievement-settlement';
@@ -114,11 +114,14 @@ const KEYBOARD_GAME_ID = 'zhen-sha';
  * Keys and action copy come straight from the shared keyboard contract so the
  * hints, CONTROLS panel and key handling cannot drift from the other games.
  */
-const KEYBOARD_CODES: readonly string[] = Object.freeze([
-  ...new Set(keyboardControlsFor(KEYBOARD_GAME_ID).map((control) => control.code)),
-]);
-const KEYBOARD_LABEL = KEYBOARD_CODES.join(' / ');
-const KEYBOARD_KEYCAPS = KEYBOARD_CODES.map((code) => `<kbd>${code}</kbd>`).join(' / ');
+const KEYBOARD_KEYCAPS = keyboardKeycapsFor(KEYBOARD_GAME_ID);
+const KEYBOARD_CODES: readonly string[] = Object.freeze(
+  KEYBOARD_KEYCAPS.map((entry) => entry.code),
+);
+const KEYBOARD_LABEL = KEYBOARD_KEYCAPS.map((entry) => entry.keycap).join(' / ');
+const KEYBOARD_KEYCAP_HTML = KEYBOARD_KEYCAPS.map(
+  (entry) => `<kbd>${entry.keycap}</kbd>`,
+).join(' / ');
 
 function keyboardCopyFor(phase: 'press' | 'release'): string {
   const actions: string[] = [];
@@ -252,8 +255,8 @@ data-testid="overlay-save-seal">保存战绩符</button>
 <div><dt>轻点</dt><dd>格挡杀招</dd></div>
 <div><dt>长按</dt><dd>蓄起金棍</dd></div>
 <div><dt>松手</dt><dd>一棍击出</dd></div>
-<div><dt>${KEYBOARD_KEYCAPS}</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
-<div><dt>${KEYBOARD_KEYCAPS}</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
+<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
+<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
 </dl>
 </div>
 <div class="panel-card">
@@ -1583,6 +1586,8 @@ export function mountZhenSha(
 
   function onPageHide(): void {
     persistRun();
+    resetPointer();
+    render();
   }
 
   function onAbort(): void {
