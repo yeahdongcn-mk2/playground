@@ -91,6 +91,8 @@ export function difficultyButton(
 export interface OpenSnakeOptions {
   /** Dev-only first fruit position, e.g. "11,10". */
   food?: string;
+  /** Dev-only RNG seed pinning every fruit spawned after the first one. */
+  seed?: number;
   /** Seed an existing best score once per browser context. */
   best?: number;
   /** Storage key seeded by `best`; defaults to the legacy `snake.highscore` key. */
@@ -113,6 +115,9 @@ export async function openSnake(page: Page, options: OpenSnakeOptions = {}): Pro
   const params = new URLSearchParams({ debug: '1' });
   if (options.food) {
     params.set('food', options.food);
+  }
+  if (options.seed !== undefined) {
+    params.set('seed', String(options.seed));
   }
   await page.goto(`/#/games/snake?${params.toString()}`);
   await expect(page.locator('[data-testid="snake-board"] canvas')).toBeVisible();
