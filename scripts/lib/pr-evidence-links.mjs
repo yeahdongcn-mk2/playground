@@ -108,31 +108,62 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts
- * or storage/validation utilities with no rendered or user-visible output.
- * Everything else under `src/` defaults to `ui` so new UI modules, palettes,
- * copy tables and online client views cannot silently skip Before / After
- * evidence. Add a path here only when the module has no DOM, asset, style or
- * user-visible text effect.
+ * or storage/validation utilities with no DOM, asset, style, rendered geometry
+ * or user-visible copy of their own. Everything else under `src/` defaults to
+ * `ui` so new UI modules, palettes, copy tables, layout geometry and online
+ * client views cannot silently skip Before / After evidence. Add a path here
+ * only when the module has no DOM, asset, style, rendered geometry or
+ * user-visible text effect; every entry must also exist in the repository tree
+ * (the contract test checks both the file and the test inventory).
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
+  'src/app/router.ts',
+  'src/core/game.ts',
+  'src/core/storage.ts',
+  'src/games/2048/debug.ts',
   'src/games/2048/difficulty.ts',
   'src/games/2048/engine.ts',
   'src/games/breakout/difficulty.ts',
   'src/games/breakout/engine.ts',
   'src/games/breakout/fixed-steps.ts',
-  'src/games/breakout/geometry.ts',
+  'src/games/challenge-start.ts',
   'src/games/daily-start.ts',
+  'src/games/ghost-start.ts',
+  'src/games/minesweeper/debug.ts',
   'src/games/minesweeper/engine.ts',
+  'src/games/minesweeper/online/adapter.ts',
+  'src/games/minesweeper/online/index.ts',
   'src/games/minesweeper/online/protocol.ts',
+  'src/games/minesweeper/online/types.ts',
+  'src/games/report-record.ts',
+  'src/games/report-summary.ts',
+  'src/games/snake/debug.ts',
   'src/games/snake/difficulty.ts',
   'src/games/snake/duel.ts',
   'src/games/snake/engine.ts',
+  'src/games/snake/fixed-ticks.ts',
+  'src/games/snake/run-state.ts',
   'src/games/tetris/difficulty.ts',
   'src/games/tetris/engine.ts',
+  'src/games/tetris/run-state.ts',
+  'src/games/zhen-sha/boss-chart-adapter.ts',
+  'src/games/zhen-sha/boss-chart.ts',
+  'src/games/zhen-sha/bosses.ts',
   'src/games/zhen-sha/engine.ts',
+  'src/games/zhen-sha/ghost-session.ts',
+  'src/share/achievement-feedback.ts',
   'src/share/base64url.ts',
+  'src/share/best-score-lock.ts',
+  'src/share/best-scores.ts',
+  'src/share/challenge-compare.ts',
+  'src/share/challenge-link.ts',
+  'src/share/daily-record.ts',
   'src/share/date-key.ts',
-  'src/share/keyboard-controls.ts',
+  'src/share/ghost-contract.ts',
+  'src/share/ghost-ledger.ts',
+  'src/share/ghost-link.ts',
+  'src/share/report-history.ts',
+  'src/share/report-link.ts',
   'src/share/run-save.ts',
   'src/share/save-file.ts',
 ]);

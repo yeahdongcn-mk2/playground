@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type {
   PrEvidenceChangedFileCategory,
@@ -22,6 +23,58 @@ const COMMIT_40 = '8564ef9c6e722518d00775c288ff0dbbf81f40ea';
 const COMMIT_7 = '8564ef9';
 const AGENT_REF = 'agent/plan-1480-t0';
 const EVIDENCE_PATH = 'evidence/plan-1480/README.md';
+
+const PURE_RULE_PATHS = [
+  'src/app/router.ts',
+  'src/core/game.ts',
+  'src/core/storage.ts',
+  'src/games/2048/debug.ts',
+  'src/games/2048/difficulty.ts',
+  'src/games/2048/engine.ts',
+  'src/games/breakout/difficulty.ts',
+  'src/games/breakout/engine.ts',
+  'src/games/breakout/fixed-steps.ts',
+  'src/games/challenge-start.ts',
+  'src/games/daily-start.ts',
+  'src/games/ghost-start.ts',
+  'src/games/minesweeper/debug.ts',
+  'src/games/minesweeper/engine.ts',
+  'src/games/minesweeper/online/adapter.ts',
+  'src/games/minesweeper/online/index.ts',
+  'src/games/minesweeper/online/protocol.ts',
+  'src/games/minesweeper/online/types.ts',
+  'src/games/report-record.ts',
+  'src/games/report-summary.ts',
+  'src/games/snake/debug.ts',
+  'src/games/snake/difficulty.ts',
+  'src/games/snake/duel.ts',
+  'src/games/snake/engine.ts',
+  'src/games/snake/fixed-ticks.ts',
+  'src/games/snake/run-state.ts',
+  'src/games/tetris/difficulty.ts',
+  'src/games/tetris/engine.ts',
+  'src/games/tetris/run-state.ts',
+  'src/games/zhen-sha/boss-chart-adapter.ts',
+  'src/games/zhen-sha/boss-chart.ts',
+  'src/games/zhen-sha/bosses.ts',
+  'src/games/zhen-sha/engine.ts',
+  'src/games/zhen-sha/ghost-session.ts',
+  'src/share/achievement-feedback.ts',
+  'src/share/base64url.ts',
+  'src/share/best-score-lock.ts',
+  'src/share/best-scores.ts',
+  'src/share/challenge-compare.ts',
+  'src/share/challenge-link.ts',
+  'src/share/daily-record.ts',
+  'src/share/date-key.ts',
+  'src/share/ghost-contract.ts',
+  'src/share/ghost-ledger.ts',
+  'src/share/ghost-link.ts',
+  'src/share/report-history.ts',
+  'src/share/report-link.ts',
+  'src/share/run-save.ts',
+  'src/share/save-file.ts',
+] as const;
 
 function blobUrl(ref: string, path: string): string {
   return `https://github.com/${OWNER}/${REPO}/blob/${ref}/${path}`;
@@ -247,39 +300,41 @@ const AFTER_PATH = 'evidence/plan-1622/after.png';
 
 describe('classifyPrEvidenceChangedFile', () => {
   it('classifies explicitly allow-listed pure-rule/contract src modules and colocated tests as skipping evidence', () => {
-    const pureRulePaths = [
-      'src/games/snake/duel.ts',
-      'src/share/keyboard-controls.ts',
-      'src/games/snake/engine.ts',
-      'src/games/snake/difficulty.ts',
-      'src/games/2048/engine.ts',
-      'src/games/2048/difficulty.ts',
-      'src/games/breakout/engine.ts',
-      'src/games/breakout/difficulty.ts',
-      'src/games/breakout/geometry.ts',
-      'src/games/breakout/fixed-steps.ts',
-      'src/games/tetris/engine.ts',
-      'src/games/tetris/difficulty.ts',
-      'src/games/zhen-sha/engine.ts',
-      'src/share/save-file.ts',
-      'src/share/run-save.ts',
-      'src/share/base64url.ts',
-      'src/share/date-key.ts',
-      'src/games/daily-start.ts',
-      'src/games/minesweeper/online/protocol.ts',
-    ];
-    for (const file of pureRulePaths) {
+    for (const file of PURE_RULE_PATHS) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('pure-rule');
     }
 
     const testPaths = [
       'src/games/snake/duel.test.ts',
-      'src/share/keyboard-controls.test.ts',
+      'src/games/snake/run-state.test.ts',
       'src/games/snake/__tests__/duel.ts',
       'src/games/snake/snake-view.spec.ts',
     ];
     for (const file of testPaths) {
       expect(classifyPrEvidenceChangedFile(file), file).toBe('test');
+    }
+  });
+
+  it('keeps the test inventory synchronized with the implementation allow-list and only lists existing files', () => {
+    const moduleUrl = new URL(
+      '../../scripts/lib/pr-evidence-links.mjs',
+      import.meta.url,
+    );
+    const source = readFileSync(moduleUrl, 'utf8');
+    const match = source.match(
+      /const PURE_RULE_SRC_FILES = Object\.freeze\(\[([\s\S]*?)\]\);/,
+    );
+    expect(match).not.toBeNull();
+    const implementationPaths = [
+      ...(match?.[1] ?? '').matchAll(/'([^']+)'/g),
+    ].map((entry) => entry[1]);
+
+    expect([...implementationPaths].sort()).toEqual([...PURE_RULE_PATHS].sort());
+    for (const file of implementationPaths) {
+      expect(
+        existsSync(new URL(`../../${file}`, import.meta.url)),
+        `${file} must exist in the repository tree`,
+      ).toBe(true);
     }
   });
 
@@ -293,7 +348,6 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/app/about-page.ts',
       'src/app/app.ts',
       'src/app/online-route.ts',
-      'src/app/router.ts',
       'src/app/save-export.ts',
       'src/app/save-import.ts',
       'src/games/snake/index.ts',
@@ -317,8 +371,10 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/2048/palette.ts',
       'src/games/breakout/palette.ts',
       'src/games/tetris/palette.ts',
+      'src/games/breakout/geometry.ts',
       'src/games/zhen-sha/tutorial.ts',
       'src/games/minesweeper/online/client/contracts.ts',
+      'src/share/keyboard-controls.ts',
       'src/games/minesweeper/online/client/series.ts',
       'src/games/minesweeper/online/client/store.ts',
       'src/app/play-history.ts',
@@ -388,6 +444,8 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/engine/canvas2d.ts',
       'src/styles/app.css',
       'src/games/snake/snake.css',
+      'src/games/breakout/geometry.ts',
+      'src/share/keyboard-controls.ts',
       'src/games/2048/palette.ts',
       'src/games/breakout/palette.ts',
       'src/games/tetris/palette.ts',
@@ -423,10 +481,16 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     expect(requiresPrEvidenceForChangedFiles([])).toBe(false);
     expect(
       requiresPrEvidenceForChangedFiles([
+        'src/core/storage.ts',
+        'src/core/storage.test.ts',
+        'src/games/challenge-start.ts',
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
-        'src/share/keyboard-controls.ts',
-        'src/share/keyboard-controls.test.ts',
+        'src/games/snake/fixed-ticks.ts',
+        'src/games/snake/run-state.ts',
+        'src/games/snake/run-state.test.ts',
+        'src/games/minesweeper/online/types.ts',
+        'src/share/achievement-feedback.ts',
         'src/games/snake/engine.ts',
         'src/games/minesweeper/online/protocol.ts',
         'src/share/save-file.ts',
@@ -451,6 +515,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
       'src/games/snake/snake.css',
       'src/app/save-import.ts',
       'src/games/minesweeper/online/client/board.ts',
+      'src/games/breakout/geometry.ts',
+      'src/share/keyboard-controls.ts',
       'src/games/2048/palette.ts',
       'src/games/breakout/palette.ts',
       'src/games/tetris/palette.ts',
@@ -709,10 +775,16 @@ describe('validatePrEvidenceLinks', () => {
   it('skips Before/After evidence for allow-listed pure-rule src modules and colocated tests', () => {
     const result = validatePrEvidenceLinks('No evidence links.', {
       changedFiles: [
+        'src/core/storage.ts',
+        'src/core/storage.test.ts',
+        'src/games/challenge-start.ts',
         'src/games/snake/duel.ts',
         'src/games/snake/duel.test.ts',
-        'src/share/keyboard-controls.ts',
-        'src/share/keyboard-controls.test.ts',
+        'src/games/snake/fixed-ticks.ts',
+        'src/games/snake/run-state.ts',
+        'src/games/snake/run-state.test.ts',
+        'src/games/minesweeper/online/types.ts',
+        'src/share/achievement-feedback.ts',
         'src/games/snake/engine.ts',
         'src/games/minesweeper/online/protocol.ts',
         'src/share/save-file.ts',
@@ -730,7 +802,9 @@ describe('validatePrEvidenceLinks', () => {
     const uiCopyChanges = [
       ['src/games/2048/palette.ts'],
       ['src/games/breakout/palette.ts'],
+      ['src/games/breakout/geometry.ts'],
       ['src/games/tetris/palette.ts'],
+      ['src/share/keyboard-controls.ts'],
       ['src/games/zhen-sha/tutorial.ts'],
       ['src/games/minesweeper/online/client/contracts.ts'],
       ['src/app/play-history.ts'],
@@ -750,6 +824,16 @@ describe('validatePrEvidenceLinks', () => {
         'after',
       ]);
     }
+
+    const geometryOnly = validatePrEvidenceLinks('No links.', {
+      changedFiles: ['src/games/breakout/geometry.ts'],
+    });
+    expect(geometryOnly.requiresEvidence).toBe(true);
+    expect(geometryOnly.ok).toBe(false);
+    expect(geometryOnly.missing.map(({ group }) => group)).toEqual([
+      'before',
+      'after',
+    ]);
   });
 
   it('still requires Before/After evidence for src views, scenes and DOM/Canvas/CSS runtime', () => {
