@@ -29,6 +29,7 @@ import {
   type FocusTargetDescriptor,
   type KeyboardControl,
   type KeyboardGameId,
+  type KeyboardKeycapCode,
   type KeyboardPhase,
 } from './keyboard-controls';
 
@@ -70,7 +71,7 @@ const EXPECTED_KEYCAP_LABELS = {
   Escape: 'Esc',
   KeyR: 'R',
   KeyF: 'F',
-} as const;
+} as const satisfies Readonly<Record<KeyboardKeycapCode, string>>;
 
 /** Codes and keycaps shown by each classic game's current control panel. */
 const CLASSIC_PANEL_KEYCAPS: Readonly<
@@ -345,6 +346,15 @@ describe('keyboard panel keycap contract', () => {
       }
     }
     expect(keycapLabelForCode('KeyF')).toBe('F');
+  });
+
+  it('closes keycap codes at compile time while keeping the runtime fallback', () => {
+    // @ts-expect-error misspelled keycap codes are not part of KeyboardKeycapCode
+    const misspelled: KeyboardKeycapCode = 'Space ';
+    expect(misspelled).toBe('Space ');
+    expect(keycapLabelForCode(misspelled)).toBe(UNKNOWN_KEYCAP_LABEL);
+    // @ts-expect-error KEYCAP_LABELS is not indexed by arbitrary strings
+    expect(KEYCAP_LABELS['Space ']).toBeUndefined();
   });
 
   it('maps every code shown in the four classic control panels to its keycap', () => {

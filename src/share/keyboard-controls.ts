@@ -217,7 +217,7 @@ export function keyboardActionForCode(
  * Space and `Esc` for Escape. This is display-only data; it never changes which
  * keys a game handles or what a press does.
  */
-export const KEYCAP_LABELS: Readonly<Record<string, string>> = Object.freeze({
+export const KEYCAP_LABELS = Object.freeze({
   ArrowUp: '↑',
   ArrowDown: '↓',
   ArrowLeft: '←',
@@ -232,7 +232,14 @@ export const KEYCAP_LABELS: Readonly<Record<string, string>> = Object.freeze({
   Escape: 'Esc',
   KeyR: 'R',
   KeyF: 'F',
-});
+} as const);
+
+/** `KeyboardEvent.code` values that have explicit control-panel keycap copy. */
+export type KeyboardKeycapCode = keyof typeof KEYCAP_LABELS;
+
+function isKeycapCode(code: string): code is KeyboardKeycapCode {
+  return Object.hasOwn(KEYCAP_LABELS, code);
+}
 
 /** Display fallback for a code that has no explicit keycap copy. */
 export const UNKNOWN_KEYCAP_LABEL = '?';
@@ -254,9 +261,7 @@ const EMPTY_KEYCAPS: readonly KeyboardKeycap[] = Object.freeze([]);
  * `UNKNOWN_KEYCAP_LABEL` and never throw. Only own keys of KEYCAP_LABELS match.
  */
 export function keycapLabelForCode(code: string): string {
-  return Object.hasOwn(KEYCAP_LABELS, code)
-    ? (KEYCAP_LABELS[code] ?? UNKNOWN_KEYCAP_LABEL)
-    : UNKNOWN_KEYCAP_LABEL;
+  return isKeycapCode(code) ? KEYCAP_LABELS[code] : UNKNOWN_KEYCAP_LABEL;
 }
 
 /**
