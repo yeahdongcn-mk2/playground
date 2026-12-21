@@ -2224,6 +2224,32 @@ describe('minesweeper daily settlement', () => {
   // keeps this suite independent of the current local date.
   const DAILY_DATE = '1970-01-05';
   const DAILY_ABSENT = '\u0000test-absent';
+  // Freeze Date, performance and timers so settlement labels and timestamps
+  // come from a deterministic instant instead of the real wall clock.
+  const FROZEN_NOW = new Date(2026, 11, 4, 8, 5, 30);
+  const FROZEN_NOW_MS = FROZEN_NOW.getTime();
+  // A 9x9 daily win reveals ~70 cells and synchronously re-renders the whole
+  // board on each one. On a busy host that can overrun Vitest's 5s default
+  // even with fake timers, so only the daily win cases get explicit headroom.
+  const DAILY_WIN_TIMEOUT_MS = 30_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'performance',
+        'Date',
+      ],
+    });
+    vi.setSystemTime(FROZEN_NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   /** The fixed daily opening the daily link hands to the game. */
   function dailyStart(): GameStart {
@@ -2271,6 +2297,9 @@ describe('minesweeper daily settlement', () => {
     expect(statusOf(root)).toBe('won');
 
     const summary = decodeSettlementAction(root).card;
+    // Settlement reads the frozen clock for both the visible label and the
+    // stored history timestamp instead of the real wall clock.
+    expect(summary.timeLabel).toBe('2026-12-04 08:05');
     expect(createDailyRecords(services.storage).list()).toEqual([
       { date: DAILY_DATE, game: 'minesweeper', card: summary },
     ]);
@@ -2278,7 +2307,8 @@ describe('minesweeper daily settlement', () => {
     const report = createReportHistory(services.storage).list();
     expect(report).toHaveLength(1);
     expect(report[0]?.card).toEqual(summary);
-  });
+    expect(report[0]?.at).toBe(FROZEN_NOW_MS);
+  }, DAILY_WIN_TIMEOUT_MS);
 
   it('records exactly one daily check-in for a lost daily round', async () => {
     const { services } = createServices();
@@ -2321,7 +2351,7 @@ describe('minesweeper daily settlement', () => {
     expect(dailyRaw(services)).toBe(raw);
     expect(createDailyRecords(services.storage).list()).toHaveLength(1);
     expect(createReportHistory(services.storage).list()).toHaveLength(1);
-  });
+  }, DAILY_WIN_TIMEOUT_MS);
 
   it('keeps the first daily check-in across a restart and a second outcome', async () => {
     const { services } = createServices();
@@ -2347,7 +2377,7 @@ describe('minesweeper daily settlement', () => {
     const entries = createDailyRecords(services.storage).list();
     expect(entries).toHaveLength(1);
     expect(entries[0]?.card.result).toBe('won');
-  });
+  }, DAILY_WIN_TIMEOUT_MS);
 
   // Settles two daily wins plus a difficulty switch in one case; Issue #916
   // measured it above the 5s default while the host was busy, so it gets an
@@ -2372,7 +2402,7 @@ describe('minesweeper daily settlement', () => {
 
     expect(dailyRaw(services)).toBe(firstRaw);
     expect(createDailyRecords(services.storage).list()).toHaveLength(1);
-  }, 30_000);
+  }, DAILY_WIN_TIMEOUT_MS);
 
   it('never writes daily history for a round without a daily start', async () => {
     const { services } = createServices();
@@ -2918,6 +2948,14 @@ describe('minesweeper settlement achievement feedback', () => {
   // 1970-01-05 rotates to minesweeper, so the daily start is independent of
   // the day the test runs.
   const DAILY_DATE = '1970-01-05';
+  // Freeze Date, performance and timers so settlement labels and timestamps
+  // come from a deterministic instant instead of the real wall clock.
+  const FROZEN_NOW = new Date(2026, 11, 4, 8, 5, 30);
+  const FROZEN_NOW_MS = FROZEN_NOW.getTime();
+  // A 9x9 daily win reveals ~70 cells and synchronously re-renders the whole
+  // board on each one. On a busy host that can overrun Vitest's 5s default
+  // even with fake timers, so only the daily win cases get explicit headroom.
+  const DAILY_WIN_TIMEOUT_MS = 30_000;
   const CHALLENGE_CARD: ReportCard = {
     gameId: 'minesweeper',
     gameTitle: '扫雷',
@@ -2934,7 +2972,22 @@ describe('minesweeper settlement achievement feedback', () => {
     dailyDays: number;
   }
 
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'performance',
+        'Date',
+      ],
+    });
+    vi.setSystemTime(FROZEN_NOW);
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -3095,7 +3148,7 @@ describe('minesweeper settlement achievement feedback', () => {
     expect(createReportHistory(services.storage).list()).toHaveLength(1);
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
-  });
+  }, DAILY_WIN_TIMEOUT_MS);
 
   it('shows feedback with a challenge-linked settlement and keeps the challenge action', async () => {
     const { services } = createServices();
@@ -3313,9 +3366,16 @@ describe('minesweeper settlement achievement feedback', () => {
     // Existing save, challenge, history and daily writes still happen.
     expect(saveButtons(root)).toHaveLength(1);
     expect(challengeActions(root)).toHaveLength(1);
-    expect(createReportHistory(services.storage).list()).toHaveLength(1);
-    expect(createDailyRecords(services.storage).list()).toHaveLength(1);
-  });
+    const report = createReportHistory(services.storage).list();
+    expect(report).toHaveLength(1);
+    // Settlement reads the frozen clock for both the visible label and the
+    // stored history timestamp instead of the real wall clock.
+    expect(report[0]?.card.timeLabel).toBe('2026-12-04 08:05');
+    expect(report[0]?.at).toBe(FROZEN_NOW_MS);
+    expect(createDailyRecords(services.storage).list()).toEqual([
+      { date: DAILY_DATE, game: 'minesweeper', card: report[0]?.card },
+    ]);
+  }, DAILY_WIN_TIMEOUT_MS);
 
   it('gives the achievement feedback its own shrinkable full-width row', () => {
     expect(MINESWEEPER_CSS).toMatch(
