@@ -133,6 +133,14 @@ function jsonResponse(payload: unknown): Response {
   });
 }
 
+function prApiUrl(number: number, suffix = ''): string {
+  return `https://api.github.com/repos/${OWNER}/${REPO}/pulls/${number}${suffix}`;
+}
+
+function bodyApiResponse(body: string | null): Response {
+  return jsonResponse({ body });
+}
+
 describe('parseArgs', () => {
   it('uses the documented defaults', () => {
     expect(parseArgs([])).toEqual({
@@ -541,8 +549,11 @@ describe('main GitHub API changed-files fallback', () => {
     );
     const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
     const fetchImpl = makeFetch((input, init) => {
-      calls.push({ url: String(input), init });
-      return jsonResponse([{ filename: UI_FILE }]);
+      const url = String(input);
+      calls.push({ url, init });
+      return url === prApiUrl(42)
+        ? bodyApiResponse(validBody())
+        : jsonResponse([{ filename: UI_FILE }]);
     });
     const result = await runCli([], {
       env: { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' },
@@ -551,13 +562,15 @@ describe('main GitHub API changed-files fallback', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('PR evidence links OK');
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe(
-      `https://api.github.com/repos/${OWNER}/${REPO}/pulls/42/files?per_page=100&page=1`,
-    );
-    const headers = calls[0]?.init?.headers as Record<string, string>;
-    expect(headers.authorization).toBe('Bearer test-token');
-    expect(headers.accept).toBe('application/vnd.github+json');
+    expect(calls.map((call) => call.url)).toEqual([
+      prApiUrl(42),
+      prApiUrl(42, '/files?per_page=100&page=1'),
+    ]);
+    for (const call of calls) {
+      const headers = call.init?.headers as Record<string, string>;
+      expect(headers.authorization).toBe('Bearer test-token');
+      expect(headers.accept).toBe('application/vnd.github+json');
+    }
   });
 
   it('paginates PR files and uses GITHUB_REPOSITORY with GH_TOKEN', async () => {
@@ -576,6 +589,9 @@ describe('main GitHub API changed-files fallback', () => {
     const fetchImpl = makeFetch((input) => {
       const url = String(input);
       calls.push(url);
+      if (url === prApiUrl(7)) {
+        return bodyApiResponse(validBody());
+      }
       return jsonResponse(
         url.endsWith('page=1') ? firstPage : [{ filename: UI_FILE }],
       );
@@ -591,8 +607,9 @@ describe('main GitHub API changed-files fallback', () => {
 
     expect(result.code).toBe(0);
     expect(calls).toEqual([
-      `https://api.github.com/repos/${OWNER}/${REPO}/pulls/7/files?per_page=100&page=1`,
-      `https://api.github.com/repos/${OWNER}/${REPO}/pulls/7/files?per_page=100&page=2`,
+      prApiUrl(7),
+      prApiUrl(7, '/files?per_page=100&page=1'),
+      prApiUrl(7, '/files?per_page=100&page=2'),
     ]);
   });
 
@@ -624,12 +641,243 @@ describe('main GitHub API changed-files fallback', () => {
       }),
     );
     const env = { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' };
+    const filesFetch = (handler: () => Response): typeof fetch =>
+      makeFetch((input) =>
+        String(input) === prApiUrl(42)
+          ? bodyApiResponse(validBody())
+          : handler(),
+      );
+
+    const httpError = await runCli([], {
+      env,
+      fetchImpl: filesFetch(() => statusResponse(403)),
+    });
+    expect(httpError.code).toBe(2);
+    expect(httpError.stderr).toContain('cannot fetch changed files from GitHub API');
+    expect(httpError.stderr).toContain('HTTP 403');
+
+    const networkError = await runCli([], {
+      env,
+      fetchImpl: filesFetch(() => {
+        throw new Error('offline');
+      }),
+    });
+    expect(networkError.code).toBe(2);
+    expect(networkError.stderr).toContain('cannot fetch changed files from GitHub API');
+    expect(networkError.stderr).toContain('offline');
+
+    const malformed = await runCli([], {
+      env,
+      fetchImpl: filesFetch(() => jsonResponse({ message: 'bad' })),
+    });
+    expect(malformed.code).toBe(2);
+    expect(malformed.stderr).toContain('not a JSON array');
+  });
+});
+
+describe('main GitHub API PR body resolution', () => {
+  it('prefers the current API body over a stale event body', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: {
+          number: 42,
+          body: 'Stale event body without evidence links.',
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetchImpl = makeFetch((input, init) => {
+      calls.push({ url: String(input), init });
+      return bodyApiResponse(validBody());
+    });
+    const result = await runCli([], {
+      env: { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' },
+      fetchImpl,
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links OK');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(prApiUrl(42));
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers.authorization).toBe('Bearer test-token');
+    expect(headers.accept).toBe('application/vnd.github+json');
+    expect(headers['user-agent']).toBe('check-pr-evidence-links');
+  });
+
+  it('uses the API body as the source of truth with GITHUB_REPOSITORY and GH_TOKEN', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: {
+          number: 9,
+          body: validBody(),
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetchImpl = makeFetch((input, init) => {
+      calls.push({ url: String(input), init });
+      return bodyApiResponse('Current API body without evidence links.');
+    });
+    const result = await runCli([], {
+      env: {
+        GITHUB_EVENT_PATH: eventFile,
+        GITHUB_REPOSITORY: `${OWNER}/${REPO}`,
+        GH_TOKEN: 'gh-token',
+      },
+      fetchImpl,
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('missing group: before');
+    expect(result.stderr).toContain('missing group: after');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(prApiUrl(9));
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers.authorization).toBe('Bearer gh-token');
+  });
+
+  it('treats a null API body as empty instead of falling back to the event body', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: {
+          number: 42,
+          body: validBody(),
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    const result = await runCli([], {
+      env: { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' },
+      fetchImpl: makeFetch(() => bodyApiResponse(null)),
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('missing group: before');
+    expect(result.stderr).toContain('missing group: after');
+  });
+
+  it('falls back to the event body when no API token is available', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: {
+          number: 42,
+          body: validBody(),
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    let calls = 0;
+    const fetchImpl = makeFetch(() => {
+      calls += 1;
+      return bodyApiResponse(validBody());
+    });
+    const result = await runCli([], {
+      env: {
+        GITHUB_EVENT_PATH: eventFile,
+        GITHUB_REPOSITORY: `${OWNER}/${REPO}`,
+      },
+      fetchImpl,
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links OK');
+    expect(calls).toBe(0);
+  });
+
+  it('falls back to the event body when the repository or PR number is missing', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        pull_request: {
+          number: 42,
+          body: validBody(),
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    let calls = 0;
+    const fetchImpl = makeFetch(() => {
+      calls += 1;
+      return bodyApiResponse(validBody());
+    });
+    const result = await runCli([], {
+      env: { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' },
+      fetchImpl,
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links OK');
+    expect(calls).toBe(0);
+  });
+
+  it('lets --body-file bypass the API even when API context is available', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs();
+    let calls = 0;
+    const fetchImpl = makeFetch(() => {
+      calls += 1;
+      return bodyApiResponse(validBody());
+    });
+    const result = await runCli(
+      ['--body-file', bodyFile, '--changed-files', changedFilesFile],
+      {
+        env: {
+          GITHUB_REPOSITORY: `${OWNER}/${REPO}`,
+          GITHUB_TOKEN: 'test-token',
+        },
+        fetchImpl,
+      },
+    );
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PR evidence links OK');
+    expect(calls).toBe(0);
+  });
+
+  it('exits 2 with a clear API error instead of silently using the stale event body', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: {
+          number: 42,
+          body: validBody(),
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    const env = { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' };
 
     const httpError = await runCli([], {
       env,
       fetchImpl: makeFetch(() => statusResponse(403)),
     });
     expect(httpError.code).toBe(2);
+    expect(httpError.stdout).toBe('');
+    expect(httpError.stderr).toContain('cannot fetch PR body from GitHub API');
     expect(httpError.stderr).toContain('HTTP 403');
 
     const networkError = await runCli([], {
@@ -639,14 +887,57 @@ describe('main GitHub API changed-files fallback', () => {
       }),
     });
     expect(networkError.code).toBe(2);
+    expect(networkError.stdout).toBe('');
+    expect(networkError.stderr).toContain('cannot fetch PR body from GitHub API');
     expect(networkError.stderr).toContain('offline');
 
-    const malformed = await runCli([], {
+    const malformedObject = await runCli([], {
       env,
       fetchImpl: makeFetch(() => jsonResponse({ message: 'bad' })),
     });
-    expect(malformed.code).toBe(2);
-    expect(malformed.stderr).toContain('not a JSON array');
+    expect(malformedObject.code).toBe(2);
+    expect(malformedObject.stderr).toContain(
+      'cannot fetch PR body from GitHub API',
+    );
+    expect(malformedObject.stderr).toContain(
+      'response body field must be a string or null',
+    );
+
+    const malformedShape = await runCli([], {
+      env,
+      fetchImpl: makeFetch(() => jsonResponse([])),
+    });
+    expect(malformedShape.code).toBe(2);
+    expect(malformedShape.stderr).toContain(
+      'cannot fetch PR body from GitHub API',
+    );
+    expect(malformedShape.stderr).toContain('not a JSON object');
+  });
+
+  it('exits 2 when the API body request times out', async () => {
+    const dir = makeTempDir();
+    const eventFile = writeTempFile(
+      dir,
+      'event.json',
+      JSON.stringify({
+        repository: { full_name: `${OWNER}/${REPO}` },
+        pull_request: {
+          number: 42,
+          body: validBody(),
+          changed_files: [UI_FILE],
+        },
+      }),
+    );
+    const stalled = (() =>
+      new Promise<Response>(() => {})) as unknown as typeof fetch;
+    const result = await runCli(['--timeout-ms', '15'], {
+      env: { GITHUB_EVENT_PATH: eventFile, GITHUB_TOKEN: 'test-token' },
+      fetchImpl: stalled,
+    });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('cannot fetch PR body from GitHub API');
+    expect(result.stderr).toContain('timed out after 15ms');
   });
 });
 
