@@ -206,6 +206,194 @@ function isDuelSelector(selector: string): boolean {
   );
 }
 
+interface TestElement {
+  readonly classes: readonly string[];
+  readonly attributes: Readonly<Record<string, string | true>>;
+  readonly ancestors: readonly TestElement[];
+}
+
+interface CompoundSelector {
+  readonly classes: readonly string[];
+  readonly attributes: ReadonlyArray<readonly [string, string | null]>;
+  readonly excludedAttributes: ReadonlyArray<readonly [string, string | null]>;
+}
+
+function parseAttributeSelector(
+  source: string,
+): readonly [string, string | null] | null {
+  const match = /^\[([A-Za-z0-9_-]+)(?:="([^"]*)")?\]$/.exec(source);
+  if (match === null) {
+    return null;
+  }
+  const name = match[1];
+  if (name === undefined) {
+    return null;
+  }
+  return [name, match[2] ?? null];
+}
+
+function parseCompoundSelector(source: string): CompoundSelector | null {
+  const classes: string[] = [];
+  const attributes: Array<readonly [string, string | null]> = [];
+  const excludedAttributes: Array<readonly [string, string | null]> = [];
+  let rest = source;
+  while (rest.length > 0) {
+    if (rest.startsWith('.')) {
+      const match = /^\.([A-Za-z0-9_-]+)/.exec(rest);
+      if (match === null) {
+        return null;
+      }
+      const name = match[1];
+      if (name === undefined) {
+        return null;
+      }
+      classes.push(name);
+      rest = rest.slice(match[0].length);
+      continue;
+    }
+    if (rest.startsWith(':not(')) {
+      const end = rest.indexOf(')');
+      if (end < 0) {
+        return null;
+      }
+      const attribute = parseAttributeSelector(
+        rest.slice(':not('.length, end),
+      );
+      if (attribute === null) {
+        return null;
+      }
+      excludedAttributes.push(attribute);
+      rest = rest.slice(end + 1);
+      continue;
+    }
+    if (rest.startsWith('[')) {
+      const end = rest.indexOf(']');
+      if (end < 0) {
+        return null;
+      }
+      const attribute = parseAttributeSelector(rest.slice(0, end + 1));
+      if (attribute === null) {
+        return null;
+      }
+      attributes.push(attribute);
+      rest = rest.slice(end + 1);
+      continue;
+    }
+    return null;
+  }
+  return { classes, attributes, excludedAttributes };
+}
+
+function attributeMatches(
+  element: TestElement,
+  [name, value]: readonly [string, string | null],
+): boolean {
+  if (!Object.hasOwn(element.attributes, name)) {
+    return false;
+  }
+  const actual = element.attributes[name];
+  return value === null ? actual !== undefined : actual === value;
+}
+
+function compoundMatches(
+  element: TestElement,
+  compound: CompoundSelector,
+): boolean {
+  return (
+    compound.classes.every((name) => element.classes.includes(name)) &&
+    compound.attributes.every((attribute) =>
+      attributeMatches(element, attribute),
+    ) &&
+    compound.excludedAttributes.every(
+      (attribute) => !attributeMatches(element, attribute),
+    )
+  );
+}
+
+/**
+ * A miniature descendant-combinator matcher for the selectors this file
+ * exercises. Returns the selector specificity when it matches, or null when it
+ * does not match or uses syntax outside this guard's scope.
+ */
+function selectorMatchesElement(
+  selector: string,
+  element: TestElement,
+): number | null {
+  const parts = selector.trim().split(/\s+/);
+  const compounds: CompoundSelector[] = [];
+  for (const part of parts) {
+    const parsed = parseCompoundSelector(part);
+    if (parsed === null) {
+      return null;
+    }
+    compounds.push(parsed);
+  }
+  const target = compounds[compounds.length - 1];
+  if (target === undefined || !compoundMatches(element, target)) {
+    return null;
+  }
+  let ancestors = element.ancestors;
+  for (let index = compounds.length - 2; index >= 0; index -= 1) {
+    const compound = compounds[index];
+    if (compound === undefined) {
+      return null;
+    }
+    let matched: TestElement | null = null;
+    for (const ancestor of ancestors) {
+      if (compoundMatches(ancestor, compound)) {
+        matched = ancestor;
+        break;
+      }
+    }
+    if (matched === null) {
+      return null;
+    }
+    ancestors = matched.ancestors;
+  }
+  return compounds.reduce(
+    (total, compound) =>
+      total +
+      compound.classes.length +
+      compound.attributes.length +
+      compound.excludedAttributes.length,
+    0,
+  );
+}
+
+/** Resolve the winning `display` value for a concrete element and cascade. */
+function effectiveDisplay(
+  element: TestElement,
+  context: MediaContext,
+): string | null {
+  let winner: { specificity: number; order: number; value: string } | null =
+    null;
+  for (const [index, rule] of RULES.entries()) {
+    if (rule.media !== null && !mediaMatches(rule.media, context)) {
+      continue;
+    }
+    for (const selector of rule.selectors) {
+      const specificity = selectorMatchesElement(selector, element);
+      if (specificity === null) {
+        continue;
+      }
+      const display = rule.declarations.find(
+        ([property]) => property === 'display',
+      )?.[1];
+      if (display === undefined) {
+        continue;
+      }
+      if (
+        winner === null ||
+        specificity > winner.specificity ||
+        (specificity === winner.specificity && index >= winner.order)
+      ) {
+        winner = { specificity, order: index, value: display };
+      }
+    }
+  }
+  return winner?.value ?? null;
+}
+
 describe('snake duel CSS contract', () => {
   it('defines a base rule for every duel class name in the shared contract', () => {
     const baseSelectors = new Set(
@@ -355,23 +543,83 @@ describe('snake duel CSS contract', () => {
   });
 
   it('reuses the existing CSS variables for duel surfaces', () => {
-    const duelDeclarations = RULES.filter((rule) =>
-      rule.selectors.some(isDuelSelector),
-    )
-      .flatMap((rule) => rule.declarations)
-      .map(([property, value]) => `${property}: ${value}`)
-      .join(';');
-    for (const variable of [
-      '--border',
-      '--muted',
-      '--text',
-      '--lime',
-      '--cyan',
-      '--cyan-bright',
-      '--border-strong',
-      '--font-mono',
-    ]) {
-      expect(duelDeclarations).toContain(`var(${variable})`);
+    const expectations: ReadonlyArray<{
+      readonly selectors: readonly string[];
+      readonly uses: ReadonlyArray<readonly [string, string]>;
+    }> = [
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.start}`,
+          `[data-testid="${DUEL_TEST_IDS.start}"]`,
+        ],
+        uses: [['color', '--lime']],
+      },
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.player}`,
+          `[data-testid="${DUEL_TEST_IDS.player1}"]`,
+          `[data-testid="${DUEL_TEST_IDS.player2}"]`,
+        ],
+        uses: [['border', '--border']],
+      },
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.playerLabel}`,
+          `[data-testid="${DUEL_TEST_IDS.player1Label}"]`,
+          `[data-testid="${DUEL_TEST_IDS.player2Label}"]`,
+        ],
+        uses: [
+          ['color', '--muted'],
+          ['font-family', '--font-mono'],
+        ],
+      },
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.playerScore}`,
+          `[data-testid="${DUEL_TEST_IDS.player1Score}"]`,
+          `[data-testid="${DUEL_TEST_IDS.player2Score}"]`,
+        ],
+        uses: [['color', '--text']],
+      },
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.resultTitle}`,
+          `[data-testid="${DUEL_TEST_IDS.resultTitle}"]`,
+        ],
+        uses: [['color', '--text']],
+      },
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.playAgain}`,
+          `[data-testid="${DUEL_TEST_IDS.playAgain}"]`,
+        ],
+        uses: [
+          ['background', '--cyan-bright'],
+          ['background', '--cyan'],
+        ],
+      },
+      {
+        selectors: [
+          `.${DUEL_CLASS_NAMES.backToLobby}`,
+          `[data-testid="${DUEL_TEST_IDS.backToLobby}"]`,
+        ],
+        uses: [
+          ['border', '--border-strong'],
+          ['color', '--text'],
+        ],
+      },
+    ];
+    for (const { selectors, uses } of expectations) {
+      for (const selector of selectors) {
+        const declarations = declarationsAt(selector, DESKTOP);
+        for (const [property, variable] of uses) {
+          const value = declarations.get(property);
+          expect(
+            value,
+            `${selector} ${property} should use var(${variable})`,
+          ).toContain(`var(${variable})`);
+        }
+      }
     }
   });
 
@@ -382,8 +630,10 @@ describe('snake duel CSS contract', () => {
     expect(base.get('z-index')).toBe('3');
 
     const overlaySelectors = [
-      '.snake-game[data-status="gameover"] .snake-duel-overlay',
-      '.snake-game[data-status="won"] .snake-duel-overlay',
+      '.snake-game[data-status="gameover"] .snake-duel-overlay:not([hidden])',
+      '.snake-game[data-status="won"] .snake-duel-overlay:not([hidden])',
+      '.snake-game[data-status="gameover"] [data-testid="duel-overlay"]:not([hidden])',
+      '.snake-game[data-status="won"] [data-testid="duel-overlay"]:not([hidden])',
     ];
     for (const selector of overlaySelectors) {
       const declarations = declarationsAt(selector, DESKTOP);
@@ -448,6 +698,29 @@ describe('snake duel CSS contract', () => {
         declarationsAt(selector, DESKTOP).get('display'),
         selector,
       ).toBe('none');
+    }
+
+    for (const status of ['gameover', 'won']) {
+      for (const hidden of [true, false]) {
+        const overlay: TestElement = {
+          classes: [DUEL_CLASS_NAMES.overlay],
+          attributes: {
+            'data-testid': DUEL_TEST_IDS.overlay,
+            ...(hidden ? { hidden: true } : {}),
+          },
+          ancestors: [
+            {
+              classes: ['snake-game'],
+              attributes: { 'data-status': status },
+              ancestors: [],
+            },
+          ],
+        };
+        expect(
+          effectiveDisplay(overlay, DESKTOP),
+          `duel overlay hidden=${hidden} status=${status}`,
+        ).toBe(hidden ? 'none' : 'flex');
+      }
     }
   });
 });

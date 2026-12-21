@@ -671,10 +671,10 @@
  * leaves the square stage for a fixed, vertically scrollable viewport layer
  * above the sticky header, and a short result card centres with margin auto.
  */
-.snake-game[data-status="gameover"] .snake-duel-overlay,
-.snake-game[data-status="won"] .snake-duel-overlay,
-.snake-game[data-status="gameover"] [data-testid="duel-overlay"],
-.snake-game[data-status="won"] [data-testid="duel-overlay"] {
+.snake-game[data-status="gameover"] .snake-duel-overlay:not([hidden]),
+.snake-game[data-status="won"] .snake-duel-overlay:not([hidden]),
+.snake-game[data-status="gameover"] [data-testid="duel-overlay"]:not([hidden]),
+.snake-game[data-status="won"] [data-testid="duel-overlay"]:not([hidden]) {
   position: fixed;
   inset: 0;
   z-index: 40;
