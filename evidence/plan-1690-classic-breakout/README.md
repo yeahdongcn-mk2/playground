@@ -20,6 +20,8 @@
 - 引擎：固定 Playwright 容器 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f` 的 Chromium 156.0.8078.80
 - 断言：状态 / `data-status` / 得分 / 生命 / 关卡 / announcer / overlay 显隐与文案 / 主按钮文案 / 操作面板逐行键帽与动作文案 / `data-code` 集合 / 视口 / 无横向溢出 / 0 个页面错误；每张 PNG 实际尺寸、字节与 sha256 也写入 [`capture-report.json`](capture-report.json)
 
+> 复现说明：8 张 PNG 由固定容器中的真实构建采集。重拍时即使源码树、视口与场景状态完全不变，PNG 的压缩编码字节也可能与已提交版本不同（解码后的像素可完全一致），因此本目录以提交的 PNG 与 [`capture-report.json`](capture-report.json) 记录的字节、sha256 为准，守卫单测严格校验这些提交字节。
+
 | 场景 | 操作 | Before 可观察结果 | After 可观察结果 |
 | --- | --- | --- | --- |
 | `ready` | 打开 debug 对局，停在 READY | 状态「待开始」，面板 4 行，`data-code` 为 0 个 | 状态相同，面板 5 行，新增「P Esc 暂停 / 继续」，9 个键帽都有 `data-code` |
