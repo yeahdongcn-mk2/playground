@@ -505,6 +505,10 @@ describe('BreakoutScene input', () => {
 
     harness.scene.keyDown(keydown('KeyR'));
     expect(harness.callbacks.onRestart).toHaveBeenCalledTimes(1);
+    const repeatedRestart = keydown('KeyR', { repeat: true });
+    harness.scene.keyDown(repeatedRestart);
+    expect(repeatedRestart.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onRestart).toHaveBeenCalledTimes(1);
 
     // A focused control keeps its native Space / Enter activation.
     const button = document.createElement('button');
@@ -728,6 +732,14 @@ describe('BreakoutScene keyboard contract', () => {
     harness.scene.keyDown(space);
     expect(space.defaultPrevented).toBe(true);
     expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(1);
+    const enter = keydown('Enter');
+    harness.scene.keyDown(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(2);
+    const repeatedEnter = keydown('Enter', { repeat: true });
+    harness.scene.keyDown(repeatedEnter);
+    expect(repeatedEnter.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(2);
   });
 
   it('blocks paddle input and drops held keys while paused while keeping shortcuts routed', () => {

@@ -7,16 +7,17 @@ import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
 
 /**
  * Structural guard for the Breakout keyboard-panel and pause-loop
- * Before / After evidence (Issue #1690 t1 / PR #1762).
+ * Before / After evidence (Issue #1690 t1).
  *
  * The eight PNGs are produced by
  * `evidence/plan-1690-classic-breakout/capture.mjs` inside the fixed
  * Playwright container from two git-archive product trees: Before is main
- * 9cd2abae (hand-written panel keycaps, P/Escape do nothing) and After is
- * beb7d77e (shared keyboard contract panel row, P/Escape pause, PAUSED overlay
- * and announcer). This suite never runs the capture; it re-reads the committed
- * bytes and fails when the file list, PNG sizes/bytes/sha256, README links,
- * report provenance or the asserted panel / pause differences drift.
+ * 9cd2abae (hand-written panel keycaps, P/Escape do nothing) and After is this
+ * task's product commit (shared keyboard contract panel row, P/Escape pause,
+ * PAUSED overlay and announcer). This suite never runs the capture; it
+ * re-reads the committed bytes and fails when the file list, PNG
+ * sizes/bytes/sha256, README links, report provenance or the asserted panel /
+ * pause differences drift.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,12 +32,12 @@ const GUARD_PATH = 'tests/unit/evidence-plan-1690-classic-breakout.test.ts';
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
-const AFTER_COMMIT = 'beb7d77ef6346c758a9bebf66f59a33e9fccf7b4';
-const AFTER_SHORT = 'beb7d77e';
+const AFTER_COMMIT = '758eb59c604a3be2f9daa9c8fa74d57925acce3c';
+const AFTER_SHORT = '758eb59c';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =
-  '026d376b49e4e67df5cf42c49ececfed3b372e8fbc8dad7012e503574f011b2b';
+  'f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339';
 const BEFORE_SCENE_SHA256 =
   '0221a935a2d5aa45e970b638103bcc1074660e975e36f33d511d132f4cef1c7e';
 const AFTER_SCENE_SHA256 =
@@ -106,8 +107,8 @@ const SHOTS: readonly Shot[] = [
     viewport: 'desktop-1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 247021,
-    sha256: '11066b085b3026c5b115037a6a32f43b03a841bb248e67a2ab47f3376f813052',
+    bytes: 247026,
+    sha256: '0682e13ca9836309881cba8ceea01f4909d859a93bcdc0dbb075efeb4324612e',
   },
   {
     file: 'before-breakout-ready-mobile-320x640.png',
@@ -413,7 +414,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
   it('pins the Before baseline and the After product tree provenance', () => {
     expect(report.script).toBe(SCRIPT_NAME);
     expect(report.issue).toBe(1690);
-    expect(report.subtask).toBe('t1-fix-2');
+    expect(report.subtask).toBe('t1');
     expect(report.title).toBe(TITLE);
     expect(report.captureCommand).toBe(CAPTURE_COMMAND);
     expect(report.baselineCommit).toBe(BEFORE_COMMIT);
