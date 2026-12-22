@@ -1,17 +1,30 @@
 {
+  "script": "evidence/plan-1690-classic-2048/capture.mjs",
+  "issue": 1690,
+  "subtask": "t1",
   "title": "2048 keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "64b0516d839445f0f1210a0b8b42395af957d708",
-  "afterShort": "64b0516d",
+  "afterCommit": "29300ba8bb822916e6c3936f66427b6db3882e20",
+  "afterShort": "29300ba8",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
-      "viewSha256": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40"
+      "viewSha256": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40",
+      "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
+      "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",
+      "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+      "keyboardControlsSha256": null,
+      "appTsSha256": "632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7"
     },
     "after": {
-      "commit": "64b0516d839445f0f1210a0b8b42395af957d708",
-      "viewSha256": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5"
+      "commit": "29300ba8bb822916e6c3936f66427b6db3882e20",
+      "viewSha256": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5",
+      "sceneSha256": "668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27",
+      "gameCssSha256": "80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130",
+      "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+      "keyboardControlsSha256": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a",
+      "appTsSha256": "f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b"
     }
   },
   "captureCommand": "npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs",
@@ -110,14 +123,18 @@
         "dataStatus": "ready",
         "announcer": "",
         "score": "0",
-        "overlayHidden": false
+        "overlayHidden": false,
+        "primaryFocused": false,
+        "focusedHidden": false
       },
       "after": {
         "status": "准备开始",
         "dataStatus": "ready",
         "announcer": "",
         "score": "0",
-        "overlayHidden": false
+        "overlayHidden": false,
+        "primaryFocused": true,
+        "focusedHidden": false
       }
     },
     "paused": {
@@ -126,14 +143,18 @@
         "dataStatus": "playing",
         "announcer": "游戏开始",
         "score": "60",
-        "overlayHidden": true
+        "overlayHidden": true,
+        "primaryFocused": false,
+        "focusedHidden": false
       },
       "after": {
         "status": "已暂停",
         "dataStatus": "paused",
         "announcer": "游戏已暂停",
         "score": "60",
-        "overlayHidden": true
+        "overlayHidden": true,
+        "primaryFocused": false,
+        "focusedHidden": false
       }
     }
   },
@@ -182,6 +203,8 @@
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
+        "primaryFocused": false,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -240,6 +263,8 @@
         "score": "60",
         "announcer": "游戏开始",
         "overlayHidden": true,
+        "primaryFocused": false,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -298,6 +323,8 @@
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
+        "primaryFocused": false,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -356,6 +383,8 @@
         "score": "60",
         "announcer": "游戏开始",
         "overlayHidden": true,
+        "primaryFocused": false,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -405,8 +434,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 352741,
-      "sha256": "0111149f9f99d482a42dffb4ece1de0521c496317be9bdb62a0d496d9374f377",
+      "bytes": 353809,
+      "sha256": "f6e44a57c1291710d6f1f1ce7132612c59a916fe6a27fa01265cfe054afe2fcb",
       "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "准备开始",
@@ -414,6 +443,8 @@
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
+        "primaryFocused": true,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -486,6 +517,8 @@
         "score": "60",
         "announcer": "游戏已暂停",
         "overlayHidden": true,
+        "primaryFocused": false,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -549,8 +582,8 @@
         "width": 640,
         "height": 3326
       },
-      "bytes": 546256,
-      "sha256": "d4a7de3a96571f40c5f4cd81ca9ae620cf73080ddbb4e5b31e2efbb97d7da950",
+      "bytes": 547493,
+      "sha256": "b099a92025e6d065fb756c4ccd2f386ac53751bf1368c83a40cc616676164f51",
       "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "准备开始",
@@ -558,6 +591,8 @@
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
+        "primaryFocused": true,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
@@ -630,6 +665,8 @@
         "score": "60",
         "announcer": "游戏已暂停",
         "overlayHidden": true,
+        "primaryFocused": false,
+        "focusedHidden": false,
         "rows": [
           {
             "keys": [
