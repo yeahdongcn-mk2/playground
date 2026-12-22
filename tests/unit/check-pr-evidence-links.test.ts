@@ -301,6 +301,34 @@ describe('main evidence validation', () => {
     expect(result.stdout).toContain('PR evidence links skipped');
   });
 
+  it('skips PRs that only change the pure zhen-sha modal focus controller and its colocated test even with --check-urls', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No evidence links.',
+      changedFiles: [
+        'src/games/zhen-sha/modal-focus.ts',
+        'src/games/zhen-sha/modal-focus.test.ts',
+      ],
+    });
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      {
+        fetchImpl: makeFetch(() => {
+          throw new Error('unexpected network request');
+        }),
+      },
+    );
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
   it('skips PRs that only change the pure keyboard contract and its colocated test even with --check-urls', async () => {
     const { bodyFile, changedFilesFile } = makeInputs({
       body: 'No evidence links.',

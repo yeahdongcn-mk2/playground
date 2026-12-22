@@ -60,6 +60,7 @@ const PURE_RULE_PATHS = [
   'src/games/zhen-sha/debug.ts',
   'src/games/zhen-sha/engine.ts',
   'src/games/zhen-sha/ghost-session.ts',
+  'src/games/zhen-sha/modal-focus.ts',
   'src/share/achievement-feedback.ts',
   'src/share/base64url.ts',
   'src/share/best-score-lock.ts',
@@ -558,6 +559,49 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies the zhen-sha modal focus controller as pure-rule while zhen-sha views and CSS still require evidence', () => {
+    const focusRules = 'src/games/zhen-sha/modal-focus.ts';
+    const focusTest = 'src/games/zhen-sha/modal-focus.test.ts';
+
+    expect(classifyPrEvidenceChangedFile(focusRules)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(focusTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([focusRules, focusTest])).toBe(
+      false,
+    );
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [focusRules, focusTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const uiPath of [
+      'src/games/zhen-sha/settlement.ts',
+      'src/games/zhen-sha/zhen-sha-view.ts',
+      'src/games/zhen-sha/zhen-sha.css',
+      'src/games/zhen-sha/tutorial.ts',
+      'src/games/zhen-sha/boss-chart.ts',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [focusRules, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
   it('classifies src views, scenes, entries and DOM/Canvas/CSS runtime as UI', () => {
     const uiPaths = [
       'src/games/snake/snake-view.ts',
@@ -584,7 +628,6 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/report-save-action.ts',
       'src/games/challenge-settlement.ts',
       'src/games/zhen-sha/settlement.ts',
-      'src/games/zhen-sha/modal-focus.ts',
       'src/games/minesweeper/online/client/board.ts',
       'src/games/minesweeper/online/client/online-room.ts',
       'src/games/minesweeper/online/client/room-view.ts',

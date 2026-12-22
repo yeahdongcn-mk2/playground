@@ -109,20 +109,20 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
- * input/focus predicates, display data or storage/validation utilities. A pure
+ * input/focus helpers, display data or storage/validation utilities. A pure
  * contract/display-data module may carry user-visible display copy (such as
- * keyboard action and keycap labels), and an input/focus predicate may inspect
- * the event target through DOM APIs without rendering; such modules add no
- * rendered output, assets or styles, perform no network access, and import no
- * game views or engines. Rule engines and record helpers may accept injectable
- * clock or random sources with host defaults (`Math.random` in the 2048,
- * Breakout, Minesweeper, Snake and Tetris engines; `Date.now` for the default
- * `at` in report-record) and may build `Date` values from explicit inputs
- * (`date-key`), but must not read the host clock or randomness to render UI or
- * fetch remote data. Everything else under `src/` defaults to `ui` so new UI
- * modules, palettes, copy tables, layout geometry and online client views
- * cannot silently skip Before / After evidence. Add a path here only when the
- * module meets that pure contract;
+ * keyboard action and keycap labels), and an input/focus helper may inspect
+ * the event target or control focus/inert state through DOM APIs without
+ * rendering; such modules add no rendered output, assets or styles, perform no
+ * network access, and import no game views or engines. Rule engines and record
+ * helpers may accept injectable clock or random sources with host defaults
+ * (`Math.random` in the 2048, Breakout, Minesweeper, Snake and Tetris engines;
+ * `Date.now` for the default `at` in report-record) and may build `Date`
+ * values from explicit inputs (`date-key`), but must not read the host clock
+ * or randomness to render UI or fetch remote data. Everything else under
+ * `src/` defaults to `ui` so new UI modules, palettes, copy tables, layout
+ * geometry and online client views cannot silently skip Before / After
+ * evidence. Add a path here only when the module meets that pure contract;
  * every entry must also exist in the repository tree (the contract test checks
  * both the file and the test inventory).
  */
@@ -162,6 +162,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/games/zhen-sha/debug.ts',
   'src/games/zhen-sha/engine.ts',
   'src/games/zhen-sha/ghost-session.ts',
+  'src/games/zhen-sha/modal-focus.ts',
   'src/share/achievement-feedback.ts',
   'src/share/base64url.ts',
   'src/share/best-score-lock.ts',
