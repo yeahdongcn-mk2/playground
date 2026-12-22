@@ -620,7 +620,7 @@ describe('evidence/plan-1691 six-game keyboard-entry evidence guard', () => {
       readdirSync(EVIDENCE_DIR).filter((file) => file.endsWith('.png')),
       'PNG count',
     ).toHaveLength(24);
-    expect(readdirSync(EVIDENCE_DIR).filter((file) => file.endsWith('.json'))).toEqual(
+    expect(readdirSync(EVIDENCE_DIR).filter((file) => file.endsWith('.json')).sort()).toEqual(
       ['after-product-tree.json', 'before-product-tree.json', 'capture-report.json'].sort(),
     );
   });
