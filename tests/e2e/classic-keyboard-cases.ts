@@ -277,9 +277,10 @@ interface ClassicGameCase {
 
 /**
  * Rows with one gap each, so locking the O piece at the top clears nothing.
- * Three empty rows leave the O piece two gravity ticks (1.6 s) to reach the
- * fill and a third tick before it locks, so the start / action / pause part of
- * the loop never races the 800 ms initial gravity tick on slow mobile-webkit.
+ * Four empty rows leave the O piece two safe gravity ticks (1.6 s) to fall,
+ * lock it above the fill on the third tick (2.4 s), and end the round on the
+ * fourth tick (3.2 s), so the start / action / pause / resume part of the loop
+ * never races the 800 ms initial gravity tick on slow mobile-webkit.
  */
 function nearFullTetrisBoard(): string[] {
   const emptyRow = '.'.repeat(TETRIS_WIDTH);
@@ -288,7 +289,8 @@ function nearFullTetrisBoard(): string[] {
     emptyRow,
     emptyRow,
     emptyRow,
-    ...Array.from({ length: TETRIS_HEIGHT - 3 }, () => gapRow),
+    emptyRow,
+    ...Array.from({ length: TETRIS_HEIGHT - 4 }, () => gapRow),
   ];
 }
 
@@ -323,8 +325,9 @@ const CLASSIC_GAME_CASES: readonly ClassicGameCase[] = [
         .toBe(3);
     },
     async finish(page) {
-      // Hard-dropping the O piece locks it under the spawn area, so the next
-      // piece collides immediately.
+      // Hard-dropping the O piece stacks it above the fill; the next gravity
+      // tick locks the newly spawned piece, and the following spawn ends the
+      // round.
       await page.keyboard.press('Space');
       await expect
         .poll(() => readTetrisStatus(page), { timeout: 5_000 })
