@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cssColor, type Canvas2DRuntime } from '../../engine/canvas2d';
 import {
   FIXED_STEP_MS,
@@ -108,6 +108,7 @@ interface Harness {
     readonly onReady: Mock;
     readonly onFixedSteps: Mock;
     readonly onPrimaryAction: Mock;
+    readonly onPauseToggle: Mock;
     readonly onRestart: Mock;
   };
 }
@@ -126,6 +127,7 @@ function createScene(
     onReady: vi.fn(),
     onFixedSteps: vi.fn(),
     onPrimaryAction: vi.fn(),
+    onPauseToggle: vi.fn(),
     onRestart: vi.fn(),
   };
   const scene = new BreakoutScene(
@@ -547,5 +549,202 @@ describe('BreakoutScene input', () => {
     expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(1);
     harness.scene.pointerMove({ x: 300, y: 200 }, pointer('pointermove', { pointerId: 3 }));
     expect(harness.engine.movePaddleTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+afterEach(() => {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  document.body.replaceChildren();
+});
+
+describe('BreakoutScene keyboard contract', () => {
+  function dispatchTo(
+    harness: Harness,
+    target: EventTarget,
+    event: KeyboardEvent,
+  ): KeyboardEvent {
+    const listener = (current: Event): void => {
+      harness.scene.keyDown(current as KeyboardEvent);
+    };
+    target.addEventListener('keydown', listener, { once: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it('routes KeyP, Escape and legacy letter-key events to the pause toggle only while running', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    const pause = keydown('KeyP');
+    harness.scene.keyDown(pause);
+    expect(pause.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(1);
+
+    const repeated = keydown('KeyP', { repeat: true });
+    harness.scene.keyDown(repeated);
+    expect(repeated.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(1);
+
+    const escape = keydown('Escape');
+    harness.scene.keyDown(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(2);
+
+    const legacy = new KeyboardEvent('keydown', {
+      key: 'p',
+      bubbles: true,
+      cancelable: true,
+    });
+    harness.scene.keyDown(legacy);
+    expect(legacy.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(3);
+
+    harness.engine.currentStatus = 'ready';
+    const readyPause = keydown('KeyP');
+    harness.scene.keyDown(readyPause);
+    expect(readyPause.defaultPrevented).toBe(false);
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores editable targets and modifier-key shortcuts without preventing them', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    const input = document.createElement('input');
+    const textarea = document.createElement('textarea');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    document.body.append(input, textarea, editable);
+
+    for (const target of [input, textarea, editable]) {
+      for (const code of ['ArrowLeft', 'Space', 'KeyP', 'KeyR']) {
+        const event = dispatchTo(harness, target, keydown(code));
+        expect(event.defaultPrevented, code).toBe(false);
+      }
+    }
+    expect(harness.engine.setPaddleDirection).not.toHaveBeenCalled();
+    expect(harness.callbacks.onPrimaryAction).not.toHaveBeenCalled();
+    expect(harness.callbacks.onPauseToggle).not.toHaveBeenCalled();
+    expect(harness.callbacks.onRestart).not.toHaveBeenCalled();
+
+    // A focused field also owns events dispatched at the document or window.
+    input.focus();
+    const whileTyping = dispatchTo(harness, document.body, keydown('KeyP'));
+    expect(whileTyping.defaultPrevented).toBe(false);
+    expect(harness.callbacks.onPauseToggle).not.toHaveBeenCalled();
+    input.blur();
+
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      const move = keydown('ArrowLeft', init);
+      harness.scene.keyDown(move);
+      expect(move.defaultPrevented).toBe(false);
+      const pause = keydown('KeyP', init);
+      harness.scene.keyDown(pause);
+      expect(pause.defaultPrevented).toBe(false);
+    }
+    expect(harness.engine.setPaddleDirection).not.toHaveBeenCalled();
+    expect(harness.callbacks.onPauseToggle).not.toHaveBeenCalled();
+  });
+
+  it('keeps native Enter / Space activation on interactive controls while other keys stay game keys', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    const button = document.createElement('button');
+    const link = document.createElement('a');
+    link.href = '#/';
+    const roleButton = document.createElement('div');
+    roleButton.setAttribute('role', 'button');
+    document.body.append(button, link, roleButton);
+
+    for (const control of [button, link, roleButton]) {
+      for (const code of ['Enter', 'Space']) {
+        const event = dispatchTo(harness, control, keydown(code));
+        expect(event.defaultPrevented, `${control.tagName}:${code}`).toBe(false);
+      }
+    }
+    expect(harness.callbacks.onPrimaryAction).not.toHaveBeenCalled();
+
+    // The focused control also wins when the event targets body/window.
+    button.focus();
+    for (const code of ['Enter', 'Space']) {
+      const event = dispatchTo(harness, document.body, keydown(code));
+      expect(event.defaultPrevented, code).toBe(false);
+    }
+    expect(harness.callbacks.onPrimaryAction).not.toHaveBeenCalled();
+
+    // Other game shortcuts still work while a control owns focus.
+    const left = dispatchTo(harness, button, keydown('ArrowLeft'));
+    expect(left.defaultPrevented).toBe(true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    // A non-interactive Space / Enter still routes to the primary action.
+    button.blur();
+    const space = keydown('Space');
+    harness.scene.keyDown(space);
+    expect(space.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks paddle input and drops held keys while paused while keeping shortcuts routed', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    harness.scene.keyDown(keydown('ArrowLeft'));
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    harness.scene.setPaused(true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+
+    const right = keydown('ArrowRight');
+    harness.scene.keyDown(right);
+    expect(right.defaultPrevented).toBe(true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
+
+    harness.scene.keyDown(keydown('KeyP'));
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(1);
+    harness.scene.keyDown(keydown('Space'));
+    expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(1);
+    harness.scene.keyDown(keydown('KeyR'));
+    expect(harness.callbacks.onRestart).toHaveBeenCalledTimes(1);
+
+    harness.scene.setPaused(false);
+    harness.scene.keyDown(keydown('ArrowRight'));
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(1);
+  });
+
+  it('normalizes legacy events without code for Space and direction keys', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    const space = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    });
+    harness.scene.keyDown(space);
+    expect(space.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(1);
+
+    const left = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    harness.scene.keyDown(left);
+    expect(left.defaultPrevented).toBe(true);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    const up = keydown('ArrowUp');
+    harness.scene.keyDown(up);
+    expect(up.defaultPrevented).toBe(false);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
   });
 });

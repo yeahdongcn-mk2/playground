@@ -1,5 +1,9 @@
 import { directionFromCode, isEditableTarget } from '../../core/input';
 import { cssColor } from '../../engine/canvas2d';
+import {
+  INTERACTIVE_FOCUS_SELECTOR,
+  NATIVE_ACTIVATION_CODES,
+} from '../../share/keyboard-controls';
 import type {
   Canvas2DPoint,
   Canvas2DRuntime,
@@ -22,8 +26,50 @@ export interface BreakoutSceneCallbacks {
   onFixedSteps?(steps: number): void;
   /** View-level Space / Enter action when no control owns the key. */
   onPrimaryAction?(): void;
+  /** View-level KeyP / Escape pause-toggle action. */
+  onPauseToggle?(): void;
   /** View-level KeyR action. */
   onRestart?(): void;
+}
+
+/**
+ * Normalize legacy events without `KeyboardEvent.code` so `code` stays
+ * primary while key names map to the same shared contract codes. Single
+ * letters become `Key<X>`, Space/Spacebar becomes `Space`, and names such as
+ * `Enter` / `Escape` / arrows pass through unchanged.
+ */
+function keyboardCodeFor(event: KeyboardEvent): string {
+  if (event.code) {
+    return event.code;
+  }
+  if (event.key === ' ' || event.key === 'Spacebar') {
+    return 'Space';
+  }
+  if (/^[a-z]$/i.test(event.key)) {
+    return `Key${event.key.toUpperCase()}`;
+  }
+  return event.key;
+}
+
+/** Whether the event target or focused element is an interactive control. */
+function isInteractiveKeyboardTarget(event: KeyboardEvent): boolean {
+  const candidates: Array<EventTarget | null> = [
+    event.target,
+    document.activeElement,
+  ];
+  return candidates.some(
+    (candidate) =>
+      candidate instanceof Element &&
+      candidate.closest(INTERACTIVE_FOCUS_SELECTOR) !== null,
+  );
+}
+
+/** Whether typing belongs to a form field or editor rather than the game. */
+function isEditableKeyboardTarget(event: KeyboardEvent): boolean {
+  return (
+    isEditableTarget(event.target) ||
+    isEditableTarget(document.activeElement)
+  );
 }
 
 const FEEDBACK_MS = 150;
@@ -45,6 +91,8 @@ export class BreakoutScene {
   /** True only once the first painted frame has delivered the ready callback. */
   private readyFired = false;
   private stopped = false;
+  /** View-level pause state, independent of the engine's own status. */
+  private paused = false;
   private fixedSteps: number | null = null;
   private dragPointerId: number | null = null;
   private now = 0;
@@ -96,7 +144,7 @@ export class BreakoutScene {
 
   update(time: number, delta: number): void {
     const runtime = this.runtime;
-    if (this.stopped || runtime === null) {
+    if (this.stopped || runtime === null || this.paused) {
       return;
     }
     this.now = time;
@@ -123,33 +171,52 @@ export class BreakoutScene {
     }
   }
 
+  /**
+   * Track the view-level pause state. Pausing drops held direction keys and
+   * pointer drags so the paddle cannot keep moving when the round resumes.
+   */
+  setPaused(paused: boolean): void {
+    if (this.stopped) {
+      return;
+    }
+    if (paused && !this.paused) {
+      this.releaseInput();
+    }
+    this.paused = paused;
+  }
+
   keyDown(event: KeyboardEvent): void {
     if (this.stopped) {
       return;
     }
+    // Never steal browser or OS shortcuts (Ctrl/Cmd/Alt + key).
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
-    if (isEditableTarget(event.target)) {
+    if (isEditableKeyboardTarget(event)) {
       return;
     }
 
-    const direction = directionFromCode(event.code);
+    const code = keyboardCodeFor(event);
+    const direction = directionFromCode(code);
     if (direction) {
       if (direction === 'left' || direction === 'right') {
         event.preventDefault();
+        if (this.paused) {
+          return;
+        }
         this.held.add(direction);
         this.updatePaddleDirection();
       }
       return;
     }
 
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    const focusControl = target?.closest('a[href], button, [role="button"], [role="link"]');
-
-    if (event.code === 'Space' || event.code === 'Enter') {
-      // Let a focused link or button keep its native keyboard activation.
-      if (focusControl) {
+    if (code === 'Space' || code === 'Enter') {
+      // Let a focused interactive control keep its native keyboard activation.
+      if (
+        (NATIVE_ACTIVATION_CODES as readonly string[]).includes(code) &&
+        isInteractiveKeyboardTarget(event)
+      ) {
         return;
       }
       event.preventDefault();
@@ -159,7 +226,17 @@ export class BreakoutScene {
       return;
     }
 
-    if (event.code === 'KeyR') {
+    if (code === 'KeyP' || code === 'Escape') {
+      if (this.engine.currentStatus === 'running') {
+        event.preventDefault();
+        if (!event.repeat) {
+          this.callbacks.onPauseToggle?.();
+        }
+      }
+      return;
+    }
+
+    if (code === 'KeyR') {
       event.preventDefault();
       if (!event.repeat) {
         this.callbacks.onRestart?.();
@@ -171,7 +248,7 @@ export class BreakoutScene {
     if (this.stopped) {
       return;
     }
-    const direction = directionFromCode(event.code);
+    const direction = directionFromCode(keyboardCodeFor(event));
     if (direction !== 'left' && direction !== 'right') {
       return;
     }
@@ -189,9 +266,9 @@ export class BreakoutScene {
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
-    // The overlay covers the court while waiting for a serve; only a running
-    // court accepts paddle drags.
-    if (this.engine.currentStatus !== 'running') {
+    // The overlay covers the court while waiting for a serve; only a running,
+    // unpaused court accepts paddle drags.
+    if (this.paused || this.engine.currentStatus !== 'running') {
       return;
     }
     this.dragPointerId = event.pointerId;
@@ -202,7 +279,7 @@ export class BreakoutScene {
     if (this.stopped || this.dragPointerId !== event.pointerId) {
       return;
     }
-    if (this.engine.currentStatus !== 'running') {
+    if (this.paused || this.engine.currentStatus !== 'running') {
       return;
     }
     this.movePaddleToPoint(point);
