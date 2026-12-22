@@ -111,6 +111,10 @@ test.describe('2048 gameplay', () => {
     const card = page.getByTestId('game-card-2048');
     await expect(card).toBeVisible();
     await expect(card).toContainText('2048');
+    await expect(card).toContainText('方向键 / WASD 滑动');
+    await expect(card).toContainText('触屏在棋盘上滑动');
+    await expect(card).toContainText('Space / Enter 开始 / 继续');
+    await expect(card).toContainText('P / Esc 暂停 / 继续');
     await expect(card).toContainText('R 开始 / 重新开始');
     await expect(card.locator('svg.game-2048-card-art')).toBeVisible();
     await expect(page.getByTestId('game-card-snake')).toBeVisible();

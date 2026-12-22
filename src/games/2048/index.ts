@@ -16,7 +16,13 @@ export const game2048: GameModule = {
     engine: 'canvas2d',
     genre: '益智 · 数字',
     accent: '#fbbf24',
-    controls: ['方向键 / WASD 滑动', '触屏在棋盘上滑动', 'R 开始 / 重新开始'],
+    controls: [
+      '方向键 / WASD 滑动',
+      '触屏在棋盘上滑动',
+      'Space / Enter 开始 / 继续',
+      'P / Esc 暂停 / 继续',
+      'R 开始 / 重新开始',
+    ],
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);
