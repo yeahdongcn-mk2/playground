@@ -113,11 +113,16 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
  * contract/display-data module may carry user-visible display copy (such as
  * keyboard action and keycap labels), and an input/focus predicate may inspect
  * the event target through DOM APIs without rendering; such modules add no
- * rendered output, assets or styles, use no clock or random source, perform no
- * network access, and import no game views or engines. Everything else under
- * `src/` defaults to `ui` so new UI modules, palettes, copy tables, layout
- * geometry and online client views cannot silently skip Before / After
- * evidence. Add a path here only when the module meets that pure contract;
+ * rendered output, assets or styles, perform no network access, and import no
+ * game views or engines. Rule engines and record helpers may accept injectable
+ * clock or random sources with host defaults (`Math.random` in the 2048,
+ * Breakout, Minesweeper, Snake and Tetris engines; `Date.now` for the default
+ * `at` in report-record) and may build `Date` values from explicit inputs
+ * (`date-key`), but must not read the host clock or randomness to render UI or
+ * fetch remote data. Everything else under `src/` defaults to `ui` so new UI
+ * modules, palettes, copy tables, layout geometry and online client views
+ * cannot silently skip Before / After evidence. Add a path here only when the
+ * module meets that pure contract;
  * every entry must also exist in the repository tree (the contract test checks
  * both the file and the test inventory).
  */
