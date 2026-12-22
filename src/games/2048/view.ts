@@ -1277,7 +1277,7 @@ export async function mount2048(
    * through unchanged.
    */
   function keyboardCodeFor(event: KeyboardEvent): string {
-    if (event.code !== '') {
+    if (event.code) {
       return event.code;
     }
     if (event.key === ' ' || event.key === 'Spacebar') {

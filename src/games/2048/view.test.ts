@@ -428,6 +428,22 @@ function keydownOn(
 }
 
 /**
+ * Dispatch a legacy keydown whose object has no `code` property at all.
+ * `KeyboardEvent` instances default `code` to an empty string, so shadow the
+ * prototype getter with an own `undefined` value to model old event objects.
+ */
+function legacyKeydownOn(target: EventTarget, key: string): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, 'code', { value: undefined });
+  target.dispatchEvent(event);
+  return event;
+}
+
+/**
  * Simulate the browser's native activation for a focused button: Enter clicks
  * on keydown, Space clicks on keyup, and both clicks carry detail 0. The
  * keydown stays unprevented exactly as the view must leave it for interactive
@@ -2633,6 +2649,54 @@ describe('2048 keyboard contract', () => {
       announcerMessageFor('2048', 'restart'),
     );
     expect(overlays(root).overlay.hidden).toBe(true);
+  });
+
+  it('maps legacy keydown events whose code property is undefined', async () => {
+    const root = await mount(SPREAD_BOARD);
+    blurActiveElement();
+
+    // Space still starts a READY round; Escape pauses; Enter resumes.
+    const start = legacyKeydownOn(window, ' ');
+    expect(start.code).toBeUndefined();
+    expect(start.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+    const paused = legacyKeydownOn(window, 'Escape');
+    expect(paused.code).toBeUndefined();
+    expect(paused.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    const resumed = legacyKeydownOn(window, 'Enter');
+    expect(resumed.code).toBeUndefined();
+    expect(resumed.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+
+    // Letters and arrows still map to their contract codes and move tiles.
+    const beforeLetter = debugState().board;
+    const letter = legacyKeydownOn(window, 'w');
+    expect(letter.code).toBeUndefined();
+    expect(letter.defaultPrevented).toBe(true);
+    expect(debugState().board).not.toEqual(beforeLetter);
+    const beforeArrow = debugState().board;
+    const arrow = legacyKeydownOn(window, 'ArrowLeft');
+    expect(arrow.code).toBeUndefined();
+    expect(arrow.defaultPrevented).toBe(true);
+    expect(debugState().board).not.toEqual(beforeArrow);
+
+    // P/R shortcuts and Space resume work without a code property too.
+    const pause = legacyKeydownOn(window, 'p');
+    expect(pause.code).toBeUndefined();
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    const spaceResume = legacyKeydownOn(window, ' ');
+    expect(spaceResume.code).toBeUndefined();
+    expect(spaceResume.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    const restart = legacyKeydownOn(window, 'r');
+    expect(restart.code).toBeUndefined();
+    expect(restart.defaultPrevented).toBe(true);
+    expect(textOf(root, 'score')).toBe('0');
   });
 
   it('clears pause when R restarts the round so direction keys work again', async () => {
