@@ -37,14 +37,31 @@ export function directionFromCode(code: string): Direction | null {
   return KEY_DIRECTIONS[code] ?? null;
 }
 
+/**
+ * Contenteditable values shared with INTERACTIVE_FOCUS_SELECTOR in
+ * `src/share/keyboard-controls.ts`; `src/core/dom.test.ts` pins the agreement.
+ */
+const CONTENTEDITABLE_SELECTOR = [
+  '[contenteditable=""]',
+  '[contenteditable="true" i]',
+  '[contenteditable="plaintext-only" i]',
+].join(', ');
+
+/** Editable targets and descendants that must keep native key handling. */
+const EDITABLE_TARGET_SELECTOR = [
+  'input',
+  'textarea',
+  'select',
+  '[role~="textbox" i]',
+  CONTENTEDITABLE_SELECTOR,
+].join(', ');
+
 /** Ignore game keys while the user types into a form control or editor. */
 export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
+  if (!(target instanceof Element)) {
     return false;
   }
-  return Boolean(
-    target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'),
-  );
+  return target.closest(EDITABLE_TARGET_SELECTOR) !== null;
 }
 
 /** Tracks held directions and resolves opposite keys without last-write wins. */
