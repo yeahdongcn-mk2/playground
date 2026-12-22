@@ -1627,6 +1627,10 @@ export async function mountBreakout(
       pendingResume = null;
       clearStoredRunSave();
       resumeAfterResumeChoice();
+      // The resume action was blurred before the restore attempt failed; force
+      // sync to refocus the now-visible ready action instead of leaving focus
+      // on the body.
+      lastDisplayStatus = null;
       sync();
     }
   }
