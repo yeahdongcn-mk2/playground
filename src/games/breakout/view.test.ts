@@ -4721,6 +4721,11 @@ describe('breakout keyboard contract', () => {
     expect(runtime?.pause).toHaveBeenCalled();
     expect(gameRoot(root).dataset.status).toBe('paused');
     expect(textOf(root, 'status')).toBe('已暂停');
+    expect(overlayTitle(root)).toBe('已暂停');
+    expect(textOf(root, 'overlay-kicker')).toBe('PAUSED');
+    expect(textOf(root, 'overlay-body')).toBe(
+      '按 P、Esc、空格或点击按钮继续。',
+    );
     expect(announcerText(root)).toBe(
       announcerMessageFor('breakout', 'pause'),
     );

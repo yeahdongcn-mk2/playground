@@ -786,5 +786,13 @@ describe('BreakoutScene keyboard contract', () => {
     harness.scene.keyDown(up);
     expect(up.defaultPrevented).toBe(false);
     expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(-1);
+
+    const leftUp = new KeyboardEvent('keyup', {
+      key: 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    harness.scene.keyUp(leftUp);
+    expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(0);
   });
 });
