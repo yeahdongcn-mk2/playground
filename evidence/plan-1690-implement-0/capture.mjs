@@ -68,11 +68,11 @@ const TEMP_DIR = '.plan/plan-1690-implement-0-captures';
 const BEFORE_ROOT = '.plan/plan-1690-implement-0-before';
 const AFTER_ROOT = '.plan/plan-1690-implement-0-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '035a15af14ff9a351c31f336bde06a1081a15347';
+const AFTER_COMMIT = 'ae7ed2df745a75fe585bd12a70f3cdac04490a3d';
 const BEFORE_VIEW_SHA256 =
   '3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40';
 const AFTER_VIEW_SHA256 =
-  'f4bf91fd4c5efbd2b583cc2760368c80c386a7a4b9df2b040f10fc595b1e6bcc';
+  'd3983340ce4da86e128f9e00067c21fe39fa7d366003678fd667b5e37dbb0075';
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
@@ -108,12 +108,14 @@ const SCENARIOS = [
     expected: {
       before: {
         status: '准备开始',
+        dataStatus: 'ready',
         announcer: '',
         score: '0',
         overlayHidden: false,
       },
       after: {
         status: '准备开始',
+        dataStatus: 'ready',
         announcer: '',
         score: '0',
         overlayHidden: false,
@@ -131,12 +133,14 @@ const SCENARIOS = [
     expected: {
       before: {
         status: '进行中',
+        dataStatus: 'playing',
         announcer: '游戏开始',
         score: '60',
         overlayHidden: true,
       },
       after: {
         status: '已暂停',
+        dataStatus: 'paused',
         announcer: '游戏已暂停',
         score: '60',
         overlayHidden: true,
@@ -320,6 +324,8 @@ function probePage() {
   const overlay = document.querySelector('[data-testid="overlay"]');
   return {
     status: textOf('[data-testid="status"]'),
+    dataStatus:
+      document.querySelector('[data-testid="2048-game"]')?.dataset.status ?? null,
     score: textOf('[data-testid="score"]'),
     announcer: textOf('[data-testid="announcer"]'),
     overlayHidden: overlay?.hidden ?? null,
@@ -336,7 +342,13 @@ function probePage() {
 
 function checkPageState(phaseId, scenario, viewport, probe, errors) {
   const expected = scenario.expected[phaseId];
-  for (const field of ['status', 'announcer', 'score', 'overlayHidden']) {
+  for (const field of [
+    'status',
+    'dataStatus',
+    'announcer',
+    'score',
+    'overlayHidden',
+  ]) {
     check(
       probe[field] === expected[field],
       `${phaseId}/${scenario.id}/${viewport.name}: ${field} expected ` +

@@ -2,16 +2,16 @@
   "title": "2048 keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "035a15af14ff9a351c31f336bde06a1081a15347",
-  "afterShort": "035a15af",
+  "afterCommit": "ae7ed2df745a75fe585bd12a70f3cdac04490a3d",
+  "afterShort": "ae7ed2df",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
       "viewSha256": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40"
     },
     "after": {
-      "commit": "035a15af14ff9a351c31f336bde06a1081a15347",
-      "viewSha256": "f4bf91fd4c5efbd2b583cc2760368c80c386a7a4b9df2b040f10fc595b1e6bcc"
+      "commit": "ae7ed2df745a75fe585bd12a70f3cdac04490a3d",
+      "viewSha256": "d3983340ce4da86e128f9e00067c21fe39fa7d366003678fd667b5e37dbb0075"
     }
   },
   "captureCommand": "npm run screenshots:container -- evidence/plan-1690-implement-0/capture.mjs",
@@ -107,12 +107,14 @@
     "ready": {
       "before": {
         "status": "准备开始",
+        "dataStatus": "ready",
         "announcer": "",
         "score": "0",
         "overlayHidden": false
       },
       "after": {
         "status": "准备开始",
+        "dataStatus": "ready",
         "announcer": "",
         "score": "0",
         "overlayHidden": false
@@ -121,12 +123,14 @@
     "paused": {
       "before": {
         "status": "进行中",
+        "dataStatus": "playing",
         "announcer": "游戏开始",
         "score": "60",
         "overlayHidden": true
       },
       "after": {
         "status": "已暂停",
+        "dataStatus": "paused",
         "announcer": "游戏已暂停",
         "score": "60",
         "overlayHidden": true
@@ -174,6 +178,7 @@
       "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "准备开始",
+        "dataStatus": "ready",
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
@@ -231,6 +236,7 @@
       "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "进行中",
+        "dataStatus": "playing",
         "score": "60",
         "announcer": "游戏开始",
         "overlayHidden": true,
@@ -288,6 +294,7 @@
       "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "准备开始",
+        "dataStatus": "ready",
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
@@ -345,6 +352,7 @@
       "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "进行中",
+        "dataStatus": "playing",
         "score": "60",
         "announcer": "游戏开始",
         "overlayHidden": true,
@@ -402,6 +410,7 @@
       "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "准备开始",
+        "dataStatus": "ready",
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
@@ -468,11 +477,12 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 241243,
-      "sha256": "e01f50487a18a38e1a80cd67b5dbdb5cf0cdaff25d2fb98cc114c37ddc3da4b0",
+      "bytes": 241235,
+      "sha256": "c23df55279eb7ba3e07ba36acc1bb4f8340f107bb098f9d156989ffb02d80f87",
       "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "已暂停",
+        "dataStatus": "paused",
         "score": "60",
         "announcer": "游戏已暂停",
         "overlayHidden": true,
@@ -544,6 +554,7 @@
       "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "准备开始",
+        "dataStatus": "ready",
         "score": "0",
         "announcer": "",
         "overlayHidden": false,
@@ -615,6 +626,7 @@
       "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "已暂停",
+        "dataStatus": "paused",
         "score": "60",
         "announcer": "游戏已暂停",
         "overlayHidden": true,
