@@ -62,6 +62,35 @@ export const ARTIFACT_KINDS = Object.freeze([
   'size-snapshot',
 ]);
 
+/**
+ * Verification commands or phrases a task's `acceptance` can require. When a
+ * rule matches, the hitting task must cover every path of the matching
+ * `with-change` artifacts in its own scope, exactly like `scopeCoverage:
+ * 'self'`, so a downstream sync task cannot pay for them instead.
+ *
+ * `artifactIds` names the artifacts the rule applies to; `null` means every
+ * `with-change` artifact the task's scope hits. Command tokens match as whole
+ * script names, so `check:budget` does not match `check:budget-docs`; the CJK
+ * phrase `单测` matches as a plain substring.
+ */
+export const ACCEPTANCE_SELF_COVERAGE_CHECKS = Object.freeze(
+  [
+    { token: 'check:budget-docs', artifactIds: ['budget-docs'] },
+    { token: 'check:score-baseline', artifactIds: ['score-baseline-bytes'] },
+    { token: 'test:unit', artifactIds: null },
+    { token: '单测', artifactIds: null },
+    { token: 'ci:container', artifactIds: null },
+  ].map((rule) =>
+    Object.freeze({
+      token: rule.token,
+      artifactIds:
+        rule.artifactIds === null
+          ? null
+          : Object.freeze([...rule.artifactIds]),
+    }),
+  ),
+);
+
 /** Raised when a registry record or a scope argument violates the contract. */
 export class GeneratedArtifactsError extends Error {
   /** @param {string} message */
@@ -381,6 +410,79 @@ export function artifactsAffectedByScope(scopeEntries) {
       entries.some((entry) => entryMatchesTrigger(entry, trigger)),
     );
   });
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Whether `acceptance` names one acceptance check rule. Script commands are
+ * matched as whole tokens so a longer script name cannot satisfy them by
+ * accident; a CJK phrase such as `单测` matches as a plain substring.
+ *
+ * @param {string} acceptance
+ * @param {string} token
+ * @returns {boolean}
+ */
+function containsAcceptanceToken(acceptance, token) {
+  if (/^\p{Script=Han}+$/u.test(token)) return acceptance.includes(token);
+  const pattern = new RegExp(
+    `(?:^|[^A-Za-z0-9_:-])${escapeRegExp(token)}(?![A-Za-z0-9_:-])`,
+    'i',
+  );
+  return pattern.test(acceptance);
+}
+
+/**
+ * The self-coverage check tokens a task's `acceptance` requires, in registry
+ * order. An empty list means the task's acceptance does not force its own
+ * scope and the existing `scopeCoverage` rules apply.
+ *
+ * @param {string} acceptance
+ * @returns {string[]}
+ */
+export function acceptanceSelfCoverageChecks(acceptance) {
+  if (typeof acceptance !== 'string') {
+    throw new GeneratedArtifactsError(
+      `acceptance 必须是字符串（实际：${describeValue(acceptance)}）`,
+    );
+  }
+  return ACCEPTANCE_SELF_COVERAGE_CHECKS.filter((rule) =>
+    containsAcceptanceToken(acceptance, rule.token),
+  ).map((rule) => rule.token);
+}
+
+/**
+ * Whether a task's `acceptance` forces it to cover every path of `artifact` in
+ * its own scope. Only `with-change` artifacts can be forced; `commit: 'never'`
+ * fragments stay outside scope. When `acceptance` requires a concrete check
+ * (`check:budget-docs`, `check:score-baseline`) only the matching artifact is
+ * forced; `test:unit`, `单测` and `ci:container` force every `with-change`
+ * artifact the task hits.
+ *
+ * @param {string} acceptance
+ * @param {GeneratedArtifact} artifact
+ * @returns {boolean}
+ */
+export function acceptanceRequiresSelfCoverage(acceptance, artifact) {
+  if (
+    artifact === null ||
+    typeof artifact !== 'object' ||
+    typeof artifact.id !== 'string' ||
+    typeof artifact.commit !== 'string'
+  ) {
+    throw new GeneratedArtifactsError(
+      `artifact 必须是生成产物记录（实际：${describeValue(artifact)}）`,
+    );
+  }
+  if (artifact.commit !== 'with-change') return false;
+  const checks = acceptanceSelfCoverageChecks(acceptance);
+  return ACCEPTANCE_SELF_COVERAGE_CHECKS.some(
+    (rule) =>
+      checks.includes(rule.token) &&
+      (rule.artifactIds === null || rule.artifactIds.includes(artifact.id)),
+  );
 }
 
 /**
