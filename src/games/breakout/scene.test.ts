@@ -709,6 +709,8 @@ describe('BreakoutScene keyboard contract', () => {
 
     harness.scene.keyDown(keydown('KeyP'));
     expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(1);
+    harness.scene.keyDown(keydown('Escape'));
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(2);
     harness.scene.keyDown(keydown('Space'));
     expect(harness.callbacks.onPrimaryAction).toHaveBeenCalledTimes(1);
     harness.scene.keyDown(keydown('KeyR'));
@@ -717,6 +719,44 @@ describe('BreakoutScene keyboard contract', () => {
     harness.scene.setPaused(false);
     harness.scene.keyDown(keydown('ArrowRight'));
     expect(harness.engine.setPaddleDirection).toHaveBeenLastCalledWith(1);
+  });
+
+  it('freezes simulation, drawing and pointer dragging while paused', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+    harness.scene.update(100, 16);
+    harness.engine.update.mockClear();
+    harness.runtime.clear.mockClear();
+    harness.engine.movePaddleTo.mockClear();
+
+    harness.scene.setPaused(true);
+    harness.scene.update(116, 16);
+    expect(harness.engine.update).not.toHaveBeenCalled();
+    expect(harness.runtime.clear).not.toHaveBeenCalled();
+
+    harness.scene.pointerDown(
+      { x: 240, y: 200 },
+      pointer('pointerdown', { pointerId: 11 }),
+    );
+    expect(harness.engine.movePaddleTo).not.toHaveBeenCalled();
+
+    // Simulate an active pointer id surviving into the paused state so the
+    // pointerMove guard itself is exercised, not only releaseInput().
+    (harness.scene as unknown as { dragPointerId: number | null }).dragPointerId = 11;
+    harness.scene.pointerMove(
+      { x: 320, y: 200 },
+      pointer('pointermove', { pointerId: 11 }),
+    );
+    expect(harness.engine.movePaddleTo).not.toHaveBeenCalled();
+
+    // The same pointer moves again only once the scene is unpaused.
+    harness.scene.setPaused(false);
+    harness.scene.pointerMove(
+      { x: 320, y: 200 },
+      pointer('pointermove', { pointerId: 11 }),
+    );
+    expect(harness.engine.movePaddleTo).toHaveBeenCalledTimes(1);
   });
 
   it('normalizes legacy events without code for Space and direction keys', () => {
