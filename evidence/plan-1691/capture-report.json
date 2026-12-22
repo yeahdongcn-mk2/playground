@@ -1,0 +1,5060 @@
+{
+  "script": "evidence/plan-1691/capture.mjs",
+  "issue": 1691,
+  "subtask": "t2",
+  "title": "六款游戏键盘入口/操作提示 Before / After 真实视觉证据（Issue #1691 / 子任务 t2）",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1691/capture.mjs",
+  "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
+  "baselineShort": "9cd2abae",
+  "afterCommit": "68926a49a4814ddd856f667cab54ca464493d34a",
+  "afterShort": "68926a49",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1691-before",
+      "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
+      "short": "9cd2abae",
+      "productTreeSha256": "d927e82f1b83688af28e7995cf1b8c4085743e6512e022512c0e82934818492f",
+      "fileCount": 165,
+      "manifest": "before-product-tree.json",
+      "sources": {
+        "src/games/snake/snake-view.ts": "fb53a263b7cd31744537a3c2026242199708b97856b9b982f8846ea208004b01",
+        "src/games/tetris/tetris-view.ts": "670c29f34d29c59911658dd00373f9e341c5132feafa3714a40e07d992a4cdcd",
+        "src/games/2048/view.ts": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40",
+        "src/games/breakout/view.ts": "139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1",
+        "src/games/minesweeper/view.ts": "07bb6af9283d7544093969dc3c6bde434b977810ec568984ad02f67f0b2d0eca",
+        "src/games/zhen-sha/zhen-sha-view.ts": "d3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e",
+        "src/share/keyboard-controls.ts": null,
+        "src/app/app.ts": "632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7"
+      }
+    },
+    "after": {
+      "root": ".plan/plan-1691-after",
+      "commit": "68926a49a4814ddd856f667cab54ca464493d34a",
+      "short": "68926a49",
+      "productTreeSha256": "d26fc7aa161737df546c03917cae33156cb53975b936a85fd58141ddce2e3258",
+      "fileCount": 171,
+      "manifest": "after-product-tree.json",
+      "sources": {
+        "src/games/snake/snake-view.ts": "05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f",
+        "src/games/tetris/tetris-view.ts": "ae817e36cd89683d1c1518ff98853fe48857cc7b89b89eea2e14b75d045671ae",
+        "src/games/2048/view.ts": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5",
+        "src/games/breakout/view.ts": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
+        "src/games/minesweeper/view.ts": "b686a23f8ca8380fedd964630bfc080b0c9df3c21d06ef7e6fc9d334e00773de",
+        "src/games/zhen-sha/zhen-sha-view.ts": "2f398a3719873bd734aecf3c821e9a2d947db24feaf87df544eadfaa64e3918e",
+        "src/share/keyboard-controls.ts": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a",
+        "src/app/app.ts": "f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b"
+      }
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "clock": "2026-12-22T12:00:00Z",
+  "viewports": [
+    {
+      "name": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "fullPage": false
+    },
+    {
+      "name": "320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 1,
+      "fullPage": true
+    }
+  ],
+  "scenarios": [
+    {
+      "game": "snake",
+      "name": "贪食蛇",
+      "url": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+      "steps": [
+        "open a fresh browser context with no saved round",
+        "load the fixed debug route for this game",
+        "wait for the real READY screen (or the static Zhen Sha debug frame) and fonts",
+        "capture the viewport without clicking or pressing any key"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "saveState": "fresh: localStorage has no playground:* run save in either phase"
+    },
+    {
+      "game": "tetris",
+      "name": "俄罗斯方块",
+      "url": "#/games/tetris?debug=1&seed=424242&piece=T",
+      "steps": [
+        "open a fresh browser context with no saved round",
+        "load the fixed debug route for this game",
+        "wait for the real READY screen (or the static Zhen Sha debug frame) and fonts",
+        "capture the viewport without clicking or pressing any key"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "saveState": "fresh: localStorage has no playground:* run save in either phase"
+    },
+    {
+      "game": "2048",
+      "name": "2048",
+      "url": "#/games/2048?debug=1&board=2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.&seed=135",
+      "steps": [
+        "open a fresh browser context with no saved round",
+        "load the fixed debug route for this game",
+        "wait for the real READY screen (or the static Zhen Sha debug frame) and fonts",
+        "capture the viewport without clicking or pressing any key"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "saveState": "fresh: localStorage has no playground:* run save in either phase"
+    },
+    {
+      "game": "breakout",
+      "name": "打砖块",
+      "url": "#/games/breakout?debug=1&seed=99&steps=0",
+      "steps": [
+        "open a fresh browser context with no saved round",
+        "load the fixed debug route for this game",
+        "wait for the real READY screen (or the static Zhen Sha debug frame) and fonts",
+        "capture the viewport without clicking or pressing any key"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "saveState": "fresh: localStorage has no playground:* run save in either phase"
+    },
+    {
+      "game": "minesweeper",
+      "name": "扫雷",
+      "url": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+      "steps": [
+        "open a fresh browser context with no saved round",
+        "load the fixed debug route for this game",
+        "wait for the real READY screen (or the static Zhen Sha debug frame) and fonts",
+        "capture the viewport without clicking or pressing any key"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "saveState": "fresh: localStorage has no playground:* run save in either phase"
+    },
+    {
+      "game": "zhen-sha",
+      "name": "镇煞",
+      "url": "#/games/zhen-sha?debug=1",
+      "steps": [
+        "open a fresh browser context with no saved round",
+        "load the fixed debug route for this game",
+        "wait for the real READY screen (or the static Zhen Sha debug frame) and fonts",
+        "capture the viewport without clicking or pressing any key"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "saveState": "fresh: localStorage has no playground:* run save in either phase"
+    }
+  ],
+  "captures": [
+    {
+      "phase": "after",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/after-2048-keyboard-1440x1000.png",
+      "fileName": "after-2048-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 353809,
+      "sha256": "f6e44a57c1291710d6f1f1ce7132612c59a916fe6a27fa01265cfe054afe2fcb",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/2048?debug=1&board=2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.&seed=135",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1203
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 816.984375,
+          "right": 1159,
+          "bottom": 1009.125
+        },
+        "controlsCardRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 391.75,
+          "right": 1159,
+          "bottom": 583.890625
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "KeyW",
+              "KeyA",
+              "KeyS",
+              "KeyD"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              "Space",
+              "Enter"
+            ],
+            "action": "开始 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "Space",
+          "Enter",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "合并出 2048",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-开始 / 继续",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "2048",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/after-2048-keyboard-320x640.png",
+      "fileName": "after-2048-keyboard-320x640.png",
+      "width": 320,
+      "height": 1663,
+      "bytes": 199940,
+      "sha256": "101140bd8ad54897de62813e7ecfb982edfe830d0b1e9a132c118043b680ad01",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/2048?debug=1&board=2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.&seed=135",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1663
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 599.796875,
+          "width": 296,
+          "height": 804.984375,
+          "right": 308,
+          "bottom": 1404.78125
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 599.796875,
+          "width": 296,
+          "height": 387.75,
+          "right": 308,
+          "bottom": 987.546875
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "KeyW",
+              "KeyA",
+              "KeyS",
+              "KeyD"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              "Space",
+              "Enter"
+            ],
+            "action": "开始 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "Space",
+          "Enter",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "合并出 2048",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-开始 / 继续",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/after-breakout-keyboard-1440x1000.png",
+      "fileName": "after-breakout-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 337602,
+      "sha256": "40f1da0ff6a58e0fd7f7bad0bd10c0a08428d3c07bab4467a87b74338aa5ae49",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/breakout?debug=1&seed=99&steps=0",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1280
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 893.984375,
+          "right": 1159,
+          "bottom": 1086.125
+        },
+        "controlsCardRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 391.75,
+          "right": 1159,
+          "bottom": 583.890625
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              "ArrowLeft",
+              "ArrowRight",
+              "KeyA",
+              "KeyD"
+            ],
+            "action": "移动挡板"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              "Space",
+              "Enter"
+            ],
+            "action": "发球 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在球场上拖动挡板"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyA",
+          "KeyD",
+          "Space",
+          "Enter",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "击碎整面砖墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "breakout",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/after-breakout-keyboard-320x640.png",
+      "fileName": "after-breakout-keyboard-320x640.png",
+      "width": 320,
+      "height": 1885,
+      "bytes": 217744,
+      "sha256": "6b243e78e976403b0543483bb9cec98feadfc148612f3533a285931d98a29f1a",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/breakout?debug=1&seed=99&steps=0",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1885
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 745.375,
+          "width": 296,
+          "height": 881.984375,
+          "right": 308,
+          "bottom": 1627.359375
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 745.375,
+          "width": 296,
+          "height": 387.75,
+          "right": 308,
+          "bottom": 1133.125
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              "ArrowLeft",
+              "ArrowRight",
+              "KeyA",
+              "KeyD"
+            ],
+            "action": "移动挡板"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              "Space",
+              "Enter"
+            ],
+            "action": "发球 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在球场上拖动挡板"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyA",
+          "KeyD",
+          "Space",
+          "Enter",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "击碎整面砖墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "minesweeper",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/after-minesweeper-keyboard-1440x1000.png",
+      "fileName": "after-minesweeper-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 270478,
+      "sha256": "f83b9bb9745f16a0a40a127c0218f108e0788f7696a55db5a8e79f46a02854a3",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 2104
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 1718.140625,
+          "right": 1159,
+          "bottom": 1910.28125
+        },
+        "controlsCardRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 509.0625,
+          "right": 1159,
+          "bottom": 701.203125
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "翻开格子"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "插旗 / 取消旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "轻点翻开 / 长按插旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "重开 / 返回大厅"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移"
+          },
+          {
+            "keys": [
+              "Enter",
+              "空格"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "翻开当前格"
+          },
+          {
+            "keys": [
+              "F"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "切换插旗"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移"
+          },
+          {
+            "keys": [
+              "Enter",
+              "空格"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "翻开当前格"
+          },
+          {
+            "keys": [
+              "F"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "切换插旗"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移"
+          },
+          {
+            "keys": [
+              "Enter",
+              "空格"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "翻开当前格"
+          },
+          {
+            "keys": [
+              "F"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "切换插旗"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "Enter",
+          "空格",
+          "F",
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "Enter",
+          "空格",
+          "F",
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "Enter",
+          "空格",
+          "F"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [
+          "keyboard-help-controls",
+          "keyboard-help-difficulty",
+          "keyboard-help-scores"
+        ],
+        "gestureHintsLabel": null,
+        "overlayTitle": "棋局结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:minesweeper.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-翻开当前格",
+        "panel-row-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "minesweeper",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/after-minesweeper-keyboard-320x640.png",
+      "fileName": "after-minesweeper-keyboard-320x640.png",
+      "width": 320,
+      "height": 2528,
+      "bytes": 204335,
+      "sha256": "5a1613efc162dfc7a5a91378620124c627abe881ff0f4098177511f846de7182",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2528
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 0,
+          "y": 591.96875,
+          "width": 320,
+          "height": 1702.140625,
+          "right": 320,
+          "bottom": 2294.109375
+        },
+        "controlsCardRect": {
+          "x": 0,
+          "y": 591.96875,
+          "width": 320,
+          "height": 505.0625,
+          "right": 320,
+          "bottom": 1097.03125
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "翻开格子"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "插旗 / 取消旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "轻点翻开 / 长按插旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "重开 / 返回大厅"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移"
+          },
+          {
+            "keys": [
+              "Enter",
+              "空格"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "翻开当前格"
+          },
+          {
+            "keys": [
+              "F"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "切换插旗"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移"
+          },
+          {
+            "keys": [
+              "Enter",
+              "空格"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "翻开当前格"
+          },
+          {
+            "keys": [
+              "F"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "切换插旗"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移"
+          },
+          {
+            "keys": [
+              "Enter",
+              "空格"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "翻开当前格"
+          },
+          {
+            "keys": [
+              "F"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "切换插旗"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "Enter",
+          "空格",
+          "F",
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "Enter",
+          "空格",
+          "F",
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "Enter",
+          "空格",
+          "F"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [
+          "keyboard-help-controls",
+          "keyboard-help-difficulty",
+          "keyboard-help-scores"
+        ],
+        "gestureHintsLabel": null,
+        "overlayTitle": "棋局结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:minesweeper.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-翻开当前格",
+        "panel-row-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/after-snake-keyboard-1440x1000.png",
+      "fileName": "after-snake-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 374251,
+      "sha256": "cf65804f378f79403c2f3fcca19143e3787d5f57966d52c125fa964a01b4cd3c",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 919,
+          "y": 192.140625,
+          "width": 300,
+          "height": 860.484375,
+          "right": 1219,
+          "bottom": 1052.625
+        },
+        "controlsCardRect": {
+          "x": 919,
+          "y": 192.140625,
+          "width": 300,
+          "height": 391.75,
+          "right": 1219,
+          "bottom": 583.890625
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "←",
+              "↓",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              "ArrowUp",
+              "ArrowLeft",
+              "ArrowDown",
+              "ArrowRight",
+              "KeyW",
+              "KeyA",
+              "KeyS",
+              "KeyD"
+            ],
+            "action": "转向"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              "Space",
+              "Enter"
+            ],
+            "action": "开始 / 暂停"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "滑动或方向键"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "←",
+          "↓",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowUp",
+          "ArrowLeft",
+          "ArrowDown",
+          "ArrowRight",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "Space",
+          "Enter",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "snake",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/after-snake-keyboard-320x640.png",
+      "fileName": "after-snake-keyboard-320x640.png",
+      "width": 320,
+      "height": 1864,
+      "bytes": 189943,
+      "sha256": "3fc6b1a8b929b7862325be3c3085b70e94cce815f71d53ef158c6ce88a1451e6",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 757.828125,
+          "width": 296,
+          "height": 848.484375,
+          "right": 308,
+          "bottom": 1606.3125
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 757.828125,
+          "width": 296,
+          "height": 387.75,
+          "right": 308,
+          "bottom": 1145.578125
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "←",
+              "↓",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              "ArrowUp",
+              "ArrowLeft",
+              "ArrowDown",
+              "ArrowRight",
+              "KeyW",
+              "KeyA",
+              "KeyS",
+              "KeyD"
+            ],
+            "action": "转向"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              "Space",
+              "Enter"
+            ],
+            "action": "开始 / 暂停"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "滑动或方向键"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "←",
+          "↓",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowUp",
+          "ArrowLeft",
+          "ArrowDown",
+          "ArrowRight",
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "Space",
+          "Enter",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/after-tetris-keyboard-1440x1000.png",
+      "fileName": "after-tetris-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 319273,
+      "sha256": "6f1e5faff44b724b6ed8c0f15a215f322ac6fac0775765616759eb1312bcf318",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 789,
+          "y": 192.140625,
+          "width": 300,
+          "height": 1058.921875,
+          "right": 1089,
+          "bottom": 1251.0625
+        },
+        "controlsCardRect": {
+          "x": 789,
+          "y": 338.140625,
+          "width": 300,
+          "height": 454.1875,
+          "right": 1089,
+          "bottom": 792.328125
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              "ArrowLeft",
+              "ArrowRight",
+              "KeyA",
+              "KeyD"
+            ],
+            "action": "左右移动"
+          },
+          {
+            "keys": [
+              "↑",
+              "W"
+            ],
+            "codes": [
+              "ArrowUp",
+              "KeyW"
+            ],
+            "action": "旋转"
+          },
+          {
+            "keys": [
+              "↓",
+              "S"
+            ],
+            "codes": [
+              "ArrowDown",
+              "KeyS"
+            ],
+            "action": "加速下落"
+          },
+          {
+            "keys": [
+              "空格"
+            ],
+            "codes": [
+              "Space"
+            ],
+            "action": "硬降到底"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "↑",
+          "W",
+          "↓",
+          "S",
+          "空格",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyA",
+          "KeyD",
+          "ArrowUp",
+          "KeyW",
+          "ArrowDown",
+          "KeyS",
+          "Space",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "堆出你的最高分",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "tetris",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/after-tetris-keyboard-320x640.png",
+      "fileName": "after-tetris-keyboard-320x640.png",
+      "width": 320,
+      "height": 2134,
+      "bytes": 214364,
+      "sha256": "f9dc3d10269f9520985df06b73fd588d61ffd58026376ffd56c40bba91508ce6",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 833.484375,
+          "width": 296,
+          "height": 1042.921875,
+          "right": 308,
+          "bottom": 1876.40625
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 975.484375,
+          "width": 296,
+          "height": 450.1875,
+          "right": 308,
+          "bottom": 1425.671875
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              "ArrowLeft",
+              "ArrowRight",
+              "KeyA",
+              "KeyD"
+            ],
+            "action": "左右移动"
+          },
+          {
+            "keys": [
+              "↑",
+              "W"
+            ],
+            "codes": [
+              "ArrowUp",
+              "KeyW"
+            ],
+            "action": "旋转"
+          },
+          {
+            "keys": [
+              "↓",
+              "S"
+            ],
+            "codes": [
+              "ArrowDown",
+              "KeyS"
+            ],
+            "action": "加速下落"
+          },
+          {
+            "keys": [
+              "空格"
+            ],
+            "codes": [
+              "Space"
+            ],
+            "action": "硬降到底"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              "KeyP",
+              "Escape"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              "KeyR"
+            ],
+            "action": "重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "↑",
+          "W",
+          "↓",
+          "S",
+          "空格",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyA",
+          "KeyD",
+          "ArrowUp",
+          "KeyW",
+          "ArrowDown",
+          "KeyS",
+          "Space",
+          "KeyP",
+          "Escape",
+          "KeyR"
+        ],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "堆出你的最高分",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": true,
+        "focused": {
+          "tag": "button",
+          "testId": null,
+          "className": "button button--primary",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "zhen-sha",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/after-zhen-sha-keyboard-1440x1000.png",
+      "fileName": "after-zhen-sha-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 548522,
+      "sha256": "ada74dcb2e0b82bf0c3dd2652eac2dbcd1ae41990736a38f8b5c7649d7d3ac47",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/zhen-sha?debug=1",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1175
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "panelPresent": true,
+        "panelHeading": "手势与键位",
+        "panelRect": {
+          "x": 1116,
+          "y": 192.140625,
+          "width": 300,
+          "height": 718.03125,
+          "right": 1416,
+          "bottom": 910.171875
+        },
+        "controlsCardRect": {
+          "x": 1116,
+          "y": 192.140625,
+          "width": 300,
+          "height": 379.734375,
+          "right": 1416,
+          "bottom": 571.875
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "格挡杀招"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "蓄起金棍"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "一棍击出"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "按下：格挡并开始蓄势"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "松开：蓄势后棍击，短按只格挡"
+          }
+        ],
+        "kbdTexts": [
+          "空格",
+          "Enter",
+          "空格",
+          "Enter"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": "手势与键盘键位",
+        "overlayTitle": "对决结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:zhen-sha.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-按下：格挡并开始蓄势",
+        "panel-row-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "after",
+      "game": "zhen-sha",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/after-zhen-sha-keyboard-320x640.png",
+      "fileName": "after-zhen-sha-keyboard-320x640.png",
+      "width": 320,
+      "height": 1844,
+      "bytes": 295876,
+      "sha256": "b98ade997cad781952d2d37b84b37e88ce8cfa2299ddf9385fb0f04a6093220f",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/zhen-sha?debug=1",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1844
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "panelPresent": true,
+        "panelHeading": "手势与键位",
+        "panelRect": {
+          "x": 12,
+          "y": 875.71875,
+          "width": 296,
+          "height": 710.03125,
+          "right": 308,
+          "bottom": 1585.75
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 875.71875,
+          "width": 296,
+          "height": 375.734375,
+          "right": 308,
+          "bottom": 1251.453125
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "格挡杀招"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "蓄起金棍"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "一棍击出"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "按下：格挡并开始蓄势"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "松开：蓄势后棍击，短按只格挡"
+          }
+        ],
+        "kbdTexts": [
+          "空格",
+          "Enter",
+          "空格",
+          "Enter"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": "手势与键盘键位",
+        "overlayTitle": "对决结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:zhen-sha.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-按下：格挡并开始蓄势",
+        "panel-row-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "2048",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/before-2048-keyboard-1440x1000.png",
+      "fileName": "before-2048-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 381154,
+      "sha256": "7625863edc06c474d609c49cdd464b428ab74bdc099db408b2895b4529e54ada",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/2048?debug=1&board=2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.&seed=135",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1084
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 698.109375,
+          "right": 1159,
+          "bottom": 890.25
+        },
+        "controlsCardRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 272.875,
+          "right": 1159,
+          "bottom": 465.015625
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "合并出 2048",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-absent-开始 / 继续",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "2048",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/before-2048-keyboard-320x640.png",
+      "fileName": "before-2048-keyboard-320x640.png",
+      "width": 320,
+      "height": 1544,
+      "bytes": 194236,
+      "sha256": "e1ec090248ee0196a0fa0d6996ff9f7d37bed9c2ac6dae517c8710cfdbf8330a",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/2048?debug=1&board=2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.&seed=135",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1544
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 599.796875,
+          "width": 296,
+          "height": 686.109375,
+          "right": 308,
+          "bottom": 1285.90625
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 599.796875,
+          "width": 296,
+          "height": 268.875,
+          "right": 308,
+          "bottom": 868.671875
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "合并出 2048",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:2048.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-absent-开始 / 继续",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/before-breakout-keyboard-1440x1000.png",
+      "fileName": "before-breakout-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 357622,
+      "sha256": "59d8d1bbf81a160cfdb2f56763eee8058c1284abfff31830fc9be730284ba5f1",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/breakout?debug=1&seed=99&steps=0",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1220
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 834.546875,
+          "right": 1159,
+          "bottom": 1026.6875
+        },
+        "controlsCardRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 332.3125,
+          "right": 1159,
+          "bottom": 524.453125
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "移动挡板"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "发球 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在球场上拖动挡板"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "空格",
+          "Enter",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "击碎整面砖墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "breakout",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/before-breakout-keyboard-320x640.png",
+      "fileName": "before-breakout-keyboard-320x640.png",
+      "width": 320,
+      "height": 1826,
+      "bytes": 213598,
+      "sha256": "b76452c023f3350254b3ec3aaf9b721583a6d7f92dd635402587e00d1edc26bc",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/breakout?debug=1&seed=99&steps=0",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1826
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 745.375,
+          "width": 296,
+          "height": 822.546875,
+          "right": 308,
+          "bottom": 1567.921875
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 745.375,
+          "width": 296,
+          "height": 328.3125,
+          "right": 308,
+          "bottom": 1073.6875
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "移动挡板"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "发球 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "在球场上拖动挡板"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "空格",
+          "Enter",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "击碎整面砖墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:breakout.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "minesweeper",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/before-minesweeper-keyboard-1440x1000.png",
+      "fileName": "before-minesweeper-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 263212,
+      "sha256": "052c91c5a0533587b33e5d94c6e78cdb42226af17e5f911244c3273f73027196",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1529
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 1142.890625,
+          "right": 1159,
+          "bottom": 1335.03125
+        },
+        "controlsCardRect": {
+          "x": 859,
+          "y": 192.140625,
+          "width": 300,
+          "height": 323.3125,
+          "right": 1159,
+          "bottom": 515.453125
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "翻开格子"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "插旗 / 取消旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "轻点翻开 / 长按插旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "重开 / 返回大厅"
+          }
+        ],
+        "kbdTexts": [],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "棋局结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:minesweeper.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-absent-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-absent-翻开当前格",
+        "panel-row-absent-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "minesweeper",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/before-minesweeper-keyboard-320x640.png",
+      "fileName": "before-minesweeper-keyboard-320x640.png",
+      "width": 320,
+      "height": 1953,
+      "bytes": 175383,
+      "sha256": "d6f5eb797f15bb00a86a5fb2ea270807daa54577c522eed5738af1bdad8a8dc3",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/minesweeper?debug=1&rows=9&cols=9&mineCount=10&safeFirst=1&mines=0,0;4,0;4,1;4,2;4,3;4,4;4,5;4,6;4,7;4,8",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1953
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 0,
+          "y": 591.96875,
+          "width": 320,
+          "height": 1126.890625,
+          "right": 320,
+          "bottom": 1718.859375
+        },
+        "controlsCardRect": {
+          "x": 0,
+          "y": 591.96875,
+          "width": 320,
+          "height": 319.3125,
+          "right": 320,
+          "bottom": 911.28125
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "翻开格子"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "插旗 / 取消旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "轻点翻开 / 长按插旗"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "重开 / 返回大厅"
+          }
+        ],
+        "kbdTexts": [],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "棋局结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:minesweeper.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-absent-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-absent-翻开当前格",
+        "panel-row-absent-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "snake",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/before-snake-keyboard-1440x1000.png",
+      "fileName": "before-snake-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 372942,
+      "sha256": "0e4d83c5453a2636ba231a6019dfb34104c5e73f524b0ddd26e25748adf48f76",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 919,
+          "y": 192.140625,
+          "width": 300,
+          "height": 860.484375,
+          "right": 1219,
+          "bottom": 1052.625
+        },
+        "controlsCardRect": {
+          "x": 919,
+          "y": 192.140625,
+          "width": 300,
+          "height": 391.75,
+          "right": 1219,
+          "bottom": 583.890625
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "←",
+              "↓",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "转向"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "开始 / 暂停"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "滑动或方向键"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "←",
+          "↓",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "snake",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/before-snake-keyboard-320x640.png",
+      "fileName": "before-snake-keyboard-320x640.png",
+      "width": 320,
+      "height": 1864,
+      "bytes": 188833,
+      "sha256": "01cf84faf5db0dddb2ca5bd8a651d31535220cdce31516eaf13f4f8b03672ad7",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/snake?debug=1&food=11,10&seed=7&ticks=3",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 757.828125,
+          "width": 296,
+          "height": 848.484375,
+          "right": 308,
+          "bottom": 1606.3125
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 757.828125,
+          "width": 296,
+          "height": 387.75,
+          "right": 308,
+          "bottom": 1145.578125
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "↑",
+              "←",
+              "↓",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "转向"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "开始 / 暂停"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "重新开始"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "滑动或方向键"
+          }
+        ],
+        "kbdTexts": [
+          "↑",
+          "←",
+          "↓",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D",
+          "空格",
+          "Enter",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "吃掉果实，别撞墙",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/before-tetris-keyboard-1440x1000.png",
+      "fileName": "before-tetris-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 318315,
+      "sha256": "c51b2525dd06ae9d596aafc206925c3464648adcff7494e7a2e2c49f6fad427e",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 789,
+          "y": 192.140625,
+          "width": 300,
+          "height": 1058.921875,
+          "right": 1089,
+          "bottom": 1251.0625
+        },
+        "controlsCardRect": {
+          "x": 789,
+          "y": 338.140625,
+          "width": 300,
+          "height": 454.1875,
+          "right": 1089,
+          "bottom": 792.328125
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "左右移动"
+          },
+          {
+            "keys": [
+              "↑",
+              "W"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "旋转"
+          },
+          {
+            "keys": [
+              "↓",
+              "S"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "加速下落"
+          },
+          {
+            "keys": [
+              "空格"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "硬降到底"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "↑",
+          "W",
+          "↓",
+          "S",
+          "空格",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "堆出你的最高分",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "tetris",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/before-tetris-keyboard-320x640.png",
+      "fileName": "before-tetris-keyboard-320x640.png",
+      "width": 320,
+      "height": 2134,
+      "bytes": 213055,
+      "sha256": "4c4bf171870858ddf1db24950108a9f6bf1604d0dd5e98dbe6dbe731dd356089",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/tetris?debug=1&seed=424242&piece=T",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "ready",
+        "panelPresent": true,
+        "panelHeading": "操作",
+        "panelRect": {
+          "x": 12,
+          "y": 833.484375,
+          "width": 296,
+          "height": 1042.921875,
+          "right": 308,
+          "bottom": 1876.40625
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 975.484375,
+          "width": 296,
+          "height": 450.1875,
+          "right": 308,
+          "bottom": 1425.671875
+        },
+        "panelRows": [
+          {
+            "keys": [
+              "←",
+              "→",
+              "A",
+              "D"
+            ],
+            "codes": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "action": "左右移动"
+          },
+          {
+            "keys": [
+              "↑",
+              "W"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "旋转"
+          },
+          {
+            "keys": [
+              "↓",
+              "S"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "加速下落"
+          },
+          {
+            "keys": [
+              "空格"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "硬降到底"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "codes": [
+              null,
+              null
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "codes": [
+              null
+            ],
+            "action": "重新开始"
+          }
+        ],
+        "kbdTexts": [
+          "←",
+          "→",
+          "A",
+          "D",
+          "↑",
+          "W",
+          "↓",
+          "S",
+          "空格",
+          "P",
+          "Esc",
+          "R"
+        ],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": null,
+        "overlayTitle": "堆出你的最高分",
+        "overlayHidden": false,
+        "primary": {
+          "text": "开始游戏",
+          "disabled": false
+        },
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "zhen-sha",
+      "viewport": "1440x1000",
+      "file": "evidence/plan-1691/before-zhen-sha-keyboard-1440x1000.png",
+      "fileName": "before-zhen-sha-keyboard-1440x1000.png",
+      "width": 1440,
+      "height": 1000,
+      "bytes": 531927,
+      "sha256": "c7c2b3ba75fa3e18e5b65fb51173959375008602cfa7ada425a8d7ef45c8e863",
+      "fullPage": false,
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/zhen-sha?debug=1",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1159
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "panelPresent": true,
+        "panelHeading": "三种手势",
+        "panelRect": {
+          "x": 1116,
+          "y": 192.140625,
+          "width": 300,
+          "height": 605.171875,
+          "right": 1416,
+          "bottom": 797.3125
+        },
+        "controlsCardRect": {
+          "x": 1116,
+          "y": 192.140625,
+          "width": 300,
+          "height": 266.875,
+          "right": 1416,
+          "bottom": 459.015625
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "格挡杀招"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "蓄起金棍"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "一棍击出"
+          }
+        ],
+        "kbdTexts": [],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": "三种手势",
+        "overlayTitle": "对决结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:zhen-sha.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-absent-按下：格挡并开始蓄势",
+        "panel-row-absent-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ]
+    },
+    {
+      "phase": "before",
+      "game": "zhen-sha",
+      "viewport": "320x640",
+      "file": "evidence/plan-1691/before-zhen-sha-keyboard-320x640.png",
+      "fileName": "before-zhen-sha-keyboard-320x640.png",
+      "width": 320,
+      "height": 1684,
+      "bytes": 273081,
+      "sha256": "49b7e832fc47904c236df433a7dc66184174cd7bbf7bb25dc4be8c0e2e779be6",
+      "fullPage": true,
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "probe": {
+        "hash": "#/games/zhen-sha?debug=1",
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "document": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1684
+        },
+        "environment": {
+          "prefersDark": true,
+          "prefersReducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        },
+        "status": "playing",
+        "panelPresent": true,
+        "panelHeading": "三种手势",
+        "panelRect": {
+          "x": 12,
+          "y": 828.671875,
+          "width": 296,
+          "height": 597.171875,
+          "right": 308,
+          "bottom": 1425.84375
+        },
+        "controlsCardRect": {
+          "x": 12,
+          "y": 828.671875,
+          "width": 296,
+          "height": 262.875,
+          "right": 308,
+          "bottom": 1091.546875
+        },
+        "panelRows": [
+          {
+            "keys": [],
+            "codes": [],
+            "action": "格挡杀招"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "蓄起金棍"
+          },
+          {
+            "keys": [],
+            "codes": [],
+            "action": "一棍击出"
+          }
+        ],
+        "kbdTexts": [],
+        "kbdCodes": [],
+        "keyboardHelpIds": [],
+        "gestureHintsLabel": "三种手势",
+        "overlayTitle": "对决结束",
+        "overlayHidden": true,
+        "primary": null,
+        "primaryFocused": false,
+        "focused": {
+          "tag": "main",
+          "testId": null,
+          "className": "view view--game",
+          "visible": true,
+          "focusVisible": true,
+          "hiddenAncestor": false
+        },
+        "runSaveKeys": [],
+        "storageKeys": [
+          "playground:v1:zhen-sha.lastPlayed"
+        ]
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-absent-按下：格挡并开始蓄势",
+        "panel-row-absent-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    }
+  ],
+  "assertions": {
+    "before": {
+      "2048 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-absent-开始 / 继续",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "2048 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-absent-开始 / 继续",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "breakout 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "breakout 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-absent-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "minesweeper 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-absent-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-absent-翻开当前格",
+        "panel-row-absent-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "minesweeper 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-absent-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-absent-翻开当前格",
+        "panel-row-absent-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "snake 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "snake 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "tetris 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "tetris 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "zhen-sha 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-absent-按下：格挡并开始蓄势",
+        "panel-row-absent-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "zhen-sha 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-absent-按下：格挡并开始蓄势",
+        "panel-row-absent-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    },
+    "after": {
+      "2048 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-开始 / 继续",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "2048 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-滑动并合并",
+        "panel-row-开始 / 重新开始",
+        "panel-row-开始 / 继续",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "breakout 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "breakout 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-移动挡板",
+        "panel-row-发球 / 继续",
+        "panel-row-重新开始",
+        "panel-row-暂停 / 继续",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "minesweeper 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-翻开当前格",
+        "panel-row-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "minesweeper 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-翻开格子",
+        "panel-row-插旗 / 取消旗",
+        "panel-row-轻点翻开 / 长按插旗",
+        "panel-row-重开 / 返回大厅",
+        "panel-row-棋盘焦点上移 / 棋盘焦点下移 / 棋盘焦点左移 / 棋盘焦点右移",
+        "panel-row-翻开当前格",
+        "panel-row-切换插旗",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "snake 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "snake 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-转向",
+        "panel-row-开始 / 暂停",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "tetris 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "tetris 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-title",
+        "overlay-hidden",
+        "primary-label",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "panel-row-左右移动",
+        "panel-row-旋转",
+        "panel-row-加速下落",
+        "panel-row-硬降到底",
+        "panel-row-暂停 / 继续",
+        "panel-row-重新开始",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "primary-focus-visible",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ],
+      "zhen-sha 1440x1000": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-按下：格挡并开始蓄势",
+        "panel-row-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "png-height",
+        "controls-panel-in-capture"
+      ],
+      "zhen-sha 320x640": [
+        "no-console-or-page-errors",
+        "viewport-matches",
+        "scenario-hash",
+        "dark-reduced-motion",
+        "locale-timezone",
+        "no-horizontal-scroll",
+        "game-status",
+        "panel-present",
+        "panel-heading",
+        "overlay-hidden",
+        "primary-absent",
+        "kbd-texts",
+        "kbd-codes",
+        "keyboard-help-ids",
+        "gesture-hints-label",
+        "panel-row-格挡杀招",
+        "panel-row-蓄起金棍",
+        "panel-row-一棍击出",
+        "panel-row-按下：格挡并开始蓄势",
+        "panel-row-松开：蓄势后棍击，短按只格挡",
+        "no-run-save",
+        "focused-visible",
+        "primary-focus",
+        "png-width",
+        "full-page-height-covers-viewport",
+        "full-page-height-covers-document",
+        "controls-panel-in-capture"
+      ]
+    }
+  }
+}
