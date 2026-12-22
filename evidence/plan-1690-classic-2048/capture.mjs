@@ -17,13 +17,13 @@
  *
  * Prepare the archive trees on the host (the container does not see git):
  *
- *   mkdir -p .plan/plan-1690-implement-0-before .plan/plan-1690-implement-0-after
- *   git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-implement-0-before
- *   git archive <after-commit> | tar -x -C .plan/plan-1690-implement-0-after
+ *   mkdir -p .plan/plan-1690-classic-2048-before .plan/plan-1690-classic-2048-after
+ *   git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-classic-2048-before
+ *   git archive <after-commit> | tar -x -C .plan/plan-1690-classic-2048-after
  *
  * Then run through the container entry:
  *
- *   npm run screenshots:container -- evidence/plan-1690-implement-0/capture.mjs
+ *   npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -60,19 +60,19 @@ import {
 } from '../../scripts/lib/preview-port.mjs';
 import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
 
-const SCRIPT_NAME = 'evidence/plan-1690-implement-0/capture.mjs';
-const EVIDENCE_DIR = 'evidence/plan-1690-implement-0';
+const SCRIPT_NAME = 'evidence/plan-1690-classic-2048/capture.mjs';
+const EVIDENCE_DIR = 'evidence/plan-1690-classic-2048';
 const REPORT_NAME = 'capture-report.json';
 const DEFAULT_PREVIEW_PORT = 4695;
-const TEMP_DIR = '.plan/plan-1690-implement-0-captures';
-const BEFORE_ROOT = '.plan/plan-1690-implement-0-before';
-const AFTER_ROOT = '.plan/plan-1690-implement-0-after';
+const TEMP_DIR = '.plan/plan-1690-classic-2048-captures';
+const BEFORE_ROOT = '.plan/plan-1690-classic-2048-before';
+const AFTER_ROOT = '.plan/plan-1690-classic-2048-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = 'ae7ed2df745a75fe585bd12a70f3cdac04490a3d';
+const AFTER_COMMIT = '64b0516d839445f0f1210a0b8b42395af957d708';
 const BEFORE_VIEW_SHA256 =
   '3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40';
 const AFTER_VIEW_SHA256 =
-  'd3983340ce4da86e128f9e00067c21fe39fa7d366003678fd667b5e37dbb0075';
+  '157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5';
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
@@ -590,7 +590,7 @@ try {
       },
     },
     captureCommand:
-      'npm run screenshots:container -- evidence/plan-1690-implement-0/capture.mjs',
+      'npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs',
     engine: ENGINE,
     browserVersion: browser.version(),
     theme: COLOR_SCHEME,

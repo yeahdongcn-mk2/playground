@@ -2,19 +2,19 @@
   "title": "2048 keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "ae7ed2df745a75fe585bd12a70f3cdac04490a3d",
-  "afterShort": "ae7ed2df",
+  "afterCommit": "64b0516d839445f0f1210a0b8b42395af957d708",
+  "afterShort": "64b0516d",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
       "viewSha256": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40"
     },
     "after": {
-      "commit": "ae7ed2df745a75fe585bd12a70f3cdac04490a3d",
-      "viewSha256": "d3983340ce4da86e128f9e00067c21fe39fa7d366003678fd667b5e37dbb0075"
+      "commit": "64b0516d839445f0f1210a0b8b42395af957d708",
+      "viewSha256": "157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5"
     }
   },
-  "captureCommand": "npm run screenshots:container -- evidence/plan-1690-implement-0/capture.mjs",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1690-classic-2048/capture.mjs",
   "engine": "chromium",
   "browserVersion": "156.0.8078.80",
   "theme": "dark",
@@ -477,8 +477,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 241235,
-      "sha256": "c23df55279eb7ba3e07ba36acc1bb4f8340f107bb098f9d156989ffb02d80f87",
+      "bytes": 241243,
+      "sha256": "e01f50487a18a38e1a80cd67b5dbdb5cf0cdaff25d2fb98cc114c37ddc3da4b0",
       "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
       "probe": {
         "status": "已暂停",
