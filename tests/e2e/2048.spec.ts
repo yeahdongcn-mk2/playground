@@ -1,3 +1,4 @@
+import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { define2048ResumeCases } from './2048-resume-cases';
 import {
   expect,
@@ -629,3 +630,5 @@ test.describe('2048 rendering and teardown', () => {
 define2048SettlementAchievementCases();
 
 define2048ResumeCases();
+
+defineClassicKeyboardCases('2048');

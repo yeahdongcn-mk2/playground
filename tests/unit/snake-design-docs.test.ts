@@ -107,7 +107,11 @@ function listedSnakeTests(
         for (const test of spec.tests ?? []) {
           if (
             typeof test.projectName !== 'string' ||
-            !/^snake(?:-|\.)/.test(file)
+            (!/^snake(?:-|\.)/.test(file) &&
+              !(
+                file === 'classic-keyboard-cases.ts' &&
+                /^snake\b/.test(spec.title ?? '')
+              ))
           ) {
             continue;
           }
@@ -264,11 +268,25 @@ describe('snake design doc e2e counts and coverage', () => {
     const resumeTotal = snakeRows.filter(
       (row) => row.file === 'snake-resume-cases.ts',
     ).length;
+    const classicCases = desktop.filter(
+      (row) => row.file === 'classic-keyboard-cases.ts',
+    ).length;
+    const classicTotal = snakeRows.filter(
+      (row) => row.file === 'classic-keyboard-cases.ts',
+    ).length;
 
     expect(desktopSpec).toBeGreaterThan(0);
     expect(mobileCases).toBeGreaterThan(0);
     expect(pixelCases).toBeGreaterThan(0);
     expect(resumeCases).toBeGreaterThan(0);
+    expect(classicCases).toBeGreaterThan(0);
+    expect(
+      mobile.filter((row) => row.file === 'classic-keyboard-cases.ts').length,
+    ).toBe(classicCases);
+    expect(
+      webkit.filter((row) => row.file === 'classic-keyboard-cases.ts').length,
+    ).toBe(classicCases);
+    expect(classicTotal).toBe(classicCases * 3);
     expect(
       webkit.filter((row) => row.file === 'snake-mobile-cases.ts').length,
     ).toBe(mobileCases);
@@ -300,7 +318,10 @@ describe('snake design doc e2e counts and coverage', () => {
       `\`tests/e2e/snake-pixels.ts\`（${pixelCases} 个共享像素用例，在三个项目各跑一遍，共 ${pixelTotal} 条）`,
     );
     expect(E2E).toContain(
-      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases} + ${resumeCases}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases}），共 ${snakeRows.length} 条`,
+      `\`tests/e2e/classic-keyboard-cases.ts\`（${classicCases} 个共享键盘闭环用例，在三个项目各跑一遍，共 ${classicTotal} 条）`,
+    );
+    expect(E2E).toContain(
+      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases} + ${resumeCases} + ${classicCases}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases} + ${classicCases}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases} + ${classicCases}），共 ${snakeRows.length} 条`,
     );
   });
 

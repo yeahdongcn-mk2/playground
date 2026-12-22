@@ -1,3 +1,4 @@
+import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { defineBreakoutMobileCases } from './breakout-mobile-cases';
 import { defineBreakoutResumeCases } from './breakout-resume-cases';
 import { defineBreakoutSettlementAchievementCases } from './settlement-achievement-cases';
@@ -9,3 +10,4 @@ import { defineBreakoutSettlementAchievementCases } from './settlement-achieveme
 defineBreakoutMobileCases();
 defineBreakoutSettlementAchievementCases();
 defineBreakoutResumeCases();
+defineClassicKeyboardCases('breakout');
