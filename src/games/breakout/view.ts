@@ -1142,6 +1142,7 @@ export async function mountBreakout(
     if (next === currentDifficulty) {
       return;
     }
+    const wasPaused = paused;
     paused = false;
     pendingResume = null;
     runSaveActive = false;
@@ -1158,6 +1159,11 @@ export async function mountBreakout(
     roundSeed = nextSeed();
     engine.setConfig(engineConfig(next), roundSeed);
     started = engine.currentStatus !== 'ready';
+    if (wasPaused) {
+      // A reset from the paused overlay is a new round, not a pause: replace
+      // the pause copy even when the fresh state does not change `lastStatus`.
+      setText(announcer, announcerMessageFor('breakout', 'restart'));
+    }
     if (started && runSaveMode !== null) {
       runSaveActive = true;
     }
@@ -1248,6 +1254,7 @@ export async function mountBreakout(
   }
 
   function restartRun(): void {
+    const wasPaused = paused;
     paused = false;
     blurActiveElement();
     clearSettlementActions();
@@ -1260,6 +1267,11 @@ export async function mountBreakout(
     roundSeed = nextSeed();
     engine.restart(roundSeed);
     started = engine.currentStatus !== 'ready';
+    if (wasPaused) {
+      // Restarting from the paused overlay replaces the pause copy even though
+      // the engine was already running, so the status transition is a no-op.
+      setText(announcer, announcerMessageFor('breakout', 'restart'));
+    }
     if (!started) {
       startRun();
       return;
