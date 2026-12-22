@@ -70,11 +70,11 @@ const TEMP_DIR = '.plan/plan-1690-classic-breakout-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = 'beb7d77ef6346c758a9bebf66f59a33e9fccf7b4';
+const AFTER_COMMIT = '869d8479e973704b2e6513d466b5a21417c6dcf7';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =
-  '026d376b49e4e67df5cf42c49ececfed3b372e8fbc8dad7012e503574f011b2b';
+  '1180a35d7033a0ba005d69c4253a2c7099bb1e0afca6edc7fc6c40a6cd4dedce';
 const BEFORE_SCENE_SHA256 =
   '0221a935a2d5aa45e970b638103bcc1074660e975e36f33d511d132f4cef1c7e';
 const AFTER_SCENE_SHA256 =
@@ -673,7 +673,7 @@ try {
   const report = {
     script: SCRIPT_NAME,
     issue: 1690,
-    subtask: 't1-fix-2',
+    subtask: 't1',
     title: 'Breakout keyboard panel and pause loop Before / After evidence (Issue #1690)',
     baselineCommit: BEFORE_COMMIT,
     baselineShort: BEFORE_COMMIT.slice(0, 8),

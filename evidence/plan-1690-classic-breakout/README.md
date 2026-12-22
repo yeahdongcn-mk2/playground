@@ -1,16 +1,16 @@
-# 打砖块操作面板与键盘暂停闭环 Before / After 证据（Issue #1690 t1 / PR #1762）
+# 打砖块操作面板与键盘暂停闭环 Before / After 证据（Issue #1690 t1）
 
-本目录是 Issue #1690 第 0 条子任务（t1，PR #1762）键盘面板与暂停闭环改动要求的真实构建截图证据。改动把 `src/games/breakout/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('breakout')` 驱动，新增「`P` / `Esc` 暂停 / 继续」一行并给键帽加 `data-code`，同时在场景层补齐 `KeyP` / `Escape` 暂停与继续、`data-status="paused"`、共享 announcer 播报以及暂停遮罩与继续按钮。
+本目录是 Issue #1690 第 0 条子任务（t1）键盘面板与暂停闭环改动要求的真实构建截图证据。改动把 `src/games/breakout/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('breakout')` 驱动，新增「`P` / `Esc` 暂停 / 继续」一行并给键帽加 `data-code`，同时在场景层补齐 `KeyP` / `Escape` 暂停与继续、`data-status="paused"`、共享 announcer 播报以及暂停遮罩与继续按钮。
 
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有「方向键 / 空格 Enter / `R` / 触屏」四行，`<kbd>` 为手写文案且没有 `data-code`；按 `P` 没有暂停行为，状态保持「进行中」，遮罩隐藏。
-- **After 变更**：`beb7d77ef6346c758a9bebf66f59a33e9fccf7b4`（PR #1762 的产品提交）。操作面板 5 行，新增「`P` / `Esc` 暂停 / 继续」，9 个 `<kbd>` 都带共享表对应的 `data-code`；同一「开始 + 按 `P`」场景显示「已暂停」（`data-status="paused"`）、`PAUSED` 遮罩、继续按钮并播报「游戏已暂停」。本轮修复只新增本证据目录与守卫单测，不改产品源码，因此最终 head 的产品树与 `beb7d77e` 一致。
+- **After 变更**：`869d8479e973704b2e6513d466b5a21417c6dcf7`（本任务产品提交）。操作面板 5 行，新增「`P` / `Esc` 暂停 / 继续」，9 个 `<kbd>` 都带共享表对应的 `data-code`；同一「开始 + 按 `P`」场景显示「已暂停」（`data-status="paused"`）、`PAUSED` 遮罩、继续按钮并播报「游戏已暂停」。本证据提交只更新证据目录与守卫单测，不改产品运行时代码，因此最终 head 的构建输入与 `869d8479` 一致。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按操作面板、场景、样式与共享键位契约源码的 sha256 钉住两棵树（Before 尚无 `keyboard-controls.ts`），漂移即拒绝采集：
 
 | 阶段 | 提交 | `view.ts` sha256 | `scene.ts` sha256 | `breakout.css` sha256 | `app.css` sha256 | `keyboard-controls.ts` sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before | `9cd2abae4877eaff0b2b40a1585fc665993e63fc` | `139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1` | `0221a935a2d5aa45e970b638103bcc1074660e975e36f33d511d132f4cef1c7e` | `795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` | — |
-| After | `beb7d77ef6346c758a9bebf66f59a33e9fccf7b4` | `026d376b49e4e67df5cf42c49ececfed3b372e8fbc8dad7012e503574f011b2b` | `aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a` | `795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
+| After | `869d8479e973704b2e6513d466b5a21417c6dcf7` | `1180a35d7033a0ba005d69c4253a2c7099bb1e0afca6edc7fc6c40a6cd4dedce` | `aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a` | `795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8` | `318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa` | `b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a` |
 
 ## 同一采集场景
 
@@ -34,11 +34,11 @@
 | 场景 | 视口 | 文件 | PNG 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
 | ready | desktop-1440x1000 | [`before-breakout-ready-desktop-1440x1000.png`](./before-breakout-ready-desktop-1440x1000.png) | 1440×1000 | 357622 | `59d8d1bbf81a160cfdb2f56763eee8058c1284abfff31830fc9be730284ba5f1` |
-| paused | desktop-1440x1000 | [`before-breakout-paused-desktop-1440x1000.png`](./before-breakout-paused-desktop-1440x1000.png) | 1440×1000 | 247021 | `11066b085b3026c5b115037a6a32f43b03a841bb248e67a2ab47f3376f813052` |
+| paused | desktop-1440x1000 | [`before-breakout-paused-desktop-1440x1000.png`](./before-breakout-paused-desktop-1440x1000.png) | 1440×1000 | 247026 | `0682e13ca9836309881cba8ceea01f4909d859a93bcdc0dbb075efeb4324612e` |
 | ready | mobile-320x640 | [`before-breakout-ready-mobile-320x640.png`](./before-breakout-ready-mobile-320x640.png) | 640×3652 | 584038 | `4c320b3fc513e8601d1f18341cf86319687fea0d240af6499d3d40db934ff69c` |
 | paused | mobile-320x640 | [`before-breakout-paused-mobile-320x640.png`](./before-breakout-paused-mobile-320x640.png) | 640×3652 | 400611 | `c58e83624e7d93010425304ff3b2bc726981087b2993fa642f11e2e2871e65c8` |
 
-### After（`beb7d77e`）
+### After（`869d8479`）
 
 | 场景 | 视口 | 文件 | PNG 尺寸 | 字节 | sha256 |
 | --- | --- | --- | --- | --- | --- |
@@ -57,6 +57,6 @@
 npm run deps:worktree
 mkdir -p .plan/plan-1690-classic-breakout-before .plan/plan-1690-classic-breakout-after
 git archive 9cd2abae4877eaff0b2b40a1585fc665993e63fc | tar -x -C .plan/plan-1690-classic-breakout-before
-git archive beb7d77ef6346c758a9bebf66f59a33e9fccf7b4 | tar -x -C .plan/plan-1690-classic-breakout-after
+git archive 869d8479e973704b2e6513d466b5a21417c6dcf7 | tar -x -C .plan/plan-1690-classic-breakout-after
 npm run screenshots:container -- evidence/plan-1690-classic-breakout/capture.mjs
 ```
