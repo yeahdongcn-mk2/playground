@@ -630,7 +630,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 634 passed（桌面 278 + 手机 182 + WebKit 174）
+npm run test:e2e     # 640 passed（桌面 282 + 手机 183 + WebKit 175）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -675,6 +675,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 
 扫雷与镇煞的仅键盘闭环同样由共享模块在三端接线：桌面 `tests/e2e/minesweeper.spec.ts` / `tests/e2e/zhen-sha.spec.ts`、Pixel 7 `minesweeper.mobile.spec.ts` / `zhen-sha.mobile.spec.ts` 与 mobile-webkit `tests/e2e/minesweeper.mobile.webkit.spec.ts` / `tests/e2e/zhen-sha.mobile.webkit.spec.ts` 只接线 `tests/e2e/minesweeper-keyboard-cases.ts` 的 `defineMinesweeperKeyboardCases()` 与 `tests/e2e/zhen-sha-keyboard-cases.ts` 的 `defineZhenShaKeyboardCases()`。扫雷覆盖仅键盘起步、方向键移动与边界钳制、KeyF 插旗 / 取消、Enter / Space 翻开且只触发一次、固定 seed 通关、320×640 无横向滚动与零网络；镇煞覆盖仅键盘格挡 / 蓄势 / 棍击打到结算、短按只格挡、聚焦交互控件保留原生激活、repeat 不重复触发、固定步长 `?debug=1` 键盘通关、375×667 三动作首屏与既有结算动作回归、零 fetch / XHR / WebSocket 且无 console error。六款完整游戏的仅键盘闭环在三端均不新增 skip。
 
+贪食蛇双人同屏的三端 e2e 由共享 `tests/e2e/snake-duel-cases.ts` 提供：桌面 `tests/e2e/snake.spec.ts` 接线 `defineSnakeDuelDesktopCases()`，从普通入口 `snake-duel-start` 进入双人局，方向键与 WASD 分别驱动玩家 1 与玩家 2，覆盖玩家 1 胜、玩家 2 胜、平局三种结算文案、「再来一局」重开与返回大厅，全程零 fetch / XHR / WebSocket 且无 console error，并证明预置的 `snake.run`、12 个分档最高分键、难度偏好、`report.history`、`achievement.progress`、`daily.history`、`ghost.history` 逐字节不变、双人局不出现续玩提示、返回大厅后单人续玩入口仍在；`tests/e2e/snake.mobile.spec.ts` 与 `tests/e2e/snake.mobile.webkit.spec.ts` 接线同模块 `defineSnakeDuelMobileCases()`，断言 `snake-duel-start` 不可见、320×640 无横向滚动且单人 D-pad 不回归。
+
 2048 的 reload / 同路由重开覆盖：`tests/e2e/2048-helpers.ts` 的 `open2048` 在页面已位于 2048 路由时先给旧调试 API 打 `__open2048Stale` 标记，再用 `history.replaceState` 只替换 hash 后调用 `page.reload()` 强制加载新文档，并轮询确认 `window.__playground` 属于新挂载实例；手机共享用例 `tests/e2e/2048-mobile-cases.ts` 在 reload 后同路由重开前标记旧文档 / 旧实例，随后断言旧文档 / 旧实例不残留且新实例的 board / seed / score / status 就绪；桌面 `tests/e2e/2048.spec.ts` 的两条 reload 后同路由重开用例保留新实例的 board / seed / score / status / best / 难度档断言；回归用例 `tests/e2e/2048-open-instance.spec.ts` 覆盖旧文档 / 旧实例不残留、`MERGE_BOARD` 与首次 `ArrowLeft` 得 8 分。`tests/unit/browser-coverage-docs.test.ts` 中的 2048 同路由重开守卫锁定上述旧文档 / 旧实例标记、`history.replaceState` 后的 `page.reload()` 新文档加载与就绪断言，删减或弱化任一标记或断言都会失败。
 
 **PWA 离线语义**（#873）：
@@ -705,7 +707,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/minesweeper.difficulty.mobile.webkit.spec.ts`：触屏难度预设、自定义表单校验与大棋盘提示，复用 `tests/e2e/minesweeper-difficulty-mobile-cases.ts`。
   - `tests/e2e/minesweeper.narrow.webkit.spec.ts`：320×640、360×640、375×667、412×839 视口矩阵。四个视口都断言 81 格最小尺寸、无横向溢出，剩余雷数 / 计时器 / 返回大厅 / touch-hint 与重开入口在首屏内；环境假设用例还记录真实 tap 的 pointerdown / pointerup / click，断言 pointerdown 的 touch id 与 release click 的 mouse id 不同，并断言注入事件与真实形状一致；360×640 / 375×667 的短窄首屏入口由 Chromium 与 WebKit 两套矩阵共同断言，不再单独跟踪。
   - `tests/e2e/snake-pixels.mobile.webkit.spec.ts`：贪食蛇三端共享的 canvas 像素用例——READY 棋盘 / 蛇头 / 蛇身 / 固定果实 / 叶片，以及移动后与吃固定果实后的像素签名变化，复用 `tests/e2e/snake-pixels.ts` 的 `defineSnakePixelCases()`；桌面入口为 `tests/e2e/snake-pixels.spec.ts`，Chromium 手机入口为 `tests/e2e/snake-pixels.mobile.spec.ts`，三端只接线不复制断言。
-  - `tests/e2e/snake.mobile.webkit.spec.ts`：贪食蛇手机端的 D-pad 触屏、方向键与触屏混用、暂停、死亡与重开，复用 `tests/e2e/snake-mobile-cases.ts`。
+  - `tests/e2e/snake.mobile.webkit.spec.ts`：贪食蛇手机端的 D-pad 触屏、方向键与触屏混用、暂停、死亡与重开，复用 `tests/e2e/snake-mobile-cases.ts`；另与桌面和 Chromium 手机入口接线共享 `tests/e2e/snake-duel-cases.ts`，手机断言 `snake-duel-start` 不可见、320×640 无横向滚动，桌面覆盖双人入口 / 控制 / 三种结算 / 存储隔离。
   - `tests/e2e/tetris.mobile.webkit.spec.ts`：俄罗斯方块手机端的触屏按钮移动 / 旋转 / 暂停 / 硬降、堆顶结束与重开，复用 `tests/e2e/tetris-mobile-cases.ts`。
   - `tests/e2e/2048.mobile.webkit.spec.ts`：2048 手机端从 READY 遮罩滑动开始、合并计分、新纪录与无路可走两种结算与无横向溢出，复用 `tests/e2e/2048-mobile-cases.ts`；触摸滑动由跨引擎指针事件 helper 注入；另接线 `tests/e2e/2048-resume-cases.ts` 的 `define2048ResumeCases()` 三端共享续玩用例。
   - `tests/e2e/breakout.mobile.webkit.spec.ts`：打砖块手机端拖动挡板到右半场与无横向溢出，复用 `tests/e2e/breakout-mobile-cases.ts`；触摸拖动由同一个跨引擎指针事件 helper 注入；另接线 `tests/e2e/breakout-resume-cases.ts` 的 `defineBreakoutResumeCases()` 三端共享续玩用例。

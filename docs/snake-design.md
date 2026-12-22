@@ -98,9 +98,9 @@ src/games/snake/
 
 `src/games/snake/debug.test.ts` 另行覆盖 seed / ticks 参数解析；截图确定性护栏（脚本常量、view / scene 接线、固定 tick 循环、READY 标题颜色 / 过渡与 WebKit 捕获等待条件，以及提交页之前的同一 READY 场景一次性预热页）在 `tests/unit/capture-snake-determinism.test.ts`。
 
-### 端到端（63）
+### 端到端（69）
 
-`tests/e2e/snake.spec.ts`（桌面 20 个）、共享的 `tests/e2e/snake-mobile-cases.ts`（手机 5 个，Chromium 手机与 WebKit 手机各运行一遍，共 10 条）、共享的 `tests/e2e/snake-resume-cases.ts`（7 个共享续玩用例，在三个项目各跑一遍，共 21 条）、共享的 `tests/e2e/snake-pixels.ts`（3 个共享像素用例，在三个项目各跑一遍，共 9 条）与共享的 `tests/e2e/classic-keyboard-cases.ts`（1 个共享键盘闭环用例，在三个项目各跑一遍，共 3 条）覆盖；合计桌面 31 条（20 + 3 + 7 + 1）、手机 16 条（5 + 3 + 7 + 1）、WebKit 16 条（5 + 3 + 7 + 1），共 63 条。手机用例由 `tests/e2e/snake.mobile.spec.ts` 与 `tests/e2e/snake.mobile.webkit.spec.ts` 分别接入 Chromium `mobile` 与 WebKit `mobile-webkit` 项目，两个引擎运行同一份断言：
+`tests/e2e/snake.spec.ts`（桌面 20 个）、共享的 `tests/e2e/snake-mobile-cases.ts`（手机 5 个，Chromium 手机与 WebKit 手机各运行一遍，共 10 条）、共享的 `tests/e2e/snake-resume-cases.ts`（7 个共享续玩用例，在三个项目各跑一遍，共 21 条）、共享的 `tests/e2e/snake-pixels.ts`（3 个共享像素用例，在三个项目各跑一遍，共 9 条）、共享的 `tests/e2e/snake-duel-cases.ts`（桌面 4 个双人用例在 Chromium 桌面运行，手机 1 个双人用例在 Chromium 手机与 WebKit 手机各运行一遍，共 6 条）与共享的 `tests/e2e/classic-keyboard-cases.ts`（1 个共享键盘闭环用例，在三个项目各跑一遍，共 3 条）覆盖；合计桌面 35 条（20 + 3 + 7 + 1 + 4）、手机 17 条（5 + 3 + 7 + 1 + 1）、WebKit 17 条（5 + 3 + 7 + 1 + 1），共 69 条。手机用例由 `tests/e2e/snake.mobile.spec.ts` 与 `tests/e2e/snake.mobile.webkit.spec.ts` 分别接入 Chromium `mobile` 与 WebKit `mobile-webkit` 项目，两个引擎运行同一份断言：
 
 - 从大厅卡片进入、返回大厅；聚焦「返回大厅」时按 Enter 正常导航，不会被游戏快捷键截获。
 - 开始、吃固定位置果实、增长、得分、最高分持久化与刷新。
@@ -116,8 +116,9 @@ src/games/snake/
 - 续玩共享用例：`tests/e2e/snake-resume-cases.ts` 的 `defineSnakeResumeCases()` 在桌面、Chromium 手机与 WebKit 手机各运行 7 条，覆盖刷新后「继续上一局」/「重新开始」双入口与唯一 `data-action="primary"`、继续后恢复引擎 / HUD / 蛇身 / 分数 / 难度并可继续操作、结算清除 `snake.run` 且重进无提示、重新开始只删本键并新开一局，以及 320×640 两按钮在视口内、不重叠且触控高度 ≥44px；跨模式断言另覆盖挑战局不读写删任何 `.run` 键且无续玩入口、损坏 `.run` 自愈只删本键且其它 `playground:v1:` 键逐字节不变、`?daily=<不匹配日期>` 不显示续玩入口且不改写或删除原键。
 - 结算成就共享用例由 `tests/e2e/settlement-achievement-cases.ts` 提供，桌面 `tests/e2e/snake.spec.ts` 与手机入口 `tests/e2e/snake.mobile.spec.ts`、`tests/e2e/snake.mobile.webkit.spec.ts` 只接线其 `defineSnakeSettlementAchievementCases()`；该共享模块在三个项目运行贪食蛇预置 0 / 1 局的新解锁与下一枚文案、刷新不重复计数、重复同步单反馈节点与 320×640 布局断言；同一模块还覆盖俄罗斯方块、2048、打砖块、扫雷与镇煞的结算成就反馈，扫雷保留 320×640 / 44px / 零网络断言，镇煞保留 375×667 三动作首屏断言，2048 既有成就结算断言保留。
 - 镇煞键盘共享用例：`tests/e2e/zhen-sha-keyboard-cases.ts` 的 `defineZhenShaKeyboardCases()` 在桌面 `tests/e2e/zhen-sha.spec.ts`、Chromium 手机 `tests/e2e/zhen-sha.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/zhen-sha.mobile.webkit.spec.ts` 各运行 4 条（共 12 条），覆盖仅键盘格挡 / 蓄势 / 棍击打到结算、短按只格挡、聚焦交互控件保留原生激活、`repeat` 不重复触发、固定步长 `?debug=1` 键盘通关、375×667 三动作首屏与既有结算动作回归、零 fetch / XHR / WebSocket 且无 console error。
+- 双人同屏共享用例：`tests/e2e/snake-duel-cases.ts` 导出 `defineSnakeDuelDesktopCases()` 与 `defineSnakeDuelMobileCases()`，桌面 `tests/e2e/snake.spec.ts` 与两个手机入口只接线、不复制断言。桌面 Chromium 从普通入口 `snake-duel-start` 进入双人局，分别用方向键与 WASD 驱动玩家 1 / 玩家 2，并从只读 `getDuelState()` 调试快照断言两条蛇的方向与位置变化；覆盖玩家 1 胜、玩家 2 胜、平局三种结算文案、「再来一局」重开与返回大厅，全程零 fetch / XHR / WebSocket 且无 console error。预置单人 `snake.run`、12 个分档最高分键、难度偏好、`report.history`、`achievement.progress`、`daily.history`、`ghost.history` 后，断言双人局前后 localStorage 逐字节不变、双人局不出现 `run-resume` 续玩提示、返回大厅后单人续玩入口仍在。手机 Chromium 与 WebKit 手机断言 `snake-duel-start` 不可见、320×640 无横向滚动，既有单人 D-pad 手机断言不回归。
 
-整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 634 passed（桌面 278 + 手机 182 + WebKit 174）。
+整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 640 passed（桌面 282 + 手机 183 + WebKit 175）。
 
 测试通过 `?debug=1`（生产构建）或开发服务器启用只读的 `window.__playground`、固定首果 `?food=x,y`、固定 RNG `?seed=n` 与固定 tick `?ticks=n`；生产构建默认不安装调试 API，只有带 `?debug=1` 时才启用这些接缝，正常入口不会出现可见的调试 UI，也不会使用固定 seed / tick。
 
