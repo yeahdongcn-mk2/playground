@@ -66,7 +66,7 @@ const TEMP_DIR = '.plan/plan-1745-captures';
 const BEFORE_ROOT = '.plan/plan-1745-before';
 const AFTER_ROOT = '.plan/plan-1745-after';
 const BEFORE_COMMIT = '15f15e7017e7f2393adff1421fde4359ca1bda95';
-const AFTER_COMMIT = '88737c37601cb900f8f4c542770afd56b429f2e1';
+const AFTER_COMMIT = '96b684eaebe05ec7d885e67521580510b2101fb1';
 const BEFORE_INDEX_SHA256 =
   'f989b5ce4f95299b4c799f0f758361e55a20dbf42b3ff3b3f751ab0e1de8aeed';
 const AFTER_INDEX_SHA256 =
