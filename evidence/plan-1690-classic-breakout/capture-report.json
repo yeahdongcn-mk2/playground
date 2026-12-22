@@ -1,12 +1,12 @@
 {
   "script": "evidence/plan-1690-classic-breakout/capture.mjs",
   "issue": 1690,
-  "subtask": "t1-fix-2",
+  "subtask": "t1",
   "title": "Breakout keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "beb7d77ef6346c758a9bebf66f59a33e9fccf7b4",
-  "afterShort": "beb7d77e",
+  "afterCommit": "758eb59c604a3be2f9daa9c8fa74d57925acce3c",
+  "afterShort": "758eb59c",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
@@ -17,8 +17,8 @@
       "keyboardControlsSha256": null
     },
     "after": {
-      "commit": "beb7d77ef6346c758a9bebf66f59a33e9fccf7b4",
-      "viewSha256": "026d376b49e4e67df5cf42c49ececfed3b372e8fbc8dad7012e503574f011b2b",
+      "commit": "758eb59c604a3be2f9daa9c8fa74d57925acce3c",
+      "viewSha256": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
       "sceneSha256": "aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a",
       "breakoutCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
       "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
@@ -271,8 +271,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 247021,
-      "sha256": "11066b085b3026c5b115037a6a32f43b03a841bb248e67a2ab47f3376f813052",
+      "bytes": 247026,
+      "sha256": "0682e13ca9836309881cba8ceea01f4909d859a93bcdc0dbb075efeb4324612e",
       "url": "#/games/breakout?debug=1&seed=99&steps=0",
       "probe": {
         "status": "进行中",
