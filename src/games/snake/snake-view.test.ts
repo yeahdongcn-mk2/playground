@@ -3363,6 +3363,14 @@ function snakeDeclarationsAt(
 
 describe('snake run save resume', () => {
   const TEST_HASH = '#/games/snake?debug=1&food=11,10&seed=7';
+  /**
+   * Switching difficulty opens a new round with a fresh random seed. These
+   * seeds pin what the engine spawns after the opening debug fruit at (11,10)
+   * is eaten: seed 1 spawns it at (12,12), off the next straight-ahead cell,
+   * while seed 6 spawns it directly ahead at (12,10).
+   */
+  const SAFE_SWITCH_SEED = 1;
+  const DIRECT_HIT_SWITCH_SEED = 6;
   const DIFFICULTY_KEY = 'playground:v1:snake.difficulty';
   const CHALLENGE_CARD: ReportCard = {
     gameId: 'snake',
@@ -3492,7 +3500,14 @@ describe('snake run save resume', () => {
 
   it('shows the resume prompt after reload and continues the exact round through settlement', async () => {
     const first = await mount(TEST_HASH);
+    // The tier switch draws a fresh round seed; pin it so the post-eat fruit
+    // is not directly ahead and the resumed step is a plain move. The
+    // direct-hit path is covered by the dedicated resume test below.
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(SAFE_SWITCH_SEED));
     press(difficultyButton(first.root, 'hard'));
+    expect(random).toHaveBeenCalledTimes(1);
     expect(pressedTier(first.root)).toEqual(['hard']);
     first.scene.scene.readTiming.mockReturnValue({ accumulator: 123 });
     press(
@@ -3500,6 +3515,7 @@ describe('snake run save resume', () => {
     );
     expect(stepOnce(first.scene)).toBe('ate');
     const beforeState = first.scene.engine.state;
+    expect(beforeState.food).toEqual({ x: 12, y: 12 });
     const beforeSnapshot = first.scene.engine.snapshot();
     const savedRoundSeed = storedRun()?.state.roundSeed;
     expect(typeof savedRoundSeed).toBe('number');
@@ -3596,6 +3612,50 @@ describe('snake run save resume', () => {
     expect(decodeSettlementAction(second.root).config).toEqual({
       difficulty: 'hard',
     });
+  });
+
+  it('restores the exact round when the post-eat fruit lies directly ahead', async () => {
+    const first = await mount(TEST_HASH);
+    const random = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(randomForSeed(DIRECT_HIT_SWITCH_SEED));
+    press(difficultyButton(first.root, 'hard'));
+    expect(random).toHaveBeenCalledTimes(1);
+    press(
+      button(first.root, '[data-testid="overlay"] [data-action="primary"]'),
+    );
+    expect(stepOnce(first.scene)).toBe('ate');
+    expect(first.scene.engine.state.score).toBe(10);
+    // The pinned seed spawns the next fruit directly ahead of the head, so
+    // the next step legitimately eats again and raises the score to 20.
+    expect(first.scene.engine.state.food).toEqual({ x: 12, y: 10 });
+    const beforeState = first.scene.engine.state;
+    const beforeSnapshot = first.scene.engine.snapshot();
+    expect(storedRun()?.state.engine).toEqual(beforeSnapshot);
+    await flushBestScoreWrites();
+    await unmount(first);
+
+    const second = await mount(TEST_HASH);
+    expect(second.scene.engine.currentStatus).toBe('ready');
+    press(button(second.root, '[data-testid="run-resume"]'));
+    const resumed = sceneState();
+    expect(resumed.engine.snapshot()).toEqual(beforeSnapshot);
+    expect(resumed.engine.state).toEqual(beforeState);
+
+    const reference = new SnakeEngine({
+      ...snakeConfigForDifficulty('hard'),
+      rng: createSeededRng(DIRECT_HIT_SWITCH_SEED),
+      initialFood: { x: 11, y: 10 },
+    });
+    reference.start();
+    expect(reference.step()).toBe('ate');
+    expect(reference.step()).toBe('ate');
+    expect(stepOnce(resumed)).toBe('ate');
+    expect(resumed.engine.state.score).toBe(20);
+    // Matching the reference after the second meal proves the restored RNG
+    // progress, not only the saved food position, continued the round.
+    expect(resumed.engine.state).toEqual(reference.state);
+    await flushBestScoreWrites();
   });
 
   it('restores an auto-paused round to the paused overlay and lets the player continue', async () => {
