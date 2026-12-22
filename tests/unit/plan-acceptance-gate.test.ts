@@ -53,11 +53,16 @@ interface Workflow {
 
 const workflow = parseYaml(readFileSync(WORKFLOW_PATH, 'utf8')) as Workflow;
 const verifySteps = workflow.jobs?.verify?.steps ?? [];
-const runSteps = verifySteps.filter(
+const allRunSteps = verifySteps.filter(
+  (step): step is WorkflowStep & { run: string } =>
+    typeof step.run === 'string' && step.run.trim().length > 0,
+);
+const unnamedRunSteps = allRunSteps.filter(
+  (step) => typeof step.name !== 'string' || step.name.trim().length === 0,
+);
+const runSteps = allRunSteps.filter(
   (step): step is WorkflowStep & { name: string; run: string } =>
-    typeof step.name === 'string' &&
-    typeof step.run === 'string' &&
-    step.run.trim().length > 0,
+    typeof step.name === 'string' && step.name.trim().length > 0,
 );
 const runStepNames = runSteps.map((step) => step.name);
 const gateRemoteSteps = ACCEPTANCE_GATES.map((gate) => gate.remoteStep);
@@ -112,6 +117,13 @@ function defaultEntryWithExemptions(
 }
 
 describe('plan acceptance gate registry', () => {
+  it('requires every verify run step to have a non-empty name', () => {
+    expect(
+      unnamedRunSteps.map((step) => step.run),
+      'verify job run steps must be named so they cannot bypass the gate contract',
+    ).toEqual([]);
+  });
+
   it('maps every ci.yml verify run step to a gate or a preparation step', () => {
     const accounted = new Set([...gateRemoteSteps, ...VERIFY_PREPARATION_STEPS]);
     for (const name of runStepNames) {
@@ -289,11 +301,47 @@ describe('parseAcceptanceGates coverage', () => {
     expect(result.directedTests).toEqual([]);
   });
 
+  it('accepts full test:unit runs with boolean flags and value options', () => {
+    for (const command of [
+      'npm run test:unit -- --coverage',
+      'npm run test:unit -- --bail 2',
+      'npm test --coverage',
+    ]) {
+      const result = parseAcceptanceGates(command);
+      expect(result.covered, command).toEqual(['test:unit']);
+      expect(result.directedTests, command).toEqual([]);
+    }
+  });
+
   it('recognizes full non-targeted Vitest/test runs', () => {
     for (const command of ['npm test', 'npx vitest run', 'vitest run']) {
       const result = parseAcceptanceGates(command);
       expect(result.covered, command).toEqual(['test:unit']);
       expect(result.directedTests, command).toEqual([]);
+    }
+  });
+
+  it('does not treat npm test:unit as the npm test script', () => {
+    for (const command of ['npm test:unit', 'npm test-foo']) {
+      const result = parseAcceptanceGates(command);
+      expect(result.covered, command).toEqual([]);
+      expect(result.directedTests, command).toEqual([]);
+      expect(result.missing, command).toContain('test:unit');
+      expect(result.errors, command).toEqual([]);
+    }
+  });
+
+  it('does not treat bare mentions of vitest in prose as full test runs', () => {
+    for (const acceptance of [
+      '用 vitest 跑 tests/unit/foo.test.ts',
+      '单测由 vitest 执行',
+      '用vitest跑 tests/unit/foo.test.ts',
+    ]) {
+      const result = parseAcceptanceGates(acceptance);
+      expect(result.covered, acceptance).toEqual([]);
+      expect(result.directedTests, acceptance).toEqual([]);
+      expect(result.missing, acceptance).toContain('test:unit');
+      expect(result.ok, acceptance).toBe(false);
     }
   });
 
@@ -307,14 +355,17 @@ describe('parseAcceptanceGates coverage', () => {
   });
 
   it('rejects a partial ci:container invocation as not a full gate', () => {
-    const result = parseAcceptanceGates(
+    for (const command of [
       'npm run ci:container -- --steps build,lint',
-    );
-    expect(result.fullGate).toBeNull();
-    expect(result.missing).toEqual(requiredGateIds);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toContain('--steps build,lint');
-    expect(result.ok).toBe(false);
+      'npm run ci:container --steps build,lint',
+    ]) {
+      const result = parseAcceptanceGates(command);
+      expect(result.fullGate, command).toBeNull();
+      expect(result.missing, command).toEqual(requiredGateIds);
+      expect(result.errors, command).toHaveLength(1);
+      expect(result.errors[0], command).toContain('--steps build,lint');
+      expect(result.ok, command).toBe(false);
+    }
   });
 
   it('rejects non-string acceptance input', () => {
@@ -357,8 +408,12 @@ describe('parseAcceptanceGates targeted test rejection', () => {
       'npx vitest run <path>',
       'npx vitest run --project mobile',
       'npm run test:unit -- tests/unit/foo.test.ts',
+      'npm run test:unit tests/unit/foo.test.ts',
+      'npm run test:unit -- --coverage tests/unit/foo.test.ts',
       'npm run test:unit -- --run src/foo.ts',
       'npm test -- src/foo.ts',
+      'npm test tests/unit/foo.test.ts',
+      'npm test --coverage tests/unit/foo.test.ts',
       'npm test -- --testNamePattern snake',
     ];
     for (const command of commands) {

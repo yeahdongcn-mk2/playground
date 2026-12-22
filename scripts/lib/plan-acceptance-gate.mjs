@@ -21,8 +21,9 @@
  * what is still missing, the parsed exemptions and any format errors.
  *
  * A targeted command such as `npx vitest run src/games/snake` (or
- * `npm run test:unit -- tests/unit/foo.test.ts`) is reported in
- * `directedTests` and deliberately does not cover the full `test:unit` gate.
+ * `npm run test:unit -- tests/unit/foo.test.ts` and
+ * `npm run test:unit tests/unit/foo.test.ts`) is reported in `directedTests`
+ * and deliberately does not cover the full `test:unit` gate.
  */
 
 /** Full local gate entry, including the e2e gates appended by `--e2e`. */
@@ -318,16 +319,14 @@ function readTokens(text, start) {
 }
 
 /**
- * Read arguments passed to an npm script after the `--` separator. Arguments
- * passed without `--` are not read by npm, so they never widen a gate.
+ * Read arguments passed to an npm script. npm forwards arguments given after
+ * the script name both with and without a leading `--` separator, so both
+ * forms narrow (or invalidate) a gate; the separator itself is discarded.
  */
 function readNpmScriptArgs(text, scriptEnd) {
-  const rest = text.slice(scriptEnd);
-  const separator = /^\s+--(?=\s|$)/.exec(rest);
-  if (separator === null) {
-    return { tokens: [], end: scriptEnd };
-  }
-  const argsStart = scriptEnd + separator[0].length;
+  const separator = /^\s+--(?=\s|$)/.exec(text.slice(scriptEnd));
+  const argsStart =
+    separator === null ? scriptEnd : scriptEnd + separator[0].length;
   const { tokens, end } = readTokens(text, argsStart);
   return { tokens, end };
 }
@@ -348,6 +347,8 @@ function testArgumentsAreTargeted(tokens) {
     '--dir',
     '--root',
   ]);
+  // Options that take a value in Vitest 5.1.0's CLI config. `--coverage` is a
+  // boolean flag (argument: ""), so it does not consume the following path.
   const valueOptions = new Set([
     '--reporter',
     '--outputFile',
@@ -356,11 +357,9 @@ function testArgumentsAreTargeted(tokens) {
     '--testTimeout',
     '--hookTimeout',
     '--maxWorkers',
-    '--minWorkers',
     '--pool',
     '--execArgv',
     '--bail',
-    '--coverage',
   ]);
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
@@ -464,7 +463,9 @@ export function parseAcceptanceGates(acceptance, options = {}) {
   }
 
   // `npm test` runs the full unit-test suite unless narrowed by arguments.
-  for (const match of acceptance.matchAll(/\bnpm\s+test\b/g)) {
+  // The lookahead rejects longer names such as `npm test:unit` or
+  // `npm test-foo`, which npm does not treat as the `test` script.
+  for (const match of acceptance.matchAll(/\bnpm\s+test(?![\w:.-])/g)) {
     const commandEnd = match.index + match[0].length;
     const { tokens, end } = readNpmScriptArgs(acceptance, commandEnd);
     const raw = acceptance.slice(match.index, end).trim();
@@ -476,17 +477,26 @@ export function parseAcceptanceGates(acceptance, options = {}) {
   }
 
   // Direct Vitest invocations: full runs cover test:unit, targeted runs do not.
+  // `vitest` inside prose (for example "用 vitest 跑 ...") is not a command
+  // unless it starts a command and is followed by a command argument.
   for (const match of acceptance.matchAll(/\b(?:npx\s+)?vitest\b/g)) {
-    const commandEnd = match.index + match[0].length;
-    const nextChar = acceptance[commandEnd];
+    const previousChar = match.index === 0 ? undefined : acceptance[match.index - 1];
     if (
-      nextChar !== undefined &&
-      /[A-Za-z0-9_./-]/.test(nextChar) &&
-      !WHITESPACE_PATTERN.test(nextChar)
+      previousChar !== undefined &&
+      !WHITESPACE_PATTERN.test(previousChar) &&
+      !/["'`([{（，；;、&|>]/u.test(previousChar)
     ) {
       continue;
     }
+    const commandEnd = match.index + match[0].length;
+    const nextChar = acceptance[commandEnd];
+    if (nextChar !== undefined && !WHITESPACE_PATTERN.test(nextChar)) {
+      continue;
+    }
     const { tokens, end } = readTokens(acceptance, commandEnd);
+    if (tokens.length === 0) {
+      continue;
+    }
     const raw = acceptance.slice(match.index, end).trim();
     if (testArgumentsAreTargeted(tokens)) {
       directedTests.push(raw);
