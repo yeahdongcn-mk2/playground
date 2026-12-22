@@ -5,13 +5,15 @@
  *
  * - before: baseline `main` 9cd2abae. The operation panel only lists the
  *   direction keys, Space/Enter, R and touch; pressing P or Escape does nothing.
- * - after: this task's product commit. The panel adds a P / Esc pause row from
- *   the shared keyboard contract, pauses with P / Esc, shows the PAUSED overlay
- *   and announces the pause through the shared announcer.
+ * - after: the product commit that adds the P / Esc pause row from the shared
+ *   keyboard contract, pauses with P / Esc, shows the PAUSED overlay, announces
+ *   the pause through the shared announcer, and keeps the READY primary action
+ *   focused after the route mounts (follow-up #1767).
  *
  * Both trees are prepared from git archives on the host, pinned by the sha256
- * of the Breakout view/scene/CSS, the shared app CSS and (after only) the
- * shared keyboard contract source, built with the real Vite production build,
+ * of the Breakout view/scene/CSS, the shared app CSS, the app shell source that
+ * owns post-mount focus, and (after only) the shared keyboard contract source,
+ * built with the real Vite production build,
  * and served by `vite preview` inside the fixed Playwright
  * container. The same ready and paused scenes are captured for desktop
  * 1440x1000 and mobile 320x640 with Chromium, dark theme, reduced motion,
@@ -70,7 +72,7 @@ const TEMP_DIR = '.plan/plan-1690-classic-breakout-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '758eb59c604a3be2f9daa9c8fa74d57925acce3c';
+const AFTER_COMMIT = '5c4502f0fd8818915c03f57e0996ea3a44c00110';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =
@@ -85,6 +87,10 @@ const APP_CSS_SHA256 =
   '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa';
 const KEYBOARD_CONTROLS_SHA256 =
   'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a';
+const BEFORE_APP_TS_SHA256 =
+  '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
+const AFTER_APP_TS_SHA256 =
+  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
@@ -120,6 +126,7 @@ const SCENARIOS = [
         overlayKicker: 'READY',
         overlayTitle: '击碎整面砖墙',
         primaryText: '开始游戏',
+        primaryFocused: false,
       },
       after: {
         status: '待开始',
@@ -132,6 +139,7 @@ const SCENARIOS = [
         overlayKicker: 'READY',
         overlayTitle: '击碎整面砖墙',
         primaryText: '开始游戏',
+        primaryFocused: true,
       },
     },
   },
@@ -154,6 +162,7 @@ const SCENARIOS = [
         overlayKicker: 'READY',
         overlayTitle: '击碎整面砖墙',
         primaryText: '开始游戏',
+        primaryFocused: false,
       },
       after: {
         status: '已暂停',
@@ -166,6 +175,7 @@ const SCENARIOS = [
         overlayKicker: 'PAUSED',
         overlayTitle: '已暂停',
         primaryText: '继续游戏',
+        primaryFocused: true,
       },
     },
   },
@@ -289,6 +299,11 @@ function prepareTree(root, phase, expectedCommit) {
       key: 'keyboardControlsSha256',
       file: 'src/share/keyboard-controls.ts',
       expected: phase === 'after' ? KEYBOARD_CONTROLS_SHA256 : null,
+    },
+    {
+      key: 'appTsSha256',
+      file: 'src/app/app.ts',
+      expected: phase === 'before' ? BEFORE_APP_TS_SHA256 : AFTER_APP_TS_SHA256,
     },
   ];
   const hashes = {};
@@ -441,6 +456,7 @@ function checkPageState(phaseId, scenario, viewport, probe, errors) {
     'overlayKicker',
     'overlayTitle',
     'primaryText',
+    'primaryFocused',
   ]) {
     check(
       probe[field] === expected[field],
@@ -687,6 +703,7 @@ try {
         breakoutCssSha256: beforeTree.breakoutCssSha256,
         appCssSha256: beforeTree.appCssSha256,
         keyboardControlsSha256: beforeTree.keyboardControlsSha256,
+        appTsSha256: beforeTree.appTsSha256,
       },
       after: {
         commit: AFTER_COMMIT,
@@ -695,6 +712,7 @@ try {
         breakoutCssSha256: afterTree.breakoutCssSha256,
         appCssSha256: afterTree.appCssSha256,
         keyboardControlsSha256: afterTree.keyboardControlsSha256,
+        appTsSha256: afterTree.appTsSha256,
       },
     },
     captureCommand: `npm run screenshots:container -- ${SCRIPT_NAME}`,

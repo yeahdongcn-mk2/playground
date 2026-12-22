@@ -32,8 +32,8 @@ const GUARD_PATH = 'tests/unit/evidence-plan-1690-classic-breakout.test.ts';
 
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
 const BEFORE_SHORT = '9cd2abae';
-const AFTER_COMMIT = '758eb59c604a3be2f9daa9c8fa74d57925acce3c';
-const AFTER_SHORT = '758eb59c';
+const AFTER_COMMIT = '5c4502f0fd8818915c03f57e0996ea3a44c00110';
+const AFTER_SHORT = '5c4502f0';
 const BEFORE_VIEW_SHA256 =
   '139b211b6dc775606238e1fde34155491c6c32ee817f547eadfe0fd8a96442e1';
 const AFTER_VIEW_SHA256 =
@@ -48,12 +48,17 @@ const APP_CSS_SHA256 =
   '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa';
 const KEYBOARD_CONTROLS_SHA256 =
   'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a';
+const BEFORE_APP_TS_SHA256 =
+  '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
+const AFTER_APP_TS_SHA256 =
+  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
 const CURRENT_SOURCE_PATHS = {
   view: join(ROOT, 'src/games/breakout/view.ts'),
   scene: join(ROOT, 'src/games/breakout/scene.ts'),
   breakoutCss: join(ROOT, 'src/games/breakout/breakout.css'),
   appCss: join(ROOT, 'src/styles/app.css'),
   keyboardControls: join(ROOT, 'src/share/keyboard-controls.ts'),
+  appTs: join(ROOT, 'src/app/app.ts'),
 } as const;
 const BEFORE_ROOT = '.plan/plan-1690-classic-breakout-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-breakout-after';
@@ -137,8 +142,8 @@ const SHOTS: readonly Shot[] = [
     viewport: 'desktop-1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 336966,
-    sha256: '181c587c2b0bb8db37fc0028a65aeb1be2450c45808508757548b177970c11a0',
+    bytes: 337602,
+    sha256: '40f1da0ff6a58e0fd7f7bad0bd10c0a08428d3c07bab4467a87b74338aa5ae49',
   },
   {
     file: 'after-breakout-paused-desktop-1440x1000.png',
@@ -147,8 +152,8 @@ const SHOTS: readonly Shot[] = [
     viewport: 'desktop-1440x1000',
     width: 1440,
     height: 1000,
-    bytes: 330245,
-    sha256: 'ee065ad96cd9125689d359ccd4a882b9412d777d23c2a1c28a35b47ae50662d1',
+    bytes: 330244,
+    sha256: 'e87b1ffca9277706527e4dd7e28d40adc226fdd4a481df68139c24ec033b1586',
   },
   {
     file: 'after-breakout-ready-mobile-320x640.png',
@@ -157,8 +162,8 @@ const SHOTS: readonly Shot[] = [
     viewport: 'mobile-320x640',
     width: 640,
     height: 3770,
-    bytes: 594336,
-    sha256: 'b58ca04e9b626c7afebf8e9ef3fb0fdf0f4af6b765fc4a0e201c4c467b9f5fcf',
+    bytes: 595628,
+    sha256: 'f888674ec8e399765097da2a65ad0caae9ea1201b66927875f37c8dcf869ba8b',
   },
   {
     file: 'after-breakout-paused-mobile-320x640.png',
@@ -245,6 +250,7 @@ interface ExpectedState {
   readonly overlayKicker: string;
   readonly overlayTitle: string;
   readonly primaryText: string;
+  readonly primaryFocused: boolean;
 }
 
 interface CaptureReport {
@@ -264,6 +270,7 @@ interface CaptureReport {
       readonly breakoutCssSha256: string;
       readonly appCssSha256: string;
       readonly keyboardControlsSha256: string | null;
+      readonly appTsSha256: string;
     };
     readonly after: {
       readonly commit: string;
@@ -272,6 +279,7 @@ interface CaptureReport {
       readonly breakoutCssSha256: string;
       readonly appCssSha256: string;
       readonly keyboardControlsSha256: string;
+      readonly appTsSha256: string;
     };
   };
   readonly captureCommand: string;
@@ -429,6 +437,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
         breakoutCssSha256: BREAKOUT_CSS_SHA256,
         appCssSha256: APP_CSS_SHA256,
         keyboardControlsSha256: null,
+        appTsSha256: BEFORE_APP_TS_SHA256,
       },
       after: {
         commit: AFTER_COMMIT,
@@ -437,6 +446,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
         breakoutCssSha256: BREAKOUT_CSS_SHA256,
         appCssSha256: APP_CSS_SHA256,
         keyboardControlsSha256: KEYBOARD_CONTROLS_SHA256,
+        appTsSha256: AFTER_APP_TS_SHA256,
       },
     });
     expect(report.engine).toBe('chromium');
@@ -463,6 +473,8 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       BREAKOUT_CSS_SHA256,
       APP_CSS_SHA256,
       KEYBOARD_CONTROLS_SHA256,
+      BEFORE_APP_TS_SHA256,
+      AFTER_APP_TS_SHA256,
       BEFORE_ROOT,
       AFTER_ROOT,
       SCENARIO_URL,
@@ -513,6 +525,8 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
     expect(captureSource).toContain(BREAKOUT_CSS_SHA256);
     expect(captureSource).toContain(APP_CSS_SHA256);
     expect(captureSource).toContain(KEYBOARD_CONTROLS_SHA256);
+    expect(captureSource).toContain(BEFORE_APP_TS_SHA256);
+    expect(captureSource).toContain(AFTER_APP_TS_SHA256);
     expect(readme).toContain(
       `mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_PIN.tag}@${PLAYWRIGHT_IMAGE_PIN.digest}`,
     );
@@ -520,9 +534,11 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
 
   it('documents the Before/After scenario behaviour in the README table', () => {
     const readyCells = readmeCells(readmeScenarioRowFor('ready'));
-    expect(readyCells[2]).toContain('状态「待开始」，面板 4 行，`data-code` 为 0 个');
+    expect(readyCells[2]).toContain(
+      '状态「待开始」，面板 4 行，`data-code` 为 0 个，主按钮为「开始游戏」但不持有焦点',
+    );
     expect(readyCells[3]).toContain(
-      '状态相同，面板 5 行，新增「P Esc 暂停 / 继续」，9 个键帽都有 `data-code`',
+      '状态相同，面板 5 行，新增「P Esc 暂停 / 继续」，9 个键帽都有 `data-code`，主按钮为「开始游戏」并持有焦点',
     );
 
     const pausedCells = readmeCells(readmeScenarioRowFor('paused'));
@@ -544,12 +560,14 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       BEFORE_SCENE_SHA256,
       BREAKOUT_CSS_SHA256,
       APP_CSS_SHA256,
+      BEFORE_APP_TS_SHA256,
     ]) {
       expect(beforeRow, `Before provenance row contains ${hash}`).toContain(hash);
     }
     expect(beforeRow).not.toContain(AFTER_VIEW_SHA256);
     expect(beforeRow).not.toContain(AFTER_SCENE_SHA256);
     expect(beforeRow).not.toContain(KEYBOARD_CONTROLS_SHA256);
+    expect(beforeRow).not.toContain(AFTER_APP_TS_SHA256);
 
     const afterRow = readmeProvenanceRowFor('After');
     expect(afterRow).toContain(AFTER_COMMIT);
@@ -559,11 +577,13 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       BREAKOUT_CSS_SHA256,
       APP_CSS_SHA256,
       KEYBOARD_CONTROLS_SHA256,
+      AFTER_APP_TS_SHA256,
     ]) {
       expect(afterRow, `After provenance row contains ${hash}`).toContain(hash);
     }
     expect(afterRow).not.toContain(BEFORE_VIEW_SHA256);
     expect(afterRow).not.toContain(BEFORE_SCENE_SHA256);
+    expect(afterRow).not.toContain(BEFORE_APP_TS_SHA256);
   });
 
   it('keeps the current product source at the recorded After hashes', () => {
@@ -582,6 +602,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       breakoutCss: BREAKOUT_CSS_SHA256,
       appCss: APP_CSS_SHA256,
       keyboardControls: KEYBOARD_CONTROLS_SHA256,
+      appTs: AFTER_APP_TS_SHA256,
     });
   });
 
@@ -603,6 +624,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
           overlayKicker: 'READY',
           overlayTitle: '击碎整面砖墙',
           primaryText: '开始游戏',
+          primaryFocused: false,
         },
         after: {
           status: '待开始',
@@ -615,6 +637,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
           overlayKicker: 'READY',
           overlayTitle: '击碎整面砖墙',
           primaryText: '开始游戏',
+          primaryFocused: true,
         },
       },
       paused: {
@@ -629,6 +652,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
           overlayKicker: 'READY',
           overlayTitle: '击碎整面砖墙',
           primaryText: '开始游戏',
+          primaryFocused: false,
         },
         after: {
           status: '已暂停',
@@ -641,6 +665,7 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
           overlayKicker: 'PAUSED',
           overlayTitle: '已暂停',
           primaryText: '继续游戏',
+          primaryFocused: true,
         },
       },
     });
@@ -677,6 +702,9 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
       expect(row.probe.primaryText, `${row.name} primaryText`).toBe(
         expected.primaryText,
       );
+      expect(row.probe.primaryFocused, `${row.name} primaryFocused`).toBe(
+        expected.primaryFocused,
+      );
       expect(row.probe.rows, `${row.name} panel rows`).toEqual(
         report.expectedRows[row.phase],
       );
@@ -696,8 +724,16 @@ describe('evidence/plan-1690-classic-breakout evidence guard', () => {
     }
 
     for (const viewport of ['desktop-1440x1000', 'mobile-320x640'] as const) {
+      const beforeReady = rowFor('before', 'ready', viewport);
+      const afterReady = rowFor('after', 'ready', viewport);
       const beforePaused = rowFor('before', 'paused', viewport);
       const afterPaused = rowFor('after', 'paused', viewport);
+      expect(beforeReady.probe.primaryFocused, `${viewport} before ready focus`).toBe(
+        false,
+      );
+      expect(afterReady.probe.primaryFocused, `${viewport} after ready focus`).toBe(
+        true,
+      );
       expect(beforePaused.probe.dataStatus).toBe('running');
       expect(beforePaused.probe.overlayHidden).toBe(true);
       expect(afterPaused.probe.dataStatus).toBe('paused');
