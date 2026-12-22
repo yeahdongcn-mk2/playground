@@ -1,3 +1,4 @@
+import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { expect, test } from './fixtures';
 import {
   boardWithBottomGap,
@@ -289,3 +290,4 @@ test.describe('tetris gameplay', () => {
 
 defineTetrisResumeCases();
 defineTetrisSettlementAchievementCases();
+defineClassicKeyboardCases('tetris');

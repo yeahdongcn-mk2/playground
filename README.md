@@ -37,7 +37,7 @@ Playground Arcade 是一个打开浏览器就能玩的网页游戏厅：六款�
 - **完整可玩扫雷**：初级 / 中级 / 高级三档预设，也可自定义行、列与雷数；左键翻开、右键插旗，触屏轻点翻开、长按插旗；第一次翻开总是安全的，踩雷结束，翻开全部安全格获胜；剩余雷数与用时实时显示；获胜后记录本机最高用时并按难度分桶展示（不跨设备），支持一键清空本机记录、重开与返回大厅。
 - **完整可玩镇煞**：纯 DOM 决斗，轻点格挡杀招、长按蓄势，蓄势后松手一棍定胜负；共享键盘契约用 `Space` / `Enter` 的按下与松开对应手势：按下格挡并开始蓄势，松开时蓄势完成则棍击、短按只格挡。
 - **可交互空白游戏**：方向键 / WASD、鼠标点击拖动、触屏点击拖动都能移动光标；重置位置、返回大厅、页面隐藏自动休眠。
-- **键盘与读屏契约**：六款完整游戏共用一份键位表、按下 / 松开语义、焦点规则与播报口径。贪食蛇、俄罗斯方块、2048、打砖块保留方向键 / WASD、`Space` / `Enter` 开始与继续、`KeyR` 重开、`KeyP` / `Escape` 暂停；扫雷方向键移动棋盘焦点、`Enter` / `Space` 翻开当前格、`KeyF` 切换插旗；镇煞 `Space` / `Enter` 按下格挡并开始蓄势、松开蓄势后棍击、短按只格挡。焦点位于 `a[href]`、`button`、`input`、`select`、`textarea` 或 `[role="button"]` 等交互控件上时，`Enter` / `Space` 保留原生激活、不触发游戏快捷键；开始 / 暂停 / 继续 / 结束 / 插旗 / 踩雷 / 胜利等状态变化沿用现有 `[data-testid="announcer"]` 的 `aria-live="polite"` 播报，不新增网络请求与存储键。完整键位表、按下 / 松开 / 一次性动作语义与焦点播报规则见 [docs/framework.md](docs/framework.md) 的「键盘与读屏契约」小节；各游戏视图已接入共享键盘监听，触屏与指针手势保持原样。
+- **键盘与读屏契约**：六款完整游戏共用一份键位表、按下 / 松开语义、焦点规则与播报口径。贪食蛇、俄罗斯方块、2048、打砖块保留方向键 / WASD、`Space` / `Enter` 开始与继续、`KeyR` 重开、`KeyP` / `Escape` 暂停；扫雷方向键移动棋盘焦点、`Enter` / `Space` 翻开当前格、`KeyF` 切换插旗；镇煞 `Space` / `Enter` 按下格挡并开始蓄势、松开蓄势后棍击、短按只格挡。焦点位于 `a[href]`、`button`、`input`、`select`、`textarea` 或 `[role="button"]` 等交互控件上时，`Enter` / `Space` 保留原生激活、不触发游戏快捷键；开始 / 暂停 / 继续 / 结束 / 插旗 / 踩雷 / 胜利等状态变化沿用现有 `[data-testid="announcer"]` 的 `aria-live="polite"` 播报，不新增网络请求与存储键。完整键位表、按下 / 松开 / 一次性动作语义与焦点播报规则见 [docs/framework.md](docs/framework.md) 的「键盘与读屏契约」小节；各游戏视图已接入共享键盘监听，触屏与指针手势保持原样。四款经典游戏的仅键盘闭环由共享 `tests/e2e/classic-keyboard-cases.ts` 的 `defineClassicKeyboardCases(gameId)` 在桌面、Pixel 7 与 mobile-webkit 三端接线验证。
 - **工程化**：TypeScript strict、oxlint（覆盖 `src`、`tests`、`scripts`、`server` 与 `evidence`；error 与 warning 都会失败，warning 经 `--deny-warnings` 升级）+ `scripts/check-boundaries.mjs` 模块边界检查（失败同样返回非 0）、Vitest 单元测试、Playwright 桌面与手机端端到端测试，以及按同样顺序执行检查的 GitHub Actions CI。
 
 框架的契约、生命周期、输入 / 资源 / 渲染约定与 2D/3D 扩展方式见 **[docs/framework.md](docs/framework.md)**。
@@ -630,7 +630,7 @@ npm run check:budget # 通过，实际输出：
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 622 passed（桌面 274 + 手机 178 + WebKit 170）
+npm run test:e2e     # 634 passed（桌面 278 + 手机 182 + WebKit 174）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -671,6 +671,8 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
 ### 浏览器覆盖范围
 
 扫雷窄屏首屏契约与 framework、扫雷触屏手势 / 触屏难度表单、贪食蛇、俄罗斯方块、2048、打砖块、每日一局、战报与挑战闭环的手机端用例、`#/about` 闭环，以及 PWA 离线入口现在由 Chromium 与 WebKit 两套 Playwright 模拟共同验证；这些用例复用同一份共享用例模块，触摸滑动 / 拖动也不再依赖 Chromium 专用的 CDP 注入：
+
+四款经典游戏（贪食蛇 / 俄罗斯方块 / 2048 / 打砖块）的仅键盘闭环由共享 `tests/e2e/classic-keyboard-cases.ts` 的 `defineClassicKeyboardCases(gameId)` 提供：桌面 `tests/e2e/snake.spec.ts`、`tests/e2e/tetris.spec.ts`、`tests/e2e/2048.spec.ts`、`tests/e2e/breakout.spec.ts`，Pixel 7 `tests/e2e/snake.mobile.spec.ts`、`tests/e2e/tetris.mobile.spec.ts`、`tests/e2e/2048.mobile.spec.ts`、`tests/e2e/breakout.mobile.spec.ts` 与 mobile-webkit `tests/e2e/snake.mobile.webkit.spec.ts`、`tests/e2e/tetris.mobile.webkit.spec.ts`、`tests/e2e/2048.mobile.webkit.spec.ts`、`tests/e2e/breakout.mobile.webkit.spec.ts` 三端各只接线调用同一模块（共 12 条）。每条从 `?debug=1` 确定性开局，断言路由挂载后保留游戏 READY 主按钮焦点、键盘开始 / 一次有效操作 / KeyP 暂停与继续、结束与结算 announcer 播报、结算动作可由 Tab 聚焦并用 Enter 激活、焦点不落在隐藏元素、全程零 fetch / XHR / WebSocket 且无 console error；共享模块不新增 skip。
 
 2048 的 reload / 同路由重开覆盖：`tests/e2e/2048-helpers.ts` 的 `open2048` 在页面已位于 2048 路由时先给旧调试 API 打 `__open2048Stale` 标记，再用 `history.replaceState` 只替换 hash 后调用 `page.reload()` 强制加载新文档，并轮询确认 `window.__playground` 属于新挂载实例；手机共享用例 `tests/e2e/2048-mobile-cases.ts` 在 reload 后同路由重开前标记旧文档 / 旧实例，随后断言旧文档 / 旧实例不残留且新实例的 board / seed / score / status 就绪；桌面 `tests/e2e/2048.spec.ts` 的两条 reload 后同路由重开用例保留新实例的 board / seed / score / status / best / 难度档断言；回归用例 `tests/e2e/2048-open-instance.spec.ts` 覆盖旧文档 / 旧实例不残留、`MERGE_BOARD` 与首次 `ArrowLeft` 得 8 分。`tests/unit/browser-coverage-docs.test.ts` 中的 2048 同路由重开守卫锁定上述旧文档 / 旧实例标记、`history.replaceState` 后的 `page.reload()` 新文档加载与就绪断言，删减或弱化任一标记或断言都会失败。
 

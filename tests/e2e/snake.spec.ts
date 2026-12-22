@@ -1,3 +1,4 @@
+import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { expect, test } from './fixtures';
 import {
   BEST_SCORE_KEYS,
@@ -413,3 +414,4 @@ test.describe('additional input paths', () => {
 
 defineSnakeResumeCases();
 defineSnakeSettlementAchievementCases();
+defineClassicKeyboardCases('snake');

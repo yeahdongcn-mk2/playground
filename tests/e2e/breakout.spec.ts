@@ -1,3 +1,4 @@
+import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { defineBreakoutResumeCases } from './breakout-resume-cases';
 import {
   expect,
@@ -589,3 +590,5 @@ test.describe('breakout rendering and teardown', () => {
 defineBreakoutSettlementAchievementCases();
 
 defineBreakoutResumeCases();
+
+defineClassicKeyboardCases('breakout');

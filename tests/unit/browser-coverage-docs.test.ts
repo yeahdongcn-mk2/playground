@@ -362,6 +362,69 @@ const SHARED_MOBILE_ENTRIES = [
     shared: 'tests/e2e/breakout-resume-cases.ts',
     define: 'defineBreakoutResumeCases',
   },
+  {
+    name: 'snake classic keyboard cases',
+    chromium: 'tests/e2e/snake.mobile.spec.ts',
+    webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/snake.spec.ts',
+    // The desktop entry keeps its own gameplay matrix; the Pixel 7 entry is a
+    // pure wiring point like the WebKit entry.
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/classic-keyboard-cases.ts',
+    define: 'defineClassicKeyboardCases',
+    call: "defineClassicKeyboardCases('snake')",
+  },
+  {
+    name: 'tetris classic keyboard cases',
+    chromium: 'tests/e2e/tetris.mobile.spec.ts',
+    webkit: 'tests/e2e/tetris.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/tetris.spec.ts',
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/classic-keyboard-cases.ts',
+    define: 'defineClassicKeyboardCases',
+    call: "defineClassicKeyboardCases('tetris')",
+  },
+  {
+    name: '2048 classic keyboard cases',
+    chromium: 'tests/e2e/2048.mobile.spec.ts',
+    webkit: 'tests/e2e/2048.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/2048.spec.ts',
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/classic-keyboard-cases.ts',
+    define: 'defineClassicKeyboardCases',
+    call: "defineClassicKeyboardCases('2048')",
+  },
+  {
+    name: 'breakout classic keyboard cases',
+    chromium: 'tests/e2e/breakout.mobile.spec.ts',
+    webkit: 'tests/e2e/breakout.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/breakout.spec.ts',
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/classic-keyboard-cases.ts',
+    define: 'defineClassicKeyboardCases',
+    call: "defineClassicKeyboardCases('breakout')",
+  },
+] as const;
+
+/** The shared keyboard-only classic game module and all twelve wiring entries. */
+const CLASSIC_KEYBOARD_MODULE = 'tests/e2e/classic-keyboard-cases.ts';
+const CLASSIC_KEYBOARD_ENTRIES = [
+  'tests/e2e/snake.spec.ts',
+  'tests/e2e/tetris.spec.ts',
+  'tests/e2e/2048.spec.ts',
+  'tests/e2e/breakout.spec.ts',
+  'tests/e2e/snake.mobile.spec.ts',
+  'tests/e2e/tetris.mobile.spec.ts',
+  'tests/e2e/2048.mobile.spec.ts',
+  'tests/e2e/breakout.mobile.spec.ts',
+  'tests/e2e/snake.mobile.webkit.spec.ts',
+  'tests/e2e/tetris.mobile.webkit.spec.ts',
+  'tests/e2e/2048.mobile.webkit.spec.ts',
+  'tests/e2e/breakout.mobile.webkit.spec.ts',
 ] as const;
 
 /** The basename of a repository-relative path. */
@@ -783,8 +846,9 @@ describe('browser coverage documentation', () => {
         expect(entrySource, `${specPath} should import the shared module`).toContain(
           `from './${baseName(entry.shared).replace(/\.ts$/, '')}'`,
         );
-        expect(entrySource, `${specPath} should call ${entry.define}`).toContain(
-          `${entry.define}();`,
+        const expectedCall = 'call' in entry ? entry.call : `${entry.define}()`;
+        expect(entrySource, `${specPath} should call ${expectedCall}`).toContain(
+          `${expectedCall};`,
         );
       }
       for (const specPath of wiringEntries) {
@@ -802,11 +866,26 @@ describe('browser coverage documentation', () => {
     for (const sharedKeyboardCases of [
       'tests/e2e/minesweeper-keyboard-cases.ts',
       'tests/e2e/zhen-sha-keyboard-cases.ts',
+      'tests/e2e/classic-keyboard-cases.ts',
     ]) {
       expect(
         read(sharedKeyboardCases),
         `${sharedKeyboardCases} must not add skips`,
       ).not.toMatch(/\btest(?:\.describe)?\.(?:skip|only|fixme)\s*\(/u);
+    }
+    // Every classic game keyboard loop is wired through the one shared module
+    // on the desktop, Pixel 7 and WebKit entries, with no project-local copy.
+    const classicKeyboardShared = read(CLASSIC_KEYBOARD_MODULE);
+    expect(
+      classicKeyboardShared,
+      `${CLASSIC_KEYBOARD_MODULE} should export defineClassicKeyboardCases(gameId)`,
+    ).toContain('export function defineClassicKeyboardCases(gameId: ClassicGameId)');
+    for (const specPath of CLASSIC_KEYBOARD_ENTRIES) {
+      const source = read(specPath);
+      expect(
+        source,
+        `${specPath} should import ${CLASSIC_KEYBOARD_MODULE}`,
+      ).toContain("from './classic-keyboard-cases'");
     }
   });
 
@@ -1072,6 +1151,20 @@ describe('browser coverage documentation', () => {
       ).toContain('tests/e2e/zhen-sha-keyboard-cases.ts');
       expect(
         doc,
+        `${name} should document the shared classic keyboard cases`,
+      ).toContain(CLASSIC_KEYBOARD_MODULE);
+      expect(
+        doc,
+        `${name} should document defineClassicKeyboardCases(gameId)`,
+      ).toContain('defineClassicKeyboardCases(gameId)');
+      for (const specPath of CLASSIC_KEYBOARD_ENTRIES) {
+        expect(
+          doc,
+          `${name} should document the classic keyboard wiring entry ${specPath}`,
+        ).toContain(specPath);
+      }
+      expect(
+        doc,
         `${name} should say framework and minesweeper touch share WebKit cases`,
       ).toMatch(/WebKit[^。\n]{0,80}(?:framework|扫雷)[^。\n]{0,80}(?:触屏|手势)/);
       expect(
@@ -1242,10 +1335,10 @@ describe('browser coverage documentation', () => {
     // shared settlement achievement cases, the shared minesweeper / zhen-sha /
     // snake / tetris / 2048 / breakout resume cases (including the shared
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
-    // mismatched daily date), the shared minesweeper and zhen-sha keyboard
-    // closed loops and the zhen-sha settlement / first-screen / seal-download
-    // cases on top of the contract / smoke cases.
-    expect(webkit).toBe(170);
+    // mismatched daily date), the shared minesweeper, zhen-sha and classic
+    // keyboard closed loops and the zhen-sha settlement / first-screen /
+    // seal-download cases on top of the contract / smoke cases.
+    expect(webkit).toBe(174);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
