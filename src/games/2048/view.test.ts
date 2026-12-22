@@ -428,6 +428,22 @@ function keydownOn(
 }
 
 /**
+ * Dispatch a legacy keydown whose object has no `code` property at all.
+ * `KeyboardEvent` instances default `code` to an empty string, so shadow the
+ * prototype getter with an own `undefined` value to model old event objects.
+ */
+function legacyKeydownOn(target: EventTarget, key: string): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, 'code', { value: undefined });
+  target.dispatchEvent(event);
+  return event;
+}
+
+/**
  * Simulate the browser's native activation for a focused button: Enter clicks
  * on keydown, Space clicks on keyup, and both clicks carry detail 0. The
  * keydown stays unprevented exactly as the view must leave it for interactive
@@ -2336,6 +2352,11 @@ describe('2048 keyboard contract', () => {
     }
   }
 
+  function gameStatus(root: HTMLElement): string | undefined {
+    return root.querySelector<HTMLElement>('[data-testid="2048-game"]')
+      ?.dataset.status;
+  }
+
   /** Dispatch a key event on a non-interactive target (body or window). */
   function dispatchNonInteractiveKey(
     target: 'body' | 'window',
@@ -2366,15 +2387,20 @@ describe('2048 keyboard contract', () => {
     if (!panel) {
       throw new Error('Expected the 2048 control list');
     }
-    const keycaps = [...panel.querySelectorAll('kbd')].map(
-      (key) => key.textContent?.trim() ?? '',
-    );
-    // Every shared keycap appears exactly once, regardless of row grouping.
-    expect([...keycaps].sort()).toEqual(
-      keyboardKeycapsFor('2048')
-        .map((entry) => entry.keycap)
-        .sort(),
-    );
+    const keycaps = [...panel.querySelectorAll('kbd')].map((key) => ({
+      code: key.getAttribute('data-code'),
+      keycap: key.textContent?.trim() ?? '',
+    }));
+    // Every shared keycap appears exactly once with its source code, so a
+    // wrong code→label pairing cannot pass even if the labels are a multiset.
+    const expectedKeycaps = keyboardKeycapsFor('2048')
+      .map((entry) => ({ code: entry.code, keycap: entry.keycap }))
+      .sort((left, right) => left.code.localeCompare(right.code));
+    expect(
+      [...keycaps].sort((left, right) =>
+        (left.code ?? '').localeCompare(right.code ?? ''),
+      ),
+    ).toEqual(expectedKeycaps);
     const rows = [...panel.children].map((row) => ({
       keys: [...row.querySelectorAll('kbd')].map(
         (key) => key.textContent?.trim() ?? '',
@@ -2404,6 +2430,7 @@ describe('2048 keyboard contract', () => {
     );
     expect(viewSource).toContain('keyboardKeycapFor(');
     expect(viewSource).toContain("keyboardKeycapsFor('2048')");
+    expect(viewSource).toContain('data-code=');
     for (const [code, keycap] of [
       ['ArrowUp', '↑'],
       ['ArrowDown', '↓'],
@@ -2483,6 +2510,34 @@ describe('2048 keyboard contract', () => {
       expect(textOf(root, 'status')).toBe('进行中');
     },
   );
+
+  it('leaves Space / Enter native when focus owns an interactive control', async () => {
+    const root = await mount(MERGE_BOARD);
+    const backLink = root.querySelector<HTMLAnchorElement>('a[href]');
+    if (!backLink) {
+      throw new Error('Expected the back link');
+    }
+    const roleButton = document.createElement('div');
+    roleButton.setAttribute('role', 'button');
+    roleButton.tabIndex = 0;
+    root.append(roleButton);
+    try {
+      for (const control of [backLink, roleButton]) {
+        for (const { code, key } of NON_INTERACTIVE_KEYS) {
+          control.focus();
+          expect(document.activeElement).toBe(control);
+          // Dispatch at window so only the focused interactive element tells
+          // the view to preserve native activation, not the event target.
+          const event = keydownOn(window, code, key);
+          expect(event.defaultPrevented, `${control.tagName}:${code}`).toBe(false);
+          expect(textOf(root, 'status')).toBe('准备开始');
+          expect(overlays(root).overlay.hidden).toBe(false);
+        }
+      }
+    } finally {
+      roleButton.remove();
+    }
+  });
 
   it.each([
     [' ', 'Space'],
@@ -2596,6 +2651,54 @@ describe('2048 keyboard contract', () => {
     expect(overlays(root).overlay.hidden).toBe(true);
   });
 
+  it('maps legacy keydown events whose code property is undefined', async () => {
+    const root = await mount(SPREAD_BOARD);
+    blurActiveElement();
+
+    // Space still starts a READY round; Escape pauses; Enter resumes.
+    const start = legacyKeydownOn(window, ' ');
+    expect(start.code).toBeUndefined();
+    expect(start.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+    const paused = legacyKeydownOn(window, 'Escape');
+    expect(paused.code).toBeUndefined();
+    expect(paused.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    const resumed = legacyKeydownOn(window, 'Enter');
+    expect(resumed.code).toBeUndefined();
+    expect(resumed.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+
+    // Letters and arrows still map to their contract codes and move tiles.
+    const beforeLetter = debugState().board;
+    const letter = legacyKeydownOn(window, 'w');
+    expect(letter.code).toBeUndefined();
+    expect(letter.defaultPrevented).toBe(true);
+    expect(debugState().board).not.toEqual(beforeLetter);
+    const beforeArrow = debugState().board;
+    const arrow = legacyKeydownOn(window, 'ArrowLeft');
+    expect(arrow.code).toBeUndefined();
+    expect(arrow.defaultPrevented).toBe(true);
+    expect(debugState().board).not.toEqual(beforeArrow);
+
+    // P/R shortcuts and Space resume work without a code property too.
+    const pause = legacyKeydownOn(window, 'p');
+    expect(pause.code).toBeUndefined();
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    const spaceResume = legacyKeydownOn(window, ' ');
+    expect(spaceResume.code).toBeUndefined();
+    expect(spaceResume.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    const restart = legacyKeydownOn(window, 'r');
+    expect(restart.code).toBeUndefined();
+    expect(restart.defaultPrevented).toBe(true);
+    expect(textOf(root, 'score')).toBe('0');
+  });
+
   it('clears pause when R restarts the round so direction keys work again', async () => {
     const root = await mount(MERGE_BOARD);
     press('ArrowLeft');
@@ -2684,6 +2787,7 @@ describe('2048 keyboard contract', () => {
     const start = pressButtonKey(ready.primary, 'Enter');
     expect(start.defaultPrevented).toBe(false);
     expect(textOf(root, 'status')).toBe('进行中');
+    expect(gameStatus(root)).toBe('playing');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'start'),
     );
@@ -2694,6 +2798,7 @@ describe('2048 keyboard contract', () => {
     const pause = keydownOn(window, 'KeyP', 'p');
     expect(pause.defaultPrevented).toBe(true);
     expect(textOf(root, 'status')).toBe('已暂停');
+    expect(gameStatus(root)).toBe('paused');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'pause'),
     );
@@ -2706,6 +2811,7 @@ describe('2048 keyboard contract', () => {
     const resume = keydownOn(window, 'Space', ' ');
     expect(resume.defaultPrevented).toBe(true);
     expect(textOf(root, 'status')).toBe('进行中');
+    expect(gameStatus(root)).toBe('playing');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'resume'),
     );
@@ -2713,6 +2819,7 @@ describe('2048 keyboard contract', () => {
     // A valid direction move settles the pinned stuck board.
     press('ArrowLeft');
     expect(textOf(root, 'status')).toBe('已结束');
+    expect(gameStatus(root)).toBe('gameover');
     expect(textOf(root, 'announcer')).toBe(announcerMessageFor('2048', 'end'));
 
     // Focus lands on the visible settlement primary action and stays on a
@@ -2743,11 +2850,14 @@ describe('2048 keyboard contract', () => {
     const restart = pressButtonKey(settled.primary, 'Enter');
     expect(restart.defaultPrevented).toBe(false);
     expect(textOf(root, 'status')).toBe('进行中');
+    expect(gameStatus(root)).toBe('playing');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'restart'),
     );
     expect(overlays(root).overlay.hidden).toBe(true);
-    expect(document.activeElement?.closest('[hidden]')).toBeNull();
+    // Restarting blurs the now-hidden overlay action instead of leaving
+    // keyboard focus on an invisible control.
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('keeps a valid move, pause, continue and R restart reachable from the keyboard', async () => {
@@ -2757,6 +2867,7 @@ describe('2048 keyboard contract', () => {
     // Direction keys still act while the READY primary button owns focus.
     press('ArrowLeft');
     expect(textOf(root, 'status')).toBe('进行中');
+    expect(gameStatus(root)).toBe('playing');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'start'),
     );
@@ -2764,6 +2875,7 @@ describe('2048 keyboard contract', () => {
 
     expect(keydownOn(window, 'Escape', 'Escape').defaultPrevented).toBe(true);
     expect(textOf(root, 'status')).toBe('已暂停');
+    expect(gameStatus(root)).toBe('paused');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'pause'),
     );
@@ -2776,6 +2888,7 @@ describe('2048 keyboard contract', () => {
 
     expect(keydownOn(window, 'KeyP', 'p').defaultPrevented).toBe(true);
     expect(textOf(root, 'status')).toBe('进行中');
+    expect(gameStatus(root)).toBe('playing');
     expect(textOf(root, 'announcer')).toBe(
       announcerMessageFor('2048', 'resume'),
     );
@@ -2820,7 +2933,29 @@ describe('2048 keyboard contract', () => {
     expect(textOf(resumed, 'status')).toBe('进行中');
     expect(textOf(resumed, 'score')).toBe('0');
     expect(overlay.hidden).toBe(true);
-    expect(document.activeElement?.closest('[hidden]')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('resumes the saved round through its focused primary button', async () => {
+    const store = new MemoryStore();
+    await mount(MERGE_BOARD, store);
+    press('ArrowRight');
+    closeMounted();
+
+    const resumed = await mount(MERGE_BOARD, store);
+    const { primary, overlay } = overlays(resumed);
+    expect(primary.dataset.testid).toBe('run-resume');
+    expect(primary.textContent?.trim()).toBe('继续上一局');
+    expect(document.activeElement).toBe(primary);
+
+    const enter = pressButtonKey(primary, 'Enter');
+    expect(enter.defaultPrevented).toBe(false);
+    expect(textOf(resumed, 'status')).toBe('进行中');
+    expect(textOf(resumed, 'announcer')).toBe(
+      announcerMessageFor('2048', 'resume'),
+    );
+    expect(overlay.hidden).toBe(true);
+    expect(document.activeElement).toBe(document.body);
   });
 });
 
