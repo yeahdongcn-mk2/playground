@@ -10,7 +10,14 @@ export const snakeGame: GameModule = {
     engine: 'canvas2d',
     genre: '街机',
     accent: '#a3e635',
-    controls: ['方向键 / WASD 转向', '空格 / P / Esc 暂停', '触屏滑动或 D-pad 转向'],
+    controls: [
+      '方向键 / WASD 转向',
+      '空格 / Enter 开始 / 暂停',
+      'P / Esc 暂停 / 继续',
+      'R 重新开始',
+      '触屏滑动或 D-pad 转向',
+      '双人同屏（桌面键盘「双人对战」）：玩家 1 方向键 / 玩家 2 WASD',
+    ],
   },
   async mount(root, services, signal, start) {
     // The Canvas 2D runtime is only downloaded when this game starts, keeping the hub
