@@ -301,6 +301,34 @@ describe('main evidence validation', () => {
     expect(result.stdout).toContain('PR evidence links skipped');
   });
 
+  it('skips PRs that only change the pure keyboard contract and its colocated test even with --check-urls', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No evidence links.',
+      changedFiles: [
+        'src/share/keyboard-controls.ts',
+        'src/share/keyboard-controls.test.ts',
+      ],
+    });
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      {
+        fetchImpl: makeFetch(() => {
+          throw new Error('unexpected network request');
+        }),
+      },
+    );
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
   it('reads the PR body and changed files from the GITHUB_EVENT_PATH event JSON', async () => {
     const dir = makeTempDir();
     const eventFile = writeTempFile(

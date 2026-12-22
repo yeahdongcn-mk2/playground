@@ -70,6 +70,7 @@ const PURE_RULE_PATHS = [
   'src/share/ghost-contract.ts',
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
+  'src/share/keyboard-controls.ts',
   'src/share/report-history.ts',
   'src/share/report-link.ts',
   'src/share/report-summary.ts',
@@ -423,6 +424,47 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies the shared keyboard contract as pure-rule while real game views and CSS still require evidence', () => {
+    const contract = 'src/share/keyboard-controls.ts';
+    const contractTest = 'src/share/keyboard-controls.test.ts';
+
+    expect(classifyPrEvidenceChangedFile(contract)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(contractTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([contract, contractTest])).toBe(
+      false,
+    );
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [contract, contractTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const uiPath of [
+      'src/games/snake/snake-view.ts',
+      'src/games/2048/view.ts',
+      'src/games/snake/snake.css',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [contract, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
   it('classifies src views, scenes, entries and DOM/Canvas/CSS runtime as UI', () => {
     const uiPaths = [
       'src/games/snake/snake-view.ts',
@@ -462,7 +504,6 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/zhen-sha/boss-chart.ts',
       'src/games/zhen-sha/boss-chart-adapter.ts',
       'src/games/minesweeper/online/client/contracts.ts',
-      'src/share/keyboard-controls.ts',
       'src/games/minesweeper/online/client/series.ts',
       'src/games/minesweeper/online/client/store.ts',
       'src/app/play-history.ts',
@@ -534,7 +575,6 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/styles/app.css',
       'src/games/snake/snake.css',
       'src/games/breakout/geometry.ts',
-      'src/share/keyboard-controls.ts',
       'src/games/2048/palette.ts',
       'src/games/breakout/palette.ts',
       'src/games/tetris/palette.ts',
@@ -584,6 +624,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
         'src/games/snake/run-state.test.ts',
         'src/games/minesweeper/online/types.ts',
         'src/share/achievement-feedback.ts',
+        'src/share/keyboard-controls.ts',
+        'src/share/keyboard-controls.test.ts',
         'src/games/snake/engine.ts',
         'src/games/minesweeper/online/protocol.ts',
         'src/share/save-file.ts',
@@ -612,7 +654,6 @@ describe('requiresPrEvidenceForChangedFiles', () => {
       'src/app/save-import.ts',
       'src/games/minesweeper/online/client/board.ts',
       'src/games/breakout/geometry.ts',
-      'src/share/keyboard-controls.ts',
       'src/games/2048/palette.ts',
       'src/games/breakout/palette.ts',
       'src/games/tetris/palette.ts',
@@ -885,6 +926,8 @@ describe('validatePrEvidenceLinks', () => {
         'src/games/snake/run-state.test.ts',
         'src/games/minesweeper/online/types.ts',
         'src/share/achievement-feedback.ts',
+        'src/share/keyboard-controls.ts',
+        'src/share/keyboard-controls.test.ts',
         'src/games/snake/engine.ts',
         'src/games/minesweeper/online/protocol.ts',
         'src/share/save-file.ts',
@@ -907,7 +950,6 @@ describe('validatePrEvidenceLinks', () => {
       ['src/games/breakout/palette.ts'],
       ['src/games/breakout/geometry.ts'],
       ['src/games/tetris/palette.ts'],
-      ['src/share/keyboard-controls.ts'],
       ['src/games/zhen-sha/tutorial.ts'],
       ['src/games/zhen-sha/boss-chart.ts'],
       ['src/games/zhen-sha/boss-chart-adapter.ts'],

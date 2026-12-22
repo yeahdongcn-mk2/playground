@@ -17,8 +17,9 @@
  *   `requiresPrEvidenceForChangedFiles(files)` decide whether changed paths
  *   make a PR a UI/evidence PR: `evidence/`, `docs/screenshots/`, `public/`,
  *   `index.html` and every non-test module under `src/` require Before /
- *   After evidence by default. Only explicitly allow-listed pure-rule/contract
- *   paths under `src/` and colocated tests skip the requirement.
+ *   After evidence by default. Only explicitly allow-listed pure-rule, contract
+ *   or display-data paths under `src/` and colocated tests skip the
+ *   requirement.
  * - `validatePrEvidenceLinks(body, context)` is the gate-facing pure check:
  *   it reports every non-immutable evidence link and, for a UI/evidence PR,
  *   reports which of the Before / After evidence groups is missing. The caller
@@ -107,13 +108,15 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
 ]);
 
 /**
- * Explicit allow-list of `src/` paths that contain only pure rules, contracts
- * or storage/validation utilities with no DOM, asset, style, rendered geometry
- * or user-visible copy of their own. Everything else under `src/` defaults to
- * `ui` so new UI modules, palettes, copy tables, layout geometry and online
- * client views cannot silently skip Before / After evidence. Add a path here
- * only when the module has no DOM, asset, style, rendered geometry or
- * user-visible text effect; every entry must also exist in the repository tree
+ * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
+ * display data or storage/validation utilities. A pure contract/display-data
+ * module may carry user-visible display copy (such as keyboard action and
+ * keycap labels) while its source is guarded by unit tests: no DOM, clock,
+ * random source, storage or network access, and no imports of game views or
+ * engines. Everything else under `src/` defaults to `ui` so new UI modules,
+ * palettes, copy tables, layout geometry and online client views cannot
+ * silently skip Before / After evidence. Add a path here only when the module
+ * meets that pure contract; every entry must also exist in the repository tree
  * (the contract test checks both the file and the test inventory).
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
@@ -162,6 +165,7 @@ const PURE_RULE_SRC_FILES = Object.freeze([
   'src/share/ghost-contract.ts',
   'src/share/ghost-ledger.ts',
   'src/share/ghost-link.ts',
+  'src/share/keyboard-controls.ts',
   'src/share/report-history.ts',
   'src/share/report-link.ts',
   'src/share/report-summary.ts',
