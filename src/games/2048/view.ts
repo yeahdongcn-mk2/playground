@@ -84,10 +84,16 @@ const DIRECTION_KEYCAP_CODES: ReadonlySet<string> = new Set([
  */
 const DIRECTION_LETTER_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const;
 
-/** Render shared keycap labels; copy comes only from the shared contract. */
+/**
+ * Render shared keycap labels tagged with their source `KeyboardEvent.code`,
+ * matching the other game panels; copy comes only from the shared contract.
+ */
 function keycapsHtml(codes: readonly string[], separator = ''): string {
   return codes
-    .map((code) => `<kbd>${keyboardKeycapFor('2048', code) ?? ''}</kbd>`)
+    .map(
+      (code) =>
+        `<kbd data-code="${code}">${keyboardKeycapFor('2048', code) ?? ''}</kbd>`,
+    )
     .join(separator);
 }
 
@@ -95,8 +101,8 @@ function keycapsHtml(codes: readonly string[], separator = ''): string {
  * Build the operation panel from the shared 2048 keyboard contract.
  *
  * Every `<kbd>` label is looked up through `keyboardKeycapFor` for the codes
- * returned by `keyboardKeycapsFor('2048')`, and every non-direction row's copy
- * comes from the same shared control, so the panel cannot drift from the
+ * returned by `keyboardKeycapsFor('2048')`, and every key-driven row's action
+ * copy comes from the same shared control, so the panel cannot drift from the
  * documented key table. The direction row keeps the existing combined wording
  * and pointer row.
  */
@@ -833,7 +839,13 @@ export async function mount2048(
       }
     }
 
-    gameRoot.dataset.status = settled ? 'gameover' : started ? 'playing' : 'ready';
+    gameRoot.dataset.status = settled
+      ? 'gameover'
+      : started
+        ? paused
+          ? 'paused'
+          : 'playing'
+        : 'ready';
     setText(scoreElement, String(state.score));
     setText(bestElement, String(best));
     setText(maxTileElement, String(maxTile));
@@ -1277,6 +1289,26 @@ export async function mount2048(
     return event.key;
   }
 
+  /**
+   * Whether focus or the event target sits on an interactive control. Checking
+   * the focused element too covers key events dispatched at window/document
+   * while a button or link owns focus, matching the shared focus contract.
+   */
+  function isInteractiveKeyboardTarget(event: KeyboardEvent): boolean {
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null
+    ) {
+      return true;
+    }
+    const active = document.activeElement;
+    return (
+      active instanceof Element &&
+      active.closest(INTERACTIVE_FOCUS_SELECTOR) !== null
+    );
+  }
+
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
       return;
@@ -1286,9 +1318,7 @@ export async function mount2048(
     }
 
     const code = keyboardCodeFor(event);
-    const interactive =
-      event.target instanceof Element &&
-      event.target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null;
+    const interactive = isInteractiveKeyboardTarget(event);
 
     const direction = directionFromCode(code);
     if (direction) {
