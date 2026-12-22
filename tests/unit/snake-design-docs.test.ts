@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { SnakeDuel } from '../../src/games/snake/duel';
+import { DUEL_KEY_BINDINGS } from '../../src/games/snake/duel-view-contract';
 import {
   collectPlaywrightListSync,
   parseDocumentedE2eCount,
   parsePlaywrightList,
 } from '../../scripts/lib/e2e-doc-counts.mjs';
+import { DEFAULT_SNAKE_CONFIG } from '../../src/games/snake/engine';
 
 /**
  * Regression guard for docs/snake-design.md after snake moved to the shared
@@ -42,6 +45,50 @@ const SNAKE_DUEL_CASES = readFileSync(
   join(ROOT, 'tests', 'e2e', 'snake-duel-cases.ts'),
   'utf8',
 );
+const SNAKE_DUEL = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_SCENE = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-scene.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_CONTRACT = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-view-contract.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_COPY = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-view-copy.ts'),
+  'utf8',
+);
+const SNAKE_DEBUG = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'debug.ts'),
+  'utf8',
+);
+const SNAKE_VIEW_TESTS = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'snake-view.test.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_TESTS = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel.test.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_SCENE_TESTS = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-scene.test.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_CONTRACT_TESTS = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-view-contract.test.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_COPY_TESTS = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-view-copy.test.ts'),
+  'utf8',
+);
+const SNAKE_DUEL_CSS_TESTS = readFileSync(
+  join(ROOT, 'src', 'games', 'snake', 'duel-view-css.test.ts'),
+  'utf8',
+);
 
 /** The Markdown heading level of a line, or 0 when it is not a heading. */
 function headingLevel(line: string): number {
@@ -68,8 +115,11 @@ function section(text: string, heading: string): string {
 }
 
 const SCOPE = section(SNAKE_DESIGN, '## 范围');
+const DUEL = section(SNAKE_DESIGN, '## 双人同屏');
+const DUEL_DEBUG = section(SNAKE_DESIGN, '### 只读调试接缝');
 const STRUCTURE = section(SNAKE_DESIGN, '## 结构');
 const RENDERING = section(SNAKE_DESIGN, '## 渲染与输入');
+const TESTS = section(SNAKE_DESIGN, '## 测试');
 const SCREENSHOTS = section(SNAKE_DESIGN, '### 截图');
 
 /** The `### 端到端（N）` section body, whatever its current total is. */
@@ -323,6 +373,7 @@ describe('snake design doc e2e counts and coverage', () => {
     expect(duelMobile).toBeGreaterThan(0);
     expect(duelWebkit).toBe(duelMobile);
     expect(duelTotal).toBe(duelDesktop + duelMobile + duelWebkit);
+    expect(duelTotal).toBe(6);
 
     const heading = `### 端到端（${snakeRows.length}）`;
     expect(SNAKE_DESIGN).toContain(heading);
@@ -375,5 +426,342 @@ describe('snake design doc e2e counts and coverage', () => {
       'shows each tier best score, keeps it after reload and records a higher current-tier score';
     expect(SNAKE_SPEC).toContain(tierBestTitle);
     expect(SNAKE_MOBILE_CASES).toContain(tierBestTitle);
+  });
+});
+
+describe('snake design doc follows the two-player duel implementation (#1695)', () => {
+  function finishDuel(duel: SnakeDuel, limit = 40): void {
+    for (
+      let tick = 0;
+      tick < limit && duel.currentStatus === 'running';
+      tick += 1
+    ) {
+      duel.step();
+    }
+    expect(duel.currentStatus, 'duel should reach a settlement').toBe('over');
+  }
+
+  it('pins the duel rules to the duel defaults and real outcomes', () => {
+    for (const phrase of [
+      '20 × 20 共享棋盘',
+      '两条蛇初始镜像、长度 3',
+      '双蛇在每个 tick 同时移动',
+      '撞墙、撞自己身体或撞对方身体判负',
+      '同一 tick 双方都死亡时平局',
+      '初始每步 150 ms；每吃一个食物 -6 ms，最低 70 ms',
+      '速度由双方共享',
+      '桌面键盘限定',
+      '双人模式本身不读写单人续玩 `snake.run`',
+      '`snake.best.*` 与旧版 `snake.highscore`',
+      '`report.history`',
+      '`achievement.progress`',
+      '`daily.history`',
+      '`ghost.history`',
+      '全程不发起 fetch / XHR / WebSocket',
+      '同 tick 只有一方存活则另一方胜',
+    ]) {
+      expect(DUEL, `duel rules should mention ${phrase}`).toContain(phrase);
+    }
+
+    expect(DEFAULT_SNAKE_CONFIG).toMatchObject({
+      width: 20,
+      height: 20,
+      initialLength: 3,
+      initialStepMs: 150,
+      minStepMs: 70,
+      speedUpMs: 6,
+      scorePerFood: 10,
+    });
+    expect(SNAKE_DUEL).toContain(
+      'this.stepMs = Math.max(this.config.minStepMs, this.stepMs - this.config.speedUpMs)',
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      'speeds the shared tick from 150 ms by 6 ms per fruit down to 70 ms',
+    );
+
+    const fresh = new SnakeDuel({ seed: 7 });
+    expect(fresh.currentStatus).toBe('ready');
+    const opening = fresh.snapshot();
+    expect(opening).toMatchObject({
+      width: 20,
+      height: 20,
+      stepMs: 150,
+      status: 'ready',
+      winner: null,
+    });
+    expect(opening.player1.snake).toHaveLength(3);
+    expect(opening.player2.snake).toHaveLength(3);
+    expect(opening.player1.direction).toBe('right');
+    expect(opening.player2.direction).toBe('left');
+    expect(opening.food).not.toBeNull();
+
+    fresh.start();
+    finishDuel(fresh, 10);
+    expect(fresh.snapshot().winner).toBe('draw');
+
+    const wall = new SnakeDuel({ seed: 7 });
+    wall.start();
+    expect(wall.turn('player2', 'up')).toBe(true);
+    finishDuel(wall);
+    expect(wall.snapshot().winner).toBe('player1');
+    expect(wall.snapshot().player2.alive).toBe(false);
+
+    const selfCollision = new SnakeDuel({
+      seed: 7,
+      initialFood: { x: 0, y: 0 },
+      initialPlayer1: [
+        { x: 2, y: 2 },
+        { x: 2, y: 3 },
+        { x: 1, y: 3 },
+        { x: 1, y: 2 },
+        { x: 1, y: 1 },
+      ],
+      initialPlayer2: [
+        { x: 8, y: 8 },
+        { x: 7, y: 8 },
+        { x: 6, y: 8 },
+      ],
+      initialDirections: { player1: 'up', player2: 'right' },
+    });
+    selfCollision.start();
+    expect(selfCollision.turn('player1', 'left')).toBe(true);
+    expect(selfCollision.step()).toBe('finished');
+    expect(selfCollision.snapshot().winner).toBe('player2');
+    expect(selfCollision.snapshot().player1.alive).toBe(false);
+
+    const otherCollision = new SnakeDuel({
+      seed: 7,
+      initialFood: { x: 0, y: 0 },
+      initialPlayer1: [
+        { x: 5, y: 5 },
+        { x: 4, y: 5 },
+        { x: 3, y: 5 },
+      ],
+      initialPlayer2: [
+        { x: 6, y: 4 },
+        { x: 6, y: 5 },
+        { x: 6, y: 6 },
+      ],
+      initialDirections: { player1: 'right', player2: 'up' },
+    });
+    otherCollision.start();
+    expect(otherCollision.step()).toBe('finished');
+    expect(otherCollision.snapshot().winner).toBe('player2');
+    expect(otherCollision.snapshot().player1.alive).toBe(false);
+
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('starts a 20x20 ready duel with mirrored length-3 snakes and one loose fruit'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('ends in a draw when both heads claim the same empty cell'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('awards player2 the win when player1 hits a wall'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('kills player1 when its head runs into its own body'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('kills a snake that enters the other snake body'",
+    );
+  });
+
+  it('keeps the duel module structure and dependency direction in sync', () => {
+    for (const [file, description] of [
+      ['duel.ts', '双人规则引擎'],
+      ['duel-scene.ts', '双人 Canvas 2D 场景'],
+      ['duel-view-contract.ts', '双人契约'],
+      ['duel-view-copy.ts', '双人可见文案'],
+    ] as const) {
+      const line = STRUCTURE.split('\n').find((candidate) =>
+        candidate.trimStart().startsWith(file),
+      );
+      expect(line, `structure tree should list ${file}`).toBeDefined();
+      expect(line).toContain(description);
+    }
+
+    for (const testFile of [
+      'duel.test.ts',
+      'duel-scene.test.ts',
+      'duel-view-contract.test.ts',
+      'duel-view-copy.test.ts',
+      'duel-view-css.test.ts',
+    ]) {
+      expect(
+        STRUCTURE.split('\n').some((candidate) =>
+          candidate.trimStart().startsWith(testFile),
+        ),
+        `structure tree should list ${testFile}`,
+      ).toBe(true);
+    }
+
+    for (const phrase of [
+      '`duel.ts` 只依赖 `engine.ts`',
+      '`duel-scene.ts` 依赖',
+      '`duel-view-contract.ts` 只放',
+      '`duel-view-copy.ts` 只放',
+      '创建 `SnakeDuel` / `SnakeDuelScene`',
+    ]) {
+      expect(STRUCTURE, `dependencies should mention ${phrase}`).toContain(
+        phrase,
+      );
+    }
+
+    expect(SNAKE_VIEW).toContain('new SnakeDuel(');
+    expect(SNAKE_VIEW).toContain('new SnakeDuelScene(');
+    expect(SNAKE_DUEL_SCENE).toContain('snapshot(): SnakeDuelSnapshot | null');
+    expect(SNAKE_DUEL_SCENE).toContain('requestFixedTicks(ticks: number)');
+    expect(SNAKE_DUEL_CONTRACT).toContain('export const DUEL_KEY_BINDINGS');
+    expect(SNAKE_DUEL_COPY).toContain('export const DUEL_RESULT_LABELS');
+  });
+
+  it('documents the duel key mapping against duel-view-contract.ts', () => {
+    for (const phrase of [
+      '玩家 1 用方向键',
+      '`ArrowUp`',
+      '`ArrowDown`',
+      '`ArrowLeft`',
+      '`ArrowRight`',
+      '玩家 2 用 `WASD`',
+      '`KeyW`',
+      '`KeyA`',
+      '`KeyS`',
+      '`KeyD`',
+      '按物理 code',
+      '`KeyP` 与 `Escape` 切换暂停 / 继续',
+      '`KeyR` 重开',
+      '`DUEL_KEY_BINDINGS` 与 `resolveDuelKeyAction()`',
+      '手机 / 窄屏与粗指针设备隐藏',
+      '`WeakSet<KeyboardEvent>` 去重',
+      '`SnakeDuel.turn()` 拒绝',
+    ]) {
+      expect(RENDERING, `duel input docs should mention ${phrase}`).toContain(
+        phrase,
+      );
+    }
+
+    expect(DUEL_KEY_BINDINGS).toMatchObject({
+      ArrowUp: { type: 'turn', player: 'player1', direction: 'up' },
+      ArrowDown: { type: 'turn', player: 'player1', direction: 'down' },
+      ArrowLeft: { type: 'turn', player: 'player1', direction: 'left' },
+      ArrowRight: { type: 'turn', player: 'player1', direction: 'right' },
+      KeyW: { type: 'turn', player: 'player2', direction: 'up' },
+      KeyA: { type: 'turn', player: 'player2', direction: 'left' },
+      KeyS: { type: 'turn', player: 'player2', direction: 'down' },
+      KeyD: { type: 'turn', player: 'player2', direction: 'right' },
+      KeyP: { type: 'pause-toggle' },
+      Escape: { type: 'pause-toggle' },
+      KeyR: { type: 'restart' },
+    });
+    expect(Object.keys(DUEL_KEY_BINDINGS).sort()).toEqual(
+      [
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowUp',
+        'Escape',
+        'KeyA',
+        'KeyD',
+        'KeyP',
+        'KeyR',
+        'KeyS',
+        'KeyW',
+      ].sort(),
+    );
+    expect(SNAKE_DUEL_CONTRACT).toContain('by physical code');
+  });
+
+  it('documents the read-only getDuelState debug seam and its wiring', () => {
+    for (const phrase of [
+      '`getDuelState()`',
+      '冻结的 `SnakeDuelSnapshot`',
+      '非双人局（未进入或销毁后）返回 `null`',
+      '防御性副本（逐层 `Object.freeze`）',
+      '不改变 `getState()` 的单人快照语义',
+      '生产构建默认不安装 `window.__playground`',
+      '`?debug=1` 时才暴露',
+      '`?seed=n` 可固定双人开局种子（重开另取新种子）',
+      '`?food=` 与 `?ticks=` 是单人接缝，不作用于双人局',
+    ]) {
+      expect(DUEL_DEBUG, `debug seam docs should mention ${phrase}`).toContain(
+        phrase,
+      );
+    }
+
+    expect(SNAKE_VIEW).toContain('getDuelState: readDuelSnapshot');
+    expect(SNAKE_VIEW).toContain('getState: () => engine.state');
+    expect(SNAKE_VIEW).toContain('function freezeDuelSnapshot');
+    expect(SNAKE_VIEW).toContain('Object.freeze(value)');
+    expect(SNAKE_VIEW).toContain('if (debugEnabled())');
+    expect(SNAKE_DEBUG).toContain(
+      'readonly getDuelState?: () => SnakeDuelSnapshot | null;',
+    );
+    expect(SNAKE_VIEW_TESTS).toContain(
+      'exposes a read-only duel snapshot without changing getState()',
+    );
+  });
+
+  it('documents the duel unit tests and the six shared duel e2e cases', () => {
+    for (const phrase of [
+      'duel.test.ts',
+      'duel-view-contract.test.ts',
+      'duel-view-copy.test.ts',
+      'duel-view-css.test.ts',
+      'duel-scene.test.ts',
+      'snake-view.test.ts',
+      '`snake duel view`',
+      '`getDuelState()`',
+    ]) {
+      expect(TESTS, `unit coverage docs should mention ${phrase}`).toContain(
+        phrase,
+      );
+    }
+
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('ends in a draw when both heads claim the same empty cell'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('speeds the shared tick from 150 ms by 6 ms per fruit down to 70 ms'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('kills a snake that enters the other snake body'",
+    );
+    expect(SNAKE_DUEL_TESTS).toContain(
+      "it('kills player1 when its head runs into its own body'",
+    );
+    expect(SNAKE_DUEL_SCENE_TESTS).toContain(
+      'routes arrows to player 1 and WASD to player 2 and advances both snakes',
+    );
+    expect(SNAKE_DUEL_SCENE_TESTS).toContain(
+      'exposes a defensive read-only snapshot of the duel',
+    );
+    expect(SNAKE_DUEL_CONTRACT_TESTS).toContain(
+      'maps all four arrow keys to player 1',
+    );
+    expect(SNAKE_DUEL_CONTRACT_TESTS).toContain(
+      'maps WASD to player 2 with the matching directions',
+    );
+    expect(SNAKE_DUEL_CONTRACT_TESTS).toContain(
+      'maps P and Escape to pause/resume and R to restart',
+    );
+    expect(SNAKE_DUEL_COPY_TESTS).toContain(
+      'defines the three settlement labels and returns null before the round ends',
+    );
+    expect(SNAKE_DUEL_CSS_TESTS).toContain(
+      'shows the duel entry on desktop but hides it on narrow and coarse pointers',
+    );
+
+    const E2E = e2eSection(SNAKE_DESIGN);
+    expect(E2E).toContain('`tests/e2e/snake-duel-cases.ts`');
+    expect(E2E).toContain('共 6 条');
+    expect(E2E).toContain('defineSnakeDuelDesktopCases()');
+    expect(E2E).toContain('defineSnakeDuelMobileCases()');
+    expect(E2E).toContain('`getDuelState()`');
+    expect(E2E).toContain('320×640 无横向滚动');
+    expect(SNAKE_DUEL_CASES).toContain('defineSnakeDuelDesktopCases');
+    expect(SNAKE_DUEL_CASES).toContain('defineSnakeDuelMobileCases');
+    expect(SNAKE_DUEL_CASES).toContain('snake-duel-start');
+    expect(SNAKE_DUEL_CASES).toContain('readDuelState');
+    expect(SNAKE_DUEL_CASES).toContain('toBeHidden');
   });
 });

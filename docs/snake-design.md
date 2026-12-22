@@ -6,6 +6,7 @@
 
 - 在 t2 的共享框架上实现第一款完整游戏：20 × 20 棋盘、方向控制、食物、增长、碰撞 / 死亡、计分与最高分、暂停 / 重开、桌面与移动端适配。
 - 核心规则放在与渲染无关的 `engine.ts`，Canvas 2D 场景（`scene.ts`）只负责绘制与输入，DOM 视图负责 HUD、覆盖层和触屏。
+- 双人同屏模式为桌面键盘限定的同屏对战：规则放在 `duel.ts`，Canvas 2D 场景在 `duel-scene.ts`，视图仍由 `snake-view.ts` 承载；双人局不读写单人续玩、最高分、战绩、成就、每日与挑战数据，也不联网。
 - 不包含穿墙、障碍物、特殊道具、在线排行榜或联机；这些都不在本子任务内。
 
 ## 规则
@@ -44,6 +45,31 @@ ready ──start()──▶ running ──pause()──▶ paused
 - `gameover` / `won`：显示覆盖层，等待重开。
 - `restart()` 重置分数、速度、蛇与食物，回到 `ready`；视图随后调用 `start()` 立即开始新一局。
 
+## 双人同屏
+
+双人模式是桌面键盘限定的同屏对战：入口是 READY 覆盖层里的「双人对战」按钮（`snake-duel-start`），桌面显示，手机 / 窄屏与粗指针设备隐藏。规则在 `duel.ts`，只接收纯数据、返回可序列化快照，不依赖渲染、存储或网络。
+
+| 项目 | 规则 |
+| --- | --- |
+| 棋盘 | 20 × 20 共享棋盘；两条蛇初始镜像、长度 3、玩家 1 向右、玩家 2 向左，共用同一颗果实 |
+| 同步推进 | 双蛇在每个 tick 同时移动；每 tick 每个玩家只应用一个转向，最多排队 2 个；反向与同向转向被忽略 |
+| 食物 / 增长 / 计分 | 共享单颗果实；只有吃到的蛇 +10 分并增长，随后在两条蛇之外的空格生成下一颗；棋盘填满时 `food` 为 `null`，对局继续到碰撞 |
+| 速度 | 初始每步 150 ms；每吃一个食物 -6 ms，最低 70 ms；速度由双方共享 |
+| 判负 | 撞墙、撞自己身体或撞对方身体判负；非进食 tick 先腾出的尾巴可以进入；一方死亡时其身体不再移动，幸存者进入死亡方未腾出的身体同样判负 |
+| 平局 | 同一 tick 双方都死亡时平局，包括双方蛇头进入同一格、互换蛇头以及同 tick 同时撞死；同 tick 只有一方存活则另一方胜 |
+| 结算 | `winner` 为 `player1` / `player2` / `draw`，对应文案「玩家 1 胜」/「玩家 2 胜」/「平局」；结算覆盖层提供「再来一局」与「返回大厅」 |
+| 存储边界 | 双人模式本身不读写单人续玩 `snake.run`、最高分（`snake.best.*` 与旧版 `snake.highscore`）、难度偏好、战绩 `report.history`、成就 `achievement.progress`、每日 `daily.history`、挑战 `ghost.history`；进入、结算、重开与返回大厅都不改 localStorage |
+| 网络 | 全程不发起 fetch / XHR / WebSocket |
+| 平台 | 桌面键盘限定；手机 / 窄屏不显示双人入口，320 × 640 无横向溢出 |
+
+### 只读调试接缝
+
+调试页（开发服务器或 `?debug=1`）在 `window.__playground` 上暴露 `getDuelState()`，与单人 `getState()` 并存：
+
+- 双人局激活时返回一份冻结的 `SnakeDuelSnapshot`（`width` / `height`、`player1` / `player2` 的蛇身、方向、得分、存活标记、共享 `food`、共享 `stepMs`、`winner`、`status`）；非双人局（未进入或销毁后）返回 `null`。
+- 返回的是防御性副本（逐层 `Object.freeze`），只读、不能改动实时规则状态；它只在双人局期间有值，不改变 `getState()` 的单人快照语义。
+- 生产构建默认不安装 `window.__playground`，只有带 `?debug=1` 时才暴露；`?seed=n` 可固定双人开局种子（重开另取新种子），`?food=` 与 `?ticks=` 是单人接缝，不作用于双人局。
+
 ## 结构
 
 ```text
@@ -51,18 +77,30 @@ src/games/snake/
   engine.ts        纯规则引擎：状态、转向队列、碰撞、食物、计分、速度、胜利
   engine.test.ts   Vitest 单元测试（26 个）
   scene.ts         Canvas 2D 场景：棋盘 / 蛇 / 果实即时绘制、键盘与指针输入、死亡闪动、固定 tick 截图接缝
-  snake-view.ts    DOM 视图：HUD、覆盖层、按钮、D-pad、滑动、最高分、音效
+  duel.ts          双人规则引擎：共享棋盘与果实、双蛇同 tick、碰撞判负 / 平局、共享速度、种子重置与快照
+  duel.test.ts     双人规则 Vitest 单元测试
+  duel-scene.ts    双人 Canvas 2D 场景：共享棋盘与双蛇绘制、键位路由、暂停 / 重开、固定 tick 与只读快照
+  duel-scene.test.ts 双人场景单元测试
+  duel-view-contract.ts 双人契约：键盘映射、测试 id / 类名与场景 / 视图边界类型（不含可见文案）
+  duel-view-contract.test.ts 双人契约单元测试
+  duel-view-copy.ts 双人可见文案：入口、玩家标签、三种结算与按钮
+  duel-view-copy.test.ts 双人文案单元测试
+  duel-view-css.test.ts 双人样式单元测试
+  snake-view.ts    DOM 视图：HUD、覆盖层、按钮、D-pad、滑动、最高分、音效、双人入口 / HUD / 结算与调试接缝
   index.ts         GameModule 元数据与懒加载入口
   snake.css        游戏页样式（随游戏 chunk 加载）
   fixed-ticks.ts   固定 tick 推进循环（与场景解耦，便于单测）
-  debug.ts         window.__playground 类型声明与 debug seed / ticks 解析
+  debug.ts         window.__playground 类型声明（含只读 getDuelState）与 debug seed / ticks 解析
 ```
 
 依赖方向：
 
 - `engine.ts` 不依赖渲染运行时、DOM 或存储，只接收可注入的 `rng`、初始蛇和食物。
 - `scene.ts` 依赖 `../../engine/canvas2d` 的 `Canvas2DRuntime` / `cssColor`、`engine.ts` 的类型、`core/input` 的方向键与可编辑目标判定以及 `fixed-ticks.ts`；它只通过传入的运行时绘制并处理键盘 / 指针输入，不创建画布或查询游戏 DOM 元素（仅在键盘事件里读取 `event.target` 判定焦点控件与可编辑目标），也不碰 localStorage。
-- `snake-view.ts` 依赖 `core/` 的 `query` / `setText`、共享音效与存储，并动态加载 `../../engine/canvas2d` 与 `./scene`；它用 `createCanvas2D()` 创建画布，把更新 / 尺寸 / 输入 / ready 回调转发给 `SnakeScene`。
+- `duel.ts` 只依赖 `engine.ts` 的方向、默认配置与 RNG，不依赖渲染运行时、DOM、存储或网络，只接收可注入选项与 RNG 并返回 JSON 可序列化快照。
+- `duel-scene.ts` 依赖 `duel.ts`、`duel-view-contract.ts`、`../../engine/canvas2d` 与 `fixed-ticks.ts`；它按契约路由键位、推进 tick、绘制共享棋盘 / 双蛇，并暴露只读 `snapshot()`，不读写持久状态、不携带可见文案、不联网。
+- `duel-view-contract.ts` 只放键盘映射、测试 id / 类名与边界类型，不含可见文案；`duel-view-copy.ts` 只放入口 / 玩家 / 结算 / 按钮文案，二者都不依赖 DOM、存储或网络。
+- `snake-view.ts` 依赖 `core/` 的 `query` / `setText`、共享音效与存储，并动态加载 `../../engine/canvas2d` 与 `./scene`；它用 `createCanvas2D()` 创建画布，把更新 / 尺寸 / 输入 / ready 回调转发给 `SnakeScene`，同时创建 `SnakeDuel` / `SnakeDuelScene` 并接线双人入口、HUD、结算覆盖层与 `getDuelState()`。
 - `index.ts` 的静态部分只放元数据，`mount()` 内部才 `import('./snake-view')`。
 
 ## 渲染与输入
@@ -73,6 +111,9 @@ src/games/snake/
 - 触屏：棋盘上滑动（运行时转发指针事件，场景在 `pointerup` 按 24 px 阈值判定方向）与棋盘下方的 3 × 3 D-pad 都能转向；D-pad 中间键开始 / 暂停。D-pad 在宽屏桌面隐藏，在窄屏或粗指针设备显示。
 - 页面隐藏（`visibilitychange`）或窗口失焦时自动暂停；`visibilitychange`、`blur` 和所有按钮监听都挂在同一个 `AbortController` 上，`destroy()` 时统一移除。
 - 覆盖层按钮、键盘与 D-pad 走同一个 `primaryAction()`；开始 / 重开统一走 `beginRun()`，避免三套开始逻辑漂移。开始后主动 blur 焦点，让空格和方向键回到游戏。
+- 双人入口在 READY 覆盖层的 `snake-duel-start` 按钮（文案「双人对战」）；桌面（非窄屏、细指针）显示，手机 / 窄屏与粗指针设备隐藏。进入双人局会隐藏单人续玩提示并禁用单人开始 / 暂停 / 重开按钮，返回大厅后恢复；双人局不触发单人页面隐藏 / 窗口失焦自动暂停。
+- 双人键盘由 `duel-view-contract.ts` 的 `DUEL_KEY_BINDINGS` 与 `resolveDuelKeyAction()` 统一映射：玩家 1 用方向键（`ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight`），玩家 2 用 `WASD`（`KeyW` / `KeyA` / `KeyS` / `KeyD`，按物理 code，不受 Caps Lock 或键盘布局影响）；`KeyP` 与 `Escape` 切换暂停 / 继续，`KeyR` 重开。未映射键、可编辑目标聚焦时会被忽略，场景用 `WeakSet<KeyboardEvent>` 去重；反向转向由 `SnakeDuel.turn()` 拒绝。
+- 双人场景复用同一个 `Canvas2DRuntime`：在一个棋盘上画共享果实与两条蛇，玩家 1 用绿色系、玩家 2 用蓝色系并配不同身体纹理，死亡蛇变暗；`prefers-reduced-motion` 时停止果实脉冲。暂停 / 继续不改变规则状态，重开用新种子 `reset()` 并恢复运行与未暂停状态。
 
 ## 最高分与音效
 
@@ -97,6 +138,14 @@ src/games/snake/
 运行：`npm run test:unit`（全仓 7817 个用例）。
 
 `src/games/snake/debug.test.ts` 另行覆盖 seed / ticks 参数解析；截图确定性护栏（脚本常量、view / scene 接线、固定 tick 循环、READY 标题颜色 / 过渡与 WebKit 捕获等待条件，以及提交页之前的同一 READY 场景一次性预热页）在 `tests/unit/capture-snake-determinism.test.ts`。
+
+双人模式由以下单元测试覆盖（均为 Vitest，不依赖浏览器）：
+
+- `src/games/snake/duel.test.ts`：20 × 20 镜像长度 3 开局与共享果实；双蛇同 tick 推进、转向队列与反向拒绝；撞墙 / 撞自己 / 撞对方判负；同 tick 双亡平局（同一格、互换蛇头、同时撞死或同时进入同一果实）；腾空尾巴与死亡方尾巴规则；吃果实增长 / 计分 / 共享速度 150 ms 起每果 -6 ms 最低 70 ms；棋盘填满时 `food: null` 继续运行；可注入 RNG 确定性与 `reset(seed)`。
+- `src/games/snake/duel-view-contract.test.ts`：11 个绑定 code 的映射（玩家 1 方向键、玩家 2 WASD、`KeyP` / `Escape` 暂停切换、`KeyR` 重开）、未映射键返回 `null`、契约不含可见文案、只读快照与测试 id / 类名。
+- `src/games/snake/duel-view-copy.test.ts` / `duel-view-css.test.ts`：入口 / 玩家 / 三种结算 / 按钮文案唯一，桌面入口显示、手机 / 窄屏隐藏与 320 × 640 布局。
+- `src/games/snake/duel-scene.test.ts`：双蛇配色 / 纹理与死亡变暗、键位路由、暂停 / 继续 / 重开、固定 tick 确定性、只读快照与无持久化 / 网络访问。
+- `src/games/snake/snake-view.test.ts` 的 `snake duel view` 组：桌面入口启动与固定 debug seed、方向键 / WASD 路由、P / Escape / 按钮暂停、R 重开、再来一局 / 返回大厅、全程不读写存储，以及只读 `getDuelState()` 不改变 `getState()`。
 
 ### 端到端（69）
 
@@ -141,4 +190,5 @@ src/games/snake/
 - 固定 20×20，无穿墙、障碍物、特殊道具或在线排行榜。
 - 最高分只在本机 localStorage，不跨设备同步。
 - 手机端为 Playwright 设备模拟（Pixel 7），真实触屏手感仍建议人工验收。
-- 调试 seam（`?debug=1` / `?food=` / `?seed=` / `?ticks=`）用于自动化测试与截图；正常入口不会启用，debug seed / tick 无效或缺省时回退到原有实时行为。
+- 调试 seam（`?debug=1` / `?food=` / `?seed=` / `?ticks=`）用于自动化测试与截图；正常入口不会启用，debug seed / tick 无效或缺省时回退到原有实时行为。双人模式只响应 `?seed=`（开局种子）与只读 `getDuelState()`；`?food=` / `?ticks=` 不作用于双人局。
+- 双人同屏仅支持桌面键盘（玩家 1 方向键 / 玩家 2 WASD 共用一套键盘）；手机 / 窄屏没有双人入口，不支持触屏、联机或观战，也不写入续玩、最高分、战绩、成就、每日与挑战记录。
