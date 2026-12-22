@@ -350,6 +350,53 @@ describe('classifyPrEvidenceChangedFile', () => {
     ).toBe(false);
   });
 
+  it('documents injectable clock/random defaults and keeps the allow-list comment in sync with entry sources', () => {
+    const moduleUrl = new URL(
+      '../../scripts/lib/pr-evidence-links.mjs',
+      import.meta.url,
+    );
+    const source = readFileSync(moduleUrl, 'utf8');
+    const beforeAllowList = source.slice(
+      0,
+      source.indexOf('const PURE_RULE_SRC_FILES'),
+    );
+    const allowListComment = beforeAllowList
+      .slice(beforeAllowList.lastIndexOf('/**'))
+      .replace(/^\/\*\*|\*\/$/g, '')
+      .replace(/^\s*\*\s?/gm, '')
+      .replace(/\s+/g, ' ');
+
+    expect(allowListComment).not.toMatch(/use no clock or random source/i);
+    expect(allowListComment).toContain('injectable clock or random sources');
+    expect(allowListComment).toContain('Math.random');
+    expect(allowListComment).toContain('Date.now');
+
+    const hostSourceUsers: string[] = [];
+    for (const file of PURE_RULE_PATHS) {
+      const fileSource = readFileSync(
+        new URL(`../../${file}`, import.meta.url),
+        'utf8',
+      )
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:])\/\/.*$/gm, '$1');
+      const patterns = ['Math.random', 'Date.now'].filter((pattern) =>
+        fileSource.includes(pattern),
+      );
+      if (patterns.length > 0) {
+        hostSourceUsers.push(`${file}: ${patterns.join(', ')}`);
+      }
+    }
+
+    expect(hostSourceUsers).toEqual([
+      'src/games/2048/engine.ts: Math.random',
+      'src/games/breakout/engine.ts: Math.random',
+      'src/games/minesweeper/engine.ts: Math.random',
+      'src/games/report-record.ts: Date.now',
+      'src/games/snake/engine.ts: Math.random',
+      'src/games/tetris/engine.ts: Math.random',
+    ]);
+  });
+
   it('keeps the test inventory synchronized with the implementation allow-list and only lists existing files', () => {
     const moduleUrl = new URL(
       '../../scripts/lib/pr-evidence-links.mjs',
