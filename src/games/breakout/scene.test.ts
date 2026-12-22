@@ -650,6 +650,45 @@ describe('BreakoutScene keyboard contract', () => {
     expect(harness.callbacks.onPauseToggle).not.toHaveBeenCalled();
   });
 
+  it('keeps the shared editable-target guard for textbox roles and contenteditable variants after merging main', () => {
+    const harness = createScene();
+    harness.engine.currentStatus = 'running';
+    attach(harness);
+
+    const plain = document.createElement('div');
+    plain.setAttribute('contenteditable', '');
+    const plaintext = document.createElement('div');
+    plaintext.setAttribute('contenteditable', 'plaintext-only');
+    const upper = document.createElement('div');
+    upper.setAttribute('contenteditable', 'TRUE');
+    const textbox = document.createElement('div');
+    textbox.setAttribute('role', 'textbox');
+    const select = document.createElement('select');
+    const option = document.createElement('option');
+    option.textContent = 'hard';
+    select.append(option);
+    const nested = document.createElement('span');
+    plaintext.append(nested);
+    document.body.append(plain, plaintext, upper, textbox, select);
+
+    for (const target of [plain, plaintext, upper, textbox, select, nested]) {
+      for (const code of ['ArrowLeft', 'Space', 'KeyP', 'KeyR', 'Escape']) {
+        const event = dispatchTo(harness, target, keydown(code));
+        expect(event.defaultPrevented, `${code} on ${target.tagName}`).toBe(false);
+      }
+    }
+    expect(harness.engine.setPaddleDirection).not.toHaveBeenCalled();
+    expect(harness.callbacks.onPrimaryAction).not.toHaveBeenCalled();
+    expect(harness.callbacks.onPauseToggle).not.toHaveBeenCalled();
+    expect(harness.callbacks.onRestart).not.toHaveBeenCalled();
+
+    // Ordinary game shortcuts still work after leaving the editable targets.
+    const pause = keydown('KeyP');
+    harness.scene.keyDown(pause);
+    expect(pause.defaultPrevented).toBe(true);
+    expect(harness.callbacks.onPauseToggle).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps native Enter / Space activation on interactive controls while other keys stay game keys', () => {
     const harness = createScene();
     harness.engine.currentStatus = 'running';
