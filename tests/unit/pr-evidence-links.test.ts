@@ -27,7 +27,6 @@ const EVIDENCE_PATH = 'evidence/plan-1480/README.md';
 const PURE_RULE_PATHS = [
   'src/app/router.ts',
   'src/core/game.ts',
-  'src/core/input.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
   'src/games/2048/difficulty.ts',
@@ -466,48 +465,6 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
-  it('classifies the shared input/focus rules as pure-rule while real UI still requires evidence', () => {
-    const inputRules = 'src/core/input.ts';
-    const inputTest = 'src/core/dom.test.ts';
-
-    expect(classifyPrEvidenceChangedFile(inputRules)).toBe('pure-rule');
-    expect(classifyPrEvidenceChangedFile(inputTest)).toBe('test');
-    expect(requiresPrEvidenceForChangedFiles([inputRules, inputTest])).toBe(
-      false,
-    );
-    expect(
-      validatePrEvidenceLinks('No links.', {
-        changedFiles: [inputRules, inputTest],
-      }),
-    ).toEqual({
-      ok: true,
-      requiresEvidence: false,
-      missing: [],
-      issues: [],
-    });
-
-    for (const uiPath of [
-      'src/core/dom.ts',
-      'src/games/snake/snake-view.ts',
-      'src/games/2048/view.ts',
-      'src/games/snake/snake.css',
-    ]) {
-      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
-      const mixedFiles = [inputRules, uiPath];
-      const label = mixedFiles.join(', ');
-      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
-      const result = validatePrEvidenceLinks('No links.', {
-        changedFiles: mixedFiles,
-      });
-      expect(result.requiresEvidence, label).toBe(true);
-      expect(result.ok, label).toBe(false);
-      expect(result.missing.map(({ group }) => group), label).toEqual([
-        'before',
-        'after',
-      ]);
-    }
-  });
-
   it('classifies src views, scenes, entries and DOM/Canvas/CSS runtime as UI', () => {
     const uiPaths = [
       'src/games/snake/snake-view.ts',
@@ -524,6 +481,7 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/snake/index.ts',
       'src/games/registry.ts',
       'src/core/dom.ts',
+      'src/core/input.ts',
       'src/engine/canvas2d.ts',
       'src/games/view-runtime.ts',
       'src/styles/app.css',
@@ -654,8 +612,6 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     expect(requiresPrEvidenceForChangedFiles([])).toBe(false);
     expect(
       requiresPrEvidenceForChangedFiles([
-        'src/core/input.ts',
-        'src/core/dom.test.ts',
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
@@ -958,8 +914,6 @@ describe('validatePrEvidenceLinks', () => {
   it('skips Before/After evidence for allow-listed pure-rule src modules and colocated tests', () => {
     const result = validatePrEvidenceLinks('No evidence links.', {
       changedFiles: [
-        'src/core/input.ts',
-        'src/core/dom.test.ts',
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
