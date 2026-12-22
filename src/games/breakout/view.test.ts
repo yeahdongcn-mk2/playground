@@ -33,6 +33,11 @@ import {
   type ReportHistoryEntry,
 } from '../../share/report-history';
 import {
+  announcerMessageFor,
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
+import {
   BreakoutEngine,
   createSeededRng,
   type BreakoutEngineSnapshot,
@@ -81,6 +86,7 @@ const sceneState = vi.hoisted(() => ({
     onReady?: () => void;
     onFixedSteps?: (steps: number) => void;
     onPrimaryAction?: () => void;
+    onPauseToggle?: () => void;
     onRestart?: () => void;
   },
   attached: null as unknown,
@@ -162,6 +168,10 @@ vi.mock('./scene', () => ({
 
     releasePointer(): void {
       sceneState.releasePointers += 1;
+    }
+
+    setPaused(paused: boolean): void {
+      sceneState.calls.push(`setPaused:${paused}`);
     }
 
     destroy(): void {
@@ -560,6 +570,45 @@ function announcerText(root: HTMLElement): string {
   return (
     root.querySelector<HTMLElement>('[data-testid="announcer"]')?.textContent ?? ''
   );
+}
+
+/**
+ * Simulate the browser's native activation for a focused button: Enter clicks
+ * on keydown, Space clicks on keyup, and both clicks carry detail 0. The
+ * keydown stays unprevented exactly as the view must leave it for interactive
+ * controls.
+ */
+function pressButtonKey(
+  target: HTMLElement,
+  code: 'Enter' | 'Space',
+): KeyboardEvent {
+  const key = code === 'Space' ? ' ' : 'Enter';
+  const down = new KeyboardEvent('keydown', {
+    key,
+    code,
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(down);
+  if (down.defaultPrevented) {
+    return down;
+  }
+  if (code === 'Space') {
+    const up = new KeyboardEvent('keyup', {
+      key,
+      code,
+      bubbles: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(up);
+    if (up.defaultPrevented) {
+      return down;
+    }
+  }
+  target.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }),
+  );
+  return down;
 }
 
 function requireEngine(): BreakoutEngine {
@@ -4531,5 +4580,449 @@ describe('breakout resume save', () => {
     expect(BREAKOUT_CSS).toMatch(
       /\.breakout-overlay-card\s+\.breakout-overlay-actions\s+\.button\s*\{[^}]*width:\s*100%[^}]*min-width:\s*44px[^}]*min-height:\s*44px/,
     );
+  });
+});
+
+
+describe('breakout keyboard contract', () => {
+  const READY_HASH = '#/games/breakout?debug=1&seed=99';
+  const ONE_LIFE_HASH = '#/games/breakout?debug=1&seed=99&lives=1';
+
+  function closeMounted(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  function expectFocusNotHidden(root: HTMLElement): void {
+    const active = document.activeElement;
+    expect(active === null || active === document.body || root.contains(active)).toBe(true);
+    if (active instanceof HTMLElement) {
+      expect(active.closest('[hidden]')).toBeNull();
+    }
+  }
+
+  function difficultyButtons(root: HTMLElement): HTMLButtonElement[] {
+    return [
+      ...root.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="difficulty-selector"] button[data-difficulty]',
+      ),
+    ];
+  }
+
+  it('drives every operation-panel keycap from the shared Breakout contract', async () => {
+    const root = await mount(READY_HASH);
+    const panel = root.querySelector<HTMLElement>('.breakout-panel .control-list');
+    if (!panel) {
+      throw new Error('Expected the Breakout control list');
+    }
+    const shared = keyboardKeycapsFor('breakout');
+    const sharedByCode = new Map(
+      shared.map(({ code, keycap }) => [code, keycap]),
+    );
+    const keycaps = [...panel.querySelectorAll<HTMLElement>('kbd')].map((key) => ({
+      code: key.dataset.code ?? '',
+      keycap: key.textContent?.trim() ?? '',
+    }));
+    // Labels and codes match the shared table item by item, in the established
+    // panel order; only the shared table's reserved up/down codes are omitted.
+    expect(keycaps.map(({ code }) => code)).toEqual([
+      'ArrowLeft',
+      'ArrowRight',
+      'KeyA',
+      'KeyD',
+      'Space',
+      'Enter',
+      'KeyP',
+      'Escape',
+      'KeyR',
+    ]);
+    for (const item of keycaps) {
+      expect(sharedByCode.has(item.code), item.code).toBe(true);
+      expect(item.keycap, item.code).toBe(
+        keyboardKeycapFor('breakout', item.code),
+      );
+      expect(item.keycap, item.code).toBe(sharedByCode.get(item.code));
+    }
+    const renderedCodes = new Set(keycaps.map(({ code }) => code));
+    const omittedCodes = shared
+      .map(({ code }) => code)
+      .filter((code) => !renderedCodes.has(code));
+    expect(omittedCodes).toEqual(['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS']);
+
+    const rows = [...panel.children].map((row) => ({
+      keys: [...row.querySelectorAll('kbd')].map(
+        (key) => key.textContent?.trim() ?? '',
+      ),
+      action: row.querySelector('dd')?.textContent?.trim() ?? '',
+    }));
+    expect(rows).toEqual([
+      { keys: ['←', '→', 'A', 'D'], action: '移动挡板' },
+      { keys: ['空格', 'Enter'], action: '发球 / 继续' },
+      { keys: ['P', 'Esc'], action: '暂停 / 继续' },
+      { keys: ['R'], action: '重新开始' },
+      { keys: [], action: '在球场上拖动挡板' },
+    ]);
+
+    const viewSource = readFileSync(
+      join(process.cwd(), 'src', 'games', 'breakout', 'view.ts'),
+      'utf8',
+    );
+    expect(viewSource).toContain('keyboardKeycapFor(');
+    expect(viewSource).toContain("keyboardKeycapsFor('breakout')");
+    expect(viewSource).toContain('data-code=');
+    // Every literal <kbd> must interpolate its label from the shared table; a
+    // hard-coded keycap would survive a rendered-output comparison whenever it
+    // happens to match the table, so inspect the source template instead.
+    const kbdTemplates = [...viewSource.matchAll(/<kbd\b[^>]*>([^<]*)<\/kbd>/g)];
+    expect(kbdTemplates.length).toBeGreaterThan(0);
+    for (const template of kbdTemplates) {
+      const label = template[1] ?? '';
+      expect(label, template[0]).toMatch(/^\$\{[A-Za-z_$][A-Za-z0-9_$]*\}$/);
+      for (const { keycap } of shared) {
+        expect(label, `${template[0]} must not hard-code ${keycap}`).not.toContain(
+          keycap,
+        );
+      }
+    }
+  });
+
+  it('walks ready → operation → pause/continue → gameover → replay and settlement actions from the keyboard', async () => {
+    const root = await mount(ONE_LIFE_HASH);
+    expect(gameRoot(root).dataset.status).toBe('ready');
+    const start = primaryButton(root);
+    expect(start.textContent?.trim()).toBe('开始游戏');
+    expect(document.activeElement).toBe(start);
+
+    const startKey = pressButtonKey(start, 'Enter');
+    expect(startKey.defaultPrevented).toBe(false);
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'start'));
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expectFocusNotHidden(root);
+
+    // A gameplay key reaches the scene through the runtime's keyboard bridge.
+    const config = runtimeState.configs.at(-1);
+    config?.onKeyDown?.(
+      new KeyboardEvent('keydown', {
+        code: 'ArrowLeft',
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(sceneState.calls).toContain('keydown:ArrowLeft');
+
+    // KeyP / Escape route through the scene's onPauseToggle callback.
+    sceneState.callbacks?.onPauseToggle?.();
+    const runtime = runtimeState.runtimes.at(-1);
+    expect(runtime?.pause).toHaveBeenCalled();
+    expect(gameRoot(root).dataset.status).toBe('paused');
+    expect(textOf(root, 'status')).toBe('已暂停');
+    expect(overlayTitle(root)).toBe('已暂停');
+    expect(textOf(root, 'overlay-kicker')).toBe('PAUSED');
+    expect(textOf(root, 'overlay-body')).toBe(
+      '按 P、Esc、空格或点击按钮继续。',
+    );
+    expect(announcerText(root)).toBe(
+      announcerMessageFor('breakout', 'pause'),
+    );
+    const pausedOverlay = root.querySelector<HTMLElement>(
+      '[data-testid="overlay"]',
+    );
+    expect(pausedOverlay?.hidden).toBe(false);
+    const continueButton = primaryButton(root);
+    expect(continueButton.textContent?.trim()).toBe('继续游戏');
+    expect(document.activeElement).toBe(continueButton);
+
+    const resumeKey = pressButtonKey(continueButton, 'Space');
+    expect(resumeKey.defaultPrevented).toBe(false);
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(announcerText(root)).toBe(
+      announcerMessageFor('breakout', 'resume'),
+    );
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(runtime?.resume).toHaveBeenCalled();
+    expectFocusNotHidden(root);
+
+    advanceUntil('gameover');
+    expect(gameRoot(root).dataset.status).toBe('gameover');
+    expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'end'));
+    const replay = primaryButton(root);
+    expect(replay.textContent?.trim()).toBe('再来一局');
+    expect(document.activeElement).toBe(replay);
+    expectFocusNotHidden(root);
+
+    // Settlement actions are focusable and activate with native Enter/Space.
+    const save = saveButtons(root)[0];
+    const challenge = root.querySelector<HTMLButtonElement>(
+      '[data-testid="challenge-button"]',
+    );
+    expect(save).toBeDefined();
+    expect(challenge).not.toBeNull();
+    if (!save || !challenge) {
+      throw new Error('Expected settlement actions');
+    }
+    save.focus();
+    expect(document.activeElement).toBe(save);
+    const saveKey = pressButtonKey(save, 'Enter');
+    expect(saveKey.defaultPrevented).toBe(false);
+    await vi.waitFor(() => expect(announcerText(root)).toBe('战报已保存'));
+
+    challenge.focus();
+    expect(document.activeElement).toBe(challenge);
+    const challengeKey = pressButtonKey(challenge, 'Enter');
+    expect(challengeKey.defaultPrevented).toBe(false);
+    const challengeStatus = root.querySelector<HTMLElement>(
+      '[data-testid="challenge-settlement-status"]',
+    );
+    await vi.waitFor(() =>
+      expect(challengeStatus?.textContent?.trim() ?? '').not.toBe(''),
+    );
+
+    replay.focus();
+    expect(document.activeElement).toBe(replay);
+    const replayKey = pressButtonKey(replay, 'Enter');
+    expect(replayKey.defaultPrevented).toBe(false);
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'start'));
+    expect(saveButtons(root)).toHaveLength(0);
+    expect(challengeActions(root)).toHaveLength(0);
+    expectFocusNotHidden(root);
+  });
+
+  it('resumes a KeyP / Escape pause through the scene callback and notifies the scene and runtime', async () => {
+    const root = await mount(ONE_LIFE_HASH);
+    pressButtonKey(primaryButton(root), 'Enter');
+    const runtime = runtimeState.runtimes.at(-1);
+    const config = runtimeState.configs.at(-1);
+    sceneState.calls.length = 0;
+
+    sceneState.callbacks?.onPauseToggle?.();
+    expect(gameRoot(root).dataset.status).toBe('paused');
+    expect(runtime?.pause).toHaveBeenCalledTimes(1);
+    expect(sceneState.calls).toContain('setPaused:true');
+    expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'pause'));
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(false);
+    expect(document.activeElement).toBe(primaryButton(root));
+
+    // Paused runtime frames must not advance the scene.
+    config?.onUpdate?.(2_000, 16);
+    expect(sceneState.calls.filter((call) => call.startsWith('update:'))).toEqual(
+      [],
+    );
+
+    // A second KeyP / Escape toggle resumes without restarting the round.
+    const resumesBefore = runtime?.resume.mock.calls.length ?? 0;
+    sceneState.callbacks?.onPauseToggle?.();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(runtime?.resume.mock.calls.length).toBe(resumesBefore + 1);
+    expect(sceneState.calls).toContain('setPaused:false');
+    expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'resume'));
+    expect(
+      root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expectFocusNotHidden(root);
+
+    // Running frames reach the scene again.
+    config?.onUpdate?.(2_016, 16);
+    expect(sceneState.calls).toContain('update:2016:16');
+  });
+
+  it('keeps a view-paused round paused across focus and visibility wake-ups', async () => {
+    const root = await mount(ONE_LIFE_HASH);
+    pressButtonKey(primaryButton(root), 'Enter');
+    const runtime = runtimeState.runtimes.at(-1);
+    sceneState.callbacks?.onPauseToggle?.();
+    expect(gameRoot(root).dataset.status).toBe('paused');
+    expect(sceneState.calls).toContain('setPaused:true');
+    const resumesBefore = runtime?.resume.mock.calls.length ?? 0;
+
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    try {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      expect(runtime?.resume.mock.calls.length).toBe(resumesBefore);
+      expect(gameRoot(root).dataset.status).toBe('paused');
+
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(runtime?.resume.mock.calls.length).toBe(resumesBefore);
+      expect(gameRoot(root).dataset.status).toBe('paused');
+      expect(announcerText(root)).toBe(
+        announcerMessageFor('breakout', 'pause'),
+      );
+      expect(sceneState.calls.at(-1)).toBe('setPaused:true');
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'hidden');
+      }
+    }
+  });
+
+  it('announces a fresh restart after pause → restart, button restart or difficulty switch', async () => {
+    const root = await mount(ONE_LIFE_HASH);
+    pressButtonKey(primaryButton(root), 'Enter');
+    const pause = (): void => {
+      sceneState.callbacks?.onPauseToggle?.();
+      expect(gameRoot(root).dataset.status).toBe('paused');
+      expect(announcerText(root)).toBe(
+        announcerMessageFor('breakout', 'pause'),
+      );
+    };
+
+    // KeyR / scene onRestart while paused.
+    pause();
+    sceneState.callbacks?.onRestart?.();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(requireEngine().state.score).toBe(0);
+    expect(announcerText(root)).toBe(
+      announcerMessageFor('breakout', 'restart'),
+    );
+    expectFocusNotHidden(root);
+
+    // Operation-panel restart button while paused.
+    pause();
+    const restart = root.querySelector<HTMLButtonElement>(
+      '[data-testid="restart-button"]',
+    );
+    expect(restart).not.toBeNull();
+    restart?.click();
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(announcerText(root)).toBe(
+      announcerMessageFor('breakout', 'restart'),
+    );
+    expectFocusNotHidden(root);
+
+    // Difficulty switch while paused resets to a fresh ready round.
+    pause();
+    const easy = difficultyButtons(root).find(
+      (button) => button.dataset.difficulty === 'easy',
+    );
+    if (!easy) {
+      throw new Error('Expected the easy difficulty button');
+    }
+    easy.click();
+    expect(gameRoot(root).dataset.status).toBe('ready');
+    expect(primaryButton(root).textContent?.trim()).toBe('开始游戏');
+    expect(announcerText(root)).toBe(
+      announcerMessageFor('breakout', 'restart'),
+    );
+    expectFocusNotHidden(root);
+
+    const startKey = pressButtonKey(primaryButton(root), 'Enter');
+    expect(startKey.defaultPrevented).toBe(false);
+    expect(gameRoot(root).dataset.status).toBe('running');
+    expect(announcerText(root)).toBe(announcerMessageFor('breakout', 'start'));
+  });
+
+  it('focuses the resume primary and activates both resume buttons from the keyboard', async () => {
+    const store = new MemoryStore();
+    const first = await mount(READY_HASH, store);
+    const start = primaryButton(first);
+    expect(document.activeElement).toBe(start);
+    pressButtonKey(start, 'Enter');
+    expect(gameRoot(first).dataset.status).toBe('running');
+    closeMounted();
+
+    const reloaded = await mount(READY_HASH, store);
+    const resume = primaryButton(reloaded);
+    const discard = reloaded.querySelector<HTMLButtonElement>(
+      '[data-testid="run-discard"]',
+    );
+    expect(resume.dataset.testid).toBe('run-resume');
+    expect(resume.textContent?.trim()).toBe('继续上一局');
+    expect(document.activeElement).toBe(resume);
+    expect(discard).not.toBeNull();
+    expect(discard?.hidden).toBe(false);
+    expect(discard?.tabIndex).toBe(0);
+
+    if (!discard) {
+      throw new Error('Expected the discard button');
+    }
+    discard.focus();
+    expect(document.activeElement).toBe(discard);
+    const discardKey = pressButtonKey(discard, 'Space');
+    expect(discardKey.defaultPrevented).toBe(false);
+    expect(gameRoot(reloaded).dataset.status).toBe('running');
+    expect(announcerText(reloaded)).toBe(
+      announcerMessageFor('breakout', 'start'),
+    );
+    expectFocusNotHidden(reloaded);
+    closeMounted();
+
+    const resumed = await mount(READY_HASH, store);
+    const resumePrimary = primaryButton(resumed);
+    expect(resumePrimary.textContent?.trim()).toBe('继续上一局');
+    expect(document.activeElement).toBe(resumePrimary);
+    const resumeKey = pressButtonKey(resumePrimary, 'Enter');
+    expect(resumeKey.defaultPrevented).toBe(false);
+    expect(gameRoot(resumed).dataset.status).toBe('running');
+    expect(announcerText(resumed)).toBe(
+      announcerMessageFor('breakout', 'resume'),
+    );
+    expect(
+      resumed.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      resumed.querySelector<HTMLElement>('[data-testid="run-discard"]')?.hidden,
+    ).toBe(true);
+    expectFocusNotHidden(resumed);
+  });
+
+  it('reaches every difficulty button and activates it with the keyboard', async () => {
+    const root = await mount(READY_HASH);
+    const buttons = difficultyButtons(root);
+    expect(buttons.map((button) => button.dataset.difficulty)).toEqual([
+      'easy',
+      'normal',
+      'hard',
+    ]);
+    for (const button of buttons) {
+      expect(button.tabIndex).toBe(0);
+      button.focus();
+      expect(document.activeElement).toBe(button);
+    }
+
+    const hard = buttons.find((button) => button.dataset.difficulty === 'hard');
+    const easy = buttons.find((button) => button.dataset.difficulty === 'easy');
+    if (!hard || !easy) {
+      throw new Error('Expected difficulty buttons');
+    }
+    hard.focus();
+    const hardKey = pressButtonKey(hard, 'Enter');
+    expect(hardKey.defaultPrevented).toBe(true);
+    expect(hard.getAttribute('aria-pressed')).toBe('true');
+    expect(requireEngine().state).toMatchObject({
+      status: 'ready',
+      lives: 2,
+      ballSpeed: 380,
+    });
+
+    easy.focus();
+    const easyKey = pressButtonKey(easy, 'Space');
+    expect(easyKey.defaultPrevented).toBe(true);
+    expect(easy.getAttribute('aria-pressed')).toBe('true');
+    expect(requireEngine().state).toMatchObject({
+      status: 'ready',
+      lives: 5,
+      ballSpeed: 280,
+    });
+    expectFocusNotHidden(root);
   });
 });
