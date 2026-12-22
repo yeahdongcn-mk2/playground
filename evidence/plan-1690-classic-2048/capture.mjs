@@ -4,16 +4,21 @@
  * (Issue #1690).
  *
  * - before: baseline `main` 9cd2abae. The operation panel only lists the
- *   direction keys, touch and R; pressing P does nothing.
- * - after: this task's product commit. The panel adds Space / Enter and P / Esc
- *   rows from the shared keyboard contract, pauses with P / Esc, and keeps the
- *   visible W A S D direction order.
+ *   direction keys, touch and R; pressing P does nothing, and the READY
+ *   primary button does not own focus.
+ * - after: final runtime tree 29300ba8 (it includes the ready primary-button
+ *   focus fix from 5c4502f0 / eb7e5795). The panel adds Space / Enter and
+ *   P / Esc rows from the shared keyboard contract, pauses with P / Esc, keeps
+ *   the visible W A S D direction order, and the READY primary button keeps
+ *   focus after the route view mounts.
  *
  * Both trees are prepared from git archives on the host, pinned by the sha256
- * of `src/games/2048/view.ts`, built with the real Vite production build, and
- * served by `vite preview` inside the fixed Playwright container. The same
- * ready and paused scenes are captured for desktop 1440x1000 and mobile 320x640
- * with Chromium, dark theme, reduced motion, zh-CN, UTC and a fixed clock.
+ * of the 2048 view, scene, 2048 stylesheet, shared app stylesheet, shared
+ * keyboard contract and app shell that decide panel copy and focus, built with
+ * the real Vite production build, and served by `vite preview` inside the fixed
+ * Playwright container. The same ready and paused scenes are captured for
+ * desktop 1440x1000 and mobile 320x640 with Chromium, dark theme, reduced
+ * motion, zh-CN, UTC and a fixed clock.
  *
  * Prepare the archive trees on the host (the container does not see git):
  *
@@ -68,11 +73,25 @@ const TEMP_DIR = '.plan/plan-1690-classic-2048-captures';
 const BEFORE_ROOT = '.plan/plan-1690-classic-2048-before';
 const AFTER_ROOT = '.plan/plan-1690-classic-2048-after';
 const BEFORE_COMMIT = '9cd2abae4877eaff0b2b40a1585fc665993e63fc';
-const AFTER_COMMIT = '64b0516d839445f0f1210a0b8b42395af957d708';
+const AFTER_COMMIT = '29300ba8bb822916e6c3936f66427b6db3882e20';
 const BEFORE_VIEW_SHA256 =
   '3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40';
 const AFTER_VIEW_SHA256 =
   '157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5';
+const BEFORE_SCENE_SHA256 =
+  '668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27';
+const AFTER_SCENE_SHA256 =
+  '668fc386ee55ba5f95e20e7379b1258b1bfc794d30d0dd3e0e89f1f8af35da27';
+const GAME_CSS_SHA256 =
+  '80c21bcf98ef85c2d9571cd1593ee148b69e4d40b43816b1567355bd5dac3130';
+const APP_CSS_SHA256 =
+  '318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa';
+const KEYBOARD_CONTROLS_SHA256 =
+  'b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a';
+const BEFORE_APP_TS_SHA256 =
+  '632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7';
+const AFTER_APP_TS_SHA256 =
+  'f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b';
 const ENGINE = 'chromium';
 const COLOR_SCHEME = 'dark';
 const REDUCED_MOTION = 'reduce';
@@ -112,6 +131,8 @@ const SCENARIOS = [
         announcer: '',
         score: '0',
         overlayHidden: false,
+        primaryFocused: false,
+        focusedHidden: false,
       },
       after: {
         status: '准备开始',
@@ -119,6 +140,8 @@ const SCENARIOS = [
         announcer: '',
         score: '0',
         overlayHidden: false,
+        primaryFocused: true,
+        focusedHidden: false,
       },
     },
   },
@@ -137,6 +160,8 @@ const SCENARIOS = [
         announcer: '游戏开始',
         score: '60',
         overlayHidden: true,
+        primaryFocused: false,
+        focusedHidden: false,
       },
       after: {
         status: '已暂停',
@@ -144,6 +169,8 @@ const SCENARIOS = [
         announcer: '游戏已暂停',
         score: '60',
         overlayHidden: true,
+        primaryFocused: false,
+        focusedHidden: false,
       },
     },
   },
@@ -221,18 +248,52 @@ function prepareTree(root, phase, expectedCommit) {
         `  git archive ${expectedCommit.slice(0, 8)} | tar -x -C ${root}`,
     );
   }
-  const viewPath = join(absolute, 'src', 'games', '2048', 'view.ts');
-  check(existsSync(viewPath), `${phase} tree is missing ${viewPath}`);
-  const viewSha256 = sha256File(viewPath);
-  const expectedSha256 =
-    phase === 'before' ? BEFORE_VIEW_SHA256 : AFTER_VIEW_SHA256;
-  check(
-    viewSha256 === expectedSha256,
-    `${phase} tree ${root} has view.ts sha256 ${viewSha256}; ` +
-      `expected ${expectedSha256} for ${expectedCommit}. Refusing to capture a drifted tree.`,
-  );
+  const specs = [
+    {
+      key: 'viewSha256',
+      file: 'src/games/2048/view.ts',
+      expected: phase === 'before' ? BEFORE_VIEW_SHA256 : AFTER_VIEW_SHA256,
+    },
+    {
+      key: 'sceneSha256',
+      file: 'src/games/2048/scene.ts',
+      expected: phase === 'before' ? BEFORE_SCENE_SHA256 : AFTER_SCENE_SHA256,
+    },
+    {
+      key: 'gameCssSha256',
+      file: 'src/games/2048/2048.css',
+      expected: GAME_CSS_SHA256,
+    },
+    {
+      key: 'appCssSha256',
+      file: 'src/styles/app.css',
+      expected: APP_CSS_SHA256,
+    },
+    {
+      key: 'keyboardControlsSha256',
+      file: 'src/share/keyboard-controls.ts',
+      expected: phase === 'after' ? KEYBOARD_CONTROLS_SHA256 : null,
+    },
+    {
+      key: 'appTsSha256',
+      file: 'src/app/app.ts',
+      expected: phase === 'before' ? BEFORE_APP_TS_SHA256 : AFTER_APP_TS_SHA256,
+    },
+  ];
+  const hashes = {};
+  for (const spec of specs) {
+    const path = join(absolute, ...spec.file.split('/'));
+    const actual = existsSync(path) ? sha256File(path) : null;
+    check(
+      actual === spec.expected,
+      `${phase} tree ${root} has ${spec.file} sha256 ${actual ?? 'missing'}; ` +
+        `expected ${spec.expected ?? 'missing'} for ${expectedCommit}. ` +
+        'Refusing to capture a drifted tree.',
+    );
+    hashes[spec.key] = actual;
+  }
   linkSharedDependencies(absolute);
-  return { root, absolute, commit: expectedCommit, viewSha256 };
+  return { root, absolute, commit: expectedCommit, ...hashes };
 }
 
 function buildTree(tree, phase) {
@@ -322,6 +383,16 @@ function probePage() {
       }))
     : [];
   const overlay = document.querySelector('[data-testid="overlay"]');
+  const primary = document.querySelector(
+    '[data-testid="overlay"] [data-action="primary"]',
+  );
+  const active = document.activeElement;
+  const focusedHidden =
+    active instanceof HTMLElement &&
+    active !== document.body &&
+    active !== document.documentElement &&
+    (active.closest('[hidden]') !== null ||
+      active.getClientRects().length === 0);
   return {
     status: textOf('[data-testid="status"]'),
     dataStatus:
@@ -329,6 +400,8 @@ function probePage() {
     score: textOf('[data-testid="score"]'),
     announcer: textOf('[data-testid="announcer"]'),
     overlayHidden: overlay?.hidden ?? null,
+    primaryFocused: active instanceof HTMLElement && active === primary,
+    focusedHidden,
     rows,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     scrollY: window.scrollY,
@@ -348,11 +421,23 @@ function checkPageState(phaseId, scenario, viewport, probe, errors) {
     'announcer',
     'score',
     'overlayHidden',
+    'primaryFocused',
+    'focusedHidden',
   ]) {
     check(
       probe[field] === expected[field],
       `${phaseId}/${scenario.id}/${viewport.name}: ${field} expected ` +
         `${JSON.stringify(expected[field])}, got ${JSON.stringify(probe[field])}`,
+    );
+  }
+  check(
+    probe.focusedHidden === false,
+    `${phaseId}/${scenario.id}/${viewport.name}: keyboard focus is on a hidden element`,
+  );
+  if (phaseId === 'after' && scenario.id === 'ready') {
+    check(
+      probe.primaryFocused === true,
+      `${phaseId}/${scenario.id}/${viewport.name}: the READY primary button must own focus`,
     );
   }
   const expectedRows = EXPECTED_ROWS[phaseId];
@@ -573,6 +658,9 @@ try {
   });
 
   const report = {
+    script: SCRIPT_NAME,
+    issue: 1690,
+    subtask: 't1',
     title:
       '2048 keyboard panel and pause loop Before / After evidence (Issue #1690)',
     baselineCommit: BEFORE_COMMIT,
@@ -583,10 +671,20 @@ try {
       before: {
         commit: BEFORE_COMMIT,
         viewSha256: beforeTree.viewSha256,
+        sceneSha256: beforeTree.sceneSha256,
+        gameCssSha256: beforeTree.gameCssSha256,
+        appCssSha256: beforeTree.appCssSha256,
+        keyboardControlsSha256: beforeTree.keyboardControlsSha256,
+        appTsSha256: beforeTree.appTsSha256,
       },
       after: {
         commit: AFTER_COMMIT,
         viewSha256: afterTree.viewSha256,
+        sceneSha256: afterTree.sceneSha256,
+        gameCssSha256: afterTree.gameCssSha256,
+        appCssSha256: afterTree.appCssSha256,
+        keyboardControlsSha256: afterTree.keyboardControlsSha256,
+        appTsSha256: afterTree.appTsSha256,
       },
     },
     captureCommand:
