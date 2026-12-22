@@ -27,7 +27,7 @@
 | `src/games/snake/duel-view-copy.ts` | `553e6422a33c06de96b19f95361ff532fbbbf63e4eac6f3377eaa8ebd9089e3b` | 同左 |
 | `src/games/snake/debug.ts` | `cc1113cf7f05c0fa2a5eb7776dd67646421536e6306d83f121e127e7cd13ac85` | 同左 |
 
-Before 与 After 的产品树差异只在 `src/games/snake/snake-view.ts` 与 `src/games/snake/snake.css`（以及未进构建的测试文件）：前者把 `snake-duel-start`、双人 HUD 与结算层接入 ready 层，后者补了 1 行窄屏隐藏规则。
+Before 与 After 的产品树差异只在 `src/games/snake/snake-view.ts` 与 `src/games/snake/snake.css`（以及未进构建的测试文件）：前者把 `snake-duel-start`、双人 HUD 与结算层接入 ready 层，后者只为 `.snake-duel-hud` 补了 `margin-bottom: 10px;`；窄屏隐藏 `snake-duel-start` 的 `max-width: 560px` 规则在基线 `572d08f6` 中已经存在。
 
 ## 同一采集场景与固定口径
 

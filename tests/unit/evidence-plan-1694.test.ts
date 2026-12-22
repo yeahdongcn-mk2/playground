@@ -334,6 +334,31 @@ function section(text: string, heading: string): string {
   return text.slice(start, end === -1 ? undefined : end);
 }
 
+function markdownCells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function tableRowCells(
+  text: string,
+  matches: (line: string) => boolean,
+  label: string,
+): string[] {
+  const rows = text
+    .split(/\r?\n/)
+    .filter((line) => line.trim().startsWith('|') && matches(line));
+  expect(rows, `${label}: expected exactly one table row`).toHaveLength(1);
+  return markdownCells(rows[0] ?? '');
+}
+
+function plainCell(cell: string | undefined): string {
+  return (cell ?? '').replace(/`/g, '');
+}
+
 function rowLabel(row: CaptureRow): string {
   if (row.scene === 'ready') {
     return `${row.phase} ready ${row.viewport}`;
@@ -711,15 +736,62 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(readme).not.toContain('blob/agent/');
     expect(readme).not.toContain('verify-url');
     for (const shot of SHOTS) {
-      expect(readme, `README lists ${shot.file}`).toContain(shot.file);
-      expect(readme, `README sha256 for ${shot.file}`).toContain(shot.sha256);
-      expect(readme, `README bytes for ${shot.file}`).toContain(String(shot.bytes));
-      expect(readme, `README dimensions for ${shot.file}`).toContain(
+      const annotation = tableRowCells(
+        section(readme, '## 逐图标注'),
+        (line) => line.startsWith(`| [\`${shot.file}\`](./${shot.file}) |`),
+        `README per-image row for ${shot.file}`,
+      );
+      expect(annotation[1], `README phase for ${shot.file}`).toBe(
+        shot.phase === 'before' ? 'Before' : 'After',
+      );
+      expect(plainCell(annotation[2]), `README viewport for ${shot.file}`).toBe(
         `${String(shot.width)}×${String(shot.height)}`,
       );
+      expect(annotation[3], `README theme for ${shot.file}`).toBe(
+        'dark / reduce / zh-CN / UTC',
+      );
+      expect(plainCell(annotation[4]), `README state for ${shot.file}`).not.toBe('');
+      expect(plainCell(annotation[5]), `README baseline commit for ${shot.file}`).toBe(
+        BEFORE_COMMIT,
+      );
+      expect(plainCell(annotation[6]), `README after commit for ${shot.file}`).toBe(
+        AFTER_COMMIT,
+      );
+
+      const digest = tableRowCells(
+        section(readme, '### 字节与 sha256'),
+        (line) => line.startsWith(`| \`${shot.file}\` |`),
+        `README byte/sha256 row for ${shot.file}`,
+      );
+      expect(plainCell(digest[1]), `README dimensions cell for ${shot.file}`).toBe(
+        `${String(shot.width)}×${String(shot.height)}`,
+      );
+      expect(plainCell(digest[2]), `README bytes cell for ${shot.file}`).toBe(
+        String(shot.bytes),
+      );
+      expect(plainCell(digest[3]), `README sha256 cell for ${shot.file}`).toBe(shot.sha256);
     }
     for (const source of SOURCE_FILES) {
-      expect(readme, `README source ${source}`).toContain(source);
+      const cells = tableRowCells(
+        section(readme, '## 固定产品树与 provenance'),
+        (line) => line.startsWith(`| \`${source}\` |`),
+        `README source hash row for ${source}`,
+      );
+      const beforeSha = report.provenance.before.sources[source];
+      const afterSha = report.provenance.after.sources[source];
+      expect(beforeSha, `report before source hash for ${source}`).toEqual(
+        expect.any(String),
+      );
+      expect(afterSha, `report after source hash for ${source}`).toEqual(
+        expect.any(String),
+      );
+      expect(plainCell(cells[1]), `README before sha for ${source}`).toBe(beforeSha);
+      const afterCell = plainCell(cells[2]);
+      if (afterCell === '同左') {
+        expect(afterSha, `README 同左 for ${source} requires unchanged hash`).toBe(beforeSha);
+      } else {
+        expect(afterCell, `README after sha for ${source}`).toBe(afterSha);
+      }
     }
     const commandIndex = readme.lastIndexOf(CAPTURE_COMMAND);
     expect(commandIndex).toBeGreaterThanOrEqual(0);
