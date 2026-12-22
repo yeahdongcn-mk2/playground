@@ -41,18 +41,26 @@ interface WorkflowStep {
   name?: string;
   uses?: string;
   run?: string;
+  env?: Record<string, string>;
+  'continue-on-error'?: boolean;
+}
+
+interface WorkflowJob {
+  if?: string;
+  needs?: string | string[];
+  'continue-on-error'?: boolean;
+  steps?: WorkflowStep[];
 }
 
 interface Workflow {
-  jobs?: {
-    verify?: {
-      steps?: WorkflowStep[];
-    };
-  };
+  permissions?: Record<string, string>;
+  jobs?: Record<string, WorkflowJob>;
 }
 
 const workflow = parseYaml(readFileSync(WORKFLOW_PATH, 'utf8')) as Workflow;
 const verifySteps = workflow.jobs?.verify?.steps ?? [];
+const prEvidenceJob = workflow.jobs?.['pr-evidence-links'];
+const prEvidenceSteps = prEvidenceJob?.steps ?? [];
 const allRunSteps = verifySteps.filter(
   (step): step is WorkflowStep & { run: string } =>
     typeof step.run === 'string' && step.run.trim().length > 0,
@@ -65,7 +73,8 @@ const runSteps = allRunSteps.filter(
     typeof step.name === 'string' && step.name.trim().length > 0,
 );
 const runStepNames = runSteps.map((step) => step.name);
-const gateRemoteSteps = ACCEPTANCE_GATES.map((gate) => gate.remoteStep);
+const verifyGates = ACCEPTANCE_GATES.filter((gate) => gate.remoteJob === 'verify');
+const gateRemoteSteps = verifyGates.map((gate) => gate.remoteStep);
 const gateRemoteStepSet = new Set(gateRemoteSteps);
 
 /** The canonical individual verify command covering each gate. */
@@ -138,17 +147,55 @@ describe('plan acceptance gate registry', () => {
     );
   });
 
-  it('keeps the gate registry in the same order as the verify job', () => {
+  it('keeps the verify gate registry in the same order as the verify job', () => {
     const ciGateSteps = runStepNames.filter((name) => gateRemoteStepSet.has(name));
     expect(ciGateSteps).toEqual(gateRemoteSteps);
+    // The independent evidence job is not a verify step and must not enter the
+    // verify execution order.
+    expect(verifyGates.map((gate) => gate.id)).not.toContain('pr-evidence-links');
+    expect(runStepNames).not.toContain('PR evidence links');
   });
 
-  it('registers each gate as a real named verify step with a run command', () => {
+  it('registers each gate as a real named run step in its declared job', () => {
     for (const gate of ACCEPTANCE_GATES) {
-      const step = runSteps.find((candidate) => candidate.name === gate.remoteStep);
-      expect(step, `verify job is missing step "${gate.remoteStep}"`).toBeDefined();
-      expect(step?.run.trim()).not.toBe('');
+      const job = workflow.jobs?.[gate.remoteJob];
+      expect(
+        job,
+        `ci.yml is missing the "${gate.remoteJob}" job for gate "${gate.id}"`,
+      ).toBeDefined();
+      const step = (job?.steps ?? []).find(
+        (candidate) => candidate.name === gate.remoteStep,
+      );
+      expect(
+        step,
+        `job "${gate.remoteJob}" is missing step "${gate.remoteStep}"`,
+      ).toBeDefined();
+      expect(step?.run?.trim()).not.toBe('');
     }
+  });
+
+  it('models pr-evidence-links as an independent pull_request-only job gate', () => {
+    const gate = gateById('pr-evidence-links');
+    expect(gate.remoteJob).toBe('pr-evidence-links');
+    expect(gate.remoteStep).toBe('PR evidence links');
+    expect(prEvidenceJob, 'ci.yml is missing the pr-evidence-links job').toBeDefined();
+    expect(prEvidenceJob?.if).toBe("github.event_name == 'pull_request'");
+    expect(prEvidenceJob?.needs).toBeUndefined();
+    expect(workflow.jobs?.verify?.needs).toBeUndefined();
+    expect(prEvidenceJob?.['continue-on-error']).toBeUndefined();
+    const evidenceStep = prEvidenceSteps.find(
+      (step) => step.name === gate.remoteStep,
+    );
+    expect(evidenceStep).toBeDefined();
+    expect(evidenceStep?.run?.trim()).toBe(
+      'npm run check:pr-evidence-links -- --check-urls',
+    );
+    expect(evidenceStep?.['continue-on-error']).toBeUndefined();
+    expect(evidenceStep?.env?.GITHUB_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
+    expect(workflow.permissions).toMatchObject({
+      contents: 'read',
+      'pull-requests': 'read',
+    });
   });
 
   it('marks only the PR evidence and WebKit narrow smoke steps as remote-only', () => {
@@ -165,9 +212,12 @@ describe('plan acceptance gate registry', () => {
       expect(gate.remoteOnlyReason?.length).toBeGreaterThan(0);
     }
     const prEvidence = gateById('pr-evidence-links');
+    expect(prEvidence.remoteJob).toBe('pr-evidence-links');
     expect(prEvidence.remoteOnlyReason).toContain('GITHUB_TOKEN');
     expect(prEvidence.remoteOnlyReason).toContain('pull_request');
+    expect(prEvidence.remoteOnlyReason).toContain('独立');
     const narrow = gateById('webkit-narrow-smoke');
+    expect(narrow.remoteJob).toBe('verify');
     expect(narrow.remoteOnlyReason).toContain('WebKit');
     expect(narrow.remoteOnlyReason).toContain('自动豁免');
   });
@@ -177,6 +227,7 @@ describe('plan acceptance gate registry', () => {
       if (gate.autoExempt) {
         continue;
       }
+      expect(gate.remoteJob).toBe('verify');
       expect(gate.remoteOnlyReason).toBeNull();
       expect(gate.localStep).toBeTypeOf('string');
       expect(gate.enabledBy === 'default' || gate.enabledBy === 'e2e').toBe(true);

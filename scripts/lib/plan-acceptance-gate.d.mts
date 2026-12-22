@@ -20,8 +20,13 @@ export type AcceptanceGateId =
   | 'check:e2e-flakes'
   | 'webkit-narrow-smoke';
 
+export type AcceptanceGateRemoteJob = 'verify' | 'pr-evidence-links';
+
 export interface AcceptanceGate {
   readonly id: AcceptanceGateId;
+  /** ci.yml job that owns this gate; only `verify` gates share a step order. */
+  readonly remoteJob: AcceptanceGateRemoteJob;
+  /** `name` of the `run` step inside `remoteJob`. */
   readonly remoteStep: string;
   readonly localStep: string | null;
   readonly enabledBy: AcceptanceGateEnabledBy;
