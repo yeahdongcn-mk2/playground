@@ -1,0 +1,670 @@
+{
+  "title": "2048 keyboard panel and pause loop Before / After evidence (Issue #1690)",
+  "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
+  "baselineShort": "9cd2abae",
+  "afterCommit": "035a15af14ff9a351c31f336bde06a1081a15347",
+  "afterShort": "035a15af",
+  "provenance": {
+    "before": {
+      "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
+      "viewSha256": "3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40"
+    },
+    "after": {
+      "commit": "035a15af14ff9a351c31f336bde06a1081a15347",
+      "viewSha256": "f4bf91fd4c5efbd2b583cc2760368c80c386a7a4b9df2b040f10fc595b1e6bcc"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1690-implement-0/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "clock": "2026-12-22T12:00:00Z",
+  "seed": "135",
+  "boards": {
+    "ready": "2,4,8,16/32,64,128,256/512,1024,2048,./.,.,.,.",
+    "paused": "2,2,4,4/8,8,16,16/.,.,.,./.,.,.,."
+  },
+  "steps": {
+    "ready": [
+      "load the debug board in READY state"
+    ],
+    "paused": [
+      "load the debug board in READY state",
+      "press ArrowLeft to start and merge (score 60)",
+      "press KeyP"
+    ]
+  },
+  "expectedRows": {
+    "before": [
+      {
+        "keys": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D"
+        ],
+        "action": "滑动并合并"
+      },
+      {
+        "keys": [],
+        "action": "在棋盘上滑动"
+      },
+      {
+        "keys": [
+          "R"
+        ],
+        "action": "开始 / 重新开始"
+      }
+    ],
+    "after": [
+      {
+        "keys": [
+          "↑",
+          "↓",
+          "←",
+          "→",
+          "W",
+          "A",
+          "S",
+          "D"
+        ],
+        "action": "滑动并合并"
+      },
+      {
+        "keys": [],
+        "action": "在棋盘上滑动"
+      },
+      {
+        "keys": [
+          "空格",
+          "Enter"
+        ],
+        "action": "开始 / 继续"
+      },
+      {
+        "keys": [
+          "P",
+          "Esc"
+        ],
+        "action": "暂停 / 继续"
+      },
+      {
+        "keys": [
+          "R"
+        ],
+        "action": "开始 / 重新开始"
+      }
+    ]
+  },
+  "expectedStates": {
+    "ready": {
+      "before": {
+        "status": "准备开始",
+        "announcer": "",
+        "score": "0",
+        "overlayHidden": false
+      },
+      "after": {
+        "status": "准备开始",
+        "announcer": "",
+        "score": "0",
+        "overlayHidden": false
+      }
+    },
+    "paused": {
+      "before": {
+        "status": "进行中",
+        "announcer": "游戏开始",
+        "score": "60",
+        "overlayHidden": true
+      },
+      "after": {
+        "status": "已暂停",
+        "announcer": "游戏已暂停",
+        "score": "60",
+        "overlayHidden": true
+      }
+    }
+  },
+  "beforePort": 4696,
+  "afterPort": 4695,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "fullPage": false
+    },
+    {
+      "kind": "mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 2,
+      "fullPage": true
+    }
+  ],
+  "records": [
+    {
+      "name": "before-2048-ready-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "ready",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 381154,
+      "sha256": "7625863edc06c474d609c49cdd464b428ab74bdc099db408b2895b4529e54ada",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "准备开始",
+        "score": "0",
+        "announcer": "",
+        "overlayHidden": false,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-2048-paused-desktop-1440x1000.png",
+      "phase": "before",
+      "scenario": "paused",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 270585,
+      "sha256": "e3e75630970d90c3916f6f348f9283dc16df9de1dff5a6308b0982ea3cc53a81",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "进行中",
+        "score": "60",
+        "announcer": "游戏开始",
+        "overlayHidden": true,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-2048-ready-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "ready",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3088
+      },
+      "bytes": 536868,
+      "sha256": "4b6ec1bc9045dff865d0e0920f2024232c147e08cfa2d71de93468d89458462c",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "准备开始",
+        "score": "0",
+        "announcer": "",
+        "overlayHidden": false,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "before-2048-paused-mobile-320x640.png",
+      "phase": "before",
+      "scenario": "paused",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3088
+      },
+      "bytes": 378135,
+      "sha256": "adfda928b9826025495fbb2ec66dd23490e4a373d79ff1df7cacc2631de0e957",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "进行中",
+        "score": "60",
+        "announcer": "游戏开始",
+        "overlayHidden": true,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-ready-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "ready",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 352741,
+      "sha256": "0111149f9f99d482a42dffb4ece1de0521c496317be9bdb62a0d496d9374f377",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "准备开始",
+        "score": "0",
+        "announcer": "",
+        "overlayHidden": false,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "action": "开始 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-paused-desktop-1440x1000.png",
+      "phase": "after",
+      "scenario": "paused",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "bytes": 241243,
+      "sha256": "e01f50487a18a38e1a80cd67b5dbdb5cf0cdaff25d2fb98cc114c37ddc3da4b0",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "已暂停",
+        "score": "60",
+        "announcer": "游戏已暂停",
+        "overlayHidden": true,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "action": "开始 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-ready-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "ready",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3326
+      },
+      "bytes": 546256,
+      "sha256": "d4a7de3a96571f40c5f4cd81ca9ae620cf73080ddbb4e5b31e2efbb97d7da950",
+      "url": "#/games/2048?debug=1&board=2%2C4%2C8%2C16%2F32%2C64%2C128%2C256%2F512%2C1024%2C2048%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "准备开始",
+        "score": "0",
+        "announcer": "",
+        "overlayHidden": false,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "action": "开始 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    },
+    {
+      "name": "after-2048-paused-mobile-320x640.png",
+      "phase": "after",
+      "scenario": "paused",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "fullPage": true,
+      "png": {
+        "width": 640,
+        "height": 3326
+      },
+      "bytes": 387225,
+      "sha256": "0eb046a425c1d372af7e9e831aa6e1f0998dc5b80ff0d68c865c86094f3e0b1c",
+      "url": "#/games/2048?debug=1&board=2%2C2%2C4%2C4%2F8%2C8%2C16%2C16%2F.%2C.%2C.%2C.%2F.%2C.%2C.%2C.&seed=135",
+      "probe": {
+        "status": "已暂停",
+        "score": "60",
+        "announcer": "游戏已暂停",
+        "overlayHidden": true,
+        "rows": [
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "←",
+              "→",
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "action": "滑动并合并"
+          },
+          {
+            "keys": [],
+            "action": "在棋盘上滑动"
+          },
+          {
+            "keys": [
+              "空格",
+              "Enter"
+            ],
+            "action": "开始 / 继续"
+          },
+          {
+            "keys": [
+              "P",
+              "Esc"
+            ],
+            "action": "暂停 / 继续"
+          },
+          {
+            "keys": [
+              "R"
+            ],
+            "action": "开始 / 重新开始"
+          }
+        ],
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "scrollY": 0,
+        "horizontalOverflow": 0
+      },
+      "pageErrors": 0
+    }
+  ]
+}
