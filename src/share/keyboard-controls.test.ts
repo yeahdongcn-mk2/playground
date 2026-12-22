@@ -115,6 +115,10 @@ const CLASSIC_PANEL_KEYCAPS: Readonly<
     ['KeyA', 'A'],
     ['KeyS', 'S'],
     ['KeyD', 'D'],
+    ['Space', '空格'],
+    ['Enter', 'Enter'],
+    ['KeyP', 'P'],
+    ['Escape', 'Esc'],
     ['KeyR', 'R'],
   ],
   breakout: [
@@ -380,6 +384,20 @@ describe('keyboard panel keycap contract', () => {
         `${gameId}: duplicate panel code`,
       ).toBe(expected.length);
     }
+  });
+
+  it('keeps the 2048 panel fixture identical to keyboardKeycapsFor("2048")', () => {
+    const sortByCode = (
+      entries: readonly (readonly [string, string])[],
+    ): (readonly [string, string])[] =>
+      [...entries].sort(([left], [right]) => left.localeCompare(right));
+    const fixture = sortByCode(CLASSIC_PANEL_KEYCAPS['2048']);
+    const shared = sortByCode(
+      keyboardKeycapsFor('2048').map(
+        ({ code, keycap }) => [code, keycap] as const,
+      ),
+    );
+    expect(fixture).toEqual(shared);
   });
 
   it('derives distinct frozen keycaps in keyboardControlsFor order', () => {
