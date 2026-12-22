@@ -468,6 +468,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  margin-bottom: 10px;
 }
 
 .snake-duel-player,
