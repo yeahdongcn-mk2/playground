@@ -19,15 +19,24 @@ import {
   parseArgs,
   validatePlan,
 } from '../../scripts/check-plan-scope.mjs';
+import {
+  EXEMPTION_EXAMPLE,
+  EXEMPTION_SYNTAX,
+  FULL_GATE_COMMAND,
+  FULL_GATE_COMMAND_DEFAULT,
+  REMOTE_ONLY_GATE_IDS,
+} from '../../scripts/lib/plan-acceptance-gate.mjs';
 
 /**
  * Contract tests for `scripts/check-plan-scope.mjs` (#856 t1).
  *
  * The CLI reads a `.plan/tasks.json` decomposition plan and validates it
- * against the generated-artifact registry: structural rules are exit code 1,
+ * against the generated-artifact registry and the CI `verify` acceptance-gate
+ * contract: structural and acceptance-gate rules are exit code 1,
  * missing/ambiguous plan files or arguments are exit code 2, and a plan that
- * covers every `with-change` artifact passes with exit code 0. Fixtures live in
- * `os.tmpdir()` so the cases never read or rewrite the repository's own plan.
+ * covers every `with-change` artifact and every required gate passes with exit
+ * code 0. Fixtures live in `os.tmpdir()` so the cases never read or rewrite
+ * the repository's own plan.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -51,13 +60,76 @@ afterEach(() => {
   }
 });
 
+/**
+ * Gate-compliant acceptance that lists the default verify gates individually.
+ * Its `npx vitest run` covers the test:unit gate, so hit with-change artifacts
+ * are still forced to self-cover.
+ */
+const DEFAULT_GATE_ACCEPTANCE = [
+  'pre-commit run --all-files',
+  'npm run typecheck',
+  'npm run lint',
+  'npx vitest run',
+  'npm run verify:doc-counts',
+  'npm run verify:screenshots:doc-dims',
+  'npm run verify:screenshots:sha256',
+  'npm run build',
+  'npm run check:pages-build',
+  'npm run check:pwa',
+  'npm run check:budget',
+  'npm run score',
+].join('、');
+
+/**
+ * Gate-compliant acceptance that lists every non-remote verify gate
+ * individually. check:budget-docs / check:score-baseline only force their own
+ * generated artifacts.
+ */
+const NON_DOC_GATE_ACCEPTANCE = `${DEFAULT_GATE_ACCEPTANCE}、npm run test:e2e、node scripts/check-e2e-flakes.mjs`;
+
+const INDIVIDUAL_GATE_ACCEPTANCE = `${NON_DOC_GATE_ACCEPTANCE}、npm run check:budget-docs、npm run check:score-baseline`;
+
+const FULL_GATE_ACCEPTANCE = `跑通 ${FULL_GATE_COMMAND}`;
+
+/**
+ * Gate-compliant commands for every non-remote verify gate except test:unit,
+ * check:budget-docs and check:score-baseline. Callers add either the command
+ * or an exemption for those three gates.
+ */
+const NON_UNIT_DOC_GATE_ACCEPTANCE = [
+  'pre-commit run --all-files',
+  'npm run typecheck',
+  'npm run lint',
+  'npm run verify:doc-counts',
+  'npm run verify:screenshots:doc-dims',
+  'npm run verify:screenshots:sha256',
+  'npm run build',
+  'npm run check:pages-build',
+  'npm run check:pwa',
+  'npm run check:budget',
+  'npm run score',
+  'npm run test:e2e',
+  'node scripts/check-e2e-flakes.mjs',
+].join('、');
+
+function acceptanceWithExemptions(...exemptions: string[]): string {
+  return [NON_UNIT_DOC_GATE_ACCEPTANCE, ...exemptions].join('；');
+}
+
+/** Gate exemptions that keep all three problem gates delegated to t2. */
+const DELEGATE_PROBLEM_GATES_TO_T2 = [
+  '豁免 Unit tests（由 t2 承接）',
+  '豁免 Budget docs（由 t2 承接）',
+  '豁免 Score baseline bytes（由 t2 承接）',
+] as const;
+
 /** A task whose default scope triggers no generated artifact. */
 function task(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 't1',
     title: '子任务标题',
     detail: '子任务细节',
-    acceptance: '子任务验收标准',
+    acceptance: FULL_GATE_ACCEPTANCE,
     depends_on: [],
     scope: ['docs/snake-design.md'],
     ...overrides,
@@ -238,11 +310,20 @@ describe('check-plan-scope success', () => {
     writePlan(
       dir,
       plan([
-        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({
+          id: 't1',
+          acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
+          scope: [
+            'src/games/zhen-sha/foo.ts',
+            'README.md',
+            'docs/framework.md',
+            'docs/score-baseline.json',
+          ],
+        }),
         task({
           id: 't2',
           depends_on: ['t1'],
-          scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
+          scope: ['docs/zhen-sha-production-size.json'],
         }),
       ]),
     );
@@ -258,12 +339,21 @@ describe('check-plan-scope success', () => {
     writePlan(
       dir,
       plan([
-        task({ id: 't1', scope: ['src/app/foo.ts'] }),
-        task({ id: 't2', depends_on: ['t1'], scope: ['README.md'] }),
+        task({
+          id: 't1',
+          acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
+          scope: [
+            'src/games/zhen-sha/foo.ts',
+            'README.md',
+            'docs/framework.md',
+            'docs/score-baseline.json',
+          ],
+        }),
+        task({ id: 't2', depends_on: ['t1'], scope: ['docs/snake-design.md'] }),
         task({
           id: 't3',
           depends_on: ['t2'],
-          scope: ['docs/framework.md', 'docs/score-baseline.json'],
+          scope: ['docs/zhen-sha-production-size.json'],
         }),
       ]),
     );
@@ -425,7 +515,7 @@ describe('check-plan-scope artifact coverage failures', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('e2e-test-counts');
-    expect(result.stderr).toContain('scopeCoverage=self，');
+    expect(result.stderr).toContain('scopeCoverage=self');
     expect(result.stderr).toContain('不能代缴');
     expect(result.stderr).toContain('docs/snake-design.md');
     expect(result.stderr).toContain('tests/unit/e2e-doc-counts.test.ts');
@@ -462,7 +552,7 @@ describe('check-plan-scope artifact coverage failures', () => {
     expect(result.stderr).toContain('FAIL:');
     expect(result.stderr).toContain('任务 t1');
     expect(result.stderr).toContain('e2e-test-counts');
-    expect(result.stderr).toContain('scopeCoverage=self，');
+    expect(result.stderr).toContain('scopeCoverage=self');
     expect(result.stderr).toContain('不能代缴');
     for (const path of [
       'README.md',
@@ -489,7 +579,7 @@ describe('check-plan-scope artifact coverage failures', () => {
     expect(result.stderr).toContain('FAIL:');
     expect(result.stderr).toContain('任务 t1');
     expect(result.stderr).toContain('e2e-test-counts');
-    expect(result.stderr).toContain('scopeCoverage=self，');
+    expect(result.stderr).toContain('scopeCoverage=self');
     expect(result.stderr).toContain('  - tests/unit/snake-design-docs.test.ts');
     for (const path of [
       'README.md',
@@ -528,7 +618,11 @@ describe('check-plan-scope artifact coverage failures', () => {
     writePlan(
       dir,
       plan([
-        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({
+          id: 't1',
+          acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
+          scope: ['src/app/foo.ts'],
+        }),
         task({
           id: 't2',
           scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
@@ -547,7 +641,11 @@ describe('check-plan-scope artifact coverage failures', () => {
     writePlan(
       dir,
       plan([
-        task({ id: 't1', scope: ['src/app/foo.ts'] }),
+        task({
+          id: 't1',
+          acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
+          scope: ['src/app/foo.ts'],
+        }),
         task({ id: 't2', depends_on: ['t1'], scope: ['README.md'] }),
       ]),
     );
@@ -580,7 +678,11 @@ describe('check-plan-scope acceptance-required checks', () => {
       plan([
         task({
           id: 't1',
-          acceptance: '跑通 npm run check:budget-docs 再交付',
+          acceptance: acceptanceWithExemptions(
+            '豁免 Unit tests（由 t2 承接）',
+            '豁免 Score baseline bytes（由 t2 承接）',
+            'npm run check:budget-docs',
+          ),
           scope: ['src/app/foo.ts'],
         }),
         finishingTask(),
@@ -606,7 +708,11 @@ describe('check-plan-scope acceptance-required checks', () => {
       plan([
         task({
           id: 't1',
-          acceptance: 'npm run check:score-baseline 退出 0',
+          acceptance: acceptanceWithExemptions(
+            '豁免 Unit tests（由 t2 承接）',
+            '豁免 Budget docs（由 t2 承接）',
+            'npm run check:score-baseline',
+          ),
           scope: ['src/app/foo.ts'],
         }),
         finishingTask(),
@@ -624,12 +730,29 @@ describe('check-plan-scope acceptance-required checks', () => {
     expect(result.stderr).not.toContain('budget-docs');
   });
 
-  for (const acceptance of [
-    '跑通 npm run test:unit',
-    '补齐相关单测',
-    '跑通 npm run ci:container',
+  for (const { label, acceptance } of [
+    {
+      label: '跑通 npm run test:unit',
+      acceptance: `跑通 npm run test:unit；${acceptanceWithExemptions(
+        '豁免 Budget docs（由 t2 承接）',
+        '豁免 Score baseline bytes（由 t2 承接）',
+      )}`,
+    },
+    {
+      label: '补齐相关单测',
+      acceptance: `补齐相关单测；${acceptanceWithExemptions(
+        ...DELEGATE_PROBLEM_GATES_TO_T2,
+      )}`,
+    },
+    {
+      label: '跑通 npm run ci:container',
+      acceptance: `跑通 npm run ci:container；${acceptanceWithExemptions(
+        '豁免 Budget docs（由 t2 承接）',
+        '豁免 Score baseline bytes（由 t2 承接）',
+      )}`,
+    },
   ]) {
-    it(`forces every hit with-change artifact when acceptance requires ${acceptance}`, () => {
+    it(`forces every hit with-change artifact when acceptance requires ${label}`, () => {
       const dir = makeTempDir();
       writePlan(
         dir,
@@ -658,6 +781,37 @@ describe('check-plan-scope acceptance-required checks', () => {
     });
   }
 
+  it('forces hit with-change artifacts when npx vitest run covers the test:unit gate without the literal token', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance: acceptanceWithExemptions(
+            '豁免 Budget docs（由 t2 承接）',
+            '豁免 Score baseline bytes（由 t2 承接）',
+            'npx vitest run',
+          ),
+          scope: ['src/app/foo.ts'],
+        }),
+        finishingTask(),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('发现 2 处拆解范围问题');
+    expect(result.stderr).toContain('budget-docs');
+    expect(result.stderr).toContain('score-baseline-bytes');
+    expect(result.stderr).toContain('  - README.md');
+    expect(result.stderr).toContain('  - docs/framework.md');
+    expect(result.stderr).toContain('  - docs/score-baseline.json');
+    expect(result.stderr).toContain('acceptance 要求跑通 test:unit');
+    expect(result.stderr).toContain('不能代缴');
+  });
+
   it('accepts when the task own scope covers every path of the required artifacts', () => {
     const dir = makeTempDir();
     writePlan(
@@ -666,7 +820,8 @@ describe('check-plan-scope acceptance-required checks', () => {
         task({
           id: 't1',
           acceptance:
-            '跑通 npm run check:budget-docs、npm run check:score-baseline 与 npm run test:unit',
+            '跑通 npm run check:budget-docs、npm run check:score-baseline 与 npm run test:unit；' +
+            FULL_GATE_ACCEPTANCE,
           scope: SRC_COMPLETE_SCOPE,
         }),
       ]),
@@ -685,7 +840,11 @@ describe('check-plan-scope acceptance-required checks', () => {
       plan([
         task({
           id: 't1',
-          acceptance: '跑通 npm run check:budget-docs',
+          acceptance: acceptanceWithExemptions(
+            '豁免 Unit tests（由 t2 承接）',
+            '豁免 Score baseline bytes（由 t2 承接）',
+            'npm run check:budget-docs',
+          ),
           scope: ['src/app/foo.ts', 'README.md', 'docs/framework.md'],
         }),
         task({
@@ -709,7 +868,7 @@ describe('check-plan-scope acceptance-required checks', () => {
       plan([
         task({
           id: 't1',
-          acceptance: '跑通 npm run typecheck 与 npm run lint，并交付文档',
+          acceptance: acceptanceWithExemptions(...DELEGATE_PROBLEM_GATES_TO_T2),
           scope: ['src/app/foo.ts'],
         }),
         finishingTask(),
@@ -720,6 +879,196 @@ describe('check-plan-scope acceptance-required checks', () => {
 
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
+  });
+});
+
+describe('check-plan-scope acceptance gate coverage', () => {
+  const PR_1738_DIRECTED_ACCEPTANCE =
+    '跑通 npx vitest run src/games/snake、npm run typecheck、npm run lint、npm run build && npm run check:budget';
+
+  it('rejects the PR #1738 targeted acceptance with missing gates and a remedy', () => {
+    const dir = makeTempDir();
+    const planValue = plan([
+      task({ acceptance: PR_1738_DIRECTED_ACCEPTANCE }),
+    ]);
+    writePlan(dir, planValue);
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('FAIL:');
+    expect(result.stderr).toContain(
+      '任务 t1 的 acceptance 未覆盖 CI verify 必需门禁',
+    );
+    for (const gate of [
+      'test:unit',
+      'check:budget-docs',
+      'check:score-baseline',
+      'test:e2e',
+      'check:e2e-flakes',
+    ]) {
+      expect(result.stderr, `缺少门禁 ${gate}`).toContain(gate);
+    }
+    expect(result.stderr).toContain('npx vitest run src/games/snake');
+    expect(result.stderr).toContain(
+      '不能替代全量 npm run test:unit',
+    );
+    expect(result.stderr).toContain(FULL_GATE_COMMAND);
+    expect(result.stderr).toContain(EXEMPTION_SYNTAX);
+
+    const report = validatePlan(planValue, { repoRoot: dir });
+    const gateProblem = report.problems.find((problem) =>
+      problem.includes('未覆盖 CI verify 必需门禁'),
+    );
+    expect(gateProblem).toBeDefined();
+    const missingLine = gateProblem?.split('\n')[0] ?? '';
+    for (const remoteGate of REMOTE_ONLY_GATE_IDS) {
+      expect(missingLine, `远端门禁 ${remoteGate} 不应被列为缺失`).not.toContain(
+        remoteGate,
+      );
+    }
+  });
+
+  it('accepts the full local gate entry including the e2e gates', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([task({ acceptance: `跑通 ${FULL_GATE_COMMAND}，并交付文档` })]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('rejects the default local entry because it misses the e2e gates', () => {
+    const dir = makeTempDir();
+    const planValue = plan([
+      task({ acceptance: `跑通 ${FULL_GATE_COMMAND_DEFAULT}` }),
+    ]);
+    writePlan(dir, planValue);
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('test:e2e');
+    expect(result.stderr).toContain('check:e2e-flakes');
+    const report = validatePlan(planValue, { repoRoot: dir });
+    const missingLine =
+      report.problems
+        .find((problem) => problem.includes('未覆盖 CI verify 必需门禁'))
+        ?.split('\n')[0] ?? '';
+    expect(missingLine).not.toContain('test:unit');
+    expect(missingLine).not.toContain('typecheck');
+  });
+
+  it('automatically exempts remote-only gates without listing them', () => {
+    const dir = makeTempDir();
+    for (const remoteGate of REMOTE_ONLY_GATE_IDS) {
+      expect(INDIVIDUAL_GATE_ACCEPTANCE).not.toContain(remoteGate);
+    }
+    writePlan(
+      dir,
+      plan([task({ acceptance: INDIVIDUAL_GATE_ACCEPTANCE })]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('accepts explicit exemptions delegated to an existing non-self task', () => {
+    const dir = makeTempDir();
+    const acceptance = acceptanceWithExemptions(
+      '豁免 test:unit（由 t2 承接）',
+      '豁免 check:budget-docs（由 t2 承接）',
+      '豁免 check:score-baseline（由 t2 承接）',
+      '豁免 test:e2e（由 t2 承接）',
+      '豁免 check:e2e-flakes（由 t2 承接）',
+    );
+    writePlan(
+      dir,
+      plan([task({ id: 't1', acceptance }), task({ id: 't2' })]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('rejects an exemption delegated to the task itself', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          acceptance: `${INDIVIDUAL_GATE_ACCEPTANCE}；豁免 test:unit（由 t1 承接）`,
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('豁免不能由任务自身 t1 承接');
+  });
+
+  it('rejects an exemption assigned to a nonexistent task', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          acceptance: `${INDIVIDUAL_GATE_ACCEPTANCE}；豁免 test:e2e（由 t9 承接）`,
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('豁免承接任务 t9 不存在');
+  });
+
+  it('rejects an exemption for an unknown gate', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance: `${INDIVIDUAL_GATE_ACCEPTANCE}；豁免 not-a-gate（由 t2 承接）`,
+        }),
+        task({ id: 't2' }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('未知门禁项 "not-a-gate"');
+  });
+
+  it('rejects a malformed exemption declaration', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          acceptance: `${INDIVIDUAL_GATE_ACCEPTANCE}；豁免 test:e2e 由 t2 承接`,
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('豁免格式错误');
+    expect(result.stderr).toContain(EXEMPTION_SYNTAX);
+    expect(result.stderr).toContain(EXEMPTION_EXAMPLE);
   });
 });
 
@@ -1034,6 +1383,25 @@ describe('check-plan-scope exported contract', () => {
       '不能代缴',
     ]) {
       expect(USAGE, `USAGE 缺少 ${fragment}`).toContain(fragment);
+    }
+  });
+
+  it('documents the CI verify acceptance gate contract in USAGE', () => {
+    for (const fragment of [
+      'CI verify',
+      FULL_GATE_COMMAND,
+      FULL_GATE_COMMAND_DEFAULT,
+      EXEMPTION_SYNTAX,
+      '定向测试',
+      '不能冒充全量 test:unit',
+      '豁免格式错误',
+      '无效承接任务',
+      '自动豁免',
+    ]) {
+      expect(USAGE, `USAGE 缺少 ${fragment}`).toContain(fragment);
+    }
+    for (const remoteGate of REMOTE_ONLY_GATE_IDS) {
+      expect(USAGE, `USAGE 缺少远端门禁 ${remoteGate}`).toContain(remoteGate);
     }
   });
 });

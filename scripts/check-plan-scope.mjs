@@ -34,6 +34,17 @@
  * reaches both files satisfies the rule; file existence is probed from the
  * repository root (the CLI's current working directory by default).
  *
+ * Every task's `acceptance` must also account for every required gate of the
+ * CI `verify` job. The shared `scripts/lib/plan-acceptance-gate.mjs` contract
+ * parses the full local entry (`npm run ci:container -- --e2e`), individual
+ * verify commands, targeted test commands and explicit exemptions of the form
+ * `豁免 <门禁项>（由 <task-id> 承接）`. A targeted command such as
+ * `npx vitest run src/games/snake` does not cover the full `test:unit` gate;
+ * a missing gate must be delegated to an existing non-self task; remote-only
+ * gates (`pr-evidence-links` and `webkit-narrow-smoke`) are exempt
+ * automatically. Unknown gates, malformed exemptions and invalid assignees are
+ * reported as rule violations.
+ *
  * Exit codes: 0 plan passes, 1 a rule is violated, 2 the plan file is missing,
  * its JSON cannot be parsed or the command line is invalid.
  */
@@ -48,6 +59,14 @@ import {
   artifactsAffectedByScope,
   scopeCoversPath,
 } from './lib/generated-artifacts.mjs';
+import {
+  EXEMPTION_EXAMPLE,
+  EXEMPTION_SYNTAX,
+  FULL_GATE_COMMAND,
+  FULL_GATE_COMMAND_DEFAULT,
+  REMOTE_ONLY_GATE_IDS,
+  parseAcceptanceGates,
+} from './lib/plan-acceptance-gate.mjs';
 
 /** Plan path used when no positional argument is given. */
 export const DEFAULT_PLAN_PATH = '.plan/tasks.json';
@@ -87,7 +106,16 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
   全部 paths，与 scopeCoverage=self 同口径，不能由 depends_on 下游收尾
   任务代缴；未要求这些检查时仍按各产物自身的 scopeCoverage 规则覆盖；
 - commit=never 的单测计数行只提示「CI 生成、PR 不提交」，无需 scope 覆盖；
-  docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。
+  docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步；
+- 每条任务的 acceptance 必须覆盖 CI verify（.github/workflows/ci.yml）的
+  全部必需门禁：可写明完整本地入口 ${FULL_GATE_COMMAND}（默认本地入口
+  ${FULL_GATE_COMMAND_DEFAULT} 不覆盖 test:e2e 与 check:e2e-flakes），或逐项
+  列出对应的 verify 命令（如 npm run <script>、pre-commit run、
+  node scripts/check-e2e-flakes.mjs）；定向测试（如
+  npx vitest run src/games/snake）不能冒充全量 test:unit。缺失门禁用
+  「${EXEMPTION_SYNTAX}」明确交给存在且非自身的任务承接，未知门禁、
+  豁免格式错误与无效承接任务都会报错；远端专属门禁
+  ${REMOTE_ONLY_GATE_IDS.join(', ')} 自动豁免，无需写进 acceptance。
 
 Options:
   plan-path     计划文件路径，默认 ${DEFAULT_PLAN_PATH}
@@ -325,6 +353,39 @@ function formatCoverageProblem(taskId, artifact, missing, acceptanceChecks = [])
 }
 
 /**
+ * Format the missing CI verify gates of one task's `acceptance`, plus the
+ * remedy: list the commands, use the full local entry, or delegate each
+ * missing gate to an existing non-self task with the exemption syntax.
+ *
+ * @param {string} taskId
+ * @param {import('./lib/plan-acceptance-gate.mjs').AcceptanceGateResult} result
+ * @returns {string}
+ */
+function formatMissingAcceptanceGates(taskId, result) {
+  const lines = [
+    `任务 ${taskId} 的 acceptance 未覆盖 CI verify 必需门禁：${result.missing.join(', ')}。`,
+  ];
+  if (result.directedTests.length > 0) {
+    lines.push(
+      `  定向测试命令 ${result.directedTests
+        .map((command) => `"${command}"`)
+        .join('、')} 只运行部分用例，不能替代全量 npm run test:unit，也无法覆盖其他 verify 门禁。`,
+    );
+  }
+  lines.push(
+    `  补救：在 acceptance 中补齐缺失门禁对应的 verify 命令（如 npm run typecheck、pre-commit run --all-files、node scripts/check-e2e-flakes.mjs），` +
+      `或写明完整本地入口 ${FULL_GATE_COMMAND}（默认本地入口 ${FULL_GATE_COMMAND_DEFAULT} 不覆盖 test:e2e 与 check:e2e-flakes）；` +
+      `也可用「${EXEMPTION_SYNTAX}」把缺失门禁交给存在且非自身的任务承接（例如：${EXEMPTION_EXAMPLE}）。`,
+  );
+  if (result.automaticExemptions.length > 0) {
+    lines.push(
+      `  远端专属门禁 ${result.automaticExemptions.join(', ')} 自动豁免，无需写进 acceptance。`,
+    );
+  }
+  return lines.join('\n');
+}
+
+/**
  * Options for the repository file probes `validatePlan` uses to pair an
  * `X.mjs` / `X.js` scope entry with its sibling `X.d.mts` declaration.
  *
@@ -528,6 +589,26 @@ export function validatePlan(plan, options = {}) {
     (task) => task.id !== null && task.scope !== null,
   );
 
+  // Every task's acceptance must cover the required CI verify gates or
+  // explicitly exempt them to an existing non-self task. The shared contract
+  // owns command parsing, targeted-test rejection and exemption validation.
+  /** @type {Map<string, import('./lib/plan-acceptance-gate.mjs').AcceptanceGateResult>} */
+  const gateResults = new Map();
+  for (const task of validTasks) {
+    if (task.id === null || task.acceptance === null) continue;
+    const gateResult = parseAcceptanceGates(task.acceptance, {
+      selfTaskId: task.id,
+      taskIds: knownIds,
+    });
+    gateResults.set(task.id, gateResult);
+    for (const error of gateResult.errors) {
+      problems.push(`任务 ${task.id} 的 acceptance 门禁错误：${error}`);
+    }
+    if (gateResult.missing.length > 0) {
+      problems.push(formatMissingAcceptanceGates(task.id, gateResult));
+    }
+  }
+
   /** @type {Map<string, ValidatedTask[]>} */
   const dependents = new Map();
   for (const task of validTasks) {
@@ -565,7 +646,24 @@ export function validatePlan(plan, options = {}) {
   for (const task of validTasks) {
     if (task.id === null || task.scope === null) continue;
     const acceptance = task.acceptance ?? '';
-    const acceptanceChecks = acceptanceSelfCoverageChecks(acceptance);
+    const baseAcceptanceChecks = acceptanceSelfCoverageChecks(acceptance);
+    // A full test:unit run can also be written as `npx vitest run` or
+    // `npm test`; the gate contract recognizes those, so treat covered
+    // test:unit gates like the literal `test:unit` token when deciding
+    // whether hit with-change artifacts must be self-covered. Exempting the
+    // gate to another task does not count as covering it here.
+    const coversFullUnitGate =
+      gateResults.get(task.id)?.covered.includes('test:unit') ?? false;
+    const forcesAllArtifacts = baseAcceptanceChecks.some(
+      (check) =>
+        check === 'test:unit' ||
+        check === '单测' ||
+        check === 'ci:container',
+    );
+    const acceptanceChecks =
+      coversFullUnitGate && !forcesAllArtifacts
+        ? [...baseAcceptanceChecks, 'test:unit']
+        : baseAcceptanceChecks;
     const affected = artifactsAffectedByScope(task.scope);
     for (const artifact of affected) {
       if (artifact.commit === 'never') {
@@ -587,10 +685,9 @@ export function validatePlan(plan, options = {}) {
       // itself; only `'self-or-downstream'` artifacts without such a required
       // check may delegate missing paths to finishing tasks in the reverse
       // `depends_on` closure.
-      const forcedByAcceptance = acceptanceRequiresSelfCoverage(
-        acceptance,
-        artifact,
-      );
+      const forcedByAcceptance =
+        acceptanceRequiresSelfCoverage(acceptance, artifact) ||
+        (coversFullUnitGate && artifact.commit === 'with-change');
       let uncovered = missing;
       if (artifact.scopeCoverage === 'self-or-downstream' && !forcedByAcceptance) {
         const finishingScopes = downstreamTasks(task.id).map((dependent) =>
