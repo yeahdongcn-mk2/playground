@@ -388,6 +388,29 @@ describe('createModalFocus', () => {
     expect(document.activeElement).toBe(fixture.opener);
   });
 
+  it('contenteditable 值按 ASCII 大小写不敏感匹配，false 仍不可聚焦', () => {
+    const fixture = mount(`
+      <div id="editable-upper" contenteditable="TRUE"></div>
+      <div id="editable-mixed" contenteditable="Plaintext-Only"></div>
+      <div id="editable-false" contenteditable="false"></div>
+      <button id="close" type="button">关闭</button>
+    `);
+    const controller = makeController({ container: fixture.modal });
+
+    expect(controller.focusables().map((element) => element.id)).toEqual([
+      'editable-upper',
+      'editable-mixed',
+      'close',
+    ]);
+
+    controller.open();
+    expect(document.activeElement).toBe(must('#editable-upper'));
+    pressTab();
+    expect(document.activeElement).toBe(must('#editable-mixed'));
+    pressTab();
+    expect(document.activeElement).toBe(must('#close'));
+  });
+
   it('跳过 aria-hidden 祖先、CSS 隐藏与不可编辑 contenteditable 的元素', () => {
     const fixture = mount(`
       <div aria-hidden="true"><button id="hidden-ancestor" type="button">读屏隐藏</button></div>

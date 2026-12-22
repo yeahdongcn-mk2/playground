@@ -58,9 +58,9 @@ const FOCUSABLE_SELECTOR = [
   'embed',
   'audio[controls]',
   'video[controls]',
-  '[contenteditable="true"]',
   '[contenteditable=""]',
-  '[contenteditable="plaintext-only"]',
+  '[contenteditable="true" i]',
+  '[contenteditable="plaintext-only" i]',
   '[tabindex]',
 ].join(', ');
 
