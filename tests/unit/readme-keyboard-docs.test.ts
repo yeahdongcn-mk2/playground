@@ -28,6 +28,19 @@ const ANNOUNCER_RULE =
   '`[data-testid="announcer"]` 的 `aria-live="polite"` 播报';
 const NO_SIDE_EFFECTS = '不新增网络请求与存储键';
 const WIRING_IMPLEMENTED = '各游戏视图已接入共享键盘监听';
+const BROWSER_COVERAGE_HEADING = '### 浏览器覆盖范围';
+const KEYBOARD_E2E_OVERVIEW_FACT =
+  '在桌面 Chromium、Pixel 7 与 mobile-webkit 三端接线验证，均不新增 skip';
+const KEYBOARD_E2E_COVERAGE_FACTS = [
+  '`tests/e2e/classic-keyboard-cases.ts`',
+  '`tests/e2e/minesweeper-keyboard-cases.ts`',
+  '`tests/e2e/zhen-sha-keyboard-cases.ts`',
+  '`defineClassicKeyboardCases(gameId)`',
+  '`defineMinesweeperKeyboardCases()`',
+  '`defineZhenShaKeyboardCases()`',
+  'Pixel 7 `minesweeper.mobile.spec.ts` / `zhen-sha.mobile.spec.ts`',
+  '六款完整游戏的仅键盘闭环在三端均不新增 skip',
+] as const;
 
 interface DocFact {
   readonly label: string;
@@ -296,6 +309,17 @@ const OVERVIEW_FACTS: readonly DocFact[] = [
     fragments: [NO_SIDE_EFFECTS],
   },
   {
+    label: '六款游戏仅键盘闭环三端接线',
+    fragments: [
+      '六款完整游戏的仅键盘闭环分别由共享',
+      KEYBOARD_E2E_OVERVIEW_FACT,
+      '`tests/e2e/minesweeper-keyboard-cases.ts`',
+      '`tests/e2e/zhen-sha-keyboard-cases.ts`',
+      '`defineMinesweeperKeyboardCases()`',
+      '`defineZhenShaKeyboardCases()`',
+    ],
+  },
+  {
     label: '链接到键盘与读屏契约小节',
     fragments: [CONTRACT_REFERENCE],
   },
@@ -532,6 +556,25 @@ function collectProblems(readme: string): string[] {
     }
   }
 
+  const coverageCount = headingLines(readme, BROWSER_COVERAGE_HEADING).length;
+  if (coverageCount !== 1) {
+    problems.push(
+      `README.md 应恰好有一个「${BROWSER_COVERAGE_HEADING}」标题，实际 ${coverageCount} 个`,
+    );
+  }
+  const coverage = sectionBody(readme, BROWSER_COVERAGE_HEADING);
+  if (coverage === null || coverage.length === 0) {
+    problems.push(`README.md 缺少「${BROWSER_COVERAGE_HEADING}」小节`);
+  } else {
+    for (const fragment of KEYBOARD_E2E_COVERAGE_FACTS) {
+      if (!coverage.includes(fragment)) {
+        problems.push(
+          `README.md「浏览器覆盖范围」缺少三端键盘闭环说明：${fragment}`,
+        );
+      }
+    }
+  }
+
   return problems;
 }
 
@@ -555,7 +598,7 @@ describe('README 键盘与读屏文档守卫', () => {
     }
   });
 
-  it('总览写明六款游戏、焦点规则、announcer 播报与零新增副作用', () => {
+  it('总览与浏览器覆盖范围写明六款游戏、焦点规则、announcer 播报、三端键盘闭环与零新增副作用', () => {
     const overview = sectionBody(README_TEXT, OVERVIEW_HEADING) ?? '';
     for (const game of GAMES) {
       expect(overview, `总览缺少 ${game.title}`).toContain(game.title);
@@ -565,7 +608,13 @@ describe('README 键盘与读屏文档守卫', () => {
     expect(overview).toContain(CONTRACT_REFERENCE);
     expect(overview).toContain(WIRING_IMPLEMENTED);
     expect(overview).toContain(NO_SIDE_EFFECTS);
+    expect(overview).toContain(KEYBOARD_E2E_OVERVIEW_FACT);
     expect(overview).not.toContain('键盘监听接入由后续子单完成');
+
+    const coverage = sectionBody(README_TEXT, BROWSER_COVERAGE_HEADING) ?? '';
+    for (const fragment of KEYBOARD_E2E_COVERAGE_FACTS) {
+      expect(coverage, `浏览器覆盖范围缺少 ${fragment}`).toContain(fragment);
+    }
   });
 
   it('已知限制注明已接入共享键盘监听、共享口径保持不变且不新增网络请求与存储键', () => {
@@ -689,6 +738,11 @@ describe('README 键盘与读屏文档守卫', () => {
         fragment: NO_SIDE_EFFECTS,
         message: 'README.md「游戏与框架总览」缺少必需键盘与读屏口径',
       },
+      {
+        label: '六款游戏仅键盘闭环三端接线',
+        fragment: KEYBOARD_E2E_OVERVIEW_FACT,
+        message: 'README.md「游戏与框架总览」缺少必需键盘与读屏口径',
+      },
     ];
     for (const mutation of mutations) {
       const mutated = replaceSectionBody(
@@ -710,6 +764,18 @@ describe('README 键盘与读屏文档守卫', () => {
         expect.arrayContaining([expect.stringContaining(mutation.message)]),
       );
     }
+
+    const coverageMutated = replaceSectionBody(
+      README_TEXT,
+      BROWSER_COVERAGE_HEADING,
+      (body) => body.split('`tests/e2e/minesweeper-keyboard-cases.ts`').join(''),
+    );
+    expect(coverageMutated).not.toBe(README_TEXT);
+    expect(collectProblems(coverageMutated)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('README.md「浏览器覆盖范围」缺少三端键盘闭环说明'),
+      ]),
+    );
   });
 
   it('弱化焦点原生激活规则后守卫失败', () => {

@@ -24,6 +24,7 @@ const DIFFICULTY_HEADING =
 const BEST_SCORE_HEADING = '### 分档最高分（`src/share/best-scores.ts`）';
 const KEYBOARD_HEADING =
   '### 键盘与读屏契约（`src/share/keyboard-controls.ts` 与六款游戏视图）';
+const BROWSER_COVERAGE_HEADING = '### 12.1 浏览器覆盖与真实 iOS 限制';
 
 const KEYBOARD_GAME_HEADINGS: Readonly<Record<KeyboardGameId, string>> = {
   snake: '#### 贪食蛇（`snake`）',
@@ -83,6 +84,30 @@ const KEYBOARD_CONTRACT_FACTS = [
   '松开时蓄势后棍击，短按只格挡',
   '220 毫秒',
   '0.5 秒',
+  '六款完整游戏的仅键盘闭环',
+  '桌面、Pixel 7 与 mobile-webkit 三端接线验证',
+  '`tests/e2e/classic-keyboard-cases.ts`',
+  '`tests/e2e/minesweeper-keyboard-cases.ts`',
+  '`tests/e2e/zhen-sha-keyboard-cases.ts`',
+  '`defineClassicKeyboardCases(gameId)`',
+  '`defineMinesweeperKeyboardCases()`',
+  '`defineZhenShaKeyboardCases()`',
+  '三端入口只接线不复制断言，均不新增 skip',
+] as const;
+const KEYBOARD_E2E_COVERAGE_FACTS = [
+  '`tests/e2e/classic-keyboard-cases.ts`',
+  '`tests/e2e/minesweeper-keyboard-cases.ts`',
+  '`tests/e2e/zhen-sha-keyboard-cases.ts`',
+  '`defineClassicKeyboardCases(gameId)`',
+  '`defineMinesweeperKeyboardCases()`',
+  '`defineZhenShaKeyboardCases()`',
+  '`tests/e2e/minesweeper.spec.ts`',
+  '`minesweeper.mobile.spec.ts`',
+  '`tests/e2e/minesweeper.mobile.webkit.spec.ts`',
+  '`tests/e2e/zhen-sha.spec.ts`',
+  '`zhen-sha.mobile.spec.ts`',
+  '`tests/e2e/zhen-sha.mobile.webkit.spec.ts`',
+  '六款完整游戏的仅键盘闭环在三端均不新增 skip',
 ] as const;
 const README_SHARED_DIFFICULTY_LINK =
   '[docs/framework.md](docs/framework.md) 的「共享难度契约」小节';
@@ -690,6 +715,15 @@ describe('framework section 9 keyboard and screen-reader contract docs', () => {
     expect(collectKeyboardContractProblems(FRAMEWORK)).toEqual([]);
     expect([...KEYBOARD_GAME_IDS]).toEqual(shippedGames.map((game) => game.meta.id));
     expect(KEYBOARD_GAME_IDS).not.toContain('blank');
+
+    const coverage = sectionBody(FRAMEWORK, BROWSER_COVERAGE_HEADING) ?? '';
+    expect(coverage, 'docs/framework.md 缺少 §12.1 浏览器覆盖小节').not.toBe('');
+    for (const fragment of KEYBOARD_E2E_COVERAGE_FACTS) {
+      expect(
+        coverage,
+        `§12.1 缺少三端键盘闭环说明：${fragment}`,
+      ).toContain(fragment);
+    }
   });
 
   it('fails when the keyboard contract heading is removed, renamed or moved out of section 9', () => {
