@@ -14,6 +14,13 @@ import {
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
+  INTERACTIVE_FOCUS_SELECTOR,
+  announcerMessageFor,
+  keyboardControlFor,
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
+import {
   clearRunSave,
   readRunSave,
   runSaveModeForStart,
@@ -57,6 +64,85 @@ import './2048.css';
 
 const READY_TIMEOUT_MS = 12_000;
 const SWIPE_THRESHOLD = 24;
+
+/** Shared 2048 codes shown together as the direction swipe row. */
+const DIRECTION_KEYCAP_CODES: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+]);
+
+/**
+ * Visible WASD order for the direction row. Labels still come from the shared
+ * contract, but the panel keeps its established W A S D layout instead of
+ * adopting the contract's W S A D listing order.
+ */
+const DIRECTION_LETTER_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const;
+
+/** Render shared keycap labels; copy comes only from the shared contract. */
+function keycapsHtml(codes: readonly string[], separator = ''): string {
+  return codes
+    .map((code) => `<kbd>${keyboardKeycapFor('2048', code) ?? ''}</kbd>`)
+    .join(separator);
+}
+
+/**
+ * Build the operation panel from the shared 2048 keyboard contract.
+ *
+ * Every `<kbd>` label is looked up through `keyboardKeycapFor` for the codes
+ * returned by `keyboardKeycapsFor('2048')`, and every non-direction row's copy
+ * comes from the same shared control, so the panel cannot drift from the
+ * documented key table. The direction row keeps the existing combined wording
+ * and pointer row.
+ */
+function keyboardPanelHtml(): string {
+  const keycaps = keyboardKeycapsFor('2048');
+  const directionCodes = keycaps
+    .filter((entry) => DIRECTION_KEYCAP_CODES.has(entry.code))
+    .map((entry) => entry.code);
+  const arrowCodes = directionCodes.filter((code) => code.startsWith('Arrow'));
+  const letterCodes = DIRECTION_LETTER_CODES.filter((code) =>
+    directionCodes.includes(code),
+  );
+  const divider = '<span class="key-divider">/</span>';
+  const directionKeys = `${keycapsHtml(arrowCodes)}${
+    arrowCodes.length > 0 && letterCodes.length > 0 ? divider : ''
+  }${keycapsHtml(letterCodes)}`;
+  const rows: string[] = [];
+  if (directionCodes.length > 0) {
+    rows.push(`<div>
+              <dt>${directionKeys}</dt>
+              <dd>滑动并合并</dd>
+            </div>`);
+  }
+  rows.push(
+    `<div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在棋盘上滑动</dd></div>`,
+  );
+  const actionGroups = new Map<string, string[]>();
+  for (const { code } of keycaps) {
+    if (DIRECTION_KEYCAP_CODES.has(code)) {
+      continue;
+    }
+    const action = keyboardControlFor('2048', code)?.action;
+    if (action === undefined) {
+      continue;
+    }
+    const group = actionGroups.get(action) ?? [];
+    group.push(code);
+    actionGroups.set(action, group);
+  }
+  for (const [action, codes] of actionGroups) {
+    rows.push(
+      `<div><dt>${keycapsHtml(codes, divider)}</dt><dd>${action}</dd></div>`,
+    );
+  }
+  return rows.join('\n            ');
+}
 
 const DIFFICULTY_SELECTOR_HTML = `
         <div class="panel-card game-2048-difficulty" data-testid="difficulty-selector"
@@ -131,14 +217,7 @@ const VIEW_HTML = `
           <p class="panel-kicker">CONTROLS</p>
           <h2>操作</h2>
           <dl class="control-list">
-            <div>
-              <dt>
-                <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><span class="key-divider">/</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
-              </dt>
-              <dd>滑动并合并</dd>
-            </div>
-            <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在棋盘上滑动</dd></div>
-            <div><dt><kbd>R</kbd></dt><dd>开始 / 重新开始</dd></div>
+            ${keyboardPanelHtml()}
           </dl>
         </div>
 
@@ -551,6 +630,12 @@ export async function mount2048(
   let lastSavedFingerprint: string | null = null;
 
   let started = false;
+  /**
+   * View-level pause for the keyboard pause shortcut. 2048 is turn-based and
+   * its persisted run format stays unchanged, so pausing only locks board
+   * input and announces the state; it never alters the engine or a saved run.
+   */
+  let paused = false;
   let best = readBestScore(services.storage, '2048', currentDifficulty);
   /** Set when this mount is destroyed so late lock callbacks do nothing. */
   let destroyed = false;
@@ -703,6 +788,9 @@ export async function mount2048(
     const state = engine.state;
     const maxTile = maxTileOf(state);
     const settled = state.status === 'gameover';
+    if (settled) {
+      paused = false;
+    }
 
     // Reconcile with storage on every sync, not only when the score grows:
     // another tab can raise this tier's record after this run already wrote its
@@ -749,7 +837,10 @@ export async function mount2048(
     setText(scoreElement, String(state.score));
     setText(bestElement, String(best));
     setText(maxTileElement, String(maxTile));
-    setText(statusElement, settled ? '已结束' : started ? '进行中' : '准备开始');
+    setText(
+      statusElement,
+      settled ? '已结束' : started ? (paused ? '已暂停' : '进行中') : '准备开始',
+    );
     syncDifficultySelector();
     scene?.render(state);
 
@@ -828,7 +919,7 @@ export async function mount2048(
 
   function announce(status: Game2048Snapshot['status']): void {
     if (status === 'gameover') {
-      setText(announcer, '游戏结束，无路可走');
+      setText(announcer, announcerMessageFor('2048', 'end'));
     }
   }
 
@@ -991,7 +1082,8 @@ export async function mount2048(
     started = true;
     runSaveActive = true;
     lastStatus = engine.currentStatus;
-    setText(announcer, '继续上一局');
+    paused = false;
+    setText(announcer, announcerMessageFor('2048', 'resume'));
     services.audio.unlock();
     services.audio.play('start');
     sync();
@@ -1011,11 +1103,12 @@ export async function mount2048(
   function startRun(): void {
     blurActiveElement();
     started = true;
+    paused = false;
     runToken += 1;
     runStartBest = best;
     runRaisedBest = false;
     runRecordedBest = 0;
-    setText(announcer, '游戏开始');
+    setText(announcer, announcerMessageFor('2048', 'start'));
     services.audio.unlock();
     services.audio.play('start');
     sync();
@@ -1040,10 +1133,11 @@ export async function mount2048(
     runToken += 1;
     best = readBestScore(services.storage, '2048', currentDifficulty);
     started = true;
+    paused = false;
     runStartBest = best;
     runRaisedBest = false;
     runRecordedBest = 0;
-    setText(announcer, '游戏重新开始');
+    setText(announcer, announcerMessageFor('2048', 'restart'));
     services.audio.unlock();
     services.audio.play('start');
     sync();
@@ -1060,6 +1154,7 @@ export async function mount2048(
     writeDifficulty(services.storage, '2048', next);
     pendingResume = null;
     runSaveActive = false;
+    paused = false;
     clearStoredRunSave();
     currentDifficulty = next;
     roundConfig = { difficulty: currentDifficulty };
@@ -1109,6 +1204,9 @@ export async function mount2048(
   }
 
   function performMove(direction: Direction): void {
+    if (paused) {
+      return;
+    }
     if (!started) {
       resumeOrStart();
     }
@@ -1131,27 +1229,53 @@ export async function mount2048(
     sync();
   }
 
-  const onDifficultyKeyDown = (event: KeyboardEvent): void => {
-    if (event.repeat) {
+  /** Pause the current round and announce it; no-op outside active play. */
+  function pauseGame(): void {
+    if (!started || engine.currentStatus !== 'playing' || paused) {
       return;
     }
-    const target =
-      event.target instanceof Element
-        ? event.target.closest<HTMLButtonElement>('button[data-difficulty]')
-        : null;
-    if (
-      !target ||
-      !root.contains(target) ||
-      (event.key !== 'Enter' && event.key !== ' ' && event.code !== 'Space')
-    ) {
+    paused = true;
+    setText(announcer, announcerMessageFor('2048', 'pause'));
+    sync();
+  }
+
+  /** Resume a paused round without restarting or changing its saved state. */
+  function resumeGame(): void {
+    if (!paused) {
       return;
     }
-    // Native buttons also synthesize a click for Enter / Space. Handle it
-    // here so keyboard activation works in every environment and prevent the
-    // default action so one press selects a tier exactly once.
-    event.preventDefault();
-    selectDifficulty(target.dataset.difficulty);
-  };
+    paused = false;
+    setText(announcer, announcerMessageFor('2048', 'resume'));
+    sync();
+  }
+
+  function togglePause(): void {
+    if (paused) {
+      resumeGame();
+    } else {
+      pauseGame();
+    }
+  }
+
+  /**
+   * Normalize legacy events without `KeyboardEvent.code` so `code` stays
+   * primary while key names map to the same contract codes. Single letters
+   * become `Key<X>` (matching `KeyR`, `KeyP`, `KeyW`, ...), Space/Spacebar
+   * becomes `Space`, and names such as `Enter` / `Escape` / arrows pass
+   * through unchanged.
+   */
+  function keyboardCodeFor(event: KeyboardEvent): string {
+    if (event.code !== '') {
+      return event.code;
+    }
+    if (event.key === ' ' || event.key === 'Spacebar') {
+      return 'Space';
+    }
+    if (/^[a-z]$/i.test(event.key)) {
+      return `Key${event.key.toUpperCase()}`;
+    }
+    return event.key;
+  }
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
@@ -1161,14 +1285,19 @@ export async function mount2048(
       return;
     }
 
-    const direction = directionFromCode(event.code);
+    const code = keyboardCodeFor(event);
+    const interactive =
+      event.target instanceof Element &&
+      event.target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null;
+
+    const direction = directionFromCode(code);
     if (direction) {
       event.preventDefault();
       performMove(direction);
       return;
     }
 
-    if (event.code === 'KeyR') {
+    if (code === 'KeyR') {
       event.preventDefault();
       // From READY, R starts the run; once started it restarts, including
       // after a game over. This keeps the panel and README wording true.
@@ -1177,6 +1306,32 @@ export async function mount2048(
       } else {
         resumeOrStart();
       }
+      return;
+    }
+
+    if (code === 'KeyP' || code === 'Escape') {
+      if (started && engine.currentStatus === 'playing') {
+        event.preventDefault();
+        togglePause();
+      }
+      return;
+    }
+
+    if (code !== 'Space' && code !== 'Enter') {
+      return;
+    }
+    // Native buttons and links own Enter / Space: leave the event unprevented
+    // so they keep activating once and no game shortcut fires alongside them.
+    if (interactive) {
+      return;
+    }
+    event.preventDefault();
+    if (!started && engine.currentStatus !== 'gameover') {
+      resumeOrStart();
+      return;
+    }
+    if (paused) {
+      resumeGame();
     }
   };
 
@@ -1290,7 +1445,6 @@ export async function mount2048(
     { signal: listenerSignal },
   );
 
-  root.addEventListener('keydown', onDifficultyKeyDown, { signal: listenerSignal });
   window.addEventListener('keydown', onKeyDown, { signal: listenerSignal });
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
   window.addEventListener('pagehide', onPageHide, { signal: listenerSignal });
@@ -1328,6 +1482,11 @@ export async function mount2048(
   }
 
   sync();
+  // READY and an already-settled debug opening both show the primary action
+  // (开始游戏 / 继续上一局 / 再来一局). Focusing it lets keyboard users act
+  // immediately without tabbing past the back link; a resume prompt's two
+  // buttons remain reachable in the normal Tab order.
+  primaryButton.focus({ preventScroll: true });
 
   return { destroy };
 }

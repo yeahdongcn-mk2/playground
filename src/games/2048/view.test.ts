@@ -33,6 +33,10 @@ import {
   type ReportHistoryEntry,
 } from '../../share/report-history';
 import {
+  announcerMessageFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
+import {
   createSeededRng,
   Game2048Engine,
   parseGame2048RunState,
@@ -404,6 +408,55 @@ function press(direction: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'):
       cancelable: true,
     }),
   );
+}
+
+function keydownOn(
+  target: EventTarget,
+  code: string,
+  key: string,
+  init: KeyboardEventInit = {},
+): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    code,
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+/**
+ * Simulate the browser's native activation for a focused button: Enter clicks
+ * on keydown, Space clicks on keyup, and both clicks carry detail 0. The
+ * keydown stays unprevented exactly as the view must leave it for interactive
+ * controls.
+ */
+function pressButtonKey(
+  target: HTMLElement,
+  code: 'Enter' | 'Space',
+): KeyboardEvent {
+  const down = keydownOn(target, code, code === 'Space' ? ' ' : 'Enter');
+  if (down.defaultPrevented) {
+    return down;
+  }
+  if (code === 'Space') {
+    const up = new KeyboardEvent('keyup', {
+      code,
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(up);
+    if (up.defaultPrevented) {
+      return down;
+    }
+  }
+  target.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }),
+  );
+  return down;
 }
 
 /** Read the live debug snapshot, including the current round's seed. */
@@ -2075,34 +2128,24 @@ describe('2048 difficulty selector', () => {
     expect(pressedTiers(root)).toEqual(['normal']);
   });
 
-  it('switches tiers with Enter and Space key presses', async () => {
+  it('switches tiers with native Enter and Space button activation', async () => {
     const root = await mount(COLOR_BOARD);
 
     const hard = difficultyButton(root, 'hard');
     hard.focus();
-    hard.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Enter',
-        code: 'Enter',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const enter = pressButtonKey(hard, 'Enter');
+    expect(enter.defaultPrevented).toBe(false);
     expect(pressedTiers(root)).toEqual(['hard']);
     expect(mounted?.store.getItem(DIFFICULTY_KEY)).toBe('hard');
+    expect(textOf(root, 'status')).toBe('准备开始');
 
     const easy = difficultyButton(root, 'easy');
     easy.focus();
-    easy.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: ' ',
-        code: 'Space',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const space = pressButtonKey(easy, 'Space');
+    expect(space.defaultPrevented).toBe(false);
     expect(pressedTiers(root)).toEqual(['easy']);
     expect(mounted?.store.getItem(DIFFICULTY_KEY)).toBe('easy');
+    expect(textOf(root, 'status')).toBe('准备开始');
   });
 
   it('persists a click and restarts a started round with score zero and the initial board', async () => {
@@ -2276,6 +2319,508 @@ describe('2048 difficulty selector', () => {
     finishStuckRun(root);
 
     expect(decodeSettlementAction(root).config).toEqual({ difficulty: 'hard' });
+  });
+});
+
+describe('2048 keyboard contract', () => {
+  /** Tiles away from every edge, so each direction produces a real move. */
+  const SPREAD_BOARD = '.,.,.,./.,2,.,./.,.,.,4/.,.,2,.';
+  const NON_INTERACTIVE_KEYS = [
+    { code: 'Enter', key: 'Enter', target: 'body' },
+    { code: 'Space', key: ' ', target: 'window' },
+  ] as const;
+
+  function blurActiveElement(): void {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
+
+  /** Dispatch a key event on a non-interactive target (body or window). */
+  function dispatchNonInteractiveKey(
+    target: 'body' | 'window',
+    code: string,
+    key: string,
+  ): KeyboardEvent {
+    return keydownOn(target === 'body' ? document.body : window, code, key);
+  }
+
+  function difficultyButton(
+    root: HTMLElement,
+    tier: 'easy' | 'normal' | 'hard',
+  ): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>(
+      `[data-testid="difficulty-selector"] button[data-difficulty="${tier}"]`,
+    );
+    if (!button) {
+      throw new Error(`Expected the ${tier} difficulty button`);
+    }
+    return button;
+  }
+
+  it('renders every operation-panel keycap from the shared 2048 contract', async () => {
+    const root = await mount(COLOR_BOARD);
+    const panel = root.querySelector<HTMLElement>(
+      '.game-2048-panel .control-list',
+    );
+    if (!panel) {
+      throw new Error('Expected the 2048 control list');
+    }
+    const keycaps = [...panel.querySelectorAll('kbd')].map(
+      (key) => key.textContent?.trim() ?? '',
+    );
+    // Every shared keycap appears exactly once, regardless of row grouping.
+    expect([...keycaps].sort()).toEqual(
+      keyboardKeycapsFor('2048')
+        .map((entry) => entry.keycap)
+        .sort(),
+    );
+    const rows = [...panel.children].map((row) => ({
+      keys: [...row.querySelectorAll('kbd')].map(
+        (key) => key.textContent?.trim() ?? '',
+      ),
+      action: row.querySelector('dd')?.textContent?.trim() ?? '',
+    }));
+    // The direction row keeps the established W A S D display order while
+    // every label still resolves from the shared contract.
+    expect(rows).toEqual([
+      {
+        keys: ['↑', '↓', '←', '→', 'W', 'A', 'S', 'D'],
+        action: '滑动并合并',
+      },
+      { keys: [], action: '在棋盘上滑动' },
+      { keys: ['空格', 'Enter'], action: '开始 / 继续' },
+      { keys: ['P', 'Esc'], action: '暂停 / 继续' },
+      { keys: ['R'], action: '开始 / 重新开始' },
+    ]);
+    const text = panel.textContent ?? '';
+    for (const action of ['开始 / 继续', '暂停 / 继续', '开始 / 重新开始']) {
+      expect(text).toContain(action);
+    }
+
+    const viewSource = readFileSync(
+      join(process.cwd(), 'src', 'games', '2048', 'view.ts'),
+      'utf8',
+    );
+    expect(viewSource).toContain('keyboardKeycapFor(');
+    expect(viewSource).toContain("keyboardKeycapsFor('2048')");
+    for (const [code, keycap] of [
+      ['ArrowUp', '↑'],
+      ['ArrowDown', '↓'],
+      ['ArrowLeft', '←'],
+      ['ArrowRight', '→'],
+      ['KeyW', 'W'],
+      ['KeyA', 'A'],
+      ['KeyS', 'S'],
+      ['KeyD', 'D'],
+      ['KeyR', 'R'],
+    ] as const) {
+      expect(viewSource, code).not.toContain(`<kbd>${keycap}</kbd>`);
+    }
+    for (const action of ['开始 / 继续', '暂停 / 继续', '开始 / 重新开始']) {
+      expect(viewSource).not.toContain(action);
+    }
+  });
+
+  it.each(NON_INTERACTIVE_KEYS)(
+    'starts a READY round with non-interactive $code on $target',
+    async ({ code, key, target }) => {
+      const root = await mount(MERGE_BOARD);
+      const ready = overlays(root);
+      expect(ready.primary.textContent?.trim()).toBe('开始游戏');
+      expect(document.activeElement).toBe(ready.primary);
+      blurActiveElement();
+      expect(document.activeElement).toBe(document.body);
+
+      const start = dispatchNonInteractiveKey(target, code, key);
+      expect(start.defaultPrevented).toBe(true);
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(textOf(root, 'announcer')).toBe(
+        announcerMessageFor('2048', 'start'),
+      );
+      expect(ready.overlay.hidden).toBe(true);
+
+      // The started round accepts direction input and produces a board result.
+      const opened = debugState().board;
+      press('ArrowLeft');
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(debugState().board).not.toEqual(opened);
+      expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(NON_INTERACTIVE_KEYS)(
+    'resumes a paused round with non-interactive $code on $target',
+    async ({ code, key, target }) => {
+      const root = await mount(MERGE_BOARD);
+      press('ArrowLeft');
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+      const pausedBoard = debugState().board;
+      const pausedScore = debugState().score;
+
+      const pause = keydownOn(document.body, 'KeyP', 'p');
+      expect(pause.defaultPrevented).toBe(true);
+      expect(textOf(root, 'status')).toBe('已暂停');
+      expect(textOf(root, 'announcer')).toBe(
+        announcerMessageFor('2048', 'pause'),
+      );
+      press('ArrowDown');
+      expect(debugState().board).toEqual(pausedBoard);
+      expect(debugState().score).toBe(pausedScore);
+
+      blurActiveElement();
+      const resume = dispatchNonInteractiveKey(target, code, key);
+      expect(resume.defaultPrevented).toBe(true);
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(textOf(root, 'announcer')).toBe(
+        announcerMessageFor('2048', 'resume'),
+      );
+
+      // Direction input is effective again and changes the board.
+      press('ArrowDown');
+      expect(debugState().board).not.toEqual(pausedBoard);
+      expect(textOf(root, 'status')).toBe('进行中');
+    },
+  );
+
+  it.each([
+    [' ', 'Space'],
+    ['Spacebar', 'Space'],
+  ] as const)(
+    'maps a code-less legacy %j key to Space',
+    async (key, expectedCode) => {
+      const root = await mount(SPREAD_BOARD);
+      blurActiveElement();
+      const start = keydownOn(window, '', key);
+      expect(start.defaultPrevented, expectedCode).toBe(true);
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(textOf(root, 'announcer')).toBe(
+        announcerMessageFor('2048', 'start'),
+      );
+
+      const pause = keydownOn(window, '', 'p');
+      expect(pause.defaultPrevented).toBe(true);
+      expect(textOf(root, 'status')).toBe('已暂停');
+      const resume = dispatchNonInteractiveKey('body', '', key);
+      expect(resume.defaultPrevented).toBe(true);
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(textOf(root, 'announcer')).toBe(
+        announcerMessageFor('2048', 'resume'),
+      );
+    },
+  );
+
+  it('maps a code-less legacy Enter key to start and Escape to pause', async () => {
+    const root = await mount(SPREAD_BOARD);
+    blurActiveElement();
+    const start = dispatchNonInteractiveKey('body', '', 'Enter');
+    expect(start.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+
+    const pause = keydownOn(window, '', 'Escape');
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'pause'),
+    );
+  });
+
+  it('maps a code-less legacy arrow key to a direction move', async () => {
+    const root = await mount(SPREAD_BOARD);
+    const before = debugState().board;
+    blurActiveElement();
+    const event = keydownOn(window, '', 'ArrowLeft');
+    expect(event.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+    expect(debugState().board).not.toEqual(before);
+  });
+
+  it.each([
+    ['w', 'KeyW'],
+    ['a', 'KeyA'],
+    ['s', 'KeyS'],
+    ['d', 'KeyD'],
+  ] as const)(
+    'maps a code-less legacy %j key to %s direction move',
+    async (key, expectedCode) => {
+      const root = await mount(SPREAD_BOARD);
+      const before = debugState().board;
+      blurActiveElement();
+      const event = keydownOn(window, '', key);
+      expect(event.defaultPrevented, expectedCode).toBe(true);
+      expect(textOf(root, 'status')).toBe('进行中');
+      expect(textOf(root, 'announcer')).toBe(
+        announcerMessageFor('2048', 'start'),
+      );
+      expect(debugState().board).not.toEqual(before);
+    },
+  );
+
+  it('maps code-less legacy R and P keys to restart and pause', async () => {
+    const root = await mount(MERGE_BOARD);
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+    const startedBoard = debugState().board;
+
+    const pause = keydownOn(window, '', 'p');
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'pause'),
+    );
+    press('ArrowLeft');
+    expect(debugState().board).toEqual(startedBoard);
+
+    const resume = keydownOn(window, '', 'P');
+    expect(resume.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'resume'),
+    );
+
+    const restart = keydownOn(window, '', 'r');
+    expect(restart.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'restart'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+  });
+
+  it('clears pause when R restarts the round so direction keys work again', async () => {
+    const root = await mount(MERGE_BOARD);
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+
+    const pause = keydownOn(window, 'KeyP', 'p');
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    const pausedBoard = debugState().board;
+    press('ArrowDown');
+    expect(debugState().board).toEqual(pausedBoard);
+    expect(textOf(root, 'status')).toBe('已暂停');
+
+    const restart = keydownOn(window, 'KeyR', 'r');
+    expect(restart.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'restart'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+
+    const restartedBoard = debugState().board;
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(debugState().board).not.toEqual(restartedBoard);
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+  });
+
+  it('clears pause when switching difficulty mid-round so direction keys work again', async () => {
+    const root = await mount(MERGE_BOARD);
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+
+    const pause = keydownOn(window, 'KeyP', 'p');
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    const pausedBoard = debugState().board;
+    press('ArrowDown');
+    expect(debugState().board).toEqual(pausedBoard);
+    expect(textOf(root, 'status')).toBe('已暂停');
+
+    const hard = difficultyButton(root, 'hard');
+    hard.click();
+    expect(hard.getAttribute('aria-pressed')).toBe('true');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe('难度已切换，游戏重新开始');
+    expect(overlays(root).overlay.hidden).toBe(true);
+
+    const switchedBoard = debugState().board;
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(debugState().board).not.toEqual(switchedBoard);
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+  });
+
+  it('does not pause from READY or after the round settles', async () => {
+    const root = await mount(STUCK_BOARD);
+    expect(textOf(root, 'status')).toBe('准备开始');
+    const readyPause = keydownOn(window, 'KeyP', 'p');
+    expect(readyPause.defaultPrevented).toBe(false);
+    expect(textOf(root, 'status')).toBe('准备开始');
+    expect(textOf(root, 'announcer')).toBe('');
+
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'end'),
+    );
+
+    const settledPause = keydownOn(window, 'KeyP', 'p');
+    expect(settledPause.defaultPrevented).toBe(false);
+    expect(textOf(root, 'status')).toBe('已结束');
+  });
+
+  it('walks the full keyboard loop from ready through settlement and restart', async () => {
+    const root = await mount(STUCK_BOARD);
+    const ready = overlays(root);
+    expect(ready.primary.textContent?.trim()).toBe('开始游戏');
+    // READY focuses the primary action so keyboard users can start at once.
+    expect(document.activeElement).toBe(ready.primary);
+
+    // Enter on the focused native button starts without being swallowed by a
+    // game shortcut; the keydown stays unprevented and the click runs once.
+    const start = pressButtonKey(ready.primary, 'Enter');
+    expect(start.defaultPrevented).toBe(false);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+
+    // P pauses; direction keys are ignored while paused.
+    const beforePause = debugState().board;
+    const pause = keydownOn(window, 'KeyP', 'p');
+    expect(pause.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'pause'),
+    );
+    press('ArrowLeft');
+    expect(debugState().board).toEqual(beforePause);
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'status')).toBe('已暂停');
+
+    // Space continues the paused round without discarding it.
+    const resume = keydownOn(window, 'Space', ' ');
+    expect(resume.defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'resume'),
+    );
+
+    // A valid direction move settles the pinned stuck board.
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('已结束');
+    expect(textOf(root, 'announcer')).toBe(announcerMessageFor('2048', 'end'));
+
+    // Focus lands on the visible settlement primary action and stays on a
+    // visible control as the keyboard user reaches the settlement actions.
+    const settled = overlays(root);
+    expect(settled.overlay.hidden).toBe(false);
+    expect(settled.primary.textContent?.trim()).toBe('再来一局');
+    expect(document.activeElement).toBe(settled.primary);
+    expect(document.activeElement?.closest('[hidden]')).toBeNull();
+
+    const save = saveButtons(root)[0];
+    if (!save) {
+      throw new Error('Expected the settlement save button');
+    }
+    save.focus();
+    expect(document.activeElement).toBe(save);
+    expect(save.closest('[hidden]')).toBeNull();
+    const activateSave = pressButtonKey(save, 'Enter');
+    expect(activateSave.defaultPrevented).toBe(false);
+    await vi.waitFor(() =>
+      expect(textOf(root, 'announcer')).toBe('战报已保存'),
+    );
+    expect(renderer.cards).toHaveLength(1);
+
+    // The settlement primary action is still focused in the Tab order; its
+    // native activation restarts the round.
+    settled.primary.focus();
+    const restart = pressButtonKey(settled.primary, 'Enter');
+    expect(restart.defaultPrevented).toBe(false);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'restart'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+    expect(document.activeElement?.closest('[hidden]')).toBeNull();
+  });
+
+  it('keeps a valid move, pause, continue and R restart reachable from the keyboard', async () => {
+    const root = await mount(MERGE_BOARD);
+    expect(document.activeElement).toBe(overlays(root).primary);
+
+    // Direction keys still act while the READY primary button owns focus.
+    press('ArrowLeft');
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'start'),
+    );
+    expect(Number(textOf(root, 'score'))).toBeGreaterThan(0);
+
+    expect(keydownOn(window, 'Escape', 'Escape').defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('已暂停');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'pause'),
+    );
+    const pausedBoard = debugState().board;
+    const pausedScore = debugState().score;
+    press('ArrowDown');
+    expect(debugState().board).toEqual(pausedBoard);
+    expect(debugState().score).toBe(pausedScore);
+    expect(textOf(root, 'status')).toBe('已暂停');
+
+    expect(keydownOn(window, 'KeyP', 'p').defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'resume'),
+    );
+    press('ArrowDown');
+    expect(debugState().board).not.toEqual(pausedBoard);
+    expect(debugState().score).toBeGreaterThanOrEqual(pausedScore);
+
+    expect(keydownOn(window, 'KeyR', 'r').defaultPrevented).toBe(true);
+    expect(textOf(root, 'status')).toBe('进行中');
+    expect(textOf(root, 'score')).toBe('0');
+    expect(textOf(root, 'announcer')).toBe(
+      announcerMessageFor('2048', 'restart'),
+    );
+    expect(overlays(root).overlay.hidden).toBe(true);
+  });
+
+  it('focuses both resume buttons and preserves native Space / Enter activation', async () => {
+    const store = new MemoryStore();
+    const first = await mount(MERGE_BOARD, store);
+    expect(document.activeElement).toBe(overlays(first).primary);
+    press('ArrowRight');
+    expect(textOf(first, 'status')).toBe('进行中');
+    closeMounted();
+
+    const resumed = await mount(MERGE_BOARD, store);
+    const { primary, actions, overlay } = overlays(resumed);
+    expect(primary.dataset.testid).toBe('run-resume');
+    expect(primary.textContent?.trim()).toBe('继续上一局');
+    const discard = actions.querySelector<HTMLButtonElement>(
+      '[data-testid="run-discard"]',
+    );
+    if (!discard) {
+      throw new Error('Expected the resume discard button');
+    }
+    expect(discard.hidden).toBe(false);
+    expect(document.activeElement).toBe(primary);
+
+    discard.focus();
+    expect(document.activeElement).toBe(discard);
+    const space = pressButtonKey(discard, 'Space');
+    expect(space.defaultPrevented).toBe(false);
+    expect(textOf(resumed, 'status')).toBe('进行中');
+    expect(textOf(resumed, 'score')).toBe('0');
+    expect(overlay.hidden).toBe(true);
+    expect(document.activeElement?.closest('[hidden]')).toBeNull();
   });
 });
 
