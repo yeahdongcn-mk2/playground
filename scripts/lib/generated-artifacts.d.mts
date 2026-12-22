@@ -21,9 +21,15 @@ export interface GeneratedArtifact {
   readonly note: string;
 }
 
+export interface AcceptanceSelfCoverageCheck {
+  readonly token: string;
+  readonly artifactIds: readonly string[] | null;
+}
+
 export const ARTIFACT_COMMIT_MODES: readonly GeneratedArtifactCommit[];
 export const ARTIFACT_SCOPE_COVERAGES: readonly GeneratedArtifactScopeCoverage[];
 export const ARTIFACT_KINDS: readonly GeneratedArtifactKind[];
+export const ACCEPTANCE_SELF_COVERAGE_CHECKS: readonly AcceptanceSelfCoverageCheck[];
 export const GENERATED_ARTIFACTS: readonly GeneratedArtifact[];
 
 export class GeneratedArtifactsError extends Error {
@@ -32,5 +38,10 @@ export class GeneratedArtifactsError extends Error {
 
 export function generatedArtifactPaths(): string[];
 export function artifactsAffectedByScope(scopeEntries: readonly string[]): GeneratedArtifact[];
+export function acceptanceSelfCoverageChecks(acceptance: string): string[];
+export function acceptanceRequiresSelfCoverage(
+  acceptance: string,
+  artifact: GeneratedArtifact,
+): boolean;
 export function isGeneratedArtifactPath(filePath: string): boolean;
 export function scopeCoversPath(scopeEntries: readonly string[], filePath: string): boolean;

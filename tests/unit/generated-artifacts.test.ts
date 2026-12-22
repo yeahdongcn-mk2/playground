@@ -8,11 +8,14 @@ import {
   DOC_COUNT_PATHS,
 } from '../../scripts/lib/doc-counts.mjs';
 import {
+  ACCEPTANCE_SELF_COVERAGE_CHECKS,
   ARTIFACT_COMMIT_MODES,
   ARTIFACT_KINDS,
   ARTIFACT_SCOPE_COVERAGES,
   GENERATED_ARTIFACTS,
   GeneratedArtifactsError,
+  acceptanceRequiresSelfCoverage,
+  acceptanceSelfCoverageChecks,
   artifactsAffectedByScope,
   generatedArtifactPaths,
   isGeneratedArtifactPath,
@@ -314,6 +317,15 @@ describe('generated artifact registry', () => {
     expect(Object.isFrozen(ARTIFACT_COMMIT_MODES)).toBe(true);
     expect(Object.isFrozen(ARTIFACT_SCOPE_COVERAGES)).toBe(true);
     expect(Object.isFrozen(ARTIFACT_KINDS)).toBe(true);
+    expect(Object.isFrozen(ACCEPTANCE_SELF_COVERAGE_CHECKS)).toBe(true);
+    for (const rule of ACCEPTANCE_SELF_COVERAGE_CHECKS) {
+      expect(Object.isFrozen(rule), `${rule.token} 规则未冻结`).toBe(true);
+      if (rule.artifactIds !== null) {
+        expect(Object.isFrozen(rule.artifactIds), `${rule.token} 产物列表未冻结`).toBe(
+          true,
+        );
+      }
+    }
 
     for (const artifact of GENERATED_ARTIFACTS) {
       expect(Object.isFrozen(artifact), `${artifact.id} 未冻结`).toBe(true);
@@ -556,6 +568,69 @@ describe('scope triggers', () => {
       GeneratedArtifactsError,
     );
     expect(() => artifactsAffectedByScope([''])).toThrow(GeneratedArtifactsError);
+  });
+});
+
+describe('acceptance self-coverage checks', () => {
+  it('maps check:budget-docs to budget-docs and check:score-baseline to score-baseline-bytes', () => {
+    const budgetDocs = artifactById('budget-docs');
+    const scoreBaseline = artifactById('score-baseline-bytes');
+
+    expect(
+      acceptanceSelfCoverageChecks('跑通 npm run check:budget-docs 再交付'),
+    ).toEqual(['check:budget-docs']);
+    expect(
+      acceptanceRequiresSelfCoverage('跑通 npm run check:budget-docs', budgetDocs),
+    ).toBe(true);
+    expect(
+      acceptanceRequiresSelfCoverage('跑通 npm run check:budget-docs', scoreBaseline),
+    ).toBe(false);
+
+    expect(
+      acceptanceSelfCoverageChecks('npm run check:score-baseline 退出 0'),
+    ).toEqual(['check:score-baseline']);
+    expect(
+      acceptanceRequiresSelfCoverage('npm run check:score-baseline', scoreBaseline),
+    ).toBe(true);
+    expect(
+      acceptanceRequiresSelfCoverage('npm run check:score-baseline', budgetDocs),
+    ).toBe(false);
+  });
+
+  it('lets test:unit, 单测 and ci:container force every with-change artifact', () => {
+    for (const acceptance of ['npm run test:unit', '补齐单测', 'npm run ci:container']) {
+      expect(
+        acceptanceSelfCoverageChecks(acceptance),
+        `${acceptance} 应命中一条规则`,
+      ).toHaveLength(1);
+      for (const artifact of GENERATED_ARTIFACTS) {
+        expect(
+          acceptanceRequiresSelfCoverage(acceptance, artifact),
+          `${acceptance} -> ${artifact.id}`,
+        ).toBe(artifact.commit === 'with-change');
+      }
+    }
+  });
+
+  it('does not match longer script names or unrelated acceptance text', () => {
+    expect(
+      acceptanceSelfCoverageChecks('npm run check:budget 与 npm run verify:doc-counts'),
+    ).toEqual([]);
+    expect(acceptanceSelfCoverageChecks('check:budget-docs-extra')).toEqual([]);
+    expect(acceptanceSelfCoverageChecks('test:unitary')).toEqual([]);
+    expect(acceptanceSelfCoverageChecks('子任务验收标准')).toEqual([]);
+    expect(
+      acceptanceRequiresSelfCoverage('子任务验收标准', artifactById('budget-docs')),
+    ).toBe(false);
+  });
+
+  it('rejects non-string acceptance and invalid artifact records', () => {
+    expect(() =>
+      acceptanceSelfCoverageChecks(42 as unknown as string),
+    ).toThrow(GeneratedArtifactsError);
+    expect(() =>
+      acceptanceRequiresSelfCoverage('test:unit', null as never),
+    ).toThrow(GeneratedArtifactsError);
   });
 });
 

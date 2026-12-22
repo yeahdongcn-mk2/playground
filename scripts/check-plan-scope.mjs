@@ -20,6 +20,13 @@
  * not exempt: it stays a `with-change` artifact and must be covered by
  * `e2e-test-counts`.
  *
+ * A task's `acceptance` can additionally require its own scope to cover an
+ * affected `with-change` artifact: requiring `check:budget-docs` forces the
+ * `budget-docs` paths, `check:score-baseline` forces `score-baseline-bytes`,
+ * and `test:unit`, `单测` or `ci:container` force every `with-change` artifact
+ * the task's scope hits. Those cases use the same self-only coverage rule as
+ * `scopeCoverage: 'self'`, so a downstream finishing task cannot pay instead.
+ *
  * A task scope that names an existing `X.mjs` or `X.js` file must also cover
  * the hand-written `X.d.mts` declaration next to it: updating the module's
  * exports without its declaration breaks `tsc` for consumers, so the
@@ -36,6 +43,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   GeneratedArtifactsError,
+  acceptanceRequiresSelfCoverage,
+  acceptanceSelfCoverageChecks,
   artifactsAffectedByScope,
   scopeCoversPath,
 } from './lib/generated-artifacts.mjs';
@@ -71,6 +80,12 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
   scopeCoverage=self 要求命中任务自身 scope 覆盖全部 paths，依赖它的收尾
   同步任务（depends_on 传递闭包）不能代缴（e2e-test-counts 即 self）；
   scopeCoverage=self-or-downstream 可由命中任务自身或依赖它的收尾同步任务覆盖；
+- 任务验收标准 acceptance 要求跑通 check:budget-docs 时对应 budget-docs 产物，要求
+  check:score-baseline 时对应 score-baseline-bytes 产物，要求 test:unit
+  （含「单测」）或 ci:container 时对应该任务 scope 命中的全部
+  commit=with-change 产物；命中时该任务必须在自身 scope 覆盖对应产物的
+  全部 paths，与 scopeCoverage=self 同口径，不能由 depends_on 下游收尾
+  任务代缴；未要求这些检查时保持现有 self-or-downstream 规则；
 - commit=never 的单测计数行只提示「CI 生成、PR 不提交」，无需 scope 覆盖；
   docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。
 
@@ -201,11 +216,13 @@ export function readPlan(planPath) {
 }
 
 /**
- * One parsed task the dependency and coverage checks work on. `id` and `scope`
- * stay `null` when the raw task did not provide a usable value.
+ * One parsed task the dependency and coverage checks work on. `id`,
+ * `acceptance` and `scope` stay `null` when the raw task did not provide a
+ * usable value.
  *
  * @typedef {object} ValidatedTask
  * @property {string | null} id
+ * @property {string | null} acceptance
  * @property {string[]} dependsOn
  * @property {string[] | null} scope
  */
@@ -282,18 +299,22 @@ function cycleKey(walk) {
 /**
  * Format one missing-coverage failure: the task, the artifact, the paths that
  * are still uncovered, the commands that would sync/verify the artifact, and
- * how the artifact's `scopeCoverage` mode allows those paths to be covered.
+ * how the artifact's `scopeCoverage` mode (or the task's acceptance-required
+ * check) allows those paths to be covered.
  *
  * @param {string} taskId
  * @param {import('./lib/generated-artifacts.mjs').GeneratedArtifact} artifact
  * @param {string[]} missing
+ * @param {string[]} [acceptanceChecks] Acceptance checks forcing self coverage.
  * @returns {string}
  */
-function formatCoverageProblem(taskId, artifact, missing) {
+function formatCoverageProblem(taskId, artifact, missing, acceptanceChecks = []) {
   const handling =
-    artifact.scopeCoverage === 'self'
-      ? `  处理：该产物 scopeCoverage=self，必须由任务 ${taskId} 自身 scope 覆盖全部路径；依赖它的收尾同步任务不能代缴。`
-      : `  处理：该产物 scopeCoverage=self-or-downstream，把这些路径加入任务 ${taskId} 的 scope，或由依赖该任务的收尾同步任务（depends_on 传递闭包）覆盖。`;
+    acceptanceChecks.length > 0
+      ? `  处理：任务 ${taskId} 的验收标准 acceptance 要求跑通 ${acceptanceChecks.join(' / ')}，命中产物 ${artifact.id} 必须与 scopeCoverage=self 同口径，由任务 ${taskId} 自身 scope 覆盖全部路径；依赖它的收尾同步任务不能代缴。`
+      : artifact.scopeCoverage === 'self'
+        ? `  处理：该产物 scopeCoverage=self，必须由任务 ${taskId} 自身 scope 覆盖全部路径；依赖它的收尾同步任务不能代缴。`
+        : `  处理：该产物 scopeCoverage=self-or-downstream，把这些路径加入任务 ${taskId} 的 scope，或由依赖该任务的收尾同步任务（depends_on 传递闭包）覆盖。`;
   return [
     `任务 ${taskId} 命中生成产物 ${artifact.id}（${artifact.kind}），scope 未覆盖以下路径：`,
     ...missing.map((path) => `  - ${path}`),
@@ -414,6 +435,12 @@ export function validatePlan(plan, options = {}) {
       }
     }
 
+    /** @type {string | null} */
+    let acceptance = null;
+    if (isNonEmptyString(rawTask.acceptance)) {
+      acceptance = rawTask.acceptance;
+    }
+
     /** @type {string[]} */
     const dependsOn = [];
     if (rawTask.depends_on !== undefined) {
@@ -461,7 +488,7 @@ export function validatePlan(plan, options = {}) {
       scope = validScope;
     }
 
-    tasks.push({ id, dependsOn, scope });
+    tasks.push({ id, acceptance, dependsOn, scope });
   });
 
   const knownIds = new Set();
@@ -537,6 +564,8 @@ export function validatePlan(plan, options = {}) {
 
   for (const task of validTasks) {
     if (task.id === null || task.scope === null) continue;
+    const acceptance = task.acceptance ?? '';
+    const acceptanceChecks = acceptanceSelfCoverageChecks(acceptance);
     const affected = artifactsAffectedByScope(task.scope);
     for (const artifact of affected) {
       if (artifact.commit === 'never') {
@@ -553,11 +582,17 @@ export function validatePlan(plan, options = {}) {
       );
       if (missing.length === 0) continue;
 
-      // `scopeCoverage: 'self'` artifacts must be covered by the triggering
-      // task itself; only `'self-or-downstream'` may delegate missing paths
-      // to finishing tasks in the reverse `depends_on` closure.
+      // `scopeCoverage: 'self'` artifacts and artifacts whose verification the
+      // task's acceptance requires must be covered by the triggering task
+      // itself; only `'self-or-downstream'` artifacts without such a required
+      // check may delegate missing paths to finishing tasks in the reverse
+      // `depends_on` closure.
+      const forcedByAcceptance = acceptanceRequiresSelfCoverage(
+        acceptance,
+        artifact,
+      );
       let uncovered = missing;
-      if (artifact.scopeCoverage === 'self-or-downstream') {
+      if (artifact.scopeCoverage === 'self-or-downstream' && !forcedByAcceptance) {
         const finishingScopes = downstreamTasks(task.id).map((dependent) =>
           dependent.scope === null ? [] : dependent.scope,
         );
@@ -567,7 +602,14 @@ export function validatePlan(plan, options = {}) {
       }
       if (uncovered.length === 0) continue;
 
-      problems.push(formatCoverageProblem(task.id, artifact, uncovered));
+      problems.push(
+        formatCoverageProblem(
+          task.id,
+          artifact,
+          uncovered,
+          forcedByAcceptance ? acceptanceChecks : [],
+        ),
+      );
     }
   }
 

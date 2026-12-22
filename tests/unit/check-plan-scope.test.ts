@@ -15,6 +15,7 @@ import {
   DEFAULT_PLAN_PATH as SCRIPT_DEFAULT_PLAN_PATH,
   MAX_TASKS,
   MIN_TASKS,
+  USAGE,
   parseArgs,
   validatePlan,
 } from '../../scripts/check-plan-scope.mjs';
@@ -562,6 +563,166 @@ describe('check-plan-scope artifact coverage failures', () => {
   });
 });
 
+describe('check-plan-scope acceptance-required checks', () => {
+  /** A finishing task that covers every src-triggered with-change path. */
+  function finishingTask(): Record<string, unknown> {
+    return task({
+      id: 't2',
+      depends_on: ['t1'],
+      scope: ['README.md', 'docs/framework.md', 'docs/score-baseline.json'],
+    });
+  }
+
+  it('forces budget-docs coverage when acceptance requires check:budget-docs despite a downstream task', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance: '跑通 npm run check:budget-docs 再交付',
+          scope: ['src/app/foo.ts'],
+        }),
+        finishingTask(),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('budget-docs');
+    expect(result.stderr).toContain('  - README.md');
+    expect(result.stderr).toContain('  - docs/framework.md');
+    expect(result.stderr).toContain('acceptance 要求跑通 check:budget-docs');
+    expect(result.stderr).toContain('不能代缴');
+    expect(result.stderr).not.toContain('score-baseline-bytes');
+  });
+
+  it('forces score-baseline-bytes coverage when acceptance requires check:score-baseline despite a downstream task', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance: 'npm run check:score-baseline 退出 0',
+          scope: ['src/app/foo.ts'],
+        }),
+        finishingTask(),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('任务 t1');
+    expect(result.stderr).toContain('score-baseline-bytes');
+    expect(result.stderr).toContain('  - docs/score-baseline.json');
+    expect(result.stderr).toContain('acceptance 要求跑通 check:score-baseline');
+    expect(result.stderr).toContain('不能代缴');
+    expect(result.stderr).not.toContain('budget-docs');
+  });
+
+  for (const acceptance of [
+    '跑通 npm run test:unit',
+    '补齐相关单测',
+    '跑通 npm run ci:container',
+  ]) {
+    it(`forces every hit with-change artifact when acceptance requires ${acceptance}`, () => {
+      const dir = makeTempDir();
+      writePlan(
+        dir,
+        plan([
+          task({
+            id: 't1',
+            acceptance,
+            scope: ['src/app/foo.ts'],
+          }),
+          finishingTask(),
+        ]),
+      );
+
+      const result = runCli(dir);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('发现 2 处拆解范围问题');
+      expect(result.stderr).toContain('任务 t1');
+      expect(result.stderr).toContain('budget-docs');
+      expect(result.stderr).toContain('score-baseline-bytes');
+      expect(result.stderr).toContain('  - README.md');
+      expect(result.stderr).toContain('  - docs/framework.md');
+      expect(result.stderr).toContain('  - docs/score-baseline.json');
+      expect(result.stderr).toContain('acceptance 要求跑通');
+      expect(result.stderr).toContain('不能代缴');
+    });
+  }
+
+  it('accepts when the task own scope covers every path of the required artifacts', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance:
+            '跑通 npm run check:budget-docs、npm run check:score-baseline 与 npm run test:unit',
+          scope: SRC_COMPLETE_SCOPE,
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('only forces the artifact named by check:budget-docs and keeps downstream coverage for the other', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance: '跑通 npm run check:budget-docs',
+          scope: ['src/app/foo.ts', 'README.md', 'docs/framework.md'],
+        }),
+        task({
+          id: 't2',
+          depends_on: ['t1'],
+          scope: ['docs/score-baseline.json'],
+        }),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('keeps existing downstream coverage when acceptance does not require those checks', () => {
+    const dir = makeTempDir();
+    writePlan(
+      dir,
+      plan([
+        task({
+          id: 't1',
+          acceptance: '跑通 npm run typecheck 与 npm run lint，并交付文档',
+          scope: ['src/app/foo.ts'],
+        }),
+        finishingTask(),
+      ]),
+    );
+
+    const result = runCli(dir);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+});
+
 describe('check-plan-scope sibling .d.mts coverage', () => {
   it('rejects a real-repo .mjs whose sibling .d.mts is missing from scope', () => {
     const planPath = writePlan(
@@ -859,6 +1020,21 @@ describe('check-plan-scope exported contract', () => {
     );
     expect(report.problems).toEqual([]);
     expect(report.hints.join('\n')).toContain('PR 不提交');
+  });
+
+  it('documents the acceptance self-coverage rules in USAGE', () => {
+    for (const fragment of [
+      'acceptance',
+      'check:budget-docs',
+      'check:score-baseline',
+      'test:unit',
+      '单测',
+      'ci:container',
+      'scopeCoverage=self',
+      '不能代缴',
+    ]) {
+      expect(USAGE, `USAGE 缺少 ${fragment}`).toContain(fragment);
+    }
   });
 });
 
