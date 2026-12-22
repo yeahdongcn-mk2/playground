@@ -763,14 +763,18 @@
   background: color-mix(in srgb, var(--zhen-ink) 60%, transparent);
   color: var(--text);
   font-size: 0.82rem;
+  line-height: 1.45;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .zhen-sha-hints span {
   display: block;
+  margin-bottom: 2px;
   color: var(--zhen-gold);
   font-family: var(--font-mono);
   font-size: 0.66rem;
+  line-height: 1.35;
   letter-spacing: 0.12em;
 }
 
@@ -787,6 +791,12 @@
   min-width: 0;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Long shared keyboard copy stays readable inside this game's CONTROLS only. */
+.zhen-sha-panel .control-list dd {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .zhen-sha-row {

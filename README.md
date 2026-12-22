@@ -622,15 +622,15 @@ npm run lint         # 通过（oxlint 覆盖 src、tests、scripts、server 与
 npm run test:unit    # 7637 个用例（含 skipped，覆盖六个游戏规则 / 视图 / 调试、截图与证据契约、CI 工作流、lint 与文档契约等）
 npm run build        # 通过
 npm run check:budget # 通过，实际输出：
-# Entry JS: 74.43 KB (21.39 KB gzip)
-# All JS chunks: 154.75 KB gzip (2D game budget 180 KB)
-# CSS: 27.44 KB gzip
-# Zhen Sha view JS: zhen-sha-view-qda-pGyI.js 16.08 KB gzip (per-game budget 35 KB)
+# Entry JS: 74.44 KB (21.38 KB gzip)
+# All JS chunks: 155.26 KB gzip (2D game budget 180 KB)
+# CSS: 27.49 KB gzip
+# Zhen Sha view JS: zhen-sha-view-D5CFJmdd.js 16.49 KB gzip (per-game budget 35 KB)
 # Budget check OK: shell is engine-free and within the 2D download budget.
 npm run check:budget-docs # 通过（README「验证」段与 docs/framework.md 第 14 节均与 dist 实测一致）
 npm run check:score-baseline # 通过（docs/score-baseline.json 的 entryGzipBytes / totalJsGzipBytes 与 dist 实测逐字节相等）
 npm run score        # 通过（打印「指标 / 当前值 / 基线值 / 差值」表与末行 SCORE_JSON；退化退出 1，变好只报差值）
-npm run test:e2e     # 610 passed（桌面 270 + 手机 174 + WebKit 166）
+npm run test:e2e     # 622 passed（桌面 274 + 手机 178 + WebKit 170）
 ```
 
 CI 的 `verify` job 会在 `Bundle budget` 之后、`End-to-end tests` 之前先运行 `npm run check:score-baseline`，再运行 `npm run score`（见上文「CI 检查顺序」）。`Score baseline bytes` 只读 `dist/` 与 `docs/score-baseline.json`，要求 `entryGzipBytes` / `totalJsGzipBytes` 两个精确字节字段与实测完全相等，不传 `--update`、不设 `continue-on-error`。`Score baseline` 只与 `docs/score-baseline.json` 对比：不会运行 `npm run score -- --update`，因此 `verify` job 不会提交或更新基线（`Generate doc test counts` 只改写工作区的 `unitTests`，不提交）；基线退化或损坏时 job 直接失败。单测计数由 `npm run docs:counts:write` 生成，合入 main 后 `doc-counts-sync` 只提交 `README.md`、`docs/framework.md`、`docs/snake-design.md`、`docs/score-baseline.json` 四个计数文件（含基线）。score 内部的 `verify:doc-counts` 默认会再跑一次单测（见 [docs/framework.md](docs/framework.md) 第 13 节），这是它现有的采集语义。
@@ -715,7 +715,7 @@ CI 的 passed / flaky / failed 口径、PR 稳定性门禁范围、每日 `flake
   - `tests/e2e/save-transfer.mobile.webkit.spec.ts`：存档导出 / 导入手机端——上下文 A 预置战绩、每日打卡与最高分后从 `#/records` 导出，全新空上下文导入并读回记录、连续天数与最高分，损坏 / 越界文件被拒绝且 storage 不变、全程零网络；复用 `tests/e2e/save-transfer-cases.ts`；桌面入口为 `tests/e2e/save-transfer.spec.ts`，Chromium 手机入口为 `tests/e2e/save-transfer.mobile.spec.ts`，WebKit 若受下载或文件选择 API 限制可显式 `test.skip` 并写明原因与真实 Safari 需人工验收。
   - `tests/e2e/achievements.mobile.webkit.spec.ts`：成就墙手机端——预置进度渲染摘要与 18 枚徽章、从 `#/records` 进入 `#/achievements`、六张大厅卡的 `成就 n/2`、真实镇煞结算推进成就、导出 / 导入往返保持徽章状态、清空战绩不降进度，复用 `tests/e2e/achievements-cases.ts` 的 `defineAchievementCases()`；桌面入口为 `tests/e2e/achievements.spec.ts`，Chromium 手机入口为 `tests/e2e/achievements.mobile.spec.ts`，三套入口只接线不复制断言。
   - `tests/e2e/ghosts.mobile.webkit.spec.ts`：幽灵墙与大厅「本机幽灵」手机端——预置账本按保存时间最新在前显示日期 / 结果 / 用时、空态说明、点「再打一局」进入 `?ghost=` 并出现 `ghost-row`；大厅空账本不渲染 `hub-ghost`、非空时只显示最近一条并可点击 / 键盘 Enter 回放、二次确认只删除 `playground:v1:ghost.history`、320×640 无横向滚动且目标 ≥44px、全程零 fetch / XHR / WebSocket 且无 console error，复用 `tests/e2e/ghosts-cases.ts` 的 `defineGhostsCases()` 与 `defineHubGhostEntryCases()`；桌面入口为 `tests/e2e/ghosts.spec.ts`，Chromium 手机入口为 `tests/e2e/ghosts.mobile.spec.ts`，三套入口只接线不复制断言。
-  - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放；并接线共享 `tests/e2e/settlement-achievement-cases.ts` 的 `defineZhenShaSettlementAchievementCases()`。
+  - `tests/e2e/zhen-sha.mobile.webkit.spec.ts`：镇煞固定胜利结算——结算层可见且 elementFromPoint 采样命中结算内容而非 sticky 页眉；结算卡与重开 / 保存战绩符 / 返回大厅三个动作完整落在 iPhone SE 375×667 首屏内，触控目标 ≥44px 且无横向滚动；触屏轻点保存战绩符下载非空 1080×1440 PNG，并确认 object URL 最终释放；并接线共享 `tests/e2e/settlement-achievement-cases.ts` 的 `defineZhenShaSettlementAchievementCases()`；键盘闭环由共享 `tests/e2e/zhen-sha-keyboard-cases.ts` 的 `defineZhenShaKeyboardCases()` 覆盖（仅键盘格挡 / 蓄势 / 棍击打到结算、短按只格挡、聚焦交互控件保留原生激活、`repeat` 不重复触发、固定步长 `?debug=1` 键盘通关、375×667 三动作首屏与既有结算动作回归、全程零 fetch / XHR / WebSocket 且无 console error），桌面 `tests/e2e/zhen-sha.spec.ts`、Chromium 手机入口 `tests/e2e/zhen-sha.mobile.spec.ts` 与 WebKit 手机入口都只接线同一模块。
 - Chromium 8 视口与 WebKit 4 视口矩阵的归属保持不变；截图脚本也提供 WebKit 模式，命令与引擎 / 视口 / 主题记录见 [docs/screenshots/README.md](docs/screenshots/README.md)，Chromium 模式无回归。
 
 ```bash

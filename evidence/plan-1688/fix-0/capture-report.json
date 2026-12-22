@@ -1,0 +1,605 @@
+{
+  "title": "Zhen Sha keyboard hints and CONTROLS panel Before / After evidence (Issue #1688 / PR #1734)",
+  "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
+  "baselineShort": "9cd2abae",
+  "afterCommit": "bb1839f2c457525c5f77b7fad7aae7620ec35d11",
+  "afterShort": "bb1839f2",
+  "provenance": {
+    "before": {
+      "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
+      "hashes": {
+        "view": "d3a26a9ad344a465b03f53c13864abf5f81374f3a59b0318aeee760df9f2768e",
+        "css": "b6bb0c2e38d01eaa742f7fc5177d4878e93aca8dadc0bb8cf38f4e14a24a3cc7",
+        "appCss": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa"
+      }
+    },
+    "after": {
+      "commit": "bb1839f2c457525c5f77b7fad7aae7620ec35d11",
+      "hashes": {
+        "view": "2f398a3719873bd734aecf3c821e9a2d947db24feaf87df544eadfaa64e3918e",
+        "css": "26c69028e6d5c2b2cecfe4879e6d5fde01c98052dd154f3d53e940c9fda75372",
+        "appCss": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
+        "keyboard": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a"
+      }
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1688/fix-0/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "tutorialStorage": {
+    "key": "playground:v1:zhen-sha.tutorial",
+    "value": "done"
+  },
+  "page": "#/games/zhen-sha?debug=1",
+  "beforePort": 4689,
+  "afterPort": 4688,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    {
+      "kind": "touch-mobile",
+      "name": "mobile-375x667",
+      "width": 375,
+      "height": 667,
+      "dpr": 2.625
+    },
+    {
+      "kind": "touch-mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 2.625
+    }
+  ],
+  "records": [
+    {
+      "name": "before-zhen-sha-keyboard-help-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1159
+      },
+      "sha256": "0dfebf094789836ce78d06313deeaed32683b8f69eecdc75e750ddf01d0cfdcd",
+      "state": {
+        "status": "进行中",
+        "h1": "镇煞 Zhen Sha",
+        "hints": [
+          {
+            "label": "轻点",
+            "text": "轻点格挡"
+          },
+          {
+            "label": "长按",
+            "text": "长按蓄势"
+          },
+          {
+            "label": "松手",
+            "text": "松手棍击"
+          }
+        ],
+        "hintsText": "轻点格挡 长按蓄势 松手棍击",
+        "hintsBox": {
+          "x": 351,
+          "y": 857.46875,
+          "width": 420,
+          "height": 59.890625
+        },
+        "controls": [
+          {
+            "label": "轻点",
+            "description": "格挡杀招",
+            "keycaps": []
+          },
+          {
+            "label": "长按",
+            "description": "蓄起金棍",
+            "keycaps": []
+          },
+          {
+            "label": "松手",
+            "description": "一棍击出",
+            "keycaps": []
+          }
+        ],
+        "controlsText": "轻点格挡杀招 长按蓄起金棍 松手一棍击出",
+        "controlsBox": {
+          "x": 1137,
+          "y": 280.703125,
+          "width": 258,
+          "height": 157.3125
+        },
+        "controlsHeading": "三种手势",
+        "controlsStyle": {
+          "lineHeight": "19.456px",
+          "overflowWrap": "normal"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "statusPlaying": true,
+        "noHorizontalOverflow": true,
+        "hintsCount": 3,
+        "controlsCount": 3,
+        "keyboardHelp": false,
+        "noDuplicatedActionPrefix": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-zhen-sha-keyboard-help-mobile-375x667.png",
+      "phase": "before",
+      "viewport": "mobile-375x667",
+      "viewportPixels": {
+        "width": 375,
+        "height": 667
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 984,
+        "height": 4562
+      },
+      "sha256": "42313b8b07f91439d3e263a9d524d82f46cea86f00a87b96ee13473c0733cf0f",
+      "state": {
+        "status": "进行中",
+        "h1": "镇煞 Zhen Sha",
+        "hints": [
+          {
+            "label": "轻点",
+            "text": "轻点格挡"
+          },
+          {
+            "label": "长按",
+            "text": "长按蓄势"
+          },
+          {
+            "label": "松手",
+            "text": "松手棍击"
+          }
+        ],
+        "hintsText": "轻点格挡 长按蓄势 松手棍击",
+        "hintsBox": {
+          "x": 12,
+          "y": 238.03125,
+          "width": 351,
+          "height": 54.328125
+        },
+        "controls": [
+          {
+            "label": "轻点",
+            "description": "格挡杀招",
+            "keycaps": []
+          },
+          {
+            "label": "长按",
+            "description": "蓄起金棍",
+            "keycaps": []
+          },
+          {
+            "label": "松手",
+            "description": "一棍击出",
+            "keycaps": []
+          }
+        ],
+        "controlsText": "轻点格挡杀招 长按蓄起金棍 松手一棍击出",
+        "controlsBox": {
+          "x": 31,
+          "y": 1000.796875,
+          "width": 313,
+          "height": 157.3125
+        },
+        "controlsHeading": "三种手势",
+        "controlsStyle": {
+          "lineHeight": "19.456px",
+          "overflowWrap": "normal"
+        },
+        "overflow": {
+          "scrollWidth": 375,
+          "clientWidth": 375
+        }
+      },
+      "assertions": {
+        "statusPlaying": true,
+        "noHorizontalOverflow": true,
+        "hintsCount": 3,
+        "controlsCount": 3,
+        "keyboardHelp": false,
+        "noDuplicatedActionPrefix": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-zhen-sha-keyboard-help-mobile-320x640.png",
+      "phase": "before",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 840,
+        "height": 4421
+      },
+      "sha256": "e1600c9e472d48486710c0cfaf226a4bfe74f0155739e17f6d55774bb88a8d37",
+      "state": {
+        "status": "进行中",
+        "h1": "镇煞 Zhen Sha",
+        "hints": [
+          {
+            "label": "轻点",
+            "text": "轻点格挡"
+          },
+          {
+            "label": "长按",
+            "text": "长按蓄势"
+          },
+          {
+            "label": "松手",
+            "text": "松手棍击"
+          }
+        ],
+        "hintsText": "轻点格挡 长按蓄势 松手棍击",
+        "hintsBox": {
+          "x": 12,
+          "y": 238.03125,
+          "width": 296,
+          "height": 54.328125
+        },
+        "controls": [
+          {
+            "label": "轻点",
+            "description": "格挡杀招",
+            "keycaps": []
+          },
+          {
+            "label": "长按",
+            "description": "蓄起金棍",
+            "keycaps": []
+          },
+          {
+            "label": "松手",
+            "description": "一棍击出",
+            "keycaps": []
+          }
+        ],
+        "controlsText": "轻点格挡杀招 长按蓄起金棍 松手一棍击出",
+        "controlsBox": {
+          "x": 31,
+          "y": 915.234375,
+          "width": 258,
+          "height": 157.3125
+        },
+        "controlsHeading": "三种手势",
+        "controlsStyle": {
+          "lineHeight": "19.456px",
+          "overflowWrap": "normal"
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": {
+        "statusPlaying": true,
+        "noHorizontalOverflow": true,
+        "hintsCount": 3,
+        "controlsCount": 3,
+        "keyboardHelp": false,
+        "noDuplicatedActionPrefix": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-zhen-sha-keyboard-help-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1175
+      },
+      "sha256": "4508a27e4869f78fa0e46be91faa72bb74dfb36108c8d018fb2f92478762ed74",
+      "state": {
+        "status": "进行中",
+        "h1": "镇煞 Zhen Sha",
+        "hints": [
+          {
+            "label": "轻点 / 长按 / 松手",
+            "text": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击"
+          },
+          {
+            "label": "空格 / Enter",
+            "text": "空格 / Enter按下：格挡并开始蓄势"
+          },
+          {
+            "label": "空格 / Enter",
+            "text": "空格 / Enter松开：蓄势后棍击，短按只格挡"
+          }
+        ],
+        "hintsText": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
+        "hintsBox": {
+          "x": 351,
+          "y": 857.46875,
+          "width": 420,
+          "height": 76.3125
+        },
+        "controls": [
+          {
+            "label": "轻点",
+            "description": "格挡杀招",
+            "keycaps": []
+          },
+          {
+            "label": "长按",
+            "description": "蓄起金棍",
+            "keycaps": []
+          },
+          {
+            "label": "松手",
+            "description": "一棍击出",
+            "keycaps": []
+          },
+          {
+            "label": "空格 / Enter",
+            "description": "按下：格挡并开始蓄势",
+            "keycaps": [
+              "空格",
+              "Enter"
+            ]
+          },
+          {
+            "label": "空格 / Enter",
+            "description": "松开：蓄势后棍击，短按只格挡",
+            "keycaps": [
+              "空格",
+              "Enter"
+            ]
+          }
+        ],
+        "controlsText": "轻点格挡杀招 长按蓄起金棍 松手一棍击出 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
+        "controlsBox": {
+          "x": 1137,
+          "y": 280.703125,
+          "width": 258,
+          "height": 270.171875
+        },
+        "controlsHeading": "手势与键位",
+        "controlsStyle": {
+          "lineHeight": "18.24px",
+          "overflowWrap": "anywhere"
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "statusPlaying": true,
+        "noHorizontalOverflow": true,
+        "hintsCount": 3,
+        "controlsCount": 5,
+        "keyboardHelp": true,
+        "noDuplicatedActionPrefix": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-zhen-sha-keyboard-help-mobile-375x667.png",
+      "phase": "after",
+      "viewport": "mobile-375x667",
+      "viewportPixels": {
+        "width": 375,
+        "height": 667
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 984,
+        "height": 4935
+      },
+      "sha256": "dce8e184b74b6cff82a421a5aa17bd0dcf4f3ae85e3bb18c8a5e4cca29856b0c",
+      "state": {
+        "status": "进行中",
+        "h1": "镇煞 Zhen Sha",
+        "hints": [
+          {
+            "label": "轻点 / 长按 / 松手",
+            "text": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击"
+          },
+          {
+            "label": "空格 / Enter",
+            "text": "空格 / Enter按下：格挡并开始蓄势"
+          },
+          {
+            "label": "空格 / Enter",
+            "text": "空格 / Enter松开：蓄势后棍击，短按只格挡"
+          }
+        ],
+        "hintsText": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
+        "hintsBox": {
+          "x": 12,
+          "y": 238.03125,
+          "width": 351,
+          "height": 83.75
+        },
+        "controls": [
+          {
+            "label": "轻点",
+            "description": "格挡杀招",
+            "keycaps": []
+          },
+          {
+            "label": "长按",
+            "description": "蓄起金棍",
+            "keycaps": []
+          },
+          {
+            "label": "松手",
+            "description": "一棍击出",
+            "keycaps": []
+          },
+          {
+            "label": "空格 / Enter",
+            "description": "按下：格挡并开始蓄势",
+            "keycaps": [
+              "空格",
+              "Enter"
+            ]
+          },
+          {
+            "label": "空格 / Enter",
+            "description": "松开：蓄势后棍击，短按只格挡",
+            "keycaps": [
+              "空格",
+              "Enter"
+            ]
+          }
+        ],
+        "controlsText": "轻点格挡杀招 长按蓄起金棍 松手一棍击出 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
+        "controlsBox": {
+          "x": 31,
+          "y": 1030.21875,
+          "width": 313,
+          "height": 270.171875
+        },
+        "controlsHeading": "手势与键位",
+        "controlsStyle": {
+          "lineHeight": "18.24px",
+          "overflowWrap": "anywhere"
+        },
+        "overflow": {
+          "scrollWidth": 375,
+          "clientWidth": 375
+        }
+      },
+      "assertions": {
+        "statusPlaying": true,
+        "noHorizontalOverflow": true,
+        "hintsCount": 3,
+        "controlsCount": 5,
+        "keyboardHelp": true,
+        "noDuplicatedActionPrefix": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-zhen-sha-keyboard-help-mobile-320x640.png",
+      "phase": "after",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2.625,
+      "png": {
+        "width": 840,
+        "height": 4841
+      },
+      "sha256": "eb72a926c0923403ad3c2d9b0a022f51562441099ac19a6e2fc6691ed1ad783f",
+      "state": {
+        "status": "进行中",
+        "h1": "镇煞 Zhen Sha",
+        "hints": [
+          {
+            "label": "轻点 / 长按 / 松手",
+            "text": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击"
+          },
+          {
+            "label": "空格 / Enter",
+            "text": "空格 / Enter按下：格挡并开始蓄势"
+          },
+          {
+            "label": "空格 / Enter",
+            "text": "空格 / Enter松开：蓄势后棍击，短按只格挡"
+          }
+        ],
+        "hintsText": "轻点 / 长按 / 松手格挡 / 蓄势 / 棍击 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
+        "hintsBox": {
+          "x": 12,
+          "y": 238.03125,
+          "width": 296,
+          "height": 101.375
+        },
+        "controls": [
+          {
+            "label": "轻点",
+            "description": "格挡杀招",
+            "keycaps": []
+          },
+          {
+            "label": "长按",
+            "description": "蓄起金棍",
+            "keycaps": []
+          },
+          {
+            "label": "松手",
+            "description": "一棍击出",
+            "keycaps": []
+          },
+          {
+            "label": "空格 / Enter",
+            "description": "按下：格挡并开始蓄势",
+            "keycaps": [
+              "空格",
+              "Enter"
+            ]
+          },
+          {
+            "label": "空格 / Enter",
+            "description": "松开：蓄势后棍击，短按只格挡",
+            "keycaps": [
+              "空格",
+              "Enter"
+            ]
+          }
+        ],
+        "controlsText": "轻点格挡杀招 长按蓄起金棍 松手一棍击出 空格 / Enter按下：格挡并开始蓄势 空格 / Enter松开：蓄势后棍击，短按只格挡",
+        "controlsBox": {
+          "x": 31,
+          "y": 962.28125,
+          "width": 258,
+          "height": 270.171875
+        },
+        "controlsHeading": "手势与键位",
+        "controlsStyle": {
+          "lineHeight": "18.24px",
+          "overflowWrap": "anywhere"
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": {
+        "statusPlaying": true,
+        "noHorizontalOverflow": true,
+        "hintsCount": 3,
+        "controlsCount": 5,
+        "keyboardHelp": true,
+        "noDuplicatedActionPrefix": true,
+        "pageErrors": 0
+      }
+    }
+  ]
+}

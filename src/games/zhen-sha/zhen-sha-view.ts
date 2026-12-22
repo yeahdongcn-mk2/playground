@@ -9,6 +9,11 @@ import {
 import type { ChallengeStartConfig } from '../../share/challenge-link';
 import type { GhostRun, GhostRunResult } from '../../share/ghost-contract';
 import { createGhostLedger } from '../../share/ghost-ledger';
+import {
+  INTERACTIVE_FOCUS_SELECTOR,
+  keyboardActionForCode,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
 import { formatReportTimeLabel } from '../../share/report-time';
 import { createAchievementSettlement } from '../achievement-settlement';
 import {
@@ -91,7 +96,7 @@ import './zhen-sha.css';
 export const MAX_PERSISTED_DUEL_EVENTS = 512;
 
 /** Hold this long without lifting to turn the tap into a charged strike. */
-const HOLD_TO_CHARGE_MS = 220;
+export const HOLD_TO_CHARGE_MS = 220;
 /** Logical canvas size; CSS scales it down to the available 320px-wide stage. */
 const CANVAS_WIDTH = 360;
 const CANVAS_HEIGHT = 560;
@@ -101,6 +106,36 @@ const RESULT_FLASH_MS = 900;
 const TAU = Math.PI * 2;
 /** Hint ring pulse; keep in sync with the @keyframes name in zhen-sha.css. */
 const TUTORIAL_PULSE_ANIMATION = 'zhen-sha-tutorial-pulse 1100ms ease-in-out infinite';
+
+/** Keyboard game id used to look up the shared press / release bindings. */
+const KEYBOARD_GAME_ID = 'zhen-sha';
+
+/**
+ * Keys and action copy come straight from the shared keyboard contract so the
+ * hints, CONTROLS panel and key handling cannot drift from the other games.
+ */
+const KEYBOARD_KEYCAPS = keyboardKeycapsFor(KEYBOARD_GAME_ID);
+const KEYBOARD_CODES: readonly string[] = Object.freeze(
+  KEYBOARD_KEYCAPS.map((entry) => entry.code),
+);
+const KEYBOARD_LABEL = KEYBOARD_KEYCAPS.map((entry) => entry.keycap).join(' / ');
+const KEYBOARD_KEYCAP_HTML = KEYBOARD_KEYCAPS.map(
+  (entry) => `<kbd>${entry.keycap}</kbd>`,
+).join(' / ');
+
+function keyboardCopyFor(phase: 'press' | 'release'): string {
+  const actions: string[] = [];
+  for (const code of KEYBOARD_CODES) {
+    const action = keyboardActionForCode(KEYBOARD_GAME_ID, code, phase);
+    if (action !== null && !actions.includes(action)) {
+      actions.push(action);
+    }
+  }
+  return actions.join(' / ');
+}
+
+const KEYBOARD_PRESS_COPY = keyboardCopyFor('press');
+const KEYBOARD_RELEASE_COPY = keyboardCopyFor('release');
 
 const STATUS_LABELS: Readonly<Record<ZhenShaStatus, string>> = {
   playing: '进行中',
@@ -203,10 +238,10 @@ data-testid="overlay-save-seal">保存战绩符</button>
 </div>
 </div>
 </div>
-<ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="三种手势">
-<li><span>轻点</span>格挡</li>
-<li><span>长按</span>蓄势</li>
-<li><span>松手</span>棍击</li>
+<ul class="zhen-sha-hints" data-testid="gesture-hints" aria-label="手势与键盘键位">
+<li><span>轻点 / 长按 / 松手</span>格挡 / 蓄势 / 棍击</li>
+<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_PRESS_COPY}</li>
+<li><span>${KEYBOARD_LABEL}</span>${KEYBOARD_RELEASE_COPY}</li>
 </ul>
 <p class="zhen-sha-gesture-note" data-testid="gesture-note">
 杀招出手前一瞬轻点才是完美格挡。完美三次破防，破防后按住蓄势、松手终结。
@@ -215,11 +250,13 @@ data-testid="overlay-save-seal">保存战绩符</button>
 <aside class="zhen-sha-panel" aria-label="操作与状态">
 <div class="panel-card">
 <p class="panel-kicker">CONTROLS</p>
-<h2>三种手势</h2>
-<dl class="control-list">
+<h2>手势与键位</h2>
+<dl class="control-list" data-testid="control-list">
 <div><dt>轻点</dt><dd>格挡杀招</dd></div>
 <div><dt>长按</dt><dd>蓄起金棍</dd></div>
 <div><dt>松手</dt><dd>一棍击出</dd></div>
+<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_PRESS_COPY}</dd></div>
+<div><dt>${KEYBOARD_KEYCAP_HTML}</dt><dd>${KEYBOARD_RELEASE_COPY}</dd></div>
 </dl>
 </div>
 <div class="panel-card">
@@ -544,6 +581,10 @@ export function mountZhenSha(
   let resumePromptButton: HTMLButtonElement | null = null;
   let discardPromptButton: HTMLButtonElement | null = null;
   let pointerDown = false;
+  /** Which input started the current held press; null while nothing is held. */
+  let pressSource: 'pointer' | 'keyboard' | null = null;
+  /** The key currently driving a held press, so its keyup can release it. */
+  let activeKeyboardCode: string | null = null;
   let charged = false;
   let holdMs = 0;
   let flash: Flash | null = null;
@@ -1288,9 +1329,35 @@ export function mountZhenSha(
 
   function resetPointer(): void {
     pointerDown = false;
+    pressSource = null;
+    activeKeyboardCode = null;
     charged = false;
     holdMs = 0;
     stage.classList.remove('is-pressed');
+  }
+
+  /**
+   * Shared press entry for pointer and keyboard: hold `block` and start the
+   * 220ms charge timer. The caller has already checked playing/resume guards.
+   */
+  function beginPress(): void {
+    pointerDown = true;
+    charged = false;
+    holdMs = 0;
+    stage.classList.add('is-pressed');
+    audio.unlock();
+    applyInput('block');
+    render();
+  }
+
+  /** Shared release entry: a charged hold strikes, a short tap only blocked. */
+  function endPress(): void {
+    const wasCharged = charged;
+    resetPointer();
+    if (wasCharged) {
+      applyInput('strike');
+    }
+    render();
   }
 
   function onPointerDown(event: PointerEvent): void {
@@ -1303,27 +1370,21 @@ export function mountZhenSha(
       return;
     }
     event.preventDefault();
-    pointerDown = true;
-    charged = false;
-    holdMs = 0;
-    stage.classList.add('is-pressed');
+    pressSource = 'pointer';
     try {
       stage.setPointerCapture(event.pointerId);
     } catch {
       // Synthetic events have no active pointer to capture.
     }
-    audio.unlock();
-    applyInput('block');
-    render();
+    beginPress();
   }
 
   function onPointerUp(event: PointerEvent): void {
-    if (!running || !pointerDown) {
+    if (!running || !pointerDown || pressSource !== 'pointer') {
       return;
     }
     event.preventDefault();
-    const wasCharged = charged;
-    resetPointer();
+    endPress();
     try {
       if (
         typeof stage.hasPointerCapture === 'function' &&
@@ -1334,10 +1395,6 @@ export function mountZhenSha(
     } catch {
       // The capture may already be gone.
     }
-    if (wasCharged) {
-      applyInput('strike');
-    }
-    render();
   }
 
   function onPointerCancel(): void {
@@ -1348,7 +1405,73 @@ export function mountZhenSha(
   function onLostPointerCapture(): void {
     // The browser can steal the capture without a pointerup/pointercancel. The
     // held flag must not outlive the gesture, or every later press is ignored.
-    if (!running || !pointerDown) {
+    if (!running || !pointerDown || pressSource !== 'pointer') {
+      return;
+    }
+    resetPointer();
+    render();
+  }
+
+  function isInteractiveKeyboardTarget(event: KeyboardEvent): boolean {
+    const target = event.target;
+    if (target instanceof Element && target.closest(INTERACTIVE_FOCUS_SELECTOR) !== null) {
+      return true;
+    }
+    const active = document.activeElement;
+    return active instanceof Element && active.closest(INTERACTIVE_FOCUS_SELECTOR) !== null;
+  }
+
+  function isZhenShaKeyboardCode(code: string): boolean {
+    return KEYBOARD_CODES.includes(code);
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (!isZhenShaKeyboardCode(event.code)) {
+      return;
+    }
+    // Buttons, links and other interactive controls keep their native
+    // Enter / Space activation; never swallow the key or start a duel press.
+    if (isInteractiveKeyboardTarget(event)) {
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (event.repeat) {
+      if (running && !resumePending && engine.currentStatus === 'playing') {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (
+      !running ||
+      resumePending ||
+      engine.currentStatus !== 'playing' ||
+      pointerDown
+    ) {
+      return;
+    }
+    event.preventDefault();
+    pressSource = 'keyboard';
+    activeKeyboardCode = event.code;
+    beginPress();
+  }
+
+  function onKeyUp(event: KeyboardEvent): void {
+    if (!isZhenShaKeyboardCode(event.code)) {
+      return;
+    }
+    if (pressSource !== 'keyboard' || activeKeyboardCode !== event.code) {
+      return;
+    }
+    event.preventDefault();
+    endPress();
+  }
+
+  function onWindowBlur(): void {
+    // A window blur can swallow the matching keyup, so clear the held state
+    // just like pointer capture loss or a hidden page.
+    if (!running) {
       return;
     }
     resetPointer();
@@ -1463,6 +1586,8 @@ export function mountZhenSha(
 
   function onPageHide(): void {
     persistRun();
+    resetPointer();
+    render();
   }
 
   function onAbort(): void {
@@ -1482,6 +1607,9 @@ export function mountZhenSha(
     stage.removeEventListener('lostpointercapture', onLostPointerCapture);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onWindowBlur);
     restartButton.removeEventListener('click', restart);
     overlayRestart.removeEventListener('click', restart);
     saveSealButton.removeEventListener('click', onSaveSeal);
@@ -1493,6 +1621,9 @@ export function mountZhenSha(
   stage.addEventListener('lostpointercapture', onLostPointerCapture);
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onWindowBlur);
   restartButton.addEventListener('click', restart);
   overlayRestart.addEventListener('click', restart);
   saveSealButton.addEventListener('click', onSaveSeal);
