@@ -644,7 +644,7 @@ export class App {
           return;
         }
         this.currentOnlineController = null;
-        this.view.focus({ preventScroll: true });
+        this.focusViewWhenOutside();
       } catch (error) {
         if (token !== this.renderToken || controller.signal.aborted) {
           return;
@@ -773,7 +773,7 @@ export class App {
       }
       this.currentHandle = handle;
       this.playHistory.record(game.meta.id);
-      this.view.focus({ preventScroll: true });
+      this.focusViewWhenOutside();
     } catch (error) {
       if (token === this.renderToken) {
         this.currentController = null;
@@ -788,6 +788,18 @@ export class App {
         );
       }
     }
+  }
+
+  /**
+   * Focus the route view after a mount, unless the mounted view already put
+   * focus inside itself (for example the READY primary action a game focuses
+   * on first paint). Stealing that focus would move it back to the container.
+   */
+  private focusViewWhenOutside(): void {
+    if (this.view.contains(document.activeElement)) {
+      return;
+    }
+    this.view.focus({ preventScroll: true });
   }
 
   private renderRouteError(

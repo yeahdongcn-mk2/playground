@@ -254,6 +254,12 @@ interface FakeMountCall {
   readonly start: GameStart | undefined;
 }
 
+/** Focus side effects a fake game mount can perform for route-focus tests. */
+interface FakeGameMountOptions {
+  /** Focus a READY primary action inside the game container during mount. */
+  readonly focus?: 'ready-primary' | 'header-control';
+}
+
 /**
  * Mount a fake challenge-enabled game through a mocked registry.
  *
@@ -271,6 +277,7 @@ async function startWithFakeGame(
   hash: string,
   gameId = 'snake',
   extraGameIds: readonly string[] = [],
+  options: FakeGameMountOptions = {},
 ): Promise<{ root: HTMLElement; calls: FakeMountCall[] }> {
   const calls: FakeMountCall[] = [];
   const fakeGames: GameModule[] = [gameId, ...extraGameIds].map((id) => ({
@@ -290,6 +297,19 @@ async function startWithFakeGame(
       // here too, so `role="status"` counts describe the mounted page instead
       // of the transient loading placeholder.
       root.replaceChildren();
+      if (options.focus === 'ready-primary') {
+        const ready = document.createElement('button');
+        ready.type = 'button';
+        ready.dataset.testid = 'fake-ready-primary';
+        ready.textContent = '开始游戏';
+        root.append(ready);
+        ready.focus();
+      } else if (options.focus === 'header-control') {
+        root
+          .closest('#app')
+          ?.querySelector<HTMLElement>('[data-testid="sound-toggle"]')
+          ?.focus();
+      }
       return { destroy: () => undefined };
     },
   }));
@@ -629,6 +649,51 @@ describe('App online route', () => {
     expect(roomInput?.value).toBe('room_1');
     const share = root.querySelector<HTMLAnchorElement>('#view [data-testid="share-link"]');
     expect(share?.getAttribute('href')).toBe('#/online/minesweeper?room=room_1');
+  });
+
+  it('keeps focus the online room set inside the view after mount', async () => {
+    const { root } = await startAt('#/online/minesweeper', {
+      loadOnlineRoom: async () => ({
+        mountOnlineRoom(roomRoot) {
+          const action = document.createElement('button');
+          action.type = 'button';
+          action.dataset.testid = 'fake-online-action';
+          action.textContent = '创建房间';
+          roomRoot.replaceChildren(action);
+          action.focus();
+          return { destroy: () => undefined };
+        },
+      }),
+    });
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('#view [data-testid="fake-online-action"]'),
+      ).not.toBeNull();
+    });
+    const action = root.querySelector<HTMLButtonElement>(
+      '#view [data-testid="fake-online-action"]',
+    );
+    // Let the shell's post-mount continuation run before checking focus.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(action);
+  });
+
+  it('focuses the route view when the online room left focus outside it', async () => {
+    const { root } = await startAt('#/online/minesweeper', {
+      loadOnlineRoom: async () => ({
+        mountOnlineRoom(roomRoot) {
+          roomRoot.replaceChildren();
+          roomRoot
+            .closest('#app')
+            ?.querySelector<HTMLElement>('[data-testid="sound-toggle"]')
+            ?.focus();
+          return { destroy: () => undefined };
+        },
+      }),
+    });
+    expect(root.querySelector('[data-testid="sound-toggle"]')).not.toBeNull();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(root.querySelector('#view'));
   });
 
   it('destroys a mounted online room on beforeunload', async () => {
@@ -1516,6 +1581,28 @@ describe('App challenge game route', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.start).toBeUndefined();
     expect(challengeNotice(root)).toBeNull();
+  });
+
+  it('keeps the ready primary action focus the game set during mount', async () => {
+    const { root } = await startWithFakeGame('#/games/snake', 'snake', [], {
+      focus: 'ready-primary',
+    });
+    const ready = root.querySelector<HTMLButtonElement>(
+      '[data-testid="fake-ready-primary"]',
+    );
+    expect(ready).not.toBeNull();
+    // Let the shell's post-mount continuation run before checking focus.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(ready);
+  });
+
+  it('focuses the route view when the mount left focus outside it', async () => {
+    const { root } = await startWithFakeGame('#/games/snake', 'snake', [], {
+      focus: 'header-control',
+    });
+    expect(root.querySelector('[data-testid="sound-toggle"]')).not.toBeNull();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(root.querySelector('#view'));
   });
 
   it('shows a visible status notice for a challenge from another game', async () => {
