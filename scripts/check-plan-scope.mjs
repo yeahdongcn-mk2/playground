@@ -85,7 +85,7 @@ export const USAGE = `Usage: node scripts/check-plan-scope.mjs [plan-path]
   （含「单测」）或 ci:container 时对应该任务 scope 命中的全部
   commit=with-change 产物；命中时该任务必须在自身 scope 覆盖对应产物的
   全部 paths，与 scopeCoverage=self 同口径，不能由 depends_on 下游收尾
-  任务代缴；未要求这些检查时保持现有 self-or-downstream 规则；
+  任务代缴；未要求这些检查时仍按各产物自身的 scopeCoverage 规则覆盖；
 - commit=never 的单测计数行只提示「CI 生成、PR 不提交」，无需 scope 覆盖；
   docs/snake-design.md 的 e2e 计数不豁免，仍按 e2e-test-counts 随清单同步。
 
