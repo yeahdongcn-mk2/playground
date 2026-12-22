@@ -393,6 +393,7 @@ describe('createModalFocus', () => {
       <div id="editable-upper" contenteditable="TRUE"></div>
       <div id="editable-mixed" contenteditable="Plaintext-Only"></div>
       <div id="editable-false" contenteditable="false"></div>
+      <div id="editable-FALSE" contenteditable="FALSE"></div>
       <button id="close" type="button">关闭</button>
     `);
     const controller = makeController({ container: fixture.modal });
