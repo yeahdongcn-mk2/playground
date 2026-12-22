@@ -4687,6 +4687,18 @@ describe('breakout keyboard contract', () => {
     }
   });
 
+  it('preserves the life-lost and level-clear announcer messages', async () => {
+    const lifeLost = await mount('#/games/breakout?debug=1&seed=99&ball=44,20,0,600');
+    advanceUntil('ready');
+    expect(requireEngine().state.lives).toBe(2);
+    expect(announcerText(lifeLost)).toBe('漏球了，还剩 2 条命');
+    closeMounted();
+
+    const levelClear = await mount(LEVELCLEAR_HASH);
+    advanceUntil('levelclear');
+    expect(announcerText(levelClear)).toBe('第 1 关清空');
+  });
+
   it('walks ready → operation → pause/continue → gameover → replay and settlement actions from the keyboard', async () => {
     const root = await mount(ONE_LIFE_HASH);
     expect(gameRoot(root).dataset.status).toBe('ready');
@@ -4983,6 +4995,37 @@ describe('breakout keyboard contract', () => {
       resumed.querySelector<HTMLElement>('[data-testid="run-discard"]')?.hidden,
     ).toBe(true);
     expectFocusNotHidden(resumed);
+  });
+
+  it('restores focus to the ready primary when a saved round cannot be restored', async () => {
+    const store = new MemoryStore();
+    const first = await mount(READY_HASH, store);
+    pressButtonKey(primaryButton(first), 'Enter');
+    closeMounted();
+
+    const reloaded = await mount(READY_HASH, store);
+    const resumePrimary = primaryButton(reloaded);
+    expect(resumePrimary.textContent?.trim()).toBe('继续上一局');
+    expect(document.activeElement).toBe(resumePrimary);
+
+    const restore = vi
+      .spyOn(BreakoutEngine, 'fromSnapshot')
+      .mockImplementationOnce(() => {
+        throw new Error('corrupt snapshot');
+      });
+    try {
+      const resumeKey = pressButtonKey(resumePrimary, 'Enter');
+      expect(resumeKey.defaultPrevented).toBe(false);
+    } finally {
+      restore.mockRestore();
+    }
+
+    const fallback = primaryButton(reloaded);
+    expect(fallback.textContent?.trim()).toBe('开始游戏');
+    expect(gameRoot(reloaded).dataset.status).toBe('ready');
+    expect(document.activeElement).toBe(fallback);
+    expect(store.getItem('playground:v1:breakout.run')).toBeNull();
+    expectFocusNotHidden(reloaded);
   });
 
   it('reaches every difficulty button and activates it with the keyboard', async () => {
