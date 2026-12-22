@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
+import type { SnakeDuelSnapshot } from '../../src/games/snake/duel';
 import type { SnakeSnapshot } from '../../src/games/snake/engine';
 
 export const HIGH_SCORE_KEY = 'playground:v1:snake.highscore';
@@ -159,4 +160,199 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow, 'page should not scroll horizontally').toBeLessThanOrEqual(1);
+}
+
+/** Read the read-only two-player snapshot; `null` outside a duel. */
+export function readDuelState(
+  page: Page,
+): Promise<SnakeDuelSnapshot | null> {
+  return page.evaluate(() => {
+    const api = window.__playground;
+    if (!api) {
+      throw new Error('Playwright debug API is not available');
+    }
+    return api.getDuelState?.() ?? null;
+  });
+}
+
+/** Read every localStorage entry exactly as the browser stores it. */
+export function snapshotLocalStorage(
+  page: Page,
+): Promise<Record<string, string>> {
+  return page.evaluate(() => {
+    const entries: Record<string, string> = {};
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key === null) {
+        continue;
+      }
+      const value = localStorage.getItem(key);
+      if (value !== null) {
+        entries[key] = value;
+      }
+    }
+    return entries;
+  });
+}
+
+/** Replace localStorage with one deterministic seed set. */
+export async function writeLocalStorage(
+  page: Page,
+  entries: Record<string, string>,
+): Promise<void> {
+  await page.evaluate((nextEntries) => {
+    localStorage.clear();
+    for (const [key, value] of Object.entries(nextEntries)) {
+      localStorage.setItem(key, value);
+    }
+  }, entries);
+}
+
+interface NetworkProbeState {
+  fetch: number;
+  xhr: number;
+  websocket: number;
+  urls: string[];
+}
+
+interface NetworkProbeWindow extends Window {
+  __snakeNetworkProbe?: NetworkProbeState;
+}
+
+/** Install fetch / XHR / WebSocket counters before the first navigation. */
+export async function installNetworkProbe(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const probe: NetworkProbeState = {
+      fetch: 0,
+      xhr: 0,
+      websocket: 0,
+      urls: [],
+    };
+    (window as unknown as NetworkProbeWindow).__snakeNetworkProbe = probe;
+
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      probe.fetch += 1;
+      probe.urls.push(String(input));
+      return originalFetch(input, init);
+    };
+
+    const originalOpen = XMLHttpRequest.prototype.open as (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async?: boolean,
+      username?: string | null,
+      password?: string | null,
+    ) => void;
+    XMLHttpRequest.prototype.open = function (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async = true,
+      username?: string | null,
+      password?: string | null,
+    ): void {
+      probe.xhr += 1;
+      probe.urls.push(String(url));
+      Reflect.apply(originalOpen, this, [method, url, async, username, password]);
+    } as typeof XMLHttpRequest.prototype.open;
+
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = new Proxy(NativeWebSocket, {
+      construct(target, args) {
+        probe.websocket += 1;
+        probe.urls.push(String(args[0]));
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+}
+
+function readNetworkProbe(page: Page): Promise<NetworkProbeState> {
+  return page.evaluate(() => {
+    const probe = (window as unknown as NetworkProbeWindow)
+      .__snakeNetworkProbe;
+    if (!probe) {
+      throw new Error('the snake network probe is not installed');
+    }
+    return {
+      fetch: probe.fetch,
+      xhr: probe.xhr,
+      websocket: probe.websocket,
+      urls: [...probe.urls],
+    };
+  });
+}
+
+async function resetNetworkProbe(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const probe = (window as unknown as NetworkProbeWindow)
+      .__snakeNetworkProbe;
+    if (!probe) {
+      throw new Error('the snake network probe is not installed');
+    }
+    probe.fetch = 0;
+    probe.xhr = 0;
+    probe.websocket = 0;
+    probe.urls.length = 0;
+  });
+}
+
+/**
+ * Prove all three counters are wired before measuring the flow. The `data:`
+ * fetch and XHR `open` stay local; constructing WebSocket without arguments is
+ * rejected synchronously by WebIDL after the proxy has counted it, so no
+ * socket or console error is created.
+ */
+export async function verifyNetworkProbe(page: Page): Promise<void> {
+  await resetNetworkProbe(page);
+  const websocketRejected = await page.evaluate(async () => {
+    await fetch('data:text/plain,snake-duel-probe').catch(() => undefined);
+    try {
+      const request = new XMLHttpRequest();
+      request.open('GET', 'data:text/plain,snake-duel-probe');
+    } catch {
+      // Counting happens in `open`; a platform rejecting the data: URL still
+      // proves the wrapper ran.
+    }
+    try {
+      Reflect.construct(window.WebSocket as unknown as Function, []);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(
+    websocketRejected,
+    'the WebSocket self-test must fail before it can connect',
+  ).toBe(true);
+  const probe = await readNetworkProbe(page);
+  expect(probe.fetch, 'the fetch probe must count the self-test fetch').toBe(1);
+  expect(probe.xhr, 'the XHR probe must count the self-test open').toBe(1);
+  expect(
+    probe.websocket,
+    'the WebSocket probe must count the self-test construction',
+  ).toBe(1);
+  await resetNetworkProbe(page);
+}
+
+/** Assert no page-level fetch, XHR or WebSocket happened since the last reset. */
+export async function expectNoNetworkCalls(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const probe = await readNetworkProbe(page);
+  expect(
+    probe.fetch,
+    `${label}: the app must not call fetch (${probe.urls.join(', ')})`,
+  ).toBe(0);
+  expect(
+    probe.xhr,
+    `${label}: the app must not open an XHR (${probe.urls.join(', ')})`,
+  ).toBe(0);
+  expect(
+    probe.websocket,
+    `${label}: the app must not open a WebSocket (${probe.urls.join(', ')})`,
+  ).toBe(0);
 }

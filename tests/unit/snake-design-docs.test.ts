@@ -38,6 +38,10 @@ const SNAKE_MOBILE_CASES = readFileSync(
   join(ROOT, 'tests', 'e2e', 'snake-mobile-cases.ts'),
   'utf8',
 );
+const SNAKE_DUEL_CASES = readFileSync(
+  join(ROOT, 'tests', 'e2e', 'snake-duel-cases.ts'),
+  'utf8',
+);
 
 /** The Markdown heading level of a line, or 0 when it is not a heading. */
 function headingLevel(line: string): number {
@@ -274,6 +278,18 @@ describe('snake design doc e2e counts and coverage', () => {
     const classicTotal = snakeRows.filter(
       (row) => row.file === 'classic-keyboard-cases.ts',
     ).length;
+    const duelDesktop = desktop.filter(
+      (row) => row.file === 'snake-duel-cases.ts',
+    ).length;
+    const duelMobile = mobile.filter(
+      (row) => row.file === 'snake-duel-cases.ts',
+    ).length;
+    const duelWebkit = webkit.filter(
+      (row) => row.file === 'snake-duel-cases.ts',
+    ).length;
+    const duelTotal = snakeRows.filter(
+      (row) => row.file === 'snake-duel-cases.ts',
+    ).length;
 
     expect(desktopSpec).toBeGreaterThan(0);
     expect(mobileCases).toBeGreaterThan(0);
@@ -303,6 +319,10 @@ describe('snake design doc e2e counts and coverage', () => {
       webkit.filter((row) => row.file === 'snake-resume-cases.ts').length,
     ).toBe(resumeCases);
     expect(resumeTotal).toBe(resumeCases * 3);
+    expect(duelDesktop).toBeGreaterThan(0);
+    expect(duelMobile).toBeGreaterThan(0);
+    expect(duelWebkit).toBe(duelMobile);
+    expect(duelTotal).toBe(duelDesktop + duelMobile + duelWebkit);
 
     const heading = `### 端到端（${snakeRows.length}）`;
     expect(SNAKE_DESIGN).toContain(heading);
@@ -321,8 +341,25 @@ describe('snake design doc e2e counts and coverage', () => {
       `\`tests/e2e/classic-keyboard-cases.ts\`（${classicCases} 个共享键盘闭环用例，在三个项目各跑一遍，共 ${classicTotal} 条）`,
     );
     expect(E2E).toContain(
-      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases} + ${resumeCases} + ${classicCases}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases} + ${classicCases}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases} + ${classicCases}），共 ${snakeRows.length} 条`,
+      `\`tests/e2e/snake-duel-cases.ts\`（桌面 ${duelDesktop} 个双人用例在 Chromium 桌面运行，手机 ${duelMobile} 个双人用例在 Chromium 手机与 WebKit 手机各运行一遍，共 ${duelTotal} 条）`,
     );
+    expect(E2E).toContain(
+      `合计桌面 ${desktop.length} 条（${desktopSpec} + ${pixelCases} + ${resumeCases} + ${classicCases} + ${duelDesktop}）、手机 ${mobile.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases} + ${classicCases} + ${duelMobile}）、WebKit ${webkit.length} 条（${mobileCases} + ${pixelCases} + ${resumeCases} + ${classicCases} + ${duelWebkit}），共 ${snakeRows.length} 条`,
+    );
+    for (const phrase of [
+      'snake-duel-start',
+      '玩家 1 胜',
+      '玩家 2 胜',
+      '平局',
+      '再来一局',
+      '返回大厅',
+      '逐字节不变',
+      '零 fetch / XHR / WebSocket',
+    ]) {
+      expect(E2E, `snake e2e docs should mention ${phrase}`).toContain(phrase);
+    }
+    expect(SNAKE_DUEL_CASES).toContain('defineSnakeDuelDesktopCases');
+    expect(SNAKE_DUEL_CASES).toContain('defineSnakeDuelMobileCases');
   });
 
   it('documents the three-tier best score coverage asserted by desktop and mobile e2e', () => {

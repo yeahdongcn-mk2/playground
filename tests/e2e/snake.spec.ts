@@ -1,5 +1,6 @@
 import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { expect, test } from './fixtures';
+import { defineSnakeDuelDesktopCases } from './snake-duel-cases';
 import {
   BEST_SCORE_KEYS,
   DIFFICULTY_KEY,
@@ -414,4 +415,5 @@ test.describe('additional input paths', () => {
 
 defineSnakeResumeCases();
 defineSnakeSettlementAchievementCases();
+defineSnakeDuelDesktopCases();
 defineClassicKeyboardCases('snake');

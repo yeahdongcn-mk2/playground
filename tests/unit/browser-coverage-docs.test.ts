@@ -363,6 +363,21 @@ const SHARED_MOBILE_ENTRIES = [
     define: 'defineBreakoutResumeCases',
   },
   {
+    name: 'snake duel cases',
+    chromium: 'tests/e2e/snake.mobile.spec.ts',
+    webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/snake.spec.ts',
+    // The desktop entry keeps its own gameplay matrix; the Pixel 7 entry is a
+    // pure wiring point like the WebKit entry. The shared module exports the
+    // desktop and phone halves separately because the duel entry is desktop
+    // keyboard only and must stay hidden on phones.
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/snake-duel-cases.ts',
+    define: 'defineSnakeDuelMobileCases',
+    desktopDefine: 'defineSnakeDuelDesktopCases',
+  },
+  {
     name: 'snake classic keyboard cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -820,6 +835,12 @@ describe('browser coverage documentation', () => {
       expect(shared, `${entry.shared} should export ${entry.define}`).toContain(
         `export function ${entry.define}(`,
       );
+      if ('desktopDefine' in entry) {
+        expect(
+          shared,
+          `${entry.shared} should export ${entry.desktopDefine}`,
+        ).toContain(`export function ${entry.desktopDefine}(`);
+      }
       // Entries that must stay pure wiring points: the WebKit one unless it
       // keeps its own tests (`webkitKeepsOwnTests`), the desktop one when
       // named unless it keeps its own tests (`desktopKeepsOwnTests`), and the
@@ -846,7 +867,12 @@ describe('browser coverage documentation', () => {
         expect(entrySource, `${specPath} should import the shared module`).toContain(
           `from './${baseName(entry.shared).replace(/\.ts$/, '')}'`,
         );
-        const expectedCall = 'call' in entry ? entry.call : `${entry.define}()`;
+        const expectedCall =
+          'desktopDefine' in entry && specPath === entry.desktop
+            ? `${entry.desktopDefine}()`
+            : 'call' in entry
+              ? entry.call
+              : `${entry.define}()`;
         expect(entrySource, `${specPath} should call ${expectedCall}`).toContain(
           `${expectedCall};`,
         );
@@ -1336,9 +1362,10 @@ describe('browser coverage documentation', () => {
     // snake / tetris / 2048 / breakout resume cases (including the shared
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
     // mismatched daily date), the shared minesweeper, zhen-sha and classic
-    // keyboard closed loops and the zhen-sha settlement / first-screen /
-    // seal-download cases on top of the contract / smoke cases.
-    expect(webkit).toBe(174);
+    // keyboard closed loops, the snake duel phone case (entry hidden, 320x640
+    // no overflow) and the zhen-sha settlement / first-screen / seal-download
+    // cases on top of the contract / smoke cases.
+    expect(webkit).toBe(175);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {
