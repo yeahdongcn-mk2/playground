@@ -1,4 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -40,7 +48,6 @@ const TECH_STACK_DECISION_PATH = join(ROOT, 'docs', 'tech-stack-decision.md');
  */
 const VERIFY_CHECK_ORDER = [
   'Run pre-commit checks',
-  'PR evidence links',
   'Typecheck',
   'Lint and module boundaries',
   'Unit tests',
@@ -74,6 +81,10 @@ interface WorkflowStep {
 interface WorkflowJob {
   'runs-on'?: string;
   'timeout-minutes'?: number;
+  if?: string;
+  needs?: string | string[];
+  'continue-on-error'?: boolean;
+  permissions?: Record<string, string>;
   container?: string | { image?: string; options?: string };
   steps?: WorkflowStep[];
 }
@@ -87,6 +98,17 @@ interface Workflow {
 const workflow = parse(readFileSync(WORKFLOW_PATH, 'utf8')) as Workflow;
 const verify = workflow.jobs?.verify;
 const steps = verify?.steps ?? [];
+const prEvidenceJob = workflow.jobs?.['pr-evidence-links'];
+const prEvidenceSteps = prEvidenceJob?.steps ?? [];
+const PR_EVIDENCE_CLI = join(ROOT, 'scripts', 'check-pr-evidence-links.mjs');
+
+/** Normalize a job-level `needs` value to a list. */
+function needsList(needs: string | string[] | undefined): string[] {
+  if (needs === undefined) {
+    return [];
+  }
+  return Array.isArray(needs) ? needs : [needs];
+}
 const narrowManifest = JSON.parse(
   readFileSync(NARROW_MANIFEST_PATH, 'utf8'),
 ) as ScreenshotArtifact[];
@@ -319,7 +341,6 @@ describe('CI workflow', () => {
 
     const requiredCommands = [
       'npm ci',
-      PR_EVIDENCE_LINKS_COMMAND,
       'npm run typecheck',
       'npm run lint',
       UNIT_TEST_COMMAND,
@@ -339,6 +360,10 @@ describe('CI workflow', () => {
         `verify job should still run "${command}"`,
       ).toBe(true);
     }
+    expect(
+      steps.some(isPrEvidenceLinks),
+      'PR evidence links must run in its own job, not inside verify',
+    ).toBe(false);
   });
 
   it('runs the verify job in the pinned official Playwright image', () => {
@@ -932,16 +957,45 @@ describe('CI workflow', () => {
     expect(typecheckIndex).toBeGreaterThan(runIndex);
   });
 
-  it('gates PR evidence links only on pull_request events with the PR files token and permission', () => {
-    const step = requireStep(isPrEvidenceLinks, 'a PR evidence links step');
-    expect(step.name).toBe('PR evidence links');
-    expect((step.run ?? '').trim()).toBe(PR_EVIDENCE_LINKS_COMMAND);
-    // The script validates a PR body and reads changed files through the
-    // pull-request files API, so it must never run on push to main and must
-    // not be downgraded to a warning.
-    expect(step.if).toBe("github.event_name == 'pull_request'");
-    expect(step['continue-on-error']).toBeUndefined();
-    expect(step.env?.GITHUB_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
+  it('runs PR evidence links in its own pull_request-only job without short-circuiting verify', () => {
+    expect(prEvidenceJob, 'ci.yml is missing the pr-evidence-links job').toBeDefined();
+    // The job only has PR metadata and changed files to check, so push runs
+    // must skip the whole job instead of running it without a PR context.
+    expect(prEvidenceJob?.if).toBe("github.event_name == 'pull_request'");
+    expect(prEvidenceJob?.['runs-on']).toBe('ubuntu-latest');
+
+    // Neither job depends on the other: an evidence failure must not short
+    // circuit verify's later gates, and verify must not gate the evidence
+    // job. The job has no continue-on-error, so its non-zero exit still fails
+    // the workflow as a whole.
+    expect(needsList(prEvidenceJob?.needs)).not.toContain('verify');
+    expect(needsList(verify?.needs)).not.toContain('pr-evidence-links');
+    expect(prEvidenceJob?.['continue-on-error']).toBeUndefined();
+    expect(prEvidenceJob?.permissions).toBeUndefined();
+
+    const checkoutIndex = prEvidenceSteps.findIndex((step) =>
+      (step.uses ?? '').startsWith('actions/checkout@'),
+    );
+    const setupNodeIndex = prEvidenceSteps.findIndex((step) =>
+      (step.uses ?? '').startsWith('actions/setup-node@'),
+    );
+    const evidenceStep = prEvidenceSteps.find(isPrEvidenceLinks);
+    expect(evidenceStep, 'pr-evidence-links job is missing its evidence step').toBeDefined();
+    expect(evidenceStep?.name).toBe('PR evidence links');
+    expect((evidenceStep?.run ?? '').trim()).toBe(PR_EVIDENCE_LINKS_COMMAND);
+    expect(evidenceStep?.if).toBeUndefined();
+    expect(evidenceStep?.['continue-on-error']).toBeUndefined();
+    expect(evidenceStep?.env?.GITHUB_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
+
+    expect(checkoutIndex).toBeGreaterThanOrEqual(0);
+    expect(setupNodeIndex).toBeGreaterThan(checkoutIndex);
+    expect(
+      evidenceStep === undefined ? -1 : prEvidenceSteps.indexOf(evidenceStep),
+    ).toBeGreaterThan(setupNodeIndex);
+    expect(
+      String(prEvidenceSteps[setupNodeIndex]?.with?.['node-version']),
+      'the independent evidence job should set up the same Node major as verify',
+    ).toBe('24');
 
     // Explicitly granting pull-requests: read keeps the REST files API
     // reachable under the workflow's restricted token permissions.
@@ -951,22 +1005,72 @@ describe('CI workflow', () => {
     });
     expect(workflow.permissions?.['pull-requests']).toBe('read');
 
-    // Pre-commit normalizes the tree first; the metadata/URL gate fails fast
-    // before the slower typecheck and test steps.
-    const preCommitRunIndex = stepIndex(isPreCommitRun);
-    const evidenceIndex = stepIndex(isPrEvidenceLinks);
-    const typecheckIndex = stepIndex(isTypecheck);
-    expect(preCommitRunIndex).toBeGreaterThanOrEqual(0);
-    expect(evidenceIndex).toBeGreaterThan(preCommitRunIndex);
-    expect(typecheckIndex).toBeGreaterThan(evidenceIndex);
+    // The evidence job no longer appears in verify, so the verify gates below
+    // (typecheck, lint, unit, build, budget, e2e, ...) still run when it fails.
+    expect(steps.some(isPrEvidenceLinks)).toBe(false);
+    for (const gate of [
+      'Typecheck',
+      'Lint and module boundaries',
+      'Unit tests',
+      'Production build',
+      'Budget docs',
+      'Score baseline',
+      'End-to-end tests',
+    ]) {
+      expect(
+        steps.map((step) => step.name),
+        `verify should still run "${gate}" regardless of the evidence job`,
+      ).toContain(gate);
+    }
+  });
 
-    // README's CI section must document the same trigger, command and token
-    // contract next to the ordered check list.
+  it('rejects a UI PR missing Before/After evidence through the evidence job command', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ci-pr-evidence-links-'));
+    try {
+      const bodyFile = join(dir, 'body.md');
+      const changedFilesFile = join(dir, 'changed-files.json');
+      writeFileSync(bodyFile, 'This PR changes UI without any evidence links.');
+      writeFileSync(changedFilesFile, JSON.stringify(['src/games/snake/snake-view.ts']));
+      const result = spawnSync(
+        process.execPath,
+        [
+          PR_EVIDENCE_CLI,
+          '--body-file',
+          bodyFile,
+          '--changed-files',
+          changedFilesFile,
+          '--check-urls',
+        ],
+        { encoding: 'utf8', env: process.env },
+      );
+
+      expect(result.status, 'a UI PR without Before/After must exit non-zero').toBe(1);
+      expect(result.stderr).toContain('PR evidence links failed:');
+      expect(result.stderr).toContain('missing group: before');
+      expect(result.stderr).toContain('missing group: after');
+
+      // The job runs exactly this command with no failure escape hatch, so the
+      // non-zero exit fails the evidence job and therefore the whole workflow,
+      // while the independent verify job (no needs) still executes every gate.
+      const evidenceStep = prEvidenceSteps.find(isPrEvidenceLinks);
+      expect((evidenceStep?.run ?? '').trim()).toBe(PR_EVIDENCE_LINKS_COMMAND);
+      expect(evidenceStep?.['continue-on-error']).toBeUndefined();
+      expect(prEvidenceJob?.['continue-on-error']).toBeUndefined();
+      expect(needsList(verify?.needs)).not.toContain('pr-evidence-links');
+      expect(needsList(prEvidenceJob?.needs)).not.toContain('verify');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    // README's CI section must document the independent job's trigger,
+    // command, token, permissions and non-short-circuiting failure behavior
+    // next to the ordered verify check list.
     const readme = readFileSync(README_PATH, 'utf8');
     const start = readme.indexOf('### CI 检查顺序');
     const end = readme.indexOf('\n### ', start);
     const section = readme.slice(start, end === -1 ? undefined : end);
     for (const fragment of [
+      '`pr-evidence-links`',
       '`PR evidence links`',
       '`pull_request`',
       '`opened`',
@@ -978,14 +1082,19 @@ describe('CI workflow', () => {
       '`pull-requests: read`',
       '最新 PR 正文',
       'Before/After',
+      '`needs`',
+      '`continue-on-error`',
+      '短路',
     ]) {
       expect(section, `README CI section must document ${fragment}`).toContain(fragment);
     }
   });
 
   it('documents the gating verify check order in README as the workflow runs it', () => {
-    // The README list is the human-facing contract for the verify order.
+    // The README list is the human-facing contract for the verify order; the
+    // independent evidence job is not part of it.
     expect(readmeCiCheckOrder()).toEqual(VERIFY_CHECK_ORDER);
+    expect(readmeCiCheckOrder()).not.toContain('PR evidence links');
 
     const namedSteps = steps
       .map((step) => step.name)

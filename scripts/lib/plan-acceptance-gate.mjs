@@ -4,15 +4,17 @@
  *
  * The registry below is the single source of truth for three things:
  *
- * - the gating `verify` steps in `.github/workflows/ci.yml`, in execution
- *   order (preparation/setup steps such as `npm ci` or `Generate doc test
- *   counts` are not gates and are listed in `VERIFY_PREPARATION_STEPS`);
+ * - the gating steps of the remote `verify` job in `.github/workflows/ci.yml`,
+ *   in execution order (preparation/setup steps such as `npm ci` or
+ *   `Generate doc test counts` are not gates and are listed in
+ *   `VERIFY_PREPARATION_STEPS`);
  * - the equivalent local step in `scripts/run-ci-container.mjs`, where
  *   `npm run ci:container` runs every default gate and `--e2e` additionally
  *   runs `test:e2e` and `check:e2e-flakes`;
- * - the gates that only the remote PR workflow can run (`PR evidence links`
- *   and `WebKit narrow screenshot smoke test`), which are registered as
- *   automatic exemptions instead of local steps.
+ * - the gates that only the remote PR workflow can run: the independent
+ *   `pr-evidence-links` job (pull_request events only) and the `WebKit narrow
+ *   screenshot smoke test` step in `verify`, which are registered as automatic
+ *   exemptions instead of local steps.
  *
  * `parseAcceptanceGates()` is pure: it never reads files or runs commands. It
  * scans a task's `acceptance` text for the full local gate entry, individual
@@ -39,17 +41,21 @@ export const EXEMPTION_SYNTAX = '豁免 <门禁项>（由 <task-id> 承接）';
 export const EXEMPTION_EXAMPLE = '豁免 test:e2e（由 t2 承接）';
 
 /**
- * Ordered gating steps of the CI `verify` job.
+ * Ordered gating steps of the remote CI workflow.
  *
- * `remoteStep` must equal the `name` of a `run` step in ci.yml.
- * `localStep` is the canonical step name in `scripts/run-ci-container.mjs`
- * (`null` for remote-only gates). `enabledBy` says whether the step belongs to
- * the default local entry (`default`), is appended by `--e2e` (`e2e`), or runs
- * only in the remote pull-request workflow (`remote`).
+ * `remoteJob` names the ci.yml job that owns the gate. Gates in `verify` follow
+ * its execution order; `pr-evidence-links` is an independent pull_request-only
+ * job, not a `verify` step. `remoteStep` must equal the `name` of a `run` step
+ * in `remoteJob`. `localStep` is the canonical step name in
+ * `scripts/run-ci-container.mjs` (`null` for remote-only gates). `enabledBy`
+ * says whether the step belongs to the default local entry (`default`), is
+ * appended by `--e2e` (`e2e`), or runs only in the remote pull-request
+ * workflow (`remote`).
  */
 export const ACCEPTANCE_GATES = Object.freeze([
   Object.freeze({
     id: 'pre-commit',
+    remoteJob: 'verify',
     remoteStep: 'Run pre-commit checks',
     localStep: 'pre-commit',
     enabledBy: 'default',
@@ -59,16 +65,18 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'pr-evidence-links',
+    remoteJob: 'pr-evidence-links',
     remoteStep: 'PR evidence links',
     localStep: null,
     enabledBy: 'remote',
     autoExempt: true,
     remoteOnlyReason:
-      '只在 pull_request 事件运行，需要 PR 正文、改动文件与 GITHUB_TOKEN，并通过网络校验证据 URL 返回 200；本地容器入口没有等价步骤，登记为自动豁免。',
+      '由独立的 pr-evidence-links job 运行，只在 pull_request 事件触发，需要 PR 正文、改动文件与 GITHUB_TOKEN，并通过网络校验证据 URL 返回 200；本地容器入口没有等价步骤，登记为自动豁免。',
     aliases: Object.freeze(['check:pr-evidence-links']),
   }),
   Object.freeze({
     id: 'typecheck',
+    remoteJob: 'verify',
     remoteStep: 'Typecheck',
     localStep: 'typecheck',
     enabledBy: 'default',
@@ -78,6 +86,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'lint',
+    remoteJob: 'verify',
     remoteStep: 'Lint and module boundaries',
     localStep: 'lint',
     enabledBy: 'default',
@@ -87,6 +96,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'test:unit',
+    remoteJob: 'verify',
     remoteStep: 'Unit tests',
     localStep: 'test:unit',
     enabledBy: 'default',
@@ -96,6 +106,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'verify:doc-counts',
+    remoteJob: 'verify',
     remoteStep: 'Verify doc test counts',
     localStep: 'verify:doc-counts',
     enabledBy: 'default',
@@ -105,6 +116,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'verify:screenshots:doc-dims',
+    remoteJob: 'verify',
     remoteStep: 'Screenshot doc dimensions',
     localStep: 'verify:screenshots:doc-dims',
     enabledBy: 'default',
@@ -114,6 +126,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'verify:screenshots:sha256',
+    remoteJob: 'verify',
     remoteStep: 'Screenshot evidence sha256 manifest',
     localStep: 'verify:screenshots:sha256',
     enabledBy: 'default',
@@ -123,6 +136,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'build',
+    remoteJob: 'verify',
     remoteStep: 'Production build',
     localStep: 'build',
     enabledBy: 'default',
@@ -132,6 +146,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'check:pages-build',
+    remoteJob: 'verify',
     remoteStep: 'Pages build check',
     localStep: 'check:pages-build',
     enabledBy: 'default',
@@ -141,6 +156,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'check:pwa',
+    remoteJob: 'verify',
     remoteStep: 'PWA artifacts',
     localStep: 'check:pwa',
     enabledBy: 'default',
@@ -150,6 +166,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'check:budget',
+    remoteJob: 'verify',
     remoteStep: 'Bundle budget',
     localStep: 'check:budget',
     enabledBy: 'default',
@@ -159,6 +176,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'check:budget-docs',
+    remoteJob: 'verify',
     remoteStep: 'Budget docs',
     localStep: 'check:budget-docs',
     enabledBy: 'default',
@@ -168,6 +186,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'check:score-baseline',
+    remoteJob: 'verify',
     remoteStep: 'Score baseline bytes',
     localStep: 'check:score-baseline',
     enabledBy: 'default',
@@ -177,6 +196,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'score',
+    remoteJob: 'verify',
     remoteStep: 'Score baseline',
     localStep: 'score',
     enabledBy: 'default',
@@ -186,6 +206,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'test:e2e',
+    remoteJob: 'verify',
     remoteStep: 'End-to-end tests',
     localStep: 'test:e2e',
     enabledBy: 'e2e',
@@ -195,6 +216,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'check:e2e-flakes',
+    remoteJob: 'verify',
     remoteStep: 'Check target e2e flakes',
     localStep: 'check:e2e-flakes',
     enabledBy: 'e2e',
@@ -204,6 +226,7 @@ export const ACCEPTANCE_GATES = Object.freeze([
   }),
   Object.freeze({
     id: 'webkit-narrow-smoke',
+    remoteJob: 'verify',
     remoteStep: 'WebKit narrow screenshot smoke test',
     localStep: null,
     enabledBy: 'remote',

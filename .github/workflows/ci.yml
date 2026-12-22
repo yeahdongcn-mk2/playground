@@ -11,6 +11,32 @@ permissions:
   pull-requests: read
 
 jobs:
+  # Issue #1773: the PR evidence-link gate runs in its own pull_request-only
+  # job instead of inside verify. A failing evidence gate must not
+  # short-circuit verify's typecheck, lint, unit, build and later gates:
+  # verify still runs every gate, while the workflow as a whole still fails on
+  # this job's non-zero exit (no continue-on-error, and deliberately no needs
+  # dependency between the two jobs).
+  pr-evidence-links:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Only pull requests have a PR body and changed-file list to check.
+      # GITHUB_TOKEN with `pull-requests: read` lets the script read the PR
+      # files API when the event payload omits changed paths; --check-urls
+      # also requires every evidence URL to return HTTP 200.
+      - name: PR evidence links
+        run: npm run check:pr-evidence-links -- --check-urls
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -96,16 +122,6 @@ jobs:
 
       - name: Run pre-commit checks
         run: pre-commit run --all-files --show-diff-on-failure
-
-      # Evidence-link gate: only pull requests have a PR body and changed-file
-      # list to check. GITHUB_TOKEN with `pull-requests: read` lets the script
-      # read the PR files API when the event payload omits changed paths;
-      # --check-urls also requires every evidence URL to return HTTP 200.
-      - name: PR evidence links
-        if: github.event_name == 'pull_request'
-        run: npm run check:pr-evidence-links -- --check-urls
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Typecheck
         run: npm run typecheck
