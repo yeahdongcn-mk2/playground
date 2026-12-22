@@ -181,6 +181,15 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1691/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1691.test.ts` 只读校验 24 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、README 复采命令与来源链接、以及本节来源索引的不可变链接，不启动浏览器或容器。
 
+## 贪食蛇双人同屏 Before/After 来源（Issue #1694 / 子任务 t2）
+
+- 目的：记录贪食蛇双人同屏（two-player duel）DOM 视图的真实 Before / After 证据：Before 基线 ready 层没有 `snake-duel-start` 双人入口；After 桌面 ready 层出现可见的「双人对战」入口，对局进行中显示两条蛇与两侧分数，结算层显示「玩家 1 胜」及「再来一局」「返回大厅」。
+- 证据入口与逐图说明：[`evidence/plan-1694/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1694/README.md)（仓库内相对入口 [`evidence/plan-1694/`](../../evidence/plan-1694/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json`、`before-product-tree.json`、`after-product-tree.json` 与 **6 张 PNG**（桌面 `1440×1000` 的开始层 Before / After、双人对局进行中、双人结算层，以及窄屏 `320×640` 开始层 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `572d08f6c5c9194e4a825217bebf8131b41338a3`（`572d08f6`），产品树摘要 `57e0967b3ee1b261ff9db725d6a8e385ba51b6171aed346a8f62d1f641e354b2`（171 个文件）；源码固定链接：[Before `snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/572d08f6c5c9194e4a825217bebf8131b41338a3/src/games/snake/snake-view.ts)、[Before `snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/572d08f6c5c9194e4a825217bebf8131b41338a3/src/games/snake/snake.css)。After：当前产品树 `250fd86ff6528297258b9a21bd181ce0c10431c1`（`250fd86f`），产品树摘要 `958d06a4532e70162d8d5dbddd1eb31a31c808fbe1f265b76ba701aa3c9905cd`（171 个文件）；源码固定链接：[After `snake-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/250fd86ff6528297258b9a21bd181ce0c10431c1/src/games/snake/snake-view.ts)、[After `snake.css`](https://github.com/yeahdongcn-mk2/playground/blob/250fd86ff6528297258b9a21bd181ce0c10431c1/src/games/snake/snake.css)。后续文档 / 测试 / 证据提交不改变该产品树摘要。
+- 场景与口径：固定 debug hash `#/games/snake?debug=1&seed=37`；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC、固定时钟 `2026-12-22T12:00:00Z`；桌面 `1440×1000` 与窄屏 `320×640` 视口截图都走固定容器 desktop 目标（DPR 1）；对局进行中与结算层用 Playwright fake clock 确定性推进 480ms / 2000ms（得分 `10 / 0`、玩家 1 胜），不依赖真实帧时序。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1694/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1694.test.ts` 只读校验 6 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、README 复采命令与来源链接、以及本节来源索引的不可变链接，不启动浏览器或容器。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。
