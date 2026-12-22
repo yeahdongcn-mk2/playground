@@ -32,6 +32,19 @@ import {
 import { snakeConfigForDifficulty } from './difficulty';
 import { resolveDebugSeed, resolveDebugTicks } from './debug';
 import type { SnakeScene, SnakeSceneCallbacks } from './scene';
+import { SnakeDuel, type SnakeDuelSnapshot } from './duel';
+import { SnakeDuelScene } from './duel-scene';
+import {
+  DUEL_CLASS_NAMES,
+  DUEL_TEST_IDS,
+  type SnakeDuelSceneCallbacks,
+} from './duel-view-contract';
+import {
+  DUEL_ACTION_LABELS,
+  DUEL_ENTRY_LABEL,
+  DUEL_PLAYER_LABELS,
+  duelResultLabel,
+} from './duel-view-copy';
 import {
   captureSnakeRunState,
   parseSnakeRunState,
@@ -118,6 +131,18 @@ const VIEW_HTML = `
 
     <div class="snake-layout">
       <div class="snake-main">
+        <div class="${DUEL_CLASS_NAMES.hud}" data-testid="${DUEL_TEST_IDS.hud}" hidden>
+          <div class="${DUEL_CLASS_NAMES.player} ${DUEL_CLASS_NAMES.player1}" data-testid="${DUEL_TEST_IDS.player1}">
+            <span class="${DUEL_CLASS_NAMES.playerLabel}" data-testid="${DUEL_TEST_IDS.player1Label}">${DUEL_PLAYER_LABELS.player1}</span>
+            <strong class="${DUEL_CLASS_NAMES.playerScore}" data-testid="${DUEL_TEST_IDS.player1Score}">0</strong>
+          </div>
+          <div class="${DUEL_CLASS_NAMES.player} ${DUEL_CLASS_NAMES.player2}" data-testid="${DUEL_TEST_IDS.player2}">
+            <span class="${DUEL_CLASS_NAMES.playerLabel}" data-testid="${DUEL_TEST_IDS.player2Label}">${DUEL_PLAYER_LABELS.player2}</span>
+            <strong class="${DUEL_CLASS_NAMES.playerScore}" data-testid="${DUEL_TEST_IDS.player2Score}">0</strong>
+          </div>
+          <button class="button button--ghost ${DUEL_CLASS_NAMES.pause}" type="button" data-testid="${DUEL_TEST_IDS.pause}">暂停</button>
+          <button class="button button--ghost ${DUEL_CLASS_NAMES.restart}" type="button" data-testid="${DUEL_TEST_IDS.restart}">重开</button>
+        </div>
         <div class="snake-stage">
           <div class="snake-board" data-testid="snake-board"></div>
           <div class="snake-overlay" data-testid="overlay" role="group" aria-labelledby="snake-overlay-title">
@@ -132,6 +157,19 @@ const VIEW_HTML = `
                 <button class="button button--primary" type="button" data-action="primary" disabled>
                   开始游戏
                 </button>
+              </div>
+              <div class="${DUEL_CLASS_NAMES.entry}">
+                <button class="${DUEL_CLASS_NAMES.start}" type="button" data-testid="${DUEL_TEST_IDS.start}">${DUEL_ENTRY_LABEL}</button>
+              </div>
+            </div>
+          </div>
+          <div class="${DUEL_CLASS_NAMES.overlay}" data-testid="${DUEL_TEST_IDS.overlay}" role="group" aria-labelledby="duel-result-title" hidden>
+            <div class="${DUEL_CLASS_NAMES.result}" data-testid="${DUEL_TEST_IDS.result}">
+              <p class="panel-kicker">DUEL</p>
+              <h2 id="duel-result-title" class="${DUEL_CLASS_NAMES.resultTitle}" data-testid="${DUEL_TEST_IDS.resultTitle}"></h2>
+              <div class="${DUEL_CLASS_NAMES.actions}">
+                <button class="${DUEL_CLASS_NAMES.playAgain}" type="button" data-testid="${DUEL_TEST_IDS.playAgain}">${DUEL_ACTION_LABELS.playAgain}</button>
+                <button class="${DUEL_CLASS_NAMES.backToLobby}" type="button" data-testid="${DUEL_TEST_IDS.backToLobby}">${DUEL_ACTION_LABELS.backToLobby}</button>
               </div>
             </div>
           </div>
@@ -229,6 +267,27 @@ function openingSeed(start?: GameStart): number {
   return nextSeed();
 }
 
+/** Seed that opens a duel round; a debug `?seed=` pins it deterministically. */
+function openingDuelSeed(): number {
+  const debugSeed = debugSeedFromHash();
+  return debugSeed === undefined ? nextSeed() : debugSeed >>> 0;
+}
+
+/** Freeze a fresh duel snapshot so the debug seam cannot mutate live state. */
+function freezeDuelSnapshot(snapshot: SnakeDuelSnapshot): SnakeDuelSnapshot {
+  const freeze = (value: unknown): void => {
+    if (value === null || typeof value !== 'object' || Object.isFrozen(value)) {
+      return;
+    }
+    Object.freeze(value);
+    for (const nested of Object.values(value as Record<string, unknown>)) {
+      freeze(nested);
+    }
+  };
+  freeze(snapshot);
+  return snapshot;
+}
+
 export async function mountSnake(
   root: HTMLElement,
   services: GameServices,
@@ -293,6 +352,43 @@ export async function mountSnake(
   const lengthElement = query<HTMLElement>(root, '[data-testid="length"]');
   const speedElement = query<HTMLElement>(root, '[data-testid="speed"]');
   const announcer = query<HTMLElement>(root, '[data-testid="announcer"]');
+  const duelStartButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.start}"]`,
+  );
+  const duelHud = query<HTMLElement>(root, `[data-testid="${DUEL_TEST_IDS.hud}"]`);
+  const duelPlayer1Score = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.player1Score}"]`,
+  );
+  const duelPlayer2Score = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.player2Score}"]`,
+  );
+  const duelPauseButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.pause}"]`,
+  );
+  const duelRestartButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.restart}"]`,
+  );
+  const duelOverlay = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+  );
+  const duelResultTitle = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.resultTitle}"]`,
+  );
+  const duelPlayAgainButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.playAgain}"]`,
+  );
+  const duelBackToLobbyButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.backToLobby}"]`,
+  );
 
   // Seed of the round currently on screen: the mount seed until the player
   // restarts, then the fresh seed drawn for each restarted round. The engine
@@ -320,6 +416,14 @@ export async function mountSnake(
     }
   };
   let engine = buildEngine();
+  /**
+   * Duel (two-player) state. While a duel is active the single-player engine,
+   * its scene and every persistence or best-score path stay untouched.
+   */
+  let duelActive = false;
+  let duel: SnakeDuel | null = null;
+  let duelScene: SnakeDuelScene | null = null;
+  let duelPaused = false;
   /**
    * Validated saved round waiting behind the ready prompt. It stays untouched
    * byte-for-byte until the player chooses to continue or start over.
@@ -405,7 +509,12 @@ export async function mountSnake(
    * byte-for-byte untouched until the player continues or discards it.
    */
   function persistRunSave(): void {
-    if (destroyed || pendingResume !== null || runSaveMode === null) {
+    if (
+      destroyed ||
+      duelActive ||
+      pendingResume !== null ||
+      runSaveMode === null
+    ) {
       return;
     }
     const status = engine.currentStatus;
@@ -622,7 +731,7 @@ export async function mountSnake(
    * round's initial tier.
    */
   function applyDifficulty(next: ChallengeDifficulty): void {
-    if (next === currentDifficulty) {
+    if (duelActive || next === currentDifficulty) {
       return;
     }
     currentDifficulty = next;
@@ -716,7 +825,7 @@ export async function mountSnake(
     recorded: boolean,
     claimedByCurrentRound: boolean,
   ): void {
-    if (destroyed || difficulty !== currentDifficulty) {
+    if (destroyed || duelActive || difficulty !== currentDifficulty) {
       return;
     }
     const state = engine.state;
@@ -756,7 +865,7 @@ export async function mountSnake(
   }
 
   function sync(result?: StepResult, announcement?: AnnouncerEvent): void {
-    if (destroyed) {
+    if (destroyed || duelActive) {
       return;
     }
     const state = engine.state;
@@ -980,6 +1089,9 @@ export async function mountSnake(
   }
 
   function restartRun(): void {
+    if (duelActive) {
+      return;
+    }
     // Clear before restarting so even a round that ends immediately gets a
     // fresh settlement instead of keeping the previous run's link.
     clearSettlementActions();
@@ -996,6 +1108,9 @@ export async function mountSnake(
   }
 
   function primaryAction(): void {
+    if (duelActive) {
+      return;
+    }
     if (pendingResume !== null) {
       resumeRun();
       return;
@@ -1027,7 +1142,7 @@ export async function mountSnake(
   }
 
   function pauseToggle(): void {
-    if (pendingResume !== null) {
+    if (duelActive || pendingResume !== null) {
       return;
     }
     blurActiveElement();
@@ -1040,7 +1155,7 @@ export async function mountSnake(
   }
 
   function handleDirection(direction: Direction): void {
-    if (pendingResume !== null) {
+    if (duelActive || pendingResume !== null) {
       return;
     }
     if (engine.currentStatus === 'ready') {
@@ -1126,14 +1241,53 @@ export async function mountSnake(
     runtime = createCanvas2D({
       parent: boardElement,
       ariaLabel: '贪食蛇棋盘',
-      onUpdate: (time, delta) => scene?.update(time, delta),
-      onResize: (size) => scene?.resize(size),
-      onKeyDown: (event) => scene?.keyDown(event),
-      onKeyUp: (event) => scene?.keyUp(event),
-      onPointerDown: (point, event) => scene?.pointerDown(point, event),
-      onPointerMove: (point, event) => scene?.pointerMove(point, event),
-      onPointerUp: (point, event) => scene?.pointerUp(point, event),
-      onPointerLeave: (point, event) => scene?.pointerLeave(point, event),
+      onUpdate: (time, delta) => {
+        if (duelActive) {
+          duelScene?.update(time, delta);
+        } else {
+          scene?.update(time, delta);
+        }
+      },
+      onResize: (size) => {
+        scene?.resize(size);
+        if (duelActive) {
+          duelScene?.resize(size);
+        }
+      },
+      onKeyDown: (event) => {
+        if (duelActive) {
+          duelScene?.keyDown(event);
+        } else {
+          scene?.keyDown(event);
+        }
+      },
+      onKeyUp: (event) => {
+        if (duelActive) {
+          duelScene?.keyUp(event);
+        } else {
+          scene?.keyUp(event);
+        }
+      },
+      onPointerDown: (point, event) => {
+        if (!duelActive) {
+          scene?.pointerDown(point, event);
+        }
+      },
+      onPointerMove: (point, event) => {
+        if (!duelActive) {
+          scene?.pointerMove(point, event);
+        }
+      },
+      onPointerUp: (point, event) => {
+        if (!duelActive) {
+          scene?.pointerUp(point, event);
+        }
+      },
+      onPointerLeave: (point, event) => {
+        if (!duelActive) {
+          scene?.pointerLeave(point, event);
+        }
+      },
       onReady: () => scene?.notifyReady(),
     });
     scene.attach(runtime);
@@ -1156,6 +1310,130 @@ export async function mountSnake(
     throw new Error('The Snake 2D runtime failed to initialize.');
   }
   const activeRuntime = runtime;
+
+  /** Read-only duel snapshot for the debug seam; null outside a duel. */
+  function readDuelSnapshot(): SnakeDuelSnapshot | null {
+    if (!duelActive || duelScene === null) {
+      return null;
+    }
+    const snapshot = duelScene.snapshot();
+    return snapshot === null ? null : freezeDuelSnapshot(snapshot);
+  }
+
+  /** Repaint the duel HUD, stage status and settlement layer from the rules. */
+  function renderDuel(): void {
+    if (duel === null) {
+      return;
+    }
+    const state = duel.snapshot();
+    const finished = state.status === 'over';
+    gameRoot.dataset.status = finished
+      ? 'gameover'
+      : duelPaused
+        ? 'paused'
+        : state.status;
+    setText(duelPlayer1Score, String(state.player1.score));
+    setText(duelPlayer2Score, String(state.player2.score));
+    duelPauseButton.textContent = duelPaused ? '继续' : '暂停';
+    duelPauseButton.disabled = finished;
+    duelRestartButton.disabled = false;
+    overlay.hidden = true;
+    duelHud.hidden = false;
+    duelOverlay.hidden = !finished;
+    if (finished) {
+      setText(duelResultTitle, duelResultLabel(state.winner) ?? '');
+    }
+  }
+
+  /** Pause or resume the running duel from its button or P / Escape. */
+  function toggleDuelPause(): void {
+    if (!duelActive || duel === null || duelScene === null) {
+      return;
+    }
+    const scenePaused = duelScene.paused;
+    if (duel.currentStatus !== 'running' && !scenePaused) {
+      return;
+    }
+    blurActiveElement();
+    duelScene.setPaused(!scenePaused);
+    duelPaused = duelScene.paused;
+    renderDuel();
+  }
+
+  /** Restart the duel from its opening with a fresh round seed. */
+  function restartDuel(): void {
+    if (duel === null || duelScene === null) {
+      return;
+    }
+    blurActiveElement();
+    duel.reset(nextSeed());
+    duel.start();
+    duelScene.resetRunState();
+    duelPaused = false;
+    renderDuel();
+  }
+
+  const duelCallbacks: SnakeDuelSceneCallbacks = {
+    onStep() {
+      renderDuel();
+    },
+    onDirection() {
+      // The duel scene already queued the mapped turn on its own rules instance.
+    },
+    onPauseToggle() {
+      duelPaused = duelScene?.paused ?? false;
+      renderDuel();
+    },
+    onRestart() {
+      restartDuel();
+    },
+  };
+
+  /** Enter the two-player duel from the ready layer, without touching storage. */
+  function startDuel(): void {
+    if (duelActive || destroyed) {
+      return;
+    }
+    blurActiveElement();
+    duelActive = true;
+    duel = new SnakeDuel({ seed: openingDuelSeed() });
+    duelScene = new SnakeDuelScene(
+      duel,
+      duelCallbacks,
+      services.reduceMotion,
+    );
+    duelScene.attach(activeRuntime);
+    duel.start();
+    duelPaused = false;
+    clearSettlementActions();
+    hideResumeControls();
+    primaryButton.disabled = true;
+    pauseButton.disabled = true;
+    restartButton.disabled = true;
+    centerDpadButton.disabled = true;
+    for (const difficultyButton of difficultyButtons) {
+      difficultyButton.disabled = true;
+    }
+    renderDuel();
+  }
+
+  function returnToLobby(): void {
+    window.location.hash = '#/';
+  }
+
+  duelStartButton.addEventListener('click', startDuel, { signal: listenerSignal });
+  duelPauseButton.addEventListener('click', toggleDuelPause, {
+    signal: listenerSignal,
+  });
+  duelRestartButton.addEventListener('click', restartDuel, {
+    signal: listenerSignal,
+  });
+  duelPlayAgainButton.addEventListener('click', restartDuel, {
+    signal: listenerSignal,
+  });
+  duelBackToLobbyButton.addEventListener('click', returnToLobby, {
+    signal: listenerSignal,
+  });
 
   primaryButton.addEventListener('click', primaryAction, { signal: listenerSignal });
   pauseButton.addEventListener('click', pauseToggle, { signal: listenerSignal });
@@ -1194,6 +1472,9 @@ export async function mountSnake(
     if (debugTicksPaused) {
       return;
     }
+    if (duelActive) {
+      return;
+    }
     if (document.hidden) {
       pausedByVisibility = engine.currentStatus === 'running';
       if (engine.currentStatus === 'running') {
@@ -1216,6 +1497,9 @@ export async function mountSnake(
   document.addEventListener('visibilitychange', onVisibilityChange, { signal: listenerSignal });
 
   const onWindowBlur = (): void => {
+    if (duelActive) {
+      return;
+    }
     if (!debugTicksPaused && engine.currentStatus === 'running') {
       engine.pause();
       sync();
@@ -1228,6 +1512,7 @@ export async function mountSnake(
     window.__playground = {
       gameId: 'snake',
       getState: () => engine.state,
+      getDuelState: readDuelSnapshot,
     };
   }
 
@@ -1238,7 +1523,9 @@ export async function mountSnake(
       if (destroyed) {
         return;
       }
-      persistRunSave();
+      if (!duelActive) {
+        persistRunSave();
+      }
       destroyed = true;
       controller.abort();
       clearSettlementActions();
@@ -1246,6 +1533,9 @@ export async function mountSnake(
       if (window.__playground?.gameId === 'snake') {
         delete window.__playground;
       }
+      duelScene?.destroy();
+      duelScene = null;
+      duel = null;
       scene?.destroy();
       activeRuntime.destroy();
     },
