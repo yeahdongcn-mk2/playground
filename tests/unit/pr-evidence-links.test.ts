@@ -27,6 +27,7 @@ const EVIDENCE_PATH = 'evidence/plan-1480/README.md';
 const PURE_RULE_PATHS = [
   'src/app/router.ts',
   'src/core/game.ts',
+  'src/core/input.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
   'src/games/2048/difficulty.ts',
@@ -465,6 +466,51 @@ describe('classifyPrEvidenceChangedFile', () => {
     }
   });
 
+  it('classifies src/core/input.ts as pure-rule while same-directory tests skip evidence and real UI still requires it', () => {
+    const inputRules = 'src/core/input.ts';
+    const inputTest = 'src/core/input.test.ts';
+
+    expect(classifyPrEvidenceChangedFile(inputRules)).toBe('pure-rule');
+    expect(classifyPrEvidenceChangedFile(inputTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([inputRules, inputTest])).toBe(
+      false,
+    );
+    expect(
+      validatePrEvidenceLinks('No links.', {
+        changedFiles: [inputRules, inputTest],
+      }),
+    ).toEqual({
+      ok: true,
+      requiresEvidence: false,
+      missing: [],
+      issues: [],
+    });
+
+    for (const uiPath of [
+      'src/games/snake/snake-view.ts',
+      'src/games/2048/view.ts',
+      'src/games/2048/palette.ts',
+      'src/games/breakout/palette.ts',
+      'src/games/tetris/palette.ts',
+      'src/games/snake/snake.css',
+      'src/styles/app.css',
+    ]) {
+      expect(classifyPrEvidenceChangedFile(uiPath), uiPath).toBe('ui');
+      const mixedFiles = [inputRules, uiPath];
+      const label = mixedFiles.join(', ');
+      expect(requiresPrEvidenceForChangedFiles(mixedFiles), label).toBe(true);
+      const result = validatePrEvidenceLinks('No links.', {
+        changedFiles: mixedFiles,
+      });
+      expect(result.requiresEvidence, label).toBe(true);
+      expect(result.ok, label).toBe(false);
+      expect(result.missing.map(({ group }) => group), label).toEqual([
+        'before',
+        'after',
+      ]);
+    }
+  });
+
   it('classifies src views, scenes, entries and DOM/Canvas/CSS runtime as UI', () => {
     const uiPaths = [
       'src/games/snake/snake-view.ts',
@@ -481,7 +527,6 @@ describe('classifyPrEvidenceChangedFile', () => {
       'src/games/snake/index.ts',
       'src/games/registry.ts',
       'src/core/dom.ts',
-      'src/core/input.ts',
       'src/engine/canvas2d.ts',
       'src/games/view-runtime.ts',
       'src/styles/app.css',
@@ -612,6 +657,8 @@ describe('requiresPrEvidenceForChangedFiles', () => {
     expect(requiresPrEvidenceForChangedFiles([])).toBe(false);
     expect(
       requiresPrEvidenceForChangedFiles([
+        'src/core/input.ts',
+        'src/core/input.test.ts',
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
@@ -914,6 +961,8 @@ describe('validatePrEvidenceLinks', () => {
   it('skips Before/After evidence for allow-listed pure-rule src modules and colocated tests', () => {
     const result = validatePrEvidenceLinks('No evidence links.', {
       changedFiles: [
+        'src/core/input.ts',
+        'src/core/input.test.ts',
         'src/core/storage.ts',
         'src/core/storage.test.ts',
         'src/games/challenge-start.ts',
