@@ -1,0 +1,232 @@
+{
+  "title": "2048 hub card controls copy Before / After evidence (Issue #1745)",
+  "baselineCommit": "29300ba8bb822916e6c3936f66427b6db3882e20",
+  "baselineShort": "29300ba8",
+  "afterCommit": "c08b81f5c8dcdcc6d07c1ffafa9eb3028bb1d7a1",
+  "afterShort": "c08b81f5",
+  "provenance": {
+    "before": {
+      "commit": "29300ba8bb822916e6c3936f66427b6db3882e20",
+      "indexSha256": "f989b5ce4f95299b4c799f0f758361e55a20dbf42b3ff3b3f751ab0e1de8aeed"
+    },
+    "after": {
+      "commit": "c08b81f5c8dcdcc6d07c1ffafa9eb3028bb1d7a1",
+      "indexSha256": "6629292aae0b2d3c879f8d9368f5c7ac698a42506a9487cbea92a5a6cae6de4f"
+    }
+  },
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1745/capture.mjs",
+  "engine": "chromium",
+  "browserVersion": "156.0.8078.80",
+  "theme": "dark",
+  "reducedMotion": "reduce",
+  "locale": "zh-CN",
+  "timezone": "UTC",
+  "page": "#/",
+  "cardTopOffset": 96,
+  "beforePort": 4699,
+  "afterPort": 4698,
+  "viewports": [
+    {
+      "kind": "desktop",
+      "name": "desktop-1440x1000",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "kind": "mobile",
+      "name": "mobile-320x640",
+      "width": 320,
+      "height": 640
+    }
+  ],
+  "expectedCardGenre": {
+    "before": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始",
+    "after": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始"
+  },
+  "records": [
+    {
+      "name": "before-hub-2048-card-desktop-1440x1000.png",
+      "phase": "before",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "fa794c0787e9216cd7481fce175055630ca125225c25b97ac3bfd0b72a061942",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/2048",
+        "cardGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始",
+        "cardText": "Canvas 2D 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 610.28125,
+          "left": 729,
+          "right": 1063.5,
+          "width": 334.5,
+          "height": 514.09375
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "before-hub-2048-card-mobile-320x640.png",
+      "phase": "before",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "36763906bdb653a6414efe2dbcc3449da17f283f04ceec1cf72a27e5d0a12b9f",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/2048",
+        "cardGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始",
+        "cardText": "Canvas 2D 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.40625,
+          "bottom": 582.5,
+          "left": 12,
+          "right": 312,
+          "width": 300,
+          "height": 486.09375
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": true,
+        "controlsAfter": false,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-2048-card-desktop-1440x1000.png",
+      "phase": "after",
+      "viewport": "desktop-1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "png": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "b2d4cd9bc3db756047cb6aaa8f5a90d2e0eb80509c20d94275b6e0d6101c7d77",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/2048",
+        "cardGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始",
+        "cardText": "Canvas 2D 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.1875,
+          "bottom": 633.328125,
+          "left": 729,
+          "right": 1063.5,
+          "width": 334.5,
+          "height": 537.140625
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        }
+      },
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    },
+    {
+      "name": "after-hub-2048-card-mobile-320x640.png",
+      "phase": "after",
+      "viewport": "mobile-320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 2,
+      "png": {
+        "width": 640,
+        "height": 1280
+      },
+      "sha256": "5b815c3ed03e61543bf11d1d129bf8eb864985d4bc092c8e3b4826ca406b5674",
+      "state": {
+        "title": "Playground Arcade · 六款游戏，打开就玩",
+        "h1": "街机厅开场，今天这一局。",
+        "cardHref": "#/games/2048",
+        "cardGenre": "益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始",
+        "cardText": "Canvas 2D 2 4 8 16 32 64 128 2048 益智 · 数字 · 方向键 / WASD 滑动 · 触屏在棋盘上滑动 · Space / Enter 开始 / 继续 · P / Esc 暂停 / 继续 · R 开始 / 重新开始 2048 Twenty Forty-Eight 滑动 4×4 棋盘，让相同数字合并翻倍。每次有效移动都会生成新方块，无路可走时结束。键盘、鼠标与触屏都能玩。 成就 0/2 最近游玩 还没玩过 打开 →",
+        "cardRect": {
+          "top": 96.40625,
+          "bottom": 628.59375,
+          "left": 12,
+          "right": 312,
+          "width": 300,
+          "height": 532.1875
+        },
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        }
+      },
+      "assertions": {
+        "cardVisible": true,
+        "cardFullyInViewport": true,
+        "controlsBefore": false,
+        "controlsAfter": true,
+        "noHorizontalOverflow": true,
+        "pageErrors": 0
+      }
+    }
+  ]
+}
