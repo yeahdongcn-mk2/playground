@@ -3,7 +3,7 @@
 本目录是 Issue #1690 在最终 `main` 上重采的 2048 键盘闭环、操作面板键帽文案与 ready 主按钮焦点 Before / After 真实构建截图证据。改动把 `src/games/2048/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('2048')` 驱动，新增「空格 / Enter 开始 / 继续」与「P / Esc 暂停 / 继续」两行，补齐 `P` / `Esc` 暂停与继续的键盘闭环，并在路由挂载后保留视图设置的 ready 主按钮焦点。
 
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有方向键 / 触屏 / `R` 三行；按 `P` 没有暂停行为，状态保持「进行中」；ready 主按钮「开始游戏」不持有焦点（焦点落在路由视图容器）。
-- **After 变更**：`29300ba8bb822916e6c3936f66427b6db3882e20`（最终运行时树；包含 ready 主按钮焦点修复 `5c4502f0fd8818915c03f57e0996ea3a44c00110` / `eb7e5795ceae20ba2f775fbfa9d56de639a0e833`，`src/` 与该修复一致）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；ready 主按钮「开始游戏」持有焦点；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
+- **After 变更**：`29300ba8bb822916e6c3936f66427b6db3882e20`（最终运行时树；包含 ready 主按钮焦点修复，即未合入分支提交 `5c4502f0fd8818915c03f57e0996ea3a44c00110` 的等价合并提交 `eb7e5795ceae20ba2f775fbfa9d56de639a0e833`，`src/` 与该修复一致）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；ready 主按钮「开始游戏」持有焦点；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按实际决定面板文案与焦点的源码 sha256 钉住两棵树，漂移即拒绝采集。
 

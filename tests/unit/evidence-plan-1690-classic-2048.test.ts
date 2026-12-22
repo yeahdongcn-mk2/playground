@@ -437,10 +437,6 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     expect(report.baselineShort).toBe(BEFORE_SHORT);
     expect(report.afterCommit).toBe(AFTER_COMMIT);
     expect(report.afterShort).toBe(AFTER_SHORT);
-    expect(
-      report.afterCommit,
-      'After must not precede the ready focus fix',
-    ).not.toBe('64b0516d839445f0f1210a0b8b42395af957d708');
     expect(report.provenance).toEqual({
       before: {
         commit: BEFORE_COMMIT,
@@ -531,6 +527,12 @@ describe('evidence/plan-1690-classic-2048 evidence guard', () => {
     ]) {
       expect(readme, `README contains ${expected}`).toContain(expected);
     }
+    expect(
+      readme,
+      'README explains the focus fix merge commit equivalence',
+    ).toContain(
+      `\`${FOCUS_FIX_COMMIT}\` 的等价合并提交 \`${FOCUS_FIX_MERGE_COMMIT}\``,
+    );
     expect(
       readme,
       '2048 keeps its established READY copy',
