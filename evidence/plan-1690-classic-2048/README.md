@@ -3,7 +3,7 @@
 本目录是 Issue #1690 在最新 `main` 上重落 2048 键盘闭环（取代冲突的旧 PR #1740）的真实构建截图证据。改动把 `src/games/2048/view.ts` 的操作面板 `<kbd>` 改由共享 `src/share/keyboard-controls.ts` 的 `keyboardKeycapFor` / `keyboardKeycapsFor('2048')` 驱动，新增「空格 / Enter 开始 / 继续」与「P / Esc 暂停 / 继续」两行，并补齐 `P` / `Esc` 暂停与继续的键盘闭环。
 
 - **Before 基线**：`9cd2abae4877eaff0b2b40a1585fc665993e63fc`（`main`）。操作面板只有方向键 / 触屏 / `R` 三行；按 `P` 没有暂停行为，状态保持「进行中」。
-- **After 变更**：`64b0516d839445f0f1210a0b8b42395af957d708`（本任务产品提交，即本证据提交的父提交）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
+- **After 变更**：`64b0516d839445f0f1210a0b8b42395af957d708`（本任务产品提交；`src/games/2048/view.ts` 在该提交后未再变化，证据于 `f7e7a398dea6261c35be3e0c84a1992d403923ef` 重新采集）。操作面板 5 行，方向键帽仍按 `W A S D` 排列；同一「开始 + ArrowLeft 合并 + P」场景显示「已暂停」并播报「游戏已暂停」。
 
 两棵提交源码树都由宿主 `git archive` 取出，经 `vite build` 与 `generate-pwa.mjs` 真实生产构建后由 `vite preview` 提供页面；采集脚本在构建前按 `src/games/2048/view.ts` 的 sha256 钉住两棵树（Before `3d1b1348b7974773dafdf18b629f8a77186ef8c871e5ab0612202eee8c41bf40`，After `157edaaf9b09cae677264a7ca861ae1738dca849a5190e846640733bd62991d5`），漂移即拒绝采集。
 
