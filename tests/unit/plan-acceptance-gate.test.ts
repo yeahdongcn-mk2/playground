@@ -314,7 +314,12 @@ describe('parseAcceptanceGates coverage', () => {
   });
 
   it('recognizes full non-targeted Vitest/test runs', () => {
-    for (const command of ['npm test', 'npx vitest run', 'vitest run']) {
+    for (const command of [
+      'npm test',
+      'npx vitest run',
+      'vitest run',
+      '；vitest run',
+    ]) {
       const result = parseAcceptanceGates(command);
       expect(result.covered, command).toEqual(['test:unit']);
       expect(result.directedTests, command).toEqual([]);
@@ -336,6 +341,10 @@ describe('parseAcceptanceGates coverage', () => {
       '用 vitest 跑 tests/unit/foo.test.ts',
       '单测由 vitest 执行',
       '用vitest跑 tests/unit/foo.test.ts',
+      // Followed by ASCII command tokens with no prose after vitest, so only
+      // the command-start boundary check keeps them out of covered/directedTests.
+      '用vitest run',
+      '用vitest run src/foo.ts',
     ]) {
       const result = parseAcceptanceGates(acceptance);
       expect(result.covered, acceptance).toEqual([]);
