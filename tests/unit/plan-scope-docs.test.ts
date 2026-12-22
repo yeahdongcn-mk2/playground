@@ -8,7 +8,10 @@ import {
   MIN_TASKS,
   USAGE,
 } from '../../scripts/check-plan-scope.mjs';
-import { GENERATED_ARTIFACTS } from '../../scripts/lib/generated-artifacts.mjs';
+import {
+  ACCEPTANCE_SELF_COVERAGE_CHECKS,
+  GENERATED_ARTIFACTS,
+} from '../../scripts/lib/generated-artifacts.mjs';
 
 /**
  * Documentation contract for `npm run plan:check-scope` (#856 t2; sibling
@@ -110,6 +113,54 @@ function expectDeclarationCoverageContract(label: string, text: string): void {
     text.replaceAll('`', ''),
     `${label} 缺少声明存在性以仓库根（CLI 当前工作目录）为准的说明`,
   ).toContain(DECLARATION_LOCATION_DOC);
+}
+
+/**
+ * Structural phrases the three documents and `USAGE` must state about the
+ * acceptance-required scope coverage (#1727/t2). Token names and artifact IDs
+ * are read from `ACCEPTANCE_SELF_COVERAGE_CHECKS` so the registry stays the
+ * single source of truth; the check-to-artifact pairing is asserted from that
+ * registry in `expectAcceptanceCoverageContract`.
+ */
+const ACCEPTANCE_COVERAGE_CONTRACT = [
+  '任务验收标准 acceptance',
+  '（含「单测」）或 ci:container 时对应该任务 scope 命中的全部',
+  'commit=with-change 产物',
+  '命中时该任务必须在自身 scope 覆盖对应产物的',
+  '全部 paths',
+  '同口径',
+  '不能由 depends_on 下游收尾',
+  '任务代缴',
+  '未要求这些检查时仍按各产物自身的 scopeCoverage 规则覆盖',
+];
+
+function normalizeContractText(text: string): string {
+  return text.replaceAll('`', '').replace(/\s+/g, ' ');
+}
+
+function expectAcceptanceCoverageContract(label: string, text: string): void {
+  const plain = normalizeContractText(text);
+  for (const fragment of ACCEPTANCE_COVERAGE_CONTRACT) {
+    expect(plain, `${label} 缺少验收-范围规则 ${fragment}`).toContain(fragment);
+  }
+  for (const rule of ACCEPTANCE_SELF_COVERAGE_CHECKS) {
+    expect(plain, `${label} 缺少验收检查令牌 ${rule.token}`).toContain(
+      rule.token,
+    );
+    if (rule.artifactIds === null) {
+      expect(
+        plain,
+        `${label} 缺少 ${rule.token} 对应全部 with-change 产物的说明`,
+      ).toContain('该任务 scope 命中的全部');
+      continue;
+    }
+    for (const artifactId of rule.artifactIds) {
+      expect(
+        plain,
+        `${label} 缺少 ${rule.token} → ${artifactId} 的产物映射`,
+      ).toContain(`${rule.token} 时对应 ${artifactId} 产物`);
+    }
+  }
 }
 
 /** One `##` section, up to the next `##` heading. */
@@ -343,5 +394,24 @@ describe('文档与 plan:check-scope CLI 的契约一致', () => {
       );
       expect(text, `${label} 缺少 --help`).toContain('--help');
     }
+  });
+});
+
+describe('三份文档对验收检查命令自身 scope 覆盖规则的一致契约', () => {
+  it('README.md、docs/framework.md 与 AGENTS.md 都写明 acceptance 检查命令的自身 scope 覆盖规则', () => {
+    expectAcceptanceCoverageContract(
+      'AGENTS.md 生成产物规则',
+      section(AGENTS, AGENTS_SCOPE_HEADING),
+    );
+    for (const [label, text] of [
+      ['README.md', readmeCommandRows(COMMAND).join('\n')],
+      ['docs/framework.md 第 13 节', frameworkCommandNote()],
+    ] as const) {
+      expectAcceptanceCoverageContract(label, text);
+    }
+  });
+
+  it('--help 与三份文档的验收-范围规则一致', () => {
+    expectAcceptanceCoverageContract('USAGE', USAGE);
   });
 });
