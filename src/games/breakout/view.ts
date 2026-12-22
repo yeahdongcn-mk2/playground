@@ -17,6 +17,11 @@ import {
 import { readBestScore } from '../../share/best-scores';
 import { recordBestScore } from '../../share/best-score-lock';
 import {
+  announcerMessageFor,
+  keyboardKeycapFor,
+  keyboardKeycapsFor,
+} from '../../share/keyboard-controls';
+import {
   clearRunSave,
   readRunSave,
   runSaveModeForStart,
@@ -77,6 +82,57 @@ const STATUS_LABELS: Readonly<Record<BreakoutStatus, string>> = {
   levelclear: '已过关',
   gameover: '已结束',
 };
+
+/**
+ * Codes whose keycaps the control panel displays, in the established visual
+ * order. Labels still come from the shared Breakout keyboard contract so the
+ * panel cannot drift from `src/share/keyboard-controls.ts`. The shared table's
+ * reserved up/down codes are intentionally not shown.
+ */
+const BREAKOUT_PANEL_CODES = [
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyA',
+  'KeyD',
+  'Space',
+  'Enter',
+  'KeyP',
+  'Escape',
+  'KeyR',
+] as const;
+
+/** Render one panel `<kbd>` from the shared Breakout keycap contract. */
+function breakoutKeycap(code: string): string {
+  const shared = keyboardKeycapsFor('breakout');
+  const keycap = keyboardKeycapFor('breakout', code);
+  if (
+    keycap === null ||
+    !shared.some((entry) => entry.code === code && entry.keycap === keycap)
+  ) {
+    throw new Error(`Missing shared Breakout keycap for "${code}".`);
+  }
+  return `<kbd data-code="${code}">${keycap}</kbd>`;
+}
+
+/** Build the operation panel from the shared Breakout keycap contract. */
+function breakoutControlsHtml(): string {
+  const shared = keyboardKeycapsFor('breakout');
+  for (const code of BREAKOUT_PANEL_CODES) {
+    if (!shared.some((entry) => entry.code === code)) {
+      throw new Error(`Missing shared Breakout keyboard control for "${code}".`);
+    }
+  }
+  return `<div>
+              <dt>
+                ${breakoutKeycap('ArrowLeft')}${breakoutKeycap('ArrowRight')}<span class="key-divider">/</span>${breakoutKeycap('KeyA')}${breakoutKeycap('KeyD')}
+              </dt>
+              <dd>移动挡板</dd>
+            </div>
+            <div><dt>${breakoutKeycap('Space')} / ${breakoutKeycap('Enter')}</dt><dd>发球 / 继续</dd></div>
+            <div><dt>${breakoutKeycap('KeyP')} / ${breakoutKeycap('Escape')}</dt><dd>暂停 / 继续</dd></div>
+            <div><dt>${breakoutKeycap('KeyR')}</dt><dd>重新开始</dd></div>
+            <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>`;
+}
 
 /** Render one selector button per difficulty tier, marking the active one. */
 function difficultyButtonsHtml(active: BreakoutDifficulty): string {
@@ -150,15 +206,7 @@ const VIEW_HTML = `
           <p class="panel-kicker">CONTROLS</p>
           <h2>操作</h2>
           <dl class="control-list">
-            <div>
-              <dt>
-                <kbd>←</kbd><kbd>→</kbd><span class="key-divider">/</span><kbd>A</kbd><kbd>D</kbd>
-              </dt>
-              <dd>移动挡板</dd>
-            </div>
-            <div><dt><kbd>空格</kbd> / <kbd>Enter</kbd></dt><dd>发球 / 继续</dd></div>
-            <div><dt><kbd>R</kbd></dt><dd>重新开始</dd></div>
-            <div><dt><span class="pointer-glyph" aria-hidden="true"></span> 触屏</dt><dd>在球场上拖动挡板</dd></div>
+            ${breakoutControlsHtml()}
           </dl>
         </div>
 
@@ -640,6 +688,14 @@ export async function mountBreakout(
   const fixedStepCount = debugStepCount();
   let started = pendingResume === null && engine.currentStatus !== 'ready';
   let lastStatus: BreakoutStatus = engine.currentStatus;
+  /**
+   * View-level pause for the KeyP / Escape shortcut. The engine and run-save
+   * schema stay unchanged: pausing stops the runtime and locks input while the
+   * round is running, and resuming continues the same snapshot.
+   */
+  let paused = false;
+  /** Visible status last painted, used to move focus only on transitions. */
+  let lastDisplayStatus: BreakoutStatus | 'paused' | null = null;
   let activeScene: BreakoutScene | null = null;
   let scene: BreakoutScene | null = null;
   let runtime: Canvas2DRuntime | null = null;
@@ -779,15 +835,28 @@ export async function mountBreakout(
 
   function sync(): void {
     const state = engine.state;
+    if (state.status !== 'running') {
+      paused = false;
+    }
     const showResume = !started && pendingResume !== null;
     // A saved running round is shown as a ready opening until the player
     // chooses 继续上一局 or 重新开始; the debug opening's fresh engine is not
-    // resumed behind the choice.
-    const displayStatus =
-      showResume && state.status === 'running' ? 'ready' : state.status;
+    // resumed behind the choice. An active round can also be view-paused.
+    const displayStatus: BreakoutStatus | 'paused' =
+      state.status === 'running' && paused
+        ? 'paused'
+        : showResume && state.status === 'running'
+          ? 'ready'
+          : state.status;
+    if (displayStatus === 'running' && overlay.contains(document.activeElement)) {
+      // Hiding the overlay while one of its buttons owns focus would leave
+      // focus on an invisible element and let it swallow later game shortcuts.
+      blurActiveElement();
+    }
+    activeScene?.setPaused?.(paused);
     if (displayStatus !== 'running') {
       // A drag captured during play must not keep steering the paddle behind
-      // the life-lost / level-clear / game-over overlay.
+      // the life-lost / level-clear / paused / game-over overlay.
       activeScene?.releasePointer?.();
     }
     gameRoot.dataset.status = displayStatus;
@@ -844,7 +913,10 @@ export async function mountBreakout(
     setText(bestElement, String(bestScore));
     setText(livesElement, String(state.lives));
     setText(levelElement, String(state.level));
-    setText(statusElement, STATUS_LABELS[state.status]);
+    setText(
+      statusElement,
+      displayStatus === 'paused' ? '已暂停' : STATUS_LABELS[state.status],
+    );
     setText(speedElement, String(Math.round(state.ballSpeed)));
     setText(bricksLeftElement, String(state.bricks.length));
 
@@ -861,6 +933,12 @@ export async function mountBreakout(
       );
       overlayScore.hidden = true;
       setText(primaryButton, showResume ? '继续上一局' : '开始游戏');
+    } else if (displayStatus === 'paused') {
+      setText(overlayKicker, 'PAUSED');
+      setText(overlayTitle, '已暂停');
+      setText(overlayBody, '按 P、Esc、空格或点击按钮继续。');
+      overlayScore.hidden = true;
+      setText(primaryButton, '继续游戏');
     } else if (state.status === 'ready') {
       setText(overlayKicker, 'LIFE LOST');
       setText(overlayTitle, '漏球了');
@@ -903,10 +981,15 @@ export async function mountBreakout(
     if (state.status !== lastStatus) {
       announce(state.status);
       lastStatus = state.status;
-      if (state.status === 'levelclear' || state.status === 'gameover') {
-        primaryButton.focus({ preventScroll: true });
-      }
     }
+
+    // Move focus with the visible primary action on first paint and whenever
+    // the visible status changes (ready / paused / settlement). Repeated syncs
+    // of the same state never steal focus from the settlement actions.
+    if (displayStatus !== 'running' && displayStatus !== lastDisplayStatus) {
+      primaryButton.focus({ preventScroll: true });
+    }
+    lastDisplayStatus = displayStatus;
 
     // Persist an unfinished round on every state change, and remove the key
     // as soon as the round settles. The check runs inside sync so tick, pause
@@ -1059,6 +1142,7 @@ export async function mountBreakout(
     if (next === currentDifficulty) {
       return;
     }
+    paused = false;
     pendingResume = null;
     runSaveActive = false;
     clearStoredRunSave();
@@ -1085,7 +1169,7 @@ export async function mountBreakout(
   function announce(status: BreakoutStatus): void {
     switch (status) {
       case 'running':
-        setText(announcer, '游戏开始');
+        setText(announcer, announcerMessageFor('breakout', 'start'));
         break;
       case 'ready':
         if (started) {
@@ -1096,12 +1180,13 @@ export async function mountBreakout(
         setText(announcer, `第 ${engine.state.level} 关清空`);
         break;
       case 'gameover':
-        setText(announcer, '游戏结束，生命用完了');
+        setText(announcer, announcerMessageFor('breakout', 'end'));
         break;
     }
   }
 
   function startRun(): void {
+    paused = false;
     blurActiveElement();
     // Starting a fresh round from the ready screen abandons any pending resume
     // entry so it can never resurface for the new round.
@@ -1145,6 +1230,7 @@ export async function mountBreakout(
   }
 
   function nextLevelRun(): void {
+    paused = false;
     blurActiveElement();
     clearSettlementActions();
     if (!engine.nextLevel()) {
@@ -1162,6 +1248,7 @@ export async function mountBreakout(
   }
 
   function restartRun(): void {
+    paused = false;
     blurActiveElement();
     clearSettlementActions();
     pendingResume = null;
@@ -1190,7 +1277,44 @@ export async function mountBreakout(
     sync();
   }
 
+  /** Pause the current round and announce it; no-op outside active play. */
+  function pauseGame(): void {
+    if (!started || engine.currentStatus !== 'running' || paused) {
+      return;
+    }
+    paused = true;
+    releaseGameInput();
+    runtime?.pause();
+    setText(announcer, announcerMessageFor('breakout', 'pause'));
+    sync();
+  }
+
+  /** Resume a paused round without restarting or changing its saved state. */
+  function resumeGame(): void {
+    if (!paused) {
+      return;
+    }
+    paused = false;
+    services.audio.unlock();
+    setText(announcer, announcerMessageFor('breakout', 'resume'));
+    resumeAfterResumeChoice();
+    sync();
+  }
+
+  /** Toggle the view-level pause with the shared KeyP / Escape shortcuts. */
+  function togglePause(): void {
+    if (paused) {
+      resumeGame();
+    } else {
+      pauseGame();
+    }
+  }
+
   function primaryAction(): void {
+    if (paused) {
+      resumeGame();
+      return;
+    }
     if (!started && pendingResume !== null) {
       resumeRun();
       return;
@@ -1239,7 +1363,7 @@ export async function mountBreakout(
 
   const onWindowFocus = (): void => {
     windowFocused = true;
-    if (pendingResume !== null) {
+    if (pendingResume !== null || paused) {
       return;
     }
     if (!document.hidden && !debugStepsPaused) {
@@ -1283,6 +1407,7 @@ export async function mountBreakout(
       gameRoot.dataset.debugSteps = String(steps);
     },
     onPrimaryAction: primaryAction,
+    onPauseToggle: togglePause,
     onRestart: restartRun,
   };
   try {
@@ -1308,7 +1433,7 @@ export async function mountBreakout(
       parent: boardElement,
       ariaLabel: '打砖块球场',
       onUpdate: (time, delta) => {
-        if (pendingResume !== null) {
+        if (pendingResume !== null || paused) {
           return;
         }
         scene?.update(time, delta);
@@ -1427,7 +1552,7 @@ export async function mountBreakout(
    * once the page returns.
    */
   function resumeAfterResumeChoice(): void {
-    if (!document.hidden && windowFocused && !debugStepsPaused) {
+    if (!document.hidden && windowFocused && !debugStepsPaused && !paused) {
       runtime?.resume();
     }
   }
@@ -1441,6 +1566,7 @@ export async function mountBreakout(
       return false;
     }
     pendingResume = null;
+    paused = false;
     currentDifficulty = saved.difficulty;
     roundSeed = saved.seed >>> 0;
     roundConfig = { difficulty: currentDifficulty };
@@ -1471,7 +1597,7 @@ export async function mountBreakout(
     activeScene = nextScene;
     nextScene.attach(activeRuntime);
 
-    setText(announcer, '继续上一局');
+    setText(announcer, announcerMessageFor('breakout', 'resume'));
     services.audio.unlock();
     services.audio.play('start');
     resumeAfterResumeChoice();
@@ -1565,6 +1691,8 @@ export async function mountBreakout(
       writeCurrentRunSave(true);
     } else if (pendingResume !== null) {
       // Keep the opening paused until the player picks resume or restart.
+    } else if (paused) {
+      // Keep a view-paused round paused when the tab becomes visible again.
     } else if (windowFocused && !debugStepsPaused) {
       activeRuntime.resume();
     }
