@@ -1,0 +1,1012 @@
+{
+  "script": "evidence/plan-1694/capture.mjs",
+  "issue": 1694,
+  "subtask": "t2",
+  "title": "贪食蛇双人同屏真实 Before / After 证据（Issue #1694 / 子任务 t2）",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1694/capture.mjs",
+  "baselineCommit": "572d08f6c5c9194e4a825217bebf8131b41338a3",
+  "baselineShort": "572d08f6",
+  "afterCommit": "250fd86ff6528297258b9a21bd181ce0c10431c1",
+  "afterShort": "250fd86f",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1694-before",
+      "commit": "572d08f6c5c9194e4a825217bebf8131b41338a3",
+      "short": "572d08f6",
+      "productTreeSha256": "57e0967b3ee1b261ff9db725d6a8e385ba51b6171aed346a8f62d1f641e354b2",
+      "fileCount": 171,
+      "manifest": "before-product-tree.json",
+      "sources": {
+        "src/games/snake/snake-view.ts": "05badd9794ffda644d0317a40b4a14da1b4a814853c37be9cddccfe61c2a5f0f",
+        "src/games/snake/snake.css": "5c2deb2a6464af0e4028544f9eb87f4ae3a193d8e0e5180c157169b3a169a08b",
+        "src/games/snake/duel.ts": "c8482182dd213b13f8a21d1e45a605b501ba07d067912518838fc58e3d2f1bb7",
+        "src/games/snake/duel-scene.ts": "9a49946edfabe9508533ccf8ed9742824f63d6c34a6ef2a8fe50f46d2ca5093b",
+        "src/games/snake/duel-view-contract.ts": "2c8afc4cd578df1bbcd9532a003720f067375c751d7a6c01180fe56a280e3899",
+        "src/games/snake/duel-view-copy.ts": "553e6422a33c06de96b19f95361ff532fbbbf63e4eac6f3377eaa8ebd9089e3b",
+        "src/games/snake/debug.ts": "cc1113cf7f05c0fa2a5eb7776dd67646421536e6306d83f121e127e7cd13ac85"
+      }
+    },
+    "after": {
+      "root": ".plan/plan-1694-after",
+      "commit": "250fd86ff6528297258b9a21bd181ce0c10431c1",
+      "short": "250fd86f",
+      "productTreeSha256": "958d06a4532e70162d8d5dbddd1eb31a31c808fbe1f265b76ba701aa3c9905cd",
+      "fileCount": 171,
+      "manifest": "after-product-tree.json",
+      "sources": {
+        "src/games/snake/snake-view.ts": "fcad483d28a3b394ac920651cc4a38085752d201a60663fe64bbc40059be9b8e",
+        "src/games/snake/snake.css": "1cc791957cf8ef68905c86637485728153b4d69f664d65cdebfce26b5c7d941c",
+        "src/games/snake/duel.ts": "c8482182dd213b13f8a21d1e45a605b501ba07d067912518838fc58e3d2f1bb7",
+        "src/games/snake/duel-scene.ts": "9a49946edfabe9508533ccf8ed9742824f63d6c34a6ef2a8fe50f46d2ca5093b",
+        "src/games/snake/duel-view-contract.ts": "2c8afc4cd578df1bbcd9532a003720f067375c751d7a6c01180fe56a280e3899",
+        "src/games/snake/duel-view-copy.ts": "553e6422a33c06de96b19f95361ff532fbbbf63e4eac6f3377eaa8ebd9089e3b",
+        "src/games/snake/debug.ts": "cc1113cf7f05c0fa2a5eb7776dd67646421536e6306d83f121e127e7cd13ac85"
+      }
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "clock": "2026-12-22T12:00:00Z",
+  "seed": 37,
+  "page": "#/games/snake?debug=1&seed=37",
+  "viewports": [
+    {
+      "name": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "fullPage": false
+    },
+    {
+      "name": "320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 1,
+      "fullPage": false
+    }
+  ],
+  "scenarios": [
+    {
+      "scene": "ready",
+      "name": "开始层（READY）",
+      "url": "#/games/snake?debug=1&seed=37",
+      "phases": [
+        "before",
+        "after"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "steps": [
+        "打开固定 debug URL，等待 snake-game 进入 ready 且 READY 覆盖层可见",
+        "dark / prefers-reduced-motion: reduce / zh-CN / UTC / 固定时钟",
+        "Before：桌面与窄屏都没有 snake-duel-start；After：桌面入口可见且高 ≥44px，窄屏被样式隐藏"
+      ]
+    },
+    {
+      "scene": "duel-progress",
+      "name": "双人对局进行中",
+      "url": "#/games/snake?debug=1&seed=37",
+      "phases": [
+        "after"
+      ],
+      "viewports": [
+        "1440x1000"
+      ],
+      "advanceMs": 480,
+      "steps": [
+        "在固定时钟里点击 snake-duel-start 进入双人局，不按任何方向键",
+        "Playwright clock.runFor(480) 确定性推进到玩家 1 吃到开局果实后的运行态",
+        "两条蛇都存活，玩家 1 得分 10、玩家 2 得分 0，HUD 显示「玩家 1」「玩家 2」与暂停按钮「暂停」"
+      ]
+    },
+    {
+      "scene": "duel-result",
+      "name": "双人结算层（玩家 1 胜）",
+      "url": "#/games/snake?debug=1&seed=37",
+      "phases": [
+        "after"
+      ],
+      "viewports": [
+        "1440x1000"
+      ],
+      "advanceMs": 2000,
+      "steps": [
+        "同一固定时钟里点击入口后立刻向玩家 2 发送 W，让其向上撞墙",
+        "Playwright clock.runFor(2000) 确定性推进到结算态",
+        "标题「玩家 1 胜」，「再来一局」「返回大厅」可见、高 ≥44px 且在视口内，HUD 分数为 10 / 0"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "fileName": "before-ready-1440x1000.png",
+      "file": "evidence/plan-1694/before-ready-1440x1000.png",
+      "phase": "before",
+      "scene": "ready",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 374344,
+      "sha256": "cc50ff9d8bb3bfe4fb2d2aa96e52f508fe2b07e36fd69c9aeab32aa29ce9bedd",
+      "probe": {
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "hash": "#/games/snake?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "title": "吃掉果实，别撞墙"
+        },
+        "entry": null,
+        "hud": null,
+        "result": null,
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "snakeLength": 3
+        },
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-snake-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-absent",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "before-ready-320x640.png",
+      "file": "evidence/plan-1694/before-ready-320x640.png",
+      "phase": "before",
+      "scene": "ready",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 320,
+      "height": 640,
+      "bytes": 125817,
+      "sha256": "239cf0a45f3a5610d23419f751f19cf00a2542d43cd8900e16bcbbf6b03199fa",
+      "probe": {
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "hash": "#/games/snake?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "title": "吃掉果实，别撞墙"
+        },
+        "entry": null,
+        "hud": null,
+        "result": null,
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "snakeLength": 3
+        },
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864,
+          "clientHeight": 640
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-snake-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-absent",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-ready-1440x1000.png",
+      "file": "evidence/plan-1694/after-ready-1440x1000.png",
+      "phase": "after",
+      "scene": "ready",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 378216,
+      "sha256": "41517e4b745a95db2c2c4cfe0cf8ae1bc9ec24779fe8b7b7228401ac5e934111",
+      "probe": {
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "hash": "#/games/snake?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "title": "吃掉果实，别撞墙"
+        },
+        "entry": {
+          "text": "双人对战",
+          "display": "flex",
+          "visible": true,
+          "rect": {
+            "top": 596.296875,
+            "bottom": 641.84375,
+            "left": 406,
+            "right": 716,
+            "width": 310,
+            "height": 45.546875
+          }
+        },
+        "hud": {
+          "hidden": true,
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0",
+          "pauseText": "暂停"
+        },
+        "result": {
+          "hidden": true,
+          "visible": false,
+          "title": "",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "snakeLength": 3
+        },
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-snake-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-present",
+        "duel-entry-visible",
+        "duel-entry-copy",
+        "duel-entry-at-least-44px",
+        "duel-entry-in-viewport",
+        "duel-hud-starts-hidden",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-ready-320x640.png",
+      "file": "evidence/plan-1694/after-ready-320x640.png",
+      "phase": "after",
+      "scene": "ready",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 320,
+      "height": 640,
+      "bytes": 125817,
+      "sha256": "239cf0a45f3a5610d23419f751f19cf00a2542d43cd8900e16bcbbf6b03199fa",
+      "probe": {
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "hash": "#/games/snake?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "title": "吃掉果实，别撞墙"
+        },
+        "entry": {
+          "text": "双人对战",
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          }
+        },
+        "hud": {
+          "hidden": true,
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0",
+          "pauseText": "暂停"
+        },
+        "result": {
+          "hidden": true,
+          "visible": false,
+          "title": "",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "snakeLength": 3
+        },
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 1864,
+          "clientHeight": 640
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-snake-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-present",
+        "duel-entry-hidden-narrow",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-duel-progress-1440x1000.png",
+      "file": "evidence/plan-1694/after-duel-progress-1440x1000.png",
+      "phase": "after",
+      "scene": "duel-progress",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "advanceMs": 480,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 223912,
+      "sha256": "d313ecee063a0adccd4d55ff9e6c1c46a5c6eb1abda7f0bf975309aeb454774a",
+      "probe": {
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "hash": "#/games/snake?debug=1&seed=37",
+        "gameStatus": "running",
+        "readyOverlay": {
+          "hidden": true,
+          "visible": false,
+          "title": "吃掉果实，别撞墙"
+        },
+        "entry": {
+          "text": "双人对战",
+          "display": "flex",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          }
+        },
+        "hud": {
+          "hidden": false,
+          "display": "grid",
+          "visible": true,
+          "rect": {
+            "top": 192.140625,
+            "bottom": 314.828125,
+            "left": 221,
+            "right": 901,
+            "width": 680,
+            "height": 122.6875
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "10",
+          "player2Score": "0",
+          "pauseText": "暂停"
+        },
+        "result": {
+          "hidden": true,
+          "visible": false,
+          "title": "",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "duel": {
+          "width": 20,
+          "height": 20,
+          "status": "running",
+          "winner": null,
+          "stepMs": 144,
+          "food": {
+            "x": 18,
+            "y": 19
+          },
+          "player1": {
+            "snake": [
+              {
+                "x": 8,
+                "y": 10
+              },
+              {
+                "x": 7,
+                "y": 10
+              },
+              {
+                "x": 6,
+                "y": 10
+              },
+              {
+                "x": 5,
+                "y": 10
+              }
+            ],
+            "direction": "right",
+            "score": 10,
+            "alive": true
+          },
+          "player2": {
+            "snake": [
+              {
+                "x": 11,
+                "y": 10
+              },
+              {
+                "x": 12,
+                "y": 10
+              },
+              {
+                "x": 13,
+                "y": 10
+              }
+            ],
+            "direction": "left",
+            "score": 0,
+            "alive": true
+          }
+        },
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "snakeLength": 3
+        },
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "game-status-running",
+        "duel-snapshot-running",
+        "duel-two-snakes-alive",
+        "duel-two-snakes-moved",
+        "duel-scores",
+        "duel-hud-visible",
+        "duel-result-hidden",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-duel-result-1440x1000.png",
+      "file": "evidence/plan-1694/after-duel-result-1440x1000.png",
+      "phase": "after",
+      "scene": "duel-result",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "advanceMs": 2000,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 417982,
+      "sha256": "c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db",
+      "probe": {
+        "title": "贪食蛇 · Playground Arcade",
+        "h1": "贪食蛇 Snake",
+        "hash": "#/games/snake?debug=1&seed=37",
+        "gameStatus": "gameover",
+        "readyOverlay": {
+          "hidden": true,
+          "visible": false,
+          "title": "吃掉果实，别撞墙"
+        },
+        "entry": {
+          "text": "双人对战",
+          "display": "flex",
+          "visible": true,
+          "rect": {
+            "top": 564.171875,
+            "bottom": 609.71875,
+            "left": 565,
+            "right": 875,
+            "width": 310,
+            "height": 45.546875
+          }
+        },
+        "hud": {
+          "hidden": false,
+          "display": "grid",
+          "visible": true,
+          "rect": {
+            "top": 192.140625,
+            "bottom": 314.828125,
+            "left": 221,
+            "right": 901,
+            "width": 680,
+            "height": 122.6875
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "10",
+          "player2Score": "0",
+          "pauseText": "暂停"
+        },
+        "result": {
+          "hidden": false,
+          "visible": true,
+          "title": "玩家 1 胜",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 520.90625,
+              "bottom": 566.453125,
+              "left": 563,
+              "right": 715,
+              "width": 152,
+              "height": 45.546875
+            },
+            "visible": true
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 520.90625,
+              "bottom": 566.453125,
+              "left": 725,
+              "right": 877,
+              "width": 152,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        },
+        "duel": {
+          "width": 20,
+          "height": 20,
+          "status": "over",
+          "winner": "player1",
+          "stepMs": 144,
+          "food": {
+            "x": 18,
+            "y": 19
+          },
+          "player1": {
+            "snake": [
+              {
+                "x": 16,
+                "y": 10
+              },
+              {
+                "x": 15,
+                "y": 10
+              },
+              {
+                "x": 14,
+                "y": 10
+              },
+              {
+                "x": 13,
+                "y": 10
+              }
+            ],
+            "direction": "right",
+            "score": 10,
+            "alive": true
+          },
+          "player2": {
+            "snake": [
+              {
+                "x": 14,
+                "y": 0
+              },
+              {
+                "x": 14,
+                "y": 1
+              },
+              {
+                "x": 14,
+                "y": 2
+              }
+            ],
+            "direction": "up",
+            "score": 0,
+            "alive": false
+          }
+        },
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "snakeLength": 3
+        },
+        "storageKeys": [
+          "playground:v1:snake.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1246,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "game-status-gameover",
+        "duel-snapshot-over-player1-wins",
+        "duel-result-title",
+        "duel-result-actions",
+        "duel-hud-scores",
+        "png-dimensions"
+      ]
+    }
+  ],
+  "assertions": {
+    "before ready 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-snake-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-absent",
+      "png-dimensions"
+    ],
+    "before ready 320x640": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-snake-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-absent",
+      "png-dimensions"
+    ],
+    "after ready 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-snake-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-present",
+      "duel-entry-visible",
+      "duel-entry-copy",
+      "duel-entry-at-least-44px",
+      "duel-entry-in-viewport",
+      "duel-hud-starts-hidden",
+      "png-dimensions"
+    ],
+    "after ready 320x640": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-snake-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-present",
+      "duel-entry-hidden-narrow",
+      "png-dimensions"
+    ],
+    "after duel-progress 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "game-status-running",
+      "duel-snapshot-running",
+      "duel-two-snakes-alive",
+      "duel-two-snakes-moved",
+      "duel-scores",
+      "duel-hud-visible",
+      "duel-result-hidden",
+      "png-dimensions"
+    ],
+    "after duel-result 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "game-status-gameover",
+      "duel-snapshot-over-player1-wins",
+      "duel-result-title",
+      "duel-result-actions",
+      "duel-hud-scores",
+      "png-dimensions"
+    ]
+  }
+}
