@@ -5,8 +5,8 @@
   "title": "Breakout keyboard panel and pause loop Before / After evidence (Issue #1690)",
   "baselineCommit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
   "baselineShort": "9cd2abae",
-  "afterCommit": "758eb59c604a3be2f9daa9c8fa74d57925acce3c",
-  "afterShort": "758eb59c",
+  "afterCommit": "5c4502f0fd8818915c03f57e0996ea3a44c00110",
+  "afterShort": "5c4502f0",
   "provenance": {
     "before": {
       "commit": "9cd2abae4877eaff0b2b40a1585fc665993e63fc",
@@ -14,15 +14,17 @@
       "sceneSha256": "0221a935a2d5aa45e970b638103bcc1074660e975e36f33d511d132f4cef1c7e",
       "breakoutCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
       "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
-      "keyboardControlsSha256": null
+      "keyboardControlsSha256": null,
+      "appTsSha256": "632f8dacbf07eb77fdcab3a65d2fcd80c25c5c5c509ea2e639dd18cf0e3f4ad7"
     },
     "after": {
-      "commit": "758eb59c604a3be2f9daa9c8fa74d57925acce3c",
+      "commit": "5c4502f0fd8818915c03f57e0996ea3a44c00110",
       "viewSha256": "f4146fadeb5b7c63e10e2e57d30af8a312c83a4bf39f715eb31425fce3de9339",
       "sceneSha256": "aa8caf1cffb2728694848260ef5b4cb3fee507831d2b5e4943c35103e16b823a",
       "breakoutCssSha256": "795d461800764cdcef272a615d70fae8b2fa555cfa7a86543a8db316232019a8",
       "appCssSha256": "318f6302c6245b982208ae59c267a14f05064fc1ad0be6962d10fa18616331fa",
-      "keyboardControlsSha256": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a"
+      "keyboardControlsSha256": "b2b1f72d8dc1c9d110ea542733af521e9476897591d2b9c43ee9844be4d2215a",
+      "appTsSha256": "f4c5fa5041b0fea667ec375e9e37add22833db1bc3043c694ba996c76e9c411b"
     }
   },
   "captureCommand": "npm run screenshots:container -- evidence/plan-1690-classic-breakout/capture.mjs",
@@ -123,7 +125,8 @@
         "overlayHidden": false,
         "overlayKicker": "READY",
         "overlayTitle": "击碎整面砖墙",
-        "primaryText": "开始游戏"
+        "primaryText": "开始游戏",
+        "primaryFocused": false
       },
       "after": {
         "status": "待开始",
@@ -135,7 +138,8 @@
         "overlayHidden": false,
         "overlayKicker": "READY",
         "overlayTitle": "击碎整面砖墙",
-        "primaryText": "开始游戏"
+        "primaryText": "开始游戏",
+        "primaryFocused": true
       }
     },
     "paused": {
@@ -149,7 +153,8 @@
         "overlayHidden": true,
         "overlayKicker": "READY",
         "overlayTitle": "击碎整面砖墙",
-        "primaryText": "开始游戏"
+        "primaryText": "开始游戏",
+        "primaryFocused": false
       },
       "after": {
         "status": "已暂停",
@@ -161,7 +166,8 @@
         "overlayHidden": false,
         "overlayKicker": "PAUSED",
         "overlayTitle": "已暂停",
-        "primaryText": "继续游戏"
+        "primaryText": "继续游戏",
+        "primaryFocused": true
       }
     }
   },
@@ -478,8 +484,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 336966,
-      "sha256": "181c587c2b0bb8db37fc0028a65aeb1be2450c45808508757548b177970c11a0",
+      "bytes": 337602,
+      "sha256": "40f1da0ff6a58e0fd7f7bad0bd10c0a08428d3c07bab4467a87b74338aa5ae49",
       "url": "#/games/breakout?debug=1&seed=99&steps=0",
       "probe": {
         "status": "待开始",
@@ -493,7 +499,7 @@
         "overlayTitle": "击碎整面砖墙",
         "overlayBody": "← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。",
         "primaryText": "开始游戏",
-        "primaryFocused": false,
+        "primaryFocused": true,
         "panelDataCodes": [
           "ArrowLeft",
           "ArrowRight",
@@ -564,8 +570,8 @@
         "width": 1440,
         "height": 1000
       },
-      "bytes": 330245,
-      "sha256": "ee065ad96cd9125689d359ccd4a882b9412d777d23c2a1c28a35b47ae50662d1",
+      "bytes": 330244,
+      "sha256": "e87b1ffca9277706527e4dd7e28d40adc226fdd4a481df68139c24ec033b1586",
       "url": "#/games/breakout?debug=1&seed=99&steps=0",
       "probe": {
         "status": "已暂停",
@@ -650,8 +656,8 @@
         "width": 640,
         "height": 3770
       },
-      "bytes": 594336,
-      "sha256": "b58ca04e9b626c7afebf8e9ef3fb0fdf0f4af6b765fc4a0e201c4c467b9f5fcf",
+      "bytes": 595628,
+      "sha256": "f888674ec8e399765097da2a65ad0caae9ea1201b66927875f37c8dcf869ba8b",
       "url": "#/games/breakout?debug=1&seed=99&steps=0",
       "probe": {
         "status": "待开始",
@@ -665,7 +671,7 @@
         "overlayTitle": "击碎整面砖墙",
         "overlayBody": "← / → 或 A / D 移动挡板，按空格发球。接住小球，打光砖块即可过关。",
         "primaryText": "开始游戏",
-        "primaryFocused": false,
+        "primaryFocused": true,
         "panelDataCodes": [
           "ArrowLeft",
           "ArrowRight",
