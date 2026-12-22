@@ -4,7 +4,14 @@ export interface ParsedPlanScopeArgs {
 }
 
 export interface PlanScopeValidation {
+  /**
+   * Rule violations: structural and dependency errors, acceptance commands
+   * missing required CI `verify` gates (or invalid/self/nonexistent
+   * exemptions), generated-artifact scope coverage and sibling `.d.mts`
+   * declaration coverage.
+   */
   problems: string[];
+  /** Informational notes, such as `commit=never` generated counts. */
   hints: string[];
 }
 
@@ -34,6 +41,19 @@ export class PlanScopeIoError extends PlanScopeError {
 
 export function parseArgs(argv: readonly string[]): ParsedPlanScopeArgs;
 export function readPlan(planPath: string): unknown;
+/**
+ * Validate a parsed plan. In addition to the structural, dependency,
+ * generated-artifact and sibling `.d.mts` rules, each task's `acceptance` is
+ * parsed with `parseAcceptanceGates` from `./lib/plan-acceptance-gate.mjs`: it
+ * must cover every required gate of `.github/workflows/ci.yml`'s `verify` job
+ * (for example via `npm run ci:container -- --e2e`) or delegate a missing gate
+ * to an existing non-self task with `豁免 <门禁项>（由 <task-id> 承接）`.
+ * Targeted test commands do not satisfy the full `test:unit` gate, and
+ * remote-only gates are exempt automatically. A covered full `test:unit` gate
+ * (including `npx vitest run` or `npm test`) forces every hit
+ * `commit=with-change` artifact to be self-covered, just like the literal
+ * `test:unit` token.
+ */
 export function validatePlan(
   plan: unknown,
   options?: ValidatePlanOptions,
