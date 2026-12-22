@@ -109,19 +109,22 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
 
 /**
  * Explicit allow-list of `src/` paths that contain only pure rules, contracts,
- * display data or storage/validation utilities. A pure contract/display-data
- * module may carry user-visible display copy (such as keyboard action and
- * keycap labels) while its source is guarded by unit tests: no DOM, clock,
- * random source, storage or network access, and no imports of game views or
- * engines. Everything else under `src/` defaults to `ui` so new UI modules,
- * palettes, copy tables, layout geometry and online client views cannot
- * silently skip Before / After evidence. Add a path here only when the module
- * meets that pure contract; every entry must also exist in the repository tree
- * (the contract test checks both the file and the test inventory).
+ * input/focus predicates, display data or storage/validation utilities. A pure
+ * contract/display-data module may carry user-visible display copy (such as
+ * keyboard action and keycap labels), and an input/focus predicate may inspect
+ * the event target through DOM APIs without rendering; such modules add no
+ * rendered output, assets or styles, use no clock or random source, perform no
+ * network access, and import no game views or engines. Everything else under
+ * `src/` defaults to `ui` so new UI modules, palettes, copy tables, layout
+ * geometry and online client views cannot silently skip Before / After
+ * evidence. Add a path here only when the module meets that pure contract;
+ * every entry must also exist in the repository tree (the contract test checks
+ * both the file and the test inventory).
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
   'src/core/game.ts',
+  'src/core/input.ts',
   'src/core/storage.ts',
   'src/games/2048/debug.ts',
   'src/games/2048/difficulty.ts',

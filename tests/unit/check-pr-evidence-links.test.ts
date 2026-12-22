@@ -329,6 +329,31 @@ describe('main evidence validation', () => {
     expect(result.stdout).toContain('PR evidence links skipped');
   });
 
+  it('skips PRs that only change the shared input/focus rules and their colocated test even with --check-urls', async () => {
+    const { bodyFile, changedFilesFile } = makeInputs({
+      body: 'No evidence links.',
+      changedFiles: ['src/core/input.ts', 'src/core/dom.test.ts'],
+    });
+    const result = await runCli(
+      [
+        '--body-file',
+        bodyFile,
+        '--changed-files',
+        changedFilesFile,
+        '--check-urls',
+      ],
+      {
+        fetchImpl: makeFetch(() => {
+          throw new Error('unexpected network request');
+        }),
+      },
+    );
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('PR evidence links skipped');
+  });
+
   it('reads the PR body and changed files from the GITHUB_EVENT_PATH event JSON', async () => {
     const dir = makeTempDir();
     const eventFile = writeTempFile(
