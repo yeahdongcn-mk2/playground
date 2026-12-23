@@ -490,19 +490,21 @@ describe('classifyPrEvidenceChangedFile', () => {
     expect(PURE_RULE_PATHS).toContain(helpers);
     expect(classifyPrEvidenceChangedFile(helpers)).toBe('pure-rule');
     expect(classifyPrEvidenceChangedFile(helpersTest)).toBe('test');
+    expect(requiresPrEvidenceForChangedFiles([helpers])).toBe(false);
     expect(requiresPrEvidenceForChangedFiles([helpers, helpersTest])).toBe(
       false,
     );
-    expect(
-      validatePrEvidenceLinks('No links.', {
-        changedFiles: [helpers, helpersTest],
-      }),
-    ).toEqual({
-      ok: true,
-      requiresEvidence: false,
-      missing: [],
-      issues: [],
-    });
+    for (const changedFiles of [[helpers], [helpers, helpersTest]]) {
+      expect(
+        validatePrEvidenceLinks('No links.', { changedFiles }),
+        changedFiles.join(', '),
+      ).toEqual({
+        ok: true,
+        requiresEvidence: false,
+        missing: [],
+        issues: [],
+      });
+    }
 
     for (const uiPath of [
       'src/games/snake/snake-view.ts',
