@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /**
  * Real Before / After evidence for the Tetris two-player (duel) DOM view
- * (Issue #1838 / subtask t1).
+ * (Issue #1821 / subtask t2).
  *
- * - before: the current `main` baseline ba2d5b25. The Tetris ready layer has
- *   no `tetris-duel-start` two-player entry and no duel HUD or settlement
- *   layer; only single-player Tetris is visible.
- * - after: the PR #1836 product head 79f3e67e. The ready layer exposes the
- *   desktop-only `tetris-duel-start` entry, starting a duel paints the two
- *   player columns in the `duel-hud` HUD, and a finished round paints the
- *   `tetris-duel-result` settlement layer with「玩家 1 胜」and
- *   「再来一局」/「返回大厅」.
+ * - before: the fixed baseline b1883c98, before #1836 wired the duel DOM view.
+ *   It has no duel modules at all: the Tetris ready layer has no
+ *   `tetris-duel-start` two-player entry and no duel HUD or settlement layer;
+ *   only single-player Tetris is visible.
+ * - after: the current product tree 9c65177b (the main tree that carries the
+ *   #1836 duel DOM view plus the #1834 responsive CSS and the #1842 shared CSS
+ *   contract test helper; the evidence commit itself does not change the
+ *   product tree). The ready layer exposes the desktop-only
+ *   `tetris-duel-start` entry, a round in progress paints both boards and both
+ *   players' labels, scores, line counts and the garbage row sent to player 2,
+ *   and a finished round paints the `tetris-duel-result` settlement layer with
+ *   「玩家 1 胜」and「再来一局」/「返回大厅」.
  *
  * Both trees are prepared from fixed `git archive` snapshots on the host and
  * pinned by the aggregate product-tree sha256 before any Vite build runs. The
@@ -21,14 +25,14 @@
  *
  * Prepare the archive trees on the host (the container does not see git):
  *
- *   mkdir -p .plan/plan-1838-before .plan/plan-1838-after
- *   git archive ba2d5b252e072a1cc2cd243b3c8847a8036c23ce | tar -x -C .plan/plan-1838-before
- *   git archive 79f3e67e776679e94e0f174b1d1e8215cd3b9a73 | tar -x -C .plan/plan-1838-after
+ *   mkdir -p .plan/plan-1821-before .plan/plan-1821-after
+ *   git archive b1883c982ffe52b93d087fa48c1b5eb57a013f84 | tar -x -C .plan/plan-1821-before
+ *   git archive 9c65177b6a26c4c1b54fccd2e3e6f16c955c4263 | tar -x -C .plan/plan-1821-after
  *
  * Then run through the fixed container entry:
  *
  *   npm run deps:worktree # in a generated worktree
- *   npm run screenshots:container -- evidence/plan-1838/capture.mjs
+ *   npm run screenshots:container -- evidence/plan-1821/capture.mjs
  */
 import { createHash } from 'node:crypto';
 import {
@@ -77,26 +81,26 @@ import {
   digestProductTreeFiles,
 } from '../../scripts/lib/product-tree-provenance.mjs';
 
-const SCRIPT_NAME = 'evidence/plan-1838/capture.mjs';
-const EVIDENCE_DIR = 'evidence/plan-1838';
+const SCRIPT_NAME = 'evidence/plan-1821/capture.mjs';
+const EVIDENCE_DIR = 'evidence/plan-1821';
 const REPORT_NAME = 'capture-report.json';
 const BEFORE_PRODUCT_TREE_NAME = 'before-product-tree.json';
 const AFTER_PRODUCT_TREE_NAME = 'after-product-tree.json';
-const TEMP_DIR = '.plan/plan-1838-captures';
-const DEFAULT_PREVIEW_PORT = 4838;
-const BEFORE_ROOT = '.plan/plan-1838-before';
-const AFTER_ROOT = '.plan/plan-1838-after';
-const BEFORE_COMMIT = 'ba2d5b252e072a1cc2cd243b3c8847a8036c23ce';
-const AFTER_COMMIT = '79f3e67e776679e94e0f174b1d1e8215cd3b9a73';
+const TEMP_DIR = '.plan/plan-1821-captures';
+const DEFAULT_PREVIEW_PORT = 4842;
+const BEFORE_ROOT = '.plan/plan-1821-before';
+const AFTER_ROOT = '.plan/plan-1821-after';
+const BEFORE_COMMIT = 'b1883c982ffe52b93d087fa48c1b5eb57a013f84';
+const AFTER_COMMIT = '9c65177b6a26c4c1b54fccd2e3e6f16c955c4263';
 const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
 const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
 const BEFORE_PRODUCT_TREE_SHA256 =
-  '737bfa31b00a0dd0486d864c78ee66c000cab09eecaf94ae77c7a8c69671f179';
+  'f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa';
 const AFTER_PRODUCT_TREE_SHA256 =
-  '25dbe803ef584b73d7c5900f5d5f5193c90b96ab9c2221ebea21378e4854abf5';
-const BEFORE_FILE_COUNT = 175;
-const AFTER_FILE_COUNT = 175;
-const FIXED_CLOCK = '2026-12-23T12:00:00Z';
+  '033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92';
+const BEFORE_FILE_COUNT = 171;
+const AFTER_FILE_COUNT = 176;
+const FIXED_CLOCK = '2026-12-24T12:00:00Z';
 const SEED = 37;
 const TETRIS_HASH = `#/games/tetris?debug=1&seed=${String(SEED)}`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
@@ -107,7 +111,8 @@ const BOARD_HEIGHT = 20;
 const emptyRow = '.'.repeat(BOARD_WIDTH);
 const emptyBoardParam = Array.from({ length: BOARD_HEIGHT }, () => emptyRow).join('/');
 const bottomGapBoardParam = [
-  ...Array.from({ length: BOARD_HEIGHT - 1 }, () => emptyRow),
+  ...Array.from({ length: BOARD_HEIGHT - 2 }, () => emptyRow),
+  `${'I'.repeat(BOARD_WIDTH - 2)}..`,
   `${'I'.repeat(BOARD_WIDTH - 2)}..`,
 ].join('/');
 const fullBoardParam = Array.from(
@@ -133,6 +138,11 @@ const SOURCE_FILES = Object.freeze([
   'src/games/tetris/duel-view-contract.ts',
   'src/games/tetris/duel-view-copy.ts',
 ]);
+const BEFORE_REQUIRED_FILES = Object.freeze([
+  'src/games/tetris/tetris-view.ts',
+  'src/games/tetris/tetris.css',
+]);
+const AFTER_REQUIRED_FILES = SOURCE_FILES;
 const VIEWPORTS = Object.freeze([
   Object.freeze({
     name: '1440x1000',
@@ -241,6 +251,10 @@ function tetrisProbe() {
   storageKeys.sort();
   const duelApi = window.__playground?.getDuelState?.() ?? null;
   const single = window.__playground?.getState?.() ?? null;
+  const boardRow = (row) =>
+    row
+      .map((cell) => (cell === null ? '.' : cell === 'garbage' ? 'g' : cell))
+      .join('');
   const playerSummary = (player) => ({
     score: player.score,
     lines: player.lines,
@@ -248,6 +262,13 @@ function tetrisProbe() {
     alive: player.alive,
     next: player.next,
     activeType: player.active?.type ?? null,
+    pendingGarbage: player.pendingGarbage,
+    garbageRows: player.board.filter((row) => row.includes('garbage')).length,
+    garbageCells: player.board.reduce(
+      (total, row) => total + row.filter((cell) => cell === 'garbage').length,
+      0,
+    ),
+    board: player.board.map(boardRow),
   });
   const duelSnapshot =
     duelApi === null
@@ -651,10 +672,25 @@ async function captureProgress(browser, origin, records, assertionsByLabel) {
     assert(
       'duel-score-and-lines',
       probe.duel !== null &&
-        probe.duel.player1.score === 100 &&
-        probe.duel.player1.lines === 1 &&
+        probe.duel.player1.score === 300 &&
+        probe.duel.player1.lines === 2 &&
         probe.duel.player2.score === 0 &&
         probe.duel.player2.lines === 0,
+      JSON.stringify(probe.duel),
+    );
+    assert(
+      'duel-garbage-sent-to-player2',
+      probe.duel !== null &&
+        probe.duel.player1.pendingGarbage === 0 &&
+        probe.duel.player1.garbageRows === 0 &&
+        probe.duel.player2.pendingGarbage === 0 &&
+        probe.duel.player2.garbageRows === 1 &&
+        probe.duel.player2.garbageCells === 9 &&
+        probe.duel.player1.board.length === BOARD_HEIGHT &&
+        probe.duel.player2.board.length === BOARD_HEIGHT &&
+        probe.duel.player2.board[BOARD_HEIGHT - 1].split('').filter((cell) => cell === 'g').length === 9 &&
+        probe.duel.player2.board[BOARD_HEIGHT - 1].split('').filter((cell) => cell === '.').length === 1 &&
+        probe.duel.player1.board[BOARD_HEIGHT - 1] === emptyRow,
       JSON.stringify(probe.duel),
     );
     assert(
@@ -664,9 +700,9 @@ async function captureProgress(browser, origin, records, assertionsByLabel) {
         probe.hud.visible === true &&
         probe.hud.player1Label === '玩家 1' &&
         probe.hud.player2Label === '玩家 2' &&
-        probe.hud.player1Score === '100' &&
+        probe.hud.player1Score === '300' &&
         probe.hud.player2Score === '0' &&
-        probe.hud.player1Lines === '1' &&
+        probe.hud.player1Lines === '2' &&
         probe.hud.player2Lines === '0' &&
         probe.hud.player1Next === probe.duel?.player1.next &&
         probe.hud.player2Next === probe.duel?.player2.next &&
@@ -876,11 +912,11 @@ async function main() {
 
   const beforeTree = prepareTree(BEFORE_PATH, 'before', {
     commits: { before: BEFORE_COMMIT, after: AFTER_COMMIT },
-    requiredFiles: SOURCE_FILES,
+    requiredFiles: BEFORE_REQUIRED_FILES,
   });
   const afterTree = prepareTree(AFTER_PATH, 'after', {
     commits: { before: BEFORE_COMMIT, after: AFTER_COMMIT },
-    requiredFiles: SOURCE_FILES,
+    requiredFiles: AFTER_REQUIRED_FILES,
   });
   check(
     beforeTree.productTreeSha256 === BEFORE_PRODUCT_TREE_SHA256 &&
@@ -956,9 +992,9 @@ async function main() {
 
     const report = {
       script: SCRIPT_NAME,
-      issue: 1838,
-      subtask: 't1',
-      title: '俄罗斯方块双人视图真实 Before / After 证据（Issue #1838 / 子任务 t1）',
+      issue: 1821,
+      subtask: 't2',
+      title: '俄罗斯方块双人视图真实 Before / After 证据（Issue #1821 / 子任务 t2）',
       captureCommand: CAPTURE_COMMAND,
       baselineCommit: BEFORE_COMMIT,
       baselineShort: BEFORE_SHORT,
@@ -1018,8 +1054,8 @@ async function main() {
           keys: [...PROGRESS_KEYS],
           steps: [
             '固定 debug URL 钉住双方开局棋盘、棋子与下一块队列，点击 tetris-duel-start 进入双人局',
-            '向玩家 1 发送 ArrowRight ×4 与 Space 硬降，填满并消除底行；Playwright clock.runFor(50) 推进一帧',
-            '玩家 1 得分 100、消行 1；HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」',
+            '向玩家 1 发送 ArrowRight ×4 与 Space 硬降，填满并同时消除底部两行；Playwright clock.runFor(50) 推进一帧',
+            '玩家 1 得分 300、消行 2 并向玩家 2 发送 1 行垃圾行（底行 9 个实心垃圾格 + 1 个空洞）；HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」',
           ],
         },
         {

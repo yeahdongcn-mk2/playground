@@ -14,49 +14,55 @@ import {
 
 /**
  * Structural guard for the Tetris two-player (duel) Before / After evidence
- * added to PR #1836 (Issue #1838 / subtask t1).
+ * (Issue #1821 / subtask t2).
  *
- * The six PNGs are produced by `evidence/plan-1838/capture.mjs` inside the
- * fixed Playwright container from two git-archive product trees. Before is the
- * current `main` baseline ba2d5b25 (no `tetris-duel-start` entry, no duel HUD
- * or settlement layer); After is the PR #1836 product head 79f3e67e (desktop
- * `tetris-duel-start`, visible duel HUD in progress, and the「玩家 1 胜」
- * settlement layer). This suite never runs the capture or a browser: it
- * re-reads the committed bytes and fails when the file list, PNG sizes, byte
- * counts, sha256 values, report provenance, capture-script pins, or the README
- * Before / After groups and immutable links drift.
+ * The six PNGs are produced by `evidence/plan-1821/capture.mjs` inside the
+ * fixed Playwright container from two git-archive product trees. Before is
+ * the fixed baseline b1883c98 (before #1836, with no duel modules and no
+ * `tetris-duel-start` entry, duel HUD or settlement layer); After is the final
+ * product tree 9c65177b (desktop `tetris-duel-start`, two boards with both
+ * players' labels and scores, the garbage row sent to player 2 in progress,
+ * and the「玩家 1 胜」settlement layer). This suite never runs the capture or a
+ * browser: it re-reads the committed bytes and fails when the file list, PNG
+ * sizes, byte counts, sha256 values, report provenance, capture-script pins,
+ * the README Before / After groups or immutable links drift, or when the
+ * superseded plan-1838 evidence is still present.
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EVIDENCE_RELATIVE = 'evidence/plan-1838';
+const EVIDENCE_RELATIVE = 'evidence/plan-1821';
 const EVIDENCE_DIR = join(ROOT, EVIDENCE_RELATIVE);
 const README_PATH = join(EVIDENCE_DIR, 'README.md');
 const REPORT_PATH = join(EVIDENCE_DIR, 'capture-report.json');
 const SCRIPT_PATH = join(EVIDENCE_DIR, 'capture.mjs');
 const BEFORE_MANIFEST_PATH = join(EVIDENCE_DIR, 'before-product-tree.json');
 const AFTER_MANIFEST_PATH = join(EVIDENCE_DIR, 'after-product-tree.json');
+const SCREENSHOTS_README_PATH = join(ROOT, 'docs', 'screenshots', 'README.md');
 const SCRIPT_NAME = `${EVIDENCE_RELATIVE}/capture.mjs`;
 const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
-const ISSUE = 1838;
-const SUBTASK = 't1';
-const BEFORE_COMMIT = 'ba2d5b252e072a1cc2cd243b3c8847a8036c23ce';
-const BEFORE_SHORT = 'ba2d5b25';
-const AFTER_COMMIT = '79f3e67e776679e94e0f174b1d1e8215cd3b9a73';
-const AFTER_SHORT = '79f3e67e';
+const ISSUE = 1821;
+const SUBTASK = 't2';
+const BEFORE_COMMIT = 'b1883c982ffe52b93d087fa48c1b5eb57a013f84';
+const BEFORE_SHORT = 'b1883c98';
+const AFTER_COMMIT = '9c65177b6a26c4c1b54fccd2e3e6f16c955c4263';
+const AFTER_SHORT = '9c65177b';
 const BEFORE_PRODUCT_TREE_SHA256 =
-  '737bfa31b00a0dd0486d864c78ee66c000cab09eecaf94ae77c7a8c69671f179';
+  'f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa';
 const AFTER_PRODUCT_TREE_SHA256 =
-  '25dbe803ef584b73d7c5900f5d5f5193c90b96ab9c2221ebea21378e4854abf5';
-const BEFORE_FILE_COUNT = 175;
-const AFTER_FILE_COUNT = 175;
-const BEFORE_ROOT = '.plan/plan-1838-before';
-const AFTER_ROOT = '.plan/plan-1838-after';
-const PREVIEW_PORT = 4838;
-const FIXED_CLOCK = '2026-12-23T12:00:00Z';
+  '033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92';
+const BEFORE_FILE_COUNT = 171;
+const AFTER_FILE_COUNT = 176;
+const BEFORE_ROOT = '.plan/plan-1821-before';
+const AFTER_ROOT = '.plan/plan-1821-after';
+const PREVIEW_PORT = 4842;
+const FIXED_CLOCK = '2026-12-24T12:00:00Z';
 const SEED = 37;
 const TETRIS_HASH = `#/games/tetris?debug=1&seed=${String(SEED)}`;
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 const GITHUB_BLOB_BASE = 'https://github.com/yeahdongcn-mk2/playground/blob/';
+const SCREENSHOTS_INDEX_HEADING =
+  '## 俄罗斯方块双人视图 Before/After 来源（Issue #1821 / 子任务 t2）';
+const EVIDENCE_README_LINK_PATH = 'evidence/plan-1821/README.md';
 const SOURCE_FILES = [
   'src/games/tetris/tetris-view.ts',
   'src/games/tetris/tetris.css',
@@ -65,34 +71,44 @@ const SOURCE_FILES = [
   'src/games/tetris/duel-view-contract.ts',
   'src/games/tetris/duel-view-copy.ts',
 ];
-const CHANGED_SOURCE_FILES = ['src/games/tetris/tetris-view.ts'];
-const SOURCE_HASHES: Readonly<Record<string, { readonly before: string; readonly after: string }>> =
-  {
-    'src/games/tetris/tetris-view.ts': {
-      before: 'ae817e36cd89683d1c1518ff98853fe48857cc7b89b89eea2e14b75d045671ae',
-      after: '1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d',
-    },
-    'src/games/tetris/tetris.css': {
-      before: '0ae67d2b01df2790b57dd37a1c37f403dc6cc43a5fca41ea582aa4705580e9f1',
-      after: '0ae67d2b01df2790b57dd37a1c37f403dc6cc43a5fca41ea582aa4705580e9f1',
-    },
-    'src/games/tetris/duel.ts': {
-      before: 'fd3ce0f01ecd2dbe61c52636534855f3902fa87110acc689674314e96a964d2d',
-      after: 'fd3ce0f01ecd2dbe61c52636534855f3902fa87110acc689674314e96a964d2d',
-    },
-    'src/games/tetris/duel-scene.ts': {
-      before: '3d960970470926471609fdfc7558eac539c5bb4daa2bbeb63d3d825899be67d0',
-      after: '3d960970470926471609fdfc7558eac539c5bb4daa2bbeb63d3d825899be67d0',
-    },
-    'src/games/tetris/duel-view-contract.ts': {
-      before: 'f00244c00b60e79a58bb9782a3c5fd726ba0f60481b98aa82720db0605cc5196',
-      after: 'f00244c00b60e79a58bb9782a3c5fd726ba0f60481b98aa82720db0605cc5196',
-    },
-    'src/games/tetris/duel-view-copy.ts': {
-      before: 'bdad245c71e26477605cb8312e41554eeb8b566c4e2bc09a12766b0871dd72c4',
-      after: 'bdad245c71e26477605cb8312e41554eeb8b566c4e2bc09a12766b0871dd72c4',
-    },
-  };
+const CHANGED_SOURCE_FILES = [
+  'src/games/tetris/tetris-view.ts',
+  'src/games/tetris/tetris.css',
+];
+const ADDED_SOURCE_FILES = [
+  'src/games/tetris/duel.ts',
+  'src/games/tetris/duel-scene.ts',
+  'src/games/tetris/duel-view-contract.ts',
+  'src/games/tetris/duel-view-copy.ts',
+];
+const SOURCE_HASHES: Readonly<
+  Record<string, { readonly before: string | null; readonly after: string }>
+> = {
+  'src/games/tetris/tetris-view.ts': {
+    before: 'ae817e36cd89683d1c1518ff98853fe48857cc7b89b89eea2e14b75d045671ae',
+    after: '1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d',
+  },
+  'src/games/tetris/tetris.css': {
+    before: '20b00674f47646155ce84a68fc9bb12c91d14f26b6c1f9b436ba6048e8e60d05',
+    after: '0ae67d2b01df2790b57dd37a1c37f403dc6cc43a5fca41ea582aa4705580e9f1',
+  },
+  'src/games/tetris/duel.ts': {
+    before: null,
+    after: 'fd3ce0f01ecd2dbe61c52636534855f3902fa87110acc689674314e96a964d2d',
+  },
+  'src/games/tetris/duel-scene.ts': {
+    before: null,
+    after: '3d960970470926471609fdfc7558eac539c5bb4daa2bbeb63d3d825899be67d0',
+  },
+  'src/games/tetris/duel-view-contract.ts': {
+    before: null,
+    after: 'f00244c00b60e79a58bb9782a3c5fd726ba0f60481b98aa82720db0605cc5196',
+  },
+  'src/games/tetris/duel-view-copy.ts': {
+    before: null,
+    after: 'bdad245c71e26477605cb8312e41554eeb8b566c4e2bc09a12766b0871dd72c4',
+  },
+};
 
 type Phase = 'before' | 'after';
 type ViewportName = '1440x1000' | '320x640';
@@ -114,7 +130,7 @@ const SHOTS: readonly Shot[] = [
   { file: 'before-ready-320x640.png', phase: 'before', scene: 'ready', viewport: '320x640', width: 320, height: 640, bytes: 131876, sha256: '04302ebdc2db721994e5efeb19bdb886b7d8f016ba131c5e6c0b04e13d57a2ef' },
   { file: 'after-ready-1440x1000.png', phase: 'after', scene: 'ready', viewport: '1440x1000', width: 1440, height: 1000, bytes: 323566, sha256: '82550ed3308c0d48f5a961648c796df0c3dbe21ee80ca6b8aa76ff5ee4210082' },
   { file: 'after-ready-320x640.png', phase: 'after', scene: 'ready', viewport: '320x640', width: 320, height: 640, bytes: 131876, sha256: '04302ebdc2db721994e5efeb19bdb886b7d8f016ba131c5e6c0b04e13d57a2ef' },
-  { file: 'after-duel-progress-1440x1000.png', phase: 'after', scene: 'duel-progress', viewport: '1440x1000', width: 1440, height: 1000, bytes: 237930, sha256: '78af0bcf269530fdf869e5a45f05fd9b4db8569ee98e426b98b800d8f8c56463' },
+  { file: 'after-duel-progress-1440x1000.png', phase: 'after', scene: 'duel-progress', viewport: '1440x1000', width: 1440, height: 1000, bytes: 240980, sha256: '2498d6a2da08695aa3e9799092607a7b4d88cf43ec2f6db0bf358a97a36f3179' },
   { file: 'after-duel-result-1440x1000.png', phase: 'after', scene: 'duel-result', viewport: '1440x1000', width: 1440, height: 1000, bytes: 419235, sha256: '4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738' },
 ];
 
@@ -184,6 +200,10 @@ interface DuelPlayerProbe {
   readonly alive: boolean;
   readonly next: string;
   readonly activeType: string | null;
+  readonly pendingGarbage: number;
+  readonly garbageRows: number;
+  readonly garbageCells: number;
+  readonly board: readonly string[];
 }
 
 interface DuelProbe {
@@ -330,6 +350,7 @@ const afterManifest = JSON.parse(
 ) as ProductTreeManifest;
 const readme = readFileSync(README_PATH, 'utf8');
 const captureSource = readFileSync(SCRIPT_PATH, 'utf8');
+const screenshotsReadme = readFileSync(SCREENSHOTS_README_PATH, 'utf8');
 
 function pngSize(bytes: Buffer): { readonly width: number; readonly height: number } {
   expect(
@@ -403,7 +424,9 @@ function inViewport(rectangle: Rect | null, viewport: Probe['viewport']): boolea
   );
 }
 
-describe('evidence/plan-1838 Tetris duel evidence guard', () => {
+const screenshotSection = section(screenshotsReadme, SCREENSHOTS_INDEX_HEADING);
+
+describe('evidence/plan-1821 Tetris duel evidence guard', () => {
   it('commits README, capture script, report, both manifests and exactly 6 PNGs', () => {
     for (const file of EXPECTED_FILES) {
       expect(existsSync(join(EVIDENCE_DIR, file)), `missing ${file}`).toBe(true);
@@ -594,7 +617,11 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
       expect(report.provenance.after.sources[file], `report after source ${file}`).toBe(
         expected.after,
       );
-      expect(beforeManifest.files[file], `before manifest ${file}`).toBe(expected.before);
+      if (expected.before === null) {
+        expect(beforeManifest.files[file], `before manifest ${file}`).toBeUndefined();
+      } else {
+        expect(beforeManifest.files[file], `before manifest ${file}`).toBe(expected.before);
+      }
       expect(afterManifest.files[file], `after manifest ${file}`).toBe(expected.after);
     }
     for (const file of CHANGED_SOURCE_FILES) {
@@ -606,7 +633,21 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
       expect(beforeManifest.files[file]).not.toBe(afterManifest.files[file]);
       expect(expected?.before).not.toBe(expected?.after);
     }
-    for (const file of SOURCE_FILES.filter((name) => !CHANGED_SOURCE_FILES.includes(name))) {
+    for (const file of ADDED_SOURCE_FILES) {
+      const expected = SOURCE_HASHES[file];
+      expect(
+        report.provenance.before.sources[file],
+        `${file} must be absent from the Before baseline`,
+      ).toBeNull();
+      expect(report.provenance.after.sources[file], `report after source ${file}`).toBe(
+        expected?.after,
+      );
+      expect(beforeManifest.files[file], `before manifest ${file}`).toBeUndefined();
+      expect(afterManifest.files[file], `after manifest ${file}`).toBe(expected?.after);
+    }
+    for (const file of SOURCE_FILES.filter(
+      (name) => !CHANGED_SOURCE_FILES.includes(name) && !ADDED_SOURCE_FILES.includes(name),
+    )) {
       expect(
         report.provenance.before.sources[file],
         `${file} must be unchanged between Before and After`,
@@ -618,8 +659,17 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
     ]
       .filter((file) => beforeManifest.files[file] !== afterManifest.files[file])
       .sort();
-    expect(changedProductFiles, 'product-tree diff must be only the Tetris view').toEqual([
+    expect(
+      changedProductFiles,
+      'product-tree diff must be the Tetris duel view, its CSS and the shared CSS helper',
+    ).toEqual([
+      'src/games/duel-view-css-helpers.ts',
+      'src/games/tetris/duel-scene.ts',
+      'src/games/tetris/duel-view-contract.ts',
+      'src/games/tetris/duel-view-copy.ts',
+      'src/games/tetris/duel.ts',
       'src/games/tetris/tetris-view.ts',
+      'src/games/tetris/tetris.css',
     ]);
   });
 
@@ -717,17 +767,32 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
         expect(probe.duel?.winner).toBeNull();
         expect(probe.duel?.player1.alive).toBe(true);
         expect(probe.duel?.player2.alive).toBe(true);
-        expect(probe.duel?.player1.score).toBe(100);
-        expect(probe.duel?.player1.lines).toBe(1);
+        expect(probe.duel?.player1.score).toBe(300);
+        expect(probe.duel?.player1.lines).toBe(2);
         expect(probe.duel?.player2.score).toBe(0);
         expect(probe.duel?.player2.lines).toBe(0);
+        expect(probe.duel?.player1.board).toHaveLength(20);
+        expect(probe.duel?.player2.board).toHaveLength(20);
+        expect(probe.duel?.player1.pendingGarbage).toBe(0);
+        expect(probe.duel?.player1.garbageRows).toBe(0);
+        expect(probe.duel?.player1.garbageCells).toBe(0);
+        expect(probe.duel?.player2.pendingGarbage).toBe(0);
+        expect(probe.duel?.player2.garbageRows).toBe(1);
+        expect(probe.duel?.player2.garbageCells).toBe(9);
+        expect(probe.duel?.player2.board).toEqual([
+          ...Array.from({ length: 19 }, () => '..........'),
+          'ggggg.gggg',
+        ]);
+        expect(probe.duel?.player1.board).toEqual(
+          Array.from({ length: 20 }, () => '..........'),
+        );
         expect(probe.hud?.hidden).toBe(false);
         expect(probe.hud?.visible).toBe(true);
         expect(probe.hud?.player1Label).toBe('玩家 1');
         expect(probe.hud?.player2Label).toBe('玩家 2');
-        expect(probe.hud?.player1Score).toBe('100');
+        expect(probe.hud?.player1Score).toBe('300');
         expect(probe.hud?.player2Score).toBe('0');
-        expect(probe.hud?.player1Lines).toBe('1');
+        expect(probe.hud?.player1Lines).toBe('2');
         expect(probe.hud?.player2Lines).toBe('0');
         expect(probe.hud?.player1Next).toBe(probe.duel?.player1.next);
         expect(probe.hud?.player2Next).toBe(probe.duel?.player2.next);
@@ -745,6 +810,7 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
           'game-status-running',
           'duel-snapshot-running',
           'duel-score-and-lines',
+          'duel-garbage-sent-to-player2',
           'duel-hud-visible',
           'duel-entry-hidden-during-duel',
           'duel-result-hidden',
@@ -811,6 +877,9 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
     expect(beforeSection).toContain(
       `${GITHUB_BLOB_BASE}${BEFORE_COMMIT}/src/games/tetris/tetris-view.ts`,
     );
+    expect(beforeSection).toContain(
+      `${GITHUB_BLOB_BASE}${BEFORE_COMMIT}/src/games/tetris/tetris.css`,
+    );
     expect(beforeSection).toContain('(before-ready-1440x1000.png)');
     expect(beforeSection).toContain('(before-ready-320x640.png)');
     expect(beforeSection).not.toContain(AFTER_COMMIT);
@@ -822,6 +891,11 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
     expect(afterSection).toContain(
       `${GITHUB_BLOB_BASE}${AFTER_COMMIT}/src/games/tetris/tetris-view.test.ts`,
     );
+    for (const source of ADDED_SOURCE_FILES) {
+      expect(afterSection).toContain(
+        `${GITHUB_BLOB_BASE}${AFTER_COMMIT}/${source}`,
+      );
+    }
     expect(afterSection).toContain('(after-ready-1440x1000.png)');
     expect(afterSection).toContain('(after-ready-320x640.png)');
     expect(afterSection).toContain('(after-duel-progress-1440x1000.png)');
@@ -888,7 +962,12 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
       if (expected === undefined) {
         continue;
       }
-      expect(plainCell(cells[1]), `README before sha for ${source}`).toBe(expected.before);
+      const beforeCell = plainCell(cells[1]);
+      if (expected.before === null) {
+        expect(beforeCell, `README before absence for ${source}`).toBe('—（基线不存在）');
+      } else {
+        expect(beforeCell, `README before sha for ${source}`).toBe(expected.before);
+      }
       const afterCell = plainCell(cells[2]);
       if (afterCell === '同左') {
         expect(expected.after, `README 同左 for ${source} requires unchanged hash`).toBe(
@@ -947,6 +1026,11 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
     expect(captureSource).toContain("'玩家 1 胜'");
     expect(captureSource).toContain("'ArrowRight'");
     expect(captureSource).toContain("'Space'");
+    expect(captureSource).toContain('duel-garbage-sent-to-player2');
+    expect(captureSource).toContain('garbageRows');
+    expect(captureSource).toContain('garbageCells');
+    expect(captureSource).toContain('BEFORE_REQUIRED_FILES');
+    expect(captureSource).toContain('AFTER_REQUIRED_FILES');
     expect(captureSource).not.toContain('git rev-parse HEAD');
     expect(captureSource).not.toContain('blob/agent/');
   });
@@ -963,5 +1047,72 @@ describe('evidence/plan-1838 Tetris duel evidence guard', () => {
       targets: ['desktop'],
       previewPort: PREVIEW_PORT,
     });
+  });
+
+  it('removes the superseded plan-1838 evidence and its guard', () => {
+    expect(
+      existsSync(join(ROOT, 'evidence', 'plan-1838')),
+      'superseded evidence/plan-1838 must be removed',
+    ).toBe(false);
+    expect(
+      existsSync(join(ROOT, 'tests', 'unit', 'evidence-plan-1838.test.ts')),
+      'superseded plan-1838 guard must be removed',
+    ).toBe(false);
+  });
+
+  it('indexes the evidence from docs/screenshots with immutable links', () => {
+    expect(screenshotSection).toContain(ISSUE.toString());
+    expect(screenshotSection).toContain(CAPTURE_COMMAND);
+    expect(screenshotSection).toContain(BEFORE_COMMIT);
+    expect(screenshotSection).toContain(AFTER_COMMIT);
+    expect(screenshotSection).toContain(BEFORE_PRODUCT_TREE_SHA256);
+    expect(screenshotSection).toContain(AFTER_PRODUCT_TREE_SHA256);
+    expect(screenshotSection).toContain(`${BEFORE_FILE_COUNT} 个文件`);
+    expect(screenshotSection).toContain(`${AFTER_FILE_COUNT} 个文件`);
+    expect(screenshotSection).toContain('evidence/plan-1821');
+    expect(screenshotSection).toContain('tests/unit/evidence-plan-1821.test.ts');
+    expect(screenshotSection).toContain('6 张 PNG');
+    expect(screenshotSection).not.toContain('.png');
+    expect(screenshotSection).not.toMatch(/^\|/m);
+    const relativeEvidenceLink = '](../../evidence/plan-1821/README.md)';
+    expect(screenshotSection).toContain(relativeEvidenceLink);
+    expect(
+      existsSync(
+        resolve(dirname(SCREENSHOTS_README_PATH), '../../evidence/plan-1821/README.md'),
+      ),
+      'relative evidence link resolves',
+    ).toBe(true);
+    const githubLinks = [
+      ...screenshotSection.matchAll(
+        /https:\/\/github\.com\/yeahdongcn-mk2\/playground\/(?:blob|raw)\/([^/\s)]+)\/([^\s)]+)/g,
+      ),
+    ];
+    expect(githubLinks.length, 'pinned GitHub links in index section').toBeGreaterThan(0);
+    for (const match of githubLinks) {
+      const ref = match[1] ?? '';
+      const path = match[2] ?? '';
+      expect(
+        ref === 'main' || /^[0-9a-f]{40}$/.test(ref),
+        `index link ref must be main or a commit SHA, got ${ref}`,
+      ).toBe(true);
+      expect(path.length, `index link path ${match[0]}`).toBeGreaterThan(0);
+    }
+    expect(screenshotSection).not.toContain('blob/agent/');
+    expect(
+      githubLinks.some(
+        (match) =>
+          match[2] === EVIDENCE_README_LINK_PATH &&
+          (match[1] === 'main' || /^[0-9a-f]{40}$/.test(match[1] ?? '')),
+      ),
+      'index section pins the evidence README link to an immutable revision',
+    ).toBe(true);
+    for (const path of CHANGED_SOURCE_FILES) {
+      expect(screenshotSection, `index section pins Before ${path}`).toContain(
+        `${GITHUB_BLOB_BASE}${BEFORE_COMMIT}/${path}`,
+      );
+      expect(screenshotSection, `index section pins After ${path}`).toContain(
+        `${GITHUB_BLOB_BASE}${AFTER_COMMIT}/${path}`,
+      );
+    }
   });
 });

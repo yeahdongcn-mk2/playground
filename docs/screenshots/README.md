@@ -190,6 +190,15 @@ Issue #1208 t3 在固定容器内重拍了受 #1203–#1207 Canvas 2D 迁移以�
 - 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1694/capture.mjs`。
 - 证据守卫：`tests/unit/evidence-plan-1694.test.ts` 只读校验 6 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、README 复采命令与来源链接、以及本节来源索引的不可变链接，不启动浏览器或容器。
 
+## 俄罗斯方块双人视图 Before/After 来源（Issue #1821 / 子任务 t2）
+
+- 目的：记录俄罗斯方块双人（two-player duel）DOM 视图的最终真实 Before / After 证据：Before 基线 b1883c98 只有单人视图、没有 `tetris-duel-start` 双人入口、双人 HUD 或结算层（双人引擎 / 场景 / 契约 / 文案模块也尚未入库）；After 产品树桌面 ready 层出现可见的「双人对战」入口，双人对局进行中显示两块棋盘、两侧玩家标签、分数 / 消行与玩家 2 底行的 9 实心 + 1 空洞垃圾行，结算层显示「玩家 1 胜」及「再来一局」「返回大厅」。本证据取代并移除了 PR #1836 期间遗留的 `evidence/plan-1838/` 与 `tests/unit/evidence-plan-1838.test.ts`。
+- 证据入口与逐图说明：[`evidence/plan-1821/README.md`](https://github.com/yeahdongcn-mk2/playground/blob/main/evidence/plan-1821/README.md)（仓库内相对入口 [`evidence/plan-1821/`](../../evidence/plan-1821/README.md)）。目录内含 `README.md`、`capture.mjs`、`capture-report.json`、`before-product-tree.json`、`after-product-tree.json` 与 **6 张 PNG**（桌面 `1440×1000` 的开始层 Before / After、双人对局进行中、双人结算层，以及窄屏 `320×640` 开始层 Before / After）；只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增本目录截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。
+- Before：固定基线 `b1883c982ffe52b93d087fa48c1b5eb57a013f84`（`b1883c98`），产品树摘要 `f2a41757785c6f6bd9196ee63d3fad1ab0123f58e766cc232327dc6d117023aa`（171 个文件）；源码固定链接：[Before `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/b1883c982ffe52b93d087fa48c1b5eb57a013f84/src/games/tetris/tetris-view.ts)、[Before `tetris.css`](https://github.com/yeahdongcn-mk2/playground/blob/b1883c982ffe52b93d087fa48c1b5eb57a013f84/src/games/tetris/tetris.css)。After：当前产品树 `9c65177b6a26c4c1b54fccd2e3e6f16c955c4263`（`9c65177b`，已含 #1836 双人 DOM 视图、#1834 双人响应式 CSS 与 #1842 共享 CSS 契约测试辅助模块），产品树摘要 `033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92`（176 个文件）；源码固定链接：[After `tetris-view.ts`](https://github.com/yeahdongcn-mk2/playground/blob/9c65177b6a26c4c1b54fccd2e3e6f16c955c4263/src/games/tetris/tetris-view.ts)、[After `tetris.css`](https://github.com/yeahdongcn-mk2/playground/blob/9c65177b6a26c4c1b54fccd2e3e6f16c955c4263/src/games/tetris/tetris.css)。后续文档 / 测试 / 证据提交不改变该产品树摘要。
+- 场景与口径：固定 debug hash `#/games/tetris?debug=1&seed=37`；深色主题 `dark`、`reducedMotion: reduce`、`zh-CN`、UTC、固定时钟 `2026-12-24T12:00:00Z`；桌面 `1440×1000` 与窄屏 `320×640` 视口截图都走固定容器 desktop 目标（DPR 1）；对局进行中向玩家 1 发送 `ArrowRight` ×4 与 `Space` 消 2 行（得分 `300`、消行 `2`），向玩家 2 发送 1 行垃圾行（`ggggg.gggg`，9 实心 + 1 空洞），结算层用满盘 `p2Board` 让玩家 2 开局顶出（玩家 1 胜），并用 Playwright fake clock 确定性推进 50ms，不依赖真实帧时序。
+- 复采命令（固定容器入口；先在宿主用 `git archive` 展开两棵固定树，详见证据目录 README）：`npm run screenshots:container -- evidence/plan-1821/capture.mjs`。
+- 证据守卫：`tests/unit/evidence-plan-1821.test.ts` 只读校验 6 张 PNG 的清单 / 签名 / 尺寸 / 字节 / sha256、报告契约与两阶段来源、capture.mjs 的固定 commit、README 的 Before / After 分组与 `pr-evidence-links` 契约、复采命令与来源链接、以及本节来源索引的不可变链接，并确认旧 `evidence/plan-1838/` 与旧守卫已移除；不启动浏览器或容器。
+
 ## 夜间固定容器两跑复现与排障（Issue #199）
 
 - 目的：每晚在固定的 Playwright 容器里重跑清单收录的证据，证明「同一构建、同一固定容器连续两跑逐字节一致、且等于入库清单」，把跨机器 / 引擎漂移在夜间暴露出来，而不是等到重拍时才由人发现。
