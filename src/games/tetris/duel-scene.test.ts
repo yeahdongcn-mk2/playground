@@ -1076,6 +1076,38 @@ describe('TetrisDuelScene fixed ticks and snapshots', () => {
 
     first.scene.keyDown(keydown('KeyR'));
     expect(first.scene.snapshot()?.status).toBe('ready');
+
+    // Restart must also unfreeze the scene so the next round resumes stepping.
+    first.spies.onStep.mockClear();
+    first.scene.start();
+    const restarted = first.scene.snapshot();
+    first.scene.update(0, DEFAULT_DUEL_TICK_MS);
+    expect(first.spies.onStep).toHaveBeenCalledTimes(1);
+    expect(first.scene.snapshot()).not.toEqual(restarted);
+  });
+
+  it('cancels pending fixed ticks when restarting', () => {
+    const { duel, spies, scene } = deterministicScene();
+
+    scene.requestFixedTicks(3);
+    scene.keyDown(keydown('KeyR'));
+    const reset = duel.snapshot();
+    scene.update(0, 16);
+
+    expect(spies.onFixedTicks).not.toHaveBeenCalled();
+    expect(spies.onStep).not.toHaveBeenCalled();
+    expect(duel.snapshot()).toEqual(reset);
+  });
+
+  it('clears accumulated frame time when restarting', () => {
+    const { spies, scene } = deterministicScene();
+    scene.update(0, 10);
+    expect(spies.onStep).not.toHaveBeenCalled();
+
+    scene.keyDown(keydown('KeyR'));
+    scene.start();
+    scene.update(0, 10);
+    expect(spies.onStep).not.toHaveBeenCalled();
   });
 
   it('advances fixed ticks through injected update deltas deterministically', () => {

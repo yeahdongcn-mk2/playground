@@ -211,9 +211,7 @@ export class TetrisDuelScene implements TetrisDuelSnapshotSource {
     if (this.disposed) {
       return;
     }
-    this.accumulator = 0;
-    this.fixedTicks = null;
-    this.frozen = false;
+    this.resetRunState();
     this.duel.reset();
   }
 
