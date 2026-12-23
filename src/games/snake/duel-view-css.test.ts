@@ -496,6 +496,92 @@ describe('snake duel CSS contract', () => {
     }
   });
 
+  it('keeps the duel HUD as a grid and both player columns as flex', () => {
+    const hudSelectors = [
+      `.${DUEL_CLASS_NAMES.hud}`,
+      `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+    ];
+    const playerSelectors = [
+      `.${DUEL_CLASS_NAMES.player}`,
+      `[data-testid="${DUEL_TEST_IDS.player1}"]`,
+      `[data-testid="${DUEL_TEST_IDS.player2}"]`,
+    ];
+    const contexts: ReadonlyArray<readonly [string, MediaContext]> = [
+      ['desktop', DESKTOP],
+      ['phone', PHONE],
+      [
+        'coarse touch',
+        { width: 412, height: 915, hover: 'none', pointer: 'coarse' },
+      ],
+    ];
+    for (const [label, context] of contexts) {
+      for (const selector of hudSelectors) {
+        expect(
+          declarationsAt(selector, context).get('display'),
+          `${selector} ${label} display`,
+        ).toBe('grid');
+      }
+      for (const selector of playerSelectors) {
+        expect(
+          declarationsAt(selector, context).get('display'),
+          `${selector} ${label} display`,
+        ).toBe('flex');
+      }
+    }
+
+    for (const [label, context] of contexts) {
+      for (const status of ['ready', 'running', 'paused']) {
+        const hud: TestElement = {
+          classes: [DUEL_CLASS_NAMES.hud],
+          attributes: { 'data-testid': DUEL_TEST_IDS.hud },
+          ancestors: [
+            {
+              classes: ['snake-game'],
+              attributes: { 'data-status': status },
+              ancestors: [],
+            },
+          ],
+        };
+        expect(
+          effectiveDisplay(hud, context),
+          `${label} ${status} duel HUD display`,
+        ).toBe('grid');
+        expect(
+          effectiveDisplay(
+            {
+              ...hud,
+              attributes: { ...hud.attributes, hidden: true },
+            },
+            context,
+          ),
+          `${label} ${status} hidden duel HUD display`,
+        ).toBe('none');
+        expect(
+          effectiveDisplay(
+            {
+              classes: [DUEL_CLASS_NAMES.player, DUEL_CLASS_NAMES.player1],
+              attributes: { 'data-testid': DUEL_TEST_IDS.player1 },
+              ancestors: [hud],
+            },
+            context,
+          ),
+          `${label} ${status} duel player1 display`,
+        ).toBe('flex');
+        expect(
+          effectiveDisplay(
+            {
+              classes: [DUEL_CLASS_NAMES.player, DUEL_CLASS_NAMES.player2],
+              attributes: { 'data-testid': DUEL_TEST_IDS.player2 },
+              ancestors: [hud],
+            },
+            context,
+          ),
+          `${label} ${status} duel player2 display`,
+        ).toBe('flex');
+      }
+    }
+  });
+
   it('keeps the duel layout shrinkable and width-bounded at 320px', () => {
     for (const selector of NARROW_LAYOUT_SELECTORS) {
       expect(
