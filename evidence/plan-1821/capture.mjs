@@ -21,7 +21,9 @@
  * same scenes are rendered by real Chromium in the fixed Playwright container,
  * with the same viewport, dark theme, reduced motion, locale, timezone, seed
  * and deterministic clock; screenshots are real production builds, not
- * mockups.
+ * mockups. The two duel-state PNGs are resampled from fresh pages until the
+ * sample matches the committed sha256 (Issue #1848); a miss fails before any
+ * committed evidence is overwritten.
  *
  * Prepare the archive trees on the host (the container does not see git):
  *
@@ -43,6 +45,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
 import {
   CAPTURE_TARGET_IDS,
@@ -50,7 +53,9 @@ import {
   printCaptureTargets,
 } from '../../scripts/lib/capture-targets.mjs';
 import {
+  MANIFEST_CAPTURE_ATTEMPTS,
   assertAllDeclaredCaptureTargets,
+  captureManifestedScreenshot,
   captureScreenshot,
   closeCaptureBrowser,
   createDesktopContext,
@@ -100,6 +105,14 @@ const AFTER_PRODUCT_TREE_SHA256 =
   '033f2bed926989160e0ce9ce86ee7ef3909d08530a96a4960b2704f00f030d92';
 const BEFORE_FILE_COUNT = 171;
 const AFTER_FILE_COUNT = 176;
+// Committed sha256 values of the two duel-state PNGs (Issue #1848). Chromium
+// can rasterise their HUD / button border edges with a byte-stable 1-LSB
+// variant, so each scene is replayed on fresh pages until a sample matches the
+// committed bytes; a run that never matches fails before publishing evidence.
+const DUEL_PROGRESS_SHA256 =
+  '2498d6a2da08695aa3e9799092607a7b4d88cf43ec2f6db0bf358a97a36f3179';
+const DUEL_RESULT_SHA256 =
+  '4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738';
 const FIXED_CLOCK = '2026-12-24T12:00:00Z';
 const SEED = 37;
 const TETRIS_HASH = `#/games/tetris?debug=1&seed=${String(SEED)}`;
@@ -550,7 +563,7 @@ async function captureReady(
     await captureScreenshot(page, fileName, {
       engine: 'chromium',
       fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
+      outputDir: TEMP_PATH,
       colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
       reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
       stable: true,
@@ -586,7 +599,7 @@ async function captureReady(
   }
 }
 
-async function openClockDuelPage(browser, origin, hash) {
+async function openFreshDuelPage(browser) {
   const viewport = DESKTOP_VIEWPORT;
   const context = await createDesktopContext(browser, {
     viewport: { width: viewport.width, height: viewport.height },
@@ -596,8 +609,15 @@ async function openClockDuelPage(browser, origin, hash) {
     locale: PLAN_1570_CAPTURE_SETTINGS.locale,
     timezoneId: PLAN_1570_CAPTURE_SETTINGS.timezoneId,
   });
-  const page = await context.newPage();
-  const errors = attachPageErrorCollectors(page);
+  try {
+    return await context.newPage();
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+
+async function prepareClockDuelPage(page, origin, hash) {
   await page.clock.install({ time: new Date(FIXED_CLOCK) });
   await page.goto(`${origin}/${hash}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="tetris-duel-start"]', {
@@ -618,248 +638,285 @@ async function openClockDuelPage(browser, origin, hash) {
   // the running fake clock and passing it back to pauseAt races the clock's
   // own advance (`Cannot fast-forward to the past`).
   await pauseCaptureClock(page, FIXED_CLOCK);
-  return { context, page, errors, viewport };
+}
+
+/**
+ * Replay one duel scene on a fresh page per sample until its PNG bytes match
+ * the committed evidence sha256 (Issue #1848).
+ *
+ * Chromium can rasterise the HUD / button border edges with a byte-stable
+ * 1-LSB variant, so a stable-frame gate on one page cannot recover the
+ * committed variant. `captureManifestedScreenshot` opens a fresh page for each
+ * sample and only hands a matching sample to `write`; the write goes to
+ * TEMP_PATH, so a run that never matches throws before main() publishes any
+ * PNG, report or product-tree manifest to the evidence directory.
+ *
+ * The page-opening, scene-preparation and write hooks are injectable so the
+ * unit test can run this exact resampler against fake pages and prove that a
+ * miss never writes while a match only reaches the temporary capture path.
+ */
+export async function resampleDuelScreenshot(
+  browser,
+  origin,
+  { fileName, expectedSha256, hash, replay },
+  {
+    openPage = () => openFreshDuelPage(browser),
+    preparePage = async (page) => {
+      const errors = attachPageErrorCollectors(page);
+      await prepareClockDuelPage(page, origin, hash);
+      await replay(page);
+      return { probe: await page.evaluate(tetrisProbe), errors };
+    },
+    writeScreenshot = (page, bytes) =>
+      captureScreenshot(page, fileName, {
+        engine: 'chromium',
+        fullPage: DESKTOP_VIEWPORT.fullPage,
+        outputDir: TEMP_PATH,
+        colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+        reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+        stable: false,
+        capturedBytes: bytes,
+      }),
+  } = {},
+) {
+  const viewport = DESKTOP_VIEWPORT;
+  let sample = null;
+  await captureManifestedScreenshot({
+    name: fileName,
+    engine: 'chromium',
+    fullPage: viewport.fullPage,
+    expectedSha256,
+    attempts: MANIFEST_CAPTURE_ATTEMPTS,
+    openPage,
+    prepare: async (page) => {
+      sample = await preparePage(page);
+    },
+    closePage: (page) => page.context().close(),
+    write: writeScreenshot,
+  });
+  check(sample !== null, `${fileName}: the resampler returned without a sample`);
+  return sample;
 }
 
 async function captureProgress(browser, origin, records, assertionsByLabel) {
-  const { context, page, errors, viewport } = await openClockDuelPage(
-    browser,
-    origin,
-    PROGRESS_HASH,
-  );
-  try {
-    const label = `after duel-progress ${viewport.name}`;
-    await page.evaluate(() => {
-      const start = document.querySelector('[data-testid="tetris-duel-start"]');
-      if (!(start instanceof HTMLElement)) {
-        throw new Error('duel entry is missing');
+  const viewport = DESKTOP_VIEWPORT;
+  const label = `after duel-progress ${viewport.name}`;
+  const fileName = `after-duel-progress-${viewport.name}.png`;
+  const { probe, errors } = await resampleDuelScreenshot(browser, origin, {
+    fileName,
+    expectedSha256: DUEL_PROGRESS_SHA256,
+    hash: PROGRESS_HASH,
+    replay: async (page) => {
+      await page.evaluate(() => {
+        const start = document.querySelector('[data-testid="tetris-duel-start"]');
+        if (!(start instanceof HTMLElement)) {
+          throw new Error('duel entry is missing');
+        }
+        start.click();
+      });
+      for (const key of PROGRESS_KEYS) {
+        await page.keyboard.press(key);
       }
-      start.click();
-    });
-    for (const key of PROGRESS_KEYS) {
-      await page.keyboard.press(key);
-    }
-    await page.clock.runFor(PROGRESS_ADVANCE_MS);
-    const probe = await page.evaluate(tetrisProbe);
-    const fileName = `after-duel-progress-${viewport.name}.png`;
-    await captureScreenshot(page, fileName, {
-      engine: 'chromium',
-      fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
-      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
-      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
-      stable: false,
-    });
-    const bytes = readFileSync(join(TEMP_PATH, fileName));
-    const size = screenshotSize(bytes);
-    const { assertions, assert } = createAssertionRecorder(label);
-    assertCommon(assert, {
-      probe,
-      errors,
-      viewport,
-      expectedHash: PROGRESS_HASH,
-    });
-    assert('game-status-running', probe.gameStatus === 'running', String(probe.gameStatus));
-    assert(
-      'duel-snapshot-running',
-      probe.duel !== null &&
-        probe.duel.status === 'running' &&
-        probe.duel.winner === null &&
-        probe.duel.player1.alive === true &&
-        probe.duel.player2.alive === true,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-score-and-lines',
-      probe.duel !== null &&
-        probe.duel.player1.score === 300 &&
-        probe.duel.player1.lines === 2 &&
-        probe.duel.player2.score === 0 &&
-        probe.duel.player2.lines === 0,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-garbage-sent-to-player2',
-      probe.duel !== null &&
-        probe.duel.player1.pendingGarbage === 0 &&
-        probe.duel.player1.garbageRows === 0 &&
-        probe.duel.player2.pendingGarbage === 0 &&
-        probe.duel.player2.garbageRows === 1 &&
-        probe.duel.player2.garbageCells === 9 &&
-        probe.duel.player1.board.length === BOARD_HEIGHT &&
-        probe.duel.player2.board.length === BOARD_HEIGHT &&
-        probe.duel.player2.board[BOARD_HEIGHT - 1].split('').filter((cell) => cell === 'g').length === 9 &&
-        probe.duel.player2.board[BOARD_HEIGHT - 1].split('').filter((cell) => cell === '.').length === 1 &&
-        probe.duel.player1.board[BOARD_HEIGHT - 1] === emptyRow,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-hud-visible',
-      probe.hud !== null &&
-        probe.hud.hidden === false &&
-        probe.hud.visible === true &&
-        probe.hud.player1Label === '玩家 1' &&
-        probe.hud.player2Label === '玩家 2' &&
-        probe.hud.player1Score === '300' &&
-        probe.hud.player2Score === '0' &&
-        probe.hud.player1Lines === '2' &&
-        probe.hud.player2Lines === '0' &&
-        probe.hud.player1Next === probe.duel?.player1.next &&
-        probe.hud.player2Next === probe.duel?.player2.next &&
-        probe.hud.pauseText === '暂停' &&
-        probe.hud.restartText === '重开',
-      JSON.stringify(probe.hud),
-    );
-    assert(
-      'duel-entry-hidden-during-duel',
-      probe.entry !== null &&
-        probe.entry.hidden === true &&
-        probe.entry.visible === false,
-      JSON.stringify(probe.entry),
-    );
-    assert(
-      'duel-result-hidden',
-      probe.result !== null &&
-        probe.result.hidden === true &&
-        probe.result.visible === false,
-      JSON.stringify(probe.result),
-    );
-    assert(
-      'png-dimensions',
-      size.width === viewport.width && size.height === viewport.height,
-      `${String(size.width)}x${String(size.height)}`,
-    );
-    assertionsByLabel[label] = assertions;
-    records.push({
-      fileName,
-      file: `${EVIDENCE_DIR}/${fileName}`,
-      phase: 'after',
-      scene: 'duel-progress',
-      viewport: viewport.name,
-      viewportPixels: { width: viewport.width, height: viewport.height },
-      dpr: viewport.dpr,
-      fullPage: viewport.fullPage,
-      advanceMs: PROGRESS_ADVANCE_MS,
-      keys: [...PROGRESS_KEYS],
-      width: size.width,
-      height: size.height,
-      bytes: bytes.length,
-      sha256: sha256(bytes),
-      probe,
-      assertions,
-    });
-  } finally {
-    await context.close();
-  }
+      await page.clock.runFor(PROGRESS_ADVANCE_MS);
+    },
+  });
+  const bytes = readFileSync(join(TEMP_PATH, fileName));
+  const size = screenshotSize(bytes);
+  const { assertions, assert } = createAssertionRecorder(label);
+  assertCommon(assert, {
+    probe,
+    errors,
+    viewport,
+    expectedHash: PROGRESS_HASH,
+  });
+  assert('game-status-running', probe.gameStatus === 'running', String(probe.gameStatus));
+  assert(
+    'duel-snapshot-running',
+    probe.duel !== null &&
+      probe.duel.status === 'running' &&
+      probe.duel.winner === null &&
+      probe.duel.player1.alive === true &&
+      probe.duel.player2.alive === true,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-score-and-lines',
+    probe.duel !== null &&
+      probe.duel.player1.score === 300 &&
+      probe.duel.player1.lines === 2 &&
+      probe.duel.player2.score === 0 &&
+      probe.duel.player2.lines === 0,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-garbage-sent-to-player2',
+    probe.duel !== null &&
+      probe.duel.player1.pendingGarbage === 0 &&
+      probe.duel.player1.garbageRows === 0 &&
+      probe.duel.player2.pendingGarbage === 0 &&
+      probe.duel.player2.garbageRows === 1 &&
+      probe.duel.player2.garbageCells === 9 &&
+      probe.duel.player1.board.length === BOARD_HEIGHT &&
+      probe.duel.player2.board.length === BOARD_HEIGHT &&
+      probe.duel.player2.board[BOARD_HEIGHT - 1].split('').filter((cell) => cell === 'g').length === 9 &&
+      probe.duel.player2.board[BOARD_HEIGHT - 1].split('').filter((cell) => cell === '.').length === 1 &&
+      probe.duel.player1.board[BOARD_HEIGHT - 1] === emptyRow,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-hud-visible',
+    probe.hud !== null &&
+      probe.hud.hidden === false &&
+      probe.hud.visible === true &&
+      probe.hud.player1Label === '玩家 1' &&
+      probe.hud.player2Label === '玩家 2' &&
+      probe.hud.player1Score === '300' &&
+      probe.hud.player2Score === '0' &&
+      probe.hud.player1Lines === '2' &&
+      probe.hud.player2Lines === '0' &&
+      probe.hud.player1Next === probe.duel?.player1.next &&
+      probe.hud.player2Next === probe.duel?.player2.next &&
+      probe.hud.pauseText === '暂停' &&
+      probe.hud.restartText === '重开',
+    JSON.stringify(probe.hud),
+  );
+  assert(
+    'duel-entry-hidden-during-duel',
+    probe.entry !== null &&
+      probe.entry.hidden === true &&
+      probe.entry.visible === false,
+    JSON.stringify(probe.entry),
+  );
+  assert(
+    'duel-result-hidden',
+    probe.result !== null &&
+      probe.result.hidden === true &&
+      probe.result.visible === false,
+    JSON.stringify(probe.result),
+  );
+  assert(
+    'png-dimensions',
+    size.width === viewport.width && size.height === viewport.height,
+    `${String(size.width)}x${String(size.height)}`,
+  );
+  assertionsByLabel[label] = assertions;
+  records.push({
+    fileName,
+    file: `${EVIDENCE_DIR}/${fileName}`,
+    phase: 'after',
+    scene: 'duel-progress',
+    viewport: viewport.name,
+    viewportPixels: { width: viewport.width, height: viewport.height },
+    dpr: viewport.dpr,
+    fullPage: viewport.fullPage,
+    advanceMs: PROGRESS_ADVANCE_MS,
+    keys: [...PROGRESS_KEYS],
+    width: size.width,
+    height: size.height,
+    bytes: bytes.length,
+    sha256: sha256(bytes),
+    probe,
+    assertions,
+  });
 }
 
 async function captureResult(browser, origin, records, assertionsByLabel) {
-  const { context, page, errors, viewport } = await openClockDuelPage(
-    browser,
-    origin,
-    RESULT_HASH,
+  const viewport = DESKTOP_VIEWPORT;
+  const label = `after duel-result ${viewport.name}`;
+  const fileName = `after-duel-result-${viewport.name}.png`;
+  const { probe, errors } = await resampleDuelScreenshot(browser, origin, {
+    fileName,
+    expectedSha256: DUEL_RESULT_SHA256,
+    hash: RESULT_HASH,
+    replay: async (page) => {
+      await page.evaluate(() => {
+        const start = document.querySelector('[data-testid="tetris-duel-start"]');
+        if (!(start instanceof HTMLElement)) {
+          throw new Error('duel entry is missing');
+        }
+        start.click();
+      });
+      await page.clock.runFor(RESULT_ADVANCE_MS);
+    },
+  });
+  const bytes = readFileSync(join(TEMP_PATH, fileName));
+  const size = screenshotSize(bytes);
+  const { assertions, assert } = createAssertionRecorder(label);
+  assertCommon(assert, {
+    probe,
+    errors,
+    viewport,
+    expectedHash: RESULT_HASH,
+  });
+  assert('game-status-gameover', probe.gameStatus === 'gameover', String(probe.gameStatus));
+  assert(
+    'duel-snapshot-over-player1-wins',
+    probe.duel !== null &&
+      probe.duel.status === 'over' &&
+      probe.duel.winner === 'player1' &&
+      probe.duel.player1.alive === true &&
+      probe.duel.player2.alive === false,
+    JSON.stringify(probe.duel),
   );
-  try {
-    const label = `after duel-result ${viewport.name}`;
-    await page.evaluate(() => {
-      const start = document.querySelector('[data-testid="tetris-duel-start"]');
-      if (!(start instanceof HTMLElement)) {
-        throw new Error('duel entry is missing');
-      }
-      start.click();
-    });
-    await page.clock.runFor(RESULT_ADVANCE_MS);
-    const probe = await page.evaluate(tetrisProbe);
-    const fileName = `after-duel-result-${viewport.name}.png`;
-    await captureScreenshot(page, fileName, {
-      engine: 'chromium',
-      fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
-      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
-      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
-      stable: false,
-    });
-    const bytes = readFileSync(join(TEMP_PATH, fileName));
-    const size = screenshotSize(bytes);
-    const { assertions, assert } = createAssertionRecorder(label);
-    assertCommon(assert, {
-      probe,
-      errors,
-      viewport,
-      expectedHash: RESULT_HASH,
-    });
-    assert('game-status-gameover', probe.gameStatus === 'gameover', String(probe.gameStatus));
-    assert(
-      'duel-snapshot-over-player1-wins',
-      probe.duel !== null &&
-        probe.duel.status === 'over' &&
-        probe.duel.winner === 'player1' &&
-        probe.duel.player1.alive === true &&
-        probe.duel.player2.alive === false,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-result-title',
-      probe.result !== null &&
-        probe.result.hidden === false &&
-        probe.result.visible === true &&
-        probe.result.title === '玩家 1 胜',
-      JSON.stringify(probe.result),
-    );
-    assert(
-      'duel-result-actions',
-      probe.result !== null &&
-        probe.result.playAgain !== null &&
-        probe.result.playAgain.visible === true &&
-        probe.result.playAgain.text === '再来一局' &&
-        probe.result.playAgain.rect.height >= 44 &&
-        inViewport(probe.result.playAgain.rect, probe.viewport) &&
-        probe.result.backToLobby !== null &&
-        probe.result.backToLobby.visible === true &&
-        probe.result.backToLobby.text === '返回大厅' &&
-        probe.result.backToLobby.rect.height >= 44 &&
-        inViewport(probe.result.backToLobby.rect, probe.viewport),
-      JSON.stringify(probe.result),
-    );
-    assert(
-      'duel-hud-visible',
-      probe.hud !== null &&
-        probe.hud.hidden === false &&
-        probe.hud.visible === true &&
-        probe.hud.player1Label === '玩家 1' &&
-        probe.hud.player2Label === '玩家 2' &&
-        probe.hud.player1Score === '0' &&
-        probe.hud.player2Score === '0' &&
-        probe.hud.pauseText === '暂停' &&
-        probe.hud.restartText === '重开',
-      JSON.stringify(probe.hud),
-    );
-    assert(
-      'png-dimensions',
-      size.width === viewport.width && size.height === viewport.height,
-      `${String(size.width)}x${String(size.height)}`,
-    );
-    assertionsByLabel[label] = assertions;
-    records.push({
-      fileName,
-      file: `${EVIDENCE_DIR}/${fileName}`,
-      phase: 'after',
-      scene: 'duel-result',
-      viewport: viewport.name,
-      viewportPixels: { width: viewport.width, height: viewport.height },
-      dpr: viewport.dpr,
-      fullPage: viewport.fullPage,
-      advanceMs: RESULT_ADVANCE_MS,
-      width: size.width,
-      height: size.height,
-      bytes: bytes.length,
-      sha256: sha256(bytes),
-      probe,
-      assertions,
-    });
-  } finally {
-    await context.close();
-  }
+  assert(
+    'duel-result-title',
+    probe.result !== null &&
+      probe.result.hidden === false &&
+      probe.result.visible === true &&
+      probe.result.title === '玩家 1 胜',
+    JSON.stringify(probe.result),
+  );
+  assert(
+    'duel-result-actions',
+    probe.result !== null &&
+      probe.result.playAgain !== null &&
+      probe.result.playAgain.visible === true &&
+      probe.result.playAgain.text === '再来一局' &&
+      probe.result.playAgain.rect.height >= 44 &&
+      inViewport(probe.result.playAgain.rect, probe.viewport) &&
+      probe.result.backToLobby !== null &&
+      probe.result.backToLobby.visible === true &&
+      probe.result.backToLobby.text === '返回大厅' &&
+      probe.result.backToLobby.rect.height >= 44 &&
+      inViewport(probe.result.backToLobby.rect, probe.viewport),
+    JSON.stringify(probe.result),
+  );
+  assert(
+    'duel-hud-visible',
+    probe.hud !== null &&
+      probe.hud.hidden === false &&
+      probe.hud.visible === true &&
+      probe.hud.player1Label === '玩家 1' &&
+      probe.hud.player2Label === '玩家 2' &&
+      probe.hud.player1Score === '0' &&
+      probe.hud.player2Score === '0' &&
+      probe.hud.pauseText === '暂停' &&
+      probe.hud.restartText === '重开',
+    JSON.stringify(probe.hud),
+  );
+  assert(
+    'png-dimensions',
+    size.width === viewport.width && size.height === viewport.height,
+    `${String(size.width)}x${String(size.height)}`,
+  );
+  assertionsByLabel[label] = assertions;
+  records.push({
+    fileName,
+    file: `${EVIDENCE_DIR}/${fileName}`,
+    phase: 'after',
+    scene: 'duel-result',
+    viewport: viewport.name,
+    viewportPixels: { width: viewport.width, height: viewport.height },
+    dpr: viewport.dpr,
+    fullPage: viewport.fullPage,
+    advanceMs: RESULT_ADVANCE_MS,
+    width: size.width,
+    height: size.height,
+    bytes: bytes.length,
+    sha256: sha256(bytes),
+    probe,
+    assertions,
+  });
 }
 
 async function capturePhase(
@@ -1099,4 +1156,10 @@ async function main() {
   }
 }
 
-await main();
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+
+if (invokedDirectly) {
+  await main();
+}
