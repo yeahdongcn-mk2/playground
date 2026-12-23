@@ -39,6 +39,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
 import {
   CAPTURE_TARGET_IDS,
@@ -46,7 +47,9 @@ import {
   printCaptureTargets,
 } from '../../scripts/lib/capture-targets.mjs';
 import {
+  MANIFEST_CAPTURE_ATTEMPTS,
   assertAllDeclaredCaptureTargets,
+  captureManifestedScreenshot,
   captureScreenshot,
   closeCaptureBrowser,
   createDesktopContext,
@@ -96,6 +99,14 @@ const AFTER_PRODUCT_TREE_SHA256 =
   '958d06a4532e70162d8d5dbddd1eb31a31c808fbe1f265b76ba701aa3c9905cd';
 const BEFORE_FILE_COUNT = 171;
 const AFTER_FILE_COUNT = 171;
+// Committed sha256 values of the two duel-state PNGs (Issue #1849). Chromium
+// can rasterise their HUD / button border edges with a byte-stable 1-LSB
+// variant, so each scene is replayed on fresh pages until a sample matches the
+// committed bytes; a run that never matches fails before publishing evidence.
+const DUEL_PROGRESS_SHA256 =
+  '5f1215ab00b75f3dfad21cec238beb656173e902278568a288ff4e909031a78b';
+const DUEL_RESULT_SHA256 =
+  'c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db';
 const FIXED_CLOCK = '2026-12-22T12:00:00Z';
 const SEED = 37;
 const SNAKE_HASH = `#/games/snake?debug=1&seed=${String(SEED)}`;
@@ -451,7 +462,7 @@ async function captureReady(
     await captureScreenshot(page, fileName, {
       engine: 'chromium',
       fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
+      outputDir: TEMP_PATH,
       colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
       reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
       stable: true,
@@ -487,7 +498,7 @@ async function captureReady(
   }
 }
 
-async function openClockDuelPage(browser, origin) {
+async function openFreshDuelPage(browser) {
   const viewport = DESKTOP_VIEWPORT;
   const context = await createDesktopContext(browser, {
     viewport: { width: viewport.width, height: viewport.height },
@@ -497,8 +508,15 @@ async function openClockDuelPage(browser, origin) {
     locale: PLAN_1570_CAPTURE_SETTINGS.locale,
     timezoneId: PLAN_1570_CAPTURE_SETTINGS.timezoneId,
   });
-  const page = await context.newPage();
-  const errors = attachPageErrorCollectors(page);
+  try {
+    return await context.newPage();
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+
+async function prepareClockDuelPage(page, origin) {
   await page.clock.install({ time: new Date(FIXED_CLOCK) });
   await page.goto(`${origin}/${SNAKE_HASH}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="snake-duel-start"]', { timeout: 20_000 });
@@ -514,215 +532,258 @@ async function openClockDuelPage(browser, origin) {
   // the running fake clock and passing it back to pauseAt races the clock's
   // own advance (`Cannot fast-forward to the past`).
   await pauseCaptureClock(page, FIXED_CLOCK);
-  return { context, page, errors, viewport };
+}
+
+/**
+ * Replay one duel scene on a fresh page per sample until its PNG bytes match
+ * the committed evidence sha256 (Issue #1849).
+ *
+ * Chromium can rasterise the HUD / button border edges with a byte-stable
+ * 1-LSB variant, so a stable-frame gate on one page cannot recover the
+ * committed variant. `captureManifestedScreenshot` opens a fresh page for each
+ * sample and only hands a matching sample to `write`; the write goes to
+ * TEMP_PATH, so a run that never matches throws before main() publishes any
+ * PNG, report or product-tree manifest to the evidence directory.
+ *
+ * The page-opening, scene-preparation and write hooks are injectable so the
+ * unit test can run this exact resampler against fake pages and prove that a
+ * miss never writes while a match only reaches the temporary capture path.
+ */
+export async function resampleDuelScreenshot(
+  browser,
+  origin,
+  { fileName, expectedSha256, replay },
+  {
+    openPage = () => openFreshDuelPage(browser),
+    preparePage = async (page) => {
+      const errors = attachPageErrorCollectors(page);
+      await prepareClockDuelPage(page, origin);
+      await replay(page);
+      return { probe: await page.evaluate(snakeProbe), errors };
+    },
+    writeScreenshot = (page, bytes) =>
+      captureScreenshot(page, fileName, {
+        engine: 'chromium',
+        fullPage: DESKTOP_VIEWPORT.fullPage,
+        outputDir: TEMP_PATH,
+        colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+        reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+        stable: false,
+        capturedBytes: bytes,
+      }),
+  } = {},
+) {
+  const viewport = DESKTOP_VIEWPORT;
+  let sample = null;
+  await captureManifestedScreenshot({
+    name: fileName,
+    engine: 'chromium',
+    fullPage: viewport.fullPage,
+    expectedSha256,
+    attempts: MANIFEST_CAPTURE_ATTEMPTS,
+    openPage,
+    prepare: async (page) => {
+      sample = await preparePage(page);
+    },
+    closePage: (page) => page.context().close(),
+    write: writeScreenshot,
+  });
+  check(sample !== null, `${fileName}: the resampler returned without a sample`);
+  return sample;
 }
 
 async function captureProgress(browser, origin, records, assertionsByLabel) {
-  const { context, page, errors, viewport } = await openClockDuelPage(browser, origin);
-  try {
-    const label = `after duel-progress ${viewport.name}`;
-    await page.evaluate(() => {
-      const start = document.querySelector('[data-testid="snake-duel-start"]');
-      if (!(start instanceof HTMLElement)) {
-        throw new Error('duel entry is missing');
-      }
-      start.click();
-    });
-    await page.clock.runFor(PROGRESS_ADVANCE_MS);
-    const probe = await page.evaluate(snakeProbe);
-    const fileName = `after-duel-progress-${viewport.name}.png`;
-    await captureScreenshot(page, fileName, {
-      engine: 'chromium',
-      fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
-      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
-      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
-      stable: false,
-    });
-    const bytes = readFileSync(join(TEMP_PATH, fileName));
-    const size = screenshotSize(bytes);
-    const { assertions, assert } = createAssertionRecorder(label);
-    assertCommon(assert, { probe, errors, viewport, phase: 'after' });
-    assert('game-status-running', probe.gameStatus === 'running', String(probe.gameStatus));
-    assert(
-      'duel-snapshot-running',
-      probe.duel !== null &&
-        probe.duel.status === 'running' &&
-        probe.duel.winner === null,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-two-snakes-alive',
-      probe.duel !== null &&
-        probe.duel.player1.alive === true &&
-        probe.duel.player2.alive === true &&
-        probe.duel.player1.snake.length >= 4 &&
-        probe.duel.player2.snake.length === 3,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-two-snakes-moved',
-      probe.duel !== null &&
-        probe.duel.player1.snake[0].x === 8 &&
-        probe.duel.player1.snake[0].y === 10 &&
-        probe.duel.player2.snake[0].x === 11 &&
-        probe.duel.player2.snake[0].y === 10,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-scores',
-      probe.duel !== null &&
-        probe.duel.player1.score === 10 &&
-        probe.duel.player2.score === 0,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-hud-visible',
-      probe.hud !== null &&
-        probe.hud.hidden === false &&
-        probe.hud.visible === true &&
-        probe.hud.player1Label === '玩家 1' &&
-        probe.hud.player2Label === '玩家 2' &&
-        probe.hud.player1Score === '10' &&
-        probe.hud.player2Score === '0' &&
-        probe.hud.pauseText === '暂停',
-      JSON.stringify(probe.hud),
-    );
-    assert(
-      'duel-result-hidden',
-      probe.result !== null && probe.result.hidden === true && probe.result.visible === false,
-      JSON.stringify(probe.result),
-    );
-    assert(
-      'png-dimensions',
-      size.width === viewport.width && size.height === viewport.height,
-      `${String(size.width)}x${String(size.height)}`,
-    );
-    assertionsByLabel[label] = assertions;
-    records.push({
-      fileName,
-      file: `${EVIDENCE_DIR}/${fileName}`,
-      phase: 'after',
-      scene: 'duel-progress',
-      viewport: viewport.name,
-      viewportPixels: { width: viewport.width, height: viewport.height },
-      dpr: viewport.dpr,
-      fullPage: viewport.fullPage,
-      advanceMs: PROGRESS_ADVANCE_MS,
-      width: size.width,
-      height: size.height,
-      bytes: bytes.length,
-      sha256: sha256(bytes),
-      probe,
-      assertions,
-    });
-  } finally {
-    await context.close();
-  }
+  const viewport = DESKTOP_VIEWPORT;
+  const label = `after duel-progress ${viewport.name}`;
+  const fileName = `after-duel-progress-${viewport.name}.png`;
+  const { probe, errors } = await resampleDuelScreenshot(browser, origin, {
+    fileName,
+    expectedSha256: DUEL_PROGRESS_SHA256,
+    replay: async (page) => {
+      await page.evaluate(() => {
+        const start = document.querySelector('[data-testid="snake-duel-start"]');
+        if (!(start instanceof HTMLElement)) {
+          throw new Error('duel entry is missing');
+        }
+        start.click();
+      });
+      await page.clock.runFor(PROGRESS_ADVANCE_MS);
+    },
+  });
+  const bytes = readFileSync(join(TEMP_PATH, fileName));
+  const size = screenshotSize(bytes);
+  const { assertions, assert } = createAssertionRecorder(label);
+  assertCommon(assert, { probe, errors, viewport, phase: 'after' });
+  assert('game-status-running', probe.gameStatus === 'running', String(probe.gameStatus));
+  assert(
+    'duel-snapshot-running',
+    probe.duel !== null &&
+      probe.duel.status === 'running' &&
+      probe.duel.winner === null,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-two-snakes-alive',
+    probe.duel !== null &&
+      probe.duel.player1.alive === true &&
+      probe.duel.player2.alive === true &&
+      probe.duel.player1.snake.length >= 4 &&
+      probe.duel.player2.snake.length === 3,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-two-snakes-moved',
+    probe.duel !== null &&
+      probe.duel.player1.snake[0].x === 8 &&
+      probe.duel.player1.snake[0].y === 10 &&
+      probe.duel.player2.snake[0].x === 11 &&
+      probe.duel.player2.snake[0].y === 10,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-scores',
+    probe.duel !== null &&
+      probe.duel.player1.score === 10 &&
+      probe.duel.player2.score === 0,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-hud-visible',
+    probe.hud !== null &&
+      probe.hud.hidden === false &&
+      probe.hud.visible === true &&
+      probe.hud.player1Label === '玩家 1' &&
+      probe.hud.player2Label === '玩家 2' &&
+      probe.hud.player1Score === '10' &&
+      probe.hud.player2Score === '0' &&
+      probe.hud.pauseText === '暂停',
+    JSON.stringify(probe.hud),
+  );
+  assert(
+    'duel-result-hidden',
+    probe.result !== null && probe.result.hidden === true && probe.result.visible === false,
+    JSON.stringify(probe.result),
+  );
+  assert(
+    'png-dimensions',
+    size.width === viewport.width && size.height === viewport.height,
+    `${String(size.width)}x${String(size.height)}`,
+  );
+  assertionsByLabel[label] = assertions;
+  records.push({
+    fileName,
+    file: `${EVIDENCE_DIR}/${fileName}`,
+    phase: 'after',
+    scene: 'duel-progress',
+    viewport: viewport.name,
+    viewportPixels: { width: viewport.width, height: viewport.height },
+    dpr: viewport.dpr,
+    fullPage: viewport.fullPage,
+    advanceMs: PROGRESS_ADVANCE_MS,
+    width: size.width,
+    height: size.height,
+    bytes: bytes.length,
+    sha256: sha256(bytes),
+    probe,
+    assertions,
+  });
 }
 
 async function captureResult(browser, origin, records, assertionsByLabel) {
-  const { context, page, errors, viewport } = await openClockDuelPage(browser, origin);
-  try {
-    const label = `after duel-result ${viewport.name}`;
-    await page.evaluate(() => {
-      const start = document.querySelector('[data-testid="snake-duel-start"]');
-      if (!(start instanceof HTMLElement)) {
-        throw new Error('duel entry is missing');
-      }
-      start.click();
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          code: 'KeyW',
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
-    await page.clock.runFor(RESULT_ADVANCE_MS);
-    const probe = await page.evaluate(snakeProbe);
-    const fileName = `after-duel-result-${viewport.name}.png`;
-    await captureScreenshot(page, fileName, {
-      engine: 'chromium',
-      fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
-      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
-      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
-      stable: false,
-    });
-    const bytes = readFileSync(join(TEMP_PATH, fileName));
-    const size = screenshotSize(bytes);
-    const { assertions, assert } = createAssertionRecorder(label);
-    assertCommon(assert, { probe, errors, viewport, phase: 'after' });
-    assert('game-status-gameover', probe.gameStatus === 'gameover', String(probe.gameStatus));
-    assert(
-      'duel-snapshot-over-player1-wins',
-      probe.duel !== null &&
-        probe.duel.status === 'over' &&
-        probe.duel.winner === 'player1' &&
-        probe.duel.player1.alive === true &&
-        probe.duel.player2.alive === false,
-      JSON.stringify(probe.duel),
-    );
-    assert(
-      'duel-result-title',
-      probe.result !== null &&
-        probe.result.hidden === false &&
-        probe.result.visible === true &&
-        probe.result.title === '玩家 1 胜',
-      JSON.stringify(probe.result),
-    );
-    assert(
-      'duel-result-actions',
-      probe.result !== null &&
-        probe.result.playAgain !== null &&
-        probe.result.playAgain.visible === true &&
-        probe.result.playAgain.text === '再来一局' &&
-        probe.result.playAgain.rect.height >= 44 &&
-        inViewport(probe.result.playAgain.rect, probe.viewport) &&
-        probe.result.backToLobby !== null &&
-        probe.result.backToLobby.visible === true &&
-        probe.result.backToLobby.text === '返回大厅' &&
-        probe.result.backToLobby.rect.height >= 44 &&
-        inViewport(probe.result.backToLobby.rect, probe.viewport),
-      JSON.stringify(probe.result),
-    );
-    assert(
-      'duel-hud-scores',
-      probe.hud !== null &&
-        probe.hud.visible === true &&
-        probe.hud.player1Label === '玩家 1' &&
-        probe.hud.player2Label === '玩家 2' &&
-        probe.hud.player1Score === '10' &&
-        probe.hud.player2Score === '0',
-      JSON.stringify(probe.hud),
-    );
-    assert(
-      'png-dimensions',
-      size.width === viewport.width && size.height === viewport.height,
-      `${String(size.width)}x${String(size.height)}`,
-    );
-    assertionsByLabel[label] = assertions;
-    records.push({
-      fileName,
-      file: `${EVIDENCE_DIR}/${fileName}`,
-      phase: 'after',
-      scene: 'duel-result',
-      viewport: viewport.name,
-      viewportPixels: { width: viewport.width, height: viewport.height },
-      dpr: viewport.dpr,
-      fullPage: viewport.fullPage,
-      advanceMs: RESULT_ADVANCE_MS,
-      width: size.width,
-      height: size.height,
-      bytes: bytes.length,
-      sha256: sha256(bytes),
-      probe,
-      assertions,
-    });
-  } finally {
-    await context.close();
-  }
+  const viewport = DESKTOP_VIEWPORT;
+  const label = `after duel-result ${viewport.name}`;
+  const fileName = `after-duel-result-${viewport.name}.png`;
+  const { probe, errors } = await resampleDuelScreenshot(browser, origin, {
+    fileName,
+    expectedSha256: DUEL_RESULT_SHA256,
+    replay: async (page) => {
+      await page.evaluate(() => {
+        const start = document.querySelector('[data-testid="snake-duel-start"]');
+        if (!(start instanceof HTMLElement)) {
+          throw new Error('duel entry is missing');
+        }
+        start.click();
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            code: 'KeyW',
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      await page.clock.runFor(RESULT_ADVANCE_MS);
+    },
+  });
+  const bytes = readFileSync(join(TEMP_PATH, fileName));
+  const size = screenshotSize(bytes);
+  const { assertions, assert } = createAssertionRecorder(label);
+  assertCommon(assert, { probe, errors, viewport, phase: 'after' });
+  assert('game-status-gameover', probe.gameStatus === 'gameover', String(probe.gameStatus));
+  assert(
+    'duel-snapshot-over-player1-wins',
+    probe.duel !== null &&
+      probe.duel.status === 'over' &&
+      probe.duel.winner === 'player1' &&
+      probe.duel.player1.alive === true &&
+      probe.duel.player2.alive === false,
+    JSON.stringify(probe.duel),
+  );
+  assert(
+    'duel-result-title',
+    probe.result !== null &&
+      probe.result.hidden === false &&
+      probe.result.visible === true &&
+      probe.result.title === '玩家 1 胜',
+    JSON.stringify(probe.result),
+  );
+  assert(
+    'duel-result-actions',
+    probe.result !== null &&
+      probe.result.playAgain !== null &&
+      probe.result.playAgain.visible === true &&
+      probe.result.playAgain.text === '再来一局' &&
+      probe.result.playAgain.rect.height >= 44 &&
+      inViewport(probe.result.playAgain.rect, probe.viewport) &&
+      probe.result.backToLobby !== null &&
+      probe.result.backToLobby.visible === true &&
+      probe.result.backToLobby.text === '返回大厅' &&
+      probe.result.backToLobby.rect.height >= 44 &&
+      inViewport(probe.result.backToLobby.rect, probe.viewport),
+    JSON.stringify(probe.result),
+  );
+  assert(
+    'duel-hud-scores',
+    probe.hud !== null &&
+      probe.hud.visible === true &&
+      probe.hud.player1Label === '玩家 1' &&
+      probe.hud.player2Label === '玩家 2' &&
+      probe.hud.player1Score === '10' &&
+      probe.hud.player2Score === '0',
+    JSON.stringify(probe.hud),
+  );
+  assert(
+    'png-dimensions',
+    size.width === viewport.width && size.height === viewport.height,
+    `${String(size.width)}x${String(size.height)}`,
+  );
+  assertionsByLabel[label] = assertions;
+  records.push({
+    fileName,
+    file: `${EVIDENCE_DIR}/${fileName}`,
+    phase: 'after',
+    scene: 'duel-result',
+    viewport: viewport.name,
+    viewportPixels: { width: viewport.width, height: viewport.height },
+    dpr: viewport.dpr,
+    fullPage: viewport.fullPage,
+    advanceMs: RESULT_ADVANCE_MS,
+    width: size.width,
+    height: size.height,
+    bytes: bytes.length,
+    sha256: sha256(bytes),
+    probe,
+    assertions,
+  });
 }
 
 async function capturePhase(browser, phase, root, productTree, records, assertionsByLabel) {
@@ -933,4 +994,10 @@ async function main() {
   }
 }
 
-await main();
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+
+if (invokedDirectly) {
+  await main();
+}
