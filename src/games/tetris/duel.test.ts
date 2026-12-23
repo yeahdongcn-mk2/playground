@@ -177,6 +177,40 @@ describe('TetrisDuel determinism and snapshots', () => {
     expect(garbageHoles(board, 4)).toEqual([2, 2, 2, 2]);
   });
 
+  it('returns defensive snapshot copies isolated from internal state', () => {
+    const duel = makeDuel({ seed: 17 });
+    duel.start();
+    const baseline = duel.snapshot();
+    const mutable = duel.snapshot() as unknown as {
+      player1: {
+        board: DuelBoardCell[][];
+        active: { x: number; cells: { x: number; y: number }[] } | null;
+      };
+    };
+
+    const row = mutable.player1.board[0];
+    expect(row).toBeDefined();
+    if (!row) {
+      throw new Error('Expected a snapshot board row.');
+    }
+    row[0] = 'I';
+    const active = mutable.player1.active;
+    expect(active).not.toBeNull();
+    if (!active) {
+      throw new Error('Expected an active piece in the snapshot.');
+    }
+    active.x = 99;
+    const cell = active.cells[0];
+    expect(cell).toBeDefined();
+    if (!cell) {
+      throw new Error('Expected an active piece cell in the snapshot.');
+    }
+    cell.x = 99;
+
+    expect(duel.snapshot()).toEqual(baseline);
+    expect(baseline.player1.board[0]?.[0]).toBeNull();
+  });
+
   it('keeps the module free of DOM, storage, view and network imports', () => {
     const source = readFileSync(DUEL_SOURCE, 'utf8');
     const specifiers = [
@@ -359,6 +393,61 @@ describe('TetrisDuel scoring and garbage attacks', () => {
     expectGarbageRow(snapshot.player2.board[HEIGHT - 1] ?? []);
   });
 
+  it('lifts the opponent active piece when garbage collides but space above is free', () => {
+    const setup = lineClearSetup(2);
+    const opponent = emptyBoard();
+    opponent[6] = filledRow([0, 1, 2, 3, 6, 7, 8, 9]);
+
+    const duel = new TetrisDuel({
+      seed: 5,
+      initialBoard: { player1: setup.board, player2: opponent },
+      initialPiece: {
+        player1: setup.piece,
+        player2: { type: 'O', x: 4, y: 4 },
+      },
+    });
+    duel.start();
+
+    const result = duel.hardDrop('player1');
+    expect(result?.clearedLines).toBe(2);
+    expect(result?.finished).toBe(false);
+    const snapshot = duel.snapshot();
+    expect(snapshot.player1.alive).toBe(true);
+    expect(snapshot.player2.alive).toBe(true);
+    expect(snapshot.player2.active?.type).toBe('O');
+    expect(snapshot.player2.active?.y).toBe(3);
+    expect(snapshot.player2.board[5]?.[4]).toBe('T');
+    expect(snapshot.winner).toBeNull();
+    expect(snapshot.status).toBe('running');
+  });
+
+  it('loses when garbage collides with the active piece and no space above is free', () => {
+    const setup = lineClearSetup(2);
+    const opponent = emptyBoard();
+    opponent[2] = filledRow([0, 1, 2, 3, 6, 7, 8, 9]);
+
+    const duel = new TetrisDuel({
+      seed: 5,
+      initialBoard: { player1: setup.board, player2: opponent },
+      initialPiece: {
+        player1: setup.piece,
+        player2: { type: 'O', x: 4, y: 0 },
+      },
+    });
+    duel.start();
+
+    const result = duel.hardDrop('player1');
+    expect(result?.clearedLines).toBe(2);
+    expect(result?.finished).toBe(true);
+    expect(result?.winner).toBe('player1');
+    const snapshot = duel.snapshot();
+    expect(snapshot.player1.alive).toBe(true);
+    expect(snapshot.player2.alive).toBe(false);
+    expect(snapshot.player2.active).toBeNull();
+    expect(snapshot.winner).toBe('player1');
+    expect(snapshot.status).toBe('over');
+  });
+
   it('loses when inserted garbage pushes the stack above the board', () => {
     const setup = lineClearSetup(2);
     const opponent = emptyBoard();
@@ -414,6 +503,141 @@ describe('TetrisDuel scoring and garbage attacks', () => {
     expect(snapshot.player1.active).toBeNull();
     expect(snapshot.player2.active).toBeNull();
   });
+});
+
+describe('TetrisDuel validation', () => {
+  function boardWithInvalidHeight(): DuelBoard {
+    return emptyBoard(WIDTH, HEIGHT - 1);
+  }
+
+  function boardWithInvalidRowWidth(): DuelBoard {
+    const board = emptyBoard();
+    board[0] = Array.from({ length: WIDTH - 1 }, (): DuelBoardCell => null);
+    return board;
+  }
+
+  function boardWithUnknownCell(): DuelBoard {
+    const board = emptyBoard();
+    board[0] = Array.from(
+      { length: WIDTH },
+      (): DuelBoardCell => 'X' as unknown as DuelBoardCell,
+    );
+    return board;
+  }
+
+  it.each<{ name: string; options: TetrisDuelOptions; message: RegExp }>([
+    {
+      name: 'a width below four',
+      options: { width: 3 },
+      message: /width must be an integer of at least 4/,
+    },
+    {
+      name: 'a non-integer width',
+      options: { width: 10.5 },
+      message: /width must be an integer of at least 4/,
+    },
+    {
+      name: 'a height below four',
+      options: { height: 3 },
+      message: /height must be an integer of at least 4/,
+    },
+    {
+      name: 'a non-integer height',
+      options: { height: 20.5 },
+      message: /height must be an integer of at least 4/,
+    },
+    {
+      name: 'a non-positive linesPerLevel',
+      options: { linesPerLevel: 0 },
+      message: /linesPerLevel must be a positive integer/,
+    },
+    {
+      name: 'a non-integer linesPerLevel',
+      options: { linesPerLevel: 1.5 },
+      message: /linesPerLevel must be a positive integer/,
+    },
+    {
+      name: 'a non-positive initialGravityMs',
+      options: { initialGravityMs: 0 },
+      message: /initialGravityMs must be positive/,
+    },
+    {
+      name: 'a negative gravityStepMs',
+      options: { gravityStepMs: -1 },
+      message: /gravityStepMs cannot be negative/,
+    },
+    {
+      name: 'a non-positive minGravityMs',
+      options: { minGravityMs: 0 },
+      message: /minGravityMs must be positive/,
+    },
+    {
+      name: 'minGravityMs above initialGravityMs',
+      options: { initialGravityMs: 500, minGravityMs: 501 },
+      message: /minGravityMs cannot exceed initialGravityMs/,
+    },
+    {
+      name: 'a non-positive softDropMs',
+      options: { softDropMs: 0 },
+      message: /softDropMs must be positive/,
+    },
+    {
+      name: 'an initial board with the wrong height',
+      options: { initialBoard: { player1: boardWithInvalidHeight() } },
+      message: /initial board height does not match/,
+    },
+    {
+      name: 'an initial board row with the wrong width',
+      options: { initialBoard: { player1: boardWithInvalidRowWidth() } },
+      message: /initial board row width does not match/,
+    },
+    {
+      name: 'an initial board with an unknown cell',
+      options: { initialBoard: { player1: boardWithUnknownCell() } },
+      message: /Unknown tetris duel board cell/,
+    },
+    {
+      name: 'an unknown initial piece type',
+      options: {
+        initialPiece: { player1: 'X' as unknown as TetrominoType },
+      },
+      message: /Unknown tetromino type/,
+    },
+    {
+      name: 'an out-of-range initial piece rotation',
+      options: {
+        initialPiece: {
+          player1: { type: 'T', rotation: 4 } as unknown as InitialPiece,
+        },
+      },
+      message: /initial piece rotation must be 0, 1, 2 or 3/,
+    },
+    {
+      name: 'non-integer initial piece coordinates',
+      options: { initialPiece: { player1: { type: 'T', x: 1.5 } } },
+      message: /initial piece coordinates must be integers/,
+    },
+    {
+      name: 'an unknown next queue piece',
+      options: {
+        nextQueue: { player1: ['X' as unknown as TetrominoType] },
+      },
+      message: /Unknown tetromino type/,
+    },
+  ])('rejects $name', ({ options, message }) => {
+    expect(() => new TetrisDuel(options)).toThrow(message);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects an invalid elapsed interval of %s',
+    (elapsedMs) => {
+      const duel = makeDuel();
+      expect(() => duel.advance(elapsedMs)).toThrow(RangeError);
+      expect(() => duel.advance(elapsedMs)).toThrow(
+        /elapsedMs must be a non-negative number/,
+      );
+    },
+  );
 });
 
 describe('TetrisDuel clocks and level speed', () => {
