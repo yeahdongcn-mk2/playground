@@ -124,7 +124,9 @@ const EVIDENCE_PATH_PREFIXES = Object.freeze([
  * geometry and online client views cannot silently skip Before / After
  * evidence. Add a path here only when the module meets that pure contract;
  * every entry must also exist in the repository tree (the contract test checks
- * both the file and the test inventory).
+ * both the file and the test inventory). Modules that only tests import are
+ * not inferred from the import graph: keep them on this explicit list only
+ * after confirming they render nothing and touch no styles, assets or network.
  */
 const PURE_RULE_SRC_FILES = Object.freeze([
   'src/app/router.ts',
@@ -360,7 +362,8 @@ function normalizeChangedFilePath(file) {
  * `evidence/`, `docs/screenshots/` and `public/` are evidence regardless of
  * filename; `index.html` is UI; every non-test path under `src/` is UI unless
  * it is explicitly listed in the pure-rule allow-list (those skip Before /
- * After evidence); any other path matching a test file pattern (`.test.`,
+ * After evidence; test-only importers are never inferred automatically); any
+ * other path matching a test file pattern (`.test.`,
  * `.spec.` or `__tests__/`) is `test` and never requires evidence; everything
  * else is `other`.
  *
