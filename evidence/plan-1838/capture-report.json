@@ -1,0 +1,1110 @@
+{
+  "script": "evidence/plan-1838/capture.mjs",
+  "issue": 1838,
+  "subtask": "t1",
+  "title": "俄罗斯方块双人视图真实 Before / After 证据（Issue #1838 / 子任务 t1）",
+  "captureCommand": "npm run screenshots:container -- evidence/plan-1838/capture.mjs",
+  "baselineCommit": "ba2d5b252e072a1cc2cd243b3c8847a8036c23ce",
+  "baselineShort": "ba2d5b25",
+  "afterCommit": "79f3e67e776679e94e0f174b1d1e8215cd3b9a73",
+  "afterShort": "79f3e67e",
+  "provenance": {
+    "before": {
+      "root": ".plan/plan-1838-before",
+      "commit": "ba2d5b252e072a1cc2cd243b3c8847a8036c23ce",
+      "short": "ba2d5b25",
+      "productTreeSha256": "737bfa31b00a0dd0486d864c78ee66c000cab09eecaf94ae77c7a8c69671f179",
+      "fileCount": 175,
+      "manifest": "before-product-tree.json",
+      "sources": {
+        "src/games/tetris/tetris-view.ts": "ae817e36cd89683d1c1518ff98853fe48857cc7b89b89eea2e14b75d045671ae",
+        "src/games/tetris/tetris.css": "0ae67d2b01df2790b57dd37a1c37f403dc6cc43a5fca41ea582aa4705580e9f1",
+        "src/games/tetris/duel.ts": "fd3ce0f01ecd2dbe61c52636534855f3902fa87110acc689674314e96a964d2d",
+        "src/games/tetris/duel-scene.ts": "3d960970470926471609fdfc7558eac539c5bb4daa2bbeb63d3d825899be67d0",
+        "src/games/tetris/duel-view-contract.ts": "f00244c00b60e79a58bb9782a3c5fd726ba0f60481b98aa82720db0605cc5196",
+        "src/games/tetris/duel-view-copy.ts": "bdad245c71e26477605cb8312e41554eeb8b566c4e2bc09a12766b0871dd72c4"
+      }
+    },
+    "after": {
+      "root": ".plan/plan-1838-after",
+      "commit": "79f3e67e776679e94e0f174b1d1e8215cd3b9a73",
+      "short": "79f3e67e",
+      "productTreeSha256": "25dbe803ef584b73d7c5900f5d5f5193c90b96ab9c2221ebea21378e4854abf5",
+      "fileCount": 175,
+      "manifest": "after-product-tree.json",
+      "sources": {
+        "src/games/tetris/tetris-view.ts": "1635a85ed64bb0e5acc94674a2ef1724e5c6c66fdbee140fb7d2a9134a9e502d",
+        "src/games/tetris/tetris.css": "0ae67d2b01df2790b57dd37a1c37f403dc6cc43a5fca41ea582aa4705580e9f1",
+        "src/games/tetris/duel.ts": "fd3ce0f01ecd2dbe61c52636534855f3902fa87110acc689674314e96a964d2d",
+        "src/games/tetris/duel-scene.ts": "3d960970470926471609fdfc7558eac539c5bb4daa2bbeb63d3d825899be67d0",
+        "src/games/tetris/duel-view-contract.ts": "f00244c00b60e79a58bb9782a3c5fd726ba0f60481b98aa82720db0605cc5196",
+        "src/games/tetris/duel-view-copy.ts": "bdad245c71e26477605cb8312e41554eeb8b566c4e2bc09a12766b0871dd72c4"
+      }
+    }
+  },
+  "environment": {
+    "source": "container",
+    "target": "desktop",
+    "engine": "chromium",
+    "dpr": "1",
+    "platform": "linux/amd64",
+    "expectedPlatform": "linux/amd64",
+    "imageRepository": "mcr.microsoft.com/playwright",
+    "imageTag": "v1.64.1-noble",
+    "imageDigest": "sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+    "browserVersion": "156.0.8078.80",
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "locale": "zh-CN",
+    "timezone": "UTC"
+  },
+  "clock": "2026-12-23T12:00:00Z",
+  "seed": 37,
+  "page": "#/games/tetris?debug=1&seed=37",
+  "viewports": [
+    {
+      "name": "1440x1000",
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "fullPage": false
+    },
+    {
+      "name": "320x640",
+      "width": 320,
+      "height": 640,
+      "dpr": 1,
+      "fullPage": false
+    }
+  ],
+  "scenarios": [
+    {
+      "scene": "ready",
+      "name": "开始层（READY）",
+      "url": "#/games/tetris?debug=1&seed=37",
+      "phases": [
+        "before",
+        "after"
+      ],
+      "viewports": [
+        "1440x1000",
+        "320x640"
+      ],
+      "steps": [
+        "打开固定 debug URL，等待 tetris-game 进入 ready 且 READY 覆盖层可见",
+        "dark / prefers-reduced-motion: reduce / zh-CN / UTC / 固定时钟",
+        "Before：桌面与窄屏都没有 tetris-duel-start 入口、duel-hud 或 duel-overlay；After：桌面入口可见且高 ≥44px，窄屏被样式隐藏"
+      ]
+    },
+    {
+      "scene": "duel-progress",
+      "name": "双人对局进行中",
+      "url": "#/games/tetris?debug=1&seed=37&p1Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../IIIIIIII..&p2Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../..........&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J",
+      "phases": [
+        "after"
+      ],
+      "viewports": [
+        "1440x1000"
+      ],
+      "advanceMs": 50,
+      "keys": [
+        "ArrowRight",
+        "ArrowRight",
+        "ArrowRight",
+        "ArrowRight",
+        "Space"
+      ],
+      "steps": [
+        "固定 debug URL 钉住双方开局棋盘、棋子与下一块队列，点击 tetris-duel-start 进入双人局",
+        "向玩家 1 发送 ArrowRight ×4 与 Space 硬降，填满并消除底行；Playwright clock.runFor(50) 推进一帧",
+        "玩家 1 得分 100、消行 1；HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」"
+      ]
+    },
+    {
+      "scene": "duel-result",
+      "name": "双人结算层（玩家 1 胜）",
+      "url": "#/games/tetris?debug=1&seed=37&p2Board=TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT",
+      "phases": [
+        "after"
+      ],
+      "viewports": [
+        "1440x1000"
+      ],
+      "advanceMs": 50,
+      "steps": [
+        "固定 debug URL 用满盘 p2Board 让玩家 2 开局即顶出，点击 tetris-duel-start 进入双人局",
+        "Playwright clock.runFor(50) 推进一帧",
+        "标题「玩家 1 胜」，「再来一局」「返回大厅」可见、高 ≥44px 且在视口内，HUD 分数为 0 / 0"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "fileName": "before-ready-1440x1000.png",
+      "file": "evidence/plan-1838/before-ready-1440x1000.png",
+      "phase": "before",
+      "scene": "ready",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 318837,
+      "sha256": "d3a15b781bf7e973cb23e9d2ac45b7f059acbcf7c8dc637a8a011d50fa22e08a",
+      "probe": {
+        "title": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "kicker": "READY",
+          "title": "堆出你的最高分"
+        },
+        "entry": null,
+        "hud": null,
+        "result": null,
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "lines": 0,
+          "level": 1
+        },
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "no-duel-storage-write",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-tetris-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-absent",
+        "duel-hud-absent",
+        "duel-result-absent",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "before-ready-320x640.png",
+      "file": "evidence/plan-1838/before-ready-320x640.png",
+      "phase": "before",
+      "scene": "ready",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 320,
+      "height": 640,
+      "bytes": 131876,
+      "sha256": "04302ebdc2db721994e5efeb19bdb886b7d8f016ba131c5e6c0b04e13d57a2ef",
+      "probe": {
+        "title": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "kicker": "READY",
+          "title": "堆出你的最高分"
+        },
+        "entry": null,
+        "hud": null,
+        "result": null,
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "lines": 0,
+          "level": 1
+        },
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134,
+          "clientHeight": 640
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "no-duel-storage-write",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-tetris-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-absent",
+        "duel-hud-absent",
+        "duel-result-absent",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-ready-1440x1000.png",
+      "file": "evidence/plan-1838/after-ready-1440x1000.png",
+      "phase": "after",
+      "scene": "ready",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 323566,
+      "sha256": "82550ed3308c0d48f5a961648c796df0c3dbe21ee80ca6b8aa76ff5ee4210082",
+      "probe": {
+        "title": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "kicker": "READY",
+          "title": "堆出你的最高分"
+        },
+        "entry": {
+          "hidden": false,
+          "text": "双人对战",
+          "display": "flex",
+          "visible": true,
+          "rect": {
+            "top": 616.25,
+            "bottom": 661.796875,
+            "left": 426,
+            "right": 696,
+            "width": 270,
+            "height": 45.546875
+          }
+        },
+        "hud": {
+          "hidden": true,
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0",
+          "player1Lines": "0",
+          "player2Lines": "0",
+          "player1Next": "I",
+          "player2Next": "I",
+          "pauseText": "暂停",
+          "restartText": "重开",
+          "pause": {
+            "text": "暂停",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "restart": {
+            "text": "重开",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "result": {
+          "hidden": true,
+          "visible": false,
+          "title": "",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "lines": 0,
+          "level": 1
+        },
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "no-duel-storage-write",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-tetris-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-present",
+        "duel-entry-visible",
+        "duel-entry-copy",
+        "duel-entry-at-least-44px",
+        "duel-entry-in-viewport",
+        "duel-hud-starts-hidden",
+        "duel-result-starts-hidden",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-ready-320x640.png",
+      "file": "evidence/plan-1838/after-ready-320x640.png",
+      "phase": "after",
+      "scene": "ready",
+      "viewport": "320x640",
+      "viewportPixels": {
+        "width": 320,
+        "height": 640
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "width": 320,
+      "height": 640,
+      "bytes": 131876,
+      "sha256": "04302ebdc2db721994e5efeb19bdb886b7d8f016ba131c5e6c0b04e13d57a2ef",
+      "probe": {
+        "title": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=37",
+        "gameStatus": "ready",
+        "readyOverlay": {
+          "hidden": false,
+          "visible": true,
+          "kicker": "READY",
+          "title": "堆出你的最高分"
+        },
+        "entry": {
+          "hidden": false,
+          "text": "双人对战",
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          }
+        },
+        "hud": {
+          "hidden": true,
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0",
+          "player1Lines": "0",
+          "player2Lines": "0",
+          "player1Next": "I",
+          "player2Next": "I",
+          "pauseText": "暂停",
+          "restartText": "重开",
+          "pause": {
+            "text": "暂停",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "restart": {
+            "text": "重开",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "result": {
+          "hidden": true,
+          "visible": false,
+          "title": "",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "duel": null,
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "lines": 0,
+          "level": 1
+        },
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 320,
+          "height": 640
+        },
+        "overflow": {
+          "scrollWidth": 320,
+          "clientWidth": 320,
+          "scrollHeight": 2134,
+          "clientHeight": 640
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "no-duel-storage-write",
+        "game-status-ready",
+        "ready-overlay-visible",
+        "single-tetris-ready",
+        "duel-state-null-before-entry",
+        "duel-entry-present",
+        "duel-entry-hidden-narrow",
+        "duel-hud-starts-hidden",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-duel-progress-1440x1000.png",
+      "file": "evidence/plan-1838/after-duel-progress-1440x1000.png",
+      "phase": "after",
+      "scene": "duel-progress",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "advanceMs": 50,
+      "keys": [
+        "ArrowRight",
+        "ArrowRight",
+        "ArrowRight",
+        "ArrowRight",
+        "Space"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 237930,
+      "sha256": "78af0bcf269530fdf869e5a45f05fd9b4db8569ee98e426b98b800d8f8c56463",
+      "probe": {
+        "title": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=37&p1Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../IIIIIIII..&p2Board=........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../........../..........&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J",
+        "gameStatus": "running",
+        "readyOverlay": {
+          "hidden": true,
+          "visible": false,
+          "kicker": "READY",
+          "title": "堆出你的最高分"
+        },
+        "entry": {
+          "hidden": true,
+          "text": "双人对战",
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          }
+        },
+        "hud": {
+          "hidden": false,
+          "display": "grid",
+          "visible": true,
+          "rect": {
+            "top": 192.140625,
+            "bottom": 414.0625,
+            "left": 351,
+            "right": 771,
+            "width": 420,
+            "height": 221.921875
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "100",
+          "player2Score": "0",
+          "player1Lines": "1",
+          "player2Lines": "0",
+          "player1Next": "O",
+          "player2Next": "Z",
+          "pauseText": "暂停",
+          "restartText": "重开",
+          "pause": {
+            "text": "暂停",
+            "rect": {
+              "top": 370.0625,
+              "bottom": 414.0625,
+              "left": 351,
+              "right": 556,
+              "width": 205,
+              "height": 44
+            },
+            "visible": true
+          },
+          "restart": {
+            "text": "重开",
+            "rect": {
+              "top": 370.0625,
+              "bottom": 414.0625,
+              "left": 566,
+              "right": 771,
+              "width": 205,
+              "height": 44
+            },
+            "visible": true
+          }
+        },
+        "result": {
+          "hidden": true,
+          "visible": false,
+          "title": "",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0
+            },
+            "visible": false
+          }
+        },
+        "duel": {
+          "width": 10,
+          "height": 20,
+          "status": "running",
+          "winner": null,
+          "player1": {
+            "score": 100,
+            "lines": 1,
+            "level": 1,
+            "alive": true,
+            "next": "O",
+            "activeType": "T"
+          },
+          "player2": {
+            "score": 0,
+            "lines": 0,
+            "level": 1,
+            "alive": true,
+            "next": "Z",
+            "activeType": "T"
+          }
+        },
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "lines": 0,
+          "level": 1
+        },
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "no-duel-storage-write",
+        "game-status-running",
+        "duel-snapshot-running",
+        "duel-score-and-lines",
+        "duel-hud-visible",
+        "duel-entry-hidden-during-duel",
+        "duel-result-hidden",
+        "png-dimensions"
+      ]
+    },
+    {
+      "fileName": "after-duel-result-1440x1000.png",
+      "file": "evidence/plan-1838/after-duel-result-1440x1000.png",
+      "phase": "after",
+      "scene": "duel-result",
+      "viewport": "1440x1000",
+      "viewportPixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dpr": 1,
+      "fullPage": false,
+      "advanceMs": 50,
+      "width": 1440,
+      "height": 1000,
+      "bytes": 419235,
+      "sha256": "4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738",
+      "probe": {
+        "title": "俄罗斯方块 · Playground Arcade",
+        "hash": "#/games/tetris?debug=1&seed=37&p2Board=TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT/TTTTTTTTTT",
+        "gameStatus": "gameover",
+        "readyOverlay": {
+          "hidden": true,
+          "visible": false,
+          "kicker": "READY",
+          "title": "堆出你的最高分"
+        },
+        "entry": {
+          "hidden": true,
+          "text": "双人对战",
+          "display": "none",
+          "visible": false,
+          "rect": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "width": 0,
+            "height": 0
+          }
+        },
+        "hud": {
+          "hidden": false,
+          "display": "grid",
+          "visible": true,
+          "rect": {
+            "top": 192.140625,
+            "bottom": 414.0625,
+            "left": 351,
+            "right": 771,
+            "width": 420,
+            "height": 221.921875
+          },
+          "player1Label": "玩家 1",
+          "player2Label": "玩家 2",
+          "player1Score": "0",
+          "player2Score": "0",
+          "player1Lines": "0",
+          "player2Lines": "0",
+          "player1Next": "O",
+          "player2Next": "T",
+          "pauseText": "暂停",
+          "restartText": "重开",
+          "pause": {
+            "text": "暂停",
+            "rect": {
+              "top": 370.0625,
+              "bottom": 414.0625,
+              "left": 351,
+              "right": 556,
+              "width": 205,
+              "height": 44
+            },
+            "visible": true
+          },
+          "restart": {
+            "text": "重开",
+            "rect": {
+              "top": 370.0625,
+              "bottom": 414.0625,
+              "left": 566,
+              "right": 771,
+              "width": 205,
+              "height": 44
+            },
+            "visible": true
+          }
+        },
+        "result": {
+          "hidden": false,
+          "visible": true,
+          "title": "玩家 1 胜",
+          "playAgain": {
+            "text": "再来一局",
+            "rect": {
+              "top": 520.90625,
+              "bottom": 566.453125,
+              "left": 553,
+              "right": 715,
+              "width": 162,
+              "height": 45.546875
+            },
+            "visible": true
+          },
+          "backToLobby": {
+            "text": "返回大厅",
+            "rect": {
+              "top": 520.90625,
+              "bottom": 566.453125,
+              "left": 725,
+              "right": 887,
+              "width": 162,
+              "height": 45.546875
+            },
+            "visible": true
+          }
+        },
+        "duel": {
+          "width": 10,
+          "height": 20,
+          "status": "over",
+          "winner": "player1",
+          "player1": {
+            "score": 0,
+            "lines": 0,
+            "level": 1,
+            "alive": true,
+            "next": "O",
+            "activeType": "L"
+          },
+          "player2": {
+            "score": 0,
+            "lines": 0,
+            "level": 1,
+            "alive": false,
+            "next": "T",
+            "activeType": null
+          }
+        },
+        "single": {
+          "status": "ready",
+          "score": 0,
+          "lines": 0,
+          "level": 1
+        },
+        "storageKeys": [
+          "playground:v1:tetris.lastPlayed"
+        ],
+        "runSavePresent": false,
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "overflow": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 1445,
+          "clientHeight": 1000
+        },
+        "environment": {
+          "dark": true,
+          "reducedMotion": true,
+          "locale": "zh-CN",
+          "timezone": "UTC"
+        }
+      },
+      "assertions": [
+        "no-console-or-page-errors",
+        "scenario-hash",
+        "viewport-matches",
+        "dark-reduced-motion",
+        "locale-and-timezone",
+        "no-horizontal-scroll",
+        "no-run-save-written",
+        "no-duel-storage-write",
+        "game-status-gameover",
+        "duel-snapshot-over-player1-wins",
+        "duel-result-title",
+        "duel-result-actions",
+        "duel-hud-visible",
+        "png-dimensions"
+      ]
+    }
+  ],
+  "assertions": {
+    "before ready 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "no-duel-storage-write",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-tetris-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-absent",
+      "duel-hud-absent",
+      "duel-result-absent",
+      "png-dimensions"
+    ],
+    "before ready 320x640": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "no-duel-storage-write",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-tetris-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-absent",
+      "duel-hud-absent",
+      "duel-result-absent",
+      "png-dimensions"
+    ],
+    "after ready 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "no-duel-storage-write",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-tetris-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-present",
+      "duel-entry-visible",
+      "duel-entry-copy",
+      "duel-entry-at-least-44px",
+      "duel-entry-in-viewport",
+      "duel-hud-starts-hidden",
+      "duel-result-starts-hidden",
+      "png-dimensions"
+    ],
+    "after ready 320x640": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "no-duel-storage-write",
+      "game-status-ready",
+      "ready-overlay-visible",
+      "single-tetris-ready",
+      "duel-state-null-before-entry",
+      "duel-entry-present",
+      "duel-entry-hidden-narrow",
+      "duel-hud-starts-hidden",
+      "png-dimensions"
+    ],
+    "after duel-progress 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "no-duel-storage-write",
+      "game-status-running",
+      "duel-snapshot-running",
+      "duel-score-and-lines",
+      "duel-hud-visible",
+      "duel-entry-hidden-during-duel",
+      "duel-result-hidden",
+      "png-dimensions"
+    ],
+    "after duel-result 1440x1000": [
+      "no-console-or-page-errors",
+      "scenario-hash",
+      "viewport-matches",
+      "dark-reduced-motion",
+      "locale-and-timezone",
+      "no-horizontal-scroll",
+      "no-run-save-written",
+      "no-duel-storage-write",
+      "game-status-gameover",
+      "duel-snapshot-over-player1-wins",
+      "duel-result-title",
+      "duel-result-actions",
+      "duel-hud-visible",
+      "png-dimensions"
+    ]
+  }
+}
