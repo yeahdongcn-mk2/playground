@@ -1208,5 +1208,14 @@
       "duel-hud-visible",
       "png-dimensions"
     ]
+  },
+  "rasterVariants": {
+    "after-duel-progress-1440x1000.png": [
+      "2498d6a2da08695aa3e9799092607a7b4d88cf43ec2f6db0bf358a97a36f3179",
+      "9bc760fc20935c61c03c6fee25d6e7c3e441f159f4b29f8fde1f82fb13a97453"
+    ],
+    "after-duel-result-1440x1000.png": [
+      "4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738"
+    ]
   }
 }

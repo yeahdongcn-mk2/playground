@@ -39,12 +39,15 @@
 - 光栅重采样：对局进行中与结算层的两张桌面 PNG 目标 sha256 分别固定为
   `2498d6a2da08695aa3e9799092607a7b4d88cf43ec2f6db0bf358a97a36f3179` 与
   `4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738`
-  （与已提交证据一致）。每个样本都新开独立 context / page 重放同一固定场景，
-  用共享 `captureManifestedScreenshot` 比对截图 sha256；只有命中的样本才写入
-  `.plan/plan-1821-captures` 临时目录，最多 `MANIFEST_CAPTURE_ATTEMPTS`（20）
-  个 fresh page，仍未命中则失败退出，且不覆盖 `evidence/plan-1821/` 下已提交的
-  PNG、`capture-report.json` 或两份 product-tree manifest（Issue #1848，规避
-  Chromium 偶发的 1-LSB 圆角边框光栅变体）。
+  （与已提交证据一致）。每个样本都新开独立 context / page，按固定时钟重放同一
+  固定场景，并执行真实 probe；脚本比对样本 sha256 是否等于已提交值或已登记的
+  字节稳定等价变体（对局进行中图在负载相关栅格路径下还会产出
+  `9bc760fc20935c61c03c6fee25d6e7c3e441f159f4b29f8fde1f82fb13a97453`，与已提交
+  字节只在单个圆角区域相差 14 像素，最大通道差 10）。命中已提交值才写入
+  `.plan/plan-1821-captures` 临时目录；命中已登记等价变体则保留已提交的规范字节，
+  不覆盖 PNG。最多 `MANIFEST_CAPTURE_ATTEMPTS`（20）个 fresh page，仍未命中则失败
+  退出且不写入该 PNG 或任何 `evidence/plan-1821/` 文件；允许的 sha256 集合记录在 `capture-report.json` 的
+  `rasterVariants` 字段（Issue #1848）。
 - 固定环境：固定 Playwright 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内的真实 Chromium `156.0.8078.80`；采集入口 `npm run screenshots:container -- evidence/plan-1821/capture.mjs`。
 - 断言（写入 `capture-report.json` 的 `captures[].assertions`）：无 console / pageerror；URL hash、视口、dark + reduced-motion、zh-CN + UTC 全部一致；无横向滚动；只写入 `playground:v1:tetris.lastPlayed`，没有写入 `playground:v1:tetris.run` 或其他 `playground:v1:` 键（双人局不读写存储）；Before 桌面与窄屏都没有 `tetris-duel-start` / `duel-hud` / `duel-overlay`；After 桌面入口可见且高 ≥44px、在视口内，窄屏入口被样式隐藏；双人进行中双方存活、玩家 1 得分 `300` / 消行 `2`、玩家 2 得分 `0` / 消行 `0`，玩家 2 底行恰好 9 个垃圾格与 1 个空洞（`garbageRows === 1`、`garbageCells === 9`），HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」；结算态 `status: over`、`winner: player1`、玩家 2 已死亡、标题「玩家 1 胜」、两个按钮可见且高 ≥44px 并在视口内。
 
@@ -86,11 +89,11 @@ npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1821/capture.mjs
 ```
 
-采集脚本会在构建前校验两棵树的产品树摘要与源文件哈希，漂移即拒绝采集；对局进行中与结算两张桌面 PNG 在写入前用 fresh-page 重采样比对已提交 sha256，达到尝试上限仍未命中会在发布前失败且不改动 `evidence/plan-1821/` 下任何已提交文件。全部命中后写出 6 张 PNG、`capture-report.json` 与两份产品树清单。固定容器入口与固定依赖（生成工作树里通过 `npm run deps:worktree` 复用共享缓存）。
+采集脚本会在构建前校验两棵树的产品树摘要与源文件哈希，漂移即拒绝采集；对局进行中与结算两张桌面 PNG 在写入前用 fresh-page 重采样比对已提交 sha256（或 `capture-report.json` 的 `rasterVariants` 中登记的字节稳定等价变体），达到尝试上限仍未命中会在发布前失败且不改动 `evidence/plan-1821/` 下任何已提交文件；命中等价变体时保留已提交的规范字节。全部通过后写出/保留 6 张 PNG、`capture-report.json` 与两份产品树清单；报告与清单仅在序列化字节变化时重写，内容一致时保留原文件。固定容器入口与固定依赖（生成工作树里通过 `npm run deps:worktree` 复用共享缓存）。
 
 ## 来源索引与守卫
 
-本目录只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增 `docs/screenshots/README.md` 的截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。来源索引位于 [`docs/screenshots/README.md`](../../docs/screenshots/README.md) 的「俄罗斯方块双人视图 Before/After 来源（Issue #1821 / 子任务 t2）」一节；守卫单测 [`tests/unit/evidence-plan-1821.test.ts`](../../tests/unit/evidence-plan-1821.test.ts) 只读校验文件清单、6 张 PNG 的签名 / 尺寸 / 字节 / sha256、报告契约、Before / After commit 与产品树 provenance、capture.mjs 的固定 commit、README 的 Before / After 分组与 `pr-evidence-links` 契约、`docs/screenshots/README.md` 来源索引及不可变 GitHub 链接，并确认已被取代的 `evidence/plan-1838/` 与 `tests/unit/evidence-plan-1838.test.ts` 已移除；测试不启动浏览器或容器。
+本目录只登记来源索引，不复制 PNG 进 `docs/screenshots/`，不新增 `docs/screenshots/README.md` 的截图表格行，不改 `capture-sha256-manifest*.json`、既有 PNG 或产品源码 `src/`。来源索引位于 [`docs/screenshots/README.md`](../../docs/screenshots/README.md) 的「俄罗斯方块双人视图 Before/After 来源（Issue #1821 / 子任务 t2）」一节；守卫单测 [`tests/unit/evidence-plan-1821.test.ts`](../../tests/unit/evidence-plan-1821.test.ts) 校验文件清单、6 张 PNG 的签名 / 尺寸 / 字节 / sha256、报告契约与 `rasterVariants` 允许集合、Before / After commit 与产品树 provenance、capture.mjs 的固定 commit 与默认 fresh-page 重采样行为、README 的 Before / After 分组与 `pr-evidence-links` 契约、`docs/screenshots/README.md` 来源索引及不可变 GitHub 链接，并确认已被取代的 `evidence/plan-1838/` 与 `tests/unit/evidence-plan-1838.test.ts` 已移除；它不改动已提交 evidence，仅驱动真实默认路径并在 `.plan/plan-1821-captures` 写临时文件后清理，不启动真实浏览器或容器。
 
 ## Before
 
