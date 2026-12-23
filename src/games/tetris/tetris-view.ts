@@ -60,6 +60,24 @@ import { abortError, blurActiveElement, waitForReady } from '../view-runtime';
 import { tetrisConfigForDifficulty } from './difficulty';
 import { TETROMINO_COLORS } from './palette';
 import {
+  TetrisDuel,
+  type DuelPlayer,
+  type TetrisDuelOptions,
+  type TetrisDuelSnapshot,
+} from './duel';
+import { TetrisDuelScene } from './duel-scene';
+import {
+  DUEL_CLASS_NAMES,
+  DUEL_TEST_IDS,
+  type TetrisDuelSceneCallbacks,
+} from './duel-view-contract';
+import {
+  DUEL_ACTION_LABELS,
+  DUEL_ENTRY_LABEL,
+  DUEL_PLAYER_LABELS,
+  duelResultLabel,
+} from './duel-view-copy';
+import {
   captureTetrisRunState,
   parseTetrisRunState,
   restoreTetrisRunState,
@@ -144,6 +162,28 @@ const VIEW_HTML = `
 
     <div class="tetris-layout">
       <div class="tetris-main">
+        <div class="${DUEL_CLASS_NAMES.hud}" data-testid="${DUEL_TEST_IDS.hud}" hidden>
+          <div class="${DUEL_CLASS_NAMES.player} ${DUEL_CLASS_NAMES.player1}" data-testid="${DUEL_TEST_IDS.player1}">
+            <span class="${DUEL_CLASS_NAMES.playerLabel}" data-testid="${DUEL_TEST_IDS.player1Label}">${DUEL_PLAYER_LABELS.player1}</span>
+            <span class="tetris-duel-stat">
+              <span class="tetris-duel-stat-label">分数</span>
+              <strong class="${DUEL_CLASS_NAMES.playerScore}" data-testid="${DUEL_TEST_IDS.player1Score}">0</strong>
+            </span>
+            <span class="tetris-duel-meta">消行 <strong data-testid="duel-player1-lines">0</strong></span>
+            <span class="tetris-duel-meta">下一块 <strong data-testid="duel-player1-next">I</strong></span>
+          </div>
+          <div class="${DUEL_CLASS_NAMES.player} ${DUEL_CLASS_NAMES.player2}" data-testid="${DUEL_TEST_IDS.player2}">
+            <span class="${DUEL_CLASS_NAMES.playerLabel}" data-testid="${DUEL_TEST_IDS.player2Label}">${DUEL_PLAYER_LABELS.player2}</span>
+            <span class="tetris-duel-stat">
+              <span class="tetris-duel-stat-label">分数</span>
+              <strong class="${DUEL_CLASS_NAMES.playerScore}" data-testid="${DUEL_TEST_IDS.player2Score}">0</strong>
+            </span>
+            <span class="tetris-duel-meta">消行 <strong data-testid="duel-player2-lines">0</strong></span>
+            <span class="tetris-duel-meta">下一块 <strong data-testid="duel-player2-next">I</strong></span>
+          </div>
+          <button class="button button--ghost ${DUEL_CLASS_NAMES.pause}" type="button" data-testid="${DUEL_TEST_IDS.pause}">暂停</button>
+          <button class="button button--ghost ${DUEL_CLASS_NAMES.restart}" type="button" data-testid="${DUEL_TEST_IDS.restart}">重开</button>
+        </div>
         <div class="tetris-stage" data-testid="tetris-stage">
           <div class="tetris-board" data-testid="tetris-board"></div>
           <div class="tetris-overlay" data-testid="overlay" role="group" aria-labelledby="tetris-overlay-title">
@@ -158,6 +198,19 @@ const VIEW_HTML = `
                 <button class="button button--primary" type="button" data-action="primary" disabled>
                   开始游戏
                 </button>
+              </div>
+              <div class="${DUEL_CLASS_NAMES.entry}">
+                <button class="${DUEL_CLASS_NAMES.start}" type="button" data-testid="${DUEL_TEST_IDS.start}">${DUEL_ENTRY_LABEL}</button>
+              </div>
+            </div>
+          </div>
+          <div class="${DUEL_CLASS_NAMES.overlay}" data-testid="${DUEL_TEST_IDS.overlay}" role="group" aria-labelledby="duel-result-title" hidden>
+            <div class="${DUEL_CLASS_NAMES.result}" data-testid="${DUEL_TEST_IDS.result}">
+              <p class="panel-kicker">DUEL</p>
+              <h2 id="duel-result-title" class="${DUEL_CLASS_NAMES.resultTitle}" data-testid="${DUEL_TEST_IDS.resultTitle}"></h2>
+              <div class="${DUEL_CLASS_NAMES.actions}">
+                <button class="${DUEL_CLASS_NAMES.playAgain}" type="button" data-testid="${DUEL_TEST_IDS.playAgain}">${DUEL_ACTION_LABELS.playAgain}</button>
+                <button class="${DUEL_CLASS_NAMES.backToLobby}" type="button" data-testid="${DUEL_TEST_IDS.backToLobby}">${DUEL_ACTION_LABELS.backToLobby}</button>
               </div>
             </div>
           </div>
@@ -327,6 +380,57 @@ export async function mountTetris(
       '[data-testid="difficulty-selector"] button[data-difficulty]',
     ),
   );
+  const touchControls = query<HTMLElement>(root, '[data-testid="touch-controls"]');
+  const touchButtons = Array.from(
+    touchControls.querySelectorAll<HTMLButtonElement>('button'),
+  );
+  const duelEntry = query<HTMLElement>(root, `.${DUEL_CLASS_NAMES.entry}`);
+  const duelStartButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.start}"]`,
+  );
+  const duelHud = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+  );
+  const duelPlayer1Score = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.player1Score}"]`,
+  );
+  const duelPlayer2Score = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.player2Score}"]`,
+  );
+  const duelPlayer1Lines = query<HTMLElement>(root, '[data-testid="duel-player1-lines"]');
+  const duelPlayer2Lines = query<HTMLElement>(root, '[data-testid="duel-player2-lines"]');
+  const duelPlayer1Next = query<HTMLElement>(root, '[data-testid="duel-player1-next"]');
+  const duelPlayer2Next = query<HTMLElement>(root, '[data-testid="duel-player2-next"]');
+  const duelPauseButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.pause}"]`,
+  );
+  const duelRestartButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.restart}"]`,
+  );
+  const duelOverlay = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+  );
+  const duelResultTitle = query<HTMLElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.resultTitle}"]`,
+  );
+  const duelPlayAgainButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.playAgain}"]`,
+  );
+  const duelBackToLobbyButton = query<HTMLButtonElement>(
+    root,
+    `[data-testid="${DUEL_TEST_IDS.backToLobby}"]`,
+  );
+  /** Whether this mount is an ordinary entry that may start a duel. */
+  const ordinaryEntry = start === undefined;
   /** The ready-overlay "重新开始" action, present only while a run can resume. */
   let discardButton: HTMLButtonElement | null = null;
 
@@ -425,6 +529,16 @@ export async function mountTetris(
   let renderedNext: TetrominoType | null = null;
   let scene: TetrisScene | null = null;
   let pausedByVisibility = false;
+  /**
+   * Duel (two-player) state. While a duel is active the single-player engine,
+   * its scene and every persistence or best-score path stay untouched.
+   */
+  let duelActive = false;
+  let duel: TetrisDuel | null = null;
+  let duelScene: TetrisDuelScene | null = null;
+  /** Set while a debug fixed-tick duel is frozen, so focus/visibility cannot wake it. */
+  let debugTicksPaused = false;
+  const fixedDuelTickCount = debugTicksFromHash();
   /**
    * The settlement actions created for the current finished round. They are
    * kept across repeated `sync()` calls so the settlement time label, the save
@@ -621,7 +735,7 @@ export async function mountTetris(
     pendingBestWrites.add(pending);
     const settle = (recorded: boolean): void => {
       pendingBestWrites.delete(pending);
-      if (destroyed) {
+      if (destroyed || duelActive) {
         return;
       }
       if (recorded && epoch === runEpoch) {
@@ -679,7 +793,7 @@ export async function mountTetris(
    * Challenge / ghost mounts return before any storage call.
    */
   function persistRun(): void {
-    if (runSaveMode === null) {
+    if (duelActive || runSaveMode === null) {
       return;
     }
     const state = engine.state;
@@ -712,8 +826,16 @@ export async function mountTetris(
     });
   }
 
-  function sync(result?: StepResult, announcement?: AnnouncerEvent): void {
+  function sync(
+    result?: StepResult,
+    announcement?: AnnouncerEvent,
+    options: { readonly skipStorage?: boolean } = {},
+  ): void {
+    if (duelActive) {
+      return;
+    }
     const state = engine.state;
+    const skipStorage = options.skipStorage === true;
 
     // Hiding the overlay while one of its buttons owns focus would leave focus
     // on an invisible element and let it swallow later game shortcuts. Blur
@@ -727,13 +849,11 @@ export async function mountTetris(
     // another tab can raise this tier's record after this run already wrote its
     // own best, and the HUD / settlement must then follow the stored value
     // instead of keeping a stale in-memory best and new-record flag.
-    const storedBest = readBestScore(
-      services.storage,
-      'tetris',
-      currentDifficulty,
-    );
+    const storedBest = skipStorage
+      ? bestScore
+      : readBestScore(services.storage, 'tetris', currentDifficulty);
     const standingBest = Math.max(bestScore, storedBest);
-    if (state.score > standingBest) {
+    if (!skipStorage && state.score > standingBest) {
       // The HUD, settlement copy and new-record check follow the in-memory
       // best immediately, even before the asynchronous write settles and even
       // when storage is unavailable (private mode, quota). Persistence is
@@ -746,7 +866,7 @@ export async function mountTetris(
       bestScore = state.score;
       runRaisedBest = true;
       beginBestScoreWrite(state.score, currentDifficulty, runEpoch);
-    } else {
+    } else if (!skipStorage) {
       bestScore = standingBest;
       // Keep the flag when storage merely equals the score this run wrote
       // itself; a higher stored record, or an equal one after this run's write
@@ -795,6 +915,8 @@ export async function mountTetris(
     }
 
     overlay.hidden = state.status === 'running';
+    duelEntry.hidden = !(ordinaryEntry && state.status === 'ready');
+    duelStartButton.hidden = duelEntry.hidden;
     if (state.status !== 'running') {
       switch (state.status) {
         case 'ready':
@@ -845,9 +967,14 @@ export async function mountTetris(
     // A finished round is never resumable; every running or paused state
     // change updates the stored snapshot (including ticks, inputs and pause).
     if (state.status === 'gameover') {
-      clearSavedRun();
+      if (!skipStorage) {
+        clearSavedRun();
+      }
       resumeState = null;
-    } else if (state.status === 'running' || state.status === 'paused') {
+    } else if (
+      (state.status === 'running' || state.status === 'paused') &&
+      !skipStorage
+    ) {
       persistRun();
     }
 
@@ -884,6 +1011,9 @@ export async function mountTetris(
   }
 
   function startRun(announcement: AnnouncerEvent = 'start'): void {
+    if (duelActive) {
+      return;
+    }
     blurActiveElement();
     // A fresh round replaces any stored unfinished round and is written again
     // immediately by the sync below once the engine enters running.
@@ -913,6 +1043,9 @@ export async function mountTetris(
    * paused overlay and can be resumed with the primary button.
    */
   function resumeRun(): void {
+    if (duelActive) {
+      return;
+    }
     const pending = resumeState;
     if (pending === null) {
       startRun();
@@ -954,6 +1087,9 @@ export async function mountTetris(
 
   /** Discard the stored round and immediately open a fresh one. */
   function discardRun(): void {
+    if (duelActive) {
+      return;
+    }
     if (resumeState === null || engine.currentStatus !== 'ready') {
       return;
     }
@@ -963,6 +1099,9 @@ export async function mountTetris(
   }
 
   function restartRun(): void {
+    if (duelActive) {
+      return;
+    }
     // Clear before the restart so a round that ends immediately (a test board
     // that is already full) still gets a fresh settlement time and summary.
     clearSettlementActions();
@@ -982,6 +1121,9 @@ export async function mountTetris(
    * entering or finishing a `start` round leaves the saved preference alone.
    */
   function selectDifficulty(raw: string | undefined): void {
+    if (duelActive) {
+      return;
+    }
     const next = parseDifficulty(raw);
     if (next === currentDifficulty) {
       return;
@@ -1015,6 +1157,9 @@ export async function mountTetris(
   }
 
   function pauseToggle(): void {
+    if (duelActive) {
+      return;
+    }
     if (engine.currentStatus === 'running') {
       engine.pause();
       sync();
@@ -1026,6 +1171,9 @@ export async function mountTetris(
   }
 
   function primaryAction(): void {
+    if (duelActive) {
+      return;
+    }
     switch (engine.currentStatus) {
       case 'ready':
         if (resumeState !== null) {
@@ -1048,6 +1196,9 @@ export async function mountTetris(
   }
 
   function performAction(action: TetrisAction): void {
+    if (duelActive) {
+      return;
+    }
     if (action === 'restart') {
       restartRun();
       return;
@@ -1199,14 +1350,53 @@ export async function mountTetris(
       // Match the scene's own frame-delta cap so a slow frame still advances
       // gravity and soft drop the same way it did before the migration.
       maxDelta: 250,
-      onUpdate: (time, delta) => activeScene.update(time, delta),
-      onResize: (size) => activeScene.resize(size),
-      onKeyDown: (event) => activeScene.keyDown(event),
-      onKeyUp: (event) => activeScene.keyUp(event),
-      onPointerDown: (point) => activeScene.pointerDown(point),
-      onPointerMove: (point, event) => activeScene.pointerMove(point, event),
-      onPointerUp: (point) => activeScene.pointerUp(point),
-      onPointerLeave: (point) => activeScene.pointerLeave(point),
+      onUpdate: (time, delta) => {
+        if (duelActive) {
+          duelScene?.update(time, delta);
+        } else {
+          activeScene.update(time, delta);
+        }
+      },
+      onResize: (size) => {
+        activeScene.resize(size);
+        if (duelActive) {
+          duelScene?.resize(size);
+        }
+      },
+      onKeyDown: (event) => {
+        if (duelActive) {
+          duelScene?.keyDown(event);
+        } else {
+          activeScene.keyDown(event);
+        }
+      },
+      onKeyUp: (event) => {
+        if (duelActive) {
+          duelScene?.keyUp(event);
+        } else {
+          activeScene.keyUp(event);
+        }
+      },
+      onPointerDown: (point) => {
+        if (!duelActive) {
+          activeScene.pointerDown(point);
+        }
+      },
+      onPointerMove: (point, event) => {
+        if (!duelActive) {
+          activeScene.pointerMove(point, event);
+        }
+      },
+      onPointerUp: (point) => {
+        if (!duelActive) {
+          activeScene.pointerUp(point);
+        }
+      },
+      onPointerLeave: (point) => {
+        if (!duelActive) {
+          activeScene.pointerLeave(point);
+        }
+      },
       onReady: () => activeScene.notifyReady(),
     });
     activeScene.attach(runtime);
@@ -1230,6 +1420,183 @@ export async function mountTetris(
     runtime?.destroy();
     throw new Error('The Tetris 2D runtime failed to initialize.');
   }
+
+  /** Read-only duel snapshot for the debug seam; null outside a duel. */
+  function readDuelSnapshot(): TetrisDuelSnapshot | null {
+    if (!duelActive || duelScene === null) {
+      return null;
+    }
+    return duelScene.snapshot();
+  }
+
+  /** Repaint the duel HUD, stage status and settlement layer from the rules. */
+  function renderDuel(): void {
+    if (duel === null) {
+      return;
+    }
+    const state = duel.snapshot();
+    const finished = state.status === 'over';
+    const paused = state.status === 'paused';
+    gameRoot.dataset.status = finished
+      ? 'gameover'
+      : paused
+        ? 'paused'
+        : state.status;
+    setText(duelPlayer1Score, String(state.player1.score));
+    setText(duelPlayer2Score, String(state.player2.score));
+    setText(duelPlayer1Lines, String(state.player1.lines));
+    setText(duelPlayer2Lines, String(state.player2.lines));
+    setText(duelPlayer1Next, state.player1.next);
+    setText(duelPlayer2Next, state.player2.next);
+    setText(duelPauseButton, paused ? '继续' : '暂停');
+    duelPauseButton.disabled = finished;
+    duelRestartButton.disabled = false;
+    overlay.hidden = true;
+    duelHud.hidden = false;
+    duelOverlay.hidden = !finished;
+    if (finished) {
+      setText(duelResultTitle, duelResultLabel(state.winner) ?? '');
+    }
+  }
+
+  /** Pause or resume the running duel from its button or P / Escape. */
+  function toggleDuelPause(): void {
+    if (!duelActive || duel === null || duelScene === null) {
+      return;
+    }
+    const status = duel.currentStatus;
+    if (status !== 'running' && status !== 'paused') {
+      return;
+    }
+    blurActiveElement();
+    duelScene.setPaused(!duelScene.paused);
+    renderDuel();
+  }
+
+  /** Restart the duel from its opening with a fresh or fixed debug seed. */
+  function restartDuel(): void {
+    if (!duelActive || duel === null || duelScene === null) {
+      return;
+    }
+    blurActiveElement();
+    duel.reset(openingDuelSeed());
+    duel.start();
+    duelScene.resetRunState();
+    armDebugDuelTicks();
+    renderDuel();
+  }
+
+  /** Arm the debug fixed-tick seam on the current duel scene. */
+  function armDebugDuelTicks(): void {
+    if (fixedDuelTickCount === undefined || duelScene === null) {
+      return;
+    }
+    debugTicksPaused = true;
+    activeRuntime.resume();
+    duelScene.requestFixedTicks(fixedDuelTickCount);
+  }
+
+  const duelCallbacks: TetrisDuelSceneCallbacks = {
+    onStep() {
+      renderDuel();
+    },
+    onAction(action) {
+      if (action.type === 'restart') {
+        restartDuel();
+        return;
+      }
+      renderDuel();
+    },
+    onFixedTicks(ticks) {
+      gameRoot.dataset.debugTicks = String(ticks);
+      renderDuel();
+    },
+  };
+
+  /** Enter the two-player duel from the ready layer, without touching storage. */
+  function startDuel(): void {
+    if (duelActive || destroyed || !ordinaryEntry) {
+      return;
+    }
+    if (engine.currentStatus !== 'ready') {
+      return;
+    }
+    blurActiveElement();
+    const nextDuel = new TetrisDuel({
+      seed: openingDuelSeed(),
+      ...debugDuelOptions(),
+    });
+    duel = nextDuel;
+    duelActive = true;
+    nextDuel.start();
+    duelScene = new TetrisDuelScene(nextDuel, duelCallbacks, services.reduceMotion);
+    duelScene.attach(activeRuntime);
+    clearSettlementActions();
+    removeDiscardButton();
+    overlay.hidden = true;
+    duelEntry.hidden = true;
+    duelStartButton.hidden = true;
+    primaryButton.disabled = true;
+    pauseButton.disabled = true;
+    restartButton.disabled = true;
+    for (const button of difficultyButtons) {
+      button.disabled = true;
+    }
+    touchControls.hidden = true;
+    for (const button of touchButtons) {
+      button.disabled = true;
+    }
+    armDebugDuelTicks();
+    renderDuel();
+  }
+
+  /** Leave the duel and restore the single-player entry without storage I/O. */
+  function exitDuel(): void {
+    if (!duelActive) {
+      return;
+    }
+    duelScene?.destroy();
+    duelScene = null;
+    duel = null;
+    duelActive = false;
+    debugTicksPaused = false;
+    duelHud.hidden = true;
+    duelOverlay.hidden = true;
+    touchControls.hidden = false;
+    for (const button of touchButtons) {
+      button.disabled = false;
+    }
+    for (const button of difficultyButtons) {
+      button.disabled = false;
+    }
+    sync(undefined, undefined, { skipStorage: true });
+    // The hidden duel buttons must not keep focus and swallow single-player
+    // shortcuts; return focus to the restored ready primary action.
+    blurActiveElement();
+    if (engine.currentStatus === 'ready') {
+      primaryButton.focus({ preventScroll: true });
+    }
+  }
+
+  /** Return to the lobby hash; the duel is torn down first in-page. */
+  function returnToLobby(): void {
+    exitDuel();
+    window.location.hash = '#/';
+  }
+
+  duelStartButton.addEventListener('click', startDuel, { signal: listenerSignal });
+  duelPauseButton.addEventListener('click', toggleDuelPause, {
+    signal: listenerSignal,
+  });
+  duelRestartButton.addEventListener('click', restartDuel, {
+    signal: listenerSignal,
+  });
+  duelPlayAgainButton.addEventListener('click', restartDuel, {
+    signal: listenerSignal,
+  });
+  duelBackToLobbyButton.addEventListener('click', returnToLobby, {
+    signal: listenerSignal,
+  });
 
   // The delegated listener handles the overlay primary button, panel buttons
   // and every touch key without one listener per element.
@@ -1264,6 +1631,9 @@ export async function mountTetris(
   );
 
   const onVisibilityChange = (): void => {
+    if (debugTicksPaused || duelActive) {
+      return;
+    }
     if (document.hidden) {
       pausedByVisibility = engine.currentStatus === 'running';
       if (pausedByVisibility) {
@@ -1288,6 +1658,9 @@ export async function mountTetris(
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   const onWindowBlur = (): void => {
+    if (debugTicksPaused || duelActive) {
+      return;
+    }
     if (engine.currentStatus === 'running') {
       engine.pause();
       sync();
@@ -1296,6 +1669,9 @@ export async function mountTetris(
   window.addEventListener('blur', onWindowBlur);
 
   const onPageHide = (): void => {
+    if (debugTicksPaused || duelActive) {
+      return;
+    }
     // last-moment refresh for tab close / navigation; the same snapshot is
     // written by every tick, input and pause, so this never interrupts play.
     persistRun();
@@ -1306,6 +1682,7 @@ export async function mountTetris(
     debugWindow().__playground = {
       gameId: 'tetris',
       getState: () => engine.state,
+      getDuelState: readDuelSnapshot,
     };
   }
 
@@ -1336,6 +1713,11 @@ export async function mountTetris(
       if (debug.__playground?.gameId === 'tetris') {
         delete debug.__playground;
       }
+      duelActive = false;
+      debugTicksPaused = false;
+      duelScene?.destroy();
+      duelScene = null;
+      duel = null;
       activeScene.destroy();
       activeRuntime.destroy();
     },
@@ -1345,6 +1727,8 @@ export async function mountTetris(
 interface TetrisDebugApi {
   gameId: 'tetris';
   getState: () => TetrisSnapshot;
+  /** Read-only duel snapshot; returns `null` outside a duel. */
+  readonly getDuelState: () => TetrisDuelSnapshot | null;
 }
 
 /**
@@ -1380,6 +1764,31 @@ function debugParams(): URLSearchParams {
 
 /** Upper bound for `createSeededRng`, which truncates its input to 32 bits. */
 const MAX_DEBUG_SEED = 0xffffffff;
+
+/** Keep a mistyped debug URL from freezing the page for an absurd step count. */
+const MAX_DEBUG_TICKS = 100_000;
+
+/** Seed that opens a duel round; a debug `?seed=` pins both players' draws. */
+function openingDuelSeed(): number {
+  const debugSeed = debugSeedFromHash();
+  return debugSeed === undefined ? nextSeed() : debugSeed >>> 0;
+}
+
+/** Test seam used to freeze a duel after a fixed number of ticks. */
+function debugTicksFromHash(): number | undefined {
+  if (!debugEnabled()) {
+    return undefined;
+  }
+  const token = debugParams().get('ticks')?.trim() ?? '';
+  if (token === '') {
+    return undefined;
+  }
+  const value = Number(token);
+  if (!Number.isInteger(value) || value < 0 || value > MAX_DEBUG_TICKS) {
+    return undefined;
+  }
+  return value;
+}
 
 /** Test seam used by tests to pin the piece bag deterministically. */
 function debugSeedFromHash(): number | undefined {
@@ -1417,6 +1826,84 @@ function debugEngineOptions(): Pick<TetrisEngineOptions, 'initialBoard' | 'initi
     }
   }
 
+  return options;
+}
+
+/** Comma-separated next-piece queue, or `undefined` when any entry is invalid. */
+function parseDebugNext(raw: string | null): readonly TetrominoType[] | undefined {
+  if (raw === null) {
+    return undefined;
+  }
+  const pieces: TetrominoType[] = [];
+  for (const token of raw.split(',')) {
+    const value = token.trim();
+    if (!isTetrominoType(value)) {
+      return undefined;
+    }
+    pieces.push(value);
+  }
+  return pieces;
+}
+
+/** Test seam used to pin both players' opening boards, pieces and next queues. */
+function debugDuelOptions(): Pick<
+  TetrisDuelOptions,
+  'initialBoard' | 'initialPiece' | 'nextQueue'
+> {
+  if (!debugEnabled()) {
+    return {};
+  }
+  const params = debugParams();
+  const options: Pick<
+    TetrisDuelOptions,
+    'initialBoard' | 'initialPiece' | 'nextQueue'
+  > = {};
+  const initialBoard: Partial<Record<DuelPlayer, Board>> = {};
+  const initialPiece: Partial<Record<DuelPlayer, TetrominoType>> = {};
+  const nextQueue: Partial<Record<DuelPlayer, readonly TetrominoType[]>> = {};
+
+  const board1 = params.get('p1Board');
+  if (board1) {
+    const parsed = parseDebugBoard(board1);
+    if (parsed) {
+      initialBoard.player1 = parsed;
+    }
+  }
+  const board2 = params.get('p2Board');
+  if (board2) {
+    const parsed = parseDebugBoard(board2);
+    if (parsed) {
+      initialBoard.player2 = parsed;
+    }
+  }
+
+  const piece1 = params.get('p1Piece');
+  if (piece1 && isTetrominoType(piece1)) {
+    initialPiece.player1 = piece1;
+  }
+  const piece2 = params.get('p2Piece');
+  if (piece2 && isTetrominoType(piece2)) {
+    initialPiece.player2 = piece2;
+  }
+
+  const next1 = parseDebugNext(params.get('p1Next'));
+  if (next1) {
+    nextQueue.player1 = next1;
+  }
+  const next2 = parseDebugNext(params.get('p2Next'));
+  if (next2) {
+    nextQueue.player2 = next2;
+  }
+
+  if (Object.keys(initialBoard).length > 0) {
+    options.initialBoard = initialBoard;
+  }
+  if (Object.keys(initialPiece).length > 0) {
+    options.initialPiece = initialPiece;
+  }
+  if (Object.keys(nextQueue).length > 0) {
+    options.nextQueue = nextQueue;
+  }
   return options;
 }
 

@@ -29,7 +29,20 @@ import {
 } from '../../share/daily-record';
 import { exportReportCardPng } from '../../share/report-card-renderer';
 import type { ReportCard } from '../../share/report-card';
-import { TetrisEngine, createSeededRng, type TetrisEngineSnapshot } from './engine';
+import {
+  TetrisEngine,
+  createSeededRng,
+  type TetrisEngineSnapshot,
+  type TetrominoType,
+} from './engine';
+import { TetrisDuel, type TetrisDuelSnapshot } from './duel';
+import { DUEL_CLASS_NAMES, DUEL_TEST_IDS } from './duel-view-contract';
+import {
+  DUEL_ACTION_LABELS,
+  DUEL_ENTRY_LABEL,
+  DUEL_PLAYER_LABELS,
+  DUEL_RESULT_LABELS,
+} from './duel-view-copy';
 import {
   createReportHistory,
   type ReportHistoryEntry,
@@ -88,6 +101,11 @@ const sceneState = vi.hoisted(() => ({
     pause: Mock;
     resume: Mock;
     destroy: Mock;
+    clear: Mock;
+    drawRect: Mock;
+    drawRoundedRect: Mock;
+    drawLine: Mock;
+    drawText: Mock;
   },
   autoReady: true,
 }));
@@ -132,6 +150,8 @@ vi.mock('./scene', async (importOriginal) => {
 });
 
 vi.mock('../../engine/canvas2d', () => ({
+  cssColor: (color: number, alpha = 1): string =>
+    `rgba(${(color >> 16) & 0xff}, ${(color >> 8) & 0xff}, ${color & 0xff}, ${alpha})`,
   createCanvas2D: (config: NonNullable<typeof sceneState.config>) => {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('data-testid', 'game-canvas');
@@ -147,6 +167,11 @@ vi.mock('../../engine/canvas2d', () => ({
       destroy: vi.fn(() => {
         canvas.remove();
       }),
+      clear: vi.fn(),
+      drawRect: vi.fn(),
+      drawRoundedRect: vi.fn(),
+      drawLine: vi.fn(),
+      drawText: vi.fn(),
     };
     sceneState.config = config;
     sceneState.runtime = runtime;
@@ -4569,5 +4594,707 @@ describe('tetris keyboard closed loop', () => {
     expect(
       document.activeElement?.closest('[data-testid="overlay"]'),
     ).toBeNull();
+  });
+});
+
+describe('tetris duel view', () => {
+  const DUEL_HASH = '#/games/tetris?debug=1&seed=37';
+  const DUEL_SEED = 37;
+
+  interface DuelDebugApi {
+    readonly gameId: 'tetris';
+    readonly getState: () => TetrisEngineSnapshot;
+    readonly getDuelState: () => TetrisDuelSnapshot | null;
+  }
+
+  function playground(): DuelDebugApi {
+    const api = (window as unknown as { __playground?: DuelDebugApi })
+      .__playground;
+    if (!api) {
+      throw new Error('the debug seam should be installed');
+    }
+    return api;
+  }
+
+  function duelState(): TetrisDuelSnapshot {
+    const state = playground().getDuelState();
+    if (!state) {
+      throw new Error('a duel should be active');
+    }
+    return state;
+  }
+
+  function closeMounted(): void {
+    mounted?.handle.destroy();
+    mounted?.root.remove();
+    mounted = null;
+  }
+
+  function button(root: HTMLElement, testId: string): HTMLButtonElement {
+    const element = root.querySelector<HTMLButtonElement>(
+      `[data-testid="${testId}"]`,
+    );
+    if (!element) {
+      throw new Error(`Expected [data-testid="${testId}"]`);
+    }
+    return element;
+  }
+
+  function gameRoot(root: HTMLElement): HTMLElement {
+    const element = root.querySelector<HTMLElement>(
+      '[data-testid="tetris-game"]',
+    );
+    if (!element) {
+      throw new Error('the tetris root should exist');
+    }
+    return element;
+  }
+
+  function keyDown(code: string, init: KeyboardEventInit = {}): void {
+    sceneState.config?.onKeyDown?.(
+      new KeyboardEvent('keydown', {
+        code,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      }),
+    );
+  }
+
+  function keyUp(code: string): void {
+    sceneState.config?.onKeyUp?.(
+      new KeyboardEvent('keyup', { code, bubbles: true, cancelable: true }),
+    );
+  }
+
+  function advanceMs(total: number, step = 50): void {
+    let elapsed = 0;
+    while (elapsed < total) {
+      const delta = Math.min(step, total - elapsed);
+      sceneState.config?.onUpdate?.(1_000 + elapsed, delta);
+      elapsed += delta;
+    }
+  }
+
+  function emptyRow(): string {
+    return '.'.repeat(WIDTH);
+  }
+
+  function emptyBoardParam(): string {
+    return Array.from({ length: HEIGHT }, () => emptyRow()).join('/');
+  }
+
+  function bottomGapBoardParam(): string {
+    const bottom = `${'I'.repeat(WIDTH - 2)}..`;
+    return [
+      ...Array.from({ length: HEIGHT - 1 }, () => emptyRow()),
+      bottom,
+    ].join('/');
+  }
+
+  function fullBoardParam(): string {
+    return Array.from({ length: HEIGHT }, () => 'T'.repeat(WIDTH)).join('/');
+  }
+
+  function debugBoardCells(param: string): (TetrominoType | null)[][] {
+    return param
+      .split('/')
+      .map((row) =>
+        [...row].map((cell) =>
+          cell === '.' ? null : (cell as TetrominoType),
+        ),
+      );
+  }
+
+  function startDuel(view: MountedView): void {
+    button(view.root, DUEL_TEST_IDS.start).click();
+  }
+
+  it('shows the ordinary entry and starts a fixed-seed duel', async () => {
+    const view = await mountView(DUEL_HASH);
+    const entry = button(view.root, DUEL_TEST_IDS.start);
+    expect(entry.textContent).toBe(DUEL_ENTRY_LABEL);
+    expect(entry.classList.contains(DUEL_CLASS_NAMES.start)).toBe(true);
+    expect(entry.closest(`.${DUEL_CLASS_NAMES.entry}`)).not.toBeNull();
+    expect(entry.hidden).toBe(false);
+    expect(playground().getDuelState()).toBeNull();
+
+    entry.click();
+    const state = duelState();
+    const expected = new TetrisDuel({ seed: DUEL_SEED });
+    expected.start();
+    expect(state).toEqual(expected.snapshot());
+    expect(state.status).toBe('running');
+    expect(textOf(view.root, DUEL_TEST_IDS.player1Label)).toBe(
+      DUEL_PLAYER_LABELS.player1,
+    );
+    expect(textOf(view.root, DUEL_TEST_IDS.player2Label)).toBe(
+      DUEL_PLAYER_LABELS.player2,
+    );
+    expect(textOf(view.root, DUEL_TEST_IDS.player1Score)).toBe('0');
+    expect(textOf(view.root, DUEL_TEST_IDS.player2Score)).toBe('0');
+    expect(textOf(view.root, 'duel-player1-lines')).toBe('0');
+    expect(textOf(view.root, 'duel-player2-lines')).toBe('0');
+    expect(textOf(view.root, 'duel-player1-next')).toBe(state.player1.next);
+    expect(textOf(view.root, 'duel-player2-next')).toBe(state.player2.next);
+    expect(
+      view.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+      )?.hidden,
+    ).toBe(false);
+    expect(
+      view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      view.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+      )?.hidden,
+    ).toBe(true);
+    expect(button(view.root, DUEL_TEST_IDS.pause).textContent).toBe('暂停');
+    expect(gameRoot(view.root).dataset.status).toBe('running');
+  });
+
+  it('pins both openings with p1Board/p2Board, pieces and next queues', async () => {
+    const p1Board = bottomGapBoardParam();
+    const p2Board = emptyBoardParam();
+    const hash = `${DUEL_HASH}&p1Board=${p1Board}&p2Board=${p2Board}` +
+      '&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J';
+    const view = await mountView(hash);
+    startDuel(view);
+    const state = duelState();
+    const expected = new TetrisDuel({
+      seed: DUEL_SEED,
+      initialBoard: { player1: debugBoardCells(p1Board) },
+      initialPiece: { player1: 'O', player2: 'T' },
+      nextQueue: { player1: ['T', 'O'], player2: ['Z', 'J'] },
+    });
+    expected.start();
+    expect(state).toEqual(expected.snapshot());
+    expect(state.player1.active?.type).toBe('O');
+    expect(state.player1.next).toBe('T');
+    expect(state.player2.active?.type).toBe('T');
+    expect(state.player2.next).toBe('Z');
+    expect(state.player1.board).toEqual(debugBoardCells(p1Board));
+    expect(state.player2.board).toEqual(debugBoardCells(p2Board));
+    expect(textOf(view.root, 'duel-player1-next')).toBe('T');
+    expect(textOf(view.root, 'duel-player2-next')).toBe('Z');
+
+    const opening = JSON.stringify(state);
+    closeMounted();
+    const second = await mountView(hash);
+    startDuel(second);
+    expect(JSON.stringify(duelState())).toBe(opening);
+  });
+
+  it('routes player 1 arrows/Space and player 2 WASD/Enter through the scene', async () => {
+    const view = await mountView(
+      `${DUEL_HASH}&p1Piece=T&p2Piece=T&p1Next=O&p2Next=I`,
+    );
+    startDuel(view);
+    const opening = duelState();
+    const p1Start = opening.player1.active!;
+    const p2Start = opening.player2.active!;
+
+    keyDown('ArrowLeft');
+    let state = duelState();
+    expect(state.player1.active?.x).toBe(p1Start.x - 1);
+    expect(state.player2.active).toEqual(p2Start);
+    keyDown('ArrowRight');
+    expect(duelState().player1.active?.x).toBe(p1Start.x);
+    keyDown('ArrowUp');
+    state = duelState();
+    expect(state.player1.active?.rotation).toBe((p1Start.rotation + 1) % 4);
+    expect(state.player2.active).toEqual(p2Start);
+
+    const p1BeforeP2 = state.player1;
+    keyDown('KeyA');
+    state = duelState();
+    expect(state.player2.active?.x).toBe(p2Start.x - 1);
+    expect(state.player1.active).toEqual(p1BeforeP2.active);
+    keyDown('KeyD');
+    expect(duelState().player2.active?.x).toBe(p2Start.x);
+    keyDown('KeyW');
+    state = duelState();
+    expect(state.player2.active?.rotation).toBe((p2Start.rotation + 1) % 4);
+
+    // Soft drop: held ArrowDown/KeyS moves only its own player, releasing stops.
+    const beforeSoftDrop = duelState();
+    keyDown('ArrowDown');
+    state = duelState();
+    expect(state.player1.softDropHeld).toBe(true);
+    expect(state.player2.softDropHeld).toBe(false);
+    advanceMs(60, 50);
+    state = duelState();
+    expect(state.player1.active!.y).toBeGreaterThan(
+      beforeSoftDrop.player1.active!.y,
+    );
+    expect(state.player2.active!.y).toBe(beforeSoftDrop.player2.active!.y);
+    keyUp('ArrowDown');
+    expect(duelState().player1.softDropHeld).toBe(false);
+    const yAfterRelease = duelState().player1.active!.y;
+    advanceMs(100, 50);
+    expect(duelState().player1.active!.y).toBe(yAfterRelease);
+
+    const beforeS = duelState();
+    keyDown('KeyS');
+    state = duelState();
+    expect(state.player2.softDropHeld).toBe(true);
+    expect(state.player1.softDropHeld).toBe(false);
+    advanceMs(60, 50);
+    state = duelState();
+    expect(state.player2.active!.y).toBeGreaterThan(
+      beforeS.player2.active!.y,
+    );
+    expect(state.player1.active!.y).toBe(beforeS.player1.active!.y);
+    keyUp('KeyS');
+    expect(duelState().player2.softDropHeld).toBe(false);
+
+    // Hard drop: Space locks player 1's T, Enter locks player 2's T.
+    const beforeHardDrop = duelState();
+    keyDown('Space');
+    state = duelState();
+    expect(
+      state.player1.board.some((row) => row.includes('T')),
+    ).toBe(true);
+    expect(state.player1.active?.type).toBe('O');
+    expect(state.player2).toEqual(beforeHardDrop.player2);
+    keyDown('Enter');
+    state = duelState();
+    expect(
+      state.player2.board.some((row) => row.includes('T')),
+    ).toBe(true);
+    expect(state.player2.active?.type).toBe('I');
+    expect(state.player1).toEqual(duelState().player1);
+    expect(textOf(view.root, 'duel-player1-next')).toBe(state.player1.next);
+    expect(textOf(view.root, 'duel-player2-next')).toBe(state.player2.next);
+  });
+
+  it('toggles pause with P/Escape and the duel buttons', async () => {
+    const view = await mountView(DUEL_HASH);
+    startDuel(view);
+    const pause = button(view.root, DUEL_TEST_IDS.pause);
+
+    keyDown('KeyP');
+    let state = duelState();
+    expect(state.status).toBe('paused');
+    expect(gameRoot(view.root).dataset.status).toBe('paused');
+    expect(pause.textContent).toBe('继续');
+    const frozen = JSON.stringify(state);
+    advanceMs(150, 50);
+    expect(JSON.stringify(duelState())).toBe(frozen);
+
+    keyDown('KeyP');
+    state = duelState();
+    expect(state.status).toBe('running');
+    expect(pause.textContent).toBe('暂停');
+    advanceMs(900, 50);
+    expect(duelState()).not.toEqual(state);
+
+    keyDown('Escape');
+    expect(duelState().status).toBe('paused');
+    expect(pause.textContent).toBe('继续');
+    advanceMs(150, 50);
+    expect(duelState().status).toBe('paused');
+    keyDown('Escape');
+    expect(duelState().status).toBe('running');
+
+    pause.click();
+    expect(duelState().status).toBe('paused');
+    expect(pause.textContent).toBe('继续');
+    pause.click();
+    expect(duelState().status).toBe('running');
+    expect(pause.textContent).toBe('暂停');
+  });
+
+  it('restarts with R and the restart button from pause and game over', async () => {
+    const hash = `${DUEL_HASH}&p1Board=${bottomGapBoardParam()}` +
+      '&p1Piece=O&p2Piece=T';
+    const view = await mountView(hash);
+    startDuel(view);
+    const opening = duelState();
+    const restart = button(view.root, DUEL_TEST_IDS.restart);
+
+    for (let step = 0; step < 4; step += 1) {
+      keyDown('ArrowRight');
+    }
+    keyDown('Space');
+    let state = duelState();
+    expect(state.player1.score).toBe(100);
+    expect(state.player1.lines).toBe(1);
+    expect(textOf(view.root, DUEL_TEST_IDS.player1Score)).toBe('100');
+    expect(textOf(view.root, 'duel-player1-lines')).toBe('1');
+
+    keyDown('KeyP');
+    expect(duelState().status).toBe('paused');
+    keyDown('KeyR');
+    state = duelState();
+    expect(state).toEqual(opening);
+    expect(textOf(view.root, DUEL_TEST_IDS.player1Score)).toBe('0');
+    expect(textOf(view.root, 'duel-player1-lines')).toBe('0');
+    expect(gameRoot(view.root).dataset.status).toBe('running');
+    expect(button(view.root, DUEL_TEST_IDS.pause).textContent).toBe('暂停');
+
+    for (let step = 0; step < 4; step += 1) {
+      keyDown('ArrowRight');
+    }
+    keyDown('Space');
+    expect(duelState().player1.score).toBe(100);
+    button(view.root, DUEL_TEST_IDS.pause).click();
+    expect(duelState().status).toBe('paused');
+    restart.click();
+    state = duelState();
+    expect(state).toEqual(opening);
+    expect(textOf(view.root, DUEL_TEST_IDS.player1Score)).toBe('0');
+  });
+
+  it('settles with the three winner labels and result actions', async () => {
+    const cases: readonly {
+      readonly hash: string;
+      readonly winner: 'player1' | 'player2' | 'draw';
+      readonly label: string;
+    }[] = [
+      {
+        hash: `${DUEL_HASH}&p2Board=${fullBoardParam()}`,
+        winner: 'player1',
+        label: DUEL_RESULT_LABELS.player1,
+      },
+      {
+        hash: `${DUEL_HASH}&p1Board=${fullBoardParam()}`,
+        winner: 'player2',
+        label: DUEL_RESULT_LABELS.player2,
+      },
+      {
+        hash:
+          `${DUEL_HASH}&p1Board=${fullBoardParam()}` +
+          `&p2Board=${fullBoardParam()}`,
+        winner: 'draw',
+        label: DUEL_RESULT_LABELS.draw,
+      },
+    ];
+
+    for (const item of cases) {
+      const view = await mountView(item.hash);
+      startDuel(view);
+      const state = duelState();
+      expect(state.status).toBe('over');
+      expect(state.winner).toBe(item.winner);
+      expect(textOf(view.root, DUEL_TEST_IDS.resultTitle)).toBe(item.label);
+      const result = view.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.result}"]`,
+      );
+      expect(result?.textContent).toContain(item.label);
+      expect(
+        view.root.querySelector<HTMLElement>(
+          `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+        )?.hidden,
+      ).toBe(false);
+      expect(
+        view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+      ).toBe(true);
+      expect(gameRoot(view.root).dataset.status).toBe('gameover');
+      expect(button(view.root, DUEL_TEST_IDS.pause).disabled).toBe(true);
+      const playAgain = button(view.root, DUEL_TEST_IDS.playAgain);
+      const backToLobby = button(view.root, DUEL_TEST_IDS.backToLobby);
+      expect(playAgain.textContent).toBe(DUEL_ACTION_LABELS.playAgain);
+      expect(backToLobby.textContent).toBe(DUEL_ACTION_LABELS.backToLobby);
+      expect(playAgain.hidden).toBe(false);
+      expect(backToLobby.hidden).toBe(false);
+      closeMounted();
+    }
+  });
+
+  it('plays again from a real settlement and returns to the lobby entry', async () => {
+    const view = await mountView(DUEL_HASH);
+    startDuel(view);
+    const opening = duelState();
+    const finishByDrops = (): void => {
+      for (let step = 0; step < 200; step += 1) {
+        if (duelState().status === 'over') {
+          return;
+        }
+        keyDown('Enter');
+      }
+    };
+
+    finishByDrops();
+    expect(duelState().status).toBe('over');
+    expect(duelState().winner).toBe('player1');
+    expect(textOf(view.root, DUEL_TEST_IDS.resultTitle)).toBe(
+      DUEL_RESULT_LABELS.player1,
+    );
+
+    button(view.root, DUEL_TEST_IDS.playAgain).click();
+    expect(duelState()).toEqual(opening);
+    expect(
+      view.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+      )?.hidden,
+    ).toBe(true);
+    expect(gameRoot(view.root).dataset.status).toBe('running');
+
+    finishByDrops();
+    button(view.root, DUEL_TEST_IDS.backToLobby).click();
+    expect(window.location.hash).toBe('#/');
+    expect(playground().getDuelState()).toBeNull();
+    expect(
+      view.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+      )?.hidden,
+    ).toBe(true);
+    expect(
+      view.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.overlay}"]`,
+      )?.hidden,
+    ).toBe(true);
+    expect(
+      view.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(false);
+    expect(button(view.root, DUEL_TEST_IDS.start).hidden).toBe(false);
+    expect(textOf(view.root, 'status')).toBe('待开始');
+    expect(gameRoot(view.root).dataset.status).toBe('ready');
+  });
+
+  it('never reads, writes, requests or links storage during a duel', async () => {
+    const store = new MemoryStore();
+    const first = await mountView(READY_HASH, store);
+    first.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    const runKey = 'playground:v1:tetris.run';
+    expect(store.getItem(runKey)).not.toBeNull();
+    closeMounted();
+
+    const bestGames = ['snake', 'tetris', '2048', 'breakout'] as const;
+    const tiers = ['easy', 'normal', 'hard'] as const;
+    const seeded = new Map<string, string>();
+    let score = 100;
+    for (const game of bestGames) {
+      for (const tier of tiers) {
+        const key = `playground:v1:${game}.best.${tier}`;
+        seeded.set(key, String(score));
+        score += 1;
+      }
+    }
+    seeded.set('playground:v1:tetris.difficulty', 'hard');
+    seeded.set('playground:v1:report.history', '["sentinel-report"]');
+    seeded.set('playground:v1:achievement.progress', '{"sentinel":true}');
+    seeded.set('playground:v1:daily.history', '["sentinel-daily"]');
+    seeded.set('playground:v1:ghost.history', '{"sentinel":"ghost"}');
+    for (const [key, value] of seeded) {
+      store.setItem(key, value);
+    }
+    const keys = [runKey, ...seeded.keys()];
+
+    const second = await mountView(DUEL_HASH, store);
+    const resume = second.root.querySelector<HTMLButtonElement>(
+      '[data-testid="run-resume"]',
+    );
+    expect(resume?.textContent?.trim()).toBe('继续上一局');
+    const beforeValues = new Map(
+      keys.map((key) => [key, store.getItem(key)]),
+    );
+    const getSpy = vi.spyOn(store, 'getItem');
+    const setSpy = vi.spyOn(store, 'setItem');
+    const removeSpy = vi.spyOn(store, 'removeItem');
+    const fetchSpy =
+      typeof globalThis.fetch === 'function'
+        ? vi.spyOn(globalThis, 'fetch')
+        : null;
+    const xhrSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+
+    startDuel(second);
+    expect(getSpy).not.toHaveBeenCalled();
+    // The single-player resume prompt and controls are hidden/disabled.
+    expect(
+      second.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(true);
+    expect(
+      second.root.querySelector<HTMLElement>('[data-action="discard"]'),
+    ).toBeNull();
+    expect(
+      second.root.querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )?.disabled,
+    ).toBe(true);
+    expect(button(second.root, 'pause-button').disabled).toBe(true);
+    expect(button(second.root, 'restart-button').disabled).toBe(true);
+    for (const difficulty of second.root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] button[data-difficulty]',
+    )) {
+      expect(difficulty.disabled).toBe(true);
+    }
+    expect(
+      second.root.querySelector<HTMLElement>('[data-testid="touch-controls"]')
+        ?.hidden,
+    ).toBe(true);
+
+    keyDown('ArrowLeft');
+    keyDown('KeyW');
+    advanceMs(60, 50);
+    keyDown('KeyP');
+    keyDown('KeyP');
+    keyDown('KeyR');
+    setHidden(true);
+    setHidden(false);
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('pagehide'));
+    for (let step = 0; step < 200 && duelState().status !== 'over'; step += 1) {
+      keyDown('Enter');
+    }
+    expect(duelState().status).toBe('over');
+    button(second.root, DUEL_TEST_IDS.playAgain).click();
+    for (let step = 0; step < 200 && duelState().status !== 'over'; step += 1) {
+      keyDown('Enter');
+    }
+    expect(duelState().status).toBe('over');
+    button(second.root, DUEL_TEST_IDS.backToLobby).click();
+
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(removeSpy).not.toHaveBeenCalled();
+    expect(fetchSpy?.mock.calls ?? []).toHaveLength(0);
+    expect(xhrSpy).not.toHaveBeenCalled();
+
+    for (const [key, value] of beforeValues) {
+      expect(store.getItem(key), key).toBe(value);
+    }
+    expect(second.root.querySelectorAll('[data-testid="challenge-action"]')).toHaveLength(0);
+    expect(saveButtons(second.root)).toHaveLength(0);
+    expect(playground().getDuelState()).toBeNull();
+    // Leaving the duel restores the single-player resume entry.
+    const restoredResume = second.root.querySelector<HTMLButtonElement>(
+      '[data-testid="run-resume"]',
+    );
+    expect(restoredResume?.textContent?.trim()).toBe('继续上一局');
+    expect(restoredResume?.disabled).toBe(false);
+    expect(
+      second.root.querySelector<HTMLElement>('[data-testid="overlay"]')?.hidden,
+    ).toBe(false);
+    expect(button(second.root, DUEL_TEST_IDS.start).hidden).toBe(false);
+    expect(button(second.root, 'pause-button').disabled).toBe(true);
+    expect(button(second.root, 'restart-button').disabled).toBe(false);
+    expect(
+      second.root.querySelector<HTMLElement>('[data-testid="touch-controls"]')
+        ?.hidden,
+    ).toBe(false);
+    for (const difficulty of second.root.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="difficulty-selector"] button[data-difficulty]',
+    )) {
+      expect(difficulty.disabled).toBe(false);
+    }
+  });
+
+  it('exposes a read-only frozen duel snapshot without changing getState()', async () => {
+    const view = await mountView(DUEL_HASH);
+    const api = playground();
+    const singleKeys = Object.keys(api.getState()).sort();
+    expect(api.getDuelState()).toBeNull();
+    startDuel(view);
+    const snapshot = duelState();
+    expect(snapshot.status).toBe('running');
+    expect(Object.isFrozen(snapshot)).toBe(true);
+    expect(Object.isFrozen(snapshot.player1)).toBe(true);
+    expect(Object.isFrozen(snapshot.player1.board)).toBe(true);
+    expect(Object.isFrozen(snapshot.player1.board[0])).toBe(true);
+    expect(Object.isFrozen(snapshot.player1.active)).toBe(true);
+    expect(Object.isFrozen(snapshot.player1.active?.cells)).toBe(true);
+    const original = JSON.stringify(snapshot);
+    expect(() => {
+      (snapshot as unknown as { status: string }).status = 'over';
+    }).toThrow(TypeError);
+    expect(() => {
+      (snapshot.player1 as unknown as { score: number }).score = 99;
+    }).toThrow(TypeError);
+    expect(() => {
+      (snapshot.player1.board[0] as unknown as unknown[])[0] = 'I';
+    }).toThrow(TypeError);
+    expect(Reflect.set(snapshot, 'winner', 'player2')).toBe(false);
+    expect(JSON.stringify(duelState())).toBe(original);
+    const single = api.getState();
+    expect(Object.keys(single).sort()).toEqual(singleKeys);
+    expect(single.status).toBe('ready');
+    expect('player1' in single).toBe(false);
+    expect('player2' in single).toBe(false);
+    expect('winner' in single).toBe(false);
+  });
+
+  it('reproduces a fixed-tick duel deterministically and freezes the frame', async () => {
+    const hash = `${DUEL_HASH}&p1Piece=T&p2Piece=T&p1Next=O&p2Next=I&ticks=50`;
+    const expected = new TetrisDuel({
+      seed: DUEL_SEED,
+      initialPiece: { player1: 'T', player2: 'T' },
+      nextQueue: { player1: ['O'], player2: ['I'] },
+    });
+    expected.start();
+    for (let tick = 0; tick < 50; tick += 1) {
+      expected.step();
+    }
+    const reference = expected.snapshot();
+
+    const first = await mountView(hash);
+    startDuel(first);
+    const opening = duelState();
+    expect(opening.status).toBe('running');
+    sceneState.config?.onUpdate?.(1_000, 16);
+    const firstState = duelState();
+    expect(firstState).toEqual(reference);
+    expect(firstState.player1.active?.y).toBeGreaterThan(
+      opening.player1.active!.y,
+    );
+    expect(gameRoot(first.root).dataset.debugTicks).toBe('50');
+    // The fixed-tick seam freezes the frame after the captured sequence.
+    sceneState.config?.onUpdate?.(2_000, 16);
+    expect(duelState()).toEqual(firstState);
+    closeMounted();
+
+    const second = await mountView(hash);
+    startDuel(second);
+    sceneState.config?.onUpdate?.(1_000, 16);
+    expect(duelState()).toEqual(firstState);
+  });
+
+  it('hides the duel entry for challenge/daily starts and keeps single play intact', async () => {
+    const challenge = await mountView(READY_HASH, new MemoryStore(), {
+      seed: 7_777_001,
+      config: { difficulty: 'normal' },
+    });
+    const challengeEntry = button(challenge.root, DUEL_TEST_IDS.start);
+    expect(challengeEntry.hidden).toBe(true);
+    challengeEntry.click();
+    expect(playground().getDuelState()).toBeNull();
+    challenge.root
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="overlay"] [data-action="primary"]',
+      )!
+      .click();
+    expect(textOf(challenge.root, 'status')).toBe('进行中');
+    expect(playground().getDuelState()).toBeNull();
+    closeMounted();
+
+    const daily = await mountView(READY_HASH, new MemoryStore(), dailyStart());
+    const dailyEntry = button(daily.root, DUEL_TEST_IDS.start);
+    expect(dailyEntry.hidden).toBe(true);
+    dailyEntry.click();
+    expect(playground().getDuelState()).toBeNull();
+    closeMounted();
+
+    const ordinary = await mountView(READY_HASH);
+    const entry = button(ordinary.root, DUEL_TEST_IDS.start);
+    expect(entry.hidden).toBe(false);
+    const primary = ordinary.root.querySelector<HTMLButtonElement>(
+      '[data-testid="overlay"] [data-action="primary"]',
+    )!;
+    expect(primary.textContent?.trim()).toBe('开始游戏');
+    primary.click();
+    expect(textOf(ordinary.root, 'status')).toBe('进行中');
+    expect(playground().getDuelState()).toBeNull();
+    expect(entry.hidden).toBe(true);
+    expect(
+      ordinary.root.querySelector<HTMLElement>(
+        `[data-testid="${DUEL_TEST_IDS.hud}"]`,
+      )?.hidden,
+    ).toBe(true);
   });
 });
