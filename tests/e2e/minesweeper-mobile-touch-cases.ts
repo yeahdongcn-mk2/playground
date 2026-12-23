@@ -394,15 +394,67 @@ export function defineMinesweeperMobileTouchCases(): void {
       // offset, so the offset change happens in the same task as the press and
       // cannot lose a race with the 500 ms timer. No scroll event reaches the
       // view here; the timer must detect the changed offset itself.
+      //
+      // The press release must wait until that timer callback has actually
+      // run. A fixed delay leaves only its remaining margin to absorb CI load
+      // (the timer can fire late); observe the timer callback instead so a
+      // slow machine cannot release the finger before the cancellation.
       await page.evaluate(() => {
         const board = document.querySelector('[data-testid="minesweeper-board"]');
-        board?.addEventListener('pointerdown', () => window.scrollBy(0, 160), {
-          once: true,
-        });
+        const probeWindow = window as unknown as {
+          __minesweeperPressTimerProbe?: { armed: boolean; fired: boolean };
+        };
+        const probe = { armed: false, fired: false };
+        probeWindow.__minesweeperPressTimerProbe = probe;
+        const originalSetTimeout = window.setTimeout;
+        window.setTimeout = function (
+          handler: TimerHandler,
+          timeout?: number,
+          ...args: unknown[]
+        ): number {
+          if (probe.armed && typeof handler === 'function') {
+            return originalSetTimeout(() => {
+              handler(...args);
+              probe.fired = true;
+            }, timeout);
+          }
+          return originalSetTimeout(handler, timeout, ...args);
+        } as typeof window.setTimeout;
+        // Arm only while the view's pointerdown handler schedules its timer,
+        // then scroll and restore setTimeout in the bubble handler afterwards.
+        board?.addEventListener(
+          'pointerdown',
+          () => {
+            probe.armed = true;
+          },
+          { capture: true, once: true },
+        );
+        board?.addEventListener(
+          'pointerdown',
+          () => {
+            window.scrollBy(0, 160);
+            probe.armed = false;
+            window.setTimeout = originalSetTimeout;
+          },
+          { once: true },
+        );
       });
       const scrolled = await startCellPress(page, LOSS_MINE_CLICK.row, LOSS_MINE_CLICK.col);
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-      await page.waitForTimeout(600);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () =>
+                (
+                  window as unknown as {
+                    __minesweeperPressTimerProbe?: { fired: boolean };
+                  }
+                ).__minesweeperPressTimerProbe?.fired ?? false,
+            ),
+          { message: 'the long-press timer must run before the press is released' },
+        )
+        .toBe(true);
       await endCellPress(scrolled);
       await expect(mine).toHaveAttribute('data-state', 'hidden');
       expect(await readStatus(page)).toBe('ready');
