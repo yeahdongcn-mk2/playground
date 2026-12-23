@@ -244,7 +244,8 @@ export type DuelResult = Exclude<DuelWinner, null>;
 
 /**
  * Stable `data-testid` values for the duel entry, HUD and settlement layers.
- * `start` is the required `tetris-duel-start` entry; `result` is `duel-result`.
+ * `start` is the required `tetris-duel-start` entry and `result` is the
+ * required `tetris-duel-result` settlement layer.
  */
 export const DUEL_TEST_IDS = Object.freeze({
   start: 'tetris-duel-start',
@@ -256,8 +257,8 @@ export const DUEL_TEST_IDS = Object.freeze({
   player1Score: 'duel-player1-score',
   player2Score: 'duel-player2-score',
   overlay: 'duel-overlay',
-  result: 'duel-result',
-  resultTitle: 'duel-result-title',
+  result: 'tetris-duel-result',
+  resultTitle: 'tetris-duel-result-title',
   playAgain: 'duel-play-again',
   backToLobby: 'duel-back-to-lobby',
   pause: 'duel-pause',

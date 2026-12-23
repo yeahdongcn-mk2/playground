@@ -487,15 +487,15 @@ describe('duel DOM constants contract', () => {
       player1Score: 'duel-player1-score',
       player2Score: 'duel-player2-score',
       overlay: 'duel-overlay',
-      result: 'duel-result',
-      resultTitle: 'duel-result-title',
+      result: 'tetris-duel-result',
+      resultTitle: 'tetris-duel-result-title',
       playAgain: 'duel-play-again',
       backToLobby: 'duel-back-to-lobby',
       pause: 'duel-pause',
       restart: 'duel-restart',
     });
     expect(DUEL_TEST_IDS.start).toBe('tetris-duel-start');
-    expect(DUEL_TEST_IDS.result).toBe('duel-result');
+    expect(DUEL_TEST_IDS.result).toBe('tetris-duel-result');
     expect(Object.isFrozen(DUEL_TEST_IDS)).toBe(true);
   });
 
