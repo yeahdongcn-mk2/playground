@@ -310,15 +310,26 @@ function headingLevel(line: string): number | null {
   return match?.[1] === undefined ? null : match[1].length;
 }
 
+interface SectionRange {
+  readonly start: number;
+  readonly end: number;
+}
+
 /** Lines that are exactly the given heading. */
 function headingLines(text: string, heading: string): string[] {
   return text.split(/\r?\n/).filter((line) => line.trim() === heading);
 }
 
-/** Body of one heading-delimited section, excluding the heading itself. */
-function sectionBody(text: string, heading: string): string | null {
-  const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === heading);
+/** Find one heading-delimited section range between two line bounds. */
+function sectionRange(
+  lines: readonly string[],
+  heading: string,
+  from = 0,
+  to = lines.length,
+): SectionRange | null {
+  const start = lines.findIndex(
+    (line, index) => index >= from && index < to && line.trim() === heading,
+  );
   if (start === -1) {
     return null;
   }
@@ -326,15 +337,48 @@ function sectionBody(text: string, heading: string): string | null {
   if (level === null) {
     return null;
   }
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index += 1) {
+  let end = to;
+  for (let index = start + 1; index < to; index += 1) {
     const candidate = headingLevel(lines[index] ?? '');
     if (candidate !== null && candidate <= level) {
       end = index;
       break;
     }
   }
-  return lines.slice(start + 1, end).join('\n').trim();
+  return { start, end };
+}
+
+/** Body of one heading-delimited section, excluding the heading itself. */
+function sectionBody(text: string, heading: string): string | null {
+  const lines = text.split(/\r?\n/);
+  const range = sectionRange(lines, heading);
+  if (range === null) {
+    return null;
+  }
+  return lines.slice(range.start + 1, range.end).join('\n').trim();
+}
+
+/** Body of a nested section, looked up only inside its parent section. */
+function nestedSectionBody(
+  text: string,
+  parentHeading: string,
+  childHeading: string,
+): string | null {
+  const lines = text.split(/\r?\n/);
+  const parent = sectionRange(lines, parentHeading);
+  if (parent === null) {
+    return null;
+  }
+  const child = sectionRange(
+    lines,
+    childHeading,
+    parent.start + 1,
+    parent.end,
+  );
+  if (child === null) {
+    return null;
+  }
+  return lines.slice(child.start + 1, child.end).join('\n').trim();
 }
 
 /** Replace one section body while keeping the heading and the rest intact. */
@@ -344,42 +388,68 @@ function replaceSectionBody(
   replace: (body: string) => string,
 ): string {
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === heading);
-  if (start === -1) {
+  const range = sectionRange(lines, heading);
+  if (range === null) {
     throw new Error(`找不到小节：${heading}`);
   }
-  const level = headingLevel(heading);
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const candidate = headingLevel(lines[index] ?? '');
-    if (level !== null && candidate !== null && candidate <= level) {
-      end = index;
-      break;
-    }
-  }
-  const body = lines.slice(start + 1, end).join('\n');
-  return [...lines.slice(0, start + 1), replace(body), ...lines.slice(end)].join(
-    '\n',
-  );
+  const body = lines.slice(range.start + 1, range.end).join('\n');
+  return [
+    ...lines.slice(0, range.start + 1),
+    ...replace(body).split('\n'),
+    ...lines.slice(range.end),
+  ].join('\n');
 }
 
-/** Remove one section (heading and body) from a document. */
-function removeSection(text: string, heading: string): string {
+/** Replace a nested section body, targeting only the parent's child. */
+function replaceNestedSectionBody(
+  text: string,
+  parentHeading: string,
+  childHeading: string,
+  replace: (body: string) => string,
+): string {
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === heading);
-  if (start === -1) {
-    throw new Error(`找不到小节：${heading}`);
+  const parent = sectionRange(lines, parentHeading);
+  if (parent === null) {
+    throw new Error(`找不到小节：${parentHeading}`);
   }
-  const level = headingLevel(heading);
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const candidate = headingLevel(lines[index] ?? '');
-    if (level !== null && candidate !== null && candidate <= level) {
-      end = index;
-      break;
-    }
+  const child = sectionRange(
+    lines,
+    childHeading,
+    parent.start + 1,
+    parent.end,
+  );
+  if (child === null) {
+    throw new Error(`找不到小节：${childHeading}`);
   }
-  return [...lines.slice(0, start), ...lines.slice(end)].join('\n');
+  const body = lines.slice(child.start + 1, child.end).join('\n');
+  return [
+    ...lines.slice(0, child.start + 1),
+    ...replace(body).split('\n'),
+    ...lines.slice(child.end),
+  ].join('\n');
+}
+
+/** Remove one nested section (heading and body) from its parent section. */
+function removeNestedSection(
+  text: string,
+  parentHeading: string,
+  childHeading: string,
+): string {
+  const lines = text.split(/\r?\n/);
+  const parent = sectionRange(lines, parentHeading);
+  if (parent === null) {
+    throw new Error(`找不到小节：${parentHeading}`);
+  }
+  const child = sectionRange(
+    lines,
+    childHeading,
+    parent.start + 1,
+    parent.end,
+  );
+  if (child === null) {
+    throw new Error(`找不到小节：${childHeading}`);
+  }
+  return [...lines.slice(0, child.start), ...lines.slice(child.end)].join('\n');
 }
 
 function missingFactsProblems(
@@ -413,24 +483,28 @@ function collectProblems(readme: string): string[] {
       `README.md 应恰好有一个「${SNAKE_HEADING}」标题，实际 ${headingLines(readme, SNAKE_HEADING).length} 个`,
     );
   }
-  if (headingLines(readme, DUEL_HEADING).length !== 1) {
-    problems.push(
-      `README.md 应恰好有一个「${DUEL_HEADING}」小节标题，实际 ${headingLines(readme, DUEL_HEADING).length} 个`,
-    );
-  }
 
   const snakeBody = sectionBody(readme, SNAKE_HEADING);
   if (snakeBody === null) {
     problems.push(`README.md 缺少「${SNAKE_HEADING}」小节`);
-  } else if (headingLines(snakeBody, DUEL_HEADING).length !== 1) {
-    problems.push(
-      `README.md「${DUEL_HEADING}」必须位于「${SNAKE_HEADING}」小节内`,
-    );
+  } else {
+    // Tetris 也有一段「### 双人同屏」，因此这里只要求贪食蛇小节内恰好有一个，
+    // 不再把该标题当成整篇 README 的全局唯一标题。
+    const duelCount = headingLines(snakeBody, DUEL_HEADING).length;
+    if (duelCount === 0) {
+      problems.push(
+        `README.md「${DUEL_HEADING}」必须位于「${SNAKE_HEADING}」小节内`,
+      );
+    } else if (duelCount > 1) {
+      problems.push(
+        `README.md「${SNAKE_HEADING}」小节内应恰好有一个「${DUEL_HEADING}」小节标题，实际 ${duelCount} 个`,
+      );
+    }
   }
 
   problems.push(
     ...missingFactsProblems(
-      sectionBody(readme, DUEL_HEADING),
+      nestedSectionBody(readme, SNAKE_HEADING, DUEL_HEADING),
       DUEL_FACTS,
       DUEL_MISSING_PREFIX,
     ),
@@ -501,7 +575,7 @@ describe('README 贪食蛇双人同屏文档守卫', () => {
   });
 
   it('删除「### 双人同屏」小节后守卫失败', () => {
-    const mutated = removeSection(README_TEXT, DUEL_HEADING);
+    const mutated = removeNestedSection(README_TEXT, SNAKE_HEADING, DUEL_HEADING);
     expect(mutated).not.toBe(README_TEXT);
     expect(collectProblems(mutated)).toEqual(
       expect.arrayContaining([expect.stringContaining(DUEL_HEADING)]),
@@ -509,8 +583,9 @@ describe('README 贪食蛇双人同屏文档守卫', () => {
   });
 
   it('把「### 双人同屏」移出「## 贪食蛇玩法」后守卫失败', () => {
-    const body = sectionBody(README_TEXT, DUEL_HEADING) ?? '';
-    const moved = `${removeSection(README_TEXT, DUEL_HEADING)}\n\n${DUEL_HEADING}\n\n${body}\n`;
+    const body =
+      nestedSectionBody(README_TEXT, SNAKE_HEADING, DUEL_HEADING) ?? '';
+    const moved = `${removeNestedSection(README_TEXT, SNAKE_HEADING, DUEL_HEADING)}\n\n${DUEL_HEADING}\n\n${body}\n`;
     expect(collectProblems(moved)).toEqual(
       expect.arrayContaining([
         expect.stringContaining(
@@ -520,16 +595,37 @@ describe('README 贪食蛇双人同屏文档守卫', () => {
     );
   });
 
+  it('does not treat the Tetris duel subsection as the Snake one', () => {
+    const tetrisBody =
+      nestedSectionBody(README_TEXT, '## 俄罗斯方块玩法', DUEL_HEADING) ?? '';
+    expect(tetrisBody).not.toBe('');
+    const replaced = replaceNestedSectionBody(
+      README_TEXT,
+      SNAKE_HEADING,
+      DUEL_HEADING,
+      () => tetrisBody,
+    );
+    expect(replaced).not.toBe(README_TEXT);
+    expect(collectProblems(replaced)).toEqual(
+      expect.arrayContaining([expect.stringContaining(DUEL_MISSING_PREFIX)]),
+    );
+  });
+
   for (const fact of DUEL_FACTS) {
     for (const fragment of fact.fragments) {
       it(`删除双人同屏事实「${fact.label}」（${fragment}）后守卫失败`, () => {
-        const mutated = replaceSectionBody(README_TEXT, DUEL_HEADING, (body) => {
-          expect(
-            body,
-            `README「双人同屏」小节缺少待删除片段：${fragment}`,
-          ).toContain(fragment);
-          return body.split(fragment).join('');
-        });
+        const mutated = replaceNestedSectionBody(
+          README_TEXT,
+          SNAKE_HEADING,
+          DUEL_HEADING,
+          (body) => {
+            expect(
+              body,
+              `README「双人同屏」小节缺少待删除片段：${fragment}`,
+            ).toContain(fragment);
+            return body.split(fragment).join('');
+          },
+        );
         expect(mutated).not.toBe(README_TEXT);
         expect(collectProblems(mutated)).toEqual(
           expect.arrayContaining([expect.stringContaining(DUEL_MISSING_PREFIX)]),
@@ -537,8 +633,11 @@ describe('README 贪食蛇双人同屏文档守卫', () => {
       });
 
       it(`把双人同屏事实「${fact.label}」（${fragment}）移到「已知限制」后守卫仍失败`, () => {
-        const removed = replaceSectionBody(README_TEXT, DUEL_HEADING, (body) =>
-          body.split(fragment).join(''),
+        const removed = replaceNestedSectionBody(
+          README_TEXT,
+          SNAKE_HEADING,
+          DUEL_HEADING,
+          (body) => body.split(fragment).join(''),
         );
         const moved = replaceSectionBody(
           removed,

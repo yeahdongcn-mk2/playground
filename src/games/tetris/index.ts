@@ -16,7 +16,12 @@ export const tetrisGame: GameModule = {
     engine: 'canvas2d',
     genre: '街机 · 益智',
     accent: '#c084fc',
-    controls: ['方向键 / WASD 移动旋转', '空格硬降 · P 暂停 · R 重开', '触屏方向与硬降按钮'],
+    controls: [
+      '方向键 / WASD 移动旋转',
+      '空格硬降 · P 暂停 · R 重开',
+      '触屏方向与硬降按钮',
+      '双人同屏（桌面键盘）：玩家 1 方向键 + 空格 / 玩家 2 WASD + Enter，P / Esc 暂停 / 继续，R 重开',
+    ],
   },
   async mount(root, services, signal, start) {
     throwIfAborted(signal);
