@@ -1,0 +1,1063 @@
+#!/usr/bin/env node
+/**
+ * Real Before / After evidence for the Tetris two-player (duel) DOM view
+ * (Issue #1838 / subtask t1).
+ *
+ * - before: the current `main` baseline ba2d5b25. The Tetris ready layer has
+ *   no `tetris-duel-start` two-player entry and no duel HUD or settlement
+ *   layer; only single-player Tetris is visible.
+ * - after: the PR #1836 product head 79f3e67e. The ready layer exposes the
+ *   desktop-only `tetris-duel-start` entry, starting a duel paints the two
+ *   player columns in the `duel-hud` HUD, and a finished round paints the
+ *   `tetris-duel-result` settlement layer with「玩家 1 胜」and
+ *   「再来一局」/「返回大厅」.
+ *
+ * Both trees are prepared from fixed `git archive` snapshots on the host and
+ * pinned by the aggregate product-tree sha256 before any Vite build runs. The
+ * same scenes are rendered by real Chromium in the fixed Playwright container,
+ * with the same viewport, dark theme, reduced motion, locale, timezone, seed
+ * and deterministic clock; screenshots are real production builds, not
+ * mockups.
+ *
+ * Prepare the archive trees on the host (the container does not see git):
+ *
+ *   mkdir -p .plan/plan-1838-before .plan/plan-1838-after
+ *   git archive ba2d5b252e072a1cc2cd243b3c8847a8036c23ce | tar -x -C .plan/plan-1838-before
+ *   git archive 79f3e67e776679e94e0f174b1d1e8215cd3b9a73 | tar -x -C .plan/plan-1838-after
+ *
+ * Then run through the fixed container entry:
+ *
+ *   npm run deps:worktree # in a generated worktree
+ *   npm run screenshots:container -- evidence/plan-1838/capture.mjs
+ */
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
+import { join, resolve } from 'node:path';
+import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
+import {
+  CAPTURE_TARGET_IDS,
+  isPrintCaptureTargetsRequested,
+  printCaptureTargets,
+} from '../../scripts/lib/capture-targets.mjs';
+import {
+  assertAllDeclaredCaptureTargets,
+  captureScreenshot,
+  closeCaptureBrowser,
+  createDesktopContext,
+  launchCaptureBrowser,
+  settleCapturePaint,
+} from '../../scripts/lib/capture-runtime.mjs';
+import { assertPortAvailable, parsePreviewPort } from '../../scripts/lib/preview-port.mjs';
+import { waitForPreviewServer } from '../../scripts/lib/preview-server.mjs';
+import {
+  attachPageErrorCollectors,
+  buildTree,
+  check,
+  createAssertionRecorder,
+  prepareTree,
+  screenshotSize,
+  startPreview,
+  stopPreview,
+  writeReportAtomically,
+} from '../../scripts/lib/plan-1570-evidence.mjs';
+import {
+  PLAN_1570_CAPTURE_ENVIRONMENT,
+  PLAN_1570_CAPTURE_SETTINGS,
+} from '../../scripts/lib/plan-1570-shared.mjs';
+import { buildCaptureEnvironment } from '../../scripts/lib/plan-1570-probe.mjs';
+import {
+  createProductTreeManifest,
+  digestProductTreeFiles,
+} from '../../scripts/lib/product-tree-provenance.mjs';
+
+const SCRIPT_NAME = 'evidence/plan-1838/capture.mjs';
+const EVIDENCE_DIR = 'evidence/plan-1838';
+const REPORT_NAME = 'capture-report.json';
+const BEFORE_PRODUCT_TREE_NAME = 'before-product-tree.json';
+const AFTER_PRODUCT_TREE_NAME = 'after-product-tree.json';
+const TEMP_DIR = '.plan/plan-1838-captures';
+const DEFAULT_PREVIEW_PORT = 4838;
+const BEFORE_ROOT = '.plan/plan-1838-before';
+const AFTER_ROOT = '.plan/plan-1838-after';
+const BEFORE_COMMIT = 'ba2d5b252e072a1cc2cd243b3c8847a8036c23ce';
+const AFTER_COMMIT = '79f3e67e776679e94e0f174b1d1e8215cd3b9a73';
+const BEFORE_SHORT = BEFORE_COMMIT.slice(0, 8);
+const AFTER_SHORT = AFTER_COMMIT.slice(0, 8);
+const BEFORE_PRODUCT_TREE_SHA256 =
+  '737bfa31b00a0dd0486d864c78ee66c000cab09eecaf94ae77c7a8c69671f179';
+const AFTER_PRODUCT_TREE_SHA256 =
+  '25dbe803ef584b73d7c5900f5d5f5193c90b96ab9c2221ebea21378e4854abf5';
+const BEFORE_FILE_COUNT = 175;
+const AFTER_FILE_COUNT = 175;
+const FIXED_CLOCK = '2026-12-23T12:00:00Z';
+const SEED = 37;
+const TETRIS_HASH = `#/games/tetris?debug=1&seed=${String(SEED)}`;
+const CAPTURE_COMMAND = `npm run screenshots:container -- ${SCRIPT_NAME}`;
+const PROGRESS_ADVANCE_MS = 50;
+const RESULT_ADVANCE_MS = 50;
+const BOARD_WIDTH = 10;
+const BOARD_HEIGHT = 20;
+const emptyRow = '.'.repeat(BOARD_WIDTH);
+const emptyBoardParam = Array.from({ length: BOARD_HEIGHT }, () => emptyRow).join('/');
+const bottomGapBoardParam = [
+  ...Array.from({ length: BOARD_HEIGHT - 1 }, () => emptyRow),
+  `${'I'.repeat(BOARD_WIDTH - 2)}..`,
+].join('/');
+const fullBoardParam = Array.from(
+  { length: BOARD_HEIGHT },
+  () => 'T'.repeat(BOARD_WIDTH),
+).join('/');
+const PROGRESS_HASH =
+  `${TETRIS_HASH}&p1Board=${bottomGapBoardParam}&p2Board=${emptyBoardParam}` +
+  '&p1Piece=O&p2Piece=T&p1Next=T,O&p2Next=Z,J';
+const RESULT_HASH = `${TETRIS_HASH}&p2Board=${fullBoardParam}`;
+const PROGRESS_KEYS = Object.freeze([
+  'ArrowRight',
+  'ArrowRight',
+  'ArrowRight',
+  'ArrowRight',
+  'Space',
+]);
+const SOURCE_FILES = Object.freeze([
+  'src/games/tetris/tetris-view.ts',
+  'src/games/tetris/tetris.css',
+  'src/games/tetris/duel.ts',
+  'src/games/tetris/duel-scene.ts',
+  'src/games/tetris/duel-view-contract.ts',
+  'src/games/tetris/duel-view-copy.ts',
+]);
+const VIEWPORTS = Object.freeze([
+  Object.freeze({
+    name: '1440x1000',
+    width: 1440,
+    height: 1000,
+    dpr: 1,
+    fullPage: false,
+  }),
+  Object.freeze({
+    name: '320x640',
+    width: 320,
+    height: 640,
+    dpr: 1,
+    fullPage: false,
+  }),
+]);
+const DESKTOP_VIEWPORT = VIEWPORTS[0];
+const DECLARED_TARGETS = Object.freeze([CAPTURE_TARGET_IDS.DESKTOP]);
+
+if (isPrintCaptureTargetsRequested(process.argv.slice(2))) {
+  printCaptureTargets(SCRIPT_NAME, DECLARED_TARGETS, DEFAULT_PREVIEW_PORT);
+}
+
+const PORT = parsePreviewPort(process.env.PREVIEW_PORT, DEFAULT_PREVIEW_PORT);
+const ORIGIN = `http://127.0.0.1:${String(PORT)}`;
+const EVIDENCE_PATH = resolve(CAPTURE_REPO_ROOT, EVIDENCE_DIR);
+const TEMP_PATH = resolve(CAPTURE_REPO_ROOT, TEMP_DIR);
+const BEFORE_PATH = resolve(CAPTURE_REPO_ROOT, BEFORE_ROOT);
+const AFTER_PATH = resolve(CAPTURE_REPO_ROOT, AFTER_ROOT);
+
+function sha256(buffer) {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+function sourceHashes(manifest) {
+  const hashes = {};
+  for (const file of SOURCE_FILES) {
+    hashes[file] = manifest.files[file] ?? null;
+  }
+  return hashes;
+}
+
+/**
+ * Browser-side probe for the Tetris ready / duel / settlement layers.
+ *
+ * Self-contained so it can be passed straight to `page.evaluate`. Everything
+ * it reports is read-only: no clicks, key presses, storage writes or clock
+ * changes happen here.
+ */
+function tetrisProbe() {
+  const root = document.querySelector('[data-testid="tetris-game"]');
+  const overlay = document.querySelector('[data-testid="overlay"]');
+  const overlayKicker = document.querySelector('[data-testid="overlay-kicker"]');
+  const overlayTitle = document.querySelector('[data-testid="overlay-title"]');
+  const entry = document.querySelector('[data-testid="tetris-duel-start"]');
+  const hud = document.querySelector('[data-testid="duel-hud"]');
+  const duelOverlay = document.querySelector('[data-testid="duel-overlay"]');
+  const player1Label = document.querySelector('[data-testid="duel-player1-label"]');
+  const player2Label = document.querySelector('[data-testid="duel-player2-label"]');
+  const player1Score = document.querySelector('[data-testid="duel-player1-score"]');
+  const player2Score = document.querySelector('[data-testid="duel-player2-score"]');
+  const player1Lines = document.querySelector('[data-testid="duel-player1-lines"]');
+  const player2Lines = document.querySelector('[data-testid="duel-player2-lines"]');
+  const player1Next = document.querySelector('[data-testid="duel-player1-next"]');
+  const player2Next = document.querySelector('[data-testid="duel-player2-next"]');
+  const pause = document.querySelector('[data-testid="duel-pause"]');
+  const restart = document.querySelector('[data-testid="duel-restart"]');
+  const resultTitle = document.querySelector('[data-testid="tetris-duel-result-title"]');
+  const playAgain = document.querySelector('[data-testid="duel-play-again"]');
+  const backToLobby = document.querySelector('[data-testid="duel-back-to-lobby"]');
+  const text = (element) =>
+    element === null ? null : (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const rect = (element) => {
+    if (element === null) {
+      return null;
+    }
+    const box = element.getBoundingClientRect();
+    return {
+      top: box.top,
+      bottom: box.bottom,
+      left: box.left,
+      right: box.right,
+      width: box.width,
+      height: box.height,
+    };
+  };
+  const display = (element) =>
+    element === null ? null : getComputedStyle(element).display;
+  const visible = (element) =>
+    element !== null &&
+    !element.hasAttribute('hidden') &&
+    display(element) !== 'none' &&
+    (element.getBoundingClientRect().width > 0 ||
+      element.getBoundingClientRect().height > 0);
+  const storageKeys = [];
+  try {
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index);
+      if (key !== null) {
+        storageKeys.push(key);
+      }
+    }
+  } catch {
+    // A storage-disabled context still reports the page state.
+  }
+  storageKeys.sort();
+  const duelApi = window.__playground?.getDuelState?.() ?? null;
+  const single = window.__playground?.getState?.() ?? null;
+  const playerSummary = (player) => ({
+    score: player.score,
+    lines: player.lines,
+    level: player.level,
+    alive: player.alive,
+    next: player.next,
+    activeType: player.active?.type ?? null,
+  });
+  const duelSnapshot =
+    duelApi === null
+      ? null
+      : {
+          width: duelApi.width,
+          height: duelApi.height,
+          status: duelApi.status,
+          winner: duelApi.winner,
+          player1: playerSummary(duelApi.player1),
+          player2: playerSummary(duelApi.player2),
+        };
+  const action = (element) =>
+    element === null
+      ? null
+      : { text: text(element), rect: rect(element), visible: visible(element) };
+  return {
+    title: document.title,
+    hash: window.location.hash,
+    gameStatus: root?.getAttribute('data-status') ?? null,
+    readyOverlay: {
+      hidden: overlay?.hasAttribute('hidden') ?? null,
+      visible: visible(overlay),
+      kicker: text(overlayKicker),
+      title: text(overlayTitle),
+    },
+    entry:
+      entry === null
+        ? null
+        : {
+            hidden: entry.hasAttribute('hidden'),
+            text: text(entry),
+            display: display(entry),
+            visible: visible(entry),
+            rect: rect(entry),
+          },
+    hud:
+      hud === null
+        ? null
+        : {
+            hidden: hud.hasAttribute('hidden'),
+            display: display(hud),
+            visible: visible(hud),
+            rect: rect(hud),
+            player1Label: text(player1Label),
+            player2Label: text(player2Label),
+            player1Score: text(player1Score),
+            player2Score: text(player2Score),
+            player1Lines: text(player1Lines),
+            player2Lines: text(player2Lines),
+            player1Next: text(player1Next),
+            player2Next: text(player2Next),
+            pauseText: text(pause),
+            restartText: text(restart),
+            pause: action(pause),
+            restart: action(restart),
+          },
+    result:
+      duelOverlay === null
+        ? null
+        : {
+            hidden: duelOverlay.hasAttribute('hidden'),
+            visible: visible(duelOverlay),
+            title: text(resultTitle),
+            playAgain: action(playAgain),
+            backToLobby: action(backToLobby),
+          },
+    duel: duelSnapshot,
+    single:
+      single === null
+        ? null
+        : {
+            status: single.status,
+            score: single.score,
+            lines: single.lines,
+            level: single.level,
+          },
+    storageKeys,
+    runSavePresent: storageKeys.includes('playground:v1:tetris.run'),
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    overflow: {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      clientHeight: document.documentElement.clientHeight,
+    },
+    environment: {
+      dark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      locale: navigator.language,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
+  };
+}
+
+function inViewport(rectangle, viewport) {
+  return (
+    rectangle !== null &&
+    rectangle.top >= 0 &&
+    rectangle.left >= 0 &&
+    rectangle.right <= viewport.width + 0.5 &&
+    rectangle.bottom <= viewport.height + 0.5
+  );
+}
+
+function assertCommon(assert, { probe, errors, viewport, expectedHash }) {
+  assert(
+    'no-console-or-page-errors',
+    errors.length === 0,
+    errors.join('; '),
+  );
+  assert(
+    'scenario-hash',
+    probe.hash === expectedHash,
+    `${probe.hash} !== ${expectedHash}`,
+  );
+  assert(
+    'viewport-matches',
+    probe.viewport.width === viewport.width &&
+      probe.viewport.height === viewport.height,
+    JSON.stringify(probe.viewport),
+  );
+  assert(
+    'dark-reduced-motion',
+    probe.environment.dark && probe.environment.reducedMotion,
+    JSON.stringify(probe.environment),
+  );
+  assert(
+    'locale-and-timezone',
+    probe.environment.locale === PLAN_1570_CAPTURE_SETTINGS.locale &&
+      probe.environment.timezone === PLAN_1570_CAPTURE_SETTINGS.timezoneId,
+    JSON.stringify(probe.environment),
+  );
+  assert(
+    'no-horizontal-scroll',
+    probe.overflow.scrollWidth <= probe.overflow.clientWidth,
+    JSON.stringify(probe.overflow),
+  );
+  assert(
+    'no-run-save-written',
+    probe.runSavePresent === false,
+    probe.storageKeys.join(', '),
+  );
+  const unexpectedKeys = probe.storageKeys.filter(
+    (key) => key !== 'playground:v1:tetris.lastPlayed',
+  );
+  assert(
+    'no-duel-storage-write',
+    unexpectedKeys.length === 0,
+    unexpectedKeys.join(', '),
+  );
+}
+
+function assertReady(assert, { probe, errors, viewport, phase }) {
+  assertCommon(assert, {
+    probe,
+    errors,
+    viewport,
+    expectedHash: TETRIS_HASH,
+  });
+  assert('game-status-ready', probe.gameStatus === 'ready', String(probe.gameStatus));
+  assert(
+    'ready-overlay-visible',
+    probe.readyOverlay.hidden === false &&
+      probe.readyOverlay.visible &&
+      probe.readyOverlay.kicker === 'READY' &&
+      probe.readyOverlay.title === '堆出你的最高分',
+    JSON.stringify(probe.readyOverlay),
+  );
+  assert(
+    'single-tetris-ready',
+    probe.single !== null &&
+      probe.single.status === 'ready' &&
+      probe.single.score === 0 &&
+      probe.single.lines === 0 &&
+      probe.single.level === 1,
+    JSON.stringify(probe.single),
+  );
+  assert(
+    'duel-state-null-before-entry',
+    probe.duel === null,
+    JSON.stringify(probe.duel),
+  );
+  if (phase === 'before') {
+    assert('duel-entry-absent', probe.entry === null, JSON.stringify(probe.entry));
+    assert('duel-hud-absent', probe.hud === null, JSON.stringify(probe.hud));
+    assert('duel-result-absent', probe.result === null, JSON.stringify(probe.result));
+  } else if (viewport.name === DESKTOP_VIEWPORT.name) {
+    assert('duel-entry-present', probe.entry !== null, 'entry is missing');
+    assert(
+      'duel-entry-visible',
+      probe.entry.visible === true && probe.entry.hidden === false,
+      JSON.stringify(probe.entry),
+    );
+    assert(
+      'duel-entry-copy',
+      probe.entry.text === '双人对战',
+      String(probe.entry.text),
+    );
+    assert(
+      'duel-entry-at-least-44px',
+      probe.entry.rect.height >= 44,
+      String(probe.entry.rect.height),
+    );
+    assert(
+      'duel-entry-in-viewport',
+      inViewport(probe.entry.rect, probe.viewport),
+      JSON.stringify(probe.entry.rect),
+    );
+    assert(
+      'duel-hud-starts-hidden',
+      probe.hud !== null &&
+        probe.hud.hidden === true &&
+        probe.hud.visible === false &&
+        probe.hud.player1Label === '玩家 1' &&
+        probe.hud.player2Label === '玩家 2',
+      JSON.stringify(probe.hud),
+    );
+    assert(
+      'duel-result-starts-hidden',
+      probe.result !== null &&
+        probe.result.hidden === true &&
+        probe.result.visible === false,
+      JSON.stringify(probe.result),
+    );
+  } else {
+    assert('duel-entry-present', probe.entry !== null, 'entry node is missing');
+    assert(
+      'duel-entry-hidden-narrow',
+      probe.entry.display === 'none' && probe.entry.visible === false,
+      JSON.stringify(probe.entry),
+    );
+    assert(
+      'duel-hud-starts-hidden',
+      probe.hud !== null &&
+        probe.hud.hidden === true &&
+        probe.hud.visible === false,
+      JSON.stringify(probe.hud),
+    );
+  }
+}
+
+async function captureReady(
+  browser,
+  origin,
+  phase,
+  viewport,
+  records,
+  assertionsByLabel,
+) {
+  const context = await createDesktopContext(browser, {
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: viewport.dpr,
+    colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+    reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+    locale: PLAN_1570_CAPTURE_SETTINGS.locale,
+    timezoneId: PLAN_1570_CAPTURE_SETTINGS.timezoneId,
+  });
+  try {
+    const page = await context.newPage();
+    const errors = attachPageErrorCollectors(page);
+    const label = `${phase} ready ${viewport.name}`;
+    await page.clock.setFixedTime(new Date(FIXED_CLOCK));
+    await page.goto(`${origin}/${TETRIS_HASH}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="tetris-game"]', { timeout: 20_000 });
+    await page.waitForSelector('[data-testid="overlay"]:not([hidden])', {
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-testid="tetris-game"]')?.dataset.status ===
+        'ready',
+      undefined,
+      { timeout: 20_000 },
+    );
+    await settleCapturePaint(page);
+    const probe = await page.evaluate(tetrisProbe);
+    const fileName = `${phase}-ready-${viewport.name}.png`;
+    await captureScreenshot(page, fileName, {
+      engine: 'chromium',
+      fullPage: viewport.fullPage,
+      outputDir: TEMP_DIR,
+      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+      stable: true,
+    });
+    const bytes = readFileSync(join(TEMP_PATH, fileName));
+    const size = screenshotSize(bytes);
+    const { assertions, assert } = createAssertionRecorder(label);
+    assertReady(assert, { probe, errors, viewport, phase });
+    assert(
+      'png-dimensions',
+      size.width === viewport.width && size.height === viewport.height,
+      `${String(size.width)}x${String(size.height)}`,
+    );
+    assertionsByLabel[label] = assertions;
+    records.push({
+      fileName,
+      file: `${EVIDENCE_DIR}/${fileName}`,
+      phase,
+      scene: 'ready',
+      viewport: viewport.name,
+      viewportPixels: { width: viewport.width, height: viewport.height },
+      dpr: viewport.dpr,
+      fullPage: viewport.fullPage,
+      width: size.width,
+      height: size.height,
+      bytes: bytes.length,
+      sha256: sha256(bytes),
+      probe,
+      assertions,
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+async function openClockDuelPage(browser, origin, hash) {
+  const viewport = DESKTOP_VIEWPORT;
+  const context = await createDesktopContext(browser, {
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: viewport.dpr,
+    colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+    reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+    locale: PLAN_1570_CAPTURE_SETTINGS.locale,
+    timezoneId: PLAN_1570_CAPTURE_SETTINGS.timezoneId,
+  });
+  const page = await context.newPage();
+  const errors = attachPageErrorCollectors(page);
+  await page.clock.install({ time: new Date(FIXED_CLOCK) });
+  await page.goto(`${origin}/${hash}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-testid="tetris-duel-start"]', {
+    timeout: 20_000,
+  });
+  await page.waitForSelector('[data-testid="overlay"]:not([hidden])', {
+    timeout: 20_000,
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="tetris-game"]')?.dataset.status ===
+      'ready',
+    undefined,
+    { timeout: 20_000 },
+  );
+  await page.evaluate(() => document.fonts.ready);
+  const pausedAt = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(pausedAt);
+  return { context, page, errors, viewport };
+}
+
+async function captureProgress(browser, origin, records, assertionsByLabel) {
+  const { context, page, errors, viewport } = await openClockDuelPage(
+    browser,
+    origin,
+    PROGRESS_HASH,
+  );
+  try {
+    const label = `after duel-progress ${viewport.name}`;
+    await page.evaluate(() => {
+      const start = document.querySelector('[data-testid="tetris-duel-start"]');
+      if (!(start instanceof HTMLElement)) {
+        throw new Error('duel entry is missing');
+      }
+      start.click();
+    });
+    for (const key of PROGRESS_KEYS) {
+      await page.keyboard.press(key);
+    }
+    await page.clock.runFor(PROGRESS_ADVANCE_MS);
+    const probe = await page.evaluate(tetrisProbe);
+    const fileName = `after-duel-progress-${viewport.name}.png`;
+    await captureScreenshot(page, fileName, {
+      engine: 'chromium',
+      fullPage: viewport.fullPage,
+      outputDir: TEMP_DIR,
+      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+      stable: false,
+    });
+    const bytes = readFileSync(join(TEMP_PATH, fileName));
+    const size = screenshotSize(bytes);
+    const { assertions, assert } = createAssertionRecorder(label);
+    assertCommon(assert, {
+      probe,
+      errors,
+      viewport,
+      expectedHash: PROGRESS_HASH,
+    });
+    assert('game-status-running', probe.gameStatus === 'running', String(probe.gameStatus));
+    assert(
+      'duel-snapshot-running',
+      probe.duel !== null &&
+        probe.duel.status === 'running' &&
+        probe.duel.winner === null &&
+        probe.duel.player1.alive === true &&
+        probe.duel.player2.alive === true,
+      JSON.stringify(probe.duel),
+    );
+    assert(
+      'duel-score-and-lines',
+      probe.duel !== null &&
+        probe.duel.player1.score === 100 &&
+        probe.duel.player1.lines === 1 &&
+        probe.duel.player2.score === 0 &&
+        probe.duel.player2.lines === 0,
+      JSON.stringify(probe.duel),
+    );
+    assert(
+      'duel-hud-visible',
+      probe.hud !== null &&
+        probe.hud.hidden === false &&
+        probe.hud.visible === true &&
+        probe.hud.player1Label === '玩家 1' &&
+        probe.hud.player2Label === '玩家 2' &&
+        probe.hud.player1Score === '100' &&
+        probe.hud.player2Score === '0' &&
+        probe.hud.player1Lines === '1' &&
+        probe.hud.player2Lines === '0' &&
+        probe.hud.player1Next === probe.duel?.player1.next &&
+        probe.hud.player2Next === probe.duel?.player2.next &&
+        probe.hud.pauseText === '暂停' &&
+        probe.hud.restartText === '重开',
+      JSON.stringify(probe.hud),
+    );
+    assert(
+      'duel-entry-hidden-during-duel',
+      probe.entry !== null &&
+        probe.entry.hidden === true &&
+        probe.entry.visible === false,
+      JSON.stringify(probe.entry),
+    );
+    assert(
+      'duel-result-hidden',
+      probe.result !== null &&
+        probe.result.hidden === true &&
+        probe.result.visible === false,
+      JSON.stringify(probe.result),
+    );
+    assert(
+      'png-dimensions',
+      size.width === viewport.width && size.height === viewport.height,
+      `${String(size.width)}x${String(size.height)}`,
+    );
+    assertionsByLabel[label] = assertions;
+    records.push({
+      fileName,
+      file: `${EVIDENCE_DIR}/${fileName}`,
+      phase: 'after',
+      scene: 'duel-progress',
+      viewport: viewport.name,
+      viewportPixels: { width: viewport.width, height: viewport.height },
+      dpr: viewport.dpr,
+      fullPage: viewport.fullPage,
+      advanceMs: PROGRESS_ADVANCE_MS,
+      keys: [...PROGRESS_KEYS],
+      width: size.width,
+      height: size.height,
+      bytes: bytes.length,
+      sha256: sha256(bytes),
+      probe,
+      assertions,
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+async function captureResult(browser, origin, records, assertionsByLabel) {
+  const { context, page, errors, viewport } = await openClockDuelPage(
+    browser,
+    origin,
+    RESULT_HASH,
+  );
+  try {
+    const label = `after duel-result ${viewport.name}`;
+    await page.evaluate(() => {
+      const start = document.querySelector('[data-testid="tetris-duel-start"]');
+      if (!(start instanceof HTMLElement)) {
+        throw new Error('duel entry is missing');
+      }
+      start.click();
+    });
+    await page.clock.runFor(RESULT_ADVANCE_MS);
+    const probe = await page.evaluate(tetrisProbe);
+    const fileName = `after-duel-result-${viewport.name}.png`;
+    await captureScreenshot(page, fileName, {
+      engine: 'chromium',
+      fullPage: viewport.fullPage,
+      outputDir: TEMP_DIR,
+      colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+      reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+      stable: false,
+    });
+    const bytes = readFileSync(join(TEMP_PATH, fileName));
+    const size = screenshotSize(bytes);
+    const { assertions, assert } = createAssertionRecorder(label);
+    assertCommon(assert, {
+      probe,
+      errors,
+      viewport,
+      expectedHash: RESULT_HASH,
+    });
+    assert('game-status-gameover', probe.gameStatus === 'gameover', String(probe.gameStatus));
+    assert(
+      'duel-snapshot-over-player1-wins',
+      probe.duel !== null &&
+        probe.duel.status === 'over' &&
+        probe.duel.winner === 'player1' &&
+        probe.duel.player1.alive === true &&
+        probe.duel.player2.alive === false,
+      JSON.stringify(probe.duel),
+    );
+    assert(
+      'duel-result-title',
+      probe.result !== null &&
+        probe.result.hidden === false &&
+        probe.result.visible === true &&
+        probe.result.title === '玩家 1 胜',
+      JSON.stringify(probe.result),
+    );
+    assert(
+      'duel-result-actions',
+      probe.result !== null &&
+        probe.result.playAgain !== null &&
+        probe.result.playAgain.visible === true &&
+        probe.result.playAgain.text === '再来一局' &&
+        probe.result.playAgain.rect.height >= 44 &&
+        inViewport(probe.result.playAgain.rect, probe.viewport) &&
+        probe.result.backToLobby !== null &&
+        probe.result.backToLobby.visible === true &&
+        probe.result.backToLobby.text === '返回大厅' &&
+        probe.result.backToLobby.rect.height >= 44 &&
+        inViewport(probe.result.backToLobby.rect, probe.viewport),
+      JSON.stringify(probe.result),
+    );
+    assert(
+      'duel-hud-visible',
+      probe.hud !== null &&
+        probe.hud.hidden === false &&
+        probe.hud.visible === true &&
+        probe.hud.player1Label === '玩家 1' &&
+        probe.hud.player2Label === '玩家 2' &&
+        probe.hud.player1Score === '0' &&
+        probe.hud.player2Score === '0' &&
+        probe.hud.pauseText === '暂停' &&
+        probe.hud.restartText === '重开',
+      JSON.stringify(probe.hud),
+    );
+    assert(
+      'png-dimensions',
+      size.width === viewport.width && size.height === viewport.height,
+      `${String(size.width)}x${String(size.height)}`,
+    );
+    assertionsByLabel[label] = assertions;
+    records.push({
+      fileName,
+      file: `${EVIDENCE_DIR}/${fileName}`,
+      phase: 'after',
+      scene: 'duel-result',
+      viewport: viewport.name,
+      viewportPixels: { width: viewport.width, height: viewport.height },
+      dpr: viewport.dpr,
+      fullPage: viewport.fullPage,
+      advanceMs: RESULT_ADVANCE_MS,
+      width: size.width,
+      height: size.height,
+      bytes: bytes.length,
+      sha256: sha256(bytes),
+      probe,
+      assertions,
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+async function capturePhase(
+  browser,
+  phase,
+  root,
+  productTree,
+  records,
+  assertionsByLabel,
+) {
+  await assertPortAvailable(PORT, '127.0.0.1', { serverName: 'preview' });
+  const server = startPreview(root, { port: PORT });
+  try {
+    await waitForPreviewServer(server, {
+      origin: ORIGIN,
+      port: PORT,
+      serverName: 'preview',
+    });
+    for (const viewport of VIEWPORTS) {
+      await captureReady(
+        browser,
+        ORIGIN,
+        phase,
+        viewport,
+        records,
+        assertionsByLabel,
+      );
+    }
+    if (phase === 'after') {
+      await captureProgress(browser, ORIGIN, records, assertionsByLabel);
+      await captureResult(browser, ORIGIN, records, assertionsByLabel);
+    }
+    console.log(
+      `captured ${phase} (${productTree.commit.slice(0, 8)}) at ${String(records.length)} total captures`,
+    );
+  } finally {
+    await stopPreview(server);
+  }
+}
+
+async function main() {
+  check(
+    existsSync(join(BEFORE_PATH, 'package.json')),
+    `missing before product tree at ${BEFORE_ROOT}; prepare it with git archive ${BEFORE_COMMIT} | tar -x -C ${BEFORE_ROOT}`,
+  );
+  check(
+    existsSync(join(AFTER_PATH, 'package.json')),
+    `missing after product tree at ${AFTER_ROOT}; prepare it with git archive ${AFTER_COMMIT} | tar -x -C ${AFTER_ROOT}`,
+  );
+
+  const beforeTree = prepareTree(BEFORE_PATH, 'before', {
+    commits: { before: BEFORE_COMMIT, after: AFTER_COMMIT },
+    requiredFiles: SOURCE_FILES,
+  });
+  const afterTree = prepareTree(AFTER_PATH, 'after', {
+    commits: { before: BEFORE_COMMIT, after: AFTER_COMMIT },
+    requiredFiles: SOURCE_FILES,
+  });
+  check(
+    beforeTree.productTreeSha256 === BEFORE_PRODUCT_TREE_SHA256 &&
+      beforeTree.fileCount === BEFORE_FILE_COUNT,
+    `before product tree drifted: ${beforeTree.productTreeSha256} / ${String(beforeTree.fileCount)} files`,
+  );
+  check(
+    afterTree.productTreeSha256 === AFTER_PRODUCT_TREE_SHA256 &&
+      afterTree.fileCount === AFTER_FILE_COUNT,
+    `after product tree drifted: ${afterTree.productTreeSha256} / ${String(afterTree.fileCount)} files`,
+  );
+  const beforeManifest = createProductTreeManifest(BEFORE_PATH, BEFORE_COMMIT);
+  const afterManifest = createProductTreeManifest(AFTER_PATH, AFTER_COMMIT);
+  check(
+    digestProductTreeFiles(beforeManifest.files) === BEFORE_PRODUCT_TREE_SHA256,
+    'before product tree manifest digest mismatch',
+  );
+  check(
+    digestProductTreeFiles(afterManifest.files) === AFTER_PRODUCT_TREE_SHA256,
+    'after product tree manifest digest mismatch',
+  );
+  check(
+    beforeManifest.fileCount === BEFORE_FILE_COUNT &&
+      afterManifest.fileCount === AFTER_FILE_COUNT,
+    'product tree manifest file count mismatch',
+  );
+
+  check(
+    beforeTree.productTreeSha256 !== afterTree.productTreeSha256,
+    'before and after product trees must differ',
+  );
+
+  buildTree(BEFORE_PATH, `before ${BEFORE_SHORT}`);
+  buildTree(AFTER_PATH, `after ${AFTER_SHORT}`);
+
+  rmSync(TEMP_PATH, { recursive: true, force: true });
+  mkdirSync(TEMP_PATH, { recursive: true });
+
+  const captures = [];
+  const assertions = {};
+  let browser;
+  try {
+    browser = await launchCaptureBrowser('chromium');
+    const environment = buildCaptureEnvironment({
+      browserVersion: browser.version(),
+      theme: PLAN_1570_CAPTURE_ENVIRONMENT.theme,
+      reducedMotion: PLAN_1570_CAPTURE_ENVIRONMENT.reducedMotion,
+      locale: PLAN_1570_CAPTURE_ENVIRONMENT.locale,
+      timezone: PLAN_1570_CAPTURE_ENVIRONMENT.timezone,
+    });
+    check(
+      environment.source === 'container',
+      'evidence must be captured inside the fixed Playwright container (npm run screenshots:container)',
+    );
+
+    await capturePhase(
+      browser,
+      'before',
+      BEFORE_PATH,
+      beforeTree,
+      captures,
+      assertions,
+    );
+    await capturePhase(
+      browser,
+      'after',
+      AFTER_PATH,
+      afterTree,
+      captures,
+      assertions,
+    );
+    assertAllDeclaredCaptureTargets(DECLARED_TARGETS);
+
+    const report = {
+      script: SCRIPT_NAME,
+      issue: 1838,
+      subtask: 't1',
+      title: '俄罗斯方块双人视图真实 Before / After 证据（Issue #1838 / 子任务 t1）',
+      captureCommand: CAPTURE_COMMAND,
+      baselineCommit: BEFORE_COMMIT,
+      baselineShort: BEFORE_SHORT,
+      afterCommit: AFTER_COMMIT,
+      afterShort: AFTER_SHORT,
+      provenance: {
+        before: {
+          root: BEFORE_ROOT,
+          commit: BEFORE_COMMIT,
+          short: BEFORE_SHORT,
+          productTreeSha256: BEFORE_PRODUCT_TREE_SHA256,
+          fileCount: BEFORE_FILE_COUNT,
+          manifest: BEFORE_PRODUCT_TREE_NAME,
+          sources: sourceHashes(beforeManifest),
+        },
+        after: {
+          root: AFTER_ROOT,
+          commit: AFTER_COMMIT,
+          short: AFTER_SHORT,
+          productTreeSha256: AFTER_PRODUCT_TREE_SHA256,
+          fileCount: AFTER_FILE_COUNT,
+          manifest: AFTER_PRODUCT_TREE_NAME,
+          sources: sourceHashes(afterManifest),
+        },
+      },
+      environment,
+      clock: FIXED_CLOCK,
+      seed: SEED,
+      page: TETRIS_HASH,
+      viewports: VIEWPORTS.map((viewport) => ({
+        name: viewport.name,
+        width: viewport.width,
+        height: viewport.height,
+        dpr: viewport.dpr,
+        fullPage: viewport.fullPage,
+      })),
+      scenarios: [
+        {
+          scene: 'ready',
+          name: '开始层（READY）',
+          url: TETRIS_HASH,
+          phases: ['before', 'after'],
+          viewports: VIEWPORTS.map((viewport) => viewport.name),
+          steps: [
+            '打开固定 debug URL，等待 tetris-game 进入 ready 且 READY 覆盖层可见',
+            'dark / prefers-reduced-motion: reduce / zh-CN / UTC / 固定时钟',
+            'Before：桌面与窄屏都没有 tetris-duel-start 入口、duel-hud 或 duel-overlay；After：桌面入口可见且高 ≥44px，窄屏被样式隐藏',
+          ],
+        },
+        {
+          scene: 'duel-progress',
+          name: '双人对局进行中',
+          url: PROGRESS_HASH,
+          phases: ['after'],
+          viewports: [DESKTOP_VIEWPORT.name],
+          advanceMs: PROGRESS_ADVANCE_MS,
+          keys: [...PROGRESS_KEYS],
+          steps: [
+            '固定 debug URL 钉住双方开局棋盘、棋子与下一块队列，点击 tetris-duel-start 进入双人局',
+            '向玩家 1 发送 ArrowRight ×4 与 Space 硬降，填满并消除底行；Playwright clock.runFor(50) 推进一帧',
+            '玩家 1 得分 100、消行 1；HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」',
+          ],
+        },
+        {
+          scene: 'duel-result',
+          name: '双人结算层（玩家 1 胜）',
+          url: RESULT_HASH,
+          phases: ['after'],
+          viewports: [DESKTOP_VIEWPORT.name],
+          advanceMs: RESULT_ADVANCE_MS,
+          steps: [
+            '固定 debug URL 用满盘 p2Board 让玩家 2 开局即顶出，点击 tetris-duel-start 进入双人局',
+            'Playwright clock.runFor(50) 推进一帧',
+            '标题「玩家 1 胜」，「再来一局」「返回大厅」可见、高 ≥44px 且在视口内，HUD 分数为 0 / 0',
+          ],
+        },
+      ],
+      captures,
+      assertions,
+    };
+
+    mkdirSync(EVIDENCE_PATH, { recursive: true });
+    for (const row of captures) {
+      renameSync(join(TEMP_PATH, row.fileName), join(EVIDENCE_PATH, row.fileName));
+    }
+    writeReportAtomically(join(EVIDENCE_PATH, REPORT_NAME), report);
+    writeReportAtomically(
+      join(EVIDENCE_PATH, BEFORE_PRODUCT_TREE_NAME),
+      beforeManifest,
+    );
+    writeReportAtomically(
+      join(EVIDENCE_PATH, AFTER_PRODUCT_TREE_NAME),
+      afterManifest,
+    );
+    rmSync(TEMP_PATH, { recursive: true, force: true });
+    console.log(
+      `wrote ${String(captures.length)} captures, ${REPORT_NAME} and both product-tree manifests to ${EVIDENCE_DIR}`,
+    );
+  } finally {
+    rmSync(TEMP_PATH, { recursive: true, force: true });
+    await closeCaptureBrowser(browser);
+  }
+}
+
+await main();
