@@ -1,5 +1,6 @@
 import { defineClassicKeyboardCases } from './classic-keyboard-cases';
 import { defineTetrisMobileCases } from './tetris-mobile-cases';
+import { defineTetrisDuelMobileCases } from './tetris-duel-cases';
 import { defineTetrisResumeCases } from './tetris-resume-cases';
 import { defineTetrisSettlementAchievementCases } from './settlement-achievement-cases';
 
@@ -10,4 +11,5 @@ import { defineTetrisSettlementAchievementCases } from './settlement-achievement
 defineTetrisMobileCases();
 defineTetrisResumeCases();
 defineTetrisSettlementAchievementCases();
+defineTetrisDuelMobileCases();
 defineClassicKeyboardCases('tetris');

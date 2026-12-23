@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
+import type { TetrisDuelSnapshot } from '../../src/games/tetris/duel';
 import type { TetrisSnapshot, TetrominoType } from '../../src/games/tetris/engine';
 
 export const TETRIS_WIDTH = 10;
@@ -96,6 +97,81 @@ export async function openTetris(page: Page, options: OpenTetrisOptions = {}): P
   await expect(page.locator('[data-testid="tetris-board"] canvas')).toBeVisible();
   await expect(page.getByTestId('overlay-title')).toHaveText('堆出你的最高分');
   await expect.poll(() => readStatus(page)).toBe('ready');
+}
+
+export interface OpenTetrisDuelOptions {
+  /** Dev-only shared opening seed, e.g. 37. */
+  readonly seed?: number;
+  /** Dev-only player 1 starting stack, one string per row from top to bottom. */
+  readonly p1Board?: readonly string[];
+  /** Dev-only player 2 starting stack, one string per row from top to bottom. */
+  readonly p2Board?: readonly string[];
+  /** Dev-only player 1 first active piece. */
+  readonly p1Piece?: TetrominoType;
+  /** Dev-only player 2 first active piece. */
+  readonly p2Piece?: TetrominoType;
+  /** Dev-only player 1 upcoming pieces, consumed before the 7-bag. */
+  readonly p1Next?: readonly TetrominoType[];
+  /** Dev-only player 2 upcoming pieces, consumed before the 7-bag. */
+  readonly p2Next?: readonly TetrominoType[];
+  /** Dev-only fixed duel step count; the captured frame freezes afterwards. */
+  readonly ticks?: number;
+}
+
+/** Open the tetris ready entry with the duel debug seam parameters applied. */
+export async function openTetrisDuel(
+  page: Page,
+  options: OpenTetrisDuelOptions = {},
+): Promise<void> {
+  const params = new URLSearchParams({ debug: '1' });
+  if (options.seed !== undefined) {
+    params.set('seed', String(options.seed));
+  }
+  if (options.p1Board) {
+    params.set('p1Board', options.p1Board.join('/'));
+  }
+  if (options.p2Board) {
+    params.set('p2Board', options.p2Board.join('/'));
+  }
+  if (options.p1Piece) {
+    params.set('p1Piece', options.p1Piece);
+  }
+  if (options.p2Piece) {
+    params.set('p2Piece', options.p2Piece);
+  }
+  if (options.p1Next) {
+    params.set('p1Next', options.p1Next.join(','));
+  }
+  if (options.p2Next) {
+    params.set('p2Next', options.p2Next.join(','));
+  }
+  if (options.ticks !== undefined) {
+    params.set('ticks', String(options.ticks));
+  }
+
+  await page.goto(`/#/games/tetris?${params.toString()}`);
+  await expect(page.getByTestId('tetris-game')).toBeVisible();
+  await expect(page.locator('[data-testid="tetris-board"] canvas')).toBeVisible();
+  await expect(page.getByTestId('overlay-title')).toHaveText('堆出你的最高分');
+  await expect.poll(() => readStatus(page)).toBe('ready');
+}
+
+/** Read the read-only two-player snapshot; `null` outside a duel. */
+export function readDuelState(page: Page): Promise<TetrisDuelSnapshot | null> {
+  return page.evaluate(() => {
+    const api = (
+      window as unknown as {
+        __playground?: {
+          gameId: string;
+          getDuelState?: () => TetrisDuelSnapshot | null;
+        };
+      }
+    ).__playground;
+    if (!api) {
+      throw new Error('Playwright debug API is not available');
+    }
+    return api.getDuelState?.() ?? null;
+  });
 }
 
 export function readState(page: Page): Promise<TetrisSnapshot> {

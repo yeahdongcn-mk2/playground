@@ -14,6 +14,7 @@ import {
   TETRIS_WIDTH,
 } from './tetris-helpers';
 import { defineTetrisSettlementAchievementCases } from './settlement-achievement-cases';
+import { defineTetrisDuelDesktopCases } from './tetris-duel-cases';
 import { defineTetrisResumeCases } from './tetris-resume-cases';
 
 test.describe('tetris gameplay', () => {
@@ -290,4 +291,5 @@ test.describe('tetris gameplay', () => {
 
 defineTetrisResumeCases();
 defineTetrisSettlementAchievementCases();
+defineTetrisDuelDesktopCases();
 defineClassicKeyboardCases('tetris');
