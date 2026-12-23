@@ -378,6 +378,21 @@ const SHARED_MOBILE_ENTRIES = [
     desktopDefine: 'defineSnakeDuelDesktopCases',
   },
   {
+    name: 'tetris duel cases',
+    chromium: 'tests/e2e/tetris.mobile.spec.ts',
+    webkit: 'tests/e2e/tetris.mobile.webkit.spec.ts',
+    desktop: 'tests/e2e/tetris.spec.ts',
+    // The desktop entry keeps its own gameplay matrix; the Pixel 7 entry is a
+    // pure wiring point like the WebKit entry. The shared module exports the
+    // desktop and phone halves separately because the duel entry is desktop
+    // keyboard only and must stay hidden on phones.
+    desktopKeepsOwnTests: true,
+    chromiumWiring: true,
+    shared: 'tests/e2e/tetris-duel-cases.ts',
+    define: 'defineTetrisDuelMobileCases',
+    desktopDefine: 'defineTetrisDuelDesktopCases',
+  },
+  {
     name: 'snake classic keyboard cases',
     chromium: 'tests/e2e/snake.mobile.spec.ts',
     webkit: 'tests/e2e/snake.mobile.webkit.spec.ts',
@@ -1363,9 +1378,10 @@ describe('browser coverage documentation', () => {
     // cross-mode assertions for challenge / ghost, corrupt self-heal and a
     // mismatched daily date), the shared minesweeper, zhen-sha and classic
     // keyboard closed loops, the snake duel phone case (entry hidden, 320x640
-    // no overflow) and the zhen-sha settlement / first-screen / seal-download
+    // no overflow), the tetris duel phone case (entry hidden, 320x640 no
+    // overflow) and the zhen-sha settlement / first-screen / seal-download
     // cases on top of the contract / smoke cases.
-    expect(webkit).toBe(175);
+    expect(webkit).toBe(176);
   });
 
   it('keeps the README unit-test line to one total and a qualitative summary', () => {

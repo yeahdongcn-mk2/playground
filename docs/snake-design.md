@@ -167,7 +167,7 @@ src/games/snake/
 - 镇煞键盘共享用例：`tests/e2e/zhen-sha-keyboard-cases.ts` 的 `defineZhenShaKeyboardCases()` 在桌面 `tests/e2e/zhen-sha.spec.ts`、Chromium 手机 `tests/e2e/zhen-sha.mobile.spec.ts` 与 WebKit 手机 `tests/e2e/zhen-sha.mobile.webkit.spec.ts` 各运行 4 条（共 12 条），覆盖仅键盘格挡 / 蓄势 / 棍击打到结算、短按只格挡、聚焦交互控件保留原生激活、`repeat` 不重复触发、固定步长 `?debug=1` 键盘通关、375×667 三动作首屏与既有结算动作回归、零 fetch / XHR / WebSocket 且无 console error。
 - 双人同屏共享用例：`tests/e2e/snake-duel-cases.ts` 导出 `defineSnakeDuelDesktopCases()` 与 `defineSnakeDuelMobileCases()`，桌面 `tests/e2e/snake.spec.ts` 与两个手机入口只接线、不复制断言。桌面 Chromium 从普通入口 `snake-duel-start` 进入双人局，分别用方向键与 WASD 驱动玩家 1 / 玩家 2，并从只读 `getDuelState()` 调试快照断言两条蛇的方向与位置变化；覆盖玩家 1 胜、玩家 2 胜、平局三种结算文案、「再来一局」重开与返回大厅，全程零 fetch / XHR / WebSocket 且无 console error。预置单人 `snake.run`、12 个分档最高分键、难度偏好、`report.history`、`achievement.progress`、`daily.history`、`ghost.history` 后，断言双人局前后 localStorage 逐字节不变、双人局不出现 `run-resume` 续玩提示、返回大厅后单人续玩入口仍在。手机 Chromium 与 WebKit 手机断言 `snake-duel-start` 不可见、320×640 无横向滚动，既有单人 D-pad 手机断言不回归。
 
-整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 640 passed（桌面 282 + 手机 183 + WebKit 175）。
+整体 e2e 计数以 `playwright test --list` 清单实测为准：`npm run test:e2e` 646 passed（桌面 286 + 手机 184 + WebKit 176）。
 
 测试通过 `?debug=1`（生产构建）或开发服务器启用只读的 `window.__playground`、固定首果 `?food=x,y`、固定 RNG `?seed=n` 与固定 tick `?ticks=n`；生产构建默认不安装调试 API，只有带 `?debug=1` 时才启用这些接缝，正常入口不会出现可见的调试 UI，也不会使用固定 seed / tick。
 
