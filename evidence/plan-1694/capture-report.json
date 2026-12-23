@@ -557,8 +557,8 @@
       "advanceMs": 480,
       "width": 1440,
       "height": 1000,
-      "bytes": 223912,
-      "sha256": "d313ecee063a0adccd4d55ff9e6c1c46a5c6eb1abda7f0bf975309aeb454774a",
+      "bytes": 223893,
+      "sha256": "5f1215ab00b75f3dfad21cec238beb656173e902278568a288ff4e909031a78b",
       "probe": {
         "title": "贪食蛇 · Playground Arcade",
         "h1": "贪食蛇 Snake",

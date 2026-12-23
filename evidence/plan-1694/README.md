@@ -34,7 +34,7 @@ Before 与 After 的产品树差异只在 `src/games/snake/snake-view.ts` 与 `s
 - 页面：`#/games/snake?debug=1&seed=37`（同一固定种子；种子 37 把开局果实放在玩家 1 的路径上）。
 - 视口：桌面 `1440×1000`（视口截图，PNG `1440×1000`）与窄屏 `320×640`（视口截图，PNG `320×640`）。两档都走固定容器的 `desktop` 目标（DPR 1），与既有证据的 320×640 窄屏对照口径一致。
 - 主题 / 动效 / 语言 / 时区：`colorScheme: dark`、`reducedMotion: reduce`、`locale: zh-CN`、`timezoneId: UTC`；页面读回 `prefers-color-scheme: dark`、`prefers-reduced-motion: reduce`、`navigator.language === 'zh-CN'` 与 `Intl` 时区 `UTC`。
-- 固定时钟：ready 页用 `page.clock.setFixedTime(2026-12-22T12:00:00Z)`；对局进行中与结算页用 Playwright fake clock 在页面加载后暂停，再确定性推进：开始层点击入口后 `runFor(480)` 推进到玩家 1 吃到开局果实后的运行态（两条蛇存活、分数 `10 / 0`）；结算层点击入口后立刻向玩家 2 发送 `W` 再 `runFor(2000)` 推进到「玩家 1 胜」。两页在截图时都停在确定性时钟，不依赖真实帧时序。
+- 固定时钟：ready 页用 `page.clock.setFixedTime(2026-12-22T12:00:00Z)`；对局进行中与结算页用 Playwright fake clock，在页面加载完成后暂停，再确定性推进：暂停目标是 `FIXED_CLOCK` + 10 分钟（`2026-12-22T12:10:00Z`，由共享 `pauseCaptureClock` 计算），不读取页面内随真实时间前进的 `Date.now()`，避免 `pauseAt` 与伪时钟前进竞态（`Cannot fast-forward to the past`）。该偏移远大于有限的 goto / selector 等待；helper 要求传入的 `fixedClock` 与 `page.clock.install` 的安装时间一致，且页面加载耗时不超过偏移。开始层点击入口后 `runFor(480)` 推进到玩家 1 吃到开局果实后的运行态（两条蛇存活、分数 `10 / 0`）；结算层点击入口后立刻向玩家 2 发送 `W` 再 `runFor(2000)` 推进到「玩家 1 胜」。两页在截图时都停在确定性时钟，不依赖真实帧时序。
 - 固定环境：固定 Playwright 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内的真实 Chromium `156.0.8078.80`；采集入口 `npm run screenshots:container -- evidence/plan-1694/capture.mjs`。
 - 断言（写入 `capture-report.json` 的 `captures[].assertions`）：无 console error / pageerror；无横向滚动（`scrollWidth <= clientWidth`）；未写入 `playground:v1:snake.run`；Before 桌面与窄屏均无 `snake-duel-start`；After 桌面入口可见、文案「双人对战」、高 ≥44px、在视口内，窄屏入口 `display: none` 且不可见；双人进行中 `getDuelState()` 为 `running`、两条蛇存活且玩家 1 吃到果实后头部分别在 `(8,10)` / `(11,10)`、分数 `10 / 0`、HUD 可见且暂停按钮文案为「暂停」；结算态 `status: over`、`winner: player1`、玩家 2 已死亡、标题「玩家 1 胜」、两个按钮可见且高 ≥44px 并在视口内。
 
@@ -59,7 +59,7 @@ Before 与 After 的产品树差异只在 `src/games/snake/snake-view.ts` 与 `s
 | `after-ready-1440x1000.png` | 1440×1000 | 378216 | `41517e4b745a95db2c2c4cfe0cf8ae1bc9ec24779fe8b7b7228401ac5e934111` |
 | `before-ready-320x640.png` | 320×640 | 125817 | `239cf0a45f3a5610d23419f751f19cf00a2542d43cd8900e16bcbbf6b03199fa` |
 | `after-ready-320x640.png` | 320×640 | 125817 | `239cf0a45f3a5610d23419f751f19cf00a2542d43cd8900e16bcbbf6b03199fa` |
-| `after-duel-progress-1440x1000.png` | 1440×1000 | 223912 | `d313ecee063a0adccd4d55ff9e6c1c46a5c6eb1abda7f0bf975309aeb454774a` |
+| `after-duel-progress-1440x1000.png` | 1440×1000 | 223893 | `5f1215ab00b75f3dfad21cec238beb656173e902278568a288ff4e909031a78b` |
 | `after-duel-result-1440x1000.png` | 1440×1000 | 417982 | `c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db` |
 
 320×640 的 Before / After 字节完全相同（都是 `239cf0a4…`），这是预期的「不变对照」：Before 没有入口节点，After 的入口节点被 `max-width: 560px` 规则隐藏；桌面 1440×1000 则从「无入口」变为「可见入口」。完整 DOM / debug 快照与逐项断言见 [`capture-report.json`](./capture-report.json)。
