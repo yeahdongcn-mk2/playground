@@ -2,22 +2,18 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
+  rmdirSync,
   rmSync,
-  writeFileSync,
+  statSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import { describe, expect, it, vi } from 'vitest';
 import { PLAYWRIGHT_IMAGE_PIN } from '../../scripts/lib/capture-env.mjs';
-import {
-  MANIFEST_CAPTURE_ATTEMPTS,
-  captureManifestedScreenshot,
-} from '../../scripts/lib/capture-runtime.mjs';
+import { MANIFEST_CAPTURE_ATTEMPTS } from '../../scripts/lib/capture-runtime.mjs';
 import { PLAN_1570_CAPTURE_ENVIRONMENT } from '../../scripts/lib/plan-1570-shared.mjs';
 import { digestProductTreeFiles } from '../../scripts/lib/product-tree-provenance.mjs';
 import {
@@ -552,11 +548,15 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     expect(resampler).toContain('await captureManifestedScreenshot({');
     expect(resampler).toContain('expectedSha256,');
     expect(resampler).toContain('attempts: MANIFEST_CAPTURE_ATTEMPTS,');
-    expect(resampler).toContain('openPage: () => openFreshDuelPage(browser),');
+    expect(resampler).toContain('openPage = () => openFreshDuelPage(browser),');
+    expect(resampler).toContain('preparePage = async (page) => {');
     expect(resampler).toContain('closePage: (page) => page.context().close(),');
+    expect(captureSource).toContain('export async function resampleDuelScreenshot(');
     expect(resampler).toContain('captureScreenshot(page, fileName, {');
-    expect(resampler).toContain('outputDir: TEMP_DIR,');
+    expect(resampler).toContain('outputDir: TEMP_PATH,');
     expect(resampler).toContain('capturedBytes: bytes,');
+    expect(resampler).not.toContain('outputDir: EVIDENCE_DIR,');
+    expect(resampler).not.toContain('outputDir: EVIDENCE_PATH,');
     expect(resampler).not.toContain('allowNewBytes');
     expect(resampler).not.toContain('EVIDENCE_PATH');
     expect(resampler).not.toContain('writeReportAtomically');
@@ -564,9 +564,11 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
     expect(functionSource('captureProgress')).toContain(
       'expectedSha256: DUEL_PROGRESS_SHA256,',
     );
+    expect(functionSource('captureProgress')).not.toContain('outputDir');
     expect(functionSource('captureResult')).toContain(
       'expectedSha256: DUEL_RESULT_SHA256,',
     );
+    expect(functionSource('captureResult')).not.toContain('outputDir');
     const mainSource = functionSource('main');
     const afterCaptureIndex = mainSource.indexOf(
       "await capturePhase(\n      browser,\n      'after',",
@@ -583,94 +585,137 @@ describe('evidence/plan-1821 Tetris duel evidence guard', () => {
       ),
     ).toBeGreaterThan(afterCaptureIndex);
 
-    const evidenceFiles = [
-      'after-duel-progress-1440x1000.png',
-      'after-duel-result-1440x1000.png',
-      'capture-report.json',
-      'before-product-tree.json',
-      'after-product-tree.json',
-    ];
     const snapshotEvidence = (): Record<string, string> =>
       Object.fromEntries(
-        evidenceFiles.map(
-          (file) =>
-            [
-              file,
-              createHash('sha256').update(readFileSync(join(EVIDENCE_DIR, file))).digest('hex'),
-            ] as const,
-        ),
+        readdirSync(EVIDENCE_DIR)
+          .sort()
+          .map((file) => {
+            const path = join(EVIDENCE_DIR, file);
+            const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+            return [file, `${String(statSync(path).mtimeMs)}:${digest}`] as const;
+          }),
       );
     const evidenceBefore = snapshotEvidence();
-    const tempDir = mkdtempSync(join(tmpdir(), 'plan-1838-resample-'));
+    // Exercise the script's real TEMP_PATH write target, then clean it up.
+    const tempDir = join(ROOT, '.plan', 'plan-1821-captures');
+    const tempPath = join(tempDir, progress.file);
+    const captureModuleUrl = pathToFileURL(SCRIPT_PATH).href;
+    const { resampleDuelScreenshot } = (await import(captureModuleUrl)) as {
+      resampleDuelScreenshot: (
+        browser: unknown,
+        origin: string,
+        options: {
+          readonly fileName: string;
+          readonly expectedSha256: string;
+          readonly hash: string;
+          readonly replay: (page: Page) => Promise<void>;
+        },
+        deps: {
+          readonly openPage: () => Promise<Page>;
+          readonly preparePage: (page: Page) => Promise<{
+            readonly probe: unknown;
+            readonly errors: unknown;
+          }>;
+        },
+      ) => Promise<{ readonly probe: unknown; readonly errors: unknown }>;
+    };
+    const fakePage = (
+      screenshot: () => Buffer,
+      contexts: Array<{ readonly close: ReturnType<typeof vi.fn> }>,
+    ): Page => {
+      const close = vi.fn(async () => {});
+      const context = { close };
+      contexts.push(context);
+      return {
+        context: () => context,
+        screenshot: vi.fn(async () => screenshot()),
+        viewportSize: () => ({ width: 1440, height: 1000 }),
+      } as unknown as Page;
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
+      rmSync(tempPath, { force: true });
       const wrongBytes = Buffer.from('1-LSB raster variant');
-      const openedContexts: Array<{ close: ReturnType<typeof vi.fn> }> = [];
-      const missWrite = vi.fn(async () => {});
+      const missContexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
+      const missPrepare = vi.fn(async () => ({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      }));
       await expect(
-        captureManifestedScreenshot({
-          name: progress.file,
-          engine: 'chromium',
-          openPage: async () => {
-            const close = vi.fn(async () => {});
-            const context = { close };
-            openedContexts.push(context);
-            return { context: () => context } as unknown as Page;
+        resampleDuelScreenshot(
+          {},
+          'http://127.0.0.1:4838',
+          {
+            fileName: progress.file,
+            expectedSha256: progress.sha256,
+            hash: '#/games/tetris?debug=1&seed=37',
+            replay: async () => {},
           },
-          prepare: async () => {},
-          captureBytes: async () => wrongBytes,
-          closePage: (page) => page.context().close(),
-          write: missWrite,
-          attempts: MANIFEST_CAPTURE_ATTEMPTS,
-          expectedSha256: progress.sha256,
-          log: { warn: vi.fn() },
-        }),
+          {
+            openPage: async () => fakePage(() => wrongBytes, missContexts),
+            preparePage: missPrepare,
+          },
+        ),
       ).rejects.toThrow(/Nothing was written/);
-      expect(openedContexts).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
-      expect(missWrite).not.toHaveBeenCalled();
-      expect(readdirSync(tempDir)).toEqual([]);
-      for (const context of openedContexts) {
+      expect(missPrepare).toHaveBeenCalledTimes(MANIFEST_CAPTURE_ATTEMPTS);
+      expect(missContexts).toHaveLength(MANIFEST_CAPTURE_ATTEMPTS);
+      for (const context of missContexts) {
         expect(context.close).toHaveBeenCalledTimes(1);
       }
+      expect(existsSync(tempPath)).toBe(false);
       expect(snapshotEvidence()).toEqual(evidenceBefore);
 
       // A later fresh page that reproduces the committed bytes is the only
-      // sample written, and it still goes to the temporary directory.
+      // sample written, and the script's own write path still targets the
+      // temporary directory instead of the evidence directory.
       let samples = 0;
-      const matchedContexts: Array<{ close: ReturnType<typeof vi.fn> }> = [];
-      const matchedWrite = vi.fn(async (_page: Page, bytes: Buffer) => {
-        writeFileSync(join(tempDir, progress.file), bytes);
-      });
-      await captureManifestedScreenshot({
-        name: progress.file,
-        engine: 'chromium',
-        openPage: async () => {
-          const close = vi.fn(async () => {});
-          const context = { close };
-          matchedContexts.push(context);
-          return { context: () => context } as unknown as Page;
+      const matchContexts: Array<{ readonly close: ReturnType<typeof vi.fn> }> = [];
+      const matchPrepare = vi.fn(async () => ({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      }));
+      const sample = await resampleDuelScreenshot(
+        {},
+        'http://127.0.0.1:4838',
+        {
+          fileName: progress.file,
+          expectedSha256: progress.sha256,
+          hash: '#/games/tetris?debug=1&seed=37',
+          replay: async () => {},
         },
-        prepare: async () => {},
-        captureBytes: async () => {
-          samples += 1;
-          return samples === 1 ? wrongBytes : progressBytes;
+        {
+          openPage: async () => {
+            samples += 1;
+            return fakePage(
+              () => (samples === 1 ? wrongBytes : progressBytes),
+              matchContexts,
+            );
+          },
+          preparePage: matchPrepare,
         },
-        closePage: (page) => page.context().close(),
-        write: matchedWrite,
-        attempts: MANIFEST_CAPTURE_ATTEMPTS,
-        expectedSha256: progress.sha256,
-        log: { warn: vi.fn() },
-      });
+      );
       expect(samples).toBe(2);
-      expect(matchedWrite).toHaveBeenCalledTimes(1);
-      expect(readdirSync(tempDir)).toEqual([progress.file]);
-      expect(readFileSync(join(tempDir, progress.file)).equals(progressBytes)).toBe(true);
-      for (const context of matchedContexts) {
+      expect(sample).toEqual({
+        probe: { gameStatus: 'running' },
+        errors: { console: [], pageErrors: [] },
+      });
+      expect(matchPrepare).toHaveBeenCalledTimes(2);
+      expect(matchContexts).toHaveLength(2);
+      for (const context of matchContexts) {
         expect(context.close).toHaveBeenCalledTimes(1);
       }
+      expect(existsSync(tempPath)).toBe(true);
+      expect(readFileSync(tempPath).equals(progressBytes)).toBe(true);
+      expect(snapshotEvidence()).toEqual(evidenceBefore);
     } finally {
-      rmSync(tempDir, { recursive: true, force: true });
+      warn.mockRestore();
+      log.mockRestore();
+      rmSync(tempPath, { force: true });
+      if (existsSync(tempDir) && readdirSync(tempDir).length === 0) {
+        rmdirSync(tempDir);
+      }
     }
-    expect(snapshotEvidence()).toEqual(evidenceBefore);
   });
 
   it('pins the Before baseline and the After product tree in the report', () => {

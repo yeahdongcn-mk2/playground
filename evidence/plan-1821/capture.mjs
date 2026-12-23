@@ -43,6 +43,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { CAPTURE_REPO_ROOT } from '../../scripts/lib/capture-env.mjs';
 import {
   CAPTURE_TARGET_IDS,
@@ -560,7 +561,7 @@ async function captureReady(
     await captureScreenshot(page, fileName, {
       engine: 'chromium',
       fullPage: viewport.fullPage,
-      outputDir: TEMP_DIR,
+      outputDir: TEMP_PATH,
       colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
       reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
       stable: true,
@@ -645,13 +646,36 @@ async function prepareClockDuelPage(page, origin, hash) {
  * 1-LSB variant, so a stable-frame gate on one page cannot recover the
  * committed variant. `captureManifestedScreenshot` opens a fresh page for each
  * sample and only hands a matching sample to `write`; the write goes to
- * TEMP_DIR, so a run that never matches throws before main() publishes any
+ * TEMP_PATH, so a run that never matches throws before main() publishes any
  * PNG, report or product-tree manifest to the evidence directory.
+ *
+ * The page-opening, scene-preparation and write hooks are injectable so the
+ * unit test can run this exact resampler against fake pages and prove that a
+ * miss never writes while a match only reaches the temporary capture path.
  */
-async function resampleDuelScreenshot(
+export async function resampleDuelScreenshot(
   browser,
   origin,
   { fileName, expectedSha256, hash, replay },
+  {
+    openPage = () => openFreshDuelPage(browser),
+    preparePage = async (page) => {
+      const errors = attachPageErrorCollectors(page);
+      await prepareClockDuelPage(page, origin, hash);
+      await replay(page);
+      return { probe: await page.evaluate(tetrisProbe), errors };
+    },
+    writeScreenshot = (page, bytes) =>
+      captureScreenshot(page, fileName, {
+        engine: 'chromium',
+        fullPage: DESKTOP_VIEWPORT.fullPage,
+        outputDir: TEMP_PATH,
+        colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
+        reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
+        stable: false,
+        capturedBytes: bytes,
+      }),
+  } = {},
 ) {
   const viewport = DESKTOP_VIEWPORT;
   let sample = null;
@@ -661,24 +685,12 @@ async function resampleDuelScreenshot(
     fullPage: viewport.fullPage,
     expectedSha256,
     attempts: MANIFEST_CAPTURE_ATTEMPTS,
-    openPage: () => openFreshDuelPage(browser),
+    openPage,
     prepare: async (page) => {
-      const errors = attachPageErrorCollectors(page);
-      await prepareClockDuelPage(page, origin, hash);
-      await replay(page);
-      sample = { probe: await page.evaluate(tetrisProbe), errors };
+      sample = await preparePage(page);
     },
     closePage: (page) => page.context().close(),
-    write: (page, bytes) =>
-      captureScreenshot(page, fileName, {
-        engine: 'chromium',
-        fullPage: viewport.fullPage,
-        outputDir: TEMP_DIR,
-        colorScheme: PLAN_1570_CAPTURE_SETTINGS.colorScheme,
-        reducedMotion: PLAN_1570_CAPTURE_SETTINGS.reducedMotion,
-        stable: false,
-        capturedBytes: bytes,
-      }),
+    write: writeScreenshot,
   });
   check(sample !== null, `${fileName}: the resampler returned without a sample`);
   return sample;
@@ -1142,4 +1154,10 @@ async function main() {
   }
 }
 
-await main();
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+
+if (invokedDirectly) {
+  await main();
+}
