@@ -92,7 +92,7 @@ const SHOTS: readonly Shot[] = [
   { file: 'after-ready-1440x1000.png', phase: 'after', scene: 'ready', viewport: '1440x1000', width: 1440, height: 1000, bytes: 378216, sha256: '41517e4b745a95db2c2c4cfe0cf8ae1bc9ec24779fe8b7b7228401ac5e934111' },
   { file: 'before-ready-320x640.png', phase: 'before', scene: 'ready', viewport: '320x640', width: 320, height: 640, bytes: 125817, sha256: '239cf0a45f3a5610d23419f751f19cf00a2542d43cd8900e16bcbbf6b03199fa' },
   { file: 'after-ready-320x640.png', phase: 'after', scene: 'ready', viewport: '320x640', width: 320, height: 640, bytes: 125817, sha256: '239cf0a45f3a5610d23419f751f19cf00a2542d43cd8900e16bcbbf6b03199fa' },
-  { file: 'after-duel-progress-1440x1000.png', phase: 'after', scene: 'duel-progress', viewport: '1440x1000', width: 1440, height: 1000, bytes: 223912, sha256: 'd313ecee063a0adccd4d55ff9e6c1c46a5c6eb1abda7f0bf975309aeb454774a' },
+  { file: 'after-duel-progress-1440x1000.png', phase: 'after', scene: 'duel-progress', viewport: '1440x1000', width: 1440, height: 1000, bytes: 223893, sha256: '5f1215ab00b75f3dfad21cec238beb656173e902278568a288ff4e909031a78b' },
   { file: 'after-duel-result-1440x1000.png', phase: 'after', scene: 'duel-result', viewport: '1440x1000', width: 1440, height: 1000, bytes: 417982, sha256: 'c1d979652dfb968f435c229ab073a3d31326cdcbcb61e2b15a4de7e659d2e4db' },
 ];
 
@@ -851,7 +851,16 @@ describe('evidence/plan-1694 Snake duel evidence guard', () => {
     expect(captureSource).toContain('isPrintCaptureTargetsRequested');
     expect(captureSource).toContain('printCaptureTargets');
     expect(captureSource).toContain('page.clock.install');
-    expect(captureSource).toContain('page.clock.pauseAt');
+    expect(captureSource).toMatch(
+      /import\s*\{[\s\S]*?\bpauseCaptureClock\b[\s\S]*?\}\s*from\s*'\.\.\/\.\.\/scripts\/lib\/plan-1570-evidence\.mjs'/,
+    );
+    expect(captureSource).toContain('pauseCaptureClock(page, FIXED_CLOCK)');
+    // The pause target must come from the installed fixed clock, not from a
+    // Date.now() read that races the still-advancing fake clock.
+    expect(captureSource).not.toContain('page.clock.pauseAt');
+    expect(captureSource).not.toMatch(
+      /page\.evaluate\(\(\)\s*=>\s*Date\.now\(\)\)/,
+    );
     expect(captureSource).toContain('page.clock.runFor(PROGRESS_ADVANCE_MS)');
     expect(captureSource).toContain('page.clock.runFor(RESULT_ADVANCE_MS)');
     expect(captureSource).toContain('const PROGRESS_ADVANCE_MS = 480;');
