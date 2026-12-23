@@ -36,6 +36,15 @@
 - 主题 / 动效 / 语言 / 时区：`colorScheme: dark`、`reducedMotion: reduce`、`locale: zh-CN`、`timezoneId: UTC`；页面读回 `prefers-color-scheme: dark`、`prefers-reduced-motion: reduce`、`navigator.language === 'zh-CN'` 与 `Intl` 时区 `UTC`。
 - 固定时钟：ready 页用 `page.clock.setFixedTime(2026-12-24T12:00:00Z)`；对局进行中与结算页用 Playwright fake clock，在页面加载完成后暂停，再确定性推进：暂停目标是 `FIXED_CLOCK` + 10 分钟（`2026-12-24T12:10:00Z`，由共享 `pauseCaptureClock` 计算），不读取页面内随真实时间前进的 `Date.now()`，避免 `pauseAt` 与伪时钟前进竞态（`Cannot fast-forward to the past`）。该偏移远大于有限的 goto / selector 等待；helper 要求传入的 `fixedClock` 与 `page.clock.install` 的安装时间一致，且页面加载耗时不超过偏移。
 - 开始层点击入口后发送 `ArrowRight` ×4 与 `Space` 硬降：玩家 1 的两行底行各有 8 个 `I` 格与 2 个空位，`O` 方块填入空位并同时消 2 行，得分 `300`、消行 `2`，按规则向玩家 2 发送 1 行垃圾行；随后 `runFor(50)` 推进一帧。垃圾行由共享种子 37 决定，落在玩家 2 底行的第 6 列空洞（`ggggg.gggg`：9 个实心垃圾格 + 1 个空洞）。结算层用满盘 `p2Board` 钉住玩家 2 开局顶出，点击入口后 `runFor(50)` 推进一帧。两页在截图时都停在确定性时钟，不依赖真实帧时序。
+- 光栅重采样：对局进行中与结算层的两张桌面 PNG 目标 sha256 分别固定为
+  `2498d6a2da08695aa3e9799092607a7b4d88cf43ec2f6db0bf358a97a36f3179` 与
+  `4b3a3122864d25ce730c2a4b4df524737de67ee137ba630166b88fcaa6979738`
+  （与已提交证据一致）。每个样本都新开独立 context / page 重放同一固定场景，
+  用共享 `captureManifestedScreenshot` 比对截图 sha256；只有命中的样本才写入
+  `.plan/plan-1821-captures` 临时目录，最多 `MANIFEST_CAPTURE_ATTEMPTS`（20）
+  个 fresh page，仍未命中则失败退出，且不覆盖 `evidence/plan-1821/` 下已提交的
+  PNG、`capture-report.json` 或两份 product-tree manifest（Issue #1848，规避
+  Chromium 偶发的 1-LSB 圆角边框光栅变体）。
 - 固定环境：固定 Playwright 镜像 `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`（`linux/amd64`）内的真实 Chromium `156.0.8078.80`；采集入口 `npm run screenshots:container -- evidence/plan-1821/capture.mjs`。
 - 断言（写入 `capture-report.json` 的 `captures[].assertions`）：无 console / pageerror；URL hash、视口、dark + reduced-motion、zh-CN + UTC 全部一致；无横向滚动；只写入 `playground:v1:tetris.lastPlayed`，没有写入 `playground:v1:tetris.run` 或其他 `playground:v1:` 键（双人局不读写存储）；Before 桌面与窄屏都没有 `tetris-duel-start` / `duel-hud` / `duel-overlay`；After 桌面入口可见且高 ≥44px、在视口内，窄屏入口被样式隐藏；双人进行中双方存活、玩家 1 得分 `300` / 消行 `2`、玩家 2 得分 `0` / 消行 `0`，玩家 2 底行恰好 9 个垃圾格与 1 个空洞（`garbageRows === 1`、`garbageCells === 9`），HUD 显示「玩家 1」「玩家 2」、双方分数/消行/下一块与「暂停」「重开」；结算态 `status: over`、`winner: player1`、玩家 2 已死亡、标题「玩家 1 胜」、两个按钮可见且高 ≥44px 并在视口内。
 
@@ -77,7 +86,7 @@ npm run deps:worktree
 npm run screenshots:container -- evidence/plan-1821/capture.mjs
 ```
 
-脚本会在构建前校验两棵树的产品树摘要与源文件哈希，漂移即拒绝采集；结束后原子写出 PNG、`capture-report.json` 与两份产品树清单。固定容器入口与固定依赖（生成工作树里通过 `npm run deps:worktree` 复用共享缓存）。
+采集脚本会在构建前校验两棵树的产品树摘要与源文件哈希，漂移即拒绝采集；对局进行中与结算两张桌面 PNG 在写入前用 fresh-page 重采样比对已提交 sha256，达到尝试上限仍未命中会在发布前失败且不改动 `evidence/plan-1821/` 下任何已提交文件。全部命中后写出 6 张 PNG、`capture-report.json` 与两份产品树清单。固定容器入口与固定依赖（生成工作树里通过 `npm run deps:worktree` 复用共享缓存）。
 
 ## 来源索引与守卫
 
